@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   dependency-review:
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

@@ -126,6 +126,7 @@ jobs:
   # Job 1: fast, read-only checks that reject a bad dispatch before any
   # expensive gate runs (ADR 0021, #1162).
   preflight:
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

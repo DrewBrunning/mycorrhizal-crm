@@ -41,7 +41,7 @@ concurrency:
 jobs:
   discover:
     name: Discover eval tasks
-    if: github.ref == 'refs/heads/main' && vars.AGENT_EVAL_PROFILE != ''
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && github.ref == 'refs/heads/main' && vars.AGENT_EVAL_PROFILE != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -53,6 +53,7 @@ jobs:
   # hard lower bound on this module's.
   go-minimum:
     name: Go minimum version (1.26.10)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
@@ -96,6 +97,7 @@ jobs:
 
   go-below-minimum:
     name: Go below minimum fails clearly (1.26.9)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
@@ -137,6 +139,7 @@ jobs:
   # 1.22.0 floor is what actually runs regardless of PATH order.
   node-yarn-minimum:
     name: Node.js + Yarn minimum version (24.15.0 / 1.22.0)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
@@ -188,6 +191,7 @@ jobs:
 
   node-below-minimum:
     name: Node.js below minimum fails clearly (24.14.1)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
@@ -235,6 +239,7 @@ jobs:
   # works end to end, not just that build.target compiled without error.
   browser-minimum:
     name: Browser minimum version (Firefox 111 / Chrome 115)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
@@ -397,6 +402,7 @@ jobs:
   # this ticket's scope.
   docker-compose-minimum:
     name: Docker Compose minimum version (v2.17.2)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}

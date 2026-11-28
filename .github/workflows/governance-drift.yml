@@ -51,6 +51,7 @@ permissions:
 jobs:
   ruleset-drift:
     name: Committed rulesets vs live
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -137,6 +138,7 @@ jobs:
 
   cosign-identity-probe:
     name: Latest release verifies against the pinned identity
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     permissions:
       contents: read

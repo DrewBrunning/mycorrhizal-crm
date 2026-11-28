@@ -60,6 +60,7 @@ permissions:
 jobs:
   # Issue #264: path-gated checks — see unit-tests.yml for the pattern.
   changes:
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
       pull-requests: read

@@ -25,6 +25,7 @@ permissions:
 jobs:
   sbom:
     name: Generate and sign SBOM (SPDX + CycloneDX)
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 

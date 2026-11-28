@@ -96,7 +96,7 @@ jobs:
     # same workflow's push/pull_request/workflow_dispatch runs are not the
     # zero-retry tier this workflow exists to watch, and would otherwise
     # double-report every red PR check here too.
-    if: github.event.workflow_run.event == 'schedule'
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm' && github.event.workflow_run.event == 'schedule'
     timeout-minutes: 5
     permissions:
       contents: read

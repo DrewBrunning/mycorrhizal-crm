@@ -50,6 +50,7 @@ jobs:
   # docs/versioning-policy.md and backend/internal/versionpolicy/tagpattern.go
   # (drift-tested). Every root job depends on this.
   validate-tag:
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     permissions:
       contents: read

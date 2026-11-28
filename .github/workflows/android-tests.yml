@@ -55,6 +55,7 @@ permissions:
 jobs:
   # Issue #264: path-gated checks — see unit-tests.yml for the pattern.
   changes:
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
       pull-requests: read
@@ -313,6 +314,7 @@ jobs:
 
       # Issue #294: informational only, see unit-tests.yml's backend job.
       - name: Upload coverage to Codecov (lcov, gating android flag)
+        if: github.repository == 'DrewBrunning/mycorrhizal-crm'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -328,6 +330,7 @@ jobs:
       # (docs/development/coverage.md). Remove this step when that
       # comparison is done.
       - name: Upload coverage to Codecov (JaCoCo, comparison-only flag)
+        if: github.repository == 'DrewBrunning/mycorrhizal-crm'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -640,7 +643,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     needs: [changes, android-unit, android-lint, android-analysis, android-assemble]
-    if: always()
+    if: always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     steps:
       - name: Every Android leg passed or was path-skipped
         env:
@@ -889,7 +892,7 @@ jobs:
     name: Android E2E (emulator, minSdk 26)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 60
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'))
 
     steps:
       - name: Checkout repository
@@ -1058,7 +1061,7 @@ jobs:
     name: Android below minSdk fails clearly (API 24)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 30
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'))
 
     steps:
       - name: Checkout repository
@@ -1134,7 +1137,7 @@ jobs:
     name: Android a11y scan (ATF, on demand)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 40
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_a11y_scan }}
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && github.event_name == 'workflow_dispatch' && inputs.run_a11y_scan
 
     steps:
       - name: Checkout repository

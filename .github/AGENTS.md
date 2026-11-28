@@ -94,6 +94,19 @@ scheduled off-peak: DeepSeek bills 01:00–04:00 and 06:00–10:00 UTC Monday–
 at the peak rate, and both eval workflows run `.github/scripts/deepseek-offpeak.sh`
 before invoking the model.
 
+## Forks
+
+A fork mirrors upstream and must stay green with no accounts, secrets or settings of its own. Push,
+`pull_request` and manual CI runs there. Guard anything else on
+`github.repository == 'DrewBrunning/mycorrhizal-crm'`
+(`backend/internal/compatci/fork_guard_test.go`):
+
+- **Scheduled runs:** root jobs and `always()`-style jobs require
+  `(github.event_name != 'schedule' || github.repository == '…')`.
+- **Publication, release and triage workflows**, or ones needing upstream secrets or settings: list
+  them in the test's `upstreamOnlyWorkflows`.
+- **Third-party account steps** (Codecov): guard the step. The test only detects Codecov.
+
 ## Draft PRs and the heavy-suite gate
 
 Opening many PRs (drafts especially) otherwise queues the whole suite ahead of work that is ready to

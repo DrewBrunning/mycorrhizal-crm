@@ -37,6 +37,7 @@ permissions:
 jobs:
   dry-run:
     name: Rehearse release.yml (dry_run)
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     # Generous headroom for the mandatory gate battery's own 75-minute poll
     # deadline (release.yml's "Gate - mandatory checks are green" step) plus

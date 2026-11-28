@@ -27,6 +27,7 @@ concurrency:
 jobs:
   warm:
     name: Warm Playwright caches (chromium firefox)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
