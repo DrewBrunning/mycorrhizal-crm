@@ -207,14 +207,26 @@ test.describe('Contact sharing', () => {
 
       await page.goto('/shared-by-me');
       await expect(page.getByRole('heading', { level: 1, name: 'Shared by me' })).toBeVisible();
-      await page.getByRole('button', { name: /^Ended shares/ }).click();
+      const endedToggle = page.getByRole('button', { name: /^Ended shares/ });
+      await endedToggle.click();
+      await expect(endedToggle).toHaveAttribute('aria-expanded', 'true');
 
       const row = page.getByRole('listitem').filter({ hasText: fullName });
       await expect(row).toBeVisible();
-      await row.getByRole('button', { name: /^Remove share of/ }).click();
-
       const confirm = page.getByRole('dialog');
-      await expect(confirm.getByRole('heading', { name: 'Remove this share?' })).toBeVisible();
+      // #3068/#3069: the nightly screenshot showed the expanded row with no
+      // dialog -- the Remove click landed while the accordion's Collapse was
+      // still animating and never reached the button. The click is retried
+      // until the dialog it opens is up; a retry after the dialog is open
+      // cannot double-fire (the page behind it is inert).
+      await expect(async () => {
+        if (!(await confirm.isVisible())) {
+          await row.getByRole('button', { name: /^Remove share of/ }).click({ timeout: 2000 });
+        }
+        await expect(confirm.getByRole('heading', { name: 'Remove this share?' })).toBeVisible({
+          timeout: 1500,
+        });
+      }).toPass({ timeout: 15000 });
       await confirm.getByRole('button', { name: 'Remove', exact: true }).click();
       await expect(confirm).toBeHidden();
       await expect(row).toHaveCount(0);
