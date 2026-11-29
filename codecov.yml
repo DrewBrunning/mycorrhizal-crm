@@ -152,6 +152,9 @@ ignore:
   # to the source JSON by `generate.mjs --target android --check` in CI; its
   # consumers are covered where they land.
   - "android/core/ui/src/main/kotlin/com/mycorrhizal/crm/ui/theme/GeneratedThemes.kt"
+  # Same for the web twin: literal palette data, held to the source JSON by
+  # `generate.mjs --target web --check`; no consumer imports it yet (part 1/3).
+  - "frontend/src/themes/generated/tokens.ts"
   # Issue #263: the macrobenchmark harness is on-device instrumentation code
   # (androidx.benchmark.macro) — not unit-testable and deliberately outside the
   # JaCoCo aggregation (the module skips the coverage convention plugin). Keep
