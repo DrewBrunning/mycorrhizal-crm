@@ -78,6 +78,7 @@ data class SettingsUiState(
     /** Issue #1029: local-only count of interactions the capture policy dropped. */
     val filteredUnknownCount: Int = 0,
     val themePreference: String = AppSettingsRepository.THEME_SYSTEM,
+    val themeId: String = AppSettingsRepository.THEME_ID_DEFAULT,
     val isChangingPassword: Boolean = false,
     /** Static password validation error as a string resource id, resolved in the UI (mirrors LoginViewModel). */
     @StringRes val passwordErrorRes: Int? = null,
@@ -178,6 +179,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             appSettings.themePreference().collect { pref ->
                 _uiState.update { it.copy(themePreference = pref) }
+            }
+        }
+        viewModelScope.launch {
+            appSettings.themeId().collect { id ->
+                _uiState.update { it.copy(themeId = id) }
             }
         }
         // Issue #722: the app-lock opt-in + its timeout, collected so the
@@ -646,6 +652,13 @@ class SettingsViewModel @Inject constructor(
     fun setThemePreference(preference: String) {
         viewModelScope.launch {
             appSettings.setThemePreference(preference)
+        }
+    }
+
+    /** Picks the colour theme (assets/themes/<id>.json); independent of light/dark. */
+    fun setThemeId(themeId: String) {
+        viewModelScope.launch {
+            appSettings.setThemeId(themeId)
         }
     }
 

@@ -69,7 +69,7 @@ class ThemeContrastTest {
         // Error text in the error role.
         assertContrast(LightColors.error, page, 4.5, "error on the page")
         // Info token (no M3 slot; used directly) — #206 darkened laccaria.
-        assertContrast(MycorrhizalColors.laccaria, card, 4.5, "laccaria on cards")
+        assertContrast(DefaultTheme.light.infoMain, card, 4.5, "laccaria on cards")
         // Secondary text.
         assertContrast(LightColors.onSurfaceVariant, page, 4.5, "onSurfaceVariant on the page")
         assertContrast(LightColors.onSurfaceVariant, card, 4.5, "onSurfaceVariant on cards")
@@ -92,19 +92,19 @@ class ThemeContrastTest {
         // #200: the warning foreground (overdue borders/icon tints) is the
         // darkened amber, not the chip's container amber.
         assertContrast(
-            MycorrhizalColors.chanterelleForeground,
+            DefaultTheme.light.warningMain,
             page,
             3.0,
             "warning border on the page"
         )
         assertContrast(
-            MycorrhizalColors.chanterelleForeground,
+            DefaultTheme.light.warningMain,
             card,
             3.0,
             "warning border on cards"
         )
         assertContrast(
-            MycorrhizalColors.chanterelleDark,
+            DefaultTheme.dark.warningMain,
             darkCard,
             3.0,
             "warning border on dark cards"

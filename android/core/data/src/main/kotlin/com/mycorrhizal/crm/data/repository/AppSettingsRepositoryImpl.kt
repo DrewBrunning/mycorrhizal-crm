@@ -37,17 +37,22 @@ class AppSettingsRepositoryImpl @Inject constructor(
 ) : AppSettingsRepository {
 
     private val themeKey = stringPreferencesKey("theme_preference")
+    private val themeIdKey = stringPreferencesKey("theme_id")
     private val languageKey = stringPreferencesKey("language_override")
     private val contactSortKey = stringPreferencesKey("contact_sort_preference")
 
     @Volatile
     private var cachedTheme: String = AppSettingsRepository.THEME_SYSTEM
 
+    @Volatile
+    private var cachedThemeId: String = AppSettingsRepository.THEME_ID_DEFAULT
+
     /** Blocking read of the persisted prefs into the sync caches. One tiny prefs file, called once at startup. */
     suspend fun hydrate() {
         val prefs = context.appSettingsDataStore.data.first()
         AppLocale.languageTag = prefs[languageKey]
         cachedTheme = prefs[themeKey] ?: AppSettingsRepository.THEME_SYSTEM
+        cachedThemeId = normalizeThemeId(prefs[themeIdKey])
     }
 
     override fun themePreference(): Flow<String> =
@@ -57,6 +62,20 @@ class AppSettingsRepositoryImpl @Inject constructor(
         cachedTheme = preference
         context.appSettingsDataStore.edit { it[themeKey] = preference }
     }
+
+    override fun themeId(): Flow<String> =
+        context.appSettingsDataStore.data.map { normalizeThemeId(it[themeIdKey]) }
+
+    override suspend fun setThemeId(themeId: String) {
+        val id = normalizeThemeId(themeId)
+        cachedThemeId = id
+        context.appSettingsDataStore.edit { it[themeIdKey] = id }
+    }
+
+    override fun currentThemeId(): String = cachedThemeId
+
+    private fun normalizeThemeId(raw: String?): String =
+        raw?.takeIf { it.isNotBlank() } ?: AppSettingsRepository.THEME_ID_DEFAULT
 
     override fun languageOverride(): Flow<String?> =
         context.appSettingsDataStore.data.map { it[languageKey] }

@@ -62,6 +62,7 @@ fun AppearanceSettingsScreen(
             onLanguageChange = viewModel::updateLanguage,
             onDateFormatChange = viewModel::updateDateFormat,
             onThemeChange = viewModel::setThemePreference,
+            onThemeIdChange = viewModel::setThemeId,
             modifier = padding
         )
     }
@@ -75,7 +76,8 @@ fun AppearanceSettingsContent(
     languageInUse: String = state.session.language.orEmpty(),
     onLanguageChange: (String) -> Unit = {},
     onDateFormatChange: (String) -> Unit = {},
-    onThemeChange: (String) -> Unit = {}
+    onThemeChange: (String) -> Unit = {},
+    onThemeIdChange: (String) -> Unit = {}
 ) {
     SettingsColumn(modifier = modifier) {
         SettingsDropdown(
@@ -119,6 +121,7 @@ fun AppearanceSettingsContent(
             },
             onSelect = onThemeChange
         )
+        ThemePicker(themeId = state.themeId, onSelect = onThemeIdChange)
     }
 }
 

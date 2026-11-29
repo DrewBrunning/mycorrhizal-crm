@@ -207,14 +207,59 @@ test.describe('Contact sharing', () => {
 
       await page.goto('/shared-by-me');
       await expect(page.getByRole('heading', { level: 1, name: 'Shared by me' })).toBeVisible();
-      await page.getByRole('button', { name: /^Ended shares/ }).click();
+      const endedToggle = page.getByRole('button', { name: /^Ended shares/ });
+      await endedToggle.click();
+      await expect(endedToggle).toHaveAttribute('aria-expanded', 'true');
 
       const row = page.getByRole('listitem').filter({ hasText: fullName });
       await expect(row).toBeVisible();
-      await row.getByRole('button', { name: /^Remove share of/ }).click();
-
       const confirm = page.getByRole('dialog');
-      await expect(confirm.getByRole('heading', { name: 'Remove this share?' })).toBeVisible();
+      // #3068/#3069: now and then the Remove click does not open the dialog
+      // (nightly screenshot: row expanded, button visible, no dialog; one local
+      // capture: the click was delivered to the row's <li>, not the button).
+      // The cause is NOT identified -- font swap and Collapse scroll were ruled
+      // out -- so this retries as a mitigation and records what sat under the
+      // button's centre on every attempt that did not open the dialog. The
+      // evidence lands in the test annotations (and the flake ledger's JSON), so
+      // the next occurrence is data. A retry after the dialog opened cannot
+      // double-fire: the page behind it is inert.
+      const removeButton = row.getByRole('button', { name: /^Remove share of/ });
+      let attempts = 0;
+      await expect(async () => {
+        if (!(await confirm.isVisible())) {
+          attempts += 1;
+          await removeButton.click({ timeout: 2000 });
+        }
+        try {
+          await expect(confirm.getByRole('heading', { name: 'Remove this share?' })).toBeVisible({
+            timeout: 1500,
+          });
+        } catch (err) {
+          const evidence = await removeButton
+            .evaluate((el) => {
+              const r = el.getBoundingClientRect();
+              const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              const collapse = el.closest('.MuiCollapse-root');
+              return {
+                attempt: 0,
+                button: { top: r.top, left: r.left, width: r.width, height: r.height },
+                elementAtCentre: at
+                  ? `${at.tagName.toLowerCase()}${at.getAttribute('aria-label') ? ` "${at.getAttribute('aria-label')}"` : ''}`
+                  : 'none',
+                buttonIsElementAtCentre: at === el || (at !== null && el.contains(at)),
+                collapseHeight: collapse ? collapse.getBoundingClientRect().height : null,
+                collapseScrollTop: collapse ? (collapse as HTMLElement).scrollTop : null,
+                loadingBarShown: document.querySelector('.MuiLinearProgress-root') !== null,
+              };
+            })
+            .catch((e: unknown) => ({ error: String(e) }));
+          test.info().annotations.push({
+            type: 'flake-3069',
+            description: JSON.stringify({ ...evidence, attempt: attempts }),
+          });
+          throw err;
+        }
+      }).toPass({ timeout: 15000 });
       await confirm.getByRole('button', { name: 'Remove', exact: true }).click();
       await expect(confirm).toBeHidden();
       await expect(row).toHaveCount(0);

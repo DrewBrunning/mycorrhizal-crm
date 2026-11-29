@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Theme labels are looked up by name (theme_<id>, hyphens as underscores) in
+  ThemeCatalog.themeDisplayName so a new assets/themes/<id>.json needs no code
+  change; lint cannot see that, so keep them.
+-->
+<resources
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/theme_*" />

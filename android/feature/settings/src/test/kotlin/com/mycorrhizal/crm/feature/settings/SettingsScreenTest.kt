@@ -2,6 +2,9 @@ package com.mycorrhizal.crm.feature.settings
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,6 +13,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,7 +41,10 @@ import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
 import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
+import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import com.mycorrhizal.crm.ui.theme.ThemeGroup
+import com.mycorrhizal.crm.ui.theme.themesByGroup
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -425,6 +432,47 @@ class SettingsScreenTest {
         composeTestRule.onNodeWithText("Use system default").performClick()
         composeTestRule.onNodeWithText("Dark mode").performClick()
         assertEquals(AppSettingsRepository.THEME_DARK, changedTo)
+    }
+
+    @Test
+    fun `the theme picker lists every generated theme and reports the selection`() {
+        var changedTo: String? = null
+        show {
+            AppearanceSettingsContent(
+                state = SettingsUiState(themeId = AppSettingsRepository.THEME_ID_DEFAULT),
+                onThemeIdChange = { changedTo = it }
+            )
+        }
+
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
+        GeneratedThemes.keys.forEach { id ->
+            composeTestRule.onNodeWithTag(themeOptionTag(id)).assertExists()
+        }
+        // Group headings are shown for the groups that have themes.
+        themesByGroup().forEach { (group, _) ->
+            val title = when (group) {
+                ThemeGroup.EVERYDAY -> "Everyday"
+                ThemeGroup.SEASONAL -> "Seasonal"
+                ThemeGroup.ACCESSIBILITY -> "Accessibility"
+            }
+            composeTestRule.onNodeWithText(title).assertExists()
+        }
+        val last = themesByGroup().last().second.last()
+        composeTestRule.onNodeWithTag(themeOptionTag(last)).performClick()
+        assertEquals(last, changedTo)
+    }
+
+    @Test
+    fun `the picker shows the active theme and recomposes when it changes`() {
+        val ids = GeneratedThemes.keys.toList()
+        var state by mutableStateOf(SettingsUiState(themeId = ids.first()))
+        show { AppearanceSettingsContent(state = state) }
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).assertTextContains("Mycorrhizal")
+
+        state = SettingsUiState(themeId = "not-a-theme")
+
+        // An id that no longer exists renders as the default theme.
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).assertTextContains("Mycorrhizal")
     }
 
     @Test
@@ -1022,6 +1070,7 @@ class SettingsScreenTest {
             )
         )
         coEvery { appSettings.themePreference() } returns flowOf(AppSettingsRepository.THEME_SYSTEM)
+        coEvery { appSettings.themeId() } returns flowOf(AppSettingsRepository.THEME_ID_DEFAULT)
         val serverCompatibility =
             mockk<com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository>()
         coEvery { serverCompatibility.getServerHealth() } returns Result.success(
