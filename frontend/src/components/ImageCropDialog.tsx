@@ -8,6 +8,7 @@ import {
   Slider,
   Typography,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ContactPhoto, contactImageSrc, type ImageCrop } from '../api/contactImages';
@@ -82,7 +83,7 @@ export default function ImageCropDialog({
               height: pct(crop.h),
               border: 2,
               borderColor: 'primary.main',
-              boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.5)',
+              boxShadow: (theme) => `0 0 0 9999px ${alpha(theme.palette.common.black, 0.5)}`,
               pointerEvents: 'none',
             }}
           />

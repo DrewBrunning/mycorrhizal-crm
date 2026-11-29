@@ -95,6 +95,7 @@ export default function NetworkGraph({
   const entityEdgeColor = theme.palette.text.secondary;
   const textColor = theme.palette.text.primary;
   const bgColor = theme.palette.background.paper;
+  const whiteColor = theme.palette.common.white;
 
   // Handle container resize and mouse tracking
   useEffect(() => {
@@ -227,7 +228,7 @@ export default function NetworkGraph({
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = whiteColor;
         ctx.fillText(getInitials(node.label), node.x || 0, node.y || 0);
       }
 
@@ -246,6 +247,7 @@ export default function NetworkGraph({
       circleNodeColor,
       entityNodeColor,
       bgColor,
+      whiteColor,
       textColor,
       centeredNodeId,
       // Issue #383: healthBandColor takes the whole theme object (it reads

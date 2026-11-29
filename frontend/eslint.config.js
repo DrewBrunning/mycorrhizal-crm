@@ -18,6 +18,30 @@ const monthDayAllowlist = JSON.parse(
 const monthDayAllowlistedFiles = Object.keys(monthDayAllowlist.files);
 const monthDayExemptFiles = ['src/DateFormatProvider.tsx', ...monthDayAllowlistedFiles];
 
+// #3041: colours come from the theme (palette keys, theme.palette, or the
+// generated --color-* variables), never from a literal in a component. The
+// theme tokens (src/themes/**), tests and the user-selectable circle label
+// palette (persisted data, not theme) are exempt.
+const colorLiteralMessage =
+  'Colour literals live in assets/themes/*.json. Use a theme palette key, theme.palette.*, or var(--color-*).';
+export const colorLiteralSelectors = [
+  {
+    selector: `Literal[value=/^(?:[^#]*[^\\w&#/])?(?:#[0-9a-fA-F]{3,8}\\b|(?:rgb|hsl)a?\\()/]`,
+    message: colorLiteralMessage,
+  },
+  {
+    selector: `TemplateElement[value.raw=/(?:#[0-9a-fA-F]{3,8}\\b|(?:rgb|hsl)a?\\()/]`,
+    message: colorLiteralMessage,
+  },
+];
+const colorLiteralExemptFiles = [
+  'src/themes/**',
+  'src/utils/circleColors.ts',
+  'src/**/*.test.*',
+  'src/**/*.spec.*',
+  'src/setupTests.ts',
+];
+
 export const monthDaySelector = {
   // Display text only: a template whose literal parts are just ISO glue
   // ('-', 'T', ':') builds an <input type="date"> value or an API parameter,
@@ -160,7 +184,23 @@ export default tseslint.config(
     // existing sites live in month-day-allowlist.json, whose exact counts
     // scripts/check-month-day-format.mjs enforces.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: [...monthDayExemptFiles],
+    ignores: [...monthDayExemptFiles, ...colorLiteralExemptFiles],
+    rules: {
+      'no-restricted-syntax': ['error', monthDaySelector, ...colorLiteralSelectors],
+    },
+  },
+  {
+    // Month/day-exempt files still may not carry colour literals.
+    files: monthDayExemptFiles,
+    ignores: colorLiteralExemptFiles,
+    rules: {
+      'no-restricted-syntax': ['error', ...colorLiteralSelectors],
+    },
+  },
+  {
+    // Colour-exempt files keep the month/day rule.
+    files: colorLiteralExemptFiles,
+    ignores: monthDayExemptFiles,
     rules: {
       'no-restricted-syntax': ['error', monthDaySelector],
     },

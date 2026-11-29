@@ -192,13 +192,24 @@ async function onlyTransientToastContrast(
  * below and accessibility.spec.ts's own dedicated route/theme/dialog scans,
  * so the two can never drift out of sync on what counts as blocking.
  */
+// #3041: the low-contrast theme tier knowingly fails WCAG AA, so axe's
+// `color-contrast` is skipped while a scan runs under it (and only then). Set
+// by the accessibility spec's theme matrix; a worker runs tests serially.
+let colorContrastDisabled = false;
+export function setColorContrastDisabled(disabled: boolean): void {
+  colorContrastDisabled = disabled;
+}
+
 export async function assertNoBlockingA11yViolations(page: Page, context?: string): Promise<void> {
   await waitForAnimationsToSettle(page);
   // axe's runOnly takes one selector type. Tag selection cannot be combined
   // with withRules(), so pass the tag set as runOnly and opt the extra rules
   // back in through `rules` (rule-level `enabled` is consulted before the tag
   // filter -- see axe-core's ruleShouldRun).
-  const extraRules = Object.fromEntries(EXTRA_A11Y_RULES.map((id) => [id, { enabled: true }]));
+  const extraRules: Record<string, { enabled: boolean }> = Object.fromEntries(
+    EXTRA_A11Y_RULES.map((id) => [id, { enabled: true }]),
+  );
+  if (colorContrastDisabled) extraRules['color-contrast'] = { enabled: false };
   const scan = async () => {
     const builder = new AxeBuilder({ page }).options({
       runOnly: { type: 'tag', values: WCAG_A11Y_TAGS },

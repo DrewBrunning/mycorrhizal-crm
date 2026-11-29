@@ -1,4 +1,4 @@
-import { Alert, Box } from '@mui/material';
+import { Alert, Box, useTheme } from '@mui/material';
 import {
   type GeoJSONSource,
   LngLatBounds,
@@ -39,6 +39,9 @@ export default function ContactMap({ styleUrl, points, onOpenContact }: ContactM
   openRef.current = onOpenContact;
   const [failed, setFailed] = useState(false);
   const [styleFailed, setStyleFailed] = useState(false);
+  const theme = useTheme();
+  const pinColor = theme.palette.primary.main;
+  const pinStrokeColor = theme.palette.background.paper;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -127,10 +130,10 @@ export default function ContactMap({ styleUrl, points, onOpenContact }: ContactM
         source: SOURCE,
         filter: ['has', 'point_count'],
         paint: {
-          'circle-color': '#2e7d32',
+          'circle-color': pinColor,
           'circle-radius': ['step', ['get', 'point_count'], 14, 10, 18, 100, 24],
           'circle-stroke-width': 2,
-          'circle-stroke-color': '#ffffff',
+          'circle-stroke-color': pinStrokeColor,
         },
       });
       map.addLayer({
@@ -139,10 +142,10 @@ export default function ContactMap({ styleUrl, points, onOpenContact }: ContactM
         source: SOURCE,
         filter: ['!', ['has', 'point_count']],
         paint: {
-          'circle-color': '#2e7d32',
+          'circle-color': pinColor,
           'circle-radius': 8,
           'circle-stroke-width': 2,
-          'circle-stroke-color': '#ffffff',
+          'circle-stroke-color': pinStrokeColor,
         },
       });
     });
@@ -183,7 +186,7 @@ export default function ContactMap({ styleUrl, points, onOpenContact }: ContactM
       clearTimeout(styleTimeout);
       map.remove();
     };
-  }, [styleUrl, points, t]);
+  }, [styleUrl, points, t, pinColor, pinStrokeColor]);
 
   if (failed) return <Alert severity="error">{t('map.unavailable')}</Alert>;
   return (

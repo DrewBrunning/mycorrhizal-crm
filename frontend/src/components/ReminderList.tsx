@@ -20,6 +20,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Reminder } from '../api/reminders';
@@ -187,7 +188,8 @@ export default function ReminderList({
                           transition: 'transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out',
                           '&:hover': {
                             transform: 'scale(1.15)',
-                            boxShadow: '0 0 8px rgba(76, 175, 80, 0.5)',
+                            boxShadow: (theme) =>
+                              `0 0 8px ${alpha(theme.palette.success.main, 0.5)}`,
                           },
                         }}
                       >
