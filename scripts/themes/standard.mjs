@@ -187,7 +187,8 @@ function main(files) {
   }
   let bad = 0;
   const ids = new Set();
-  for (const f of files) {
+  // The documented glob (assets/themes/*.json) also matches the JSON Schema; it is not a theme.
+  for (const f of files.filter((x) => !x.endsWith('.schema.json'))) {
     const t = JSON.parse(readFileSync(f, 'utf8'));
     const r = checkTheme(t);
     if (ids.has(t.id)) {
