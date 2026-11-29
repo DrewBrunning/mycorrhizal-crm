@@ -29,7 +29,7 @@
   ],
   // Generated from backend/openapi.yaml by `go run ./cmd/gentsapi`; never
   // hand-edited, so its unused types are not this project's dead code.
-  "ignore": ["src/generated/**"],
+  "ignore": ["src/generated/**", "src/themes/generated/**"],
   // An export used inside its own module is not dead weight. This keeps the
   // report focused on symbols nothing outside the file references.
   "ignoreExportsUsedInFile": true,

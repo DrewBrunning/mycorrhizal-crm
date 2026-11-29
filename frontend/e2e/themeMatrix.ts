@@ -42,6 +42,9 @@ export const ALL_THEMES = process.env.A11Y_ALL_THEMES === '1';
 export const THEME_VARIANTS = themeVariants(ALL_THEMES);
 export const variantFor = (name: string): ThemeVariant => {
   const v = THEME_VARIANTS.find((x) => x.name === name);
-  if (!v) throw new Error(`unknown theme variant ${name}`);
-  return v;
+  if (v) return v;
+  // Specs that pin a plain mode ("light" / "dark") keep working under
+  // A11Y_ALL_THEMES: they run against the app's default theme.
+  if (name === 'light' || name === 'dark') return { name, mode: name, skipColorContrast: false };
+  throw new Error(`unknown theme variant ${name}`);
 };
