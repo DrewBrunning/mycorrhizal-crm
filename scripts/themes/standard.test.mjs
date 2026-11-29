@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkTheme, KEY_ROLES, MONOCHROMACY_MIN_DELTA_L, VISION_MIN_DELTA } from './standard.mjs';
@@ -110,4 +111,12 @@ test('every committed theme file passes the standard and is named by its id', ()
     const r = checkTheme(t);
     assert.equal(r.ok, true, `${f}: ${JSON.stringify(r.failures)}`);
   }
+});
+
+test('CLI accepts the documented assets/themes/*.json glob (schema file is skipped)', () => {
+  const dir = join(here, '..', '..', 'assets', 'themes');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => join(dir, f));
+  assert.ok(files.some((f) => f.endsWith('theme.schema.json')));
+  const r = spawnSync(process.execPath, [join(here, 'standard.mjs'), ...files], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
 });
