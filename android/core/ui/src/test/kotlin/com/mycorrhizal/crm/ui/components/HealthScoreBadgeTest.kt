@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import com.mycorrhizal.crm.ui.theme.MycorrhizalColors
+import com.mycorrhizal.crm.ui.theme.DefaultTheme
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -48,9 +48,9 @@ class HealthScoreBadgeTest {
 
         // Each band gets its own role: tertiary (moss), the warning foreground
         // (chanterelle), error (russula) -- never one shared token.
-        assertEquals(MycorrhizalColors.moss, colors["moss"])
-        assertEquals(MycorrhizalColors.chanterelleForeground, colors["chanterelle"])
-        assertEquals(MycorrhizalColors.russula, colors["russula"])
+        assertEquals(DefaultTheme.light.successMain, colors["moss"])
+        assertEquals(DefaultTheme.light.warningMain, colors["chanterelle"])
+        assertEquals(DefaultTheme.light.errorMain, colors["russula"])
         assertEquals(3, colors.values.toSet().size)
 
         assertEquals("Healthy", labels["moss"])
@@ -69,7 +69,7 @@ class HealthScoreBadgeTest {
             }
         }
 
-        assertEquals(MycorrhizalColors.soil, color)
+        assertEquals(DefaultTheme.light.textSecondary, color)
         assertEquals("boletus", label)
     }
 
@@ -149,7 +149,7 @@ class HealthScoreBadgeTest {
 
         // Issue #1193: DeceasedDot's background is deceasedColor(), a muted
         // "present but quiet" role -- not a health verdict.
-        assertEquals(MycorrhizalColors.soil, deceased)
+        assertEquals(DefaultTheme.light.textSecondary, deceased)
         for (band in bandColors) {
             assertNotEquals(deceased, band)
         }

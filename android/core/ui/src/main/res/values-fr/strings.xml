@@ -652,6 +652,12 @@
     <string name="settings_theme_system">Utiliser la valeur par défaut du système</string>
     <string name="settings_theme_light">Mode clair</string>
     <string name="settings_theme_dark">Mode sombre</string>
+    <string name="settings_color_theme">Thème de couleurs</string>
+    <string name="settings_theme_group_everyday">Au quotidien</string>
+    <string name="settings_theme_group_seasonal">Saisonniers</string>
+    <string name="settings_theme_group_accessibility">Accessibilité</string>
+    <string name="theme_mycorrhizal">Mycorhize</string>
+    <string name="settings_theme_low_contrast_note">Le contraste faible est un thème de confort facultatif. Son texte et ses bordures sont volontairement sous le contraste minimal WCAG AA : certaines personnes liront plus difficilement.</string>
     <string name="settings_date_format_eu">Européen (JJ.MM.AAAA)</string>
     <string name="settings_date_format_us">États-Unis (MM/JJ/AAAA)</string>
     <string name="settings_date_format_iso">ISO (AAAA-MM-JJ)</string>

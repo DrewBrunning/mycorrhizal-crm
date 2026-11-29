@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.luminance
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
@@ -29,8 +30,8 @@ import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
 import com.mycorrhizal.crm.feature.tracking.NotificationBuilder
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.ui.R
-import com.mycorrhizal.crm.ui.theme.MycorrhizalColors
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import com.mycorrhizal.crm.ui.theme.themeColors
 import com.mycorrhizal.crm.ui.util.LocaleContextWrapper
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -54,6 +55,20 @@ private fun androidx.compose.ui.graphics.Color.toArgbCompat(): Int = android.gra
     (green * 255).toInt(),
     (blue * 255).toInt()
 )
+
+/**
+ * A system bar painted [color], with the icon tone that stays legible on it: light icons on a
+ * dark colour (`SystemBarStyle.dark`), dark icons on a light one (`SystemBarStyle.light`, whose
+ * second argument is unused here, so it repeats the colour).
+ */
+private fun systemBarStyle(color: androidx.compose.ui.graphics.Color): SystemBarStyle =
+    if (color.luminance() < SYSTEM_BAR_LIGHT_LUMINANCE) {
+        SystemBarStyle.dark(color.toArgbCompat())
+    } else {
+        SystemBarStyle.light(color.toArgbCompat(), color.toArgbCompat())
+    }
+
+private const val SYSTEM_BAR_LIGHT_LUMINANCE = 0.5f
 
 // Issue #722: FragmentActivity (still a ComponentActivity, so the Compose
 // setContent/edge-to-edge extensions are unchanged) is the host type
@@ -250,32 +265,22 @@ class MainActivity : FragmentActivity() {
                 Configuration.UI_MODE_NIGHT_YES
         }
 
+        // #3041: system-bar colours come from the active theme's palette
+        // (brand bar = primary.main, page bar = background.default); the icon
+        // tone follows each colour's luminance, so a theme needs no code here.
+        val launchColors = themeColors(appSettings.currentThemeId(), darkThemeAtLaunch)
         enableEdgeToEdge(
-            statusBarStyle = if (darkThemeAtLaunch) {
-                // myceliumDark is light-toned (M3 dark-scheme accents are lighter than their
-                // light-scheme counterpart) -> dark icons. SystemBarStyle.light always forces
-                // dark icons regardless of system dark mode, so the second (darkScrim) param
-                // is unused here; passed the same color for clarity.
-                SystemBarStyle.light(
-                    MycorrhizalColors.myceliumDark.toArgbCompat(),
-                    MycorrhizalColors.myceliumDark.toArgbCompat()
-                )
-            } else {
-                SystemBarStyle.dark(MycorrhizalColors.mycelium.toArgbCompat())
-            },
+            statusBarStyle = systemBarStyle(launchColors.primaryMain),
             navigationBarStyle = when {
-                darkThemeAtLaunch -> SystemBarStyle.dark(MycorrhizalColors.boneDark.toArgbCompat())
+                darkThemeAtLaunch -> systemBarStyle(launchColors.backgroundDefault)
 
-                // Issue #1920: API 26 cannot render dark icons on the bone bar
+                // Issue #1920: API 26 cannot render dark icons on a light bar
                 // (android:windowLightNavigationBar is API 27+), so the launch
-                // window paints the bar brand green with light icons instead.
+                // window paints the bar in the brand colour instead.
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 ->
-                    SystemBarStyle.dark(MycorrhizalColors.mycelium.toArgbCompat())
+                    systemBarStyle(launchColors.primaryMain)
 
-                else -> SystemBarStyle.light(
-                    MycorrhizalColors.bone.toArgbCompat(),
-                    MycorrhizalColors.bone.toArgbCompat()
-                )
+                else -> systemBarStyle(launchColors.backgroundDefault)
             }
         )
 
@@ -290,7 +295,9 @@ class MainActivity : FragmentActivity() {
                 AppSettingsRepository.THEME_LIGHT -> false
                 else -> isSystemInDarkTheme()
             }
-            MycorrhizalTheme(darkTheme = darkTheme) {
+            val themeId by appSettings.themeId()
+                .collectAsStateWithLifecycle(initialValue = appSettings.currentThemeId())
+            MycorrhizalTheme(themeId = themeId, darkTheme = darkTheme) {
                 MycorrhizalApp(
                     darkTheme = darkTheme,
                     deepLinks = pendingDeepLink,
