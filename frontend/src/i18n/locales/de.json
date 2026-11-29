@@ -1542,6 +1542,19 @@
         "system": "Systemeinstellung verwenden",
         "light": "Helles Design",
         "dark": "Dunkles Design"
+      },
+      "palette": {
+        "label": "Farbthema",
+        "description": "Wählen Sie das Farbschema. Es wirkt zusammen mit dem oben gewählten hellen oder dunklen Modus.",
+        "lowContrastNote": "Niedriger Kontrast ist ein freiwilliges Komfort-Thema. Text und Rahmen unterschreiten bewusst den WCAG-AA-Mindestkontrast; manchen Personen fällt das Lesen dadurch schwerer.",
+        "groups": {
+          "everyday": "Alltag",
+          "seasonal": "Jahreszeiten",
+          "accessibility": "Barrierefreiheit"
+        },
+        "names": {
+          "mycorrhizal": "Mykorrhiza"
+        }
       }
     },
     "selfContact": {

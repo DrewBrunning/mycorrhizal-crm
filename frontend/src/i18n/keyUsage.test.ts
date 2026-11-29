@@ -31,6 +31,19 @@ interface DynamicKeySource {
 }
 
 const DYNAMIC_KEY_SOURCES: readonly DynamicKeySource[] = [
+  // Theme picker (#3041): one name per assets/themes/<id>.json, so the set grows
+  // by data alone; groups are the closed schema enum.
+  {
+    prefix: 'settings.theme.palette.names.',
+    file: 'components/ThemeSelect.tsx',
+    reason: 'one entry per theme file; a new theme adds its name without a code edit',
+  },
+  {
+    prefix: 'settings.theme.palette.groups.',
+    file: 'components/ThemeSelect.tsx',
+    values: ['everyday', 'seasonal', 'accessibility'],
+    reason: 'theme group is a closed schema enum',
+  },
   // Standing shares (ADR 0042, issue #2292): closed sets mirrored from the backend.
   {
     prefix: 'standingShares.relatedToRelations.',

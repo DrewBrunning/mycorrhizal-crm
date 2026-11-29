@@ -84,6 +84,7 @@ import PaperlessSettings from './components/PaperlessSettings';
 import PasskeySettings from './components/PasskeySettings';
 import SeafileSettings from './components/SeafileSettings';
 import SessionsSettings from './components/SessionsSettings';
+import ThemeSelect from './components/ThemeSelect';
 import TwoFactorSettings from './components/TwoFactorSettings';
 import WebhooksSettings from './components/WebhooksSettings';
 import { useSnackbar } from './context/SnackbarContext';
@@ -604,6 +605,8 @@ export default function SettingsPage() {
           >
             {t('settings.theme.description')}
           </Typography>
+
+          <ThemeSelect />
         </CardContent>
       </Card>
 

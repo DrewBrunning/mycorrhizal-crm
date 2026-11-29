@@ -36,6 +36,14 @@ on:
         required: false
         type: string
         default: ''
+      # #3041: the accessibility spec scans every assets/themes/*.json x
+      # light|dark instead of only the default theme. Release validation
+      # (and with it the weekly dry-run) passes true; per-PR runs stay false.
+      all_themes:
+        description: 'Run the accessibility spec across every theme x mode (A11Y_ALL_THEMES=1).'
+        required: false
+        type: boolean
+        default: false
 
 # Branch-scoped cancellation: a force-push to an open PR cancels this
 # workflow's own still-running superseded run instead of paying for the old
@@ -309,6 +317,8 @@ jobs:
           # self-skip unless RUN_PERF_HEAVY is set, so they run nightly
           # only; light @perf specs run unconditionally.
           RUN_PERF_HEAVY: ${{ github.event_name == 'schedule' && '1' || '' }}
+          # #3041: release battery only (see the all_themes input).
+          A11Y_ALL_THEMES: ${{ inputs.all_themes && '1' || '' }}
           # Issue #1480: no PLAYWRIGHT_WORKERS pin for the release composer
           # any more -- each worker authenticates as its own per-worker user,
           # so there is no shared-settings race left to pin around (#1177).

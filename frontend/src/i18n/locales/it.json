@@ -1577,6 +1577,19 @@
         "system": "Usa predefinito di sistema",
         "light": "Modalità chiara",
         "dark": "Modalità scura"
+      },
+      "palette": {
+        "label": "Tema colore",
+        "description": "Scegli la combinazione di colori. Funziona insieme alla modalità chiara o scura qui sopra.",
+        "lowContrastNote": "Il contrasto basso è un tema di comfort facoltativo. Testo e bordi sono volutamente sotto il contrasto minimo WCAG AA, quindi per alcune persone la lettura sarà più difficile.",
+        "groups": {
+          "everyday": "Di tutti i giorni",
+          "seasonal": "Stagionali",
+          "accessibility": "Accessibilità"
+        },
+        "names": {
+          "mycorrhizal": "Micorriza"
+        }
       }
     },
     "selfContact": {

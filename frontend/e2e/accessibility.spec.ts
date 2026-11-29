@@ -11,6 +11,7 @@ import {
   expect,
   LOGGED_OUT,
   SKIP_A11Y_SCAN,
+  setColorContrastDisabled,
   test,
   uniqueToken,
   waitForLoading,
@@ -18,6 +19,7 @@ import {
 import { keyboardFocusViolations, positiveTabindexViolations } from './focusOrder';
 import { collectTabindexEntries, describeActiveStop, walkTabOrder } from './focusWalk';
 import { API_BASE_URL } from './global-setup';
+import { THEME_VARIANTS, variantFor } from './themeMatrix';
 
 /**
  * Automated accessibility smoke gate (issue #195). Landed on top of the WCAG
@@ -74,8 +76,22 @@ const LOGGED_OUT_ROUTES: Array<[string, string]> = [
   ['register', '/register'],
 ];
 
-const THEMES = ['light', 'dark'] as const;
-type Theme = (typeof THEMES)[number];
+// Default: the default theme in light + dark. A11Y_ALL_THEMES=1 (release
+// battery) expands to every assets/themes/*.json id x mode; see themeMatrix.ts.
+const THEMES: readonly string[] = THEME_VARIANTS.map((v) => v.name);
+type Theme = string;
+
+async function applyTheme(page: Page, theme: Theme): Promise<void> {
+  const v = variantFor(theme);
+  setColorContrastDisabled(v.skipColorContrast);
+  await page.addInitScript(
+    ([id, mode]) => {
+      localStorage.setItem('themePreference', mode as string);
+      if (id) localStorage.setItem('themeId', id);
+    },
+    [v.themeId ?? '', v.mode],
+  );
+}
 
 // assertNoBlockingViolations here is just fixtures.ts's shared
 // assertNoBlockingA11yViolations under its old local name — scanning only
@@ -85,7 +101,7 @@ type Theme = (typeof THEMES)[number];
 const assertNoBlockingViolations = assertNoBlockingA11yViolations;
 
 async function gotoWithTheme(page: Page, route: string, theme: Theme): Promise<void> {
-  await page.addInitScript((t) => localStorage.setItem('themePreference', t), theme);
+  await applyTheme(page, theme);
   await page.goto(route);
   await waitForLoading(page);
 }
@@ -400,7 +416,7 @@ test.describe('status text and landmarks (#1792)', {
       // Not gotoWithTheme: waitForLoading's height-stability poll never settles
       // on this page under the Playwright harness (page.evaluate stalls), and the
       // existing systemEvents.spec.ts likewise skips it for /system-status.
-      await page.addInitScript((t) => localStorage.setItem('themePreference', t), theme);
+      await applyTheme(page, theme);
       await page.goto('/system-status');
       await expect(page.getByText('Overall status')).toBeVisible();
       await expect(page.getByText('Degraded').first()).toBeVisible();

@@ -1577,6 +1577,19 @@
         "system": "Utiliser la valeur par défaut du système",
         "light": "Mode clair",
         "dark": "Mode sombre"
+      },
+      "palette": {
+        "label": "Thème de couleurs",
+        "description": "Choisissez la palette de couleurs. Elle s'associe au mode clair ou sombre ci-dessus.",
+        "lowContrastNote": "Le contraste faible est un thème de confort facultatif. Son texte et ses bordures sont volontairement sous le contraste minimal WCAG AA : certaines personnes liront plus difficilement.",
+        "groups": {
+          "everyday": "Au quotidien",
+          "seasonal": "Saisonniers",
+          "accessibility": "Accessibilité"
+        },
+        "names": {
+          "mycorrhizal": "Mycorhize"
+        }
       }
     },
     "selfContact": {

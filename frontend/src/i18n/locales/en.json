@@ -1582,6 +1582,19 @@
         "system": "Use system default",
         "light": "Light mode",
         "dark": "Dark mode"
+      },
+      "palette": {
+        "label": "Color theme",
+        "description": "Choose the color scheme. It works together with light and dark mode above.",
+        "lowContrastNote": "Low contrast is an opt-in comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.",
+        "groups": {
+          "everyday": "Everyday",
+          "seasonal": "Seasonal",
+          "accessibility": "Accessibility"
+        },
+        "names": {
+          "mycorrhizal": "Mycorrhizal"
+        }
       }
     },
     "selfContact": {
