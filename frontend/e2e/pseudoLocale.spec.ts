@@ -491,13 +491,6 @@ const DATA_SETTINGS_OVERFLOWS: readonly KnownOffence[] = [
     count: 1,
     reason: 'Data Import buttons are a non-wrapping row at 600px; follow-up layout fix.',
   },
-  {
-    kind: 'overflow',
-    where: 'button.MuiButtonBase-root.MuiButton-root',
-    detail: '"⟦Ímpórt fróm Méérkát~~~~~~~~⟧" 125>120',
-    count: 1,
-    reason: 'Data Import buttons are a non-wrapping row at 600px; follow-up layout fix.',
-  },
 ];
 
 /**
