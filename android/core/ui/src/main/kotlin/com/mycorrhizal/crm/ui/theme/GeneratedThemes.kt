@@ -38,7 +38,7 @@ data class ThemeColors(
     val borderSubtle: Color,
     val focusRing: Color,
     val textOnBrand: Color,
-    val textOnBrandMuted: Color,
+    val textOnBrandMuted: Color
 )
 
 data class ThemePalette(
@@ -46,7 +46,7 @@ data class ThemePalette(
     val dark: ThemeColors,
     val tier: ThemeTier,
     val group: ThemeGroup,
-    val sortOrder: Int,
+    val sortOrder: Int
 )
 
 const val DEFAULT_THEME_ID = "mycorrhizal"
@@ -85,7 +85,7 @@ val GeneratedThemes: Map<String, ThemePalette> =
                 borderSubtle = Color(0xFFD5CDBF),
                 focusRing = Color(0xFF3E543E),
                 textOnBrand = Color(0xFFFFFFFF),
-                textOnBrandMuted = Color(0xFFC5CCC5),
+                textOnBrandMuted = Color(0xFFC5CCC5)
             ),
             dark = ThemeColors(
                 primaryMain = Color(0xFF9EB698),
@@ -118,10 +118,10 @@ val GeneratedThemes: Map<String, ThemePalette> =
                 borderSubtle = Color(0xFF453F34),
                 focusRing = Color(0xFF9EB698),
                 textOnBrand = Color(0xFF1E1A13),
-                textOnBrandMuted = Color(0xFF3E4134),
+                textOnBrandMuted = Color(0xFF3E4134)
             ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.EVERYDAY,
-            sortOrder = 10,
-        ),
+            sortOrder = 10
+        )
     )

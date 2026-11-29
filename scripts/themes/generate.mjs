@@ -146,9 +146,10 @@ export function webCss(themes) {
 const ktColor = (hex) => `Color(0xFF${hex.slice(1)})`;
 
 export function androidKotlin(themes) {
+  // The project's detekt/ktlint style forbids trailing commas, so lists are joined, not suffixed.
   const fields = ALL_ROLES.map(camelPath);
   const ctor = (mode, ind) =>
-    `ThemeColors(\n${ALL_ROLES.map((r) => `${ind}    ${camelPath(r)} = ${ktColor(getPath(mode, r).hex)},`).join('\n')}\n${ind})`;
+    `ThemeColors(\n${ALL_ROLES.map((r) => `${ind}    ${camelPath(r)} = ${ktColor(getPath(mode, r).hex)}`).join(',\n')}\n${ind})`;
   const entries = themes
     .map(
       (t) => `        "${t.id}" to ThemePalette(
@@ -156,10 +157,10 @@ export function androidKotlin(themes) {
             dark = ${ctor(t.dark, '            ')},
             tier = ThemeTier.${t.tier.toUpperCase().replace('-', '_')},
             group = ThemeGroup.${t.group.toUpperCase()},
-            sortOrder = ${t.sortOrder},
-        ),`,
+            sortOrder = ${t.sortOrder}
+        )`,
     )
-    .join('\n');
+    .join(',\n');
   return `// ${HEADER}
 package com.mycorrhizal.crm.ui.theme
 
@@ -170,7 +171,7 @@ enum class ThemeTier { STANDARD, HIGH_CONTRAST, LOW_CONTRAST }
 enum class ThemeGroup { EVERYDAY, SEASONAL, ACCESSIBILITY }
 
 data class ThemeColors(
-${fields.map((f) => `    val ${f}: Color,`).join('\n')}
+${fields.map((f) => `    val ${f}: Color`).join(',\n')}
 )
 
 data class ThemePalette(
@@ -178,7 +179,7 @@ data class ThemePalette(
     val dark: ThemeColors,
     val tier: ThemeTier,
     val group: ThemeGroup,
-    val sortOrder: Int,
+    val sortOrder: Int
 )
 
 const val DEFAULT_THEME_ID = "${DEFAULT_THEME_ID}"
