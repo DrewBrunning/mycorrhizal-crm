@@ -1,0 +1,102 @@
+---
+title: Theme standards
+parent: Development
+nav_order: 30
+---
+
+# Theme standards
+
+A theme is one file, `assets/themes/<id>.json`, validated against `assets/themes/theme.schema.json`.
+It carries **colour only** — no platform names, no per-platform overrides. The checker
+(`scripts/themes/standard.mjs`) is the executable form of this page; if they disagree, fix the one
+that is wrong in the same change.
+
+## File format
+
+```json
+{ "id": "mycorrhizal", "label": "Mycorrhizal", "group": "everyday", "sortOrder": 10,
+  "tier": "standard", "vision": "protanopia", "borderWidth": 1, "focusRingWidth": 2,
+  "light": { "...roles": "..." }, "dark": { "...roles": "..." } }
+```
+
+- `id` is kebab-case and equals the file name. `group` is `everyday|seasonal|accessibility`;
+  `tier` is `standard|high-contrast|low-contrast`; `vision` (optional) is `protanopia|deuteranopia|tritanopia|monochromacy`.
+- **Both modes are mandatory.** Each role value is `{ "hex": "#RRGGBB", "oklch": {l,c,h} }`; the hex is
+  authoritative for contrast maths and `oklch` must agree with it (tolerance 0.02 in OKLab).
+- Roles: `primary`, `secondary`, `success`, `warning`, `error`, `info` (each `main`, `dark`,
+  `contrastText`), `background.default|paper`, `surface.default|raised|sunken`,
+  `text.primary|secondary|onBrand|onBrandMuted`, `border.subtle|strong`, `focus.ring`, `divider`.
+
+## Derived roles
+
+A theme file may omit the derivable roles; `scripts/themes/derive.mjs` fills them (an explicit value
+always wins, so derive is idempotent):
+
+| Role | Rule |
+|---|---|
+| `*.dark` (hover/pressed) | `main` with OKLab L −0.05 |
+| `surface.sunken` | `background.default` with OKLab L −0.025 (light) / −0.03 (dark) |
+| `border.subtle` | `background.paper` with L −0.08 (light) / +0.10 (dark), stepped 0.01 until it reaches the tier's floor against `background.paper` (1.2:1; 4.5:1 for `high-contrast`) |
+| `focus.ring` | `primary.main`; falls back to `border.strong` if it is under the tier's focus floor on either background |
+| `text.onBrand` | `primary.contrastText` |
+| `text.onBrandMuted` | `text.onBrand` at 70% over `primary.main`, alpha raised 5% at a time until 4.5:1 (7:1 `high-contrast`, 3:1 `low-contrast`) |
+
+## The standard
+
+Contrast ratios are computed from the hex values (WCAG relative luminance) against **both**
+`background.default` and `background.paper`.
+
+| Rule | `standard` | `high-contrast` | `low-contrast` |
+|---|---|---|---|
+| `text.primary` | ≥ 7:1 | 10:1 – 15:1 | 3:1 – 6:1 |
+| `text.secondary` | ≥ 4.5:1 | ≥ 7:1 | 3:1 – 6:1 |
+| status `main` / `primary.main` used as text | ≥ 4.5:1 | ≥ 7:1 | 3:1 – 6:1 |
+| every `contrastText` on its own `main` | ≥ 4.5:1 | ≥ 7:1 | ≥ 3:1 |
+| `focus.ring` | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
+| `border.strong` (form controls) vs `background.paper` | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
+| `border.subtle` (decorative) vs `background.paper` | ≥ 1.2:1 | ≥ 4.5:1 | ≥ 1.2:1 |
+| `borderWidth` / `focusRingWidth` | default 1 / 2 | ≥ 2 / ≥ 3 | default |
+
+The checker also holds `text.onBrand` to the `contrastText` row and `text.onBrandMuted` to the
+tier's muted floor, both on `primary.main`.
+
+`low-contrast` knowingly fails WCAG AA. It is an opt-in accommodation, never auto-selected; its
+picker description states the trade-off; axe `color-contrast` is skipped for this tier only; the
+accessibility statement says so.
+
+### Colour-vision rules
+
+When a theme declares `vision`, simulate each of `success.main`, `warning.main`, `error.main`,
+`info.main` and `primary.main` with the Machado 2009 severity-1.0 matrices on linear sRGB
+(`scripts/themes/color.mjs`, `MACHADO`); monochromacy is the colour's relative luminance as gray.
+Then in OKLab:
+
+- every pair of the four status colours must be at least **0.10** apart
+  (`VISION_MIN_DELTA`); for monochromacy at least **0.08** apart in L
+  (`MONOCHROMACY_MIN_DELTA_L`);
+- for the three chromatic visions, `primary.main` must also be at least 0.10 from each status colour.
+
+Themes without `vision` get the same report as non-failing advisories. Status meaning is never
+carried by colour alone (icon plus text).
+
+## How a theme is verified
+
+1. **The checker** proves the colour values meet the tier: `node scripts/themes/standard.mjs assets/themes/*.json`
+   and `node --test 'scripts/themes/*.test.mjs'`, run in the `Frontend (Vitest)` job.
+2. **The internal theme gallery** (#3055) is where a theme is inspected visually at design time and
+   scanned with axe on every PR.
+3. **The release / dry-run battery** runs the real main flows (the accessibility spec) under every
+   theme × mode with `A11Y_ALL_THEMES=1`.
+
+## Adding a theme
+
+Add `assets/themes/<id>.json` with the key roles, run the checker, then regenerate both targets:
+
+```bash
+node scripts/themes/standard.mjs assets/themes/*.json
+node scripts/themes/generate.mjs --target web
+node scripts/themes/generate.mjs --target android
+```
+
+No code edits are needed: the web registry and the Android `GeneratedThemes` map are built from the
+generated artifacts (`scripts/themes/generate.test.mjs` proves a fixture theme flows through).

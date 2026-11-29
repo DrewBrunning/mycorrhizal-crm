@@ -125,6 +125,10 @@ backend:
 
 frontend:
   - 'frontend/**'
+  # Theme files and their tooling (#3041): the generated web tokens and
+  # colors.css are checked by the Frontend (Vitest) job.
+  - 'assets/themes/**'
+  - 'scripts/themes/**'
   # Shared repo-root fixtures consumed by vitest through `@testdata`:
   # contract fixtures, the deep-link vectors and the geo: URI parity fixture.
   - 'testdata/contract-fixtures/**'
@@ -133,6 +137,9 @@ frontend:
 
 android:
   - 'android/**'
+  # Theme files generate GeneratedThemes.kt (#3041).
+  - 'assets/themes/**'
+  - 'scripts/themes/**'
   # The Android JVM tests stage these same shared fixtures as resources
   # (core:network, core:model, core:data and app).
   - 'testdata/contract-fixtures/**'

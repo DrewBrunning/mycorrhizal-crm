@@ -75,6 +75,10 @@ This file is the frontend contract. Android shares the trap IDs below.
   (`src/hooks/`); the e2e suite asserts focus survives. `e2e/pseudoLocale.spec.ts` (`qps`) and
   the nightly populated axe sweep catch untranslated text and a11y regressions the unit tests
   cannot (`docs/development/testing.md`).
+- **Theme tokens are generated** (#3041): `src/themes/generated/tokens.ts` and `src/colors.css` come from
+  `assets/themes/*.json` via `node scripts/themes/generate.mjs --target web` — never hand-edited;
+  drift test `scripts/themes/generate.test.mjs` (CI: `Frontend (Vitest)`). The contrast rules are
+  `docs/design/theme-standards.md`; a new theme is a data-only file.
 - Generated TS types: `src/generated/openapi.ts` is generated from `openapi.yaml` by
   `cd backend && go run ./cmd/gentsapi` — never hand-edited. The hand-written types in `src/api/*.ts`
   are pinned to it by `src/api/contractConformance.ts` (types only; imported by nothing): `tsc` fails

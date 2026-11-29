@@ -107,3 +107,9 @@ trap #4) — there is no dynamic type-list endpoint. Adding a token backend-side
 Kotlin copy (`core/model/.../registry/`, `ContactFieldKey`, etc.) by hand, with a comment noting the
 mirror. The network models in `core/model/network` are pinned against the shared contract fixtures;
 the generated TS types do not cover Kotlin, so contract changes need a deliberate Android review.
+
+## Generated theme palettes
+
+`core/ui/.../theme/GeneratedThemes.kt` is generated from `assets/themes/*.json` by
+`node scripts/themes/generate.mjs --target android` — never hand-edited; drift test
+`scripts/themes/generate.test.mjs`. Standard: `docs/design/theme-standards.md`.

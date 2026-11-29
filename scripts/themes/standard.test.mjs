@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { checkTheme, KEY_ROLES, MONOCHROMACY_MIN_DELTA_L, VISION_MIN_DELTA } from './standard.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const load = (name) => JSON.parse(readFileSync(join(here, 'testdata', `${name}.json`), 'utf8'));
+
+test('every pass-* fixture satisfies the standard', () => {
+  const names = readdirSync(join(here, 'testdata')).filter((f) => f.startsWith('pass-'));
+  assert.ok(names.length >= 4);
+  for (const f of names) {
+    const r = checkTheme(load(f.replace('.json', '')));
+    assert.equal(r.ok, true, `${f}: ${JSON.stringify(r.failures)}`);
+  }
+});
+
+// fixture -> [mode, pair substring] the failure must name (rule coverage).
+const EXPECTED = {
+  'fail-text-primary': ['light', 'text.primary on background.default'],
+  'fail-text-secondary': ['dark', 'text.secondary on background.paper'],
+  'fail-colour-as-text': ['light', 'warning.main as text on background.paper'],
+  'fail-contrast-text': ['dark', 'primary.contrastText on primary.main'],
+  'fail-focus-ring': ['light', 'focus.ring on background.paper'],
+  'fail-border-strong': ['dark', 'border.strong on background.paper'],
+  'fail-border-subtle': ['light', 'border.subtle on background.paper'],
+  'fail-hc-text-too-bright': ['light', 'text.primary on background.default'],
+  'fail-hc-widths': [null, 'borderWidth'],
+  'fail-lc-text-too-contrasty': ['light', 'text.primary on background.default'],
+  'fail-vision': ['light', 'under protanopia'],
+  'fail-missing-dark': [null, 'dark mode is mandatory'],
+  'fail-oklch-mismatch': ['light', 'primary.main: oklch does not match hex'],
+};
+
+for (const [name, [mode, pair]] of Object.entries(EXPECTED)) {
+  test(`${name} fails naming the pair and ratio`, () => {
+    const r = checkTheme(load(name));
+    assert.equal(r.ok, false);
+    const hit = r.failures.find((f) => f.mode === mode && f.pair.includes(pair));
+    assert.ok(hit, `no failure for [${mode}] ${pair}; got ${JSON.stringify(r.failures.map((f) => [f.mode, f.pair]))}`);
+    assert.ok(hit.required !== undefined);
+  });
+}
+
+test('every fail-* fixture is covered by EXPECTED', () => {
+  const names = readdirSync(join(here, 'testdata')).filter((f) => f.startsWith('fail-')).map((f) => f.replace('.json', ''));
+  assert.deepEqual(names.sort(), Object.keys(EXPECTED).sort());
+});
+
+test('breaking one value in a passing theme names the pair and ratio', () => {
+  const t = load('pass-standard');
+  t.light.text.secondary = { hex: '#C0C0C0' };
+  const r = checkTheme(t);
+  const f = r.failures.find((x) => x.pair === 'text.secondary on background.default');
+  assert.ok(f && f.ratio < 4.5 && f.required === '>=4.5' && f.mode === 'light');
+});
+
+test('failure shape carries mode, pair, ratio, required', () => {
+  const f = checkTheme(load('fail-text-primary')).failures[0];
+  assert.deepEqual(Object.keys(f).sort(), ['mode', 'pair', 'ratio', 'required']);
+  assert.equal(typeof f.ratio, 'number');
+});
+
+test('themes without vision get advisories, not failures', () => {
+  const r = checkTheme(load('pass-standard'));
+  assert.equal(r.ok, true);
+  assert.ok(r.advisories.length > 0);
+  assert.ok(r.advisories.every((a) => a.pair.includes(' under ')));
+});
+
+test('vision thresholds are the documented constants', () => {
+  assert.equal(VISION_MIN_DELTA, 0.1);
+  assert.equal(MONOCHROMACY_MIN_DELTA_L, 0.08);
+});
+
+test('monochromacy declares an L-only rule', () => {
+  const t = { ...load('pass-standard'), vision: 'monochromacy' };
+  const r = checkTheme(t);
+  assert.ok(r.failures.every((f) => f.pair.includes('monochromacy') && f.required === `>=${MONOCHROMACY_MIN_DELTA_L}`));
+  assert.ok(r.failures.length > 0);
+});
+
+test('rejects bad ids, groups and missing key roles', () => {
+  const t = load('pass-standard');
+  t.id = 'Bad_ID';
+  t.group = 'nope';
+  delete t.light.text.primary;
+  const msgs = checkTheme(t).failures.map((f) => f.pair);
+  assert.ok(msgs.some((m) => m.includes('id must be kebab-case')));
+  assert.ok(msgs.some((m) => m.includes('group must be')));
+  assert.ok(msgs.some((m) => m.includes('light.text.primary is missing')));
+});
+
+test('theme.schema.json requires the same key roles the checker does', () => {
+  const schema = JSON.parse(readFileSync(join(here, '..', '..', 'assets', 'themes', 'theme.schema.json'), 'utf8'));
+  const roles = schema.$defs.roles;
+  assert.deepEqual([...roles.required].sort(), [...new Set(KEY_ROLES.map((r) => r.split('.')[0]))].sort());
+  assert.deepEqual(schema.required.sort(), ['dark', 'group', 'id', 'label', 'light', 'sortOrder', 'tier']);
+});
+
+test('every committed theme file passes the standard and is named by its id', () => {
+  const dir = join(here, '..', '..', 'assets', 'themes');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'theme.schema.json');
+  assert.ok(files.includes('mycorrhizal.json'));
+  for (const f of files) {
+    const t = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+    assert.equal(t.id, f.replace('.json', ''));
+    const r = checkTheme(t);
+    assert.equal(r.ok, true, `${f}: ${JSON.stringify(r.failures)}`);
+  }
+});
+
+test('CLI accepts the documented assets/themes/*.json glob (schema file is skipped)', () => {
+  const dir = join(here, '..', '..', 'assets', 'themes');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => join(dir, f));
+  assert.ok(files.some((f) => f.endsWith('theme.schema.json')));
+  const r = spawnSync(process.execPath, [join(here, 'standard.mjs'), ...files], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+});
