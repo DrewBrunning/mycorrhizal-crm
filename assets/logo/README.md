@@ -1,7 +1,7 @@
 # Logo
 
 Canonical logo assets — the mushroom-and-mycelium mark, shared across the web app (`frontend/public/`)
-and any future mobile clients, same reasoning as `assets/fonts/` and `assets/colors/`.
+and any future mobile clients, same reasoning as `assets/fonts/` and `assets/themes/`.
 
 There are now **two silhouettes**, not one, because a single mark can't serve both jobs well:
 
@@ -33,7 +33,7 @@ present in the source composition (~64% of the canvas — comfortably inside the
 icons need, no extra padding required).
 
 Note on `icon-dark-*`'s background: sampled at exactly `#2B261B`, which is close to but not identical to
-any named `bone` dark-mode token in `assets/colors/tokens.json` (nearest is `bone.active` at `#2A261E`).
+any named `bone` dark-mode token in `assets/themes/mycorrhizal.json` (nearest is `bone.active` at `#2A261E`).
 Worth snapping to an actual token next time these are regenerated — `#2B261B` isn't derived from the
 palette file, just close to it.
 

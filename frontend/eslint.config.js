@@ -44,6 +44,7 @@ export default tseslint.config(
       'test-results-sw/**',
       // Generated from backend/openapi.yaml by `go run ./cmd/gentsapi`; never hand-edited.
       'src/generated/**',
+      'src/themes/generated/**',
     ],
   },
   tseslint.configs.recommended,

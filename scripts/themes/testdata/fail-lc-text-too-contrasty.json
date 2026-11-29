@@ -1,0 +1,371 @@
+{
+  "id": "fail-lc-text-too-contrasty",
+  "label": "Fixture LC",
+  "group": "accessibility",
+  "sortOrder": 900,
+  "tier": "low-contrast",
+  "light": {
+    "primary": {
+      "main": {
+        "oklch": {
+          "l": 0.5465,
+          "c": 0.0594,
+          "h": 144.7
+        },
+        "hex": "#5B7A5B"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#FFFFFF"
+      }
+    },
+    "secondary": {
+      "main": {
+        "oklch": {
+          "l": 0.6713,
+          "c": 0.0294,
+          "h": 135
+        },
+        "hex": "#8E9A88"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 0.2393,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#1F1F1F"
+      }
+    },
+    "success": {
+      "main": {
+        "oklch": {
+          "l": 0.5599,
+          "c": 0.0585,
+          "h": 155.9
+        },
+        "hex": "#587F66"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#FFFFFF"
+      }
+    },
+    "warning": {
+      "main": {
+        "oklch": {
+          "l": 0.5997,
+          "c": 0.0881,
+          "h": 82.6
+        },
+        "hex": "#9A7B3E"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#FFFFFF"
+      }
+    },
+    "error": {
+      "main": {
+        "oklch": {
+          "l": 0.5769,
+          "c": 0.0896,
+          "h": 27.4
+        },
+        "hex": "#A8645C"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#FFFFFF"
+      }
+    },
+    "info": {
+      "main": {
+        "oklch": {
+          "l": 0.5709,
+          "c": 0.0697,
+          "h": 297.4
+        },
+        "hex": "#7C6F9C"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#FFFFFF"
+      }
+    },
+    "background": {
+      "default": {
+        "oklch": {
+          "l": 0.9377,
+          "c": 0.0087,
+          "h": 84.6
+        },
+        "hex": "#EDEAE4"
+      },
+      "paper": {
+        "oklch": {
+          "l": 0.9076,
+          "c": 0.0116,
+          "h": 84.6
+        },
+        "hex": "#E4E0D8"
+      }
+    },
+    "surface": {
+      "default": {
+        "oklch": {
+          "l": 0.9076,
+          "c": 0.0116,
+          "h": 84.6
+        },
+        "hex": "#E4E0D8"
+      },
+      "raised": {
+        "oklch": {
+          "l": 0.9377,
+          "c": 0.0087,
+          "h": 84.6
+        },
+        "hex": "#EDEAE4"
+      }
+    },
+    "text": {
+      "primary": {
+        "oklch": {
+          "l": 0,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#000000"
+      },
+      "secondary": {
+        "oklch": {
+          "l": 0.5601,
+          "c": 0.0131,
+          "h": 84.6
+        },
+        "hex": "#78746C"
+      }
+    },
+    "border": {
+      "strong": {
+        "oklch": {
+          "l": 0.5806,
+          "c": 0.0129,
+          "h": 84.6
+        },
+        "hex": "#7E7A72"
+      }
+    },
+    "divider": {
+      "oklch": {
+        "l": 0.5806,
+        "c": 0.0129,
+        "h": 84.6
+      },
+      "hex": "#7E7A72"
+    }
+  },
+  "dark": {
+    "primary": {
+      "main": {
+        "oklch": {
+          "l": 0.6529,
+          "c": 0.0589,
+          "h": 144.9
+        },
+        "hex": "#7A9A7A"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 0.2178,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#1A1A1A"
+      }
+    },
+    "secondary": {
+      "main": {
+        "oklch": {
+          "l": 0.6162,
+          "c": 0.0337,
+          "h": 136.2
+        },
+        "hex": "#7C8A76"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 0.173,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#101010"
+      }
+    },
+    "success": {
+      "main": {
+        "oklch": {
+          "l": 0.663,
+          "c": 0.0663,
+          "h": 159.8
+        },
+        "hex": "#6FA085"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 0.173,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#101010"
+      }
+    },
+    "warning": {
+      "main": {
+        "oklch": {
+          "l": 0.6837,
+          "c": 0.0873,
+          "h": 84
+        },
+        "hex": "#B39558"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 0.173,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#101010"
+      }
+    },
+    "error": {
+      "main": {
+        "oklch": {
+          "l": 0.6999,
+          "c": 0.0848,
+          "h": 26.8
+        },
+        "hex": "#CE8A82"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 0.173,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#101010"
+      }
+    },
+    "info": {
+      "main": {
+        "oklch": {
+          "l": 0.6997,
+          "c": 0.065,
+          "h": 298.2
+        },
+        "hex": "#A396C2"
+      },
+      "contrastText": {
+        "oklch": {
+          "l": 0.173,
+          "c": 0,
+          "h": 0
+        },
+        "hex": "#101010"
+      }
+    },
+    "background": {
+      "default": {
+        "oklch": {
+          "l": 0.2481,
+          "c": 0.004,
+          "h": 84.6
+        },
+        "hex": "#22211F"
+      },
+      "paper": {
+        "oklch": {
+          "l": 0.2809,
+          "c": 0.0056,
+          "h": 91.6
+        },
+        "hex": "#2A2926"
+      }
+    },
+    "surface": {
+      "default": {
+        "oklch": {
+          "l": 0.2809,
+          "c": 0.0056,
+          "h": 91.6
+        },
+        "hex": "#2A2926"
+      },
+      "raised": {
+        "oklch": {
+          "l": 0.2481,
+          "c": 0.004,
+          "h": 84.6
+        },
+        "hex": "#22211F"
+      }
+    },
+    "text": {
+      "primary": {
+        "oklch": {
+          "l": 0.6938,
+          "c": 0.0124,
+          "h": 84.6
+        },
+        "hex": "#A09C94"
+      },
+      "secondary": {
+        "oklch": {
+          "l": 0.6345,
+          "c": 0.0127,
+          "h": 84.6
+        },
+        "hex": "#8E8A82"
+      }
+    },
+    "border": {
+      "strong": {
+        "oklch": {
+          "l": 0.5812,
+          "c": 0.0103,
+          "h": 78.2
+        },
+        "hex": "#7E7A74"
+      }
+    },
+    "divider": {
+      "oklch": {
+        "l": 0.5812,
+        "c": 0.0103,
+        "h": 78.2
+      },
+      "hex": "#7E7A74"
+    }
+  }
+}

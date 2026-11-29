@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "theme.schema.json",
+  "title": "Mycorrhizal theme file (assets/themes/<id>.json)",
+  "description": "Colour only. Both modes are mandatory. Derivable roles (*.dark, surface.sunken, border.subtle, focus.ring, text.onBrand, text.onBrandMuted) may be omitted and are filled by scripts/themes/derive.mjs. scripts/themes/standard.mjs is the executable twin of this schema plus the contrast standard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "label", "group", "sortOrder", "tier", "light", "dark"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "kebab-case; must equal the file name" },
+    "label": { "type": "string", "minLength": 1 },
+    "group": { "enum": ["everyday", "seasonal", "accessibility"] },
+    "sortOrder": { "type": "integer" },
+    "tier": { "enum": ["standard", "high-contrast", "low-contrast"] },
+    "vision": { "enum": ["protanopia", "deuteranopia", "tritanopia", "monochromacy"] },
+    "borderWidth": { "type": "integer", "minimum": 1, "description": "px" },
+    "focusRingWidth": { "type": "integer", "minimum": 1, "description": "px" },
+    "light": { "$ref": "#/$defs/roles" },
+    "dark": { "$ref": "#/$defs/roles" }
+  },
+  "$defs": {
+    "color": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hex"],
+      "properties": {
+        "hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "authoritative for contrast maths" },
+        "oklch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["l", "c", "h"],
+          "properties": { "l": { "type": "number" }, "c": { "type": "number" }, "h": { "type": "number" } }
+        }
+      }
+    },
+    "fill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["main", "contrastText"],
+      "properties": {
+        "main": { "$ref": "#/$defs/color" },
+        "dark": { "$ref": "#/$defs/color" },
+        "contrastText": { "$ref": "#/$defs/color" }
+      }
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primary", "secondary", "success", "warning", "error", "info", "background", "surface", "text", "border", "divider"],
+      "properties": {
+        "primary": { "$ref": "#/$defs/fill" },
+        "secondary": { "$ref": "#/$defs/fill" },
+        "success": { "$ref": "#/$defs/fill" },
+        "warning": { "$ref": "#/$defs/fill" },
+        "error": { "$ref": "#/$defs/fill" },
+        "info": { "$ref": "#/$defs/fill" },
+        "background": {
+          "type": "object", "additionalProperties": false, "required": ["default", "paper"],
+          "properties": { "default": { "$ref": "#/$defs/color" }, "paper": { "$ref": "#/$defs/color" } }
+        },
+        "surface": {
+          "type": "object", "additionalProperties": false, "required": ["default", "raised"],
+          "properties": { "default": { "$ref": "#/$defs/color" }, "raised": { "$ref": "#/$defs/color" }, "sunken": { "$ref": "#/$defs/color" } }
+        },
+        "text": {
+          "type": "object", "additionalProperties": false, "required": ["primary", "secondary"],
+          "properties": {
+            "primary": { "$ref": "#/$defs/color" }, "secondary": { "$ref": "#/$defs/color" },
+            "onBrand": { "$ref": "#/$defs/color" }, "onBrandMuted": { "$ref": "#/$defs/color" }
+          }
+        },
+        "border": {
+          "type": "object", "additionalProperties": false, "required": ["strong"],
+          "properties": { "subtle": { "$ref": "#/$defs/color" }, "strong": { "$ref": "#/$defs/color" } }
+        },
+        "focus": { "type": "object", "additionalProperties": false, "properties": { "ring": { "$ref": "#/$defs/color" } } },
+        "divider": { "$ref": "#/$defs/color" }
+      }
+    }
+  }
+}

@@ -1,18 +1,27 @@
-# Colors
+# Themes
 
-Canonical, platform-agnostic color tokens — shared across the web app (`frontend/src/colors.css`) and
-any future mobile clients, same reasoning as `assets/fonts/`.
+Canonical, platform-agnostic theme files — `assets/themes/<id>.json`, validated by
+`theme.schema.json` and `scripts/themes/standard.mjs`, and turned into web and Android code by
+`scripts/themes/generate.mjs`. The standard every theme must meet is `docs/design/theme-standards.md`.
 
-`tokens.json` is the source of truth: 8 core primitive tokens (`bone`, `parchment`, `paper`, `hypha`,
-`lichen`, `mycelium`, `bark`, `soil`) plus 4 mushroom-themed status tokens (`russula`/error,
-`chanterelle`/warning, `lacarria`/info, `moss`/success), each with a `light` and `dark` value, plus
-computed interaction states (`hover`/`active`/`focusRing`/`disabled` for the core tokens, `hover` for the
-status tokens) for the ones that need them, plus a `semantic` map from role names
-(`background.default`, `brand.primary`, `status.error`, ...) to a token+state pair.
+> **History.** This README was `assets/colors/README.md`, describing the single palette that is now
+> `mycorrhizal.json` (the former `assets/colors/tokens.json`). The sections below document that
+> palette's provenance and derivation; the file format and the contrast rules have moved to the
+> standards doc. In the old file the status colours are named `russula`/`chanterelle`/`laccaria`/`moss`
+> and the surfaces `bone`/`parchment`/`paper`; in the theme file they are the roles `error`/`warning`/
+> `info`/`success` and `background.default`/`background.paper`+`surface.default`/`surface.raised`.
+> `hypha` is `divider` (and `border.strong` is its stronger variant).
+
+**Regenerate** after editing any theme file:
+
+```bash
+node scripts/themes/generate.mjs --target web
+node scripts/themes/generate.mjs --target android
+```
 
 ## Provenance
 
-Base OKLCH values were supplied directly (not derived) — see the `light`/`dark` values in `tokens.json`.
+Base OKLCH values were supplied directly (not derived) — see the `light`/`dark` values in the pre-#3041 `tokens.json` (now `mycorrhizal.json`).
 Hex/RGB were computed from OKLCH using the exact CSS Color Module 4 conversion (OKLCH → OKLab → linear
 sRGB → gamma-companded sRGB, via the standard Björn Ottosson matrices — same math browsers use natively
 for `oklch()`). All 16 base tokens and every derived state land inside sRGB gamut with no clamping.
@@ -59,7 +68,7 @@ pair drops below its grade, and `frontend/e2e/accessibility.spec.ts` runs axe's
 test is the oracle — update the token and this table together, never the table alone.
 
 **Important asymmetry**: in dark mode `mycelium` is bright (`L 0.75`), so a *light* button label fails
-badly (1.73:1) — it needs a *dark* label instead. `tokens.json`'s `contrastOnBrandPrimary` captures this
+badly (1.73:1) — it needs a *dark* label instead. `mycorrhizal.json`'s `primary.contrastText` captures this
 per-mode (`white` in light mode, dark `bone` in dark mode), matching exactly what MUI calls
 `palette.primary.contrastText`. Disabled state contrast (~3.25:1) is intentionally below AA-normal —
 WCAG 1.4.3 explicitly exempts inactive/disabled controls from the contrast requirement.
@@ -87,7 +96,7 @@ actually computing hex/contrast rather than eyeballing the OKLCH values:
   Dark: `moss` -> `#3FAE72`, `russula` -> `#DE8579`, `laccaria` -> `#A898C7` (clears the elevated dialog
   paper, the hardest dark surface). Pinned by `themeAccessibility.test.ts`.
 
-`contrastOnStatusColors` in `tokens.json` records the verified label per token per mode. Two are
+Each status role's `contrastText` in `mycorrhizal.json` records the verified label per mode. Two are
 mode-dependent in the same way `mycelium`'s `contrastText` is (light label in light mode, dark `bone`
 label in dark mode, since dark-mode fills sit at a higher `L`): `russula` and `laccaria`. `chanterelle` is
 dark-label in *both* modes (it's light in both: `L` 0.75/0.78). `moss` follows the same white/dark-`bone`
@@ -102,3 +111,14 @@ The conversion is a straightforward OKLCH→sRGB implementation (no external col
 the matrices in the CSS Color 4 spec / Björn Ottosson's OKLab post if reimplementing). If a base token
 changes, rerun the same derivation formulas above against the new value rather than hand-adjusting the
 derived states, so the whole ramp stays internally consistent.
+
+## Changes made when migrating to the theme schema (#3041)
+
+Values are unchanged from `tokens.json` except one, found by the new checker:
+
+- **light `border.strong`** `#A09277` -> `#918368` (OKLab L −0.05): it was 2.49:1 against
+  `background.paper`, below the 3:1 floor for form-control borders. Now 3.03:1.
+
+The old interaction states without a role in the new schema (`hover`/`active` on surfaces,
+`focusRing`/`disabled` on brand fills) were dropped: the generated CSS carries only the roles in
+`docs/design/theme-standards.md`, and `focus.ring` is derived (see `scripts/themes/derive.mjs`).

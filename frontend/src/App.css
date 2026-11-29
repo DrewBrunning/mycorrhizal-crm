@@ -10,7 +10,7 @@
 
 .App-header {
   background-color: var(--color-background-paper);
-  border-bottom: 1px solid var(--color-border-default);
+  border-bottom: 1px solid var(--color-divider);
   min-height: 80px;
   display: flex;
   flex-direction: row;
@@ -21,12 +21,12 @@
 }
 
 .App-link {
-  color: var(--color-brand-primary);
+  color: var(--color-primary-main);
   text-decoration: none;
   font-weight: 500;
 }
 
 .App-link:hover {
-  color: var(--color-brand-primary-hover);
+  color: var(--color-primary-dark);
   text-decoration: underline;
 }

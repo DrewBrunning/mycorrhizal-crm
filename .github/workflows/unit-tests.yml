@@ -1276,6 +1276,17 @@ jobs:
         working-directory: frontend
         run: yarn install --frozen-lockfile
 
+      # #3041: the theme standard. Every assets/themes/*.json must meet its
+      # tier's contrast rules, the tooling's own tests must pass, and the
+      # generated web/Android artifacts must match the generator's output.
+      # (Node 24: `node --test <dir>` is not supported, hence the glob.)
+      - name: Theme standard (checker, tooling tests, generated-artifact drift)
+        run: |
+          node scripts/themes/standard.mjs assets/themes/*.json
+          node --test 'scripts/themes/*.test.mjs'
+          node scripts/themes/generate.mjs --target web --check
+          node scripts/themes/generate.mjs --target android --check
+
       - name: Run tests with coverage (shuffled)
         working-directory: frontend
         # Issue #2060: a gitignored frontend/.env can set VITE_API_URL, and
