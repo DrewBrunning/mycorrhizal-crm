@@ -147,6 +147,11 @@ ignore:
   # "frontend enum/registry lists are hardcoded mirrors" note — nothing here
   # is actually generated today.
   - "frontend/src/generated/**"
+  # Issue #3041: generated theme palette data (enums + a data class + literal
+  # colour tables, no logic), emitted by scripts/themes/generate.mjs. It is held
+  # to the source JSON by `generate.mjs --target android --check` in CI; its
+  # consumers are covered where they land.
+  - "android/core/ui/src/main/kotlin/com/mycorrhizal/crm/ui/theme/GeneratedThemes.kt"
   # Issue #263: the macrobenchmark harness is on-device instrumentation code
   # (androidx.benchmark.macro) — not unit-testable and deliberately outside the
   # JaCoCo aggregation (the module skips the coverage convention plugin). Keep
