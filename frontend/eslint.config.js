@@ -34,6 +34,17 @@ export const colorLiteralSelectors = [
     message: colorLiteralMessage,
   },
 ];
+// #3047: one radius scale. In sx, `borderRadius` is a multiple of
+// theme.shape.borderRadius: 1 (controls) and 2 (cards/dialogs) are the scale,
+// 0 removes a radius; any other number is an ad-hoc radius.
+const radiusScaleMessage =
+  'Use the radius scale: borderRadius 1 (controls) or 2 (cards/dialogs), set in buildTheme -- no ad-hoc radius numbers.';
+export const radiusScaleSelectors = [
+  {
+    selector: "Property[key.name='borderRadius'] > Literal[raw=/^(?!0$|1$|2$)\\d+(\\.\\d+)?$/]",
+    message: radiusScaleMessage,
+  },
+];
 const colorLiteralExemptFiles = [
   'src/themes/**',
   'src/utils/circleColors.ts',
@@ -186,7 +197,12 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: [...monthDayExemptFiles, ...colorLiteralExemptFiles],
     rules: {
-      'no-restricted-syntax': ['error', monthDaySelector, ...colorLiteralSelectors],
+      'no-restricted-syntax': [
+        'error',
+        monthDaySelector,
+        ...colorLiteralSelectors,
+        ...radiusScaleSelectors,
+      ],
     },
   },
   {
@@ -194,7 +210,7 @@ export default tseslint.config(
     files: monthDayExemptFiles,
     ignores: colorLiteralExemptFiles,
     rules: {
-      'no-restricted-syntax': ['error', ...colorLiteralSelectors],
+      'no-restricted-syntax': ['error', ...colorLiteralSelectors, ...radiusScaleSelectors],
     },
   },
   {

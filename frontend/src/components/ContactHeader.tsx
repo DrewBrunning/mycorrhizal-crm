@@ -979,7 +979,7 @@ export default function ContactHeader({
                           variant="rounded"
                           width={90}
                           height={24}
-                          sx={{ ml: 1, flexShrink: 0, borderRadius: 4 }}
+                          sx={{ ml: 1, flexShrink: 0, borderRadius: 2 }}
                         />
                       )}
                       {score && (

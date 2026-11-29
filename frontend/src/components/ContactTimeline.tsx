@@ -117,7 +117,7 @@ export default function ContactTimeline({
                 <Typography variant="caption" sx={timelineMobileDateSx}>
                   {partialDateDisplay(event.date, formatBirthday)}
                 </Typography>
-                <Paper elevation={1} sx={{ p: 1.5 }}>
+                <Paper sx={{ p: 1.5 }}>
                   <Typography variant="subtitle1" component="p" sx={{ fontWeight: 500 }}>
                     {t(`lifeEvent.types.${event.type}`, event.type)}
                   </Typography>
@@ -156,7 +156,7 @@ export default function ContactTimeline({
                 <Typography variant="caption" sx={timelineMobileDateSx}>
                   {isValidDate ? formatDate(calendarDateOnly(item.date)) : item.date || 'N/A'}
                 </Typography>
-                <Paper elevation={1} sx={{ p: 1.5 }}>
+                <Paper sx={{ p: 1.5 }}>
                   <Typography variant="subtitle1" component="p" sx={{ fontWeight: 500 }}>
                     {t(`timeline.gift.${gift.status}`, gift.status)}
                   </Typography>
@@ -211,7 +211,7 @@ export default function ContactTimeline({
                 <Typography variant="caption" sx={timelineMobileDateSx}>
                   {isValidDate ? formatDate(item.date) : item.date || 'N/A'}
                 </Typography>
-                <Paper elevation={1} sx={{ p: 1.5 }}>
+                <Paper sx={{ p: 1.5 }}>
                   <Typography variant="subtitle1" component="p" sx={{ fontWeight: 500 }}>
                     {event.type === 'photo-appearance'
                       ? t('externalLinks.activity.photoAppearance')
@@ -285,7 +285,6 @@ export default function ContactTimeline({
                 {dateLabel}
               </Typography>
               <Paper
-                elevation={1}
                 sx={{
                   p: 1.5,
                   position: 'relative',

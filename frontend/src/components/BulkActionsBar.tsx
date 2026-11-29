@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Circle } from '../api/circles';
 import type { Tag } from '../api/tags';
+import Surface from './Surface';
 
 interface BulkActionsBarProps {
   selectedCount: number;
@@ -65,12 +66,11 @@ export default function BulkActionsBar({
   if (loadedCount === 0) return null;
 
   return (
-    <Box
+    <Surface
+      variant="inset"
       sx={{
         mb: { xs: 1, sm: 2 },
         p: { xs: 0.5, sm: 1.5 },
-        bgcolor: 'action.selected',
-        borderRadius: 1,
         display: 'flex',
         alignItems: 'center',
         gap: 1,
@@ -228,6 +228,6 @@ export default function BulkActionsBar({
           </Button>
         </>
       </Box>
-    </Box>
+    </Surface>
   );
 }

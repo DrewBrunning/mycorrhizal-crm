@@ -86,7 +86,7 @@ export default function OverdueCadenceList({
                 border: '1px solid',
                 borderColor: 'warning.main',
                 '&:hover': {
-                  boxShadow: 2,
+                  borderColor: 'border.strong',
                   transform: 'translateY(-1px)',
                   transition: 'all 0.2s',
                 },

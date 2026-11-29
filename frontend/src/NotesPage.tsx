@@ -392,7 +392,6 @@ const NotesPage: React.FC = () => {
               </TimelineSeparator>
               <TimelineContent sx={{ flex: 0.8, minWidth: 0 }}>
                 <Paper
-                  elevation={2}
                   sx={{
                     p: 2,
                     // #196: :focus-within reveals the actions once a button

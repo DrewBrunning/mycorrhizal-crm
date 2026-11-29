@@ -36,7 +36,7 @@ function renderInline(nodes: Inline[], t: (key: string) => string): ReactNode[] 
           <Box
             key={positionalKey(idx)}
             component="code"
-            sx={{ fontFamily: 'monospace', bgcolor: 'action.hover', px: 0.5, borderRadius: 0.5 }}
+            sx={{ fontFamily: 'monospace', bgcolor: 'action.hover', px: 0.5, borderRadius: 1 }}
           >
             {node.text}
           </Box>

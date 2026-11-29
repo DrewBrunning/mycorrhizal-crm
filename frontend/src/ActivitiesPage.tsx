@@ -395,7 +395,6 @@ const ActivitiesPage: React.FC = () => {
                   {activityDateLabel(activity)}
                 </Typography>
                 <Paper
-                  elevation={2}
                   sx={{
                     p: { xs: 1.5, sm: 2 },
                     // #196: :focus-within reveals the actions once a button

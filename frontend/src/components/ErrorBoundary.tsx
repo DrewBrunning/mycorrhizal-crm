@@ -130,7 +130,6 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
             }}
           >
             <Paper
-              elevation={3}
               sx={{
                 p: 4,
                 textAlign: 'center',

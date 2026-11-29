@@ -2,10 +2,22 @@
 // generated theme tokens (src/themes/generated/tokens.ts, from assets/themes/*.json)
 // plus the theme's optional borderWidth / focusRingWidth -- no colour literals.
 // Standard: docs/design/theme-standards.md.
-import { alpha, createTheme, type Theme } from '@mui/material/styles';
+import { createTheme, type Theme } from '@mui/material/styles';
 import type { ThemeRoles } from './generated/tokens';
 
 export type ThemeMode = 'light' | 'dark';
+
+/**
+ * The one radius scale (#3047): `shape.borderRadius` for controls, 2x for
+ * cards/dialogs. Components never carry their own radius numbers -- `sx`
+ * `borderRadius: 1` and `2` are these two steps (they multiply the shape).
+ */
+const CONTROL_RADIUS = 10;
+const CONTAINER_RADIUS = CONTROL_RADIUS * 2;
+
+// MUI's stock elevation shadows, read once so floating-layer overrides stay
+// static style objects (themeAccessibility.test.ts reads them without a theme).
+const { shadows: STOCK_SHADOWS } = createTheme();
 
 export interface BuildThemeOptions {
   /** Theme's optional borderWidth (px); defaults to 1. */
@@ -24,9 +36,14 @@ declare module '@mui/material/styles' {
   interface Palette {
     /** Fixed brand anchor behind the AppBar and its foreground. */
     brandBar: { main: string; contrastText: string };
+    /** Theme roles beyond MUI's palette: the Surface primitive reads these (#3047). */
+    surface: { default: string; raised: string; sunken: string };
+    border: { subtle: string; strong: string };
   }
   interface PaletteOptions {
     brandBar?: { main: string; contrastText: string };
+    surface?: { default: string; raised: string; sunken: string };
+    border?: { subtle: string; strong: string };
   }
 }
 
@@ -72,9 +89,11 @@ export function buildTheme(
       text: { primary: roles.text.primary, secondary: roles.text.secondary },
       divider: roles.divider,
       brandBar,
+      surface: roles.surface,
+      border: roles.border,
     },
 
-    shape: { borderRadius: 10 },
+    shape: { borderRadius: CONTROL_RADIUS },
 
     typography: {
       fontFamily: `"IBM Plex Sans", "Fira Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Helvetica Neue", "Droid Sans", sans-serif`,
@@ -102,15 +121,23 @@ export function buildTheme(
         },
       },
 
-      MuiCard: {
+      // #3047: every Paper-based surface (Card, Accordion, in-page Paper) is an
+      // outlined surface -- a 1px `border.subtle` edge and no shadow. Floating
+      // layers (menus, popovers, dialogs, toasts) put their shadow back below.
+      MuiPaper: {
+        defaultProps: { variant: 'outlined' },
         styleOverrides: {
-          root: dark
-            ? { backgroundImage: 'none', border: `${borderWidth}px solid ${roles.divider}` }
-            : {
-                boxShadow: `0px 1px 2px ${alpha(roles.text.primary, 0.06)}, 0px 2px 8px ${alpha(roles.text.primary, 0.04)}`,
-              },
+          root: { backgroundImage: 'none' },
+          outlined: { borderColor: roles.border.subtle, borderWidth: borderWidth },
         },
       },
+
+      MuiCard: {
+        defaultProps: { variant: 'outlined' },
+        styleOverrides: { root: { borderRadius: CONTAINER_RADIUS } },
+      },
+
+      MuiOutlinedInput: { styleOverrides: { root: { borderRadius: CONTROL_RADIUS } } },
 
       // #2874: MUI gives `.MuiAlert-message` `overflow: auto`; a long unbreakable
       // run would make it an unfocusable scroll container (axe
@@ -121,6 +148,7 @@ export function buildTheme(
         styleOverrides: {
           root: {
             boxShadow: 'none',
+            border: 'none',
             ...(dark ? { backgroundColor: brandBar.main, color: brandBar.contrastText } : {}),
           },
         },
@@ -128,7 +156,6 @@ export function buildTheme(
 
       ...(dark
         ? {
-            MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
             // T62: scoped to color="default" so semantic chips keep their palette colours.
             MuiChip: {
               variants: [
@@ -141,10 +168,35 @@ export function buildTheme(
           }
         : { MuiChip: { styleOverrides: { root: { fontWeight: 500 } } } }),
 
-      // surface.raised: one step above background.paper -- dialogs/menus/popovers.
-      MuiDialog: { styleOverrides: { paper: { backgroundColor: roles.surface.raised } } },
-      MuiPopover: { styleOverrides: { paper: { backgroundColor: roles.surface.raised } } },
-      MuiMenu: { styleOverrides: { paper: { backgroundColor: roles.surface.raised } } },
+      // surface.raised: one step above background.paper -- floating layers, which
+      // are the only Paper-based things that keep a shadow (#3047).
+      MuiDialog: {
+        styleOverrides: {
+          paper: {
+            backgroundColor: roles.surface.raised,
+            borderRadius: CONTAINER_RADIUS,
+            boxShadow: STOCK_SHADOWS[24],
+          },
+        },
+      },
+      MuiPopover: {
+        styleOverrides: {
+          paper: { backgroundColor: roles.surface.raised, boxShadow: STOCK_SHADOWS[8] },
+        },
+      },
+      MuiMenu: {
+        styleOverrides: {
+          paper: { backgroundColor: roles.surface.raised, boxShadow: STOCK_SHADOWS[8] },
+        },
+      },
+      MuiAutocomplete: {
+        styleOverrides: {
+          paper: { backgroundColor: roles.surface.raised, boxShadow: STOCK_SHADOWS[8] },
+        },
+      },
+      MuiSnackbarContent: {
+        styleOverrides: { root: { boxShadow: STOCK_SHADOWS[6] } },
+      },
 
       // #194: honour prefers-reduced-motion (WCAG 2.3.3) globally.
       MuiCssBaseline: { styleOverrides: REDUCED_MOTION },
