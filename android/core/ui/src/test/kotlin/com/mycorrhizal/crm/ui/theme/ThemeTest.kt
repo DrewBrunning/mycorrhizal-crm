@@ -1,11 +1,14 @@
 package com.mycorrhizal.crm.ui.theme
 
 import android.content.Context
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.test.core.app.ApplicationProvider
+import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,28 +49,104 @@ class ThemeTest {
     }
 
     @Test
-    fun `color palette carries the web tokens exactly`() {
-        assertEquals(Color(0xFF3E543E), MycorrhizalColors.mycelium) // primary
-        assertEquals(Color(0xFFFAF5EA), MycorrhizalColors.bone) // surface
-        assertEquals(Color(0xFF30271F), MycorrhizalColors.bark) // onSurface
-        assertEquals(Color(0xFFAD5349), MycorrhizalColors.russula) // error
-        // #206: moss (#0D844C) and laccaria (#7B6B98) were darkened so they
-        // clear 4.5:1 as text on parchment -- a deliberate Android-side
-        // divergence from the web tokens (pinned by ThemeContrastTest).
-        assertEquals(Color(0xFF0A6E3F), MycorrhizalColors.moss) // tertiary/success
-        assertEquals(Color(0xFF655681), MycorrhizalColors.laccaria) // info
+    fun `default theme id matches the repository constant and exists`() {
+        assertEquals(AppSettingsRepository.THEME_ID_DEFAULT, DEFAULT_THEME_ID)
+        assertTrue(GeneratedThemes.containsKey(DEFAULT_THEME_ID))
     }
 
     @Test
-    fun `dark palette carries the web tokens exactly`() {
-        assertEquals(Color(0xFF9EB698), MycorrhizalColors.myceliumDark)
-        assertEquals(Color(0xFF1E1A13), MycorrhizalColors.boneDark)
-        assertEquals(Color(0xFFEAE4DA), MycorrhizalColors.barkDark)
-        // #206: mossDark (#349D62) and russulaDark (#C4675D) were lightened so
-        // they clear 4.5:1 on paperDark (dialogs) -- a deliberate Android-side
-        // divergence from the web tokens (pinned by ThemeContrastTest).
-        assertEquals(Color(0xFF4BB477), MycorrhizalColors.mossDark)
-        assertEquals(Color(0xFFDE857B), MycorrhizalColors.russulaDark)
+    fun `unknown theme ids resolve to the default theme`() {
+        assertEquals(DEFAULT_THEME_ID, resolveThemeId(null))
+        assertEquals(DEFAULT_THEME_ID, resolveThemeId("no-such-theme"))
+        assertEquals(DEFAULT_THEME_ID, resolveThemeId(""))
+        assertEquals(DEFAULT_THEME_ID, resolveThemeId(DEFAULT_THEME_ID))
+    }
+
+    /** The mapping table in Theme.kt's KDoc, asserted against the generated palette (no literals). */
+    private fun assertMapping(c: ThemeColors, s: ColorScheme) {
+        assertEquals(c.primaryMain, s.primary)
+        assertEquals(c.primaryContrastText, s.onPrimary)
+        assertEquals(c.secondaryMain, s.secondary)
+        assertEquals(c.secondaryContrastText, s.onSecondary)
+        assertEquals(c.successMain, s.tertiary)
+        assertEquals(c.successContrastText, s.onTertiary)
+        assertEquals(c.errorMain, s.error)
+        assertEquals(c.errorContrastText, s.onError)
+        assertEquals(c.backgroundDefault, s.background)
+        assertEquals(c.backgroundDefault, s.surface)
+        assertEquals(c.surfaceDefault, s.surfaceVariant)
+        assertEquals(c.surfaceDefault, s.surfaceContainerLow)
+        assertEquals(c.surfaceDefault, s.surfaceContainerHighest)
+        assertEquals(c.surfaceRaised, s.surfaceContainer)
+        assertEquals(c.surfaceRaised, s.surfaceContainerHigh)
+        assertEquals(c.surfaceSunken, s.surfaceContainerLowest)
+        assertEquals(c.textPrimary, s.onSurface)
+        assertEquals(c.textPrimary, s.onBackground)
+        assertEquals(c.textSecondary, s.onSurfaceVariant)
+        assertEquals(c.borderStrong, s.outline)
+        assertEquals(c.borderSubtle, s.outlineVariant)
+    }
+
+    @Test
+    fun `every generated theme maps onto the Material colour scheme as documented`() {
+        GeneratedThemes.forEach { (id, palette) ->
+            assertMapping(palette.light, colorSchemeFor(palette.light, darkTheme = false))
+            assertMapping(palette.dark, colorSchemeFor(palette.dark, darkTheme = true))
+            assertEquals(id, resolveThemeId(id))
+        }
+    }
+
+    @Test
+    fun `warning colours come from the warning role`() {
+        GeneratedThemes.values.forEach { palette ->
+            listOf(palette.light, palette.dark).forEach { c ->
+                val w = warningColorsFor(c)
+                assertEquals(c.warningMain, w.container)
+                assertEquals(c.warningContrastText, w.onContainer)
+                assertEquals(c.warningMain, w.foreground)
+            }
+        }
+    }
+
+    @Test
+    fun `themeColors picks the mode and falls back for unknown ids`() {
+        val palette = GeneratedThemes.getValue(DEFAULT_THEME_ID)
+        assertEquals(palette.light, themeColors(DEFAULT_THEME_ID, darkTheme = false))
+        assertEquals(palette.dark, themeColors("no-such-theme", darkTheme = true))
+    }
+
+    @Test
+    fun `the Mycorrhizal palette keeps the brand pins`() {
+        // The shared JSON is the one source; these pin that a regeneration did not
+        // silently move the brand colours (the web ThemeTest-equivalent for Android).
+        assertEquals(Color(0xFF3E543E), DefaultTheme.light.primaryMain)
+        assertEquals(Color(0xFFFAF5EA), DefaultTheme.light.backgroundDefault)
+        assertEquals(Color(0xFF30271F), DefaultTheme.light.textPrimary)
+        assertEquals(Color(0xFF9EB698), DefaultTheme.dark.primaryMain)
+        assertEquals(Color(0xFF1E1A13), DefaultTheme.dark.backgroundDefault)
+        assertEquals(Color(0xFFEAE4DA), DefaultTheme.dark.textPrimary)
+    }
+
+    @Test
+    fun `theme catalog lists every generated theme once, grouped and ordered`() {
+        val listed = themesByGroup().flatMap { it.second }
+        assertEquals(GeneratedThemes.keys, listed.toSet())
+        assertEquals(listed.size, listed.toSet().size)
+        val groups = themesByGroup().map { it.first }
+        assertEquals(groups.sortedBy { it.ordinal }, groups)
+        themesByGroup().forEach { (_, ids) ->
+            val orders = ids.map { GeneratedThemes.getValue(it).sortOrder }
+            assertEquals(orders.sorted(), orders)
+        }
+    }
+
+    @Test
+    fun `swatches are background, surface, primary, text`() {
+        val c = DefaultTheme.light
+        assertEquals(
+            listOf(c.backgroundDefault, c.surfaceDefault, c.primaryMain, c.textPrimary),
+            themeSwatches(c)
+        )
     }
 
     // T99 dropped EB Garamond from Android, so titleLarge -- T63's one safe

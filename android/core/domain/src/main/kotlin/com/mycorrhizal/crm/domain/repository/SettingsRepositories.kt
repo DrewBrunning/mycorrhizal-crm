@@ -68,6 +68,14 @@ interface AppSettingsRepository {
         const val THEME_LIGHT = "light"
         const val THEME_DARK = "dark"
 
+        /**
+         * The default colour theme id — must equal `DEFAULT_THEME_ID` in the generated
+         * `GeneratedThemes.kt` (assets/themes/mycorrhizal.json); `ThemeTest` pins that. This
+         * module cannot see the generated palettes, so an id that no longer exists is resolved
+         * to the default where the palettes are visible (`resolveThemeId` in core:ui).
+         */
+        const val THEME_ID_DEFAULT = "mycorrhizal"
+
         /** Contact-list sort keys (issue #1762), persisted across launches. */
         const val CONTACT_SORT_NAME = "name"
         const val CONTACT_SORT_RECENTLY_CONTACTED = "updated_at"
@@ -77,6 +85,13 @@ interface AppSettingsRepository {
     /** Theme choice (`system` default) — recomposition-driven, so MainActivity can react live. */
     fun themePreference(): Flow<String>
     suspend fun setThemePreference(preference: String)
+
+    /** Which colour theme (assets/themes/<id>.json) is active; orthogonal to [themePreference]'s light/dark choice. */
+    fun themeId(): Flow<String>
+    suspend fun setThemeId(themeId: String)
+
+    /** Synchronous read of the theme id for the very first frame. */
+    fun currentThemeId(): String
 
     /** The locally-stored UI language tag (`en`/`de`/…) or null to follow the device. */
     fun languageOverride(): Flow<String?>

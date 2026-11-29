@@ -65,6 +65,7 @@ class SettingsViewModelTest {
     private fun viewModel(
         session: SessionState = SessionState(),
         themePreference: String = AppSettingsRepository.THEME_SYSTEM,
+        themeId: String = AppSettingsRepository.THEME_ID_DEFAULT,
         callStored: Boolean = false,
         smsStored: Boolean = false,
         notificationsStored: Boolean = true,
@@ -96,6 +97,7 @@ class SettingsViewModelTest {
         coEvery { trackingSettings.setIncludeUnknownNumbers(any()) } returns Unit
         every { authRepository.observeSession() } returns MutableStateFlow(session)
         coEvery { appSettings.themePreference() } returns flowOf(themePreference)
+        coEvery { appSettings.themeId() } returns flowOf(themeId)
         every { localAuthSettings.requireLocalAuth() } returns MutableStateFlow(requireLocalAuth)
         every { localAuthSettings.blockScreenshots() } returns MutableStateFlow(false)
         every { localAuthSettings.autoLockDelay() } returns MutableStateFlow(AutoLockDelay.DEFAULT)
@@ -792,6 +794,26 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         coVerify { appSettings.setThemePreference(AppSettingsRepository.THEME_DARK) }
+    }
+
+    @Test
+    fun `setThemeId persists locally`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { appSettings.setThemeId("sprout") } returns Unit
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.setThemeId("sprout")
+        advanceUntilIdle()
+
+        coVerify { appSettings.setThemeId("sprout") }
+    }
+
+    @Test
+    fun `themeId flows into the ui state`() = runTest(mainDispatcherRule.testDispatcher) {
+        val vm = viewModel(themeId = "sprout")
+        advanceUntilIdle()
+
+        assertEquals("sprout", vm.uiState.value.themeId)
     }
 
     @Test

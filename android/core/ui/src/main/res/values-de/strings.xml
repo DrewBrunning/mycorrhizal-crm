@@ -640,6 +640,12 @@
     <string name="settings_theme_system">Systemeinstellung verwenden</string>
     <string name="settings_theme_light">Helles Design</string>
     <string name="settings_theme_dark">Dunkles Design</string>
+    <string name="settings_color_theme">Farbthema</string>
+    <string name="settings_theme_group_everyday">Alltag</string>
+    <string name="settings_theme_group_seasonal">Jahreszeiten</string>
+    <string name="settings_theme_group_accessibility">Barrierefreiheit</string>
+    <string name="theme_mycorrhizal">Mykorrhiza</string>
+    <string name="settings_theme_low_contrast_note">Niedriger Kontrast ist ein freiwilliges Komfort-Thema. Text und Rahmen unterschreiten bewusst den WCAG-AA-Mindestkontrast; manchen Personen fällt das Lesen dadurch schwerer.</string>
     <string name="settings_date_format_eu">Europäisch (TT.MM.JJJJ)</string>
     <string name="settings_date_format_us">US (MM/TT/JJJJ)</string>
     <string name="settings_date_format_iso">ISO (JJJJ-MM-TT)</string>
