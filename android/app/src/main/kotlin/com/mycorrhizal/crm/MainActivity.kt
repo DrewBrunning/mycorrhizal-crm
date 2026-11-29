@@ -62,11 +62,15 @@ private fun androidx.compose.ui.graphics.Color.toArgbCompat(): Int = android.gra
  * second argument is unused here, so it repeats the colour).
  */
 private fun systemBarStyle(color: androidx.compose.ui.graphics.Color): SystemBarStyle =
-    if (color.luminance() < SYSTEM_BAR_LIGHT_LUMINANCE) {
-        SystemBarStyle.dark(color.toArgbCompat())
-    } else {
+    if (systemBarNeedsDarkIcons(color)) {
         SystemBarStyle.light(color.toArgbCompat(), color.toArgbCompat())
+    } else {
+        SystemBarStyle.dark(color.toArgbCompat())
     }
+
+/** True when [color] is light enough that the bar needs dark icons. */
+internal fun systemBarNeedsDarkIcons(color: androidx.compose.ui.graphics.Color): Boolean =
+    color.luminance() >= SYSTEM_BAR_LIGHT_LUMINANCE
 
 private const val SYSTEM_BAR_LIGHT_LUMINANCE = 0.5f
 
