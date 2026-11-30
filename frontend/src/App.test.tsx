@@ -18,9 +18,8 @@ vi.mock('./entityPages', () => ({
 }));
 
 // Mirrors index.tsx's real provider composition -- App itself doesn't
-// include these, they're only added at the root render call, so any
-// component that reaches into their context (e.g. BrandLogo's
-// useThemePreference, or a routed page's useAnnouncer()) needs the same
+// include these, they're only added at the root render call, so any routed
+// page that reaches into their context (e.g. useAnnouncer()) needs the same
 // wrapping here to render at all.
 afterEach(() => {
   cleanup();
@@ -265,7 +264,7 @@ test('the sidebar brand logo is inside the main navigation landmark (#1792)', ()
 
   renderApp();
 
-  const logo = screen.getByAltText('Mycorrhizal CRM');
+  const logo = screen.getByRole('img', { name: 'Mycorrhizal CRM' });
   const nav = logo.closest('nav');
   expect(nav).not.toBeNull();
   expect(nav).toHaveAttribute('aria-label', 'Main navigation');
