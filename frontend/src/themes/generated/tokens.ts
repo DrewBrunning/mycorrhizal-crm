@@ -251,7 +251,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       },
       surface: {
         default: '#1A1E24',
-        raised: '#20252C',
+        raised: '#1E2329',
         sunken: '#0A0D12',
       },
       text: {
