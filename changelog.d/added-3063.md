@@ -1,0 +1,1 @@
+- **Deuteranopia theme** ([#3063](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3063)): a green-weak/green-blind accessible colour theme tuned against deuteranopia simulation rather than reusing the protanopia palette, in both light and dark mode.
