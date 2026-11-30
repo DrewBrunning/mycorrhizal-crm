@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { request as apiRequest } from '@playwright/test';
 import type { SystemStatusResponse } from '../src/api/systemStatus';
+// Used only by the #3041 regression case below to pin a shipped regression palette.
+import { THEME_TOKENS } from '../src/themes/generated/tokens';
 import {
   assertNoAaaContrastViolations,
   assertNoAxeRuleViolations,
