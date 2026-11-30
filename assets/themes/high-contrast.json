@@ -4,6 +4,7 @@
   "group": "accessibility",
   "sortOrder": 10,
   "tier": "high-contrast",
+  "aaaBrandSurface": true,
   "borderWidth": 2,
   "focusRingWidth": 3,
   "light": {

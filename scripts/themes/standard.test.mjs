@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { checkTheme, KEY_ROLES, MONOCHROMACY_MIN_DELTA_L, NON_TEXT_ROLES, RULES, TEXT_ROLES, VISION_MIN_DELTA } from './standard.mjs';
+import { AAA_BRAND_MIN, checkTheme, KEY_ROLES, MONOCHROMACY_MIN_DELTA_L, NON_TEXT_ROLES, RULES, TEXT_ROLES, VISION_MIN_DELTA } from './standard.mjs';
 import { COLOR_ROLES } from './derive.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -39,6 +39,7 @@ const EXPECTED = {
   'fail-vision': ['light', 'under protanopia'],
   'fail-missing-dark': [null, 'dark mode is mandatory'],
   'fail-oklch-mismatch': ['light', 'primary.main: oklch does not match hex'],
+  'fail-aaa-brand': ['light', 'primary.contrastText on primary.main (AAA brand surface)'],
 };
 
 for (const [name, [mode, pair]] of Object.entries(EXPECTED)) {
@@ -62,6 +63,27 @@ test('breaking one value in a passing theme names the pair and ratio', () => {
   const r = checkTheme(t);
   const f = r.failures.find((x) => x.pair === 'text.secondary on background.default');
   assert.ok(f && f.ratio < 4.5 && f.required === '>=4.5' && f.mode === 'light');
+});
+
+test('AAA brand claim is only enforced when the theme declares it', () => {
+  const t = load('pass-standard');
+  t.aaaBrandSurface = true;
+  t.light.primary.contrastText = { hex: '#D0D0D0' };
+  const f = checkTheme(t).failures.find((x) => x.pair.includes('AAA brand surface'));
+  assert.ok(
+    f && f.mode === 'light' && f.ratio < AAA_BRAND_MIN && f.required === `>=${AAA_BRAND_MIN}`,
+  );
+  // The same palette without the claim is not held to the brand pair.
+  delete t.aaaBrandSurface;
+  assert.equal(checkTheme(t).ok, true);
+});
+
+test('aaaBrandSurface must be a boolean', () => {
+  const t = load('pass-standard');
+  t.aaaBrandSurface = 'yes';
+  assert.ok(
+    checkTheme(t).failures.some((f) => f.pair.includes('aaaBrandSurface must be a boolean')),
+  );
 });
 
 test('failure shape carries mode, pair, ratio, required', () => {

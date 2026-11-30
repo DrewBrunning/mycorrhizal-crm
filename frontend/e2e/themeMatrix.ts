@@ -13,8 +13,8 @@ export interface ThemeVariant {
   /** `themeId` to store; undefined keeps the app default. */
   themeId?: string;
   mode: 'light' | 'dark';
-  /** The theme file's tier; undefined for the default matrix, which loads no file. */
-  tier?: string;
+  /** The theme file's narrow AppBar-pair AAA claim. */
+  aaaBrandSurface: boolean;
   /** low-contrast tier knowingly fails AA, so axe `color-contrast` is skipped for it only. */
   skipColorContrast: boolean;
 }
@@ -22,38 +22,51 @@ export interface ThemeVariant {
 const MODES = ['light', 'dark'] as const;
 
 export function themeVariants(allThemes: boolean, themesDir?: string): ThemeVariant[] {
-  if (!allThemes) {
-    return MODES.map((mode) => ({ name: mode, mode, skipColorContrast: false }));
-  }
   // Playwright runs from frontend/; the theme files sit at the repo root.
   const dir = themesDir ?? resolve(process.cwd(), '../assets/themes');
+  if (!allThemes) {
+    const def = JSON.parse(readFileSync(join(dir, `${DEFAULT_THEME_ID}.json`), 'utf8')) as {
+      aaaBrandSurface?: boolean;
+    };
+    return MODES.map((mode) => ({
+      name: mode,
+      mode,
+      skipColorContrast: false,
+      aaaBrandSurface: def.aaaBrandSurface === true,
+    }));
+  }
   const themes = readdirSync(dir)
     .filter((f) => f.endsWith('.json') && f !== 'theme.schema.json')
     .sort()
-    .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as { id: string; tier: string });
+    .map(
+      (f) =>
+        JSON.parse(readFileSync(join(dir, f), 'utf8')) as {
+          id: string;
+          tier: string;
+          aaaBrandSurface?: boolean;
+        },
+    );
   return themes.flatMap((t) =>
     MODES.map((mode) => ({
       name: `${t.id} ${mode}`,
       themeId: t.id,
       mode,
-      tier: t.tier,
       skipColorContrast: t.tier === 'low-contrast',
+      aaaBrandSurface: t.aaaBrandSurface === true,
     })),
   );
 }
 
 /**
- * #3041: the AAA brand-surface claim belongs to the app default (mycorrhizal)
- * and to the high-contrast tier, whose text rules promise >= 7:1. Standard-tier
- * themes promise only 4.5:1 for contrastText (docs/design/theme-standards.md),
- * so the AAA scan must not assert a claim they never make.
+ * #3041: the AAA brand-surface claim is declared per theme with
+ * `aaaBrandSurface` (the checker enforces the >= 7:1 pair). `tier` separately
+ * carries the theme's AA/AAA/neither claim for the token rules: standard
+ * themes may still claim the AppBar pair, and a high-contrast theme may
+ * decline. The rendered AAA scan follows the declaration, never the tier or
+ * the theme id.
  */
 export function claimsAaaBrandSurface(variant: ThemeVariant): boolean {
-  return (
-    variant.themeId === undefined ||
-    variant.themeId === DEFAULT_THEME_ID ||
-    variant.tier === 'high-contrast'
-  );
+  return variant.aaaBrandSurface;
 }
 
 export const ALL_THEMES = process.env.A11Y_ALL_THEMES === '1';
@@ -63,6 +76,7 @@ export const variantFor = (name: string): ThemeVariant => {
   if (v) return v;
   // Specs that pin a plain mode ("light" / "dark") keep working under
   // A11Y_ALL_THEMES: they run against the app's default theme.
-  if (name === 'light' || name === 'dark') return { name, mode: name, skipColorContrast: false };
+  if (name === 'light' || name === 'dark')
+    return { name, mode: name, skipColorContrast: false, aaaBrandSurface: false };
   throw new Error(`unknown theme variant ${name}`);
 };

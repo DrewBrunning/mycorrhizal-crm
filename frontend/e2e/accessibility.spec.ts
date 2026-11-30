@@ -309,9 +309,9 @@ test.describe('accessibility dialog scans', {
 // The palette claims AAA (7:1) for specific documented token pairs, not for
 // every string the app renders. The deterministic half of that claim is
 // unit-tested in src/themeAccessibility.test.ts; these two blocks add the
-// rendered-text half -- the brand AppBar surface, whose brand pair is claimed
-// AAA by the app default and by the high-contrast tier, and the global
-// reduced-motion (2.3.3) behaviour. The app-wide axe gate above stays AA by
+// rendered-text half -- the brand AppBar surface, whose AAA claim each theme
+// declares with `aaaBrandSurface`, and the global reduced-motion (2.3.3)
+// behaviour. The app-wide axe gate above stays AA by
 // design: secondary text on parchment is 6.35:1 (light) / 6.78:1 (dark),
 // deliberately AA-only.
 

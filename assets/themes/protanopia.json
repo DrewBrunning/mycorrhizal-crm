@@ -4,6 +4,7 @@
   "group": "accessibility",
   "sortOrder": 30,
   "tier": "standard",
+  "aaaBrandSurface": true,
   "vision": "protanopia",
   "light": {
     "primary": {

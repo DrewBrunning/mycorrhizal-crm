@@ -2,7 +2,6 @@ import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
-import { DEFAULT_THEME_ID } from '../src/themes/generated/tokens';
 import { claimsAaaBrandSurface, themeVariants } from './themeMatrix';
 
 test('default matrix is the default theme in light and dark with unchanged names', () => {
@@ -22,32 +21,31 @@ test('all-themes matrix expands every theme file x mode and skips contrast only 
   expect(v.filter((x) => x.skipColorContrast).map((x) => x.themeId)).toEqual(['b-dim', 'b-dim']);
 });
 
-test('AAA brand surface covers the default theme and the high-contrast tier only', () => {
+test('AAA brand surface follows each theme claim, not its tier', () => {
   const dir = mkdtempSync(join(tmpdir(), 'themes-aaa-'));
+  // A standard-tier theme can claim the narrow AppBar pair...
   writeFileSync(
-    join(dir, 'high-contrast.json'),
-    JSON.stringify({ id: 'high-contrast', tier: 'high-contrast' }),
+    join(dir, 'aaa-standard.json'),
+    JSON.stringify({ id: 'aaa-standard', tier: 'standard', aaaBrandSurface: true }),
   );
+  // ...and a theme that does not declare it is not scanned with the AAA rule.
   writeFileSync(
-    join(dir, `${DEFAULT_THEME_ID}.json`),
-    JSON.stringify({ id: DEFAULT_THEME_ID, tier: 'standard' }),
+    join(dir, 'aa-standard.json'),
+    JSON.stringify({ id: 'aa-standard', tier: 'standard' }),
   );
+  // The tier alone is not the claim: high-contrast can also decline.
   writeFileSync(
-    join(dir, 'professional.json'),
-    JSON.stringify({ id: 'professional', tier: 'standard' }),
+    join(dir, 'hc-aaa.json'),
+    JSON.stringify({ id: 'hc-aaa', tier: 'high-contrast', aaaBrandSurface: true }),
   );
+  writeFileSync(join(dir, 'hc-no.json'), JSON.stringify({ id: 'hc-no', tier: 'high-contrast' }));
   const names = themeVariants(true, dir)
     .filter(claimsAaaBrandSurface)
     .map((v) => v.name);
-  expect(names).toEqual([
-    'high-contrast light',
-    'high-contrast dark',
-    `${DEFAULT_THEME_ID} light`,
-    `${DEFAULT_THEME_ID} dark`,
-  ]);
+  expect(names).toEqual(['aaa-standard light', 'aaa-standard dark', 'hc-aaa light', 'hc-aaa dark']);
 });
 
-test('the default matrix is always in the AAA brand-surface set', () => {
+test('the default theme declares the AAA brand surface', () => {
   expect(themeVariants(false).every(claimsAaaBrandSurface)).toBe(true);
 });
 
