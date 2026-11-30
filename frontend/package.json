@@ -62,6 +62,8 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:debug": "playwright test --debug",
     "test:e2e:sw": "playwright test -c playwright.sw.config.ts",
+    "test:gallery": "playwright test -c playwright.gallery.config.ts",
+    "theme:gallery-shots": "node scripts/gallery-shots.mjs",
     "sw:fixtures": "node e2e/sw-upgrade/fixtures.mjs"
   },
   "devDependencies": {

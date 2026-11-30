@@ -17,7 +17,7 @@ export default defineConfig({
   // what keeps `npx playwright test` from accidentally trying to run those
   // specs against the wrong server. The project-level testIgnore below
   // repeats the pattern for the authenticated project.
-  testIgnore: [/sw-upgrade/, /docs-screenshots/],
+  testIgnore: [/sw-upgrade/, /docs-screenshots/, /e2e\/gallery\//],
 
   fullyParallel: true,
 
@@ -89,6 +89,7 @@ export default defineConfig({
         /.*\.setup\.ts/,
         /sw-upgrade/,
         /docs-screenshots/,
+        /e2e\/gallery\//,
         /webkitSmoke/,
         /firefoxSmoke/,
       ],
@@ -122,7 +123,13 @@ export default defineConfig({
       },
       dependencies: ['setup'],
       testMatch: process.env.E2E_ALL_BROWSERS ? /.*\.spec\.ts/ : /firefoxSmoke\.spec\.ts/,
-      testIgnore: [/.*\.setup\.ts/, /sw-upgrade/, /docs-screenshots/, /webkitSmoke/],
+      testIgnore: [
+        /.*\.setup\.ts/,
+        /sw-upgrade/,
+        /docs-screenshots/,
+        /e2e\/gallery\//,
+        /webkitSmoke/,
+      ],
     },
   ],
 

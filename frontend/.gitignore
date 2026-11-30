@@ -20,6 +20,7 @@ __screenshots__/
 
 # production
 /build
+/build-gallery
 
 # Issue #476 (WEB-02): the service-worker upgrade suite builds two real
 # production-build fixtures ("a" and "b") and serves them from a local harness.
@@ -47,3 +48,4 @@ __screenshots__/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+/test-results-gallery

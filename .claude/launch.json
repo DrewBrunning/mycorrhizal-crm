@@ -9,6 +9,12 @@
       "autoPort": true
     },
     {
+      "name": "frontend-gallery",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd frontend && npx --yes vite --config vite.gallery.config.ts"],
+      "port": 7310
+    },
+    {
       "name": "frontend-prod",
       "runtimeExecutable": "sh",
       "runtimeArgs": ["-c", "cd frontend && npx --yes yarn build && npx --yes serve -s build -l 7300"],

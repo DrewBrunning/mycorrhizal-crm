@@ -194,6 +194,15 @@ export function buildTheme(
           paper: { backgroundColor: roles.surface.raised, boxShadow: STOCK_SHADOWS[8] },
         },
       },
+      // Found by the theme gallery's axe sweep (#3055): MUI's stock tooltip is a 92%-opaque
+      // grey with white text, which composites below 4.5:1 on light pages. Pin it to the
+      // theme's own text/background pair, which the standard already guarantees.
+      MuiTooltip: {
+        styleOverrides: {
+          tooltip: { backgroundColor: roles.text.primary, color: roles.background.default },
+          arrow: { color: roles.text.primary },
+        },
+      },
       MuiSnackbarContent: {
         styleOverrides: { root: { boxShadow: STOCK_SHADOWS[6] } },
       },

@@ -77,3 +77,23 @@ metrics are hard CI gates; wall-clock is a trend. The bundle-size budget runs
 per-PR (`yarn build && yarn budget`); the seeded/large Playwright specs are
 tagged `@perf-heavy` and run in the nightly `e2e-tests.yml` schedule only
 (`RUN_PERF_HEAVY=1`).
+
+## Theme gallery (internal)
+
+`frontend/gallery.html` is a separate Vite entry (`vite.gallery.config.ts`, output `build-gallery/`) that
+shows every kind of UI element under one theme and mode, with a roles panel (every semantic role and the
+live contrast of each pair the standard checks, with the tier's verdict). It needs no backend, login or
+data, is never linked from the app, and is not part of the production build
+(`scripts/check-gallery-excluded.mjs` fails CI if a gallery file or gallery-only code appears there).
+
+- **Look at it:** the `frontend-gallery` entry in `.claude/launch.json` (port 7310), then
+  `http://localhost:7310/gallery.html?theme=<id>&mode=light|dark`. The query pins the theme for that page
+  load only (no `localStorage` reads or writes); an unknown id falls back to `mycorrhizal`.
+- **Screenshots:** `cd frontend && npm run theme:gallery-shots -- --out <dir>` writes `<id>-<mode>.png`
+  per theme and mode. Not committed; each theme PR attaches its own.
+- **Axe sweep:** `npm run test:gallery` (`playwright.gallery.config.ts`, specs in `e2e/gallery/`) scans the
+  page for every `assets/themes/*.json` x light/dark and runs on every PR inside the `Frontend (Vitest)`
+  job. `color-contrast` is skipped only for the `low-contrast` tier. The full route matrix stays a
+  release/dry-run job (`A11Y_ALL_THEMES=1`).
+- **Android:** the debug-only `ThemeGalleryActivity` in `android/core/ui/src/debug` shows the Material 3
+  equivalents; see `android/AGENTS.md`.

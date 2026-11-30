@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+          Internal theme gallery (#3055), debug builds only: this manifest and the
+          class live in src/debug, so release builds contain neither. Exported so
+          `adb shell am start -n PACKAGE/com.mycorrhizal.crm.ui.gallery.ThemeGalleryActivity`
+          with the extras theme (string) and dark (boolean) works; static sample data only.
+        -->
+        <activity
+            android:name="com.mycorrhizal.crm.ui.gallery.ThemeGalleryActivity"
+            android:exported="true"
+            android:label="Theme gallery" />
+    </application>
+</manifest>
