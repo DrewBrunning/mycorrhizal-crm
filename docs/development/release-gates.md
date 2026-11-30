@@ -465,9 +465,17 @@ to be unsatisfied mid-cycle) must not turn it red. In `release.yml` with `dry_ru
 | `Gate - ASVS/MASVS re-verification obligation` (`release-obligations.sh asvs`) | paperwork | hard fail without a new section-10 row (or recorded `ack_asvs_current`) | runs, `::warning::` + a "Pending release paperwork" line, passes |
 | `Gate - per-release adversarial delta` (`release-obligations.sh adversarial`) | paperwork | hard fail without a ledger row (or recorded `ack_adversarial_delta`) | same downgrade |
 | `Gate - manual-gate attestations` | paperwork | verified attestation or recorded `id=skip:<reason>` | rehearsal dispatch passes recorded skips (no device, no release); unchanged |
+| `Gate - changelog fragments are assembled` (`changelogassemble`) | repository state | hard fail while any `changelog.d/` fragment is unassembled | `-write` into the throwaway checkout, then `-check` |
 | citecheck, `releasegatecheck`, the `validate` battery, registration/frozen-chain, test gates | pipeline / deterministic repo checks | fail | fail (still fail the rehearsal) |
 
-The downgrade is the explicit `--dry-run` flag on `release-obligations.sh`, chosen in the step by
+The changelog gate needs the same treatment for a different reason: between releases `main` always
+carries unassembled fragments — adding one per PR is the policy — so a bare `-check` would turn every
+weekly rehearsal red until the next cut. A dry run cuts no tag, so it folds the fragments in its own
+checkout first (`-write`, never committed; the run is discarded) and then runs the same `-check`. A real
+release assembles and commits them in its release-preparation change before tagging, and
+`promote-rc.yml` keeps the bare check (issue #3083).
+
+The paperwork downgrade is the explicit `--dry-run` flag on `release-obligations.sh`, chosen in the step by
 `DRY_RUN`; the rehearsal never passes an `ack_*` input (an ack is a recorded skip). Each would-block is
 appended to `PENDING_PAPERWORK_FILE` and the `Dry run - summary` step renders it as a **Pending release
 paperwork** section ("a real release would currently be blocked on: ..."). Real releases and
