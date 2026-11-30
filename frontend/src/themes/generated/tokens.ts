@@ -270,6 +270,126 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       },
     },
   },
+  graphite: {
+    id: 'graphite',
+    label: 'Graphite',
+    group: 'everyday',
+    sortOrder: 30,
+    tier: 'standard',
+    vision: 'monochromacy',
+    borderWidth: 1,
+    focusRingWidth: 2,
+    light: {
+      primary: {
+        main: '#6D6D6D',
+        contrastText: '#FFFFFF',
+        dark: '#5F5F5F',
+      },
+      secondary: {
+        main: '#707070',
+        contrastText: '#FFFFFF',
+        dark: '#626262',
+      },
+      success: {
+        main: '#303F33',
+        contrastText: '#FFFFFF',
+        dark: '#3D4C40',
+      },
+      warning: {
+        main: '#5F5142',
+        contrastText: '#FFFFFF',
+        dark: '#6E6151',
+      },
+      error: {
+        main: '#1A0908',
+        contrastText: '#FFFFFF',
+        dark: '#22100F',
+      },
+      info: {
+        main: '#192532',
+        contrastText: '#FFFFFF',
+        dark: '#232F3D',
+      },
+      background: {
+        default: '#F7F7F7',
+        paper: '#FFFFFF',
+      },
+      surface: {
+        default: '#FFFFFF',
+        raised: '#FFFFFF',
+        sunken: '#EFEFEF',
+      },
+      text: {
+        primary: '#313131',
+        secondary: '#595959',
+        onBrand: '#FFFFFF',
+        onBrandMuted: '#F0F0F0',
+      },
+      border: {
+        strong: '#8D8D8D',
+        subtle: '#E4E4E4',
+      },
+      divider: '#E2E2E2',
+      focus: {
+        ring: '#6D6D6D',
+      },
+    },
+    dark: {
+      primary: {
+        main: '#888888',
+        contrastText: '#141414',
+        dark: '#979797',
+      },
+      secondary: {
+        main: '#8E8E8E',
+        contrastText: '#141414',
+        dark: '#9D9D9D',
+      },
+      success: {
+        main: '#B5C8B8',
+        contrastText: '#141414',
+        dark: '#B4C7B7',
+      },
+      warning: {
+        main: '#B4A594',
+        contrastText: '#141414',
+        dark: '#AE9E8E',
+      },
+      error: {
+        main: '#FFF8F8',
+        contrastText: '#141414',
+        dark: '#FFFFFF',
+      },
+      info: {
+        main: '#D0E0F1',
+        contrastText: '#141414',
+        dark: '#D3E3F5',
+      },
+      background: {
+        default: '#121212',
+        paper: '#1C1C1C',
+      },
+      surface: {
+        default: '#1C1C1C',
+        raised: '#1F1F1F',
+        sunken: '#0C0C0C',
+      },
+      text: {
+        primary: '#D9D9D9',
+        secondary: '#A0A0A0',
+        onBrand: '#141414',
+        onBrandMuted: '#202020',
+      },
+      border: {
+        strong: '#6E6E6E',
+        subtle: '#343434',
+      },
+      divider: '#2D2D2D',
+      focus: {
+        ring: '#888888',
+      },
+    },
+  },
 };
 
 export const DEFAULT_THEME_ID = 'mycorrhizal';

@@ -140,3 +140,71 @@
   --color-text-on-brand: #141414;
   --color-text-on-brand-muted: #1B2029;
 }
+
+[data-theme="graphite"][data-color-mode="light"] {
+  --color-primary-main: #6D6D6D;
+  --color-primary-contrast-text: #FFFFFF;
+  --color-secondary-main: #707070;
+  --color-secondary-contrast-text: #FFFFFF;
+  --color-success-main: #303F33;
+  --color-success-contrast-text: #FFFFFF;
+  --color-warning-main: #5F5142;
+  --color-warning-contrast-text: #FFFFFF;
+  --color-error-main: #1A0908;
+  --color-error-contrast-text: #FFFFFF;
+  --color-info-main: #192532;
+  --color-info-contrast-text: #FFFFFF;
+  --color-background-default: #F7F7F7;
+  --color-background-paper: #FFFFFF;
+  --color-surface-default: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-text-primary: #313131;
+  --color-text-secondary: #595959;
+  --color-border-strong: #8D8D8D;
+  --color-divider: #E2E2E2;
+  --color-primary-dark: #5F5F5F;
+  --color-secondary-dark: #626262;
+  --color-success-dark: #3D4C40;
+  --color-warning-dark: #6E6151;
+  --color-error-dark: #22100F;
+  --color-info-dark: #232F3D;
+  --color-surface-sunken: #EFEFEF;
+  --color-border-subtle: #E4E4E4;
+  --color-focus-ring: #6D6D6D;
+  --color-text-on-brand: #FFFFFF;
+  --color-text-on-brand-muted: #F0F0F0;
+}
+
+[data-theme="graphite"][data-color-mode="dark"] {
+  --color-primary-main: #888888;
+  --color-primary-contrast-text: #141414;
+  --color-secondary-main: #8E8E8E;
+  --color-secondary-contrast-text: #141414;
+  --color-success-main: #B5C8B8;
+  --color-success-contrast-text: #141414;
+  --color-warning-main: #B4A594;
+  --color-warning-contrast-text: #141414;
+  --color-error-main: #FFF8F8;
+  --color-error-contrast-text: #141414;
+  --color-info-main: #D0E0F1;
+  --color-info-contrast-text: #141414;
+  --color-background-default: #121212;
+  --color-background-paper: #1C1C1C;
+  --color-surface-default: #1C1C1C;
+  --color-surface-raised: #1F1F1F;
+  --color-text-primary: #D9D9D9;
+  --color-text-secondary: #A0A0A0;
+  --color-border-strong: #6E6E6E;
+  --color-divider: #2D2D2D;
+  --color-primary-dark: #979797;
+  --color-secondary-dark: #9D9D9D;
+  --color-success-dark: #B4C7B7;
+  --color-warning-dark: #AE9E8E;
+  --color-error-dark: #FFFFFF;
+  --color-info-dark: #D3E3F5;
+  --color-surface-sunken: #0C0C0C;
+  --color-border-subtle: #343434;
+  --color-focus-ring: #888888;
+  --color-text-on-brand: #141414;
+  --color-text-on-brand-muted: #202020;
+}
