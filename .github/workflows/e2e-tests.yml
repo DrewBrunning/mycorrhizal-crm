@@ -143,7 +143,12 @@ jobs:
       packages: read
     name: Run E2E Tests
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
-    timeout-minutes: 25
+    # #3041: with A11Y_ALL_THEMES=1 (theme changes and the release battery) the
+    # chromium suite is ~18-22 min, and a PR run also builds the image here
+    # (~8 min) instead of pulling the candidate digest. 25 min cancelled the
+    # job mid-suite; 40 leaves headroom without sharding (the added matrix time
+    # stays under the issue's 20-minute shard trigger).
+    timeout-minutes: 40
     needs: changes
     # Pure backend/** changes are covered by unit-tests.yml's Go checks and
     # don't re-run the full e2e stack; the scheduled nightly run re-runs the

@@ -4,6 +4,7 @@
   "group": "everyday",
   "sortOrder": 10,
   "tier": "standard",
+  "aaaBrandSurface": true,
   "light": {
     "primary": {
       "main": {
