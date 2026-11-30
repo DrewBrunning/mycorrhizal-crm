@@ -36,7 +36,9 @@ test('themes are ordered by group then sortOrder', () => {
   const a = { ...fixture('pass-standard'), id: 'zzz', group: 'everyday', sortOrder: 5 };
   const kt = generate('android', [...themes, a, fixture('pass-low-contrast')])[ANDROID_PATH];
   const order = [...kt.matchAll(/^ {8}"([a-z-]+)" to ThemePalette/gm)].map((m) => m[1]);
-  assert.deepEqual(order, ['zzz', 'mycorrhizal', 'pass-low-contrast']);
+  // Only the relative order of the ids this test controls: shipped themes may be added freely.
+  const mine = order.filter((id) => ['zzz', 'mycorrhizal', 'pass-low-contrast'].includes(id));
+  assert.deepEqual(mine, ['zzz', 'mycorrhizal', 'pass-low-contrast']);
 });
 
 test('generation refuses a theme that fails the standard, naming the pair', () => {
