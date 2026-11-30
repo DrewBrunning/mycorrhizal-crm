@@ -3,6 +3,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { AppThemeProvider } from '../AppThemeProvider';
 import { requestPasswordReset } from '../api/auth';
+import { expectValidAriaReferences } from '../testSupport/a11y';
+import { expectNoA11yViolations } from '../testSupport/axe';
 import { UserFacingError } from '../utils/userFacingError';
 import ForgotPasswordDialog from './ForgotPasswordDialog';
 
@@ -96,4 +98,10 @@ describe('ForgotPasswordDialog failed-request focus and error association', () =
     fireEvent.click(submit());
     await waitFor(() => expect(document.activeElement).toBe(getErrorAlert()));
   });
+});
+
+test('has no structural axe violations and valid ARIA references', async () => {
+  renderDialog();
+  expectValidAriaReferences(document.body);
+  await expectNoA11yViolations();
 });

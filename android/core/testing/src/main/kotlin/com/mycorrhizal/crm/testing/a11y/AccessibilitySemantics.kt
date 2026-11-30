@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onRoot
@@ -72,6 +73,23 @@ fun ComposeTestRule.assertAccessibleSemantics() {
     // root, so a screen with a dialog open has two. Sweep each window; a
     // one-root screen behaves exactly as before.
     onAllNodes(isRoot()).fetchSemanticsNodes().forEach { assertAccessibleSemantics(it) }
+}
+
+/**
+ * Issue #3078: the tree walk above deliberately does not infer heading
+ * structure (whether a label should be a heading is authorial). Top-level
+ * screen tests call this to assert TalkBack's heading navigation has at least
+ * one non-blank landing point — for example `ScreenTitle`.
+ */
+fun ComposeTestRule.assertHasHeading() {
+    val headings = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        .fetchSemanticsNodes()
+        .filter { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.isNotBlank() } == true
+        }
+    if (headings.isEmpty()) {
+        throw AssertionError("no non-blank heading in the semantics tree")
+    }
 }
 
 /**

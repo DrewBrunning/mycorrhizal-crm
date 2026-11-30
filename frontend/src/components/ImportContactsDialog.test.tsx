@@ -14,6 +14,8 @@ import {
 } from '../api/import';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import i18n from '../i18n/config';
+import { expectValidAriaReferences } from '../testSupport/a11y';
+import { expectNoA11yViolations } from '../testSupport/axe';
 import { UserFacingError } from '../utils/userFacingError';
 import ImportContactsDialog from './ImportContactsDialog';
 
@@ -1911,4 +1913,10 @@ test('a file diagnostic with no known concept shows its own message', async () =
   renderDialog();
   selectFile(new File(['BEGIN:VCARD\nEND:VCARD'], 'contact.vcf', { type: 'text/vcard' }));
   expect(await screen.findByText('Header row skipped')).toBeInTheDocument();
+});
+
+test('has no structural axe violations and valid ARIA references on the upload step', async () => {
+  renderDialog();
+  expectValidAriaReferences(document.body);
+  await expectNoA11yViolations();
 });

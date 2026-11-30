@@ -313,6 +313,11 @@ time-based rule.
   get their own file. Component editors assert the **save payload** passed to
   `onChange`, not just rendering.
 - **Must not be used for** end-to-end flows (that's Playwright).
+- **Accessibility structure.** `src/testSupport/a11y.ts` checks ARIA/ID
+  reference integrity and duplicate ids on rendered DOM; `src/testSupport/axe.ts`
+  runs the structural axe rules jsdom can trust (layout/contrast rules stay in
+  Playwright) against dialogs and other components route axe does not open. Use
+  both on new dialog/component tests.
 - **Gotchas that live here** (frontend/AGENTS.md traps): no auto-cleanup and no
   `globals: true` — add `afterEach(cleanup)` explicitly; MUI appends `" *"` to a
   required field's accessible label; don't nest `<Chip>` in `<Typography>`.
@@ -353,7 +358,10 @@ time-based rule.
   asserts accessible names, 48dp icon-only touch targets, `onLongClickLabel`s,
   no duplicate announcements, checkable roles announcing their state, and no
   zero-size interactive nodes. Feature screen tests call it; it is the Compose
-  analogue of the web's axe route sweep.
+  analogue of the web's axe route sweep. `assertHasHeading` is the companion for
+  TalkBack heading navigation (the tree walk cannot infer authorial structure);
+  screens with a title call it. Live-region semantics are asserted per surface
+  where a status line is announced.
 - **Must not be used for** real device/emulator flows (instrumented) or a real
   backend.
 - **Runs via** `./gradlew testDebugUnitTest :app:testObtainiumDebugUnitTest`; CI `android-tests.yml` `test` job
