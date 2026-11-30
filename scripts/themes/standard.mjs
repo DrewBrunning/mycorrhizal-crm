@@ -101,6 +101,17 @@ export function validateShape(t) {
       if (v && v.oklch !== undefined && !(v.oklch && ['l', 'c', 'h'].every((k) => typeof v.oklch[k] === 'number')))
         bad(`${mode}.${role}.oklch must be {l,c,h}`);
     }
+    if (t[mode].avatar !== undefined) {
+      if (!Array.isArray(t[mode].avatar) || t[mode].avatar.length !== 8) {
+        bad(`${mode}.avatar must be an array of 8 fills`);
+      } else {
+        for (const [i, fill] of t[mode].avatar.entries()) {
+          if (!isHex(fill?.main?.hex)) bad(`${mode}.avatar[${i}].main.hex must be #RRGGBB`);
+          if (!isHex(fill?.contrastText?.hex))
+            bad(`${mode}.avatar[${i}].contrastText.hex must be #RRGGBB`);
+        }
+      }
+    }
   }
   return errs;
 }
@@ -185,6 +196,17 @@ export function checkTheme(input) {
     }
     need(name, 'text.onBrand on primary.main', hex('text.onBrand'), hex('primary.main'), rules.contrastText);
     need(name, 'text.onBrandMuted on primary.main', hex('text.onBrandMuted'), hex('primary.main'), rules.onBrandMuted);
+    // Avatar fills are text grounds: the initials are real text, so each fill
+    // carries its own label pair rather than borrowing the primary label.
+    for (const [i, fill] of m.avatar.entries()) {
+      need(
+        name,
+        `avatar[${i}].contrastText on avatar[${i}].main`,
+        fill.contrastText.hex,
+        fill.main.hex,
+        rules.contrastText,
+      );
+    }
     // Divider and border.subtle are decorative separators, not component boundaries (WCAG 1.4.11 exempt).
     need(name, 'border.subtle on background.paper', hex('border.subtle'), hex('background.paper'), rules.borderSubtle);
     failures.push(...oklchMismatches(input[name], name));

@@ -32,6 +32,7 @@ import { getErrorMessage, getErrorMessageOr } from '../utils/errorHandler';
 import { isCeremonyCancelled, isWebAuthnSupported } from '../webauthnCeremony';
 import AppDialog from './AppDialog';
 import SecondFactorProofDialog from './SecondFactorProofDialog';
+import Surface from './Surface';
 
 // TwoFactorSettings is the settings-page card for N8 (issue #158): enroll,
 // disable, and regenerate recovery codes for TOTP two-factor auth.
@@ -502,13 +503,11 @@ export default function TwoFactorSettings() {
           >
             {t('settings.twoFactor.recovery.description')}
           </Typography>
-          <Box
+          <Surface
+            variant="inset"
             sx={{
               fontFamily: 'monospace',
               fontSize: '0.9rem',
-              border: 1,
-              borderColor: 'divider',
-              borderRadius: 1,
               p: 1.5,
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
@@ -520,7 +519,7 @@ export default function TwoFactorSettings() {
                 {code}
               </Typography>
             ))}
-          </Box>
+          </Surface>
           <Box sx={{ mt: 1 }}>
             <Button size="small" startIcon={<ContentCopyIcon />} onClick={handleCopyCodes}>
               {copied

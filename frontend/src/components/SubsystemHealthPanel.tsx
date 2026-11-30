@@ -5,6 +5,7 @@ import type { SubsystemHealth, SubsystemStatus } from '../api/subsystemHealth';
 import { useSubsystemHealth } from '../hooks/useSubsystemHealth';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import PageHeader from './PageHeader';
+import Surface from './Surface';
 
 const STATUS_COLORS: Record<SubsystemStatus, 'success' | 'error' | 'default'> = {
   healthy: 'success',
@@ -119,8 +120,9 @@ function SubsystemCard({
   const incidentRel = relativeFromNow(health.incident_first_failure_at, locale);
 
   return (
-    <Box
+    <Surface
       component="button"
+      variant="inset"
       type="button"
       onClick={onClick}
       data-testid={`subsystem-health-${health.subsystem}`}
@@ -128,10 +130,7 @@ function SubsystemCard({
         textAlign: 'left',
         font: 'inherit',
         cursor: 'pointer',
-        border: 1,
-        borderColor: failing ? 'error.main' : 'divider',
-        borderRadius: 1,
-        bgcolor: 'background.paper',
+        borderColor: failing ? 'error.main' : 'border.subtle',
         p: 1.25,
         display: 'flex',
         flexDirection: 'column',
@@ -210,6 +209,6 @@ function SubsystemCard({
           {health.last_error}
         </Typography>
       )}
-    </Box>
+    </Surface>
   );
 }

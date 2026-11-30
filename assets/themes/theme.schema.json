@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "theme.schema.json",
   "title": "Mycorrhizal theme file (assets/themes/<id>.json)",
-  "description": "Colour only. Both modes are mandatory. Derivable roles (*.dark, surface.sunken, border.subtle, focus.ring, text.onBrand, text.onBrandMuted) may be omitted and are filled by scripts/themes/derive.mjs. scripts/themes/standard.mjs is the executable twin of this schema plus the contrast standard.",
+  "description": "Colour only. Both modes are mandatory. Derivable roles (*.dark, surface.sunken, border.subtle, focus.ring, text.onBrand, text.onBrandMuted, avatar) may be omitted and are filled by scripts/themes/derive.mjs. scripts/themes/standard.mjs is the executable twin of this schema plus the contrast standard.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "label", "group", "sortOrder", "tier", "light", "dark"],
@@ -74,7 +74,14 @@
           "properties": { "subtle": { "$ref": "#/$defs/color" }, "strong": { "$ref": "#/$defs/color" } }
         },
         "focus": { "type": "object", "additionalProperties": false, "properties": { "ring": { "$ref": "#/$defs/color" } } },
-        "divider": { "$ref": "#/$defs/color" }
+        "divider": { "$ref": "#/$defs/color" },
+        "avatar": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 8,
+          "description": "Eight photo-less contact fills, assigned deterministically by contact uid. Omitted palettes are derived from the theme's primary hue.",
+          "items": { "$ref": "#/$defs/fill" }
+        }
       }
     }
   }

@@ -26,6 +26,10 @@ that is wrong in the same change.
 - Roles: `primary`, `secondary`, `success`, `warning`, `error`, `info` (each `main`, `dark`,
   `contrastText`), `background.default|paper`, `surface.default|raised|sunken`,
   `text.primary|secondary|onBrand|onBrandMuted`, `border.subtle|strong`, `focus.ring`, `divider`.
+- `avatar` is an optional array of exactly **eight** `{ main, contrastText }` fills used for
+  photo-less contact avatars. Omit it and the generator derives a palette from the theme's primary
+  hue; every shipped theme defines its own so that Mycorrhizal, Graphite and Professional do not
+  share the same avatars. The palette is chosen by a stable contact seed, not at random.
 
 ## Derived roles
 
@@ -40,6 +44,7 @@ always wins, so derive is idempotent):
 | `focus.ring` | `primary.main`; falls back to `border.strong` if it is under the tier's focus floor on either background |
 | `text.onBrand` | `primary.contrastText` |
 | `text.onBrandMuted` | `text.onBrand` at 70% over `primary.main`, alpha raised 5% at a time until 4.5:1 (7:1 `high-contrast`, 3:1 `low-contrast`) |
+| `avatar[0..7]` | Eight fills from the primary hue, rotated by 0, ±28, ±58, ±118 and 180 degrees; each fill picks black, white or `text.primary` for its label and nudges lightness until it clears the tier's text floor |
 
 ## The standard
 
@@ -63,6 +68,7 @@ icon, mark or control, because the gallery's graph and switches use all six.
 | text-role `dark` used as text (hover shades) | ≥ 4.5:1 | ≥ 7:1 | ≥ 3:1 |
 | every `*.main` used as a non-text element (icons, chart marks, switch tracks) | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
 | every `contrastText` on its own `main` **and** `dark` | ≥ 4.5:1 | ≥ 7:1 | ≥ 3:1 |
+| every `avatar[i].contrastText` on `avatar[i].main` | ≥ 4.5:1 | ≥ 7:1 | ≥ 3:1 |
 | `focus.ring` | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
 | `border.strong` (form controls) vs every ground | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
 | `border.subtle` (decorative) vs `background.paper` | ≥ 1.2:1 | ≥ 4.5:1 | ≥ 1.2:1 |

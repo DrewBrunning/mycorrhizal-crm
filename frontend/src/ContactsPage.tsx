@@ -9,7 +9,6 @@ import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
 import {
   Alert,
-  Avatar,
   Box,
   Button,
   Card,
@@ -49,6 +48,7 @@ import AddContactDialog from './components/AddContactDialog';
 import BulkActionsBar from './components/BulkActionsBar';
 import BulkEditFieldsDialog, { type BulkFieldsPayload } from './components/BulkEditFieldsDialog';
 import BulkMergeDialog from './components/BulkMergeDialog';
+import ContactAvatar from './components/ContactAvatar';
 import ImportContactsDialog from './components/ImportContactsDialog';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import MergeContactsDialog from './components/MergeContactsDialog';
@@ -943,17 +943,17 @@ export default function ContactsPage() {
                     <StarBorderIcon fontSize="small" />
                   )}
                 </IconButton>
-                <Avatar
-                  src={contact.photo_thumbnail || undefined}
+                <ContactAvatar
+                  photo={contact.photo_thumbnail}
+                  firstname={contact.firstname}
+                  lastname={contact.lastname}
+                  seed={String(contact.ID)}
                   sx={{
                     width: 48,
                     height: 48,
                     mr: 1.5,
-                    bgcolor: 'primary.main',
                   }}
-                >
-                  {contact.firstname.charAt(0)}
-                </Avatar>
+                />
                 <Box sx={{ flex: 1 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     {/* #2536: names and contact details are data the user

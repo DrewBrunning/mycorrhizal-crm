@@ -1,6 +1,5 @@
 import {
   Alert,
-  Avatar,
   Box,
   Button,
   Chip,
@@ -19,6 +18,7 @@ import { useSnackbar } from '../context/SnackbarContext';
 import { useDuplicatePairs } from '../hooks/useDuplicatePairs';
 import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
 import AppDialog from './AppDialog';
+import ContactAvatar from './ContactAvatar';
 import MergeContactsDialog from './MergeContactsDialog';
 
 interface ReviewDuplicatesDialogProps {
@@ -82,12 +82,13 @@ function PairLine({
 
   const renderContact = (c: Contact) => (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flex: 1 }}>
-      <Avatar
-        src={c.photo_thumbnail || undefined}
-        sx={{ width: 40, height: 40, bgcolor: 'primary.main', flexShrink: 0 }}
-      >
-        {c.firstname.charAt(0)}
-      </Avatar>
+      <ContactAvatar
+        photo={c.photo_thumbnail}
+        firstname={c.firstname}
+        lastname={c.lastname}
+        seed={String(c.ID)}
+        sx={{ width: 40, height: 40, flexShrink: 0 }}
+      />
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="body2" noWrap data-user-content sx={{ fontWeight: 500 }}>
           {contactName(c)}

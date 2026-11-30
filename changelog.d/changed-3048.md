@@ -1,0 +1,1 @@
+- **More expressive contact avatars and consistent surfaces** ([#3048](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3048)): every theme now ships an eight-colour avatar palette for photo-less contacts, and cards, buttons and inset panels share one border and elevation vocabulary.

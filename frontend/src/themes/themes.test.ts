@@ -72,3 +72,12 @@ test('swatches are background, surface, primary, text of the active mode', () =>
     r.text.primary,
   ]);
 });
+
+test('buildThemeFor exposes the active mode avatar palette', () => {
+  for (const def of THEMES) {
+    for (const mode of ['light', 'dark'] as const) {
+      const theme = buildThemeFor(def.id, mode);
+      expect(theme.palette.avatar).toEqual(def.tokens[mode].avatar);
+    }
+  }
+});

@@ -6,7 +6,6 @@ import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined';
 import TrackChangesIcon from '@mui/icons-material/TrackChanges';
 import {
   Alert,
-  Avatar,
   Box,
   Card,
   CardContent,
@@ -21,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { ReachOutSuggestion, ReachOutSuggestionKind } from '../api/reachOutSuggestions';
 import { useDateFormat } from '../DateFormatProvider';
+import ContactAvatar from './ContactAvatar';
 
 interface ReachOutSuggestionsListProps {
   suggestions: ReachOutSuggestion[];
@@ -110,13 +110,13 @@ export default function ReachOutSuggestionsList({
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                     {/* #196: decorative -- aria-hidden so the initial doesn't
                         double into the row link's accessible name. */}
-                    <Avatar
+                    <ContactAvatar
                       aria-hidden
-                      src={s.photo_thumbnail || undefined}
-                      sx={{ bgcolor: 'primary.main', width: 40, height: 40 }}
-                    >
-                      {(s.contact_name || '?').charAt(0).toUpperCase()}
-                    </Avatar>
+                      photo={s.photo_thumbnail}
+                      name={s.contact_name || '?'}
+                      seed={String(s.contact_id)}
+                      sx={{ width: 40, height: 40 }}
+                    />
                     <Box sx={{ flexGrow: 1 }}>
                       <Typography
                         variant="body2"

@@ -13,6 +13,7 @@ export interface ThemeRoles {
   border: { strong: string; subtle: string };
   divider: string;
   focus: { ring: string };
+  avatar: { main: string; contrastText: string }[];
 }
 
 export type ThemeGroup = 'everyday' | 'seasonal' | 'accessibility';
@@ -94,6 +95,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#3E543E',
       },
+      avatar: [
+        {
+          main: '#AAC7AA',
+          contrastText: '#30271F',
+        },
+        {
+          main: '#BCC29E',
+          contrastText: '#30271F',
+        },
+        {
+          main: '#CABD9A',
+          contrastText: '#30271F',
+        },
+        {
+          main: '#D8B6A0',
+          contrastText: '#30271F',
+        },
+        {
+          main: '#DCB2AB',
+          contrastText: '#30271F',
+        },
+        {
+          main: '#DCB1B3',
+          contrastText: '#30271F',
+        },
+        {
+          main: '#98C8CA',
+          contrastText: '#30271F',
+        },
+        {
+          main: '#CDB4D2',
+          contrastText: '#30271F',
+        },
+      ],
     },
     dark: {
       primary: {
@@ -149,6 +184,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#9EB698',
       },
+      avatar: [
+        {
+          main: '#3D5B3E',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#51572F',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#5F5129',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#6C4932',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#70463F',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#704548',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#225C60',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#614867',
+          contrastText: '#FFFFFF',
+        },
+      ],
     },
   },
   professional: {
@@ -213,6 +282,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#2D68DD',
       },
+      avatar: [
+        {
+          main: '#A9BFE5',
+          contrastText: '#303338',
+        },
+        {
+          main: '#A1C1E4',
+          contrastText: '#303338',
+        },
+        {
+          main: '#9AC4E0',
+          contrastText: '#303338',
+        },
+        {
+          main: '#95C6DC',
+          contrastText: '#303338',
+        },
+        {
+          main: '#91C8D5',
+          contrastText: '#303338',
+        },
+        {
+          main: '#90CACE',
+          contrastText: '#303338',
+        },
+        {
+          main: '#90CACA',
+          contrastText: '#303338',
+        },
+        {
+          main: '#B1BCE5',
+          contrastText: '#303338',
+        },
+      ],
     },
     dark: {
       primary: {
@@ -268,6 +371,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#5688E4',
       },
+      avatar: [
+        {
+          main: '#3D5279',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#335578',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#295875',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#1E5A70',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#155C6A',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#105E63',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#105E5F',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#464F79',
+          contrastText: '#FFFFFF',
+        },
+      ],
     },
   },
   graphite: {
@@ -333,6 +470,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#6D6D6D',
       },
+      avatar: [
+        {
+          main: '#E4E4E4',
+          contrastText: '#000000',
+        },
+        {
+          main: '#CACACA',
+          contrastText: '#000000',
+        },
+        {
+          main: '#B1B1B1',
+          contrastText: '#000000',
+        },
+        {
+          main: '#989898',
+          contrastText: '#000000',
+        },
+        {
+          main: '#424242',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#2E2E2E',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#1B1B1B',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#090909',
+          contrastText: '#FFFFFF',
+        },
+      ],
     },
     dark: {
       primary: {
@@ -388,6 +559,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#888888',
       },
+      avatar: [
+        {
+          main: '#D7D7D7',
+          contrastText: '#000000',
+        },
+        {
+          main: '#BEBEBE',
+          contrastText: '#000000',
+        },
+        {
+          main: '#A4A4A4',
+          contrastText: '#000000',
+        },
+        {
+          main: '#8C8C8C',
+          contrastText: '#000000',
+        },
+        {
+          main: '#4D4D4D',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#383838',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#242424',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#121212',
+          contrastText: '#FFFFFF',
+        },
+      ],
     },
   },
   'high-contrast': {
@@ -452,6 +657,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#01479E',
       },
+      avatar: [
+        {
+          main: '#062B5F',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#551112',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#003909',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#492200',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#003538',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#43184C',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#3A2C00',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#52102C',
+          contrastText: '#FFFFFF',
+        },
+      ],
     },
     dark: {
       primary: {
@@ -507,6 +746,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#7EB0F9',
       },
+      avatar: [
+        {
+          main: '#0C3164',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#5C1717',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#013F0B',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#502600',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#003B3E',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#481E52',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#403100',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#581631',
+          contrastText: '#FFFFFF',
+        },
+      ],
     },
   },
   'low-contrast': {
@@ -571,6 +844,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#498188',
       },
+      avatar: [
+        {
+          main: '#68878A',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#698783',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#6A8590',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#708394',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#768096',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#6D877B',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#7E7E95',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#738674',
+          contrastText: '#FFFFFF',
+        },
+      ],
     },
     dark: {
       primary: {
@@ -626,6 +933,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#558E94',
       },
+      avatar: [
+        {
+          main: '#4D7074',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#4E716C',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#506E7B',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#566C7F',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#5E6981',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#537164',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#66667F',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#5A6F5B',
+          contrastText: '#FFFFFF',
+        },
+      ],
     },
   },
   protanopia: {
@@ -691,6 +1032,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#3B1D7D',
       },
+      avatar: [
+        {
+          main: '#B6B2D9',
+          contrastText: '#303337',
+        },
+        {
+          main: '#9DBBDA',
+          contrastText: '#303337',
+        },
+        {
+          main: '#8EC3C5',
+          contrastText: '#303337',
+        },
+        {
+          main: '#D2B095',
+          contrastText: '#303337',
+        },
+        {
+          main: '#9FC2A5',
+          contrastText: '#303337',
+        },
+        {
+          main: '#94BFD4',
+          contrastText: '#303337',
+        },
+        {
+          main: '#BFB990',
+          contrastText: '#303337',
+        },
+        {
+          main: '#C8ADCE',
+          contrastText: '#303337',
+        },
+      ],
     },
     dark: {
       primary: {
@@ -746,6 +1121,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#A694FD',
       },
+      avatar: [
+        {
+          main: '#4D4671',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#2E5072',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#04585C',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#694323',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#2F5838',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#1B546C',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#564E1B',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#5E4065',
+          contrastText: '#FFFFFF',
+        },
+      ],
     },
   },
   deuteranopia: {
@@ -811,6 +1220,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#025CA1',
       },
+      avatar: [
+        {
+          main: '#9DBBDA',
+          contrastText: '#303337',
+        },
+        {
+          main: '#D2B095',
+          contrastText: '#303337',
+        },
+        {
+          main: '#8FC3BF',
+          contrastText: '#303337',
+        },
+        {
+          main: '#BCB0D6',
+          contrastText: '#303337',
+        },
+        {
+          main: '#BFB990',
+          contrastText: '#303337',
+        },
+        {
+          main: '#90C0D0',
+          contrastText: '#303337',
+        },
+        {
+          main: '#D9AAA6',
+          contrastText: '#303337',
+        },
+        {
+          main: '#CCABC8',
+          contrastText: '#303337',
+        },
+      ],
     },
     dark: {
       primary: {
@@ -866,6 +1309,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#A694FD',
       },
+      avatar: [
+        {
+          main: '#2E5072',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#694323',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#085955',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#53446E',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#564E1B',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#115667',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#6E3D39',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#633F5F',
+          contrastText: '#FFFFFF',
+        },
+      ],
     },
   },
   tritanopia: {
@@ -931,6 +1408,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#5E055B',
       },
+      avatar: [
+        {
+          main: '#CCABC8',
+          contrastText: '#373131',
+        },
+        {
+          main: '#D9AAA9',
+          contrastText: '#373131',
+        },
+        {
+          main: '#8EC3C5',
+          contrastText: '#373131',
+        },
+        {
+          main: '#9DBBDA',
+          contrastText: '#373131',
+        },
+        {
+          main: '#9AC3AB',
+          contrastText: '#373131',
+        },
+        {
+          main: '#BCB0D6',
+          contrastText: '#373131',
+        },
+        {
+          main: '#B0B4DB',
+          contrastText: '#373131',
+        },
+        {
+          main: '#BFB990',
+          contrastText: '#373131',
+        },
+      ],
     },
     dark: {
       primary: {
@@ -986,6 +1497,40 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       focus: {
         ring: '#CC75C5',
       },
+      avatar: [
+        {
+          main: '#633F5F',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#6E3D3D',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#04585C',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#2E5072',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#255940',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#53446E',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#464873',
+          contrastText: '#FFFFFF',
+        },
+        {
+          main: '#564E1B',
+          contrastText: '#FFFFFF',
+        },
+      ],
     },
   },
 };

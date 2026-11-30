@@ -22,6 +22,7 @@ import type { JobRunHealth, JobRunResult, JobRunStatus } from '../api/jobRuns';
 import { useJobRunHealth, useJobRunHistory } from '../hooks/useJobRuns';
 import { useFormatDateTime } from '../timeFormat';
 import PageHeader from './PageHeader';
+import Surface from './Surface';
 
 const STATUS_COLORS: Record<JobRunStatus, 'success' | 'error' | 'default'> = {
   healthy: 'success',
@@ -133,14 +134,7 @@ function JobRow({ job }: { job: JobRunHealth }) {
   };
 
   return (
-    <Box
-      sx={{
-        border: 1,
-        borderColor: failing ? 'error.main' : 'divider',
-        borderRadius: 1,
-        bgcolor: 'background.paper',
-      }}
-    >
+    <Surface variant="inset" sx={{ borderColor: failing ? 'error.main' : 'border.subtle' }}>
       <Box
         component="button"
         type="button"
@@ -312,6 +306,6 @@ function JobRow({ job }: { job: JobRunHealth }) {
           )}
         </Box>
       </Collapse>
-    </Box>
+    </Surface>
   );
 }

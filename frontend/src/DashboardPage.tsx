@@ -10,7 +10,6 @@ import StarIcon from '@mui/icons-material/Star';
 import WarningIcon from '@mui/icons-material/Warning';
 import {
   Alert,
-  Avatar,
   Box,
   Button,
   Card,
@@ -43,6 +42,7 @@ import type { OverdueDataDecayPolicy } from './api/dataDecayPolicies';
 import { getUpcomingOccasions, type UpcomingOccasion } from './api/occasionObligations';
 import { dismissReachOutSuggestion, type ReachOutSuggestion } from './api/reachOutSuggestions';
 import { completeReminder, getUpcomingReminders, skipReminder } from './api/reminders';
+import ContactAvatar from './components/ContactAvatar';
 import DataDecayOverdueList from './components/DataDecayOverdueList';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import OverdueCadenceList from './components/OverdueCadenceList';
@@ -521,13 +521,14 @@ function DashboardPage() {
                       {/* #196: decorative -- the name is in the text beside it.
                           Without aria-hidden the initial doubles into the
                           card link's accessible name ("AAlice Johnson"). */}
-                      <Avatar
+                      <ContactAvatar
                         aria-hidden
-                        src={contact.photo_thumbnail || undefined}
-                        sx={{ bgcolor: 'warning.main', width: 40, height: 40 }}
-                      >
-                        {contact.firstname.charAt(0)}
-                      </Avatar>
+                        photo={contact.photo_thumbnail}
+                        firstname={contact.firstname}
+                        lastname={contact.lastname}
+                        seed={String(contact.ID)}
+                        sx={{ width: 40, height: 40 }}
+                      />
                       <Box sx={{ flexGrow: 1 }}>
                         {/* #2536: a contact's name is data, not UI copy — the
                             pseudo-locale pass would otherwise read it as a
@@ -636,13 +637,13 @@ function DashboardPage() {
                     <CardContent sx={{ py: 1.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                         {/* #196: decorative -- see the favorites Avatar above. */}
-                        <Avatar
+                        <ContactAvatar
                           aria-hidden
-                          src={birthday.photo_thumbnail}
-                          sx={{ bgcolor: 'primary.main', width: 40, height: 40 }}
-                        >
-                          {birthday.name.charAt(0)}
-                        </Avatar>
+                          photo={birthday.photo_thumbnail}
+                          name={birthday.name}
+                          seed={String(birthday.contact_id)}
+                          sx={{ width: 40, height: 40 }}
+                        />
                         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                           <Typography
                             variant="body2"
@@ -914,18 +915,14 @@ function DashboardPage() {
                   <CardContent sx={{ py: 1.5 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                       {/* #196: decorative -- see the favorites Avatar above. */}
-                      <Avatar
+                      <ContactAvatar
                         aria-hidden
-                        src={contact.photo_thumbnail || undefined}
-                        sx={{
-                          bgcolor: 'secondary.main',
-                          color: 'secondary.contrastText',
-                          width: 40,
-                          height: 40,
-                        }}
-                      >
-                        {contact.firstname.charAt(0)}
-                      </Avatar>
+                        photo={contact.photo_thumbnail}
+                        firstname={contact.firstname}
+                        lastname={contact.lastname}
+                        seed={String(contact.ID)}
+                        sx={{ width: 40, height: 40 }}
+                      />
                       <Box sx={{ flexGrow: 1 }}>
                         <Typography
                           variant="body2"

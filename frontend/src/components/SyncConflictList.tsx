@@ -3,7 +3,6 @@ import RestoreIcon from '@mui/icons-material/Restore';
 import SyncProblemIcon from '@mui/icons-material/SyncProblem';
 import {
   Alert,
-  Avatar,
   Box,
   Card,
   CardContent,
@@ -16,6 +15,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { ContactSyncConflict } from '../api/contactSyncConflicts';
+import ContactAvatar from './ContactAvatar';
 
 interface SyncConflictListProps {
   conflicts: ContactSyncConflict[];
@@ -120,13 +120,13 @@ export default function SyncConflictList({
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                   {/* #196: decorative -- aria-hidden so the initial doesn't
                       double into the row link's accessible name. */}
-                  <Avatar
+                  <ContactAvatar
                     aria-hidden
-                    src={conflict.photo_thumbnail || undefined}
-                    sx={{ bgcolor: 'warning.main', width: 40, height: 40 }}
-                  >
-                    {(conflict.contact_name || '?').charAt(0).toUpperCase()}
-                  </Avatar>
+                    photo={conflict.photo_thumbnail}
+                    name={conflict.contact_name || '?'}
+                    seed={String(conflict.contact_id)}
+                    sx={{ width: 40, height: 40 }}
+                  />
                   <Box sx={{ flexGrow: 1 }}>
                     <Typography
                       variant="body2"

@@ -27,6 +27,7 @@ import { getErrorMessage } from '../utils/errorHandler';
 import { formatAddressLine } from '../utils/linkResolution';
 import ContactEntityLinkDialog from './ContactEntityLinkDialog';
 import LinkFromOwnValueDialog, { type OwnValue } from './LinkFromOwnValueDialog';
+import Surface from './Surface';
 
 export type ContactEntityLinksApi = ReturnType<typeof useContactEntityLinks>;
 
@@ -132,11 +133,7 @@ export default function ContactEntityLinksPanel({
           const period = formatLinkPeriod(link.period, t);
           const projects = link.kind !== 'pet';
           return (
-            <Box
-              component="li"
-              key={link.id}
-              sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}
-            >
+            <Surface component="li" variant="inset" key={link.id} sx={{ p: 1.5 }}>
               <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, flexWrap: 'wrap' }}>
                 <Box sx={{ flex: 1, minWidth: 200 }}>
                   <MuiLink
@@ -255,7 +252,7 @@ export default function ContactEntityLinksPanel({
                   </IconButton>
                 </Box>
               </Box>
-            </Box>
+            </Surface>
           );
         })}
       </Stack>
