@@ -129,10 +129,10 @@ below changed; everything else in the palette is untouched.
   controls), so it must clear 3:1 on every ground even though it is not text-legible. Mycorrhizal's
   pale sage could not exceed ~5.4:1 with dark text while staying 3:1 from the card, so the role moved
   to a deep moss/olive with a white label: light `#97A390` -> `#5C6140` (6.48:1), dark `#9BAA94` ->
-  `#B0B598` with the dark label (8.17:1), keeping one hue across modes. Professional light
-  `#DCE6F2` -> `#555D68` with a white label (the first fix used a mid-grey with a near-black label at
-  5.41:1, which met AA but read poorly; white now clears 6.66:1); Professional dark `#384352` ->
-  `#667283` (label stays white).
+  `#B0B598` with the dark label (8.17:1), keeping one hue across modes. Professional's grey
+  secondary read as disabled, so it takes Info's teal (`#00798E` light / `#0C97AF` dark) and Info
+  becomes a purple (`#5B4590` light / `#B2A3E1` dark), which also removed 12 colour-vision advisories.
+  This supersedes the first fix (a mid-grey Professional secondary at 5.41:1).
 - **mycorrhizal dark `border.strong`** `#7B6E53` -> `#8C7F63`: it was 2.53:1 on `surface.raised`, so a
   form-control border in a dark dialog missed the 3:1 floor. Now 3.21:1.
 - **every `*.dark` hover shade** was re-derived with the label-aware rule above. The visible effect is
