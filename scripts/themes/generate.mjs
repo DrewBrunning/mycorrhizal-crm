@@ -141,14 +141,9 @@ export const DEFAULT_THEME_ID = '${DEFAULT_THEME_ID}';
 }
 
 export function webCss(themes) {
-  const block = (mode) =>
-    [
-      ...ALL_ROLES.map((r) => `  ${cssVar(r)}: ${getPath(mode, r).hex};`),
-      ...mode.avatar.flatMap(({ main, contrastText }, i) => [
-        `  --color-avatar-${i + 1}: ${main.hex};`,
-        `  --color-avatar-${i + 1}-contrast: ${contrastText.hex};`,
-      ]),
-    ].join('\n');
+  // Avatar fills stay in the generated TS tokens (the only consumer); emitting
+  // them here as well would add ~256 unused custom properties to index.css.
+  const block = (mode) => ALL_ROLES.map((r) => `  ${cssVar(r)}: ${getPath(mode, r).hex};`).join('\n');
   const parts = [`/* ${HEADER}\n   Variables are scoped by [data-theme] and [data-color-mode] on <html>\n   (AppThemeProvider). The default theme's light palette also lives on :root so the\n   page is coloured before the provider mounts. */\n`];
   for (const t of themes) {
     const isDefault = t.id === DEFAULT_THEME_ID;
