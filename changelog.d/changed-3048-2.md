@@ -1,0 +1,1 @@
+- **Theme-aware brand mark** ([#3048](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3048)): the sign-in and sidebar mushroom now uses the active theme's primary colour, so Graphite, Professional and the accessibility themes no longer show the fixed Mycorrhizal green.
