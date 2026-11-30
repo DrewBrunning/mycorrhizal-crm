@@ -43,8 +43,10 @@ always wins, so derive is idempotent):
 
 ## The standard
 
-Contrast ratios are computed from the hex values (WCAG relative luminance) against **both**
-`background.default` and `background.paper`.
+Contrast ratios are computed from the hex values (WCAG relative luminance). Text, status colours used as
+text and the focus ring are checked against **all three** grounds the app paints: `background.default`
+(the page), `background.paper` (cards) and `surface.raised` (dialogs, menus, popovers). The theme gallery's
+axe sweep found a theme whose primary failed on `surface.raised`, which the earlier two-ground rule missed.
 
 | Rule | `standard` | `high-contrast` | `low-contrast` |
 |---|---|---|---|

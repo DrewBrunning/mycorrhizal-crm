@@ -147,7 +147,13 @@ export function checkTheme(input) {
   for (const name of ['light', 'dark']) {
     const m = t[name];
     const hex = (p) => getPath(m, p).hex;
-    const backs = [['background.default', hex('background.default')], ['background.paper', hex('background.paper')]];
+    // Text, status colours as text and the focus ring must read on every ground the app paints:
+    // the page, the card surface, and the raised surface of dialogs, menus and popovers.
+    const backs = [
+      ['background.default', hex('background.default')],
+      ['background.paper', hex('background.paper')],
+      ['surface.raised', hex('surface.raised')],
+    ];
     for (const [bn, b] of backs) {
       need(name, `text.primary on ${bn}`, hex('text.primary'), b, rules.textPrimary);
       need(name, `text.secondary on ${bn}`, hex('text.secondary'), b, rules.textSecondary);
