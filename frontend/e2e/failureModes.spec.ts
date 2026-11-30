@@ -3,6 +3,7 @@ import {
   createTestContact,
   deleteTestContact,
   expect,
+  expectLiveAnnouncement,
   stableClick,
   test,
   waitForLoading,
@@ -101,6 +102,7 @@ test.describe('Failure modes', { tag: '@failure-modes' }, () => {
     await page.goto('/');
     const alert = page.getByRole('alert').filter({ hasText: /service unavailable/i });
     await expect(alert).toBeVisible();
+    await expectLiveAnnouncement(page, 'alert', /service unavailable/i);
     // 5xx carries the request id so a user's report can be found in the logs.
     await expect(alert).toContainText('req-e2e-1478');
     await expectNoLeak(page);

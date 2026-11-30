@@ -95,7 +95,7 @@ data, is never linked from the app, and is not part of the production build
   per theme and mode. Not committed; each theme PR attaches its own.
 - **Axe sweep:** `npm run test:gallery` (`playwright.gallery.config.ts`, specs in `e2e/gallery/`) scans the
   page for every `assets/themes/*.json` x light/dark and runs on every PR inside the `Frontend (Vitest)`
-  job. `color-contrast` is skipped only for the `low-contrast` tier. The full route matrix stays a
-  release/dry-run job (`A11Y_ALL_THEMES=1`).
+  job. `color-contrast` is skipped only for the `low-contrast` tier. The full route matrix runs at
+  release/dry-run and on any PR that changes `assets/themes/**` (`A11Y_ALL_THEMES=1`).
 - **Android:** the debug-only `ThemeGalleryActivity` in `android/core/ui/src/debug` shows the Material 3
   equivalents; see `android/AGENTS.md`.

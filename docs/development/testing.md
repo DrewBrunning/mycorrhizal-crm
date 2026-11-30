@@ -494,15 +494,22 @@ the engine behind the Accessibility Scanner app) against the real app: login,
 dashboard, contacts, a contact detail and settings, with the full
 `AccessibilityCheckPreset.LATEST` and no suppressions.
 
-**It is a probe, not a contrast gate.** The evaluation run (API 33 emulator,
-2026-11-21) showed ATF 3.1.2 returns `NOT_RUN` for virtually every element of
-this Compose app: 235 `TextContrastCheck`, 199 `TouchTargetSizeCheck`, 218
-`RedundantDescriptionCheck`, 64 `TraversalOrderCheck`, 235 `ImageContrastCheck`,
-and so on. Compose exposes its content as `AccessibilityNodeInfo` virtual nodes,
-and those checks need View-backed text colour/size, a View to measure, and view
-order, none of which Compose supplies. The run's only two results were a false
-positive on the Compose host view and a real duplicate `"Add"` announcement on a
-contact detail.
+**It is a probe, not a contrast gate.** The legacy hierarchy run (API 33
+emulator, 2026-11-21) showed ATF 3.1.2 returns `NOT_RUN` for virtually every
+element of this Compose app: 235 `TextContrastCheck`, 199
+`TouchTargetSizeCheck`, 218 `RedundantDescriptionCheck`, 64
+`TraversalOrderCheck`, 235 `ImageContrastCheck`, and so on, because the
+hierarchy checks need View-backed text colour/size, a View to measure, and view
+order.
+
+Compose 1.8+ now ships its own ATF integration:
+`android/app/src/androidTest/.../e2e/ComposeA11yChecksTest.kt` calls
+`AndroidComposeTestRule.enableAccessibilityChecks()`, which runs the checks
+from the Compose semantics tree before each action. It is still an
+`@OnDemandA11yScan`, excluded from the instrumented PR gate and run only by the
+manual `android-a11y-scan` dispatch, until its findings are triaged. The
+artifact is taken non-transitively so the project keeps its pinned
+ATF/Guava/annotation graph.
 
 So it is neither scheduled nor a PR gate. It is kept because it is the cheapest
 way to re-evaluate a future ATF version: a run whose `NOT_RUN` counts collapse
@@ -694,7 +701,13 @@ rules live in `frontend/e2e/focusOrder.ts` (unit-tested in
 - on the dashboard and settings pages, Tab visits every control, returns to the
   first stop (no trap) and follows document order inside `main`;
 - no element sets a positive `tabindex`;
-- the add-contact dialog traps Tab and restores focus to its trigger on Escape.
+- the add-contact dialog traps Tab and restores focus to its trigger on Escape;
+- the audit table's focused scroll region scrolls with ArrowRight;
+- the gallery's widget matrix (`e2e/gallery/keyboardWidgets.spec.ts`) covers
+  Tabs (roving tabindex, Arrow/Home/End, Enter), Select (ArrowDown, End,
+  Escape, focus return), Autocomplete (ArrowDown, Escape), Menu
+  (Arrow/Home/End, Escape, focus return) and Dialog (Tab trap, Escape,
+  focus return).
 
 Document order is compared with `compareDocumentPosition` against a marker on
 the previous stop, never an absolute index: a list that re-renders mid-walk (or
@@ -702,6 +715,26 @@ a toast that disappears elsewhere) shifts every index but leaves relative order
 intact. The order rule compares only consecutive stops that are both inside
 `main` and outside a dialog — the app bar and drawer legitimately precede `main`
 in the DOM, and a dialog portal is focus-trapped, so its internal order may wrap.
+
+### Viewport, text spacing and forced colors
+
+`frontend/e2e/a11yViewport.spec.ts` adds the checks axe cannot make:
+
+- **320px reflow** (the CSS width equivalent of 400% zoom on a 1280px screen)
+  on the dashboard, contacts list and settings, asserting no horizontal page
+  scroll (WCAG 1.4.10);
+- **WCAG 1.4.12 text spacing**: injects the line-height, paragraph,
+  letter-spacing and word-spacing overrides and asserts the same routes still
+  lay out without horizontal overflow;
+- **forced-colors** (`page.emulateMedia({ forcedColors: 'active' })`): asserts
+  content and the skip link remain visible and keyboard-focusable.
+
+### Live-region announcements
+
+`expectLiveAnnouncement(page, role, text)` in `e2e/fixtures.ts` asserts the
+semantics, not just the visible toast. The save (`contacts.spec.ts`), restore
+and permanent-delete (`trash.spec.ts`) flows assert the polite `role="status"`
+region; the 503 failure-mode spec asserts the assertive `role="alert"` region.
 
 ### Pseudo-localization (issue #2536)
 
@@ -847,6 +880,10 @@ hamburger name) and a contact timeline activity with participants (#2907's
 per-test scan see neither state.
 
 It stays off the per-PR path: 108 tests at `--workers=1` take about 2.7 minutes.
+The per-PR subset in `frontend/e2e/a11ySweepPr.spec.ts` covers the dashboard,
+contacts list, populated contact detail, shared-with-me and settings at 375px
+in both themes — the states that exposed #2906 and #2907 — without the full
+route matrix.
 The spec self-skips unless `RUN_A11Y_SWEEP=1` (the same pattern as the
 `@perf-heavy` specs), and `e2e-tests.yml`'s `e2e-a11y-sweep` job sets it. The
 job runs on the nightly schedule, on `workflow_dispatch` (run it on demand from

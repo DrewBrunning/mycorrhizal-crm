@@ -123,6 +123,11 @@ backend:
   - 'testdata/**'
   - 'docs/golden-fixtures/**'
 
+# Theme palette changes re-run the app-wide accessibility matrix for every
+# theme, not just the default one (see e2e-tests.yml's A11Y_ALL_THEMES).
+themes:
+  - 'assets/themes/**'
+
 frontend:
   - 'frontend/**'
   # Theme files and their tooling (#3041): the generated web tokens and

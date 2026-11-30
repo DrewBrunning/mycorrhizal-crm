@@ -24,6 +24,10 @@ import org.junit.runner.RunWith
  * the Accessibility Scanner app, run against the real app and the real
  * `docker-compose.test.yml` backend.
  *
+ * This is the legacy hierarchy probe, kept for comparison. ComposeA11yChecksTest
+ * uses the Compose-aware `enableAccessibilityChecks()` integration instead;
+ * both run under the manual `run_a11y_scan` dispatch.
+ *
  * This is deliberately *not* part of the PR gate, and the 2026-11-21 evaluation
  * run is why it must not be promoted yet: on a 100% Compose app, ATF 3.1.2
  * returns `NOT_RUN` for virtually every element. Compose exposes its content as
