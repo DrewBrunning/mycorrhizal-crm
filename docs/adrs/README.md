@@ -50,3 +50,4 @@ ticket backlog moved to GitHub Issues.
 | [0042](0042-standing-shares.md) | Standing shares — read-only live grants (`ShareGrant`) | accepted |
 | [0043](0043-reusable-entities.md) | Reusable entities — organisations, places, pets | accepted |
 | [0044](0044-passwordless-passkeys.md) | Passwordless passkeys — a discoverable credential is a first factor | accepted |
+| [0045](0045-monica-v6-import.md) | Monica v6 import — account export, generation detection, and a named-loss prototype | proposed |

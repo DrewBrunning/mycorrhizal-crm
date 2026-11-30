@@ -1,0 +1,1 @@
+- **Prototype Monica v6 import** ([#689](https://github.com/DrewBrunning/mycorrhizal-crm/issues/689)): detects classic, v6, Chandler and unknown Monica servers, maps a v6 account export onto the shared import framework, and names template fields, profiles and group details it cannot carry.

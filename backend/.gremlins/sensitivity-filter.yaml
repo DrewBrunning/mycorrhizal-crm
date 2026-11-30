@@ -90,6 +90,7 @@ unleash:
         - ^meerkat_import_session\.go$
         - ^monica_import\.go$
         - ^monica_import_session\.go$
+        - ^monica_v6_import\.go$
         - ^mycorrhizal_import_session\.go$
         - ^notification_health\.go$
         - ^notification_service\.go$

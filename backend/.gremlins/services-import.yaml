@@ -85,6 +85,7 @@ unleash:
         - ^life_event_suggestion_service\.go$
         - ^mailer\.go$
         - ^meerkat_import_api\.go$
+        - ^monica_v6_import\.go$
         - ^mycorrhizal_import_session\.go$
         - ^notification_health\.go$
         - ^notification_service\.go$

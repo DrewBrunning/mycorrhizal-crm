@@ -767,7 +767,7 @@ func monicaIntegration() Integration {
 	return Integration{
 		ID:   "monica",
 		Name: "Monica live-API import",
-		What: "Reads a running Monica instance over its REST API for the import assistant (issue #549): contacts, activities, notes, reminders, calls, tasks, gifts, debts, relationships and avatars.",
+		What: "Reads a running Monica instance over its REST API for the import assistant (issues #549 and #689): classic contacts and graph entities, or a v6 account export (contacts, template values, relationships, life events, reminders, groups and profiles).",
 
 		Criticality:     CriticalityOptional,
 		CriticalityNote: "A one-off migration aid; the Monica export file import covers the same ground and contacts exist without it.",
@@ -785,7 +785,7 @@ func monicaIntegration() Integration {
 		FailureImpactNote: "The wizard shows the failure immediately and the live-API path cannot proceed. Local contacts are written only when the user applies the previewed plan, so a failed fetch never leaves a half-import.",
 
 		Timeout:     30 * time.Second,
-		TimeoutNote: "monica.requestTimeout on the http.Client bounds each request; the response body is capped at 10 MiB per page or avatar, and the paging loop stops at 1000 pages.",
+		TimeoutNote: "monica.requestTimeout on the http.Client bounds each request; a classic page/avatar is capped at 10 MiB. A v6 account export is a background job polled for up to 10 minutes and downloaded with a 256 MiB body cap.",
 
 		RetryBudget: "Up to 3 retries (4 attempts) per request on 429 or 5xx, in-process within the call; the delay is the Retry-After seconds when sent (default 2s, capped at 90s). Client-side throttle of one request per second to stay under Monica's 60/minute limit. Nothing is persisted: after the budget is spent the fetch fails and the user restarts it.",
 
@@ -802,7 +802,7 @@ func monicaIntegration() Integration {
 			FailureRemoteResourceDeleted: "Not distinguished: a 404 on an endpoint is ErrInvalidData (the host is not a Monica API); a 404 on an avatar URL is a skipped, logged photo. The list endpoints are account-wide, so a record deleted mid-walk simply does not appear; nothing local is ever deleted on that basis.",
 		},
 
-		SourceFiles: []string{"monica/client.go", "services/monica_import_session.go"},
-		Verify:      "#549; monica/client_test.go (status mapping, retry budget, private-address refusal, token scoping, timeout wiring); services/monica_import_session tests.",
+		SourceFiles: []string{"monica/client.go", "monica/detect.go", "monica/v6.go", "services/monica_import_session.go", "services/monica_v6_import.go"},
+		Verify:      "#549/#689; monica/client_test.go (status mapping, retry budget, private-address refusal, token scoping, timeout wiring), monica/detect_test.go, monica/v6_test.go (export handshake and refusals); services/monica_import_session and monica_v6_import tests.",
 	}
 }

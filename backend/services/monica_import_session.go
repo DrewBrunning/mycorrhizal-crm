@@ -63,6 +63,7 @@ type monicaImportSession struct {
 	id            string
 	userID        uint
 	client        *monica.Client
+	generation    string
 	counts        monica.EntityCounts
 	includeRels   bool
 	includeExtras bool
@@ -236,6 +237,16 @@ func userSafeMonicaError(err error) string {
 	switch {
 	case errors.Is(err, monica.ErrUnauthorized):
 		return "Monica rejected the API token"
+	case errors.Is(err, monica.ErrV6SensitiveScopeRequired):
+		return "A Monica v6 import needs an API key with the sensitive-fields scope, because the account export contains every value"
+	case errors.Is(err, monica.ErrV6ExportFailed):
+		return "Monica could not build the account export"
+	case errors.Is(err, monica.ErrV6ExportExpired):
+		return "The Monica account export expired before it was downloaded"
+	case errors.Is(err, monica.ErrV6ExportTimeout):
+		return "The Monica account export did not become ready in time"
+	case errors.Is(err, monica.ErrV6ExportFormat):
+		return "The Monica account export is not a v6 export this importer understands"
 	case errors.Is(err, monica.ErrInvalidURL):
 		return "The Monica URL is invalid"
 	case errors.Is(err, monica.ErrPrivateAddress):
@@ -251,6 +262,12 @@ func monicaAppError(err error) *apperrors.AppError {
 	switch {
 	case errors.Is(err, monica.ErrUnauthorized):
 		return apperrors.ErrInvalidInput("api_token", userSafeMonicaError(err)).WithReason(apperrors.ReasonMonicaTokenRejected, nil)
+	case errors.Is(err, monica.ErrV6SensitiveScopeRequired):
+		return apperrors.ErrInvalidInput("api_token", userSafeMonicaError(err)).WithReason(apperrors.ReasonMonicaV6ExportScope, nil)
+	case errors.Is(err, monica.ErrV6ExportFormat):
+		return apperrors.ErrInvalidInput("base_url", userSafeMonicaError(err)).WithReason(apperrors.ReasonMonicaV6ExportFormat, nil)
+	case errors.Is(err, monica.ErrV6ExportFailed), errors.Is(err, monica.ErrV6ExportExpired), errors.Is(err, monica.ErrV6ExportTimeout):
+		return apperrors.ErrExternal("monica", userSafeMonicaError(err)).WithError(err).WithReason(apperrors.ReasonMonicaV6ExportFailed, nil)
 	case errors.Is(err, monica.ErrInvalidURL):
 		return apperrors.ErrInvalidInput("base_url", userSafeMonicaError(err)).WithReason(apperrors.ReasonMonicaUrlInvalid, nil)
 	case errors.Is(err, monica.ErrPrivateAddress):
@@ -262,9 +279,9 @@ func monicaAppError(err error) *apperrors.AppError {
 	}
 }
 
-// Connect validates the URL and token, counts the account's entities, and
-// creates a session. Runs synchronously (~1 request/second for nine
-// requests).
+// Connect validates the URL and token, detects which Monica generation the
+// server is, counts the account's entities, and creates a session. Runs
+// synchronously (a handful of probe requests at ~1 request/second).
 func (m *MonicaImportManager) Connect(ctx context.Context, userID uint, req models.MonicaConnectRequest, blockPrivate bool) (*models.MonicaConnectResponse, *apperrors.AppError) {
 	client, err := monica.NewClient(req.BaseURL, req.APIToken, blockPrivate)
 	if err != nil {
@@ -272,10 +289,31 @@ func (m *MonicaImportManager) Connect(ctx context.Context, userID uint, req mode
 	}
 	ctx, cancel := context.WithTimeout(ctx, monicaConnectTimeout)
 	defer cancel()
-	if err := client.TestConnection(ctx); err != nil {
+
+	version, err := client.Detect(ctx)
+	if err != nil {
 		return nil, monicaAppError(err)
 	}
-	counts, err := client.CountEntities(ctx)
+	switch version.Generation {
+	case monica.GenerationChandler:
+		return nil, apperrors.ErrInvalidInput("base_url", version.Reason).
+			WithReason(apperrors.ReasonMonicaVersionChandler, nil)
+	case monica.GenerationUnknown:
+		return nil, apperrors.ErrInvalidInput("base_url", version.Reason).
+			WithReason(apperrors.ReasonMonicaVersionUnknown, nil)
+	case monica.GenerationV6:
+		if !version.Supported {
+			return nil, apperrors.ErrInvalidInput("base_url", version.Reason).
+				WithReason(apperrors.ReasonMonicaVersionNewer, nil)
+		}
+	}
+
+	var counts monica.EntityCounts
+	if version.Generation == monica.GenerationV6 {
+		counts, err = client.CountV6(ctx)
+	} else {
+		counts, err = client.CountEntities(ctx)
+	}
 	if err != nil {
 		return nil, monicaAppError(err)
 	}
@@ -296,6 +334,7 @@ func (m *MonicaImportManager) Connect(ctx context.Context, userID uint, req mode
 		id:         sessionID,
 		userID:     userID,
 		client:     client,
+		generation: version.Generation,
 		counts:     counts,
 		phase:      models.MonicaPhaseConnecting,
 		expiresAt:  now.Add(monicaSessionExpiry),
@@ -364,6 +403,41 @@ func (m *MonicaImportManager) runFetch(ctx context.Context, db *gorm.DB, s *moni
 		}
 		log.Warn().Err(err).Str("stage", stage).Str("session_id", s.id).Msg("Monica fetch failed")
 		s.fail(userSafeMonicaError(err))
+	}
+
+	if s.generation == monica.GenerationV6 {
+		s.setPhase(models.MonicaPhaseFetchingContacts, 0, counts.Contacts)
+		exp, err := s.client.FetchV6Export(ctx)
+		if err != nil {
+			fail("v6-export", err)
+			return
+		}
+
+		s.setPhase(models.MonicaPhaseBuildingPreview, 0, counts.Contacts)
+		plan := MapMonicaV6Export(exp, Now())
+		if !includeRels {
+			plan.Relationships = nil
+		}
+		previews := buildSourceImportPreview(db, s.userID, plan)
+
+		s.mu.Lock()
+		s.plan = plan
+		s.previews = previews
+		s.phase = models.MonicaPhaseReady
+		s.phaseDone = len(previews)
+		s.phaseTotal = len(previews)
+		s.mu.Unlock()
+
+		log.Info().
+			Str("session_id", s.id).
+			Str("generation", monica.GenerationV6).
+			Int("contacts", len(plan.Contacts)).
+			Int("relationships", len(plan.Relationships)).
+			Int("activities", len(plan.Activities)).
+			Int("reminders", len(plan.Reminders)).
+			Int("issues", len(plan.Report.Issues)).
+			Msg("Monica v6 export fetched and mapped")
+		return
 	}
 
 	s.setPhase(models.MonicaPhaseFetchingContacts, 0, counts.Contacts)

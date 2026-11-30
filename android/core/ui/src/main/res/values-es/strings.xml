@@ -3382,6 +3382,12 @@
     <string name="error_reason_monica_too_many_records">Esta cuenta de Monica tiene %1$s registros; la importación admite como máximo %2$d</string>
     <string name="error_reason_monica_fetch_in_progress">Ya hay una descarga en curso para esta sesión</string>
     <string name="error_reason_monica_not_fetched">Los datos de Monica aún no se han descargado</string>
+    <string name="error_reason_monica_v6_export_scope">Una importación de Monica v6 necesita una clave API con el ámbito de campos sensibles, porque la exportación de la cuenta contiene todos los valores.</string>
+    <string name="error_reason_monica_v6_export_failed">Monica no pudo crear la exportación de la cuenta. Inténtalo de nuevo o revisa la cola y el almacenamiento del servidor.</string>
+    <string name="error_reason_monica_v6_export_format">La exportación de la cuenta de Monica no es una exportación v6 que este importador entienda.</string>
+    <string name="error_reason_monica_version_chandler_unsupported">La beta v5 de Monica (Chandler) no se puede importar directamente. Exporta tus contactos como vCards desde Chandler o conéctate por CardDAV e impórtalos con la importación de vCard o CardDAV.</string>
+    <string name="error_reason_monica_version_newer_than_tested">Esta Monica parece más nueva que las versiones v6 con las que se probó el importador.</string>
+    <string name="error_reason_monica_version_unknown">El servidor no respondió como ninguna versión de Monica que el importador conozca.</string>
     <string name="error_reason_bundle_session_not_found">La sesión de importación ha caducado o no se encontró</string>
     <string name="error_reason_bundle_session_expired">La sesión de importación ha caducado</string>
     <string name="error_reason_bundle_upload_missing">No se subió ningún archivo</string>
