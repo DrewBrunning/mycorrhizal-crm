@@ -29,6 +29,20 @@ export interface Range {
 
 const R = (min: number, max = Number.POSITIVE_INFINITY): Range => ({ min, max });
 
+export type ColourRole = 'primary' | 'secondary' | 'success' | 'warning' | 'error' | 'info';
+
+/** Roles drawn as glyphs, so they also carry the text floor. Secondary is fill/non-text only. */
+export const TEXT_ROLES: readonly ColourRole[] = ['primary', 'success', 'warning', 'error', 'info'];
+/** Every fill role is also a meaningful icon, graph mark, switch track or dot. */
+export const NON_TEXT_ROLES: readonly ColourRole[] = [
+  'primary',
+  'secondary',
+  'success',
+  'warning',
+  'error',
+  'info',
+];
+
 /** Mirrors RULES in scripts/themes/standard.mjs (contrast ranges only). */
 export const TIER_RULES: Record<
   ThemeTier,
@@ -37,6 +51,8 @@ export const TIER_RULES: Record<
     | 'textSecondary'
     | 'colourAsText'
     | 'contrastText'
+    | 'darkAsText'
+    | 'nonText'
     | 'focusRing'
     | 'borderStrong'
     | 'borderSubtle'
@@ -49,6 +65,8 @@ export const TIER_RULES: Record<
     textSecondary: R(4.5),
     colourAsText: R(4.5),
     contrastText: R(4.5),
+    darkAsText: R(4.5),
+    nonText: R(3),
     focusRing: R(3),
     borderStrong: R(3),
     borderSubtle: R(1.2),
@@ -59,6 +77,8 @@ export const TIER_RULES: Record<
     textSecondary: R(7),
     colourAsText: R(7),
     contrastText: R(7),
+    darkAsText: R(7),
+    nonText: R(4.5),
     focusRing: R(4.5),
     borderStrong: R(4.5),
     borderSubtle: R(4.5),
@@ -69,6 +89,8 @@ export const TIER_RULES: Record<
     textSecondary: R(3, 6),
     colourAsText: R(3, 6),
     contrastText: R(3),
+    darkAsText: R(3),
+    nonText: R(3),
     focusRing: R(3),
     borderStrong: R(3),
     borderSubtle: R(1.2),
@@ -109,30 +131,36 @@ export function contrastRows(roles: ThemeRoles, tier: ThemeTier): ContrastRow[] 
   for (const [name, bg] of backs) {
     add(`text.primary on ${name}`, roles.text.primary, bg, rules.textPrimary);
     add(`text.secondary on ${name}`, roles.text.secondary, bg, rules.textSecondary);
-    for (const role of ['primary', 'success', 'warning', 'error', 'info'] as const) {
+    for (const role of TEXT_ROLES) {
       add(`${role}.main as text on ${name}`, roles[role].main, bg, rules.colourAsText);
+      add(`${role}.dark as text on ${name}`, roles[role].dark, bg, rules.darkAsText);
     }
+    // WCAG 1.4.11: fills are also meaningful icons, marks and control colours.
+    for (const role of NON_TEXT_ROLES)
+      add(`${role}.main as element on ${name}`, roles[role].main, bg, rules.nonText);
     add(`focus.ring on ${name}`, roles.focus.ring, bg, rules.focusRing);
+    add(`border.strong on ${name}`, roles.border.strong, bg, rules.borderStrong);
   }
-  for (const role of ['primary', 'secondary', 'success', 'warning', 'error', 'info'] as const) {
+  for (const role of NON_TEXT_ROLES) {
     add(
       `${role}.contrastText on ${role}.main`,
       roles[role].contrastText,
       roles[role].main,
       rules.contrastText,
     );
+    add(
+      `${role}.contrastText on ${role}.dark`,
+      roles[role].contrastText,
+      roles[role].dark,
+      rules.contrastText,
+    );
   }
+  add('text.onBrand on primary.main', roles.text.onBrand, roles.primary.main, rules.contrastText);
   add(
     'text.onBrandMuted on primary.main',
     roles.text.onBrandMuted,
     roles.primary.main,
     rules.onBrandMuted,
-  );
-  add(
-    'border.strong on background.paper',
-    roles.border.strong,
-    roles.background.paper,
-    rules.borderStrong,
   );
   add(
     'border.subtle on background.paper',

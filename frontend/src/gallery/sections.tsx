@@ -57,6 +57,10 @@ import Surface from '../components/Surface';
 
 const COLORS = ['primary', 'secondary', 'success', 'warning', 'error', 'info'] as const;
 const VARIANTS = ['contained', 'outlined', 'text'] as const;
+// Secondary is a fill/non-text role: only the contained variant is a supported
+// use. Outlined/text secondary would put secondary.main on a normal background
+// as text, which the standard deliberately does not (and must not) promise.
+const TEXT_COLORS = COLORS.filter((color) => color !== 'secondary');
 
 export interface SectionDef {
   id: string;
@@ -102,18 +106,8 @@ function Buttons() {
             {variant}
           </Typography>
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-            {COLORS.map((color) => (
-              <Button
-                key={color}
-                variant={variant}
-                color={color}
-                // secondary is a fill colour (lichen), not a text colour: the standard does not
-                // require secondary.main to contrast as text, so the gallery shows the
-                // outlined/text variants but the axe sweep excludes them (galleryAxe.spec.ts).
-                data-axe-exclude={
-                  color === 'secondary' && variant !== 'contained' ? 'true' : undefined
-                }
-              >
+            {(variant === 'contained' ? COLORS : TEXT_COLORS).map((color) => (
+              <Button key={color} variant={variant} color={color}>
                 {color}
               </Button>
             ))}

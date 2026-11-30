@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { composite, contrast, hexToOklab } from './color.mjs';
-import { deriveTheme } from './derive.mjs';
+import { COLOR_ROLES, deriveTheme } from './derive.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (n) => JSON.parse(readFileSync(join(here, 'testdata', `${n}.json`), 'utf8'));
@@ -78,4 +78,23 @@ test('text.onBrandMuted is onBrand at >=70% over primary and reaches 4.5:1 (7:1 
 test('high-contrast derive steps border.subtle to 4.5:1', () => {
   const hc = deriveTheme(load('pass-high-contrast'));
   for (const m of ['light', 'dark']) assert.ok(contrast(hc[m].border.subtle.hex, hc[m].background.paper.hex) >= 4.5);
+});
+
+test('hover/pressed shades move away from the label so its contrast never drops', () => {
+  const t = load('pass-standard');
+  for (const m of ['light', 'dark']) for (const role of COLOR_ROLES) delete t[m][role].dark;
+  const d = deriveTheme(t);
+  for (const m of ['light', 'dark']) {
+    for (const role of COLOR_ROLES) {
+      const labelL = hexToOklab(d[m][role].contrastText.hex)[0];
+      const mainL = hexToOklab(d[m][role].main.hex)[0];
+      const darkL = hexToOklab(d[m][role].dark.hex)[0];
+      const moved = labelL < 0.5 ? darkL > mainL : darkL < mainL;
+      assert.ok(moved, `${m} ${role}: hover moved toward its label`);
+      assert.ok(
+        contrast(d[m][role].contrastText.hex, d[m][role].dark.hex) >= 4.5,
+        `${m} ${role}: label on hover is below AA`,
+      );
+    }
+  }
 });

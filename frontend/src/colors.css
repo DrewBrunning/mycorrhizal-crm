@@ -7,8 +7,8 @@
 [data-theme="mycorrhizal"][data-color-mode="light"] {
   --color-primary-main: #3E543E;
   --color-primary-contrast-text: #FFFFFF;
-  --color-secondary-main: #97A390;
-  --color-secondary-contrast-text: #30271F;
+  --color-secondary-main: #5C6140;
+  --color-secondary-contrast-text: #FFFFFF;
   --color-success-main: #0A6E3F;
   --color-success-contrast-text: #FFFFFF;
   --color-warning-main: #8A5A00;
@@ -26,11 +26,11 @@
   --color-border-strong: #918368;
   --color-divider: #CBC7BF;
   --color-primary-dark: #314631;
-  --color-secondary-dark: #879481;
-  --color-success-dark: #046136;
+  --color-secondary-dark: #4E5333;
+  --color-success-dark: #005E34;
   --color-warning-dark: #784D00;
-  --color-error-dark: #923B33;
-  --color-info-dark: #5B4D75;
+  --color-error-dark: #933B32;
+  --color-info-dark: #5C4C78;
   --color-surface-sunken: #F2EDE2;
   --color-border-subtle: #D5CDBF;
   --color-focus-ring: #3E543E;
@@ -42,7 +42,7 @@
 [data-theme="mycorrhizal"][data-color-mode="dark"] {
   --color-primary-main: #9EB698;
   --color-primary-contrast-text: #1E1A13;
-  --color-secondary-main: #9BAA94;
+  --color-secondary-main: #B0B598;
   --color-secondary-contrast-text: #1E1A13;
   --color-success-main: #3FAE72;
   --color-success-contrast-text: #1E1A13;
@@ -58,14 +58,14 @@
   --color-surface-raised: #393226;
   --color-text-primary: #EAE4DA;
   --color-text-secondary: #B5ADA2;
-  --color-border-strong: #7B6E53;
+  --color-border-strong: #8C7F63;
   --color-divider: #45423B;
-  --color-primary-dark: #8EA789;
-  --color-secondary-dark: #8C9A85;
-  --color-success-dark: #3AA069;
-  --color-warning-dark: #CD9F5D;
-  --color-error-dark: #C9786D;
-  --color-info-dark: #9889B5;
+  --color-primary-dark: #AEC6A7;
+  --color-secondary-dark: #C0C5A7;
+  --color-success-dark: #51BE81;
+  --color-warning-dark: #EEBE7C;
+  --color-error-dark: #EF9588;
+  --color-info-dark: #B8A7D7;
   --color-surface-sunken: #17130C;
   --color-border-subtle: #453F34;
   --color-focus-ring: #9EB698;
@@ -76,15 +76,15 @@
 [data-theme="professional"][data-color-mode="light"] {
   --color-primary-main: #2D68DD;
   --color-primary-contrast-text: #FFFFFF;
-  --color-secondary-main: #DCE6F2;
-  --color-secondary-contrast-text: #141414;
+  --color-secondary-main: #00798E;
+  --color-secondary-contrast-text: #FFFFFF;
   --color-success-main: #0D7F3B;
   --color-success-contrast-text: #FFFFFF;
   --color-warning-main: #A05F09;
   --color-warning-contrast-text: #FFFFFF;
   --color-error-main: #C83A3A;
   --color-error-contrast-text: #FFFFFF;
-  --color-info-main: #00798E;
+  --color-info-main: #5B4590;
   --color-info-contrast-text: #FFFFFF;
   --color-background-default: #F6F9FD;
   --color-background-paper: #FFFFFF;
@@ -95,11 +95,11 @@
   --color-border-strong: #8B8D91;
   --color-divider: #DDE3EB;
   --color-primary-dark: #1E58CC;
-  --color-secondary-dark: #CCD6E1;
+  --color-secondary-dark: #00697C;
   --color-success-dark: #006F31;
   --color-warning-dark: #8D5200;
   --color-error-dark: #B6272B;
-  --color-info-dark: #00697C;
+  --color-info-dark: #4E3780;
   --color-surface-sunken: #EEF1F5;
   --color-border-subtle: #E4E4E4;
   --color-focus-ring: #2D68DD;
@@ -110,15 +110,15 @@
 [data-theme="professional"][data-color-mode="dark"] {
   --color-primary-main: #5688E4;
   --color-primary-contrast-text: #141414;
-  --color-secondary-main: #384352;
-  --color-secondary-contrast-text: #FFFFFF;
+  --color-secondary-main: #0C97AF;
+  --color-secondary-contrast-text: #141414;
   --color-success-main: #379C55;
   --color-success-contrast-text: #141414;
   --color-warning-main: #B57F26;
   --color-warning-contrast-text: #141414;
   --color-error-main: #E55D58;
   --color-error-contrast-text: #141414;
-  --color-info-main: #0C97AF;
+  --color-info-main: #B2A3E1;
   --color-info-contrast-text: #141414;
   --color-background-default: #101419;
   --color-background-paper: #1A1E24;
@@ -128,12 +128,12 @@
   --color-text-secondary: #9DA2A7;
   --color-border-strong: #6A6F75;
   --color-divider: #2C323A;
-  --color-primary-dark: #4879D3;
-  --color-secondary-dark: #2B3644;
-  --color-success-dark: #238C46;
-  --color-warning-dark: #A5700D;
-  --color-error-dark: #D34D49;
-  --color-info-dark: #00879D;
+  --color-primary-dark: #6598F5;
+  --color-secondary-dark: #2CA7BF;
+  --color-success-dark: #49AC64;
+  --color-warning-dark: #C58E39;
+  --color-error-dark: #F76D67;
+  --color-info-dark: #C2B3F2;
   --color-surface-sunken: #0A0D12;
   --color-border-subtle: #32373D;
   --color-focus-ring: #5688E4;

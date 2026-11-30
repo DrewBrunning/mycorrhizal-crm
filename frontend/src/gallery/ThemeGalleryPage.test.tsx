@@ -46,13 +46,16 @@ test('the section list covers the required element kinds', () => {
   );
 });
 
-test('buttons cover every colour x variant, plus focus-visible and disabled', () => {
+test('buttons cover every supported colour x variant, plus focus-visible and disabled', () => {
   renderGallery();
   const section = screen.getByTestId('gallery-buttons').closest('section') as HTMLElement;
   const buttons = within(section).getAllByRole('button');
-  // 3 variants x (6 colours + focus-visible + disabled)
-  expect(buttons).toHaveLength(24);
+  // contained: 6 colours + focus-visible + disabled; outlined/text: 5 (no
+  // secondary) + focus-visible + disabled.
+  expect(buttons).toHaveLength(22);
   expect(buttons.filter((b) => (b as HTMLButtonElement).disabled)).toHaveLength(3);
+  // Secondary is fill/non-text only: the contained sample is the only one.
+  expect(buttons.filter((b) => b.textContent === 'secondary')).toHaveLength(1);
 });
 
 test('the roles panel lists every role and a tier verdict', () => {

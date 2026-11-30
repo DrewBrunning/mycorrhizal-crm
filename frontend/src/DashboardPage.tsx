@@ -917,7 +917,12 @@ function DashboardPage() {
                       <Avatar
                         aria-hidden
                         src={contact.photo_thumbnail || undefined}
-                        sx={{ bgcolor: 'secondary.main', width: 40, height: 40 }}
+                        sx={{
+                          bgcolor: 'secondary.main',
+                          color: 'secondary.contrastText',
+                          width: 40,
+                          height: 40,
+                        }}
                       >
                         {contact.firstname.charAt(0)}
                       </Avatar>

@@ -48,6 +48,6 @@ describe('statusTextColor', () => {
       </ThemeProvider>,
     );
     const label = screen.getByText('OK');
-    expect(getComputedStyle(label.parentElement as HTMLElement).color).toBe('rgb(4, 97, 54)');
+    expect(getComputedStyle(label.parentElement as HTMLElement).color).toBe('rgb(0, 94, 52)');
   });
 });

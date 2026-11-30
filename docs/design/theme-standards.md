@@ -34,7 +34,7 @@ always wins, so derive is idempotent):
 
 | Role | Rule |
 |---|---|
-| `*.dark` (hover/pressed) | `main` with OKLab L −0.05 |
+| `*.dark` (hover/pressed) | `main` with OKLab L moved 0.05 **away from** `*.contrastText` (darker under a light label, lighter under a dark label), so the label keeps its contrast in the interaction state |
 | `surface.sunken` | `background.default` with OKLab L −0.025 (light) / −0.03 (dark) |
 | `border.subtle` | `background.paper` with L −0.08 (light) / +0.10 (dark), stepped 0.01 until it reaches the tier's floor against `background.paper` (1.2:1; 4.5:1 for `high-contrast`) |
 | `focus.ring` | `primary.main`; falls back to `border.strong` if it is under the tier's focus floor on either background |
@@ -44,22 +44,32 @@ always wins, so derive is idempotent):
 ## The standard
 
 Contrast ratios are computed from the hex values (WCAG relative luminance). Text, status colours used as
-text and the focus ring are checked against **all three** grounds the app paints: `background.default`
-(the page), `background.paper` (cards) and `surface.raised` (dialogs, menus, popovers). The theme gallery's
-axe sweep found a theme whose primary failed on `surface.raised`, which the earlier two-ground rule missed.
+text, every fill colour used as a meaningful non-text element, and the focus ring are checked against
+**all three** grounds the app paints: `background.default` (the page), `background.paper` (cards) and
+`surface.raised` (dialogs, menus, popovers). The theme gallery's axe sweep found a theme whose primary
+failed on `surface.raised`, which the earlier two-ground rule missed.
+
+`primary` and the status roles (`success`, `warning`, `error`, `info`) are **text roles**: they are
+drawn as glyphs and held to the text floor. `secondary` is a **fill/non-text role** in this app: it is
+used for chart marks, switch tracks, timeline dots and filled controls, never as small text. Every fill
+role – including secondary – is still held to the WCAG 1.4.11 non-text floor wherever it is a meaningful
+icon, mark or control, because the gallery's graph and switches use all six.
 
 | Rule | `standard` | `high-contrast` | `low-contrast` |
 |---|---|---|---|
 | `text.primary` | ≥ 7:1 | 10:1 – 15:1 | 3:1 – 6:1 |
 | `text.secondary` | ≥ 4.5:1 | ≥ 7:1 | 3:1 – 6:1 |
-| status `main` / `primary.main` used as text | ≥ 4.5:1 | ≥ 7:1 | 3:1 – 6:1 |
-| every `contrastText` on its own `main` | ≥ 4.5:1 | ≥ 7:1 | ≥ 3:1 |
+| text-role `main` used as text | ≥ 4.5:1 | ≥ 7:1 | 3:1 – 6:1 |
+| text-role `dark` used as text (hover shades) | ≥ 4.5:1 | ≥ 7:1 | ≥ 3:1 |
+| every `*.main` used as a non-text element (icons, chart marks, switch tracks) | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
+| every `contrastText` on its own `main` **and** `dark` | ≥ 4.5:1 | ≥ 7:1 | ≥ 3:1 |
 | `focus.ring` | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
-| `border.strong` (form controls) vs `background.paper` | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
+| `border.strong` (form controls) vs every ground | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
 | `border.subtle` (decorative) vs `background.paper` | ≥ 1.2:1 | ≥ 4.5:1 | ≥ 1.2:1 |
 | `borderWidth` / `focusRingWidth` | default 1 / 2 | ≥ 2 / ≥ 3 | default |
 
-The checker also holds `text.onBrand` to the `contrastText` row and `text.onBrandMuted` to the
+`divider` and `border.subtle` are decorative separators (WCAG 1.4.11 exempt), so they are not held to
+3:1. The checker still holds `text.onBrand` to the `contrastText` row and `text.onBrandMuted` to the
 tier's muted floor, both on `primary.main`.
 
 `low-contrast` knowingly fails WCAG AA. It is an opt-in accommodation, never auto-selected; its

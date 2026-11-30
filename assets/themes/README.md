@@ -36,10 +36,10 @@ picked by eye. Two different rules, because surfaces and interactive fills serve
   hover darkens slightly (`L −0.03`, active `L −0.05`); dark-mode surfaces are all low-`L`, so hover
   lightens slightly (`L +0.03`/`+0.05`). This distinguishes a hovered row/card from its resting state
   without fighting the mode's own lightness direction.
-- **Interactive fills** (`mycelium`, `lichen` — buttons, active nav, accents): hover/active always
-  *darken* (`L −0.05` / `L −0.10`) — the conventional "press" affordance, applied the same way in both
-  modes since both tokens sit at a workable mid-range `L` in both modes (verified: no state clips below
-  0 or crosses into the surface range).
+- **Interactive fills** (`mycelium`, `lichen` — buttons, active nav, accents): hover moves `L` *away from
+  the fill's `contrastText`* by 0.05 (darken under a light label, lighten under a dark label), so the
+  label keeps its AA contrast in the interaction state. Before #3076 this always darkened, which was a
+  conventional press look but dropped Professional dark's hover labels to ~4.3:1.
 - **Focus ring**: same `L` as base, `C +0.02`. Deliberately *not* the same as hover — a keyboard user
   tabbing through the UI needs focus to look visually distinct from mouse hover, not identical to it.
 - **Disabled**: chroma cut to 25% of base, `L` pulled halfway toward `hypha` (the nearest neutral). Reads
@@ -102,8 +102,8 @@ label in dark mode, since dark-mode fills sit at a higher `L`): `russula` and `l
 dark-label in *both* modes (it's light in both: `L` 0.75/0.78). `moss` follows the same white/dark-`bone`
 split as `mycelium`.
 
-Hover states use the same `L −0.05` darken rule as `mycelium`/`lichen`, except `moss` (`L −0.04`, `C
-−0.01`) — the full delta pushed it out of sRGB gamut at this hue/chroma combination.
+Hover shades use the label-aware rule above; the old "always L −0.05" darken (and the `moss` L −0.04
+exception) is superseded by #3076, which also holds every status `main` to the 3:1 non-text floor.
 
 ## Regenerating
 
@@ -118,6 +118,26 @@ Values are unchanged from `tokens.json` except one, found by the new checker:
 
 - **light `border.strong`** `#A09277` -> `#918368` (OKLab L −0.05): it was 2.49:1 against
   `background.paper`, below the 3:1 floor for form-control borders. Now 3.03:1.
+
+## Changes in #3076 (non-text contrast and hover labels)
+
+The standard now applies WCAG 1.4.11 to every role used as a meaningful element, checks
+`border.strong` on all three grounds, and checks the label on each `*.dark` hover fill. The values
+below changed; everything else in the palette is untouched.
+
+- **`secondary.main`** is a fill/non-text role (chart marks, switch tracks, timeline dots, filled
+  controls), so it must clear 3:1 on every ground even though it is not text-legible. Mycorrhizal's
+  pale sage could not exceed ~5.4:1 with dark text while staying 3:1 from the card, so the role moved
+  to a deep moss/olive with a white label: light `#97A390` -> `#5C6140` (6.48:1), dark `#9BAA94` ->
+  `#B0B598` with the dark label (8.17:1), keeping one hue across modes. Professional's grey
+  secondary read as disabled, so it takes Info's teal (`#00798E` light / `#0C97AF` dark) and Info
+  becomes a purple (`#5B4590` light / `#B2A3E1` dark), which also removed 12 colour-vision advisories.
+  This supersedes the first fix (a mid-grey Professional secondary at 5.41:1).
+- **mycorrhizal dark `border.strong`** `#7B6E53` -> `#8C7F63`: it was 2.53:1 on `surface.raised`, so a
+  form-control border in a dark dialog missed the 3:1 floor. Now 3.21:1.
+- **every `*.dark` hover shade** was re-derived with the label-aware rule above. The visible effect is
+  that dark-mode pastel fills lighten on hover instead of darkening, which keeps their dark labels
+  readable; light-mode fills with white labels still darken as before.
 
 The old interaction states without a role in the new schema (`hover`/`active` on surfaces,
 `focusRing`/`disabled` on brand fills) were dropped: the generated CSS carries only the roles in

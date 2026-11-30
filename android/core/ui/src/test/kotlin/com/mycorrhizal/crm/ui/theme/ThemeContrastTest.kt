@@ -6,15 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Issue #206: WCAG 1.4.3 (Minimum, AA) contrast over the actual token/surface
- * pairings the app renders — not just the palette in isolation. The three-tier
- * bone/parchment/paper layering (Theme.kt) puts the accent tokens on a
- * *different* ground than the web's verification covered, which is exactly how
- * moss #0D844C and laccaria #7B6B98 shipped at 3.87:1 on the audit badges.
+ * WCAG contrast over the actual token/surface pairings the app renders, plus a
+ * generated-palette sweep. Issue #206 added the pinned surface pairings (the
+ * three-tier bone/parchment/paper layering puts accents on a different ground
+ * than the web check covered); #3076 adds the non-text, hover-label and
+ * all-theme rules from scripts/themes/standard.mjs.
  *
- * This is the second contrast pass the palette has needed (issue #200 was the
- * first), so the pairings are pinned here. Plain JUnit — the WCAG formula only
- * needs the hex literals.
+ * Plain JUnit — the WCAG formula only needs the colours.
  */
 class ThemeContrastTest {
 
@@ -117,5 +115,158 @@ class ThemeContrastTest {
         assertContrast(DarkColors.tertiary, darkCard, 3.0, "badge border (tertiary) on dark cards")
         assertContrast(DarkColors.primary, darkCard, 3.0, "badge border (primary) on dark cards")
         assertContrast(DarkColors.error, darkCard, 3.0, "badge border (error) on dark cards")
+    }
+
+    // --- #3076: the same floors over every generated palette -----------------
+
+    private data class Floors(
+        val textPrimary: Double,
+        val text: Double,
+        val nonText: Double,
+        val border: Double,
+        val subtle: Double
+    )
+
+    private fun floorsFor(tier: ThemeTier) = when (tier) {
+        ThemeTier.STANDARD -> Floors(
+            textPrimary = 7.0,
+            text = 4.5,
+            nonText = 3.0,
+            border = 3.0,
+            subtle = 1.2
+        )
+
+        ThemeTier.HIGH_CONTRAST -> Floors(
+            textPrimary = 10.0,
+            text = 7.0,
+            nonText = 4.5,
+            border = 4.5,
+            subtle = 4.5
+        )
+
+        ThemeTier.LOW_CONTRAST -> Floors(
+            textPrimary = 3.0,
+            text = 3.0,
+            nonText = 3.0,
+            border = 3.0,
+            subtle = 1.2
+        )
+    }
+
+    private fun roleFills(c: ThemeColors) = mapOf(
+        "primary" to (c.primaryMain to c.primaryContrastText),
+        "secondary" to (c.secondaryMain to c.secondaryContrastText),
+        "success" to (c.successMain to c.successContrastText),
+        "warning" to (c.warningMain to c.warningContrastText),
+        "error" to (c.errorMain to c.errorContrastText),
+        "info" to (c.infoMain to c.infoContrastText)
+    )
+
+    private fun roleDarks(c: ThemeColors) = mapOf(
+        "primary" to c.primaryDark,
+        "secondary" to c.secondaryDark,
+        "success" to c.successDark,
+        "warning" to c.warningDark,
+        "error" to c.errorDark,
+        "info" to c.infoDark
+    )
+
+    private fun assertGroundPairs(id: String, mode: String, c: ThemeColors, f: Floors) {
+        val grounds = listOf(
+            "background.default" to c.backgroundDefault,
+            "background.paper" to c.backgroundPaper,
+            "surface.raised" to c.surfaceRaised
+        )
+        for ((groundName, ground) in grounds) {
+            assertContrast(
+                c.textPrimary,
+                ground,
+                f.textPrimary,
+                "$id/$mode text.primary on $groundName"
+            )
+            assertContrast(
+                c.textSecondary,
+                ground,
+                f.text,
+                "$id/$mode text.secondary on $groundName"
+            )
+            for ((role, colors) in roleFills(c)) {
+                // WCAG 1.4.11: the same fill is a chart mark, switch track or dot.
+                assertContrast(
+                    colors.first,
+                    ground,
+                    f.nonText,
+                    "$id/$mode $role.main as element on $groundName"
+                )
+            }
+            for ((role, dark) in roleDarks(c).filterKeys { it != "secondary" }) {
+                assertContrast(
+                    dark,
+                    ground,
+                    f.text,
+                    "$id/$mode $role.dark as text on $groundName"
+                )
+            }
+            assertContrast(
+                c.focusRing,
+                ground,
+                f.nonText,
+                "$id/$mode focus.ring on $groundName"
+            )
+            assertContrast(
+                c.borderStrong,
+                ground,
+                f.border,
+                "$id/$mode border.strong on $groundName"
+            )
+        }
+    }
+
+    private fun assertRoleLabels(id: String, mode: String, c: ThemeColors, f: Floors) {
+        val darks = roleDarks(c)
+        for ((role, colors) in roleFills(c)) {
+            val (main, label) = colors
+            assertContrast(
+                label,
+                main,
+                f.text,
+                "$id/$mode $role.contrastText on $role.main"
+            )
+            assertContrast(
+                label,
+                darks.getValue(role),
+                f.text,
+                "$id/$mode $role.contrastText on $role.dark"
+            )
+        }
+        assertContrast(
+            c.textOnBrand,
+            c.primaryMain,
+            f.text,
+            "$id/$mode text.onBrand on primary.main"
+        )
+        assertContrast(
+            c.textOnBrandMuted,
+            c.primaryMain,
+            f.text,
+            "$id/$mode text.onBrandMuted on primary.main"
+        )
+        assertContrast(
+            c.borderSubtle,
+            c.backgroundPaper,
+            f.subtle,
+            "$id/$mode border.subtle on background.paper"
+        )
+    }
+
+    @Test
+    fun `every generated theme meets its text, non-text, hover and border floors`() {
+        GeneratedThemes.forEach { (id, palette) ->
+            listOf("light" to palette.light, "dark" to palette.dark).forEach { (mode, c) ->
+                val f = floorsFor(palette.tier)
+                assertGroundPairs(id, mode, c, f)
+                assertRoleLabels(id, mode, c, f)
+            }
+        }
     }
 }
