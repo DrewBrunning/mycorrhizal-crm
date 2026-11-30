@@ -1,4 +1,10 @@
-import { createTestContact, expect, test, waitForLoading } from './fixtures';
+import {
+  createTestContact,
+  expect,
+  expectLiveAnnouncement,
+  test,
+  waitForLoading,
+} from './fixtures';
 import { expectFocusNotLost } from './focusOrder';
 import { API_BASE_URL } from './global-setup';
 
@@ -57,6 +63,7 @@ test.describe('Contact trash', () => {
       // #2920 item 7: the restored row (and the button that had focus) is gone;
       // focus must not fall to <body> (#2918).
       await expectFocusNotLost(page, 'Trash: Restore');
+      await expectLiveAnnouncement(page, 'status', new RegExp(`Restored .*${name}`));
 
       // Restored to the live set, not just removed from the list.
       const live = await page.request.get(`${API_BASE_URL}/contacts/${contact.ID}`);
@@ -86,6 +93,7 @@ test.describe('Contact trash', () => {
       await expect(page.getByRole('dialog')).toBeHidden();
       await expect(row).toHaveCount(0);
       await expectFocusNotLost(page, 'Trash: Delete forever');
+      await expectLiveAnnouncement(page, 'status', new RegExp(`Permanently deleted .*${name}`));
 
       const gone = await page.request.get(`${API_BASE_URL}/contacts/${contact.ID}`);
       expect(gone.status()).toBe(404);

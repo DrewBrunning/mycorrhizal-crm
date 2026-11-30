@@ -253,6 +253,20 @@ export async function assertNoBlockingA11yViolations(page: Page, context?: strin
 }
 
 /**
+ * Waits for a live-region announcement. `status` is the polite region used by
+ * SnackbarContext for saves/deletes; `alert` is the assertive one used for
+ * errors. This asserts the semantics, not just the visible text a screenshot
+ * could show.
+ */
+export async function expectLiveAnnouncement(
+  page: Page,
+  role: 'status' | 'alert',
+  text: string | RegExp,
+): Promise<void> {
+  await expect(page.getByRole(role).filter({ hasText: text }).first()).toBeVisible();
+}
+
+/**
  * Fails when two or more `button`/`link` controls inside one dialog, `main`,
  * list or grid share an accessible name (issue #2911). axe has no rule for
  * this class, and the repeated names ("Merge", "Not a duplicate", four "Add"

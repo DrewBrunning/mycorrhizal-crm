@@ -2,6 +2,7 @@ import {
   createTestContact,
   deleteTestContact,
   expect,
+  expectLiveAnnouncement,
   searchContact,
   test,
   waitForLoading,
@@ -63,6 +64,8 @@ test.describe('Contacts', { tag: '@prod-defaults' }, () => {
     // Lands on the new contact's detail page.
     await expect(page).toHaveURL(/\/contacts\/\d+/);
     await expect(page.getByRole('heading', { name: `${firstname} ${lastname}` })).toBeVisible();
+    // Saves are announced politely, not just painted on screen.
+    await expectLiveAnnouncement(page, 'status', 'Contact created successfully!');
 
     // Clean up so runs stay idempotent.
     const contactId = page.url().match(/\/contacts\/(\d+)/)?.[1];

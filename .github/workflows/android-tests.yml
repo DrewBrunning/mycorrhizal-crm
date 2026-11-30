@@ -1125,7 +1125,7 @@ jobs:
   # reasoned suppressions before this becomes a gate.
   #
   # Trigger: Actions -> Android Tests -> Run workflow -> tick run_a11y_scan.
-  # The test class is excluded from android-e2e via notAnnotation, so the
+  # The probe classes are excluded from android-e2e via notAnnotation, so the
   # required emulator gate never pays for the scan.
   android-a11y-scan:
     permissions:

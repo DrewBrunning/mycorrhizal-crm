@@ -531,6 +531,11 @@ test.describe('audit log at narrow widths (#1788, #1792)', {
     await region.focus();
     await expect(region).toBeFocused();
     await assertNoAxeRuleViolations(page, ['scrollable-region-focusable']);
+
+    // The table is wider than its container; a keyboard user must be able to
+    // scroll it without a pointer. ArrowRight scrolls the focused region.
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   });
 
   for (const width of [320, 390]) {
