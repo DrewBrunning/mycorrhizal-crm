@@ -137,7 +137,16 @@ export function buildTheme(
         styleOverrides: { root: { borderRadius: CONTAINER_RADIUS } },
       },
 
-      MuiOutlinedInput: { styleOverrides: { root: { borderRadius: CONTROL_RADIUS } } },
+      // The tier's borderWidth is the visible outline of text fields and selects
+      // too; the high-contrast theme's 2px requirement is not just for Paper.
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: {
+            borderRadius: CONTROL_RADIUS,
+            '& .MuiOutlinedInput-notchedOutline': { borderWidth },
+          },
+        },
+      },
 
       // #2874: MUI gives `.MuiAlert-message` `overflow: auto`; a long unbreakable
       // run would make it an unfocusable scroll container (axe

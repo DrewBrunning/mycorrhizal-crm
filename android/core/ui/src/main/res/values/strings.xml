@@ -691,6 +691,8 @@
     <string name="theme_mycorrhizal">Mycorrhizal</string>
     <string name="theme_professional">Professional</string>
     <string name="theme_graphite">Graphite</string>
+    <string name="theme_high_contrast">High contrast</string>
+    <string name="theme_low_contrast">Low contrast</string>
     <string name="theme_protanopia">Protanopia</string>
     <string name="theme_deuteranopia">Deuteranopia</string>
     <string name="theme_tritanopia">Tritanopia</string>

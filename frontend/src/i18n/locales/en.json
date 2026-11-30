@@ -1596,6 +1596,8 @@
           "mycorrhizal": "Mycorrhizal",
           "professional": "Professional",
           "graphite": "Graphite",
+          "high-contrast": "High contrast",
+          "low-contrast": "Low contrast",
           "protanopia": "Protanopia",
           "deuteranopia": "Deuteranopia",
           "tritanopia": "Tritanopia"
