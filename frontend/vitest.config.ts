@@ -3,29 +3,34 @@ import { dirname, join } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// The repo-root testdata/ fixtures are shared with the Go and Android suites.
-// Tests import them through `@testdata/...` instead of `../../../testdata/...`
-// because Stryker runs vitest from a copy of frontend/ at
-// .stryker-tmp/sandbox-*/, where the relative path points at nothing (10.0.0
-// silently dropped those test files; 10.1.0 fails the dry run). Walking up from
-// this config's directory finds the real testdata/ from both locations.
+// The repo-root testdata/ and assets/themes/ fixtures are shared with the Go,
+// Android and theme-generator suites. Tests import them through `@testdata/...`
+// and `@themes/...` instead of `../../../...` because Stryker runs vitest from a
+// copy of frontend/ at .stryker-tmp/sandbox-*/, where the relative path points
+// at nothing (10.0.0 silently dropped those test files; 10.1.0 fails the dry
+// run -- #3082). Walking up from this config's directory finds the real repo
+// root from both locations.
 //
-// MUST stay identical to findTestdataDir in vitest.browser.config.ts. It is
+// MUST stay identical to findRepoRoot in vitest.browser.config.ts. It is
 // duplicated rather than shared because a local import without a file
 // extension makes Vite warn about its future native config loader on every
 // run, and `import './x.ts'` is not type-checkable under the node tsconfig.
-function findTestdataDir(): string {
+function findRepoRoot(): string {
   for (let dir = import.meta.dirname; ; dir = dirname(dir)) {
-    const candidate = join(dir, 'testdata');
-    if (existsSync(join(candidate, 'contract-fixtures'))) return candidate;
-    if (dirname(dir) === dir) throw new Error('vitest.config.ts: repo-root testdata/ not found');
+    if (existsSync(join(dir, 'testdata', 'contract-fixtures'))) return dir;
+    if (dirname(dir) === dir) throw new Error('vitest.config.ts: repo root not found');
   }
 }
+
+const repoRoot = findRepoRoot();
 
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: { '@testdata': findTestdataDir() },
+    alias: {
+      '@testdata': join(repoRoot, 'testdata'),
+      '@themes': join(repoRoot, 'assets', 'themes'),
+    },
   },
   test: {
     environment: 'jsdom',
