@@ -119,6 +119,14 @@ var Areas = []Area{
 	{Name: "npm-supply-chain", Note: "the installed-tree GuardDog scan is CI-only (npm-supply-chain.yml); its local command is in docs/security/npm-supply-chain.md and needs `uv tool install guarddog==3.2.0 semgrep==1.174.0`"},
 	{Name: "gradle-manifests", Note: "dependency locking/licence compliance is CI-only (license-compliance.yml); run `cd android && ./gradlew dependencies --write-locks` after changing a manifest"},
 
+	// #3041: assets/themes/*.json is the source for both platforms' generated
+	// palettes. The frontend and android filters also match that path, so this
+	// area keeps the theme-specific standard and generator-drift checks local.
+	{Name: "themes", Fast: []Command{
+		{Label: "themes: contrast standard", Dir: "", Shell: `set -euo pipefail; node scripts/themes/standard.mjs assets/themes/*.json`},
+		{Label: "themes: unit tests + generator drift", Dir: "", Shell: `set -euo pipefail; node --test 'scripts/themes/*.test.mjs'`},
+	}},
+
 	{Name: "changelog-relevant", Fast: []Command{
 		{Label: "changelog: operator-visible change", Reminder: "This branch touches a migration, backend/config/config.go, or .env.example. Add a fragment under changelog.d/ (format: changelog.d/README.md), or 'no-changelog: <reason>' to the PR body. See docs/changelog-policy.md."},
 	}},
