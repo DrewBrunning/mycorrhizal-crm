@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { request as apiRequest } from '@playwright/test';
 import type { SystemStatusResponse } from '../src/api/systemStatus';
+import { THEME_TOKENS } from '../src/themes/generated/tokens';
 import {
   assertNoAaaContrastViolations,
   assertNoAxeRuleViolations,
@@ -206,6 +207,36 @@ test.describe('accessibility route scans', {
   });
 });
 
+// ---------------------------------------------------------------------------
+// #3041: the all-themes matrix runs only in the release battery, so pin one
+// of the palettes where a coloured ToggleButton's selected state failed. MUI
+// tints a `color="primary"` selected button with `action.selected` but keeps
+// the label on primary.main; the theme standard checks primary.main against
+// background.default/paper, never that composite. Graphite dark rendered
+// primary.main (#888888) on the tint (#2D2D2D) at 3.88:1.
+// ---------------------------------------------------------------------------
+test.describe('Notes filter toggle (#3041)', {
+  annotation: {
+    type: SKIP_A11Y_SCAN,
+    description: 'scans the route explicitly for the selected toggle state',
+  },
+}, () => {
+  test('selected scope toggle keeps AA contrast on a tinted dark surface', async ({ page }) => {
+    expect(THEME_TOKENS.graphite, 'graphite is the pinned regression palette').toBeTruthy();
+    // A low-contrast theme earlier in this worker disables color-contrast for
+    // its own scan; this test is the AA check, so turn it back on.
+    setColorContrastDisabled(false);
+    await page.addInitScript(() => {
+      localStorage.setItem('themePreference', 'dark');
+      localStorage.setItem('themeId', 'graphite');
+    });
+    await page.goto('/notes');
+    await waitForLoading(page);
+    await expect(page.getByRole('button', { name: 'All notes' })).toBeVisible();
+    await assertNoBlockingViolations(page);
+  });
+});
+
 test.describe('accessibility dialog scans', {
   annotation: { type: SKIP_A11Y_SCAN, description: 'already scans explicitly per dialog/theme' },
 }, () => {
@@ -279,10 +310,24 @@ test.describe('accessibility dialog scans', {
 // The palette claims AAA (7:1) for specific documented token pairs, not for
 // every string the app renders. The deterministic half of that claim is
 // unit-tested in src/themeAccessibility.test.ts; these two blocks add the
-// rendered-text half -- the brand AppBar surface, whose white-on-brand-green
-// pair is claimed AAA, and the global reduced-motion (2.3.3) behaviour. The
-// app-wide axe gate above stays AA by design: secondary text on parchment is
-// 6.35:1 (light) / 6.78:1 (dark), deliberately AA-only.
+// rendered-text half -- the brand AppBar surface, whose brand pair is claimed
+// AAA by the app default and by the high-contrast tier, and the global
+// reduced-motion (2.3.3) behaviour. The app-wide axe gate above stays AA by
+// design: secondary text on parchment is 6.35:1 (light) / 6.78:1 (dark),
+// deliberately AA-only.
+
+/**
+ * #3041: the AAA brand-surface claim belongs to the app default
+ * (mycorrhizal) and to the high-contrast tier, whose text rules promise
+ * >= 7:1. Standard-tier themes promise only 4.5:1 for contrastText
+ * (docs/design/theme-standards.md), so scanning their AppBar with the AAA
+ * rule would assert a claim they never make.
+ */
+const claimsAaaBrandSurface = (theme: string): boolean => {
+  const variant = variantFor(theme);
+  if (!variant.themeId) return true; // the app default theme
+  return THEME_TOKENS[variant.themeId]?.tier === 'high-contrast';
+};
 
 test.describe('WCAG AAA contrast (documented brand surface)', {
   annotation: {
@@ -290,12 +335,11 @@ test.describe('WCAG AAA contrast (documented brand surface)', {
     description: 'scans the brand surface explicitly with the AAA rule',
   },
 }, () => {
-  for (const theme of THEMES) {
+  for (const theme of THEMES.filter(claimsAaaBrandSurface)) {
     test(`app bar brand surface (${theme}) has no AAA contrast violations`, async ({ page }) => {
       await gotoWithTheme(page, '/', theme);
-      // The AppBar is pinned to a fixed brand green with white text in both
-      // modes (theme.ts's MuiAppBar override) -- the one rendered surface the
-      // palette claims AAA for.
+      // The AppBar keeps the light-mode brand anchor and its contrastText in
+      // both modes (buildTheme's MuiAppBar override).
       await assertNoAaaContrastViolations(page, 'header');
     });
   }

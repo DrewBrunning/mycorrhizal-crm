@@ -1,0 +1,1 @@
+- **Notes filter stays readable on dark themes** ([#3041](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3041)): the selected scope toggle now uses the theme's primary text colour instead of the accent, which fell below WCAG AA on Graphite, Professional and Tritanopia.
