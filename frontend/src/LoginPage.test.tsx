@@ -13,6 +13,8 @@ import {
 import { useOIDCConfig } from './hooks/useOIDCConfig';
 import i18n from './i18n/config';
 import LoginPage from './LoginPage';
+import { expectValidAriaReferences } from './testSupport/a11y';
+import { expectNoA11yViolations } from './testSupport/axe';
 import { getTimeFormat, setTimeFormat } from './timeFormat';
 import { UserFacingError } from './utils/userFacingError';
 import { cancelledError, stubWebAuthn, unstubWebAuthn } from './webauthnTestUtils';
@@ -394,4 +396,10 @@ describe('LoginPage autocomplete tokens', () => {
       'one-time-code',
     );
   });
+});
+
+test('has no structural axe violations and valid ARIA references', async () => {
+  renderLogin();
+  expectValidAriaReferences(document.body);
+  await expectNoA11yViolations();
 });

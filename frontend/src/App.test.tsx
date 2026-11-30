@@ -8,6 +8,7 @@ import { AnnouncerProvider } from './context/AnnouncerContext';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
+import { expectValidAriaReferences } from './testSupport/a11y';
 
 // Stub the lazy-load target so these tests exercise only App's wiring to it
 // (#2448), not the entity pages' own data fetching.
@@ -111,6 +112,26 @@ function setLoggedInUser(isAdminValue: boolean) {
     JSON.stringify({ user_id: 1, username: 'alice', is_admin: isAdminValue }),
   );
 }
+
+test('the shell starts with a skip link and exposes one valid main landmark', () => {
+  setLoggedInUser(false);
+  renderApp();
+
+  const skip = screen.getByRole('link', { name: i18n.t('nav.skipToContent') });
+  expect(skip).toHaveAttribute('href', '#main-content');
+  expect(document.getElementById('main-content')).not.toBeNull();
+  expect(document.querySelectorAll('main')).toHaveLength(1);
+
+  // Bypass block (WCAG 2.4.1): the skip link must be the first focusable thing,
+  // not merely present somewhere after the navigation.
+  const focusable = document.querySelectorAll(
+    'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])',
+  );
+  expect(focusable[0]).toBe(skip);
+
+  expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
+  expectValidAriaReferences(document.body);
+});
 
 test('an unknown URL renders the not-found page instead of silently landing on the dashboard', () => {
   setLoggedInUser(false);

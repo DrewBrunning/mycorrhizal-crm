@@ -10,6 +10,8 @@ import { addContactTag, createTag, type Tag } from '../api/tags';
 import { resolveEnabledFields } from '../contactFields';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import { DateFormatProvider } from '../DateFormatProvider';
+import { expectValidAriaReferences } from '../testSupport/a11y';
+import { expectNoA11yViolations } from '../testSupport/axe';
 import { UserFacingError } from '../utils/userFacingError';
 import AddContactDialog from './AddContactDialog';
 
@@ -97,6 +99,12 @@ test('Circles and Tags are level-3 headings under the dialog title', () => {
 test('Name section heading is always visible', () => {
   renderDialog();
   expect(screen.getByText('Name')).toBeInTheDocument();
+});
+
+test('has no structural axe violations and valid ARIA references', async () => {
+  renderDialog();
+  expectValidAriaReferences(document.body);
+  await expectNoA11yViolations();
 });
 
 test('submits crm.kind = animal when Animal is selected (T27)', async () => {

@@ -57,6 +57,7 @@ import com.mycorrhizal.crm.model.network.SearchResult
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
+import com.mycorrhizal.crm.testing.a11y.assertHasHeading
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.every
@@ -1266,6 +1267,13 @@ class ContactListScreenTest {
         setContent(populatedListState(), darkTheme = true)
 
         composeTestRule.assertAccessibleSemantics()
+    }
+
+    @Test
+    fun `the screen exposes a heading for TalkBack heading navigation`() {
+        setContent(populatedListState())
+
+        composeTestRule.assertHasHeading()
     }
 
     // --- Top-level ContactListScreen against a real ViewModel -----------------

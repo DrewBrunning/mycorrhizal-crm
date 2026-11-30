@@ -2,6 +2,8 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import '../i18n/config';
 import { AppThemeProvider } from '../AppThemeProvider';
+import { expectValidAriaReferences } from '../testSupport/a11y';
+import { expectNoA11yViolations } from '../testSupport/axe';
 import { forcedThemeFromSearch } from './query';
 import { SECTIONS } from './sections';
 import ThemeGalleryPage from './ThemeGalleryPage';
@@ -78,4 +80,10 @@ test('the query selects theme and mode for this page load only', () => {
   expect(screen.getByTestId('gallery-current')).toHaveTextContent('mode: dark');
   expect(document.documentElement.getAttribute('data-color-mode')).toBe('dark');
   expect(window.localStorage.length).toBe(0);
+});
+
+test('has no structural axe violations and valid ARIA references', async () => {
+  renderGallery();
+  expectValidAriaReferences(document.body);
+  await expectNoA11yViolations();
 });

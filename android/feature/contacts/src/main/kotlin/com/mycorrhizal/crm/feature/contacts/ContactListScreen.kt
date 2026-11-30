@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -307,7 +308,8 @@ fun ContactListScreenContent(
                     when {
                         pickerTitle != null -> Text(
                             text = pickerTitle,
-                            style = MaterialTheme.typography.titleLarge
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.semantics { heading() }
                         )
 
                         selectMode -> Text(
@@ -316,7 +318,8 @@ fun ContactListScreenContent(
                                 uiState.selected.size,
                                 uiState.selected.size
                             ),
-                            style = MaterialTheme.typography.titleLarge
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.semantics { heading() }
                         )
 
                         // Issue #1762: the search bar lives in the app bar, not
@@ -353,7 +356,11 @@ fun ContactListScreenContent(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("contact-search"),
+                                .testTag("contact-search")
+                                // The search field is the top bar's title slot; mark
+                                // it as the screen heading so TalkBack's heading
+                                // navigation lands on it (#3078).
+                                .semantics { heading() },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = MaterialTheme.colorScheme.onPrimary,
                                 unfocusedTextColor = MaterialTheme.colorScheme.onPrimary,

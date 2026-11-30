@@ -81,3 +81,10 @@ test('a failed refresh leaves the stored language alone', async () => {
   await waitFor(() => expect(fetchMock).toHaveBeenCalled());
   expect(i18n.resolvedLanguage).toBe('fr');
 });
+
+test('switching language keeps <html lang> in sync (WCAG 3.1.1)', async () => {
+  await i18n.changeLanguage('fr');
+  expect(document.documentElement.lang).toBe('fr');
+  await i18n.changeLanguage('it');
+  expect(document.documentElement.lang).toBe('it');
+});

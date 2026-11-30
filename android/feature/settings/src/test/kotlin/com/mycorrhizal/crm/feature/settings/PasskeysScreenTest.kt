@@ -1,5 +1,9 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -277,7 +281,21 @@ class PasskeysScreenTest {
             }
         )
         composeTestRule.onNodeWithText("Passkey added.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Passkey added.")
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Polite
+                )
+            )
         composeTestRule.onNodeWithText("Boom").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Boom")
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Assertive
+                )
+            )
     }
 
     @Test
