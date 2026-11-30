@@ -57,8 +57,8 @@ palette file, just close to it.
 | `favicon.ico` | `favicon.ico` | Browser tab icon |
 | `simplified-mark-mycelium-light-16.png` | `favicon-16x16.png` | Browser tab icon |
 | `simplified-mark-mycelium-light-32.png` | `favicon-32x32.png` | Browser tab icon |
-| `mark-mycelium-light-192.png` / `-512.png` | `mycorrhizal-logo-light_192.png` / `_512.png` | Login page / Settings "About" logo, light mode (`BrandLogo.tsx`) |
-| `mark-mycelium-dark-192.png` / `-512.png` | `mycorrhizal-logo-dark_192.png` / `_512.png` | Same, dark mode |
+| `mark-mycelium-light-192.png` / `-512.png` | `mycorrhizal-logo-light_192.png` / `_512.png` | Login page, sidebar and Settings "About" mark (`BrandLogo.tsx`). Used as an alpha mask and filled with the active theme's `primary.main`, so both modes share it. |
+| `mark-mycelium-dark-192.png` / `-512.png` | `mycorrhizal-logo-dark_192.png` / `_512.png` | Dark-mode mark, retained as a source/fallback; `BrandLogo.tsx` no longer switches to it (the mask is mode-independent). |
 | `icon-192.png` / `-512.png` | `icons/light/icon-192.png` / `icon-512.png` | PWA home-screen icon, light mode (`manifest.json`, `prefers-color-scheme: light`) |
 | `icon-dark-192.png` / `-512.png` | `icons/dark/icon-192.png` / `icon-512.png` | Same, dark mode |
 | `mark-mycelium-light-512.png` | `icons/light/maskable-icon-512.png` | PWA maskable icon, light mode — reuses the transparent mark directly rather than a separate filled asset; the OS applies its own background/mask |
@@ -77,16 +77,17 @@ delete — flagging here rather than deleting silently since it's a file, not an
 
 ## Recoloring / regenerating
 
-The mask-based workflow the previous version of this doc described (`mark-alpha-mask_1024.png`,
-"flat-fill a color + apply this mask as opacity") no longer applies — that mask file was deleted when
-this asset set was regenerated (`22ac8ae Remove old icons`), and this round's masters were produced
-externally without keeping an equivalent reusable source. If you need a new color variant of either mark,
-you're regenerating from scratch, not recoloring in place.
+The mark is a single flat colour with a transparent background, so the web app now
+recolours it at runtime: `BrandLogo.tsx` uses the light PNG's alpha channel as a
+CSS mask and paints it with the active theme's `primary.main`. There is no
+per-theme raster variant to maintain; a new theme gets the matching mark for
+free. Keep the replacement asset transparent and single-colour for this to work.
 
-If you anticipate needing more color variants later (a third brand color, a themed variant, etc.), it's
-worth producing and committing a fresh alpha mask *this* time so the next recolor is `convert -size
-1024x1024 xc:"#TARGET_HEX" mask.png -compose CopyOpacity -composite output.png` instead of a full
-re-export. Not done proactively here since there's no concrete second use yet.
+If you need a new raster colour variant for a non-mask consumer (an OS icon, a
+notification image), regenerate it from the transparent master. The old
+"flat-fill + alpha mask" workflow still applies if you keep an alpha mask
+alongside the asset: `convert -size 1024x1024 xc:"#TARGET_HEX" mask.png
+-compose CopyOpacity -composite output.png`.
 
 ## Known limitation, resolved (2026-08-04)
 
