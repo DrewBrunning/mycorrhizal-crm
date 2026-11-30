@@ -291,22 +291,22 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         dark: '#626262',
       },
       success: {
-        main: '#4A5A4D',
+        main: '#303F33',
         contrastText: '#FFFFFF',
         dark: '#3D4C40',
       },
       warning: {
-        main: '#7D6F5F',
+        main: '#5F5142',
         contrastText: '#FFFFFF',
         dark: '#6E6151',
       },
       error: {
-        main: '#2F1C1A',
+        main: '#1A0908',
         contrastText: '#FFFFFF',
         dark: '#22100F',
       },
       info: {
-        main: '#2F3C4A',
+        main: '#192532',
         contrastText: '#FFFFFF',
         dark: '#232F3D',
       },
@@ -346,22 +346,22 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         dark: '#9D9D9D',
       },
       success: {
-        main: '#A4B7A7',
+        main: '#B5C8B8',
         contrastText: '#141414',
         dark: '#B4C7B7',
       },
       warning: {
-        main: '#9E8F7F',
+        main: '#B4A594',
         contrastText: '#141414',
         dark: '#AE9E8E',
       },
       error: {
-        main: '#FEEDEC',
+        main: '#FFF8F8',
         contrastText: '#141414',
         dark: '#FFFFFF',
       },
       info: {
-        main: '#C3D3E4',
+        main: '#D0E0F1',
         contrastText: '#141414',
         dark: '#D3E3F5',
       },
