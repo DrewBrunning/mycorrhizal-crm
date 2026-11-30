@@ -22,6 +22,7 @@ test('every pass-* fixture satisfies the standard', () => {
 const EXPECTED = {
   'fail-text-primary': ['light', 'text.primary on background.default'],
   'fail-text-secondary': ['dark', 'text.secondary on background.paper'],
+  'fail-raised-surface': ['dark', 'text.primary on surface.raised'],
   'fail-colour-as-text': ['light', 'warning.main as text on background.paper'],
   'fail-contrast-text': ['dark', 'primary.contrastText on primary.main'],
   'fail-focus-ring': ['light', 'focus.ring on background.paper'],
