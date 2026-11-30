@@ -103,6 +103,8 @@ export function contrastRows(roles: ThemeRoles, tier: ThemeTier): ContrastRow[] 
   const backs: Array<[string, string]> = [
     ['background.default', roles.background.default],
     ['background.paper', roles.background.paper],
+    // Dialogs, menus and popovers paint on the raised surface (see theme-standards.md).
+    ['surface.raised', roles.surface.raised],
   ];
   for (const [name, bg] of backs) {
     add(`text.primary on ${name}`, roles.text.primary, bg, rules.textPrimary);
