@@ -5,6 +5,7 @@
 // matrix with no edit here.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { DEFAULT_THEME_ID } from '../src/themes/generated/tokens';
 
 export interface ThemeVariant {
   /** Shown in test titles: "light" / "dark", or "<id> <mode>" under A11Y_ALL_THEMES. */
@@ -12,6 +13,8 @@ export interface ThemeVariant {
   /** `themeId` to store; undefined keeps the app default. */
   themeId?: string;
   mode: 'light' | 'dark';
+  /** The theme file's tier; undefined for the default matrix, which loads no file. */
+  tier?: string;
   /** low-contrast tier knowingly fails AA, so axe `color-contrast` is skipped for it only. */
   skipColorContrast: boolean;
 }
@@ -33,8 +36,23 @@ export function themeVariants(allThemes: boolean, themesDir?: string): ThemeVari
       name: `${t.id} ${mode}`,
       themeId: t.id,
       mode,
+      tier: t.tier,
       skipColorContrast: t.tier === 'low-contrast',
     })),
+  );
+}
+
+/**
+ * #3041: the AAA brand-surface claim belongs to the app default (mycorrhizal)
+ * and to the high-contrast tier, whose text rules promise >= 7:1. Standard-tier
+ * themes promise only 4.5:1 for contrastText (docs/design/theme-standards.md),
+ * so the AAA scan must not assert a claim they never make.
+ */
+export function claimsAaaBrandSurface(variant: ThemeVariant): boolean {
+  return (
+    variant.themeId === undefined ||
+    variant.themeId === DEFAULT_THEME_ID ||
+    variant.tier === 'high-contrast'
   );
 }
 
