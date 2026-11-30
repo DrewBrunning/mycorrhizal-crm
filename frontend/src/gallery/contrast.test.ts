@@ -37,6 +37,14 @@ test('tier rules match RULES in scripts/themes/standard.mjs', async () => {
   }
 });
 
+test('a bounded tier renders an explicit min-max requirement', () => {
+  const roles = Object.values(THEME_TOKENS)[0].light;
+  const row = contrastRows(roles, 'low-contrast').find(
+    (r) => r.pair === 'text.primary on background.default',
+  );
+  expect(row?.required).toBe('3-6');
+});
+
 test('every shipped theme passes its own tier in the roles panel', () => {
   for (const t of Object.values(THEME_TOKENS)) {
     for (const mode of ['light', 'dark'] as const) {

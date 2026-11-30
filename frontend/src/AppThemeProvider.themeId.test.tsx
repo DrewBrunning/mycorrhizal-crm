@@ -75,6 +75,20 @@ test('defaults to the default theme and marks <html> with data-theme and data-co
   );
 });
 
+test('a forced theme is applied and never written to storage', () => {
+  render(
+    <AppThemeProvider forced={{ themeId: 'sprout', mode: 'dark' }}>
+      <Probe />
+    </AppThemeProvider>,
+  );
+  expect(screen.getByTestId('id')).toHaveTextContent('sprout');
+  expect(screen.getByTestId('mode')).toHaveTextContent('dark');
+  act(() => screen.getByRole('button', { name: 'sprout' }).click());
+  act(() => screen.getByRole('button', { name: 'dark' }).click());
+  expect(window.localStorage.getItem('themeId')).toBeNull();
+  expect(window.localStorage.getItem('themePreference')).toBeNull();
+});
+
 test('a stored themeId is applied', () => {
   window.localStorage.setItem('themeId', 'sprout');
   renderProbe();
