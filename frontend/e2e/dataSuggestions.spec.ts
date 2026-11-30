@@ -110,10 +110,10 @@ test.describe('Data suggestions (propose data)', () => {
 
       const addressLine = `${address.street}, Springfield, IL, 62704`;
       // Alice's row shows her name, the proposed address, and Bob as the source.
-      // `.MuiPaper-outlined` scopes to the suggestion rows (the outer "Propose
-      // data" Card is `.MuiPaper-elevation`, so the ancestor can't be matched).
+      // `.MuiPaper-outlined:not(.MuiCard-root)` scopes to the suggestion rows
+      // (the outer "Propose data" Card is outlined too since #3047, so exclude it).
       const row = page
-        .locator('.MuiPaper-outlined')
+        .locator('.MuiPaper-outlined:not(.MuiCard-root)')
         .filter({ hasText: alice.firstname })
         .filter({ hasText: addressLine });
       await expect(row).toBeVisible({ timeout: 15000 });

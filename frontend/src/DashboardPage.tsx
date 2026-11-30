@@ -510,7 +510,7 @@ function DashboardPage() {
                   sx={{
                     textDecoration: 'none',
                     '&:hover': {
-                      boxShadow: 2,
+                      borderColor: 'border.strong',
                       transform: 'translateY(-1px)',
                       transition: 'all 0.2s',
                     },
@@ -627,7 +627,7 @@ function DashboardPage() {
                       border: '1px solid',
                       borderColor: today ? 'success.main' : 'divider',
                       '&:hover': {
-                        boxShadow: 2,
+                        borderColor: 'border.strong',
                         transform: 'translateY(-1px)',
                         transition: 'all 0.2s',
                       },
@@ -733,7 +733,7 @@ function DashboardPage() {
                       borderColor: overdue ? 'warning.main' : 'divider',
                       cursor: 'pointer',
                       '&:hover': {
-                        boxShadow: 2,
+                        borderColor: 'border.strong',
                         transform: 'translateY(-1px)',
                         transition: 'all 0.2s',
                       },
@@ -905,7 +905,7 @@ function DashboardPage() {
                   sx={{
                     textDecoration: 'none',
                     '&:hover': {
-                      boxShadow: 2,
+                      borderColor: 'border.strong',
                       transform: 'translateY(-1px)',
                       transition: 'all 0.2s',
                     },

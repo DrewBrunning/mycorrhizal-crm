@@ -54,6 +54,7 @@ import { ContactListSkeleton } from './components/LoadingSkeletons';
 import MergeContactsDialog from './components/MergeContactsDialog';
 import ReviewDuplicatesDialog from './components/ReviewDuplicatesDialog';
 import SearchNotesActivities from './components/SearchNotesActivities';
+import Surface from './components/Surface';
 import { type ContactFieldKey, resolveEnabledFields } from './contactFields';
 import { useAnnouncer } from './context/AnnouncerContext';
 import { useSnackbar } from './context/SnackbarContext';
@@ -672,14 +673,11 @@ export default function ContactsPage() {
           list. The sticky offset clears the fixed AppBar (the same
           { xs: 56, sm: 64 } top ContactDetailPage's jump-nav uses), and the
           opaque background keeps scrolling cards from showing through. */}
-      <Box
+      <Surface
         sx={{
           position: 'sticky',
           top: { xs: 56, sm: 64 },
           zIndex: 10,
-          bgcolor: 'background.paper',
-          pt: 1,
-          pb: 1.5,
           mb: 1.5,
         }}
       >
@@ -824,12 +822,10 @@ export default function ContactsPage() {
           </Typography>
         )}
         {selectedCircle && (
-          <Box
+          <Surface
+            variant="inset"
             sx={{
               mb: 1.5,
-              p: 1.5,
-              bgcolor: 'action.hover',
-              borderRadius: 1,
               display: 'flex',
               alignItems: 'center',
               gap: 1,
@@ -837,7 +833,7 @@ export default function ContactsPage() {
             }}
           >
             <Chip label={selectedCircle} size="small" onDelete={clearCircle} />
-          </Box>
+          </Surface>
         )}
         <BulkActionsBar
           selectedCount={selectedUids.size}
@@ -868,7 +864,7 @@ export default function ContactsPage() {
             onSubmit={(payload) => void submitEditFields(payload)}
           />
         )}
-      </Box>
+      </Surface>
       {error && contacts.length === 0 && !loading ? (
         // A failed first-page fetch used to render as a silently empty list.
         // Say so, and offer a retry (issue #1478).

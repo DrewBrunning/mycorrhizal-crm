@@ -100,7 +100,7 @@ export default function ReachOutSuggestionsList({
                   border: '1px solid',
                   borderColor: 'primary.main',
                   '&:hover': {
-                    boxShadow: 2,
+                    borderColor: 'border.strong',
                     transform: 'translateY(-1px)',
                     transition: 'all 0.2s',
                   },

@@ -79,6 +79,10 @@ This file is the frontend contract. Android shares the trap IDs below.
   `assets/themes/*.json` via `node scripts/themes/generate.mjs --target web` — never hand-edited;
   drift test `scripts/themes/generate.test.mjs` (CI: `Frontend (Vitest)`). The contrast rules are
   `docs/design/theme-standards.md`; a new theme is a data-only file.
+- **Bounded containers use `components/Surface.tsx`** (#3047): `<Surface variant="panel|inset">` reads the
+  theme's `border.subtle`/`surface.*` roles and the control radius. `MuiPaper`/`MuiCard` default to the
+  outlined look in `buildTheme`; only floating layers (menus, popovers, dialogs, toasts) keep a shadow. In
+  `sx`, `borderRadius` is `1` (controls) or `2` (cards/dialogs) — ESLint rejects other numbers.
 - Generated TS types: `src/generated/openapi.ts` is generated from `openapi.yaml` by
   `cd backend && go run ./cmd/gentsapi` — never hand-edited. The hand-written types in `src/api/*.ts`
   are pinned to it by `src/api/contractConformance.ts` (types only; imported by nothing): `tsc` fails

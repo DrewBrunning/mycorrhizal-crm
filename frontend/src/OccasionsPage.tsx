@@ -278,7 +278,11 @@ export default function OccasionsPage() {
                 textDecoration: 'none',
                 border: '1px solid',
                 borderColor: 'divider',
-                '&:hover': { boxShadow: 2, transform: 'translateY(-1px)', transition: 'all 0.2s' },
+                '&:hover': {
+                  borderColor: 'border.strong',
+                  transform: 'translateY(-1px)',
+                  transition: 'all 0.2s',
+                },
               }}
             >
               <CardContent sx={{ py: 1.5 }}>

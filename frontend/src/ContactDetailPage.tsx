@@ -113,6 +113,7 @@ import RelationshipEdgeList from './components/RelationshipEdgeList';
 import ReminderDialog from './components/ReminderDialog';
 import ReminderList from './components/ReminderList';
 import ShareContactDialog from './components/ShareContactDialog';
+import Surface from './components/Surface';
 import TimelineExplorerDialog from './components/TimelineExplorerDialog';
 import TitleDialog, { type TitleFormData } from './components/TitleDialog';
 import WorkInformationDialog from './components/WorkInformationDialog';
@@ -289,17 +290,13 @@ function ContactJumpNav({
 
   if (isNarrow) {
     return (
-      <Box
+      <Surface
         component="nav"
         aria-label={ariaLabel}
         sx={{
           position: 'sticky',
           top: { xs: 56, sm: 64 },
           zIndex: 10,
-          bgcolor: 'background.paper',
-          borderRadius: 1,
-          border: 1,
-          borderColor: 'divider',
           px: 1,
           py: 0.5,
           mb: 2,
@@ -326,12 +323,12 @@ function ContactJumpNav({
             </MenuItem>
           ))}
         </Select>
-      </Box>
+      </Surface>
     );
   }
 
   return (
-    <Box
+    <Surface
       component="nav"
       aria-label={ariaLabel}
       sx={{
@@ -341,10 +338,6 @@ function ContactJumpNav({
         display: 'flex',
         gap: 0.5,
         overflowX: 'auto',
-        bgcolor: 'background.paper',
-        borderRadius: 1,
-        border: 1,
-        borderColor: 'divider',
         px: 1,
         py: 0.5,
         mb: 2,
@@ -364,7 +357,7 @@ function ContactJumpNav({
           {s.label}
         </Button>
       ))}
-    </Box>
+    </Surface>
   );
 }
 
