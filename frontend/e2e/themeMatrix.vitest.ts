@@ -1,6 +1,6 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { themeVariants } from './themeMatrix';
 
@@ -21,6 +21,11 @@ test('all-themes matrix expands every theme file x mode and skips contrast only 
   expect(v.filter((x) => x.skipColorContrast).map((x) => x.themeId)).toEqual(['b-dim', 'b-dim']);
 });
 
-test('the real theme directory yields at least the default theme', () => {
-  expect(themeVariants(true).map((v) => v.themeId)).toContain('mycorrhizal');
+test('the real theme directory yields exactly the committed theme ids', () => {
+  const dir = resolve(process.cwd(), '../assets/themes');
+  const ids = readdirSync(dir)
+    .filter((f) => f.endsWith('.json') && f !== 'theme.schema.json')
+    .map((f) => f.replace(/\.json$/, ''))
+    .sort();
+  expect([...new Set(themeVariants(true).map((v) => v.themeId))].sort()).toEqual(ids);
 });

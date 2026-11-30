@@ -269,4 +269,65 @@ class ThemeContrastTest {
             }
         }
     }
+
+    // --- M3 containers: Android derives these in Theme.kt -------------------
+    //
+    // The JSON standard only knows the shared roles; the 30% accent tints and
+    // the container slots are invented here, so a theme can pass
+    // scripts/themes/standard.mjs and still render low-contrast text on an
+    // Android container. Assert the composed ColorScheme the app actually
+    // draws, for every shipped theme.
+
+    @Test
+    fun `every generated theme keeps text legible on the M3 container slots`() {
+        GeneratedThemes.forEach { (id, palette) ->
+            listOf("light" to false, "dark" to true).forEach { (mode, dark) ->
+                val scheme = colorSchemeFor(if (dark) palette.dark else palette.light, dark)
+                val f = floorsFor(palette.tier)
+                val surfaces = listOf(
+                    "surface" to scheme.surface,
+                    "surfaceContainerLow" to scheme.surfaceContainerLow,
+                    "surfaceContainer" to scheme.surfaceContainer,
+                    "surfaceContainerHigh" to scheme.surfaceContainerHigh,
+                    "surfaceContainerHighest" to scheme.surfaceContainerHighest,
+                    "surfaceContainerLowest" to scheme.surfaceContainerLowest
+                )
+                for ((surfaceName, surface) in surfaces) {
+                    assertContrast(
+                        scheme.onSurface,
+                        surface,
+                        f.textPrimary,
+                        "$id/$mode onSurface on $surfaceName"
+                    )
+                    assertContrast(
+                        scheme.onSurfaceVariant,
+                        surface,
+                        f.text,
+                        "$id/$mode onSurfaceVariant on $surfaceName"
+                    )
+                }
+                // The accent containers are `tint(accent)` over background.default,
+                // always labelled with text.primary (Theme.kt).
+                val containers = listOf(
+                    "primaryContainer" to
+                        (scheme.primaryContainer to scheme.onPrimaryContainer),
+                    "secondaryContainer" to
+                        (scheme.secondaryContainer to scheme.onSecondaryContainer),
+                    "tertiaryContainer" to
+                        (scheme.tertiaryContainer to scheme.onTertiaryContainer),
+                    "errorContainer" to
+                        (scheme.errorContainer to scheme.onErrorContainer)
+                )
+                for ((name, pair) in containers) {
+                    val (background, foreground) = pair
+                    assertContrast(
+                        foreground,
+                        background,
+                        f.text,
+                        "$id/$mode $name label on its fill"
+                    )
+                }
+            }
+        }
+    }
 }

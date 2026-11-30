@@ -16,7 +16,9 @@
 //
 //	cd android && ./gradlew jacocoTestReportAggregated   # produce the report
 //	cd backend && go run ./cmd/androidcoverageratchet     # check (default)
-//	cd backend && go run ./cmd/androidcoverageratchet -update  # regenerate the baseline
+//	cd backend && go run ./cmd/androidcoverageratchet -update  # regenerate the baseline (refuses to lower any entry)
+//	cd backend && go run ./cmd/androidcoverageratchet -update -raise-only  # add/raise only; keep committed floors for unrelated stale drift
+//	cd backend && go run ./cmd/androidcoverageratchet -update -allow-drop path/file.kt  # accept a named, justified drop
 //
 // Exit status 0: within tolerance (or baseline regenerated). 1: at least one
 // file's coverage dropped past tolerance. 2: the command could not run
@@ -29,6 +31,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"mycorrhizal/internal/androidcoverage"
 )
@@ -58,6 +61,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	baseline := fs.String("baseline", "", "path to the baseline JSON (default: <root>/"+defaultBaselineRel+")")
 	root := fs.String("root", "", "repository root (default: found by walking up to backend/go.mod)")
 	update := fs.Bool("update", false, "regenerate the committed baseline instead of checking it")
+	raiseOnly := fs.Bool("raise-only", false, "with -update: keep the committed value where this report is lower (adds/raises only; use for unrelated stale drift)")
+	allowAll := fs.Bool("allow-all-drops", false, "with -update: accept every per-file drop (a deliberate, reviewed act; name the reason in the PR)")
+	var allowed stringList
+	fs.Var(&allowed, "allow-drop", "with -update: accept the drop of this baseline-relative file (repeatable or comma-separated)")
 	if err := fs.Parse(args); err != nil {
 		return 2 // flag.ContinueOnError already printed the usage error itself
 	}
@@ -118,6 +125,32 @@ func run(args []string, stdout, stderr io.Writer) int {
 			existing = &b
 		}
 		next := androidcoverage.BuildBaseline(stats, existing, defaultTolerancePct)
+		if existing != nil {
+			// A baseline write is a "raise" by default: it must not silently
+			// absorb a drop in a file the author never touched (issue #2569,
+			// mirroring cmd/coverageratchet).
+			var refused []string
+			for _, file := range androidcoverage.BaselineDrops(*existing, next) {
+				if *raiseOnly {
+					// Keep the committed floor: this mode adds new files and
+					// raises existing ones, but never lowers (stale drift).
+					measured := next.Files[file]
+					next.Files[file] = existing.Files[file]
+					fmt.Fprintf(stdout, "kept (raise-only): %s %.2f (report %.2f)\n", file, existing.Files[file], measured)
+					continue
+				}
+				if *allowAll || allowed.has(file) {
+					fmt.Fprintf(stdout, "accepted drop: %s %.2f -> %.2f\n", file, existing.Files[file], next.Files[file])
+					continue
+				}
+				refused = append(refused, file)
+				fmt.Fprintf(stdout, "refusing to lower: %s %.2f -> %.2f\n", file, existing.Files[file], next.Files[file])
+			}
+			if len(refused) > 0 {
+				fmt.Fprintf(stderr, "\nandroidcoverageratchet: refusing -update: %d file(s) would drop. Restore the coverage, or accept the drop with -allow-drop <file> (or -allow-all-drops), or keep the committed floor with -raise-only. Baseline left unchanged.\n", len(refused))
+				return 1
+			}
+		}
 		if err := androidcoverage.SaveBaseline(baselinePath, next); err != nil {
 			fmt.Fprintf(stderr, "androidcoverageratchet: %v\n", err)
 			return 2
@@ -168,4 +201,28 @@ func findRepoRoot() (string, error) {
 		}
 		dir = parent
 	}
+}
+
+// stringList is a repeatable/comma-separated flag value, matching
+// cmd/coverageratchet's -allow-drop.
+type stringList []string
+
+func (s *stringList) String() string { return strings.Join(*s, ",") }
+
+func (s *stringList) Set(value string) error {
+	for _, part := range strings.Split(value, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			*s = append(*s, trimmed)
+		}
+	}
+	return nil
+}
+
+func (s stringList) has(file string) bool {
+	for _, allowed := range s {
+		if allowed == file {
+			return true
+		}
+	}
+	return false
 }

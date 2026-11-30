@@ -181,6 +181,113 @@ func TestRun_UpdateTwiceReusesExistingBaseline(t *testing.T) {
 	}
 }
 
+// Issue #2569 (mirrored for Android): a baseline write is a raise, not a
+// silent lowering of files the author never touched.
+func TestRun_UpdateRefusesToLowerBaseline(t *testing.T) {
+	dir := t.TempDir()
+	baseline := writeFile(t, filepath.Join(dir, "coverage-baseline.json"),
+		`{"_comment":"test","tolerancePercentPoints":1.5,"files":{"com/kit/Foo.kt":100,"com/kit/Bar.kt":100}}`)
+	// Foo.kt drops to 50% (2 -> 1 covered line); Bar.kt is unchanged.
+	profile := writeFile(t, filepath.Join(dir, "report.xml"), `<?xml version="1.0" encoding="UTF-8"?>
+<report name="test"><package name="com/kit">
+  <sourcefile name="Foo.kt"><line nr="1" mi="0" ci="1"/><line nr="2" mi="1" ci="0"/></sourcefile>
+  <sourcefile name="Bar.kt"><line nr="1" mi="0" ci="3"/></sourcefile>
+</package></report>`)
+
+	var out bytes.Buffer
+	if code := run(updateArgs(profile, baseline), &out, &out); code != 1 {
+		t.Fatalf("expected exit 1 for a lowering -update, got %d: %s", code, out.String())
+	}
+	if !strings.Contains(out.String(), "refusing to lower: com/kit/Foo.kt 100.00 -> 50.00") {
+		t.Errorf("output did not name the refused drop: %q", out.String())
+	}
+	if got := filePercent(t, baseline, "com/kit/Foo.kt"); got != 100 {
+		t.Errorf("baseline Foo.kt = %v despite the refusal, want 100", got)
+	}
+}
+
+func TestRun_UpdateAcceptsANamedDrop(t *testing.T) {
+	dir := t.TempDir()
+	baseline := writeFile(t, filepath.Join(dir, "coverage-baseline.json"),
+		`{"_comment":"test","tolerancePercentPoints":1.5,"files":{"com/kit/Foo.kt":100}}`)
+	profile := writeFile(t, filepath.Join(dir, "report.xml"), `<?xml version="1.0" encoding="UTF-8"?>
+<report name="test"><package name="com/kit">
+  <sourcefile name="Foo.kt"><line nr="1" mi="0" ci="1"/><line nr="2" mi="1" ci="0"/></sourcefile>
+</package></report>`)
+
+	var out bytes.Buffer
+	args := append(updateArgs(profile, baseline), "-allow-drop", "com/kit/Foo.kt")
+	if code := run(args, &out, &out); code != 0 {
+		t.Fatalf("-update -allow-drop exited %d: %s", code, out.String())
+	}
+	if !strings.Contains(out.String(), "accepted drop: com/kit/Foo.kt 100.00 -> 50.00") {
+		t.Errorf("output did not name the accepted drop: %q", out.String())
+	}
+	if got := filePercent(t, baseline, "com/kit/Foo.kt"); got != 50 {
+		t.Errorf("baseline Foo.kt = %v, want 50", got)
+	}
+}
+
+func TestRun_UpdateAllowsAllDrops(t *testing.T) {
+	dir := t.TempDir()
+	baseline := writeFile(t, filepath.Join(dir, "coverage-baseline.json"),
+		`{"_comment":"test","tolerancePercentPoints":1.5,"files":{"com/kit/Foo.kt":100}}`)
+	profile := writeFile(t, filepath.Join(dir, "report.xml"), `<?xml version="1.0" encoding="UTF-8"?>
+<report name="test"><package name="com/kit">
+  <sourcefile name="Foo.kt"><line nr="1" mi="0" ci="1"/><line nr="2" mi="1" ci="0"/></sourcefile>
+</package></report>`)
+
+	var out bytes.Buffer
+	args := append(updateArgs(profile, baseline), "-allow-all-drops")
+	if code := run(args, &out, &out); code != 0 {
+		t.Fatalf("-update -allow-all-drops exited %d: %s", code, out.String())
+	}
+	if !strings.Contains(out.String(), "accepted drop: com/kit/Foo.kt 100.00 -> 50.00") {
+		t.Errorf("output did not name the accepted drop: %q", out.String())
+	}
+}
+
+func TestRun_UpdateRaiseOnlyKeepsExistingFloorsAndAddsNewFiles(t *testing.T) {
+	dir := t.TempDir()
+	baseline := writeFile(t, filepath.Join(dir, "coverage-baseline.json"),
+		`{"_comment":"test","tolerancePercentPoints":1.5,"files":{"com/kit/Foo.kt":100}}`)
+	profile := writeFile(t, filepath.Join(dir, "report.xml"), `<?xml version="1.0" encoding="UTF-8"?>
+<report name="test"><package name="com/kit">
+  <sourcefile name="Foo.kt"><line nr="1" mi="0" ci="1"/><line nr="2" mi="1" ci="0"/></sourcefile>
+  <sourcefile name="New.kt"><line nr="1" mi="0" ci="1"/></sourcefile>
+</package></report>`)
+
+	var out bytes.Buffer
+	args := append(updateArgs(profile, baseline), "-raise-only")
+	if code := run(args, &out, &out); code != 0 {
+		t.Fatalf("-update -raise-only exited %d: %s", code, out.String())
+	}
+	if !strings.Contains(out.String(), "kept (raise-only): com/kit/Foo.kt 100.00 (report 50.00)") {
+		t.Errorf("output did not report the kept floor: %q", out.String())
+	}
+	if got := filePercent(t, baseline, "com/kit/Foo.kt"); got != 100 {
+		t.Errorf("baseline Foo.kt = %v, want the committed 100", got)
+	}
+	if got := filePercent(t, baseline, "com/kit/New.kt"); got != 100 {
+		t.Errorf("baseline New.kt = %v, want 100", got)
+	}
+}
+
+func TestStringList_AcceptsRepeatedAndCommaSeparatedValues(t *testing.T) {
+	var list stringList
+	for _, value := range []string{"a/b.kt,c/d.kt", "e/f.kt", "  g/h.kt  "} {
+		if err := list.Set(value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := list.String(); got != "a/b.kt,c/d.kt,e/f.kt,g/h.kt" {
+		t.Errorf("String() = %q", got)
+	}
+	if !list.has("e/f.kt") || list.has("missing.kt") {
+		t.Errorf("has() = %v for %v", list.has("e/f.kt"), list)
+	}
+}
+
 func TestRun_MissingProfileExitsTwo(t *testing.T) {
 	dir := t.TempDir()
 	var out bytes.Buffer
@@ -346,4 +453,23 @@ func setTolerance(t *testing.T, path string, tol float64) {
 	if err := os.WriteFile(path, append(data, '\n'), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func filePercent(t *testing.T, path, file string) float64 {
+	t.Helper()
+	var b struct {
+		Files map[string]float64 `json:"files"`
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &b); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := b.Files[file]
+	if !ok {
+		t.Fatalf("%s has no entry for %s: %+v", path, file, b.Files)
+	}
+	return got
 }
