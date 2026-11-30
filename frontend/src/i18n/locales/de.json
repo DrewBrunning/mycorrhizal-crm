@@ -1555,7 +1555,10 @@
         "names": {
           "mycorrhizal": "Mykorrhiza",
           "professional": "Professional",
-          "graphite": "Graphit"
+          "graphite": "Graphit",
+          "protanopia": "Protanopie",
+          "deuteranopia": "Deuteranopie",
+          "tritanopia": "Tritanopie"
         }
       }
     },

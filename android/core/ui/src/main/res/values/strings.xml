@@ -691,6 +691,9 @@
     <string name="theme_mycorrhizal">Mycorrhizal</string>
     <string name="theme_professional">Professional</string>
     <string name="theme_graphite">Graphite</string>
+    <string name="theme_protanopia">Protanopia</string>
+    <string name="theme_deuteranopia">Deuteranopia</string>
+    <string name="theme_tritanopia">Tritanopia</string>
     <string name="settings_theme_low_contrast_note">Low contrast is an opt-in comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.</string>
     <string name="settings_date_format_eu">European (DD.MM.YYYY)</string>
     <string name="settings_date_format_us">US (MM/DD/YYYY)</string>

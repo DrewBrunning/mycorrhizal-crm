@@ -659,6 +659,9 @@
     <string name="theme_mycorrhizal">Micorriza</string>
     <string name="theme_professional">Profesional</string>
     <string name="theme_graphite">Grafito</string>
+    <string name="theme_protanopia">Protanopía</string>
+    <string name="theme_deuteranopia">Deuteranopía</string>
+    <string name="theme_tritanopia">Tritanopía</string>
     <string name="settings_theme_low_contrast_note">El contraste bajo es un tema de confort opcional. Su texto y sus bordes quedan a propósito por debajo del contraste mínimo WCAG AA, así que a algunas personas les costará más leer.</string>
     <string name="settings_date_format_eu">Europeo (DD.MM.AAAA)</string>
     <string name="settings_date_format_us">EE.UU. (MM/DD/AAAA)</string>

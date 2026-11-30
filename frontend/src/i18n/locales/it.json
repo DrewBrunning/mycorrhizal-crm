@@ -1590,7 +1590,10 @@
         "names": {
           "mycorrhizal": "Micorriza",
           "professional": "Professionale",
-          "graphite": "Grafite"
+          "graphite": "Grafite",
+          "protanopia": "Protanopia",
+          "deuteranopia": "Deuteranopia",
+          "tritanopia": "Tritanopia"
         }
       }
     },

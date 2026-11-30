@@ -390,6 +390,366 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       },
     },
   },
+  protanopia: {
+    id: 'protanopia',
+    label: 'Protanopia',
+    group: 'accessibility',
+    sortOrder: 30,
+    tier: 'standard',
+    vision: 'protanopia',
+    borderWidth: 1,
+    focusRingWidth: 2,
+    light: {
+      primary: {
+        main: '#3B1D7D',
+        contrastText: '#FFFFFF',
+        dark: '#2F096D',
+      },
+      secondary: {
+        main: '#4E667F',
+        contrastText: '#FFFFFF',
+        dark: '#405870',
+      },
+      success: {
+        main: '#01565A',
+        contrastText: '#FFFFFF',
+        dark: '#00474B',
+      },
+      warning: {
+        main: '#836D04',
+        contrastText: '#FFFFFF',
+        dark: '#735F00',
+      },
+      error: {
+        main: '#562501',
+        contrastText: '#FFFFFF',
+        dark: '#441B00',
+      },
+      info: {
+        main: '#0E76A4',
+        contrastText: '#FFFFFF',
+        dark: '#006791',
+      },
+      background: {
+        default: '#F5FAFE',
+        paper: '#FFFFFF',
+      },
+      surface: {
+        default: '#FFFFFF',
+        raised: '#FFFFFF',
+        sunken: '#EDF2F6',
+      },
+      text: {
+        primary: '#303337',
+        secondary: '#575B5F',
+        onBrand: '#FFFFFF',
+        onBrandMuted: '#C4BBD8',
+      },
+      border: {
+        strong: '#898E92',
+        subtle: '#E4E4E4',
+      },
+      divider: '#EBEBEB',
+      focus: {
+        ring: '#3B1D7D',
+      },
+    },
+    dark: {
+      primary: {
+        main: '#A694FD',
+        contrastText: '#141414',
+        dark: '#B5A8FF',
+      },
+      secondary: {
+        main: '#8EA8C3',
+        contrastText: '#141414',
+        dark: '#9DB8D3',
+      },
+      success: {
+        main: '#0A999F',
+        contrastText: '#141414',
+        dark: '#2CA9AF',
+      },
+      warning: {
+        main: '#F0C35D',
+        contrastText: '#141414',
+        dark: '#FFD475',
+      },
+      error: {
+        main: '#E26334',
+        contrastText: '#141414',
+        dark: '#F47345',
+      },
+      info: {
+        main: '#5EDBE1',
+        contrastText: '#141414',
+        dark: '#70ECF2',
+      },
+      background: {
+        default: '#0F141A',
+        paper: '#191F25',
+      },
+      surface: {
+        default: '#191F25',
+        raised: '#1C2228',
+        sunken: '#090D13',
+      },
+      text: {
+        primary: '#D7DCE0',
+        secondary: '#9EA3A7',
+        onBrand: '#141414',
+        onBrandMuted: '#39344E',
+      },
+      border: {
+        strong: '#697077',
+        subtle: '#31383E',
+      },
+      divider: '#252B31',
+      focus: {
+        ring: '#A694FD',
+      },
+    },
+  },
+  deuteranopia: {
+    id: 'deuteranopia',
+    label: 'Deuteranopia',
+    group: 'accessibility',
+    sortOrder: 40,
+    tier: 'standard',
+    vision: 'deuteranopia',
+    borderWidth: 1,
+    focusRingWidth: 2,
+    light: {
+      primary: {
+        main: '#025CA1',
+        contrastText: '#FFFFFF',
+        dark: '#004E8A',
+      },
+      secondary: {
+        main: '#4E667F',
+        contrastText: '#FFFFFF',
+        dark: '#405870',
+      },
+      success: {
+        main: '#003750',
+        contrastText: '#FFFFFF',
+        dark: '#002A3E',
+      },
+      warning: {
+        main: '#634902',
+        contrastText: '#FFFFFF',
+        dark: '#533C00',
+      },
+      error: {
+        main: '#C44132',
+        contrastText: '#FFFFFF',
+        dark: '#B33022',
+      },
+      info: {
+        main: '#965991',
+        contrastText: '#FFFFFF',
+        dark: '#864B82',
+      },
+      background: {
+        default: '#F5FAFE',
+        paper: '#FFFFFF',
+      },
+      surface: {
+        default: '#FFFFFF',
+        raised: '#FFFFFF',
+        sunken: '#EDF2F6',
+      },
+      text: {
+        primary: '#303337',
+        secondary: '#575B5F',
+        onBrand: '#FFFFFF',
+        onBrandMuted: '#C0D6E8',
+      },
+      border: {
+        strong: '#898E92',
+        subtle: '#E4E4E4',
+      },
+      divider: '#EBEBEB',
+      focus: {
+        ring: '#025CA1',
+      },
+    },
+    dark: {
+      primary: {
+        main: '#A694FD',
+        contrastText: '#141414',
+        dark: '#B5A8FF',
+      },
+      secondary: {
+        main: '#8EA8C3',
+        contrastText: '#141414',
+        dark: '#9DB8D3',
+      },
+      success: {
+        main: '#0A999F',
+        contrastText: '#141414',
+        dark: '#2CA9AF',
+      },
+      warning: {
+        main: '#F0C35D',
+        contrastText: '#141414',
+        dark: '#FFD475',
+      },
+      error: {
+        main: '#EF6E3F',
+        contrastText: '#141414',
+        dark: '#FF7F52',
+      },
+      info: {
+        main: '#5EDBE1',
+        contrastText: '#141414',
+        dark: '#70ECF2',
+      },
+      background: {
+        default: '#0F141A',
+        paper: '#191F25',
+      },
+      surface: {
+        default: '#191F25',
+        raised: '#1C2228',
+        sunken: '#090D13',
+      },
+      text: {
+        primary: '#D7DCE0',
+        secondary: '#9EA3A7',
+        onBrand: '#141414',
+        onBrandMuted: '#39344E',
+      },
+      border: {
+        strong: '#697077',
+        subtle: '#31383E',
+      },
+      divider: '#252B31',
+      focus: {
+        ring: '#A694FD',
+      },
+    },
+  },
+  tritanopia: {
+    id: 'tritanopia',
+    label: 'Tritanopia',
+    group: 'accessibility',
+    sortOrder: 50,
+    tier: 'standard',
+    vision: 'tritanopia',
+    borderWidth: 1,
+    focusRingWidth: 2,
+    light: {
+      primary: {
+        main: '#5E055B',
+        contrastText: '#FFFFFF',
+        dark: '#4B0049',
+      },
+      secondary: {
+        main: '#7E5857',
+        contrastText: '#FFFFFF',
+        dark: '#6F4A49',
+      },
+      success: {
+        main: '#077F48',
+        contrastText: '#FFFFFF',
+        dark: '#006F3D',
+      },
+      warning: {
+        main: '#7B5205',
+        contrastText: '#FFFFFF',
+        dark: '#6A4500',
+      },
+      error: {
+        main: '#C43D54',
+        contrastText: '#FFFFFF',
+        dark: '#B32B46',
+      },
+      info: {
+        main: '#0D306B',
+        contrastText: '#FFFFFF',
+        dark: '#01225C',
+      },
+      background: {
+        default: '#FFF7F7',
+        paper: '#FFFFFF',
+      },
+      surface: {
+        default: '#FFFFFF',
+        raised: '#FFFFFF',
+        sunken: '#F7EFEF',
+      },
+      text: {
+        primary: '#373131',
+        secondary: '#5F5959',
+        onBrand: '#FFFFFF',
+        onBrandMuted: '#CFB4CE',
+      },
+      border: {
+        strong: '#928C8C',
+        subtle: '#E4E4E4',
+      },
+      divider: '#EBEBEB',
+      focus: {
+        ring: '#5E055B',
+      },
+    },
+    dark: {
+      primary: {
+        main: '#CC75C5',
+        contrastText: '#141414',
+        dark: '#DD84D5',
+      },
+      secondary: {
+        main: '#C29997',
+        contrastText: '#141414',
+        dark: '#D2A8A6',
+      },
+      success: {
+        main: '#8CDB8F',
+        contrastText: '#141414',
+        dark: '#9CEC9F',
+      },
+      warning: {
+        main: '#FFBB76',
+        contrastText: '#141414',
+        dark: '#FFD1A5',
+      },
+      error: {
+        main: '#E55D58',
+        contrastText: '#141414',
+        dark: '#F76D67',
+      },
+      info: {
+        main: '#2BB2B9',
+        contrastText: '#141414',
+        dark: '#42C2C9',
+      },
+      background: {
+        default: '#1A1111',
+        paper: '#241C1B',
+      },
+      surface: {
+        default: '#241C1B',
+        raised: '#271F1E',
+        sunken: '#130B0B',
+      },
+      text: {
+        primary: '#E0D9D8',
+        secondary: '#A7A09F',
+        onBrand: '#141414',
+        onBrandMuted: '#392737',
+      },
+      border: {
+        strong: '#786C6C',
+        subtle: '#3D3433',
+      },
+      divider: '#302827',
+      focus: {
+        ring: '#CC75C5',
+      },
+    },
+  },
 };
 
 export const DEFAULT_THEME_ID = 'mycorrhizal';
