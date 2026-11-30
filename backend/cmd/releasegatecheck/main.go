@@ -55,6 +55,10 @@
 //     the gate is allowlisted with a reason and a defined failing check on the
 //     dispatch path.
 //
+//  10. The dry-run rehearsal assembles main's changelog fragments in its
+//     throwaway checkout while a real release still blocks on them (issue
+//     #3083, releaseworkflow.CheckDryRunChangelog).
+//
 // Exit 0: everything lines up. Exit 1: at least one finding. Exit 2: the check
 // itself could not run.
 package main
@@ -224,6 +228,9 @@ func runAt(w io.Writer, root string) int {
 	}
 	findings = append(findings, releaseworkflow.CheckManualGates(string(releaseBytes), string(dryRunBytes))...)
 	findings = append(findings, releaseworkflow.CheckDryRunPaperwork(string(releaseBytes), string(dryRunBytes))...)
+	// Issue #3083: the weekly dry run folds main's unassembled changelog
+	// fragments in its throwaway checkout; a real release still blocks on them.
+	findings = append(findings, releaseworkflow.CheckDryRunChangelog(string(releaseBytes))...)
 	findings = append(findings, releasegates.CrossCheckDoc(reg, string(docBytes))...)
 
 	if len(findings) == 0 {
