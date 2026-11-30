@@ -44,6 +44,7 @@ import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import com.mycorrhizal.crm.ui.theme.ThemeGroup
+import com.mycorrhizal.crm.ui.theme.themeDisplayName
 import com.mycorrhizal.crm.ui.theme.themesByGroup
 import io.mockk.coEvery
 import io.mockk.every
@@ -465,9 +466,21 @@ class SettingsScreenTest {
     @Test
     fun `the picker shows the active theme and recomposes when it changes`() {
         val ids = GeneratedThemes.keys.toList()
-        var state by mutableStateOf(SettingsUiState(themeId = ids.first()))
-        show { AppearanceSettingsContent(state = state) }
+        val other = ids.first { it != AppSettingsRepository.THEME_ID_DEFAULT }
+        var expected by mutableStateOf("")
+        var state by mutableStateOf(
+            SettingsUiState(themeId = AppSettingsRepository.THEME_ID_DEFAULT)
+        )
+        show {
+            expected = themeDisplayName(other)
+            AppearanceSettingsContent(state = state)
+        }
         composeTestRule.onNodeWithTag(THEME_PICKER_TAG).assertTextContains("Mycorrhizal")
+
+        // A real change, not just the unknown-id fallback: the label must follow
+        // the new id (the swatches are derived from the same id).
+        state = SettingsUiState(themeId = other)
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).assertTextContains(expected)
 
         state = SettingsUiState(themeId = "not-a-theme")
 

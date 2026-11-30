@@ -448,24 +448,31 @@ All three regenerate in place, keeping the existing `tolerancePercentPoints` /
 `tolerancePct` unless you edit it by hand.
 
 **A baseline write is a "raise", never a silent lowering (issue #2569).** The
-backend and frontend `-update` / `--update` commands compare the regenerated
-numbers with the committed baseline and **refuse** (exit 1, baseline left
-untouched) if any file's entry would go *down*, printing each file with its
-old and new value. This exists because a regeneration run for one PR once
-lowered 11 entries, most for files that PR never touched, under a commit titled
-"raise". To accept a drop on purpose, name it and justify it in the PR:
+backend, frontend and Android `-update` / `--update` commands compare the
+regenerated numbers with the committed baseline and **refuse** (exit 1,
+baseline left untouched) if any file's entry would go *down*, printing each
+file with its old and new value. This exists because a regeneration run for one
+PR once lowered 11 entries, most for files that PR never touched, under a
+commit titled "raise". To accept a drop on purpose, name it and justify it in
+the PR:
 
 ```bash
 cd backend && go run ./cmd/coverageratchet -update -allow-drop services/foo.go   # repeatable or comma-separated
 cd backend && go run ./cmd/coverageratchet -update -allow-all-drops
 cd frontend && yarn coverage:ratchet:update --allow-drop src/Foo.tsx
 cd frontend && yarn coverage:ratchet:update --allow-all-drops
+cd backend && go run ./cmd/androidcoverageratchet -update -allow-drop feature/foo/Bar.kt
 ```
 
 Accepted drops are printed as `accepted drop: ...` so they show up in the run
 log. A file you did not touch should never need the flag: restore its coverage
-instead. Improvements and new files never need it. The Android ratchet's
-`-update` is not covered by this guard yet.
+instead. Improvements and new files never need it.
+
+The Android updater also has `-raise-only`, for a raise whose report shows
+small unrelated drops that are still within the check's tolerance: it adds new
+files and raises existing entries but keeps every committed floor. Use it when
+the diff is meant to be a pure raise; use `-allow-drop` when a drop is real and
+deliberate.
 
 **Tolerance rationale.** The backend suite includes
 property/generative tests (TEST-07, issue #435) whose iteration budget

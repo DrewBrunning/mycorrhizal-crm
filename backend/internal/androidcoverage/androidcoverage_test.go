@@ -304,3 +304,22 @@ func TestUnitTolerance(t *testing.T) {
 		t.Errorf("no units: got %v, want the pt tolerance", got)
 	}
 }
+
+func TestBaselineDrops(t *testing.T) {
+	existing := Baseline{Files: map[string]float64{
+		"com/kit/Foo.kt": 100,
+		"com/kit/Bar.kt": 50,
+		"com/kit/Baz.kt": 10,
+	}}
+	next := Baseline{Files: map[string]float64{
+		"com/kit/Foo.kt": 99.99,
+		"com/kit/Bar.kt": 50,
+		"com/kit/Baz.kt": 11,
+		"com/kit/New.kt": 5,
+	}}
+	got := BaselineDrops(existing, next)
+	want := []string{"com/kit/Foo.kt"}
+	if len(got) != len(want) || got[0] != want[0] {
+		t.Errorf("BaselineDrops = %v, want %v", got, want)
+	}
+}

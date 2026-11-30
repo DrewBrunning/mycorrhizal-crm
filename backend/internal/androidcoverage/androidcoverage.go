@@ -144,6 +144,21 @@ func BuildBaseline(stats map[string]FileStat, existing *Baseline, defaultToleran
 	return Baseline{Comment: baselineComment, TolerancePct: tolerance, Files: files}
 }
 
+// BaselineDrops lists every file whose committed percentage would fall in
+// next, sorted. Mirrors internal/coverageratchet.BaselineDrops (issue #2569):
+// a baseline write is a "raise" by default, never a silent lowering of a file
+// the author did not touch.
+func BaselineDrops(existing, next Baseline) []string {
+	var drops []string
+	for file, was := range existing.Files {
+		if now, ok := next.Files[file]; ok && now < was {
+			drops = append(drops, file)
+		}
+	}
+	sort.Strings(drops)
+	return drops
+}
+
 // round2 rounds to two decimal places, half away from zero (round-half-up for
 // the non-negative percentages this package handles) -- identical to the
 // backend ratchet's helper so the two baselines stay directly comparable.
