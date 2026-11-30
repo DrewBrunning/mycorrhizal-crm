@@ -10,22 +10,25 @@ import { defineConfig } from 'vitest/config';
 // only for behaviour jsdom cannot prove (see docs/development/testing.md); the
 // jsdom suite stays the default for everything else.
 //
-// MUST stay identical to findTestdataDir in vitest.config.ts (and to its
+// MUST stay identical to findRepoRoot in vitest.config.ts (and to its
 // setupFiles below). Duplicated deliberately: a local import without a file
 // extension trips Vite's future-native-config-loader warning on every run.
-function findTestdataDir(): string {
+function findRepoRoot(): string {
   for (let dir = import.meta.dirname; ; dir = dirname(dir)) {
-    const candidate = join(dir, 'testdata');
-    if (existsSync(join(candidate, 'contract-fixtures'))) return candidate;
-    if (dirname(dir) === dir)
-      throw new Error('vitest.browser.config.ts: repo-root testdata/ not found');
+    if (existsSync(join(dir, 'testdata', 'contract-fixtures'))) return dir;
+    if (dirname(dir) === dir) throw new Error('vitest.browser.config.ts: repo root not found');
   }
 }
+
+const repoRoot = findRepoRoot();
 
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: { '@testdata': findTestdataDir() },
+    alias: {
+      '@testdata': join(repoRoot, 'testdata'),
+      '@themes': join(repoRoot, 'assets', 'themes'),
+    },
   },
   test: {
     include: ['src/**/*.browser.test.tsx'],

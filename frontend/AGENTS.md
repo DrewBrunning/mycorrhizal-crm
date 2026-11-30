@@ -52,9 +52,10 @@ This file is the frontend contract. Android shares the trap IDs below.
   `en.json` leaf key is referenced nowhere under `src/`. A key built with a template literal must be
   registered in that test's `DYNAMIC_KEY_SOURCES` (prefix, builder file, reason — and the closed value
   set when there is one); the test fails if the builder file stops containing the prefix.
-- **Shared repo-root fixtures go through `@testdata/...`, never `../../../testdata/...`.** Stryker
-  runs vitest from a sandbox copy of `frontend/`, where the relative path resolves to nothing;
-  `vitest.config.ts` resolves the alias by walking up, and `src/testdataAlias.test.ts` enforces it.
+- **Shared repo-root fixtures go through their alias — `@testdata/...` for `testdata/`, `@themes/...`
+  for `assets/themes/` — never `../../../...`.** Stryker runs vitest from a sandbox copy of
+  `frontend/`, where the relative path resolves to nothing; `vitest.config.ts` resolves the aliases by
+  walking up, and `src/testdataAlias.test.ts` rejects a relative path to either directory.
 - **Real-browser component tests are a separate tier (issue #2539).** `src/**/*.browser.test.tsx`
   runs under Chromium via vitest browser mode (`cd frontend && npm run test:browser`, config
   `vitest.browser.config.ts`) for behaviour jsdom cannot prove: real media queries, observers,

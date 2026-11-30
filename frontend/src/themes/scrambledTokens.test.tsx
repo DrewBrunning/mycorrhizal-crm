@@ -2,9 +2,8 @@
 // the shipped Mycorrhizal theme may reach the rendered page. A component that
 // hard-codes (or caches) a palette colour instead of reading the theme still
 // shows its old colour here, so this catches literals that lint cannot.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
+import mycorrhizalTheme from '@themes/mycorrhizal.json';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
@@ -147,8 +146,10 @@ beforeEach(() => {
 
 /** Every colour in the shipped theme, as the forms a browser or emotion would emit. */
 function mycorrhizalForms(): string[] {
-  // vitest runs from frontend/; the theme file sits at the repo root.
-  const file = resolve(process.cwd(), '../assets/themes/mycorrhizal.json');
+  // Read through the @themes alias, not a path relative to the working
+  // directory: Stryker runs vitest from a copy of frontend/ (nightly #3082),
+  // where a parent-directory path does not exist. The alias is resolved by
+  // walking up to the repo root in vitest.config.ts, from both locations.
   const hexes = new Set<string>();
   const walk = (node: unknown) => {
     if (node && typeof node === 'object') {
@@ -157,7 +158,7 @@ function mycorrhizalForms(): string[] {
       for (const v of Object.values(node)) walk(v);
     }
   };
-  walk(JSON.parse(readFileSync(file, 'utf8')));
+  walk(mycorrhizalTheme);
   return [...hexes].flatMap((h) => {
     const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
     return [h, `rgb(${r}, ${g}, ${b})`, `rgb(${r},${g},${b})`];
@@ -270,6 +271,32 @@ function stubContactDetailApi() {
         typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const path = new URL(url, 'http://localhost').pathname;
       if (path === '/api/v1/contacts/1') return jsonResponse(record);
+      // The health-score endpoint returns a required object, unlike the
+      // collection endpoints below: an empty {} is not a tolerated envelope --
+      // ContactHeader would dereference a missing facet. Returning one made
+      // this test fail whenever the fetch won the race against the first paint
+      // (about 4 runs in 10, #3082).
+      if (path === '/api/v1/contacts/1/score') {
+        const facet = (reasonCode: string, reasonParams: Record<string, number>) => ({
+          value: 50,
+          weight: 20,
+          reason: 'stub',
+          reason_code: reasonCode,
+          reason_params: reasonParams,
+        });
+        return jsonResponse({
+          contact_id: 1,
+          score: 50,
+          band: 'moss',
+          recency: facet('recency_days', { days: 2, interval_days: 30 }),
+          frequency: facet('frequency_count', { count: 3, window_days: 90 }),
+          closeness: facet('closeness_unknown', {}),
+          reach_out: facet('reach_out_none', {}),
+          last_updated: facet('last_updated_days', { days: 1 }),
+          ambient: false,
+          target: null,
+        });
+      }
       if (path === '/api/v1/contacts/1/field-visibility') {
         return jsonResponse({
           overrides: {},
@@ -279,8 +306,20 @@ function stubContactDetailApi() {
         });
       }
       if (path === '/api/v1/users/me') return jsonResponse({ enabled_contact_fields: null });
-      // Auxiliary collections; the page tolerates an empty envelope.
-      return jsonResponse({});
+      // Everything else is an auxiliary collection this colour test does not
+      // exercise. Answer with a real error rather than a bare `{}`: several
+      // panels treat a truthy response as a full payload and crash on a
+      // missing field, which made this test fail whenever a fetch won the
+      // race against the assertion (about 4 runs in 10, #3082).
+      return {
+        ok: false,
+        status: 404,
+        statusText: 'Not Found',
+        json: async () => ({
+          error: { message: 'endpoint not stubbed by this test', code: 'not_found' },
+        }),
+        text: async () => '{"error":{"message":"endpoint not stubbed by this test"}}',
+      } as Response;
     }),
   );
 }
