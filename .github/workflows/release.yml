@@ -337,9 +337,21 @@ jobs:
       # REL-05: changelog.d/ fragments are the source of [Unreleased] entries
       # (docs/changelog-policy.md). Refuse to tag while any fragment is not
       # assembled, so a release cannot ship notes that only exist locally.
+      #
+      # A dry run cuts no tag, and main legitimately accumulates fragments
+      # between releases (each PR adds one). Fold them in the throwaway
+      # checkout first so the rehearsal exercises the assembler instead of
+      # failing on the state a real cut assembles before tagging (#3083). The
+      # working-tree check in "Verify repository state" already ran, and the
+      # later `git diff`/`git status` assertions are scoped to other paths.
       - name: Gate - changelog fragments are assembled (changelogassemble)
         working-directory: backend
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            go run ./cmd/changelogassemble -write
+          fi
           if ! go run ./cmd/changelogassemble -check; then
             echo "::error::changelog.d/ fragments are not assembled in CHANGELOG.md [Unreleased]. Run 'cd backend && go run ./cmd/changelogassemble -write', then commit CHANGELOG.md and the deleted fragment files before cutting the release."
             exit 1
