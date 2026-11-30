@@ -1348,6 +1348,17 @@ jobs:
         working-directory: frontend
         run: npm run test:browser
 
+      # #3055: the internal theme gallery (its own Vite build, no backend) scanned
+      # with axe for every assets/themes/*.json x light|dark, plus its query-override
+      # specs. One page x all themes, so it rides on the chromium installed above
+      # instead of needing the e2e image. `color-contrast` is skipped only for the
+      # low-contrast tier (e2e/gallery/galleryAxe.spec.ts).
+      - name: Theme gallery axe sweep
+        working-directory: frontend
+        run: npm run test:gallery
+        env:
+          CI: true
+
       # Per-file no-regression ratchet (backend counterpart:
       # cmd/coverageratchet). Compares coverage/coverage-summary.json
       # against frontend/coverage-baseline.json. Regenerate via
@@ -1448,6 +1459,11 @@ jobs:
       - name: Build production bundle
         working-directory: frontend
         run: yarn build
+
+      # #3055: the theme gallery is a separate build and must never ship.
+      - name: Check the production build excludes the theme gallery
+        working-directory: frontend
+        run: node scripts/check-gallery-excluded.mjs build
 
       - name: Check bundle-size budget
         working-directory: frontend

@@ -67,6 +67,7 @@ export default tseslint.config(
   {
     ignores: [
       'build/**',
+      'build-gallery/**',
       'dist/**',
       'node_modules/**',
       'playwright-report/**',
@@ -108,6 +109,8 @@ export default tseslint.config(
             'eslint.config.js',
             'playwright.sw.config.ts',
             'playwright.docs.config.ts',
+            'playwright.gallery.config.ts',
+            'vite.gallery.config.ts',
           ],
         },
         tsconfigRootDir: import.meta.dirname,

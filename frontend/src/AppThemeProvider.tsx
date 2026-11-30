@@ -75,10 +75,29 @@ const getSystemPrefersDark = () => {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 };
 
-export function AppThemeProvider({ children }: { children: ReactNode }) {
+/**
+ * A theme and mode pinned for this page load only (the theme gallery's
+ * `?theme=&mode=` override): nothing is read from or written to localStorage.
+ */
+export interface ForcedTheme {
+  themeId: string;
+  mode: 'light' | 'dark';
+}
+
+export function AppThemeProvider({
+  children,
+  forced,
+}: {
+  children: ReactNode;
+  forced?: ForcedTheme;
+}) {
   const { i18n } = useTranslation();
-  const [preference, setPreference] = useState<ThemePreference>(() => getStoredPreference());
-  const [themeId, setThemeIdState] = useState<string>(() => getStoredThemeId());
+  const [preference, setPreference] = useState<ThemePreference>(() =>
+    forced ? forced.mode : getStoredPreference(),
+  );
+  const [themeId, setThemeIdState] = useState<string>(() =>
+    forced ? forced.themeId : getStoredThemeId(),
+  );
   const [systemPrefersDark, setSystemPrefersDark] = useState(() => getSystemPrefersDark());
 
   useEffect(() => {
@@ -109,20 +128,30 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    if (forced) {
+      return;
+    }
+
     window.localStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, preference);
-  }, [preference]);
+  }, [preference, forced]);
 
   // Only an explicit choice is persisted, so the prefers-contrast default above
   // keeps applying until the user picks a theme.
-  const setThemeId = useCallback((next: string) => {
-    const id = isThemeId(next) ? next : DEFAULT_THEME_ID;
-    setThemeIdState(id);
-    try {
-      window.localStorage.setItem(THEME_ID_STORAGE_KEY, id);
-    } catch {
-      // Storage can be blocked (private mode); the choice still applies for this session.
-    }
-  }, []);
+  const setThemeId = useCallback(
+    (next: string) => {
+      const id = isThemeId(next) ? next : DEFAULT_THEME_ID;
+      setThemeIdState(id);
+      if (forced) {
+        return;
+      }
+      try {
+        window.localStorage.setItem(THEME_ID_STORAGE_KEY, id);
+      } catch {
+        // Storage can be blocked (private mode); the choice still applies for this session.
+      }
+    },
+    [forced],
+  );
 
   const mode: 'light' | 'dark' =
     preference === 'system' ? (systemPrefersDark ? 'dark' : 'light') : preference;

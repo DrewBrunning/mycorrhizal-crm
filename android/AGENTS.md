@@ -113,3 +113,11 @@ the generated TS types do not cover Kotlin, so contract changes need a deliberat
 `core/ui/.../theme/GeneratedThemes.kt` is generated from `assets/themes/*.json` by
 `node scripts/themes/generate.mjs --target android` — never hand-edited; drift test
 `scripts/themes/generate.test.mjs`. Standard: `docs/design/theme-standards.md`.
+
+## Theme gallery (debug only)
+
+`core/ui/src/debug/` holds `ThemeGalleryScreen`/`ThemeGalleryActivity` and a debug manifest (#3055), so release
+builds contain neither. View a theme: `adb shell am start -n <appId>/com.mycorrhizal.crm.ui.gallery.ThemeGalleryActivity
+--es theme professional --ez dark true`. `ThemeGalleryScreenTest` (`src/testDebug`, because the screen is debug-only and
+`testReleaseUnitTest` also compiles `src/test`) renders it under every `GeneratedThemes` key x light/dark and fails on an
+unlabelled interactive element; `ThemeGalleryDebugOnlyTest` pins that nothing in `src/main` references it.
