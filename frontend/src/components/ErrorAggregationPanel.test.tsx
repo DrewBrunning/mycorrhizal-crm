@@ -103,11 +103,11 @@ test('recurring-bucket error text uses the legible light-mode error shade', asyn
     </ThemeProvider>,
   );
   const sample = await screen.findByText('CardDAV authentication failed (HTTP 401)');
-  expect(getComputedStyle(sample).color).toBe('rgb(146, 59, 51)');
-  expect(getComputedStyle(screen.getByText('17')).color).toBe('rgb(146, 59, 51)');
+  expect(getComputedStyle(sample).color).toBe('rgb(147, 59, 50)');
+  expect(getComputedStyle(screen.getByText('17')).color).toBe('rgb(147, 59, 50)');
   expect(
     getComputedStyle(screen.getByText('Recurring').closest('.MuiChip-root') as HTMLElement).color,
-  ).toBe('rgb(146, 59, 51)');
+  ).toBe('rgb(147, 59, 50)');
 });
 
 test('the header Refresh button refetches the aggregation', async () => {

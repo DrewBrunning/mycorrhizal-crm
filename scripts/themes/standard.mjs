@@ -40,22 +40,32 @@ export const DERIVABLE_ROLES = [
 ];
 export const ALL_ROLES = [...KEY_ROLES, ...DERIVABLE_ROLES];
 
+/**
+ * Colour roles with two distinct jobs in the app. Text roles are drawn as glyphs,
+ * so they are held to the text floor; every fill role is also drawn as a meaningful
+ * non-text element (icon, graph mark, switch track, dot), so `main` must clear the
+ * 3:1 non-text floor on every painted ground even when it is not text-legible.
+ * Secondary is deliberately fill/non-text only (see docs/design/theme-standards.md).
+ */
+export const TEXT_ROLES = ['primary', ...STATUS_ROLES];
+export const NON_TEXT_ROLES = COLOR_ROLES;
+
 // [min, max] contrast ranges per tier. max === Infinity means no upper bound.
 const R = (min, max = Infinity) => ({ min, max });
 export const RULES = {
   standard: {
     textPrimary: R(7), textSecondary: R(4.5), colourAsText: R(4.5), contrastText: R(4.5),
-    focusRing: R(3), borderStrong: R(3), borderSubtle: R(1.2),
+    darkAsText: R(4.5), nonText: R(3), focusRing: R(3), borderStrong: R(3), borderSubtle: R(1.2),
     onBrandMuted: R(4.5), borderWidth: 1, focusRingWidth: 1,
   },
   'high-contrast': {
     textPrimary: R(10, 15), textSecondary: R(7), colourAsText: R(7), contrastText: R(7),
-    focusRing: R(4.5), borderStrong: R(4.5), borderSubtle: R(4.5),
+    darkAsText: R(7), nonText: R(4.5), focusRing: R(4.5), borderStrong: R(4.5), borderSubtle: R(4.5),
     onBrandMuted: R(7), borderWidth: 2, focusRingWidth: 3,
   },
   'low-contrast': {
     textPrimary: R(3, 6), textSecondary: R(3, 6), colourAsText: R(3, 6), contrastText: R(3),
-    focusRing: R(3), borderStrong: R(3), borderSubtle: R(1.2),
+    darkAsText: R(3), nonText: R(3), focusRing: R(3), borderStrong: R(3), borderSubtle: R(1.2),
     onBrandMuted: R(3), borderWidth: 1, focusRingWidth: 1,
   },
 };
@@ -157,15 +167,25 @@ export function checkTheme(input) {
     for (const [bn, b] of backs) {
       need(name, `text.primary on ${bn}`, hex('text.primary'), b, rules.textPrimary);
       need(name, `text.secondary on ${bn}`, hex('text.secondary'), b, rules.textSecondary);
-      for (const role of ['primary', ...STATUS_ROLES])
+      for (const role of TEXT_ROLES) {
         need(name, `${role}.main as text on ${bn}`, hex(`${role}.main`), b, rules.colourAsText);
+        // Hover/pressed shades are chosen as text too (statusText.ts's warning.dark/error.dark rows).
+        need(name, `${role}.dark as text on ${bn}`, hex(`${role}.dark`), b, rules.darkAsText);
+      }
+      // WCAG 1.4.11: every fill role is also a meaningful icon/mark/control colour.
+      for (const role of NON_TEXT_ROLES)
+        need(name, `${role}.main as element on ${bn}`, hex(`${role}.main`), b, rules.nonText);
       need(name, `focus.ring on ${bn}`, hex('focus.ring'), b, rules.focusRing);
+      need(name, `border.strong on ${bn}`, hex('border.strong'), b, rules.borderStrong);
     }
-    for (const role of COLOR_ROLES)
+    for (const role of COLOR_ROLES) {
       need(name, `${role}.contrastText on ${role}.main`, hex(`${role}.contrastText`), hex(`${role}.main`), rules.contrastText);
+      // The hover/pressed fill keeps the same label, on a shade derived away from it.
+      need(name, `${role}.contrastText on ${role}.dark`, hex(`${role}.contrastText`), hex(`${role}.dark`), rules.contrastText);
+    }
     need(name, 'text.onBrand on primary.main', hex('text.onBrand'), hex('primary.main'), rules.contrastText);
     need(name, 'text.onBrandMuted on primary.main', hex('text.onBrandMuted'), hex('primary.main'), rules.onBrandMuted);
-    need(name, 'border.strong on background.paper', hex('border.strong'), hex('background.paper'), rules.borderStrong);
+    // Divider and border.subtle are decorative separators, not component boundaries (WCAG 1.4.11 exempt).
     need(name, 'border.subtle on background.paper', hex('border.subtle'), hex('background.paper'), rules.borderSubtle);
     failures.push(...oklchMismatches(input[name], name));
 

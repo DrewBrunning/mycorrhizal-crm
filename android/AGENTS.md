@@ -113,6 +113,8 @@ the generated TS types do not cover Kotlin, so contract changes need a deliberat
 `core/ui/.../theme/GeneratedThemes.kt` is generated from `assets/themes/*.json` by
 `node scripts/themes/generate.mjs --target android` — never hand-edited; drift test
 `scripts/themes/generate.test.mjs`. Standard: `docs/design/theme-standards.md`.
+`ThemeContrastTest` checks every generated palette against the text, non-text (3:1),
+hover-label and border floors without rendering; `ThemeTest` pins the M3 mapping.
 
 ## Theme gallery (debug only)
 

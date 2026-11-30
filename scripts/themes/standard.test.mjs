@@ -4,7 +4,8 @@ import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { checkTheme, KEY_ROLES, MONOCHROMACY_MIN_DELTA_L, VISION_MIN_DELTA } from './standard.mjs';
+import { checkTheme, KEY_ROLES, MONOCHROMACY_MIN_DELTA_L, NON_TEXT_ROLES, RULES, TEXT_ROLES, VISION_MIN_DELTA } from './standard.mjs';
+import { COLOR_ROLES } from './derive.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (name) => JSON.parse(readFileSync(join(here, 'testdata', `${name}.json`), 'utf8'));
@@ -27,6 +28,10 @@ const EXPECTED = {
   'fail-contrast-text': ['dark', 'primary.contrastText on primary.main'],
   'fail-focus-ring': ['light', 'focus.ring on background.paper'],
   'fail-border-strong': ['dark', 'border.strong on background.paper'],
+  'fail-border-strong-raised': ['dark', 'border.strong on surface.raised'],
+  'fail-secondary-element': ['light', 'secondary.main as element on background.paper'],
+  'fail-hover-label': ['light', 'secondary.contrastText on secondary.dark'],
+  'fail-dark-as-text': ['light', 'warning.dark as text on background.default'],
   'fail-border-subtle': ['light', 'border.subtle on background.paper'],
   'fail-hc-text-too-bright': ['light', 'text.primary on background.default'],
   'fail-hc-widths': [null, 'borderWidth'],
@@ -100,6 +105,20 @@ test('theme.schema.json requires the same key roles the checker does', () => {
   const roles = schema.$defs.roles;
   assert.deepEqual([...roles.required].sort(), [...new Set(KEY_ROLES.map((r) => r.split('.')[0]))].sort());
   assert.deepEqual(schema.required.sort(), ['dark', 'group', 'id', 'label', 'light', 'sortOrder', 'tier']);
+});
+
+test('every colour role has an explicit usage class, and every tier defines every contrast rule', () => {
+  // Secondary is a fill/non-text role; every other colour is also text.
+  assert.deepEqual([...NON_TEXT_ROLES].sort(), [...COLOR_ROLES].sort());
+  assert.deepEqual([...TEXT_ROLES].sort(), COLOR_ROLES.filter((r) => r !== 'secondary').sort());
+  const contrastRules = [
+    'textPrimary', 'textSecondary', 'colourAsText', 'contrastText', 'darkAsText',
+    'nonText', 'focusRing', 'borderStrong', 'borderSubtle', 'onBrandMuted',
+  ].sort();
+  for (const tier of ['standard', 'high-contrast', 'low-contrast']) {
+    const defined = Object.entries(RULES[tier]).filter(([, v]) => typeof v === 'object').map(([k]) => k).sort();
+    assert.deepEqual(defined, contrastRules, `${tier} is missing a rule`);
+  }
 });
 
 test('every committed theme file passes the standard and is named by its id', () => {

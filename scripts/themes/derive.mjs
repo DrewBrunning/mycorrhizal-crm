@@ -1,7 +1,7 @@
 // Fills the derivable roles of a theme from its key roles (see
 // docs/design/theme-standards.md, "Derived roles"). Explicit values in the theme
 // file always win; derive only fills what is absent, so it is idempotent.
-import { colorFromHex, composite, contrast, shiftLightness } from './color.mjs';
+import { colorFromHex, composite, contrast, hexToOklab, shiftLightness } from './color.mjs';
 
 export const STATUS_ROLES = ['success', 'warning', 'error', 'info'];
 export const COLOR_ROLES = ['primary', 'secondary', ...STATUS_ROLES];
@@ -45,8 +45,13 @@ function deriveMode(mode, name, tier) {
     if (!has(p)) setPath(out, p, colorFromHex(h));
   };
 
-  // Hover/pressed variant of every fill: OKLab L -0.05.
-  for (const role of COLOR_ROLES) fill(`${role}.dark`, shiftLightness(hex(`${role}.main`), -0.05));
+  // Hover/pressed variant of every fill: move OKLab L away from the label colour
+  // (darker under a light label, lighter under a dark label) so the same
+  // contrastText keeps its contrast in the interaction state.
+  for (const role of COLOR_ROLES) {
+    const labelL = hexToOklab(hex(`${role}.contrastText`))[0];
+    fill(`${role}.dark`, shiftLightness(hex(`${role}.main`), labelL < 0.5 ? 0.05 : -0.05));
+  }
 
   fill('surface.sunken', shiftLightness(hex('background.default'), dark ? -0.03 : -0.025));
 

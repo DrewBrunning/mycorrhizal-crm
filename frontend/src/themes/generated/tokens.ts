@@ -47,14 +47,14 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         dark: '#314631',
       },
       secondary: {
-        main: '#97A390',
-        contrastText: '#30271F',
-        dark: '#879481',
+        main: '#5C6140',
+        contrastText: '#FFFFFF',
+        dark: '#4E5333',
       },
       success: {
         main: '#0A6E3F',
         contrastText: '#FFFFFF',
-        dark: '#046136',
+        dark: '#005E34',
       },
       warning: {
         main: '#8A5A00',
@@ -64,12 +64,12 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       error: {
         main: '#A34A40',
         contrastText: '#FFFFFF',
-        dark: '#923B33',
+        dark: '#933B32',
       },
       info: {
         main: '#6A5A87',
         contrastText: '#FFFFFF',
-        dark: '#5B4D75',
+        dark: '#5C4C78',
       },
       background: {
         default: '#FAF5EA',
@@ -99,32 +99,32 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       primary: {
         main: '#9EB698',
         contrastText: '#1E1A13',
-        dark: '#8EA789',
+        dark: '#AEC6A7',
       },
       secondary: {
-        main: '#9BAA94',
+        main: '#B0B598',
         contrastText: '#1E1A13',
-        dark: '#8C9A85',
+        dark: '#C0C5A7',
       },
       success: {
         main: '#3FAE72',
         contrastText: '#1E1A13',
-        dark: '#3AA069',
+        dark: '#51BE81',
       },
       warning: {
         main: '#DDAE6C',
         contrastText: '#1E1A13',
-        dark: '#CD9F5D',
+        dark: '#EEBE7C',
       },
       error: {
         main: '#DE8579',
         contrastText: '#1E1A13',
-        dark: '#C9786D',
+        dark: '#EF9588',
       },
       info: {
         main: '#A898C7',
         contrastText: '#1E1A13',
-        dark: '#9889B5',
+        dark: '#B8A7D7',
       },
       background: {
         default: '#1E1A13',
@@ -142,7 +142,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         onBrandMuted: '#3E4134',
       },
       border: {
-        strong: '#7B6E53',
+        strong: '#8C7F63',
         subtle: '#453F34',
       },
       divider: '#45423B',
@@ -166,9 +166,9 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         dark: '#1E58CC',
       },
       secondary: {
-        main: '#DCE6F2',
-        contrastText: '#141414',
-        dark: '#CCD6E1',
+        main: '#555D68',
+        contrastText: '#FFFFFF',
+        dark: '#474F5A',
       },
       success: {
         main: '#0D7F3B',
@@ -218,32 +218,32 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       primary: {
         main: '#5688E4',
         contrastText: '#141414',
-        dark: '#4879D3',
+        dark: '#6598F5',
       },
       secondary: {
-        main: '#384352',
+        main: '#667283',
         contrastText: '#FFFFFF',
-        dark: '#2B3644',
+        dark: '#586474',
       },
       success: {
         main: '#379C55',
         contrastText: '#141414',
-        dark: '#238C46',
+        dark: '#49AC64',
       },
       warning: {
         main: '#B57F26',
         contrastText: '#141414',
-        dark: '#A5700D',
+        dark: '#C58E39',
       },
       error: {
         main: '#E55D58',
         contrastText: '#141414',
-        dark: '#D34D49',
+        dark: '#F76D67',
       },
       info: {
         main: '#0C97AF',
         contrastText: '#141414',
-        dark: '#00879D',
+        dark: '#2CA7BF',
       },
       background: {
         default: '#101419',

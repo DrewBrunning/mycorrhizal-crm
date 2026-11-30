@@ -88,7 +88,9 @@ data, is never linked from the app, and is not part of the production build
 
 - **Look at it:** the `frontend-gallery` entry in `.claude/launch.json` (port 7310), then
   `http://localhost:7310/gallery.html?theme=<id>&mode=light|dark`. The query pins the theme for that page
-  load only (no `localStorage` reads or writes); an unknown id falls back to `mycorrhizal`.
+  load only (no `localStorage` reads or writes); an unknown id falls back to `mycorrhizal`. Secondary is a
+  fill/non-text role, so the buttons section shows it only as a contained sample; the roles panel lists
+  its non-text contrast on every ground.
 - **Screenshots:** `cd frontend && npm run theme:gallery-shots -- --out <dir>` writes `<id>-<mode>.png`
   per theme and mode. Not committed; each theme PR attaches its own.
 - **Axe sweep:** `npm run test:gallery` (`playwright.gallery.config.ts`, specs in `e2e/gallery/`) scans the

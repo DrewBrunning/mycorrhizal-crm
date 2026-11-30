@@ -248,16 +248,16 @@ describe.each(THEMES)('%s theme contrast', (_name, theme) => {
   });
 });
 
-test('the dark secondary label clears AAA (theme.ts records 7.07:1)', () => {
+test('the dark secondary label clears AAA (theme.ts records 8.17:1)', () => {
   expect(
     contrastRatio(darkTheme.palette.secondary.contrastText, darkTheme.palette.secondary.main),
   ).toBeGreaterThanOrEqual(AAA);
 });
 
-// The light secondary label is deliberately AA-only (5.54:1) -- bark is the
-// best available label for lichen, and white fails at 2.64:1. Pin the floor so
-// it cannot silently regress either way.
-test('the light secondary label clears AA (theme.ts records 5.54:1)', () => {
+// The light secondary label is AA-only (theme.ts records 6.48:1) -- the olive
+// secondary cannot reach AAA without becoming too dark to distinguish from the
+// green primary. Pin the floor so it cannot silently regress either way.
+test('the light secondary label clears AA (theme.ts records 6.48:1)', () => {
   expect(
     contrastRatio(lightTheme.palette.secondary.contrastText, lightTheme.palette.secondary.main),
   ).toBeGreaterThanOrEqual(AA);

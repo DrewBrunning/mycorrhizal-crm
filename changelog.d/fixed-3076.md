@@ -1,0 +1,1 @@
+- **Theme colours now meet WCAG contrast for icons, charts and controls** ([#3076](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3076)): secondary and border colours were adjusted, hovered button labels stay readable, and the theme gallery shows only supported secondary uses.

@@ -14,6 +14,12 @@ type Standard = {
   checkTheme: (t: unknown) => { ok: boolean };
 };
 
+const rangeKeys = (rules: Record<string, { min: number; max: number } | number>) =>
+  Object.entries(rules)
+    .filter(([, value]) => typeof value === 'object')
+    .map(([key]) => key)
+    .sort();
+
 // vitest runs from frontend/; the scripts sit at the repo root (outside src/).
 const root = resolve(process.cwd(), '../scripts/themes');
 // Node 24 can require() an ES module; going through createRequire keeps vite's
@@ -31,10 +37,22 @@ test('contrast ratio matches scripts/themes/color.mjs', async () => {
 test('tier rules match RULES in scripts/themes/standard.mjs', async () => {
   const { RULES } = await load<Standard>('standard.mjs');
   for (const tier of Object.keys(TIER_RULES) as Array<keyof typeof TIER_RULES>) {
+    // Key-set equality, not just matching values: a rule added to the standard
+    // but not mirrored here would otherwise silently drop out of the panel.
+    expect(rangeKeys(TIER_RULES[tier]), `${tier} key set`).toEqual(rangeKeys(RULES[tier]));
     for (const [key, range] of Object.entries(TIER_RULES[tier])) {
       expect(RULES[tier][key], `${tier}.${key}`).toEqual(range);
     }
   }
+});
+
+test('the roles panel covers text, non-text, hover and border rules', () => {
+  const roles = Object.values(THEME_TOKENS)[0].light;
+  const rows = contrastRows(roles, 'standard').map((r) => r.pair);
+  expect(rows).toContain('secondary.main as element on background.default');
+  expect(rows).toContain('primary.dark as text on surface.raised');
+  expect(rows).toContain('primary.contrastText on primary.dark');
+  expect(rows).toContain('border.strong on surface.raised');
 });
 
 test('a bounded tier renders an explicit min-max requirement', () => {

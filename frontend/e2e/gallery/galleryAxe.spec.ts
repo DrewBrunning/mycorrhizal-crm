@@ -15,8 +15,6 @@ for (const variant of themeVariants(true)) {
     const extra = Object.fromEntries(EXTRA_A11Y_RULES.map((id) => [id, { enabled: true }]));
     if (variant.skipColorContrast) extra['color-contrast'] = { enabled: false };
     const results = await new AxeBuilder({ page })
-      // secondary is a fill colour, not a text colour (see sections.tsx).
-      .exclude('[data-axe-exclude]')
       .options({ runOnly: { type: 'tag', values: WCAG_A11Y_TAGS }, rules: extra })
       .analyze();
     const blocking = results.violations.filter(isBlockingA11yViolation).map((v) => ({
