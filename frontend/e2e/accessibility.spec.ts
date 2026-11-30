@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { request as apiRequest } from '@playwright/test';
 import type { SystemStatusResponse } from '../src/api/systemStatus';
+// Used only by the #3041 regression case below to pin a shipped regression palette.
 import { THEME_TOKENS } from '../src/themes/generated/tokens';
 import {
   assertNoAaaContrastViolations,
@@ -20,7 +21,7 @@ import {
 import { keyboardFocusViolations, positiveTabindexViolations } from './focusOrder';
 import { collectTabindexEntries, describeActiveStop, walkTabOrder } from './focusWalk';
 import { API_BASE_URL } from './global-setup';
-import { THEME_VARIANTS, variantFor } from './themeMatrix';
+import { claimsAaaBrandSurface, THEME_VARIANTS, variantFor } from './themeMatrix';
 
 /**
  * Automated accessibility smoke gate (issue #195). Landed on top of the WCAG
@@ -310,24 +311,11 @@ test.describe('accessibility dialog scans', {
 // The palette claims AAA (7:1) for specific documented token pairs, not for
 // every string the app renders. The deterministic half of that claim is
 // unit-tested in src/themeAccessibility.test.ts; these two blocks add the
-// rendered-text half -- the brand AppBar surface, whose brand pair is claimed
-// AAA by the app default and by the high-contrast tier, and the global
-// reduced-motion (2.3.3) behaviour. The app-wide axe gate above stays AA by
+// rendered-text half -- the brand AppBar surface, whose AAA claim each theme
+// declares with `aaaBrandSurface`, and the global reduced-motion (2.3.3)
+// behaviour. The app-wide axe gate above stays AA by
 // design: secondary text on parchment is 6.35:1 (light) / 6.78:1 (dark),
 // deliberately AA-only.
-
-/**
- * #3041: the AAA brand-surface claim belongs to the app default
- * (mycorrhizal) and to the high-contrast tier, whose text rules promise
- * >= 7:1. Standard-tier themes promise only 4.5:1 for contrastText
- * (docs/design/theme-standards.md), so scanning their AppBar with the AAA
- * rule would assert a claim they never make.
- */
-const claimsAaaBrandSurface = (theme: string): boolean => {
-  const variant = variantFor(theme);
-  if (!variant.themeId) return true; // the app default theme
-  return THEME_TOKENS[variant.themeId]?.tier === 'high-contrast';
-};
 
 test.describe('WCAG AAA contrast (documented brand surface)', {
   annotation: {
@@ -335,7 +323,7 @@ test.describe('WCAG AAA contrast (documented brand surface)', {
     description: 'scans the brand surface explicitly with the AAA rule',
   },
 }, () => {
-  for (const theme of THEMES.filter(claimsAaaBrandSurface)) {
+  for (const theme of THEMES.filter((name) => claimsAaaBrandSurface(variantFor(name)))) {
     test(`app bar brand surface (${theme}) has no AAA contrast violations`, async ({ page }) => {
       await gotoWithTheme(page, '/', theme);
       // The AppBar keeps the light-mode brand anchor and its contrastText in

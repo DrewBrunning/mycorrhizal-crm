@@ -19,8 +19,12 @@ that is wrong in the same change.
   "light": { "...roles": "..." }, "dark": { "...roles": "..." } }
 ```
 
-- `id` is kebab-case and equals the file name. `group` is `everyday|seasonal|accessibility`;
-  `tier` is `standard|high-contrast|low-contrast`; `vision` (optional) is `protanopia|deuteranopia|tritanopia|monochromacy`.
+- `id` is kebab-case and equals the file name. `group` is `everyday|seasonal|accessibility`.
+  `tier` is the theme's conformance claim and selects the column in the standard below:
+  `standard` claims WCAG AA (with 7:1 primary text), `high-contrast` claims AAA and beyond, and
+  `low-contrast` claims neither (a bounded 3–6:1 band). `aaaBrandSurface` (optional) additionally
+  claims the AppBar brand pair is AAA. `vision` (optional) is
+  `protanopia|deuteranopia|tritanopia|monochromacy`.
 - **Both modes are mandatory.** Each role value is `{ "hex": "#RRGGBB", "oklch": {l,c,h} }`; the hex is
   authoritative for contrast maths and `oklch` must agree with it (tolerance 0.02 in OKLab).
 - Roles: `primary`, `secondary`, `success`, `warning`, `error`, `info` (each `main`, `dark`,
@@ -74,7 +78,23 @@ tier's muted floor, both on `primary.main`.
 
 `low-contrast` knowingly fails WCAG AA. It is an opt-in accommodation, never auto-selected; its
 picker description states the trade-off; axe `color-contrast` is skipped for this tier only; the
-accessibility statement says so.
+accessibility statement says so. The upper bounds in its column are part of the rule, so the tier
+cannot drift into a high-contrast palette.
+
+`tier` is the per-theme conformance claim, not an assumption about the theme's group: a new
+seasonal theme is `standard` and must pass AA, and a theme that declares neither is tested to the
+`low-contrast` bounds. The AA axe scans follow `tier` (skipping `color-contrast` only for
+`low-contrast`), and the AAA brand-surface scan follows the separate `aaaBrandSurface` claim.
+
+### Brand-surface AAA claim
+
+A theme may set `aaaBrandSurface: true` when its AppBar pair — the light-mode
+`primary.contrastText` on `primary.main`, which the AppBar keeps in both modes — meets 7:1. The
+checker enforces the claim on the theme that makes it. The rendered AAA scan covers only themes
+that declare it; a standard-tier theme that does not claim it is covered by the AA gate and the
+tier rules above, never by the AAA rule. This is why a theme can be AA for its palette while its
+brand bar is AAA (mycorrhizal), and why a high-contrast theme may still decline the narrower
+claim.
 
 ### Colour-vision rules
 

@@ -12,6 +12,7 @@
     "group": { "enum": ["everyday", "seasonal", "accessibility"] },
     "sortOrder": { "type": "integer" },
     "tier": { "enum": ["standard", "high-contrast", "low-contrast"] },
+    "aaaBrandSurface": { "type": "boolean", "description": "The theme claims its AppBar brand pair (light primary.contrastText on primary.main, kept in both modes) meets WCAG AAA (>=7:1). The checker enforces the claim; the rendered AAA scan covers only themes that declare it." },
     "vision": { "enum": ["protanopia", "deuteranopia", "tritanopia", "monochromacy"] },
     "borderWidth": { "type": "integer", "minimum": 1, "description": "px" },
     "focusRingWidth": { "type": "integer", "minimum": 1, "description": "px" },
