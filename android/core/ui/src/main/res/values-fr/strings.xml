@@ -658,6 +658,7 @@
     <string name="settings_theme_group_accessibility">Accessibilité</string>
     <string name="theme_mycorrhizal">Mycorhize</string>
     <string name="theme_professional">Professionnel</string>
+    <string name="theme_graphite">Graphite</string>
     <string name="settings_theme_low_contrast_note">Le contraste faible est un thème de confort facultatif. Son texte et ses bordures sont volontairement sous le contraste minimal WCAG AA : certaines personnes liront plus difficilement.</string>
     <string name="settings_date_format_eu">Européen (JJ.MM.AAAA)</string>
     <string name="settings_date_format_us">États-Unis (MM/JJ/AAAA)</string>
