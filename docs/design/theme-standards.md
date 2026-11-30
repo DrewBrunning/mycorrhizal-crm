@@ -55,7 +55,13 @@ always wins, so derive is idempotent):
 Contrast ratios are computed from the hex values (WCAG relative luminance). Text, status colours used as
 text, every fill colour used as a meaningful non-text element, and the focus ring are checked against
 **all three** grounds the app paints: `background.default` (the page), `background.paper` (cards) and
-`surface.raised` (dialogs, menus, popovers). The theme gallery's axe sweep found a theme whose primary
+`surface.raised` (dialogs, menus, popovers).
+
+Elevation on the web is read by lightness, not by shadow: `background.default` is the page canvas,
+`background.paper`/`surface.raised` are the raised surfaces (sidebar, cards, panels, dialogs), and
+`surface.sunken` is an inset well. A theme may make the raised surface darker than the canvas in
+dark mode; in light mode, Mycorrhizal deliberately uses a darker canvas and cream raised surfaces
+instead of white cards. The theme gallery's axe sweep found a theme whose primary
 failed on `surface.raised`, which the earlier two-ground rule missed.
 
 `primary` and the status roles (`success`, `warning`, `error`, `info`) are **text roles**: they are

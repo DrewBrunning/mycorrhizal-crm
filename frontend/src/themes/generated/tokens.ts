@@ -73,23 +73,23 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         dark: '#5C4C78',
       },
       background: {
-        default: '#FAF5EA',
-        paper: '#EFE7D9',
+        default: '#EFE7D9',
+        paper: '#FAF5EA',
       },
       surface: {
         default: '#EFE7D9',
-        raised: '#FFFFFF',
-        sunken: '#F2EDE2',
+        raised: '#FAF5EA',
+        sunken: '#E7DFD1',
       },
       text: {
         primary: '#30271F',
-        secondary: '#595148',
+        secondary: '#50483F',
         onBrand: '#FFFFFF',
         onBrandMuted: '#C5CCC5',
       },
       border: {
         strong: '#918368',
-        subtle: '#D5CDBF',
+        subtle: '#DFDBD0',
       },
       divider: '#CBC7BF',
       focus: {

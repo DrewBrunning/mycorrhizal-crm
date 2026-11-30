@@ -65,168 +65,173 @@ export default function BulkActionsBar({
 
   if (loadedCount === 0) return null;
 
+  const selectAllControl = (
+    <FormControlLabel
+      control={
+        <Checkbox
+          size="small"
+          checked={allSelected && selectedCount > 0}
+          indeterminate={selectedCount > 0 && !allSelected}
+          disabled={busy || loadedCount === 0}
+          onChange={onSelectAll}
+          slotProps={{
+            input: { 'aria-label': t('bulk.selectAll') },
+          }}
+        />
+      }
+      label={t('bulk.selectAll')}
+      sx={{ mr: 1 }}
+    />
+  );
+
+  // #3048 follow-up: with nothing selected this is just a compact checkbox
+  // row inside the filters, not a full-width inset bar. The action row mounts
+  // only when a selection exists, so reserving its height cannot leave a large
+  // empty block; the list shifts once when selection starts, which is clearer.
+  if (selectedCount === 0) {
+    return (
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          minHeight: 32,
+          mb: { xs: 1, sm: 1.5 },
+        }}
+      >
+        {selectAllControl}
+      </Box>
+    );
+  }
+
   return (
     <Surface
       variant="inset"
       sx={{
-        mb: { xs: 1, sm: 2 },
-        p: { xs: 0.5, sm: 1.5 },
+        mb: { xs: 1, sm: 1.5 },
+        p: { xs: 0.5, sm: 1 },
         display: 'flex',
         alignItems: 'center',
         gap: 1,
         flexWrap: 'wrap',
       }}
     >
-      <FormControlLabel
-        control={
-          <Checkbox
-            size="small"
-            checked={allSelected && selectedCount > 0}
-            indeterminate={selectedCount > 0 && !allSelected}
-            disabled={busy || loadedCount === 0}
-            onChange={onSelectAll}
-            slotProps={{
-              input: { 'aria-label': t('bulk.selectAll') },
-            }}
-          />
-        }
-        label={t('bulk.selectAll')}
-        sx={{ mr: 1 }}
-      />
+      {selectAllControl}
 
-      {/* #2365: the actions are always mounted so the bar keeps the same
-          height before and after the first selection; with nothing selected
-          they are invisible (and out of the tab order / a11y tree) but still
-          take their layout space, so the rows below never shift. */}
-      <Box
-        data-testid="bulk-actions"
-        sx={{
-          // The children stay flex items of the bar, so wrapping is unchanged.
-          display: 'contents',
-          visibility: selectedCount > 0 ? 'visible' : 'hidden',
-        }}
-      >
-        <>
-          <Typography variant="body2" sx={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
-            {t('bulk.selected', { count: selectedCount })}
-          </Typography>
-          <Button size="small" onClick={onClear} disabled={busy}>
-            {t('bulk.clear')}
-          </Button>
+      <Box data-testid="bulk-actions" sx={{ display: 'contents' }}>
+        <Typography variant="body2" sx={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
+          {t('bulk.selected', { count: selectedCount })}
+        </Typography>
+        <Button size="small" onClick={onClear} disabled={busy}>
+          {t('bulk.clear')}
+        </Button>
 
-          <FormControl size="small" sx={{ minWidth: 160 }}>
-            <InputLabel id="bulk-circle-label">{t('bulk.selectCircle')}</InputLabel>
-            <Select
-              labelId="bulk-circle-label"
-              label={t('bulk.selectCircle')}
-              value={circleId}
-              onChange={(e) => setCircleId(e.target.value)}
-              disabled={busy}
-              size="small"
-            >
-              {circles.map((circle) => (
-                <MenuItem key={circle.id} value={circle.id}>
-                  {circle.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <Button
-            size="small"
-            variant="outlined"
-            disabled={busy || !circleId}
-            onClick={() => void onAddCircle(circleId)}
-          >
-            {t('bulk.addCircle')}
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            disabled={busy || !circleId}
-            onClick={() => void onRemoveCircle(circleId)}
-          >
-            {t('bulk.removeCircle')}
-          </Button>
-
-          <FormControl size="small" sx={{ minWidth: 140 }}>
-            <InputLabel id="bulk-tag-label">{t('bulk.selectTag')}</InputLabel>
-            <Select
-              labelId="bulk-tag-label"
-              label={t('bulk.selectTag')}
-              value={tagId}
-              onChange={(e) => setTagId(e.target.value)}
-              disabled={busy}
-              size="small"
-            >
-              {tags.map((tag) => (
-                <MenuItem key={tag.id} value={tag.id}>
-                  {tag.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <Button
-            size="small"
-            variant="outlined"
-            disabled={busy || !tagId}
-            onClick={() => void onAddTag(tagId)}
-          >
-            {t('bulk.addTag')}
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            disabled={busy || !tagId}
-            onClick={() => void onRemoveTag(tagId)}
-          >
-            {t('bulk.removeTag')}
-          </Button>
-
-          <Button size="small" variant="outlined" disabled={busy} onClick={() => void onArchive()}>
-            {t('bulk.archive')}
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
+        <FormControl size="small" sx={{ minWidth: 160 }}>
+          <InputLabel id="bulk-circle-label">{t('bulk.selectCircle')}</InputLabel>
+          <Select
+            labelId="bulk-circle-label"
+            label={t('bulk.selectCircle')}
+            value={circleId}
+            onChange={(e) => setCircleId(e.target.value)}
             disabled={busy}
-            onClick={() => void onUnarchive()}
+            size="small"
           >
-            {t('bulk.unarchive')}
-          </Button>
-          <Button size="small" variant="outlined" disabled={busy} onClick={onEditFields}>
-            {t('bulk.editFields')}
-          </Button>
-          {/* #2197: merge takes two or more selected contacts; the page folds
+            {circles.map((circle) => (
+              <MenuItem key={circle.id} value={circle.id}>
+                {circle.name}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+        <Button
+          size="small"
+          variant="outlined"
+          disabled={busy || !circleId}
+          onClick={() => void onAddCircle(circleId)}
+        >
+          {t('bulk.addCircle')}
+        </Button>
+        <Button
+          size="small"
+          variant="outlined"
+          disabled={busy || !circleId}
+          onClick={() => void onRemoveCircle(circleId)}
+        >
+          {t('bulk.removeCircle')}
+        </Button>
+
+        <FormControl size="small" sx={{ minWidth: 140 }}>
+          <InputLabel id="bulk-tag-label">{t('bulk.selectTag')}</InputLabel>
+          <Select
+            labelId="bulk-tag-label"
+            label={t('bulk.selectTag')}
+            value={tagId}
+            onChange={(e) => setTagId(e.target.value)}
+            disabled={busy}
+            size="small"
+          >
+            {tags.map((tag) => (
+              <MenuItem key={tag.id} value={tag.id}>
+                {tag.name}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+        <Button
+          size="small"
+          variant="outlined"
+          disabled={busy || !tagId}
+          onClick={() => void onAddTag(tagId)}
+        >
+          {t('bulk.addTag')}
+        </Button>
+        <Button
+          size="small"
+          variant="outlined"
+          disabled={busy || !tagId}
+          onClick={() => void onRemoveTag(tagId)}
+        >
+          {t('bulk.removeTag')}
+        </Button>
+
+        <Button size="small" variant="outlined" disabled={busy} onClick={() => void onArchive()}>
+          {t('bulk.archive')}
+        </Button>
+        <Button size="small" variant="outlined" disabled={busy} onClick={() => void onUnarchive()}>
+          {t('bulk.unarchive')}
+        </Button>
+        <Button size="small" variant="outlined" disabled={busy} onClick={onEditFields}>
+          {t('bulk.editFields')}
+        </Button>
+        {/* #2197: merge takes two or more selected contacts; the page folds
               them into one primary, pair by pair. */}
-          <Tooltip title={selectedCount >= 2 ? '' : t('bulk.mergeSelectAtLeastTwoHint')}>
-            <span>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={busy || selectedCount < 2}
-                onClick={onMerge}
-              >
-                {t('bulk.merge')}
-              </Button>
-            </span>
-          </Tooltip>
-          <Button
-            size="small"
-            variant="outlined"
-            color="error"
-            // error.main on the action.selected bar is 3.98:1 (< 4.5:1 AA);
-            // error.dark clears it in light mode. Dark mode keeps error.main
-            // (the brightened dark-theme red already passes on that surface).
-            sx={(theme) => ({
-              color: 'error.dark',
-              ...theme.applyStyles('dark', { color: theme.palette.error.main }),
-            })}
-            disabled={busy}
-            onClick={() => void onDelete()}
-          >
-            {t('bulk.delete')}
-          </Button>
-        </>
+        <Tooltip title={selectedCount >= 2 ? '' : t('bulk.mergeSelectAtLeastTwoHint')}>
+          <span>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={busy || selectedCount < 2}
+              onClick={onMerge}
+            >
+              {t('bulk.merge')}
+            </Button>
+          </span>
+        </Tooltip>
+        <Button
+          size="small"
+          variant="outlined"
+          color="error"
+          // error.main on the action.selected bar is 3.98:1 (< 4.5:1 AA);
+          // error.dark clears it in light mode. Dark mode keeps error.main
+          // (the brightened dark-theme red already passes on that surface).
+          sx={(theme) => ({
+            color: 'error.dark',
+            ...theme.applyStyles('dark', { color: theme.palette.error.main }),
+          })}
+          disabled={busy}
+          onClick={() => void onDelete()}
+        >
+          {t('bulk.delete')}
+        </Button>
       </Box>
     </Surface>
   );
