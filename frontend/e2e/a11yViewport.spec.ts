@@ -67,6 +67,10 @@ test.describe('WCAG 1.4.12 text spacing', () => {
 
 test.describe('forced-colors mode', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
+  test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'forced-colors emulation is Chromium-pinned',
+  );
 
   for (const [name, route] of ROUTES) {
     test(`${name} keeps content and the skip link usable`, async ({ page }) => {

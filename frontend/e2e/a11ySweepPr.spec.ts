@@ -24,6 +24,13 @@ const PR_ROUTES: readonly string[] = [
 
 const THEMES = ['light', 'dark'] as const;
 
+// target-size is measured in CSS pixels, so keep the same Chromium/font pin as
+// the nightly populated sweep (issue #1479).
+test.skip(
+  ({ browserName }) => browserName !== 'chromium',
+  'populated phone sweep is Chromium-pinned',
+);
+
 async function openRoute(page: Page, path: string, theme: 'light' | 'dark'): Promise<void> {
   await page.addInitScript((t) => localStorage.setItem('themePreference', t), theme);
   await pinRenderingEnvironment(page);
