@@ -4,6 +4,7 @@
 // a border-inline-start (forced-colours mode drops box-shadows), and the
 // padding compensates so the content does not shift when a row is selected.
 import {
+  Autocomplete,
   ListItemButton,
   MenuItem,
   MenuList,
@@ -11,6 +12,9 @@ import {
   TableBody,
   TableCell,
   TableRow,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
 } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -121,6 +125,67 @@ for (const [id, mode] of CASES) {
 
       // Selecting a row does not move its content.
       expect(contentOffset(chosen)).toBe(contentOffset(other));
+    });
+  }
+}
+
+// The same cue on the two controls the row helper above does not cover: an
+// Autocomplete option (inline-start bar, like a row) and a ToggleButton (2px
+// bottom border in primary.main, its padding giving the extra pixel back so the
+// group's height does not change).
+for (const [id, mode] of CASES) {
+  test(`a selected Autocomplete option shows the inline-start bar (${id} ${mode})`, () => {
+    const theme = buildThemeFor(id, mode);
+    const roles = getThemeDefinition(id).tokens[mode];
+    const selectedToken = (roles as unknown as SelectionTokens).action?.selected;
+    render(
+      <ThemeProvider theme={theme}>
+        <Autocomplete
+          open
+          options={['Chosen', 'Other']}
+          value="Chosen"
+          renderInput={(params) => <TextField {...params} label="Pick" />}
+        />
+      </ThemeProvider>,
+    );
+    const chosen = screen.getByRole('option', { name: 'Chosen' });
+    const other = screen.getByRole('option', { name: 'Other' });
+    expect(chosen.getAttribute('aria-selected')).toBe('true');
+    const s = getComputedStyle(chosen);
+    expect(s.backgroundColor).toBe(rgb(selectedToken ?? '#000000'));
+    expect(s.getPropertyValue('border-inline-start-width')).toBe('3px');
+    expect(s.getPropertyValue('border-inline-start-color')).toBe(rgb(roles.primary.main));
+    expect(declaredFor(chosen)).toMatch(/border-inline-start/);
+    expect(contentOffset(chosen)).toBe(contentOffset(other));
+  });
+
+  for (const size of ['small', 'medium'] as const) {
+    test(`a selected ${size} ToggleButton has a 2px primary bottom border at the same height (${id} ${mode})`, () => {
+      const theme = buildThemeFor(id, mode);
+      const roles = getThemeDefinition(id).tokens[mode];
+      const selectedToken = (roles as unknown as SelectionTokens).action?.selected;
+      render(
+        <ThemeProvider theme={theme}>
+          <ToggleButtonGroup exclusive color="primary" size={size} value="chosen">
+            <ToggleButton value="chosen">Chosen</ToggleButton>
+            <ToggleButton value="other">Other</ToggleButton>
+          </ToggleButtonGroup>
+        </ThemeProvider>,
+      );
+      const chosen = getComputedStyle(screen.getByRole('button', { name: 'Chosen' }));
+      const other = getComputedStyle(screen.getByRole('button', { name: 'Other' }));
+      expect(chosen.backgroundColor).toBe(rgb(selectedToken ?? '#000000'));
+      expect(chosen.borderBottomWidth).toBe('2px');
+      expect(chosen.borderBottomColor).toBe(rgb(roles.primary.main));
+      // The label on the selected tint is primary.main (color="primary"); the
+      // standard checks that pair on action.selected.
+      expect(chosen.color).toBe(rgb(roles.primary.main));
+      const height = (cs: CSSStyleDeclaration) =>
+        Number.parseFloat(cs.paddingTop) +
+        Number.parseFloat(cs.paddingBottom) +
+        Number.parseFloat(cs.borderTopWidth) +
+        Number.parseFloat(cs.borderBottomWidth);
+      expect(height(chosen)).toBe(height(other));
     });
   }
 }
