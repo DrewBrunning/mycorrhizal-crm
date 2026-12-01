@@ -73,6 +73,7 @@ export function buildThemeFor(id: string, mode: ThemeMode): Theme {
     brandBar: {
       main: def.tokens.light.primary.main,
       contrastText: def.tokens.light.primary.contrastText,
+      contrastTextMuted: def.tokens.light.text.onBrandMuted,
     },
   };
   return buildTheme(def.tokens[mode], mode, options);

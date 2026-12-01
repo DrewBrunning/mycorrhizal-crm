@@ -22,6 +22,11 @@ import {
 import { allCandidatesAreToast, toastRetryCandidates } from './a11yRetry';
 import { API_BASE_URL, E2E_CONTACT_PREFIX, TEST_USER } from './global-setup';
 import {
+  INPUT_TEXT_MIN_RATIO,
+  inputContrastFailures,
+  measureInputTextContrast,
+} from './inputContrast';
+import {
   deleteAccountAsAdmin,
   isSettingsMutation,
   provisionWorkerUser,
@@ -250,6 +255,19 @@ export async function assertNoBlockingA11yViolations(page: Page, context?: strin
     firstTarget: v.nodes[0]?.target,
   }));
   expect(blocking, JSON.stringify(detail, null, 2)).toEqual([]);
+
+  // #3102: axe returns form inputs as `incomplete` for color-contrast and never
+  // checks placeholders, so the filter above cannot see a typed value or a
+  // placeholder below AA. Measure the rendered colours directly. Skipped with
+  // axe's own color-contrast (the low-contrast tier knowingly fails AA).
+  if (!colorContrastDisabled) {
+    const lowInputs = inputContrastFailures(await measureInputTextContrast(page, context));
+    expect(
+      lowInputs,
+      `input text below ${INPUT_TEXT_MIN_RATIO}:1 (WCAG 1.4.3; axe reports inputs as incomplete)\n` +
+        JSON.stringify(lowInputs, null, 2),
+    ).toEqual([]);
+  }
 }
 
 /**

@@ -29,13 +29,13 @@ export interface BuildThemeOptions {
    * modes (a bright full-bleed bar would fight the dark chrome), so the
    * provider passes the light-mode primary here for both modes.
    */
-  brandBar?: { main: string; contrastText: string };
+  brandBar?: { main: string; contrastText: string; contrastTextMuted?: string };
 }
 
 declare module '@mui/material/styles' {
   interface Palette {
     /** Fixed brand anchor behind the AppBar and its foreground. */
-    brandBar: { main: string; contrastText: string };
+    brandBar: { main: string; contrastText: string; contrastTextMuted: string };
     /** Theme roles beyond MUI's palette: the Surface primitive reads these (#3047). */
     surface: { default: string; raised: string; sunken: string };
     border: { subtle: string; strong: string };
@@ -43,7 +43,7 @@ declare module '@mui/material/styles' {
     avatar: { main: string; contrastText: string }[];
   }
   interface PaletteOptions {
-    brandBar?: { main: string; contrastText: string };
+    brandBar?: { main: string; contrastText: string; contrastTextMuted?: string };
     surface?: { default: string; raised: string; sunken: string };
     border?: { subtle: string; strong: string };
     avatar?: { main: string; contrastText: string }[];
@@ -69,9 +69,10 @@ export function buildTheme(
   const borderWidth = options.borderWidth ?? 1;
   const focusRingWidth = options.focusRingWidth ?? 2;
   const dark = mode === 'dark';
-  const brandBar = options.brandBar ?? {
-    main: roles.primary.main,
-    contrastText: roles.primary.contrastText,
+  const brandBar = {
+    main: options.brandBar?.main ?? roles.primary.main,
+    contrastText: options.brandBar?.contrastText ?? roles.primary.contrastText,
+    contrastTextMuted: options.brandBar?.contrastTextMuted ?? roles.text.onBrandMuted,
   };
   const status = (r: ThemeRoles['primary']) => ({
     main: r.main,
@@ -163,7 +164,51 @@ export function buildTheme(
         styleOverrides: {
           root: {
             borderRadius: CONTROL_RADIUS,
-            '& .MuiOutlinedInput-notchedOutline': { borderWidth },
+            // #3096: the resting outline is the theme's form-control border,
+            // not MUI's rgba(0,0,0,0.23). Hover/focus/error/disabled keep MUI's.
+            '& .MuiOutlinedInput-notchedOutline': { borderWidth, borderColor: roles.border.strong },
+          },
+        },
+      },
+
+      // #3102: MUI's default placeholder is currentColor at 0.42/0.5 opacity
+      // (~2.4:1). Render it as secondary text at full opacity. MUI's
+      // label[data-shrink=false] rule still hides it behind a floating label.
+      MuiInputBase: {
+        styleOverrides: {
+          input: { '&::placeholder': { color: roles.text.secondary, opacity: 1 } },
+        },
+      },
+
+      // #3096: track/thumb/rail use theme roles, not MUI's alpha defaults.
+      // Disabled states keep MUI's defaults (exempt from 1.4.11).
+      MuiSwitch: {
+        styleOverrides: {
+          root: {
+            '& .MuiSwitch-switchBase:not(.Mui-disabled) + .MuiSwitch-track': {
+              opacity: 1,
+              backgroundColor: roles.border.strong,
+            },
+            '& .MuiSwitch-switchBase:not(.Mui-disabled) .MuiSwitch-thumb': {
+              backgroundColor: roles.surface.raised,
+            },
+            '& .MuiSwitch-switchBase.Mui-checked:not(.Mui-disabled) + .MuiSwitch-track': {
+              opacity: 1,
+              backgroundColor: roles.primary.main,
+            },
+            '& .MuiSwitch-switchBase.Mui-checked:not(.Mui-disabled) .MuiSwitch-thumb': {
+              backgroundColor: roles.primary.contrastText,
+            },
+          },
+        },
+      },
+      MuiSlider: {
+        styleOverrides: {
+          root: {
+            '&:not(.Mui-disabled) .MuiSlider-rail': {
+              opacity: 1,
+              backgroundColor: roles.border.strong,
+            },
           },
         },
       },

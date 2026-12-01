@@ -44,6 +44,12 @@ export default function BrandLogo({ height = 'auto', width = 'auto' }: BrandLogo
         WebkitMaskSize: 'contain',
         WebkitMaskRepeat: 'no-repeat',
         WebkitMaskPosition: 'center',
+        // #3098: forced colours override background-color with Canvas, which
+        // would paint the mask in the page colour. Fill with CanvasText.
+        '@media (forced-colors: active)': {
+          forcedColorAdjust: 'none',
+          backgroundColor: 'CanvasText',
+        },
       }}
     />
   );

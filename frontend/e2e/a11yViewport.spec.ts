@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test, waitForLoading } from './fixtures';
+import { expect, LOGGED_OUT, test, waitForLoading } from './fixtures';
 
 // WCAG 1.4.10 Reflow, 1.4.12 Text Spacing and forced-colors resilience.
 // These are deliberately small, stable smoke checks on representative routes:
@@ -93,4 +93,58 @@ test.describe('forced-colors mode', () => {
       await expect(skipLink).toHaveText(/\S/);
     });
   }
+});
+
+// #3098: BrandLogo paints the mark as `background-color` through a CSS mask.
+// Forced colours force `background-color` to the system Canvas, so the mark was
+// drawn in the page's own background colour and vanished (a regression from
+// #3094, when it stopped being an <img>). The mask must be filled with the
+// system text colour instead: different from the body's background, equal to
+// the body's text colour.
+async function expectLogosUseCanvasText(page: Page): Promise<void> {
+  const logos = page.locator('[role="img"][aria-label="Mycorrhizal CRM"]');
+  await expect(logos.first()).toBeVisible();
+  const result = await logos.evaluateAll((els) => {
+    const body = getComputedStyle(document.body);
+    return {
+      bodyBackground: body.backgroundColor,
+      bodyColor: body.color,
+      logos: els
+        .filter((el) => el.getBoundingClientRect().width > 0)
+        .map((el) => getComputedStyle(el).backgroundColor),
+    };
+  });
+  expect(result.logos.length, 'no visible brand mark').toBeGreaterThan(0);
+  for (const fill of result.logos) {
+    expect(fill, 'brand mark is painted in the forced Canvas colour').not.toBe(
+      result.bodyBackground,
+    );
+    expect(fill, 'brand mark is not painted in the forced CanvasText colour').toBe(
+      result.bodyColor,
+    );
+  }
+}
+
+test.describe('forced-colors mode: brand mark (#3098)', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'forced-colors emulation is Chromium-pinned',
+  );
+
+  test('the sidebar brand mark stays visible', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await open(page, '/');
+    await expectLogosUseCanvasText(page);
+  });
+
+  test.describe('logged out', () => {
+    test.use({ storageState: LOGGED_OUT });
+
+    test('the login brand mark stays visible', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await open(page, '/login');
+      await expectLogosUseCanvasText(page);
+    });
+  });
 });

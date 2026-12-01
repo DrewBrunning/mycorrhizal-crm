@@ -1,8 +1,10 @@
+import { ThemeProvider } from '@mui/material/styles';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import type { SearchResult } from '../api/search';
+import { buildThemeFor, THEMES } from '../themes';
 import GlobalSearch from './GlobalSearch';
 
 vi.mock('../api/search', async (importOriginal) => {
@@ -356,3 +358,41 @@ test('a contact hit shows why it matched; name-only and absent show nothing (#27
   expect(option).toHaveTextContent('Beatrix Zebra');
   expect(option?.parentElement?.getAttribute('role')).toBe('group');
 });
+
+// #3097: the field sits straight on the AppBar's brand colour. Typed text is
+// `brandBar.contrastText`, the placeholder `brandBar.contrastTextMuted` (the
+// standard's `text.onBrandMuted`, guaranteed against primary.main), and the
+// outlined root paints no translucent wash: a 15% white tint pulled Graphite's
+// typed text down to 3.79:1.
+const toRgb = (hex: string): string => {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+};
+
+for (const def of THEMES) {
+  test(`${def.id}: the search field draws brand-bar roles with no tinted wash (#3097)`, () => {
+    const theme = buildThemeFor(def.id, 'light');
+    const brandBar = theme.palette.brandBar as { contrastText: string; contrastTextMuted?: string };
+    render(
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>
+          <GlobalSearch />
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    const input = screen.getByRole('combobox', { name: 'Search everything' });
+
+    expect(getComputedStyle(input).color).toBe(toRgb(brandBar.contrastText));
+
+    expect(brandBar.contrastTextMuted, 'palette.brandBar.contrastTextMuted is unset').toBeDefined();
+    const placeholder = getComputedStyle(input, '::placeholder');
+    expect(placeholder.color).toBe(toRgb(brandBar.contrastTextMuted ?? ''));
+    expect(placeholder.opacity).toBe('1');
+
+    const root = input.closest('.MuiOutlinedInput-root');
+    expect(root).not.toBeNull();
+    expect(['transparent', 'rgba(0, 0, 0, 0)']).toContain(
+      getComputedStyle(root as Element).backgroundColor,
+    );
+  });
+}
