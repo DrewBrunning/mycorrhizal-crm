@@ -215,3 +215,29 @@ test('derived selection colours meet the distance floors for every shipped theme
     }
   }
 });
+
+// In dark modes a selected or hovered row is lighter than every ground (the
+// maintainer's call on #3100): a darker-than-page highlight reads as a hole.
+test('derived selection colours are lighter than every ground in dark modes (#3100)', () => {
+  for (const t of shippedThemes()) {
+    const d = deriveTheme(t).dark;
+    const maxGroundL = Math.max(...SELECTION_GROUNDS.map((g) => hexToOklab(getPath(d, g).hex)[0]));
+    for (const k of ['selected', 'hover'])
+      assert.ok(
+        hexToOklab(d.action[k].hex)[0] > maxGroundL,
+        `${t.id}/dark action.${k} ${d.action[k].hex} is not lighter than every ground`,
+      );
+  }
+});
+
+test('every shipped theme derives a surface.sunken that differs from background.default (#3099)', () => {
+  for (const t of shippedThemes()) {
+    const d = deriveTheme(t);
+    for (const m of ['light', 'dark'])
+      assert.notEqual(
+        d[m].surface.sunken.hex,
+        d[m].background.default.hex,
+        `${t.id}/${m}: the inset well collapsed to the page colour`,
+      );
+  }
+});

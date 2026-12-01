@@ -99,13 +99,22 @@ function deriveAvatar(mode, name, tier) {
 // in 0.002 steps) for candidates that pass every ground rule (except border.strong).
 // Selected maximises its minimum distance to the three grounds; hover takes the
 // candidate whose minimum distance is closest to half of that. Deterministic.
-function deriveSelection(out, tier) {
+function deriveSelection(out, tier, dark) {
   const rules = RULES[tier];
   const hex = (p) => getPath(out, p).hex;
   const grounds = ['background.default', 'background.paper', 'surface.raised'].map(hex);
   const meanL = grounds.reduce((s, g) => s + hexToOklab(g)[0], 0) / grounds.length;
   const hue = colorFromHex(hex('primary.main')).oklch.h;
   const pairs = groundPairs(out, rules, { borderStrong: false });
+  const groundL = grounds.map((g) => hexToOklab(g)[0]);
+  const [lowL, highL] = [Math.min(...groundL), Math.max(...groundL)];
+  // Which side of the grounds a colour sits on. Dark modes only allow the light
+  // side (a darker-than-page highlight reads as a hole); light modes may go
+  // either way, but hover stays on selected's side.
+  const sideOf = (c) => {
+    const l = hexToOklab(c)[0];
+    return l > highL ? 'above' : l < lowL ? 'below' : 'between';
+  };
   const minDist = (c) => Math.min(...grounds.map((g) => oklabDistance(c, g)));
   const candidates = [];
   const seen = new Set();
@@ -114,6 +123,7 @@ function deriveSelection(out, tier) {
       const c = oklchToHex({ l: meanL + li * 0.002, c: ci * 0.002, h: hue });
       if (seen.has(c)) continue;
       seen.add(c);
+      if (dark && sideOf(c) !== 'above') continue;
       if (pairs.every((p) => passes(p.fg, c, p.range))) candidates.push({ hex: c, d: minDist(c) });
     }
   }
@@ -133,7 +143,11 @@ function deriveSelection(out, tier) {
   if (!has('hover')) {
     const sel = out.action.selected.hex;
     const target = minDist(sel) / 2;
-    let pool = candidates.filter((c) => c.d >= HOVER_MIN && apart(sel)(c) && c.d < minDist(sel));
+    const sameSide = (c) => sideOf(c.hex) === sideOf(sel);
+    let pool = candidates.filter(
+      (c) => sameSide(c) && c.d >= HOVER_MIN && apart(sel)(c) && c.d < minDist(sel),
+    );
+    if (!pool.length) pool = candidates.filter((c) => sameSide(c) && apart(sel)(c));
     if (!pool.length) pool = candidates.filter(apart(sel));
     const best = pick(pool.length ? pool : candidates, (c) => Math.abs(c.d - target));
     out.action.hover = colorFromHex(best ? best.hex : hex('background.paper'));
@@ -187,7 +201,7 @@ function deriveMode(mode, name, tier) {
     fill('surface.sunken', steps > 0 ? g : base);
   }
 
-  deriveSelection(out, tier);
+  deriveSelection(out, tier, dark);
 
   fill('text.onBrand', hex('primary.contrastText'));
   if (!has('text.onBrandMuted')) {

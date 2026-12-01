@@ -80,7 +80,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#EFE7D9',
         raised: '#FAF5EA',
-        sunken: '#EFE7D9',
+        sunken: '#EAE2D4',
       },
       text: {
         primary: '#30271F',
@@ -89,13 +89,13 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         onBrandMuted: '#C5CCC5',
       },
       border: {
-        strong: '#918368',
+        strong: '#8E8065',
         subtle: '#DFDBD0',
       },
       divider: '#CBC7BF',
       action: {
         selected: '#C9ECC8',
-        hover: '#E5F5E4',
+        hover: '#D9EAD8',
       },
       focus: {
         ring: '#3E543E',
@@ -147,9 +147,9 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         dark: '#C0C5A7',
       },
       success: {
-        main: '#3FAE72',
+        main: '#41B073',
         contrastText: '#1E1A13',
-        dark: '#51BE81',
+        dark: '#53C083',
       },
       warning: {
         main: '#DDAE6C',
@@ -157,14 +157,14 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         dark: '#EEBE7C',
       },
       error: {
-        main: '#DE8579',
+        main: '#E0877A',
         contrastText: '#1E1A13',
-        dark: '#EF9588',
+        dark: '#F1978A',
       },
       info: {
-        main: '#A898C7',
+        main: '#AA9AC9',
         contrastText: '#1E1A13',
-        dark: '#B8A7D7',
+        dark: '#BAA9D9',
       },
       background: {
         default: '#1E1A13',
@@ -187,8 +187,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       },
       divider: '#45423B',
       action: {
-        selected: '#031400',
-        hover: '#1B2B16',
+        selected: '#243A1E',
+        hover: '#2D372B',
       },
       focus: {
         ring: '#9EB698',
@@ -382,8 +382,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       },
       divider: '#2C323A',
       action: {
-        selected: '#00041C',
-        hover: '#050E23',
+        selected: '#122240',
+        hover: '#192335',
       },
       focus: {
         ring: '#5688E4',
@@ -578,8 +578,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       },
       divider: '#2D2D2D',
       action: {
-        selected: '#110005',
-        hover: '#311920',
+        selected: '#3A1522',
+        hover: '#2E1D22',
       },
       focus: {
         ring: '#888888',
@@ -773,8 +773,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       },
       divider: '#232426',
       action: {
-        selected: '#02122E',
-        hover: '#0A1320',
+        selected: '#0A1E3A',
+        hover: '#121C2B',
       },
       focus: {
         ring: '#7EB0F9',
@@ -954,10 +954,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#312F2B',
         raised: '#34322E',
-        sunken: '#282622',
+        sunken: '#22201C',
       },
       text: {
-        primary: '#A5A29C',
+        primary: '#9F9C96',
         secondary: '#908D86',
         onBrand: '#141414',
         onBrandMuted: '#28393A',
@@ -969,7 +969,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       divider: '#3E3C38',
       action: {
         selected: '#003C41',
-        hover: '#1A2C2E',
+        hover: '#233739',
       },
       focus: {
         ring: '#558E94',
@@ -1164,8 +1164,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       },
       divider: '#252B31',
       action: {
-        selected: '#07011C',
-        hover: '#0B0B0B',
+        selected: '#241E3F',
+        hover: '#211F32',
       },
       focus: {
         ring: '#A694FD',
@@ -1360,8 +1360,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       },
       divider: '#252B31',
       action: {
-        selected: '#07011C',
-        hover: '#0B0B0B',
+        selected: '#251F40',
+        hover: '#232133',
       },
       focus: {
         ring: '#A694FD',
@@ -1556,8 +1556,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       },
       divider: '#302827',
       action: {
-        selected: '#110010',
-        hover: '#0C0B0C',
+        selected: '#351933',
+        hover: '#2C1E2B',
       },
       focus: {
         ring: '#CC75C5',
