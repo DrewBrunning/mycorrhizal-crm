@@ -41,7 +41,8 @@ test.describe('Theme picker', () => {
     await page.addInitScript(() => localStorage.setItem('themePreference', 'light'));
     await page.goto('/');
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    // bone #FAF5EA -- the Mycorrhizal background.default, unchanged by the theme system.
-    expect(bg).toBe('rgb(250, 245, 234)');
+    // Mycorrhizal light mode uses the darker bone canvas (#EFE7D9); the cream
+    // (#FAF5EA) is the raised surface for the sidebar, cards and panels.
+    expect(bg).toBe('rgb(239, 231, 217)');
   });
 });

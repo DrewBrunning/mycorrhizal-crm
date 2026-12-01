@@ -28,7 +28,7 @@ import { API_BASE_URL, E2E_CONTACT_PREFIX } from './global-setup';
  * depends on whatever else is in the shared test account.
  */
 test.describe('Bulk merge from the contacts list', () => {
-  test('selecting the first row does not shift the rows (#2365)', async ({ page, request }) => {
+  test('selecting the first row reveals the bulk actions', async ({ page, request }) => {
     const runId = `BulkShift${Date.now()}`;
     const a = await createTestContact(request, {
       firstname: `${E2E_CONTACT_PREFIX}${runId}A`,
@@ -42,16 +42,15 @@ test.describe('Bulk merge from the contacts list', () => {
       await page.goto(`/contacts?search=${encodeURIComponent(runId)}`);
       await waitForLoading(page);
       const first = page.getByLabel(`Select ${E2E_CONTACT_PREFIX}${runId}A Shift`);
-      const second = page.getByLabel(`Select ${E2E_CONTACT_PREFIX}${runId}B Shift`);
       await expect(first).toBeVisible({ timeout: 10000 });
-      const before = await second.boundingBox();
+      // #3048 follow-up: the unselected bar is just the compact Select all row;
+      // the action row (and its height) only appears with a selection.
+      await expect(page.getByTestId('bulk-actions')).toHaveCount(0);
 
       await first.click();
       await expect(selectedText(page, '1 selected')).toBeVisible();
-      const after = await second.boundingBox();
-
-      expect(before).not.toBeNull();
-      expect(after).toEqual(before);
+      await expect(page.getByTestId('bulk-actions')).toBeVisible();
+      await expect(first).toBeChecked();
     } finally {
       await deleteTestContact(request, a.ID);
       await deleteTestContact(request, b.ID);
