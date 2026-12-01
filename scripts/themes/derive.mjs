@@ -6,12 +6,17 @@ import {
   composite,
   contrast,
   hexToOklab,
+  oklabDistance,
   oklchToHex,
   shiftLightness,
 } from './color.mjs';
+import { COLOR_ROLES, groundPairs, passes, RULES, STATUS_ROLES } from './grounds.mjs';
 
-export const STATUS_ROLES = ['success', 'warning', 'error', 'info'];
-export const COLOR_ROLES = ['primary', 'secondary', ...STATUS_ROLES];
+export { COLOR_ROLES, STATUS_ROLES };
+
+// Selection grounds (#3100): the floors derive aims for (the checker's constants).
+const HOVER_MIN = 0.01;
+const SELECTED_HOVER_MIN = 0.01;
 
 // Per-tier floors the derived roles must reach (mirrors the standard table).
 const TIER = {
@@ -89,6 +94,52 @@ function deriveAvatar(mode, name, tier) {
   );
 }
 
+// #3100: opaque per-mode selected/hover colours. Search OKLCH at primary.main's
+// hue (chroma 0..0.06, lightness within +-0.10 of the grounds' mean OKLab L, both
+// in 0.002 steps) for candidates that pass every ground rule (except border.strong).
+// Selected maximises its minimum distance to the three grounds; hover takes the
+// candidate whose minimum distance is closest to half of that. Deterministic.
+function deriveSelection(out, tier) {
+  const rules = RULES[tier];
+  const hex = (p) => getPath(out, p).hex;
+  const grounds = ['background.default', 'background.paper', 'surface.raised'].map(hex);
+  const meanL = grounds.reduce((s, g) => s + hexToOklab(g)[0], 0) / grounds.length;
+  const hue = colorFromHex(hex('primary.main')).oklch.h;
+  const pairs = groundPairs(out, rules, { borderStrong: false });
+  const minDist = (c) => Math.min(...grounds.map((g) => oklabDistance(c, g)));
+  const candidates = [];
+  const seen = new Set();
+  for (let ci = 0; ci <= 30; ci++) {
+    for (let li = -50; li <= 50; li++) {
+      const c = oklchToHex({ l: meanL + li * 0.002, c: ci * 0.002, h: hue });
+      if (seen.has(c)) continue;
+      seen.add(c);
+      if (pairs.every((p) => passes(p.fg, c, p.range))) candidates.push({ hex: c, d: minDist(c) });
+    }
+  }
+  const pick = (pool, score) => {
+    let best = null;
+    for (const c of pool) if (!best || score(c) < score(best)) best = c;
+    return best;
+  };
+  out.action ??= {};
+  const has = (k) => out.action[k] != null;
+  const apart = (other) => (c) => !other || oklabDistance(c.hex, other) >= SELECTED_HOVER_MIN;
+  if (!has('selected')) {
+    const pool = candidates.filter(apart(has('hover') ? out.action.hover.hex : null));
+    const best = pick(pool.length ? pool : candidates, (c) => -c.d);
+    out.action.selected = colorFromHex(best ? best.hex : hex('background.paper'));
+  }
+  if (!has('hover')) {
+    const sel = out.action.selected.hex;
+    const target = minDist(sel) / 2;
+    let pool = candidates.filter((c) => c.d >= HOVER_MIN && apart(sel)(c) && c.d < minDist(sel));
+    if (!pool.length) pool = candidates.filter(apart(sel));
+    const best = pick(pool.length ? pool : candidates, (c) => Math.abs(c.d - target));
+    out.action.hover = colorFromHex(best ? best.hex : hex('background.paper'));
+  }
+}
+
 function deriveMode(mode, name, tier) {
   const out = structuredClone(mode);
   const floors = TIER[tier];
@@ -107,8 +158,6 @@ function deriveMode(mode, name, tier) {
     fill(`${role}.dark`, shiftLightness(hex(`${role}.main`), labelL < 0.5 ? 0.05 : -0.05));
   }
 
-  fill('surface.sunken', shiftLightness(hex('background.default'), dark ? -0.03 : -0.025));
-
   if (!has('border.subtle')) {
     const paper = hex('background.paper');
     const start = shiftLightness(paper, dark ? 0.1 : -0.08);
@@ -121,6 +170,24 @@ function deriveMode(mode, name, tier) {
     const ok = backs.every((b) => contrast(main, b) >= floors.ring);
     fill('focus.ring', ok ? main : hex('border.strong'));
   }
+
+  // surface.sunken is a painted ground (inset wells): start with the documented
+  // well, then step back toward background.default in 0.005 OKLab-L steps until
+  // every ground rule (min and max bounds) passes. A zero shift is the page itself.
+  if (!has('surface.sunken')) {
+    const base = hex('background.default');
+    const rules = RULES[tier];
+    const ok = (g) => groundPairs(out, rules).every((p) => passes(p.fg, g, p.range));
+    let steps = Math.round((dark ? 0.03 : 0.025) / 0.005);
+    let g = base;
+    for (; steps > 0; steps--) {
+      g = shiftLightness(base, -0.005 * steps);
+      if (ok(g)) break;
+    }
+    fill('surface.sunken', steps > 0 ? g : base);
+  }
+
+  deriveSelection(out, tier);
 
   fill('text.onBrand', hex('primary.contrastText'));
   if (!has('text.onBrandMuted')) {

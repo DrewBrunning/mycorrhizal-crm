@@ -299,6 +299,7 @@ const NotesPage: React.FC = () => {
           />
           <ToggleButtonGroup
             exclusive
+            color="primary"
             size="small"
             value={scope}
             aria-label={t('notes.filterLabel')}
@@ -306,13 +307,9 @@ const NotesPage: React.FC = () => {
               if (next) setScope(next);
             }}
           >
-            {/* Deliberately not color="primary": MUI tints a coloured selected
-                ToggleButton with action.selected but leaves its label on
-                primary.main, which the theme standard does not check. On the
-                dark Graphite, Professional and Tritanopia palettes that pair is
-                below AA (3.86-4.33:1, #3041). The default selected style pairs
-                text.primary with the same tint. The unselected colour matches
-                OccasionsPage.tsx's matching workaround. */}
+            {/* The unselected label is text.secondary (MUI's default action.active
+                fails AA on the surface); the selected state is the theme's opaque
+                action.selected plus a primary bottom border (#3100). */}
             <ToggleButton value="all" sx={{ color: 'text.secondary' }}>
               {t('notes.filterAll')}
             </ToggleButton>

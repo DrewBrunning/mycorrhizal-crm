@@ -19,6 +19,11 @@ const CONTAINER_RADIUS = CONTROL_RADIUS * 2;
 // static style objects (themeAccessibility.test.ts reads them without a theme).
 const { shadows: STOCK_SHADOWS } = createTheme();
 
+// #3100: the selected-row bar and the padding that gives its width back.
+const BAR_WIDTH = 3;
+const GUTTER_MINUS_BAR = 16 - BAR_WIDTH;
+const TOGGLE_PADDING_Y = { small: 7, medium: 11, large: 15 };
+
 export interface BuildThemeOptions {
   /** Theme's optional borderWidth (px); defaults to 1. */
   borderWidth?: number;
@@ -80,6 +85,12 @@ export function buildTheme(
     contrastText: r.contrastText,
   });
 
+  const rowBar = () => ({ borderInlineStart: `${BAR_WIDTH}px solid transparent` });
+  const selectedRow = {
+    backgroundColor: roles.action.selected,
+    borderInlineStartColor: roles.primary.main,
+  };
+
   return createTheme({
     palette: {
       mode,
@@ -92,6 +103,9 @@ export function buildTheme(
       background: { default: roles.background.default, paper: roles.background.paper },
       text: { primary: roles.text.primary, secondary: roles.text.secondary },
       divider: roles.divider,
+      // #3100: opaque per-theme colours behind selected and hovered rows; MUI's
+      // own selected/hover tints (an opacity of black/white/primary) are replaced.
+      action: { selected: roles.action.selected, hover: roles.action.hover },
       brandBar,
       surface: roles.surface,
       border: roles.border,
@@ -129,6 +143,51 @@ export function buildTheme(
       // #3047: every Paper-based surface (Card, Accordion, in-page Paper) is an
       // outlined surface -- a 1px `border.subtle` edge and no shadow. Floating
       // layers (menus, popovers, dialogs, toasts) put their shadow back below.
+      // #3100: selection is never colour alone (WCAG 1.4.1). A selected row paints the
+      // theme's opaque action.selected and a 3px inline-start bar in primary.main. The
+      // bar is a border (forced-colours mode drops box-shadows); every row reserves it
+      // transparent and the start padding gives the 3px back, so content never shifts.
+      MuiMenuItem: {
+        styleOverrides: {
+          root: ({ ownerState }) => ({
+            ...rowBar(),
+            ...(ownerState.disableGutters ? {} : { paddingInlineStart: GUTTER_MINUS_BAR }),
+            '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': selectedRow,
+          }),
+        },
+      },
+      MuiListItemButton: {
+        styleOverrides: {
+          root: ({ ownerState }) => ({
+            ...rowBar(),
+            ...(ownerState.disableGutters ? {} : { paddingInlineStart: GUTTER_MINUS_BAR }),
+            '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': selectedRow,
+          }),
+        },
+      },
+      // A tr's border sits on the row itself (MUI tables collapse borders).
+      MuiTableRow: {
+        styleOverrides: {
+          root: {
+            ...rowBar(),
+            '&.Mui-selected, &.Mui-selected:hover': selectedRow,
+          },
+        },
+      },
+      MuiToggleButton: {
+        styleOverrides: {
+          root: ({ ownerState }) => ({
+            '&.Mui-selected, &.Mui-selected:hover': {
+              backgroundColor: roles.action.selected,
+              // 2px inset bottom border; the padding gives the extra pixel back.
+              borderBottomWidth: 2,
+              borderBottomColor: roles.primary.main,
+              paddingBottom: TOGGLE_PADDING_Y[ownerState.size ?? 'medium'] - 1,
+            },
+          }),
+        },
+      },
+
       MuiPaper: {
         defaultProps: { variant: 'outlined' },
         styleOverrides: {
@@ -266,6 +325,12 @@ export function buildTheme(
       MuiAutocomplete: {
         styleOverrides: {
           paper: { backgroundColor: roles.surface.raised, boxShadow: STOCK_SHADOWS[8] },
+          option: {
+            ...rowBar(),
+            paddingInlineStart: GUTTER_MINUS_BAR,
+            '&[aria-selected="true"], &[aria-selected="true"].Mui-focused, &[aria-selected="true"]:hover':
+              selectedRow,
+          },
         },
       },
       // Found by the theme gallery's axe sweep (#3055): MUI's stock tooltip is a 92%-opaque

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "theme.schema.json",
   "title": "Mycorrhizal theme file (assets/themes/<id>.json)",
-  "description": "Colour only. Both modes are mandatory. Derivable roles (*.dark, surface.sunken, border.subtle, focus.ring, text.onBrand, text.onBrandMuted, avatar) may be omitted and are filled by scripts/themes/derive.mjs. scripts/themes/standard.mjs is the executable twin of this schema plus the contrast standard.",
+  "description": "Colour only. Both modes are mandatory. Derivable roles (*.dark, surface.sunken, action.selected, action.hover, border.subtle, focus.ring, text.onBrand, text.onBrandMuted, avatar) may be omitted and are filled by scripts/themes/derive.mjs. scripts/themes/standard.mjs is the executable twin of this schema plus the contrast standard.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "label", "group", "sortOrder", "tier", "light", "dark"],
@@ -73,6 +73,11 @@
         "border": {
           "type": "object", "additionalProperties": false, "required": ["strong"],
           "properties": { "subtle": { "$ref": "#/$defs/color" }, "strong": { "$ref": "#/$defs/color" } }
+        },
+        "action": {
+          "type": "object", "additionalProperties": false,
+          "description": "Opaque colours painted behind selected and hovered rows. Derived per mode when omitted; both are grounds in the standard.",
+          "properties": { "selected": { "$ref": "#/$defs/color" }, "hover": { "$ref": "#/$defs/color" } }
         },
         "focus": { "type": "object", "additionalProperties": false, "properties": { "ring": { "$ref": "#/$defs/color" } } },
         "divider": { "$ref": "#/$defs/color" },

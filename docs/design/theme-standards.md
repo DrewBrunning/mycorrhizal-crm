@@ -29,7 +29,8 @@ that is wrong in the same change.
   authoritative for contrast maths and `oklch` must agree with it (tolerance 0.02 in OKLab).
 - Roles: `primary`, `secondary`, `success`, `warning`, `error`, `info` (each `main`, `dark`,
   `contrastText`), `background.default|paper`, `surface.default|raised|sunken`,
-  `text.primary|secondary|onBrand|onBrandMuted`, `border.subtle|strong`, `focus.ring`, `divider`.
+  `text.primary|secondary|onBrand|onBrandMuted`, `border.subtle|strong`, `action.selected|hover`,
+  `focus.ring`, `divider`.
 - `avatar` is an optional array of exactly **eight** `{ main, contrastText }` fills used for
   photo-less contact avatars. Omit it and the generator derives a palette from the theme's primary
   hue; every shipped theme defines its own so that Mycorrhizal, Graphite and Professional do not
@@ -43,7 +44,8 @@ always wins, so derive is idempotent):
 | Role | Rule |
 |---|---|
 | `*.dark` (hover/pressed) | `main` with OKLab L moved 0.05 **away from** `*.contrastText` (darker under a light label, lighter under a dark label), so the label keeps its contrast in the interaction state |
-| `surface.sunken` | `background.default` with OKLab L −0.025 (light) / −0.03 (dark) |
+| `surface.sunken` | `background.default` with OKLab L −0.025 (light) / −0.03 (dark), then stepped back toward `background.default` in 0.005 OKLab-L steps until every ground rule below passes (minimum and maximum bounds), because inset wells paint it (#3099) |
+| `action.selected`, `action.hover` | Opaque colours for selected and hovered rows (#3100). Searched in OKLCH at `primary.main`'s hue, chroma 0–0.06 and lightness within ±0.10 of the mean OKLab L of the three page grounds, both in 0.002 steps. Candidates must pass every ground rule except `border.strong`. `selected` is the candidate with the largest minimum OKLab distance to the three grounds; `hover` is the candidate whose minimum distance is closest to half of that (at least 0.01, and at least 0.01 from `selected`). Deterministic; an explicit value is kept |
 | `border.subtle` | `background.paper` with L −0.08 (light) / +0.10 (dark), stepped 0.01 until it reaches the tier's floor against `background.paper` (1.2:1; 4.5:1 for `high-contrast`) |
 | `focus.ring` | `primary.main`; falls back to `border.strong` if it is under the tier's focus floor on either background |
 | `text.onBrand` | `primary.contrastText` |
@@ -54,8 +56,16 @@ always wins, so derive is idempotent):
 
 Contrast ratios are computed from the hex values (WCAG relative luminance). Text, status colours used as
 text, every fill colour used as a meaningful non-text element, and the focus ring are checked against
-**all three** grounds the app paints: `background.default` (the page), `background.paper` (cards) and
-`surface.raised` (dialogs, menus, popovers).
+**all four** grounds the app paints: `background.default` (the page), `background.paper` (cards),
+`surface.raised` (dialogs, menus, popovers) and `surface.sunken` (inset wells, `<Surface variant="inset">`).
+
+`action.selected` and `action.hover` are grounds too: the opaque colours behind selected and hovered
+rows. Every rule above holds on them except `border.strong`, because outlined fields do not sit inside
+selected rows. They must also stay visibly apart, measured as OKLab distance: `action.selected` at
+least 0.020 from each of `background.default|paper` and `surface.raised`, `action.hover` at least
+0.010 from each, and `action.selected` at least 0.010 from `action.hover`. Selection is never colour
+alone (WCAG 1.4.1): selected rows also carry a 3px inline-start bar in `primary.main` (selected
+toggle buttons a 2px bottom border).
 
 Elevation on the web is read by lightness, not by shadow: `background.default` is the page canvas,
 `background.paper`/`surface.raised` are the raised surfaces (sidebar, cards, panels, dialogs), and
