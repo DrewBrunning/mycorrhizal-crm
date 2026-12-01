@@ -213,8 +213,8 @@ export async function assertNoBlockingA11yViolations(page: Page, context?: strin
   const extraRules: Record<string, { enabled: boolean }> = Object.fromEntries(
     EXTRA_A11Y_RULES.map((id) => [id, { enabled: true }]),
   );
-  if (skipsColorContrast(test.info().annotations))
-    extraRules['color-contrast'] = { enabled: false };
+  const skipContrast = skipsColorContrast(test.info().annotations);
+  if (skipContrast) extraRules['color-contrast'] = { enabled: false };
   const scan = async () => {
     const builder = new AxeBuilder({ page }).options({
       runOnly: { type: 'tag', values: WCAG_A11Y_TAGS },
@@ -260,7 +260,7 @@ export async function assertNoBlockingA11yViolations(page: Page, context?: strin
   // checks placeholders, so the filter above cannot see a typed value or a
   // placeholder below AA. Measure the rendered colours directly. Skipped with
   // axe's own color-contrast (the low-contrast tier knowingly fails AA).
-  if (!colorContrastDisabled) {
+  if (!skipContrast) {
     const lowInputs = inputContrastFailures(await measureInputTextContrast(page, context));
     expect(
       lowInputs,
