@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { checkTheme, KEY_ROLES, MONOCHROMACY_MIN_DELTA_L, NON_TEXT_ROLES, RULES, TEXT_ROLES, VISION_MIN_DELTA } from './standard.mjs';
+import { AAA_BRAND_MIN, checkTheme, KEY_ROLES, MONOCHROMACY_MIN_DELTA_L, NON_TEXT_ROLES, RULES, TEXT_ROLES, VISION_MIN_DELTA } from './standard.mjs';
 import { COLOR_ROLES } from './derive.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -39,6 +39,7 @@ const EXPECTED = {
   'fail-vision': ['light', 'under protanopia'],
   'fail-missing-dark': [null, 'dark mode is mandatory'],
   'fail-oklch-mismatch': ['light', 'primary.main: oklch does not match hex'],
+  'fail-aaa-brand': ['light', 'primary.contrastText on primary.main (AAA brand surface)'],
 };
 
 for (const [name, [mode, pair]] of Object.entries(EXPECTED)) {
@@ -62,6 +63,27 @@ test('breaking one value in a passing theme names the pair and ratio', () => {
   const r = checkTheme(t);
   const f = r.failures.find((x) => x.pair === 'text.secondary on background.default');
   assert.ok(f && f.ratio < 4.5 && f.required === '>=4.5' && f.mode === 'light');
+});
+
+test('AAA brand claim is only enforced when the theme declares it', () => {
+  const t = load('pass-standard');
+  t.aaaBrandSurface = true;
+  t.light.primary.contrastText = { hex: '#D0D0D0' };
+  const f = checkTheme(t).failures.find((x) => x.pair.includes('AAA brand surface'));
+  assert.ok(
+    f && f.mode === 'light' && f.ratio < AAA_BRAND_MIN && f.required === `>=${AAA_BRAND_MIN}`,
+  );
+  // The same palette without the claim is not held to the brand pair.
+  delete t.aaaBrandSurface;
+  assert.equal(checkTheme(t).ok, true);
+});
+
+test('aaaBrandSurface must be a boolean', () => {
+  const t = load('pass-standard');
+  t.aaaBrandSurface = 'yes';
+  assert.ok(
+    checkTheme(t).failures.some((f) => f.pair.includes('aaaBrandSurface must be a boolean')),
+  );
 });
 
 test('failure shape carries mode, pair, ratio, required', () => {
@@ -131,6 +153,53 @@ test('every committed theme file passes the standard and is named by its id', ()
     const r = checkTheme(t);
     assert.equal(r.ok, true, `${f}: ${JSON.stringify(r.failures)}`);
   }
+});
+
+const themeFiles = () => {
+  const dir = join(here, '..', '..', 'assets', 'themes');
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.json') && f !== 'theme.schema.json')
+    .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+};
+
+test('every shipped theme defines an eight-fill avatar palette in both modes', () => {
+  for (const t of themeFiles()) {
+    for (const mode of ['light', 'dark']) {
+      assert.ok(Array.isArray(t[mode].avatar), `${t.id}.${mode}.avatar is missing`);
+      assert.equal(t[mode].avatar.length, 8, `${t.id}.${mode}.avatar must have 8 fills`);
+      for (const [i, fill] of t[mode].avatar.entries()) {
+        assert.match(fill.main.hex, /^#[0-9A-F]{6}$/i, `${t.id}.${mode}.avatar[${i}].main`);
+        assert.match(
+          fill.contrastText.hex,
+          /^#[0-9A-F]{6}$/i,
+          `${t.id}.${mode}.avatar[${i}].contrastText`,
+        );
+      }
+    }
+  }
+});
+
+test('the everyday themes do not share an avatar palette', () => {
+  const byId = Object.fromEntries(themeFiles().map((t) => [t.id, t]));
+  const ids = ['mycorrhizal', 'graphite', 'professional'];
+  for (const mode of ['light', 'dark']) {
+    const signatures = ids.map((id) => JSON.stringify(byId[id][mode].avatar));
+    assert.equal(new Set(signatures).size, ids.length, `${mode} avatar palettes are not distinct`);
+  }
+});
+
+test('an avatar label under the tier floor fails the standard', () => {
+  const t = load('pass-standard');
+  t.light.avatar = Array.from({ length: 8 }, () => ({
+    main: { hex: '#EEEEEE' },
+    contrastText: { hex: '#FFFFFF' },
+  }));
+  const r = checkTheme(t);
+  assert.equal(r.ok, false);
+  assert.ok(
+    r.failures.some((f) => f.pair === 'avatar[0].contrastText on avatar[0].main'),
+    JSON.stringify(r.failures.map((f) => f.pair)),
+  );
 });
 
 test('CLI accepts the documented assets/themes/*.json glob (schema file is skipped)', () => {

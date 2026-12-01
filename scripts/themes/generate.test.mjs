@@ -57,6 +57,12 @@ test('web css scopes the default theme on :root too, and uses semantic names', (
   }
 });
 
+test('web tokens carry each theme avatar palette', () => {
+  const ts = generate('web', themes)[WEB_TOKENS_PATH];
+  assert.match(ts, /avatar: \{ main: string; contrastText: string \}\[\];/);
+  assert.match(ts, /avatar: \[\n\s+\{\n\s+main: '#[0-9A-F]{6}',\n\s+contrastText: '#[0-9A-F]{6}'/);
+});
+
 test('unknown target is an error', () => {
   assert.throws(() => generate('ios', themes), /unknown target/);
 });

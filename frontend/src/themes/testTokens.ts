@@ -34,6 +34,7 @@ export function scrambledRoles(seed = 0): ThemeRoles {
     border: { strong: next(), subtle: next() },
     divider: next(),
     focus: { ring: next() },
+    avatar: Array.from({ length: 8 }, () => fill()),
   };
 }
 

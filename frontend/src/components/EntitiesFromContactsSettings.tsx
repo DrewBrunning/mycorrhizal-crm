@@ -33,6 +33,7 @@ import { useSnackbar } from '../context/SnackbarContext';
 import { ENTITY_KIND_PLURAL_KEYS, roleKey } from '../utils/entityLabels';
 import { getErrorMessage } from '../utils/errorHandler';
 import AppDialog from './AppDialog';
+import Surface from './Surface';
 
 type HelperKind = 'organisation' | 'place';
 const HELPER_KINDS: HelperKind[] = ['organisation', 'place'];
@@ -263,11 +264,7 @@ function FromContactsDialog({ onClose }: { onClose: () => void }) {
             const withPrimary = g.contacts.filter((c) => c.has_primary).length;
             const existingName = g.existing_entity_name || g.name;
             return (
-              <Box
-                component="li"
-                key={g.key}
-                sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}
-              >
+              <Surface component="li" variant="inset" key={g.key} sx={{ p: 1.5 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <Checkbox
                     checked={gs.selected}
@@ -351,7 +348,7 @@ function FromContactsDialog({ onClose }: { onClose: () => void }) {
                     />
                   </Box>
                 )}
-              </Box>
+              </Surface>
             );
           })}
         </Stack>

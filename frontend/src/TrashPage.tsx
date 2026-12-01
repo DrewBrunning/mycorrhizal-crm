@@ -1,5 +1,4 @@
 import {
-  Avatar,
   Box,
   Button,
   Chip,
@@ -14,6 +13,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from './api/client';
 import type { TrashedContact, TrashedEntity } from './api/trash';
+import ContactAvatar from './components/ContactAvatar';
 import LoadError from './components/LoadError';
 import ShareConfirmDialog from './components/ShareConfirmDialog';
 import { useSnackbar } from './context/SnackbarContext';
@@ -171,9 +171,13 @@ export default function TrashPage() {
           {items.map((item) => (
             <ListItem key={item.contact.id} divider sx={{ flexWrap: 'wrap', gap: 1 }}>
               <ListItemAvatar>
-                <Avatar sx={{ bgcolor: 'primary.main' }}>
-                  {(item.contact.firstname || item.contact.fn).charAt(0)}
-                </Avatar>
+                <ContactAvatar
+                  photo={item.contact.photo_thumbnail}
+                  firstname={item.contact.firstname}
+                  lastname={item.contact.lastname}
+                  name={item.contact.fn}
+                  seed={String(item.contact.id)}
+                />
               </ListItemAvatar>
               <ListItemText
                 primary={<span data-user-content>{displayName(item)}</span>}

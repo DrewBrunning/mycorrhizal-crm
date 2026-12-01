@@ -19,13 +19,21 @@ that is wrong in the same change.
   "light": { "...roles": "..." }, "dark": { "...roles": "..." } }
 ```
 
-- `id` is kebab-case and equals the file name. `group` is `everyday|seasonal|accessibility`;
-  `tier` is `standard|high-contrast|low-contrast`; `vision` (optional) is `protanopia|deuteranopia|tritanopia|monochromacy`.
+- `id` is kebab-case and equals the file name. `group` is `everyday|seasonal|accessibility`.
+  `tier` is the theme's conformance claim and selects the column in the standard below:
+  `standard` claims WCAG AA (with 7:1 primary text), `high-contrast` claims AAA and beyond, and
+  `low-contrast` claims neither (a bounded 3–6:1 band). `aaaBrandSurface` (optional) additionally
+  claims the AppBar brand pair is AAA. `vision` (optional) is
+  `protanopia|deuteranopia|tritanopia|monochromacy`.
 - **Both modes are mandatory.** Each role value is `{ "hex": "#RRGGBB", "oklch": {l,c,h} }`; the hex is
   authoritative for contrast maths and `oklch` must agree with it (tolerance 0.02 in OKLab).
 - Roles: `primary`, `secondary`, `success`, `warning`, `error`, `info` (each `main`, `dark`,
   `contrastText`), `background.default|paper`, `surface.default|raised|sunken`,
   `text.primary|secondary|onBrand|onBrandMuted`, `border.subtle|strong`, `focus.ring`, `divider`.
+- `avatar` is an optional array of exactly **eight** `{ main, contrastText }` fills used for
+  photo-less contact avatars. Omit it and the generator derives a palette from the theme's primary
+  hue; every shipped theme defines its own so that Mycorrhizal, Graphite and Professional do not
+  share the same avatars. The palette is chosen by a stable contact seed, not at random.
 
 ## Derived roles
 
@@ -40,13 +48,20 @@ always wins, so derive is idempotent):
 | `focus.ring` | `primary.main`; falls back to `border.strong` if it is under the tier's focus floor on either background |
 | `text.onBrand` | `primary.contrastText` |
 | `text.onBrandMuted` | `text.onBrand` at 70% over `primary.main`, alpha raised 5% at a time until 4.5:1 (7:1 `high-contrast`, 3:1 `low-contrast`) |
+| `avatar[0..7]` | Eight fills from the primary hue, rotated by 0, ±28, ±58, ±118 and 180 degrees; each fill picks black, white or `text.primary` for its label and nudges lightness until it clears the tier's text floor |
 
 ## The standard
 
 Contrast ratios are computed from the hex values (WCAG relative luminance). Text, status colours used as
 text, every fill colour used as a meaningful non-text element, and the focus ring are checked against
 **all three** grounds the app paints: `background.default` (the page), `background.paper` (cards) and
-`surface.raised` (dialogs, menus, popovers). The theme gallery's axe sweep found a theme whose primary
+`surface.raised` (dialogs, menus, popovers).
+
+Elevation on the web is read by lightness, not by shadow: `background.default` is the page canvas,
+`background.paper`/`surface.raised` are the raised surfaces (sidebar, cards, panels, dialogs), and
+`surface.sunken` is an inset well. A theme may make the raised surface darker than the canvas in
+dark mode; in light mode, Mycorrhizal deliberately uses a darker canvas and cream raised surfaces
+instead of white cards. The theme gallery's axe sweep found a theme whose primary
 failed on `surface.raised`, which the earlier two-ground rule missed.
 
 `primary` and the status roles (`success`, `warning`, `error`, `info`) are **text roles**: they are
@@ -63,6 +78,7 @@ icon, mark or control, because the gallery's graph and switches use all six.
 | text-role `dark` used as text (hover shades) | ≥ 4.5:1 | ≥ 7:1 | ≥ 3:1 |
 | every `*.main` used as a non-text element (icons, chart marks, switch tracks) | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
 | every `contrastText` on its own `main` **and** `dark` | ≥ 4.5:1 | ≥ 7:1 | ≥ 3:1 |
+| every `avatar[i].contrastText` on `avatar[i].main` | ≥ 4.5:1 | ≥ 7:1 | ≥ 3:1 |
 | `focus.ring` | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
 | `border.strong` (form controls) vs every ground | ≥ 3:1 | ≥ 4.5:1 | ≥ 3:1 |
 | `border.subtle` (decorative) vs `background.paper` | ≥ 1.2:1 | ≥ 4.5:1 | ≥ 1.2:1 |
@@ -74,7 +90,23 @@ tier's muted floor, both on `primary.main`.
 
 `low-contrast` knowingly fails WCAG AA. It is an opt-in accommodation, never auto-selected; its
 picker description states the trade-off; axe `color-contrast` is skipped for this tier only; the
-accessibility statement says so.
+[accessibility statement](../accessibility.html) says so. The upper bounds in its column are part of the rule, so the tier
+cannot drift into a high-contrast palette.
+
+`tier` is the per-theme conformance claim, not an assumption about the theme's group: a new
+seasonal theme is `standard` and must pass AA, and a theme that declares neither is tested to the
+`low-contrast` bounds. The AA axe scans follow `tier` (skipping `color-contrast` only for
+`low-contrast`), and the AAA brand-surface scan follows the separate `aaaBrandSurface` claim.
+
+### Brand-surface AAA claim
+
+A theme may set `aaaBrandSurface: true` when its AppBar pair — the light-mode
+`primary.contrastText` on `primary.main`, which the AppBar keeps in both modes — meets 7:1. The
+checker enforces the claim on the theme that makes it. The rendered AAA scan covers only themes
+that declare it; a standard-tier theme that does not claim it is covered by the AA gate and the
+tier rules above, never by the AAA rule. This is why a theme can be AA for its palette while its
+brand bar is AAA (mycorrhizal), and why a high-contrast theme may still decline the narrower
+claim.
 
 ### Colour-vision rules
 

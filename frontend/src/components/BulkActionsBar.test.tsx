@@ -44,8 +44,8 @@ test('select-all is always visible with contacts; actions appear once selected',
   renderBar({ selectedCount: 0 });
   expect(screen.getByText('Select all')).toBeInTheDocument();
   expect(screen.queryByText('2 selected')).not.toBeInTheDocument();
-  // #2365: the actions stay mounted (reserving their height) but are hidden
-  // from sight and from assistive tech until something is selected.
+  // The action row does not render until something is selected; reserving its
+  // height left a large empty block under the filters (#3048 follow-up).
   expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
 
   cleanup();
@@ -141,13 +141,10 @@ test.each([2, 3, 7])('merge is enabled for %i selections and reports them', (cou
   expect(onMerge).toHaveBeenCalledTimes(1);
 });
 
-test('the action row is mounted but hidden with no selection, so the bar height never changes (#2365)', () => {
+test('the action row is absent until something is selected', () => {
   renderBar({ selectedCount: 0 });
-  const archive = screen.getByText('Archive');
-  expect(archive).toBeInTheDocument();
-  expect(archive.closest('[data-testid="bulk-actions"]')).toHaveStyle({
-    visibility: 'hidden',
-  });
+  expect(screen.queryByTestId('bulk-actions')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
 });
 
 test('the action row is visible once something is selected', () => {

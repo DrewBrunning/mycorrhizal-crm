@@ -55,6 +55,7 @@
 import type { Circle, CircleMember } from '../src/api/circles';
 import type { Birthday, Contact, ContactSummaryDTO } from '../src/api/contacts';
 import type { DashboardReminder, DashboardResponse } from '../src/api/dashboard';
+import { buildThemeFor } from '../src/themes';
 import {
   createTestContact,
   deleteTestContact,
@@ -66,6 +67,9 @@ import {
 // The pinned fonts/clock harness is shared with pseudoLocale.spec.ts — see its
 // header for why both layout-sensitive specs need it.
 import { awaitPinFonts, pinRenderingEnvironment } from './pinnedEnvironment';
+
+// The light card fill; masks a non-deterministic avatar without a magenta box.
+const AVATAR_MASK_COLOR = buildThemeFor('mycorrhizal', 'light').palette.surface.raised;
 
 // ---------------------------------------------------------------------------
 // Fixed wire responses — the views' data, decoupled from shared test-user
@@ -362,7 +366,14 @@ test.describe('Visual regression (desktop)', () => {
       await waitForLoading(page);
 
       await expect(page.getByRole('heading', { name: /Vera Visual/i })).toBeVisible();
-      await expect(page).toHaveScreenshot('desktop-contact-detail.png');
+      // The fill is keyed by the server-assigned contact id, which depends on
+      // what else the parallel suite has created. Mask only the avatar with the
+      // card fill so this baseline pins layout, not the hash; the fixed-id
+      // dashboard and contacts-list baselines still cover the palette itself.
+      await expect(page).toHaveScreenshot('desktop-contact-detail.png', {
+        mask: [page.getByTestId('contact-avatar')],
+        maskColor: AVATAR_MASK_COLOR,
+      });
     } finally {
       await deleteTestContact(page.request, contact.ID);
     }
@@ -430,7 +441,10 @@ test.describe('Visual regression (mobile)', () => {
       await waitForLoading(page);
 
       await expect(page.getByRole('heading', { name: /Vera Visual/i })).toBeVisible();
-      await expect(page).toHaveScreenshot('mobile-contact-detail.png');
+      await expect(page).toHaveScreenshot('mobile-contact-detail.png', {
+        mask: [page.getByTestId('contact-avatar')],
+        maskColor: AVATAR_MASK_COLOR,
+      });
     } finally {
       await deleteTestContact(page.request, contact.ID);
     }

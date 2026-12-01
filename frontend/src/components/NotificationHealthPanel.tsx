@@ -8,6 +8,7 @@ import type {
 import { useNotificationChannelHealth } from '../hooks/useNotificationChannelHealth';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import PageHeader from './PageHeader';
+import Surface from './Surface';
 
 const STATUS_COLORS: Record<
   NotificationChannelStatus,
@@ -92,15 +93,13 @@ function ChannelCard({ health }: { health: NotificationChannelHealth }) {
   const failing = health.status === 'failing';
 
   return (
-    <Box
+    <Surface
+      variant="panel"
       data-testid={`notification-health-${health.channel}`}
       sx={{
         textAlign: 'left',
         font: 'inherit',
-        border: 1,
-        borderColor: failing ? 'error.main' : 'divider',
-        borderRadius: 1,
-        bgcolor: 'background.paper',
+        borderColor: failing ? 'error.main' : 'border.subtle',
         p: 1.25,
         display: 'flex',
         flexDirection: 'column',
@@ -218,6 +217,6 @@ function ChannelCard({ health }: { health: NotificationChannelHealth }) {
           {health.last_error}
         </Typography>
       )}
-    </Box>
+    </Surface>
   );
 }

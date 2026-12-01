@@ -4,6 +4,7 @@ import { AppThemeProvider } from '../AppThemeProvider';
 // Registers the app's i18n instance: the logo resolves `app.title` through it.
 import '../i18n/config';
 import en from '../i18n/locales/en.json';
+import { buildThemeFor, THEMES } from '../themes';
 import BrandLogo from './BrandLogo';
 
 // #2536: the logo's accessible name was the one hardcoded string the
@@ -13,12 +14,37 @@ import BrandLogo from './BrandLogo';
 // (The value is a proper noun, so it is identical in every locale.)
 afterEach(cleanup);
 
-test('names the logo from the app title translation', () => {
+const renderLogo = (themeId = 'mycorrhizal', mode: 'light' | 'dark' = 'light') =>
   render(
-    <AppThemeProvider>
+    <AppThemeProvider forced={{ themeId, mode }}>
       <BrandLogo />
     </AppThemeProvider>,
   );
 
-  expect(screen.getByRole('img')).toHaveAttribute('alt', en.app.title);
+test('names the logo from the app title translation', () => {
+  renderLogo();
+  expect(screen.getByRole('img', { name: en.app.title })).toBeInTheDocument();
+});
+
+test.each(THEMES.flatMap((theme) => [[theme.id, 'light'] as const, [theme.id, 'dark'] as const]))(
+  'paints the mark with %s primary in %s mode',
+  (themeId, mode) => {
+    const expected = buildThemeFor(themeId, mode).palette.primary.main;
+    renderLogo(themeId, mode);
+    expect(screen.getByRole('img', { name: en.app.title })).toHaveStyle({
+      backgroundColor: expected,
+    });
+  },
+);
+
+test('a height-only logo keeps the square mark aspect ratio', () => {
+  render(
+    <AppThemeProvider forced={{ themeId: 'mycorrhizal', mode: 'light' }}>
+      <BrandLogo height={150} />
+    </AppThemeProvider>,
+  );
+  expect(screen.getByRole('img', { name: en.app.title })).toHaveStyle({
+    width: '150px',
+    height: '150px',
+  });
 });

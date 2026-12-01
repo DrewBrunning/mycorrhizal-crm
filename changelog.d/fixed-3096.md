@@ -1,0 +1,1 @@
+- **Form controls are easier to see in every theme** ([#3096](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3096)): text field outlines, switch tracks and slider rails now use the theme's strong border colour instead of a faint grey, and input placeholders are darker, so they meet WCAG contrast on every theme.

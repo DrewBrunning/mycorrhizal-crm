@@ -13,6 +13,9 @@ import { COLOR_ROLES, deriveTheme, getPath, STATUS_ROLES } from './derive.mjs';
 export const VISION_MIN_DELTA = 0.1;
 export const MONOCHROMACY_MIN_DELTA_L = 0.08;
 
+// A theme may claim its AppBar brand pair is AAA (docs/design/theme-standards.md).
+export const AAA_BRAND_MIN = 7;
+
 export const GROUPS = ['everyday', 'seasonal', 'accessibility'];
 export const TIERS = ['standard', 'high-contrast', 'low-contrast'];
 export const VISIONS = ['protanopia', 'deuteranopia', 'tritanopia', 'monochromacy'];
@@ -83,6 +86,8 @@ export function validateShape(t) {
   if (!GROUPS.includes(t.group)) bad(`group must be one of ${GROUPS.join('|')}`);
   if (!Number.isInteger(t.sortOrder)) bad('sortOrder must be an integer');
   if (!TIERS.includes(t.tier)) bad(`tier must be one of ${TIERS.join('|')}`);
+  if (t.aaaBrandSurface !== undefined && typeof t.aaaBrandSurface !== 'boolean')
+    bad('aaaBrandSurface must be a boolean');
   if (t.vision !== undefined && !VISIONS.includes(t.vision)) bad(`vision must be one of ${VISIONS.join('|')}`);
   for (const k of ['borderWidth', 'focusRingWidth'])
     if (t[k] !== undefined && !(Number.isInteger(t[k]) && t[k] > 0)) bad(`${k} must be a positive integer (px)`);
@@ -100,6 +105,17 @@ export function validateShape(t) {
       if (v && !isHex(v.hex)) bad(`${mode}.${role}.hex must be #RRGGBB`);
       if (v && v.oklch !== undefined && !(v.oklch && ['l', 'c', 'h'].every((k) => typeof v.oklch[k] === 'number')))
         bad(`${mode}.${role}.oklch must be {l,c,h}`);
+    }
+    if (t[mode].avatar !== undefined) {
+      if (!Array.isArray(t[mode].avatar) || t[mode].avatar.length !== 8) {
+        bad(`${mode}.avatar must be an array of 8 fills`);
+      } else {
+        for (const [i, fill] of t[mode].avatar.entries()) {
+          if (!isHex(fill?.main?.hex)) bad(`${mode}.avatar[${i}].main.hex must be #RRGGBB`);
+          if (!isHex(fill?.contrastText?.hex))
+            bad(`${mode}.avatar[${i}].contrastText.hex must be #RRGGBB`);
+        }
+      }
     }
   }
   return errs;
@@ -185,6 +201,17 @@ export function checkTheme(input) {
     }
     need(name, 'text.onBrand on primary.main', hex('text.onBrand'), hex('primary.main'), rules.contrastText);
     need(name, 'text.onBrandMuted on primary.main', hex('text.onBrandMuted'), hex('primary.main'), rules.onBrandMuted);
+    // Avatar fills are text grounds: the initials are real text, so each fill
+    // carries its own label pair rather than borrowing the primary label.
+    for (const [i, fill] of m.avatar.entries()) {
+      need(
+        name,
+        `avatar[${i}].contrastText on avatar[${i}].main`,
+        fill.contrastText.hex,
+        fill.main.hex,
+        rules.contrastText,
+      );
+    }
     // Divider and border.subtle are decorative separators, not component boundaries (WCAG 1.4.11 exempt).
     need(name, 'border.subtle on background.paper', hex('border.subtle'), hex('background.paper'), rules.borderSubtle);
     failures.push(...oklchMismatches(input[name], name));
@@ -194,6 +221,19 @@ export function checkTheme(input) {
     } else {
       for (const v of VISIONS) for (const p of visionReport(m, v)) advisories.push({ mode: name, ...p });
     }
+  }
+
+  // The AppBar keeps the light-mode brand anchor in both modes, so the claim is
+  // on that one pair -- not on the tier's normal text rules.
+  if (t.aaaBrandSurface) {
+    const ratio = contrast(t.light.primary.contrastText.hex, t.light.primary.main.hex);
+    if (ratio < AAA_BRAND_MIN)
+      failures.push({
+        mode: 'light',
+        pair: 'primary.contrastText on primary.main (AAA brand surface)',
+        ratio,
+        required: `>=${AAA_BRAND_MIN}`,
+      });
   }
 
   const bw = t.borderWidth ?? 1;

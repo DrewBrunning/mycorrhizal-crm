@@ -37,6 +37,7 @@ import { isCeremonyCancelled, isWebAuthnSupported } from '../webauthnCeremony';
 import AppDialog from './AppDialog';
 import LoadError from './LoadError';
 import SecondFactorProofDialog from './SecondFactorProofDialog';
+import Surface from './Surface';
 
 // PasskeySettings is the settings-page card for passkeys (issue #594, the
 // frontend half of #593): enroll via the browser's WebAuthn API, list, and
@@ -464,13 +465,11 @@ export default function PasskeySettings() {
           <Alert severity="warning" sx={{ mb: 2 }}>
             {t('settings.twoFactor.recovery.warning')}
           </Alert>
-          <Box
+          <Surface
+            variant="inset"
             sx={{
               fontFamily: 'monospace',
               fontSize: '0.9rem',
-              border: 1,
-              borderColor: 'divider',
-              borderRadius: 1,
               p: 1.5,
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
@@ -482,7 +481,7 @@ export default function PasskeySettings() {
                 {code}
               </Typography>
             ))}
-          </Box>
+          </Surface>
           <Box sx={{ mt: 1 }}>
             <Button size="small" startIcon={<ContentCopyIcon />} onClick={handleCopyCodes}>
               {copied
