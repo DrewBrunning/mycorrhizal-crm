@@ -205,3 +205,18 @@ export function describedByDistinguishes(descriptions: Array<string | null>): bo
   if (normalized.some((d) => d.length === 0)) return false;
   return new Set(normalized).size === normalized.length;
 }
+
+/** The per-test annotation that skips axe's `color-contrast` rule (#3101). */
+export const SKIP_COLOR_CONTRAST = 'a11y-skip-color-contrast';
+
+/**
+ * Whether a test's own annotations opt its scans out of axe's
+ * `color-contrast` rule (the low-contrast theme tier knowingly fails AA).
+ * Annotations are per test, so the skip cannot leak to a later test (#3101).
+ *
+ * TEST-FIRST STUB (#3101): annotations are not consulted yet; the
+ * implementation reads `SKIP_COLOR_CONTRAST` from them.
+ */
+export function skipsColorContrast(_annotations: ReadonlyArray<{ type: string }>): boolean {
+  return false;
+}

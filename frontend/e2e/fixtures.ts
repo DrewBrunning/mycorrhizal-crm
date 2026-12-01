@@ -205,6 +205,18 @@ export function setColorContrastDisabled(disabled: boolean): void {
   colorContrastDisabled = disabled;
 }
 
+/**
+ * Whether the current test's scans skip axe's `color-contrast` rule.
+ *
+ * TEST-FIRST SHIM (#3101): exposes today's module-level state, which leaks
+ * across tests in one worker, so accessibility.spec.ts's serial leak test
+ * fails. The fix re-exports a11yChecks' annotation-based `skipsColorContrast`
+ * here and deletes the module variable.
+ */
+export function skipsColorContrast(_annotations: ReadonlyArray<{ type: string }>): boolean {
+  return colorContrastDisabled;
+}
+
 export async function assertNoBlockingA11yViolations(page: Page, context?: string): Promise<void> {
   await waitForAnimationsToSettle(page);
   // axe's runOnly takes one selector type. Tag selection cannot be combined

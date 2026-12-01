@@ -14,6 +14,7 @@ import {
   LOGGED_OUT,
   SKIP_A11Y_SCAN,
   setColorContrastDisabled,
+  skipsColorContrast,
   test,
   uniqueToken,
   waitForLoading,
@@ -22,7 +23,13 @@ import { keyboardFocusViolations, positiveTabindexViolations } from './focusOrde
 import { collectTabindexEntries, describeActiveStop, walkTabOrder } from './focusWalk';
 import { API_BASE_URL } from './global-setup';
 import { measureInputTextContrast } from './inputContrast';
-import { claimsAaaBrandSurface, THEME_VARIANTS, variantFor } from './themeMatrix';
+import {
+  claimsAaaBrandSurface,
+  THEME_VARIANTS,
+  type ThemeVariant,
+  themeVariants,
+  variantFor,
+} from './themeMatrix';
 
 /**
  * Automated accessibility smoke gate (issue #195). Landed on top of the WCAG
@@ -91,8 +98,8 @@ const LOGGED_OUT_ROUTES: Array<[string, string]> = [
 const THEMES: readonly string[] = THEME_VARIANTS.map((v) => v.name);
 type Theme = string;
 
-async function applyTheme(page: Page, theme: Theme): Promise<void> {
-  const v = variantFor(theme);
+async function applyTheme(page: Page, theme: Theme | ThemeVariant): Promise<void> {
+  const v = typeof theme === 'string' ? variantFor(theme) : theme;
   setColorContrastDisabled(v.skipColorContrast);
   await page.addInitScript(
     ([id, mode]) => {
@@ -110,7 +117,11 @@ async function applyTheme(page: Page, theme: Theme): Promise<void> {
 // can never define "blocking" differently.
 const assertNoBlockingViolations = assertNoBlockingA11yViolations;
 
-async function gotoWithTheme(page: Page, route: string, theme: Theme): Promise<void> {
+async function gotoWithTheme(
+  page: Page,
+  route: string,
+  theme: Theme | ThemeVariant,
+): Promise<void> {
   await applyTheme(page, theme);
   await page.goto(route);
   await waitForLoading(page);
@@ -238,6 +249,31 @@ test.describe('Notes filter toggle (#3041)', {
     await assertNoBlockingViolations(page);
   });
 });
+
+// ---------------------------------------------------------------------------
+// #3101: the low-contrast tier's color-contrast skip must stay with the test
+// that scanned under it. A Playwright worker runs many tests (and spec files)
+// in one module instance, so a module-level flag leaked into every later
+// auto-scanned test in that worker. Serial pins the two tests to one worker,
+// in order: the second runs right after a low-contrast scan.
+// ---------------------------------------------------------------------------
+const LOW_CONTRAST_VARIANT = themeVariants(true).find((v) => v.skipColorContrast);
+
+test.describe
+  .serial('low-contrast color-contrast skip is per test (#3101)', {
+    annotation: { type: SKIP_A11Y_SCAN, description: 'scans the low-contrast route explicitly' },
+  }, () => {
+    test('a low-contrast scan skips color-contrast for its own test', async ({ page }) => {
+      expect(LOW_CONTRAST_VARIANT, 'a low-contrast tier theme ships').toBeDefined();
+      await gotoWithTheme(page, '/notes', LOW_CONTRAST_VARIANT as ThemeVariant);
+      expect(skipsColorContrast(test.info().annotations)).toBe(true);
+      await assertNoBlockingViolations(page);
+    });
+
+    test('the next test in the worker keeps color-contrast on', () => {
+      expect(skipsColorContrast(test.info().annotations)).toBe(false);
+    });
+  });
 
 test.describe('accessibility dialog scans', {
   annotation: { type: SKIP_A11Y_SCAN, description: 'already scans explicitly per dialog/theme' },
