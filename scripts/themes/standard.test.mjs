@@ -4,8 +4,13 @@ import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import * as standard from './standard.mjs';
 import { AAA_BRAND_MIN, checkTheme, KEY_ROLES, MONOCHROMACY_MIN_DELTA_L, NON_TEXT_ROLES, RULES, TEXT_ROLES, VISION_MIN_DELTA } from './standard.mjs';
-import { COLOR_ROLES } from './derive.mjs';
+import { COLOR_ROLES, deriveTheme } from './derive.mjs';
+
+// #3100: exported by standard.mjs once the selected-tint rule lands (namespace
+// read so this file still loads and the other cases still run before then).
+const SELECTED_OPACITY_MIN = standard.SELECTED_OPACITY_MIN;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (name) => JSON.parse(readFileSync(join(here, 'testdata', `${name}.json`), 'utf8'));
@@ -40,6 +45,11 @@ const EXPECTED = {
   'fail-missing-dark': [null, 'dark mode is mandatory'],
   'fail-oklch-mismatch': ['light', 'primary.main: oklch does not match hex'],
   'fail-aaa-brand': ['light', 'primary.contrastText on primary.main (AAA brand surface)'],
+  // #3099: <Surface variant="inset"> paints surface.sunken, so it is a checked ground.
+  'fail-sunken-ground': ['light', 'text.secondary on surface.sunken'],
+  // #3100: an explicit selected tint is composited (text.primary at selectedOpacity)
+  // over each ground and the text rules run on the result.
+  'fail-selected-tint': ['dark', 'primary.main as text on action.selected over background.paper'],
 };
 
 for (const [name, [mode, pair]] of Object.entries(EXPECTED)) {
@@ -63,6 +73,60 @@ test('breaking one value in a passing theme names the pair and ratio', () => {
   const r = checkTheme(t);
   const f = r.failures.find((x) => x.pair === 'text.secondary on background.default');
   assert.ok(f && f.ratio < 4.5 && f.required === '>=4.5' && f.mode === 'light');
+});
+
+test('surface.sunken carries every ground rule (#3099)', () => {
+  const t = load('fail-sunken-ground');
+  const f = checkTheme(t).failures.find((x) => x.pair === 'text.secondary on surface.sunken');
+  assert.ok(f, JSON.stringify(checkTheme(t).failures.map((x) => [x.mode, x.pair])));
+  assert.equal(f.mode, 'light');
+  assert.equal(f.required, '>=4.5');
+  assert.ok(f.ratio >= 4.35 && f.ratio < 4.45, `ratio ${f.ratio}`);
+  // The other rule families reach the sunken ground too (a lone text.secondary row is not enough).
+  const t2 = load('pass-standard');
+  t2.light.surface.sunken = { hex: '#30271F' }; // text.primary's own colour: everything collapses
+  const pairs = checkTheme(t2).failures.filter((x) => x.mode === 'light').map((x) => x.pair);
+  for (const p of [
+    'text.primary on surface.sunken',
+    'primary.main as text on surface.sunken',
+    'warning.dark as text on surface.sunken',
+    'secondary.main as element on surface.sunken',
+    'focus.ring on surface.sunken',
+    'border.strong on surface.sunken',
+  ])
+    assert.ok(pairs.includes(p), `${p} missing; got ${JSON.stringify(pairs)}`);
+});
+
+test('an explicit selected tint that drops a text role is rejected, the derived one passes (#3100)', () => {
+  const t = load('fail-selected-tint');
+  // Sanity: the bare ground is fine; only the 0.16 tint breaks it.
+  assert.ok(!checkTheme(load('pass-standard')).failures.some((x) => x.pair.includes('primary.main as text on background.paper')));
+  const r = checkTheme(t);
+  const f = r.failures.find((x) => x.mode === 'dark' && x.pair === 'primary.main as text on action.selected over background.paper');
+  assert.ok(f, JSON.stringify(r.failures.map((x) => [x.mode, x.pair])));
+  assert.ok(f.ratio < 4.5 && f.required === '>=4.5', JSON.stringify(f));
+  // Without the explicit value derive picks an opacity that passes, at or above the visibility floor.
+  delete t.dark.action;
+  const ok = checkTheme(t);
+  assert.equal(ok.ok, true, JSON.stringify(ok.failures));
+  const d = deriveTheme(t);
+  for (const m of ['light', 'dark']) {
+    assert.equal(typeof d[m].action?.selectedOpacity, 'number', `${m}.action.selectedOpacity not derived`);
+    assert.equal(typeof d[m].action?.hoverOpacity, 'number', `${m}.action.hoverOpacity not derived`);
+    assert.ok(d[m].action.selectedOpacity >= SELECTED_OPACITY_MIN, `${m} ${d[m].action.selectedOpacity}`);
+  }
+  assert.ok(d.dark.action.selectedOpacity < 0.16, `dark ${d.dark.action.selectedOpacity}`);
+});
+
+test('a selected tint below 0.04 fails: the selection would no longer show (#3100)', () => {
+  assert.equal(SELECTED_OPACITY_MIN, 0.04);
+  const t = load('pass-standard');
+  t.light.action = { selectedOpacity: 0.03 };
+  const f = checkTheme(t).failures.find((x) => x.pair === 'action.selectedOpacity');
+  assert.ok(f, JSON.stringify(checkTheme(t).failures.map((x) => [x.mode, x.pair])));
+  assert.equal(f.mode, 'light');
+  assert.equal(f.ratio, 0.03);
+  assert.equal(f.required, '>=0.04');
 });
 
 test('AAA brand claim is only enforced when the theme declares it', () => {

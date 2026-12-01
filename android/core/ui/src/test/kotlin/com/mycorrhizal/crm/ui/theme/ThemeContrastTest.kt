@@ -175,7 +175,9 @@ class ThemeContrastTest {
         val grounds = listOf(
             "background.default" to c.backgroundDefault,
             "background.paper" to c.backgroundPaper,
-            "surface.raised" to c.surfaceRaised
+            "surface.raised" to c.surfaceRaised,
+            // #3099: inset wells (Surface variant="inset" on web) paint surface.sunken.
+            "surface.sunken" to c.surfaceSunken
         )
         for ((groundName, ground) in grounds) {
             assertContrast(

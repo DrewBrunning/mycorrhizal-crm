@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { composite, contrast, hexToOklab } from './color.mjs';
+import { composite, contrast, hexToOklab, shiftLightness } from './color.mjs';
 import { COLOR_ROLES, deriveTheme } from './derive.mjs';
+import { NON_TEXT_ROLES, RULES, TEXT_ROLES } from './standard.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (n) => JSON.parse(readFileSync(join(here, 'testdata', `${n}.json`), 'utf8'));
@@ -97,4 +98,41 @@ test('hover/pressed shades move away from the label so its contrast never drops'
       );
     }
   }
+});
+
+// #3099: surface.sunken is a painted ground (inset wells), so derive steps it back
+// toward background.default in 0.005 OKLab-L steps until every ground rule passes.
+function sunkenFailures(m) {
+  const rules = RULES.standard;
+  const g = m.surface.sunken.hex;
+  const out = [];
+  const need = (pair, fg, range) => {
+    if (contrast(fg, g) < range.min) out.push(pair);
+  };
+  need('text.primary', m.text.primary.hex, rules.textPrimary);
+  need('text.secondary', m.text.secondary.hex, rules.textSecondary);
+  for (const r of TEXT_ROLES) {
+    need(`${r}.main`, m[r].main.hex, rules.colourAsText);
+    need(`${r}.dark`, m[r].dark.hex, rules.darkAsText);
+  }
+  for (const r of NON_TEXT_ROLES) need(`${r}.main element`, m[r].main.hex, rules.nonText);
+  need('focus.ring', m.focus.ring.hex, rules.focusRing);
+  need('border.strong', m.border.strong.hex, rules.borderStrong);
+  return out;
+}
+
+test('surface.sunken steps back toward background.default until every ground rule passes', () => {
+  const light = stripped('light');
+  // On the page this clears 4.5:1 (4.75); on the default 0.025 well it is 4.42:1.
+  light.text.secondary = { hex: '#746C63' };
+  const d = deriveTheme({ ...load('pass-standard'), light, dark: stripped('dark') });
+  const bg = d.light.background.default.hex;
+  const shift = hexToOklab(bg)[0] - hexToOklab(d.light.surface.sunken.hex)[0];
+  assert.deepEqual(sunkenFailures(d.light), [], `sunken ${d.light.surface.sunken.hex}`);
+  assert.ok(shift > 0 && shift < 0.025 - 0.004, `still a well, but shallower than 0.025: ${shift}`);
+  // The loop stops at the first passing 0.005 step: one step deeper still fails.
+  const deeper = { ...d.light, surface: { ...d.light.surface, sunken: { hex: shiftLightness(bg, -(shift + 0.005)) } } };
+  assert.notDeepEqual(sunkenFailures(deeper), [], `one step deeper (${deeper.surface.sunken.hex}) also passes`);
+  // A theme that already passes keeps the documented 0.025 / 0.03 well (covered above).
+  assert.equal(sunkenFailures(deriveTheme(load('pass-standard')).light).length, 0);
 });
