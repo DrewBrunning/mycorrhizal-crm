@@ -123,3 +123,64 @@ for (const variant of themeVariants(true)) {
     ).toEqual([]);
   });
 }
+
+// #3096: disabled controls keep MUI's stock (dimmed) look. The enabled-state
+// overrides must not leak onto them, or a disabled control reads as enabled.
+for (const variant of themeVariants(true)) {
+  test(`gallery (${variant.name}) disabled switches and sliders keep MUI's dimmed defaults`, async ({
+    page,
+  }) => {
+    await page.goto(`/gallery.html?theme=${variant.themeId}&mode=${variant.mode}`);
+    await expect(page.getByTestId('gallery-title')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+
+    const m = await page.evaluate(() => {
+      const track = (label: string) => {
+        const el = document.evaluate(
+          `//label[contains(., "${label}")]//*[contains(@class,"MuiSwitch-track")]`,
+          document,
+          null,
+          XPathResult.FIRST_ORDERED_NODE_TYPE,
+          null,
+        ).singleNodeValue as Element;
+        const cs = getComputedStyle(el);
+        const thumb = getComputedStyle(
+          (el.parentElement as Element).querySelector('.MuiSwitch-thumb') as Element,
+        );
+        return {
+          opacity: Number(cs.opacity),
+          bg: cs.backgroundColor,
+          thumb: thumb.backgroundColor,
+        };
+      };
+      const rail = (root: Element) => {
+        const cs = getComputedStyle(root.querySelector('.MuiSlider-rail') as Element);
+        return { opacity: Number(cs.opacity), bg: cs.backgroundColor };
+      };
+      const sliders = document.querySelectorAll('.MuiSlider-root');
+      const disabledRoot = [...sliders].find((s) => s.classList.contains('Mui-disabled'));
+      const enabledRoot = [...sliders].find((s) => !s.classList.contains('Mui-disabled'));
+      return {
+        onDisabled: track('Switch on disabled'),
+        offDisabled: track('Switch off disabled'),
+        onEnabled: track('Switch on'),
+        offEnabled: track('Switch off'),
+        railDisabled: rail(disabledRoot as Element),
+        railEnabled: rail(enabledRoot as Element),
+      };
+    });
+
+    expect(m.onDisabled.opacity, 'disabled checked track is dimmed').toBeLessThan(1);
+    expect(m.offDisabled.opacity, 'disabled unchecked track is dimmed').toBeLessThan(1);
+    expect(m.railDisabled.opacity, 'disabled rail is dimmed').toBeLessThan(1);
+    expect(m.railDisabled.bg, 'disabled rail is not the enabled border.strong').not.toBe(
+      m.railEnabled.bg,
+    );
+    expect(m.offDisabled.thumb, 'disabled thumb is not the enabled raised surface').not.toBe(
+      m.offEnabled.thumb,
+    );
+    expect(m.onDisabled.thumb, 'disabled checked thumb is not the enabled contrast text').not.toBe(
+      m.onEnabled.thumb,
+    );
+  });
+}

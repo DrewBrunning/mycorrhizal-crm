@@ -187,12 +187,18 @@ function Forms() {
         </RadioGroup>
         <FormControlLabel control={<Switch defaultChecked />} label="Switch on" />
         <FormControlLabel control={<Switch />} label="Switch off" />
+        <FormControlLabel control={<Switch disabled defaultChecked />} label="Switch on disabled" />
+        <FormControlLabel control={<Switch disabled />} label="Switch off disabled" />
       </Stack>
       <Box sx={{ maxWidth: 320 }}>
         <Typography id="gallery-slider-label" variant="body2">
           Slider
         </Typography>
         <Slider defaultValue={40} aria-labelledby="gallery-slider-label" />
+        <Typography id="gallery-slider-disabled-label" variant="body2">
+          Slider disabled
+        </Typography>
+        <Slider disabled defaultValue={40} aria-labelledby="gallery-slider-disabled-label" />
       </Box>
     </Stack>
   );

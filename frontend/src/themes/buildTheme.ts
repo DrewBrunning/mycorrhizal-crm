@@ -184,19 +184,33 @@ export function buildTheme(
       // Disabled states keep MUI's defaults (exempt from 1.4.11).
       MuiSwitch: {
         styleOverrides: {
-          track: { opacity: 1, backgroundColor: roles.border.strong },
-          thumb: { backgroundColor: roles.surface.raised },
-          switchBase: {
-            '&.Mui-checked + .MuiSwitch-track': {
+          root: {
+            '& .MuiSwitch-switchBase:not(.Mui-disabled) + .MuiSwitch-track': {
+              opacity: 1,
+              backgroundColor: roles.border.strong,
+            },
+            '& .MuiSwitch-switchBase:not(.Mui-disabled) .MuiSwitch-thumb': {
+              backgroundColor: roles.surface.raised,
+            },
+            '& .MuiSwitch-switchBase.Mui-checked:not(.Mui-disabled) + .MuiSwitch-track': {
               opacity: 1,
               backgroundColor: roles.primary.main,
             },
-            '&.Mui-checked .MuiSwitch-thumb': { backgroundColor: roles.primary.contrastText },
+            '& .MuiSwitch-switchBase.Mui-checked:not(.Mui-disabled) .MuiSwitch-thumb': {
+              backgroundColor: roles.primary.contrastText,
+            },
           },
         },
       },
       MuiSlider: {
-        styleOverrides: { rail: { opacity: 1, backgroundColor: roles.border.strong } },
+        styleOverrides: {
+          root: {
+            '&:not(.Mui-disabled) .MuiSlider-rail': {
+              opacity: 1,
+              backgroundColor: roles.border.strong,
+            },
+          },
+        },
       },
 
       // #2874: MUI gives `.MuiAlert-message` `overflow: auto`; a long unbreakable
