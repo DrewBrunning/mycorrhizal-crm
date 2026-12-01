@@ -108,7 +108,7 @@
     "browserslist": "4.28.7",
     "undici": "^8.12.2",
     "zod": "^4.6.6",
-    "glob": "^14.0.2",
+    "glob": "^14.0.6",
     "**/eslint/minimatch": "^11.0.1",
     "**/@eslint/config-array/minimatch": "^11.0.1",
     "**/@typescript-eslint/typescript-estree/minimatch": "^11.0.1",
