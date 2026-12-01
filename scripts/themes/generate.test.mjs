@@ -66,3 +66,22 @@ test('web tokens carry each theme avatar palette', () => {
 test('unknown target is an error', () => {
   assert.throws(() => generate('ios', themes), /unknown target/);
 });
+
+// #3107: Android carries the tier widths too (web parity, #3045). Explicit values pass through;
+// an absent field resolves in the generator to web's defaults (1 / 2), never in Kotlin.
+test('android ThemePalette carries borderWidth and focusRingWidth (#3107)', () => {
+  const std = { ...fixture('pass-standard'), id: 'no-widths' };
+  delete std.borderWidth;
+  delete std.focusRingWidth;
+  const kt = generate('android', [...themes, fixture('pass-high-contrast'), std])[ANDROID_PATH];
+  assert.match(kt, /data class ThemePalette\([^)]*\n    val borderWidth: Int,\n    val focusRingWidth: Int\n\)/);
+  const entry = (id) => {
+    const m = kt.match(new RegExp(`^ {8}"${id}" to ThemePalette\\(([\\s\\S]*?)^ {8}\\)`, 'm'));
+    assert.ok(m, `${id} entry missing`);
+    return m[1];
+  };
+  for (const [id, border, ring] of [['pass-high-contrast', 2, 3], ['high-contrast', 2, 3], ['no-widths', 1, 2], ['mycorrhizal', 1, 2]]) {
+    const body = entry(id);
+    assert.match(body, new RegExp(`\\n {12}borderWidth = ${border},\\n {12}focusRingWidth = ${ring}\\n$`), `${id} widths`);
+  }
+});
