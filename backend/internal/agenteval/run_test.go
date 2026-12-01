@@ -351,7 +351,13 @@ func TestStripContextError(t *testing.T) {
 
 func TestRunShellCommand(t *testing.T) {
 	dir := t.TempDir()
-	res := runShellCommand(context.Background(), dir, "false", time.Second)
+	// The first and last cases assert exit-code propagation, not deadline
+	// handling, so they must not race the shell's startup. runShellCommand
+	// runs `bash -lc`, and a login shell sources the profile; on a loaded
+	// runner that can take over a second, which tripped the old 1s budget on
+	// ubuntu-24.04-arm (#3093). The deadline case below keeps its tight
+	// timeout because there the timeout is the behaviour under test.
+	res := runShellCommand(context.Background(), dir, "false", time.Minute)
 	if res.Passed || res.ExitCode != 1 {
 		t.Fatalf("false = %+v", res)
 	}
@@ -359,7 +365,7 @@ func TestRunShellCommand(t *testing.T) {
 	if !res.TimedOut || res.Passed {
 		t.Fatalf("timeout = %+v", res)
 	}
-	res = runShellCommand(context.Background(), filepath.Join(dir, "missing"), "true", time.Second)
+	res = runShellCommand(context.Background(), filepath.Join(dir, "missing"), "true", time.Minute)
 	if res.ExitCode != -1 || res.Passed {
 		t.Fatalf("bad dir = %+v", res)
 	}
