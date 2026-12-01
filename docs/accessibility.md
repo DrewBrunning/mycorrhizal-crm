@@ -23,8 +23,8 @@ Pick a colour theme under **Settings → Appearance → Color theme** (see [User
 | Graphite | `graphite` | Everyday | standard | monochromacy | No | People who see little or no colour; it carries meaning without relying on hue. |
 | High contrast | `high-contrast` | Accessibility | high-contrast | — | Yes | People who need stronger text, border and focus contrast. |
 | Low contrast | `low-contrast` | Accessibility | low-contrast | — | No | People who find high contrast glaring. See [Low contrast](#low-contrast). |
-| Protanopia | `protanopia` | Accessibility | standard | protanopia | Yes | Red-weak colour vision. |
-| Deuteranopia | `deuteranopia` | Accessibility | standard | deuteranopia | No | Green-weak colour vision. |
+| Protanopia | `protanopia` | Accessibility | standard | protanopia | Yes | Red-blind (protanopia) or red-weak colour vision. |
+| Deuteranopia | `deuteranopia` | Accessibility | standard | deuteranopia | No | Green-blind (deuteranopia) or green-weak colour vision. |
 | Tritanopia | `tritanopia` | Accessibility | standard | tritanopia | Yes | Blue-yellow colour vision differences. |
 
 **Tier** is the contrast claim each theme is tested against: `standard` themes meet WCAG AA, `high-contrast` meets AAA and beyond, and `low-contrast` deliberately claims neither. **AAA brand surface** means the top app bar's text and background pair meets the AAA 7:1 contrast ratio. Only the four themes marked Yes make that claim. The rest of their palettes are tested to their tier. The full rules are in [Theme standards](design/theme-standards.html).

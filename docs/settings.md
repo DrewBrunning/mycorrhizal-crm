@@ -25,8 +25,7 @@ Choose whether times of day are shown in **12-hour** (3:30 PM) or **24-hour** (1
 
 ## Appearance
 
-Choose between **Use system default**, **Light mode** and **Dark mode**. System default follows your device's light/dark setting. This setting is stored locally in your browser and is not synced across devices.
-
+Choose between **Use system default**, **Light mode** and **Dark mode**. System default follows your device's light/dark setting. On the web, this setting is stored locally in your browser and is not synced across devices.
 
 ## Color theme
 
