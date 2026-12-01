@@ -16,7 +16,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -42,6 +41,7 @@ import com.mycorrhizal.crm.model.network.IMPORT_FIELD_ACTION_IGNORE
 import com.mycorrhizal.crm.model.network.IMPORT_FIELD_ACTION_MAP
 import com.mycorrhizal.crm.model.network.ImportFieldMapping
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
@@ -130,7 +130,7 @@ private fun CandidateCard(
             }
         }
     }
-    Card(modifier = Modifier.fillMaxWidth().testTag("vcf-cf-card-$name")) {
+    AppCard(modifier = Modifier.fillMaxWidth().testTag("vcf-cf-card-$name")) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)

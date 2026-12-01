@@ -19,11 +19,9 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedButton
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -35,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -59,6 +56,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
@@ -255,13 +253,13 @@ private fun ChipsSection() {
 private fun CardsSection() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Cards")
-        Card(
+        AppCard(
             modifier = Modifier.fillMaxWidth()
         ) { Text("Card on surfaceContainerLow", modifier = Modifier.padding(16.dp)) }
-        ElevatedCard(
+        AppCard(
             modifier = Modifier.fillMaxWidth()
         ) { Text("Elevated card", modifier = Modifier.padding(16.dp)) }
-        OutlinedCard(
+        AppCard(
             modifier = Modifier.fillMaxWidth()
         ) { Text("Outlined card (outlineVariant)", modifier = Modifier.padding(16.dp)) }
     }

@@ -22,8 +22,6 @@ import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -38,7 +36,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,11 +65,13 @@ import com.mycorrhizal.crm.model.network.SystemEventSeverities
 import com.mycorrhizal.crm.model.network.SystemEventTypes
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import java.time.Instant
@@ -122,12 +121,7 @@ fun SystemEventsScreen(onBack: () -> Unit, viewModel: SystemEventsViewModel = hi
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -453,14 +447,12 @@ private fun SubsystemHealthCard(item: SubsystemHealth, onClick: () -> Unit) {
         SubsystemStatuses.FAILING -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Card(
+    AppCard(
         modifier = Modifier
             .width(220.dp)
             .testTag("subsystem-health-card-${item.subsystem}").focusRing(),
         onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -588,13 +580,11 @@ private fun BackgroundJobCard(item: JobRunHealth) {
         JobRunStatuses.FAILING -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Card(
+    AppCard(
         modifier = Modifier
             .width(220.dp)
             .testTag("background-job-card-${item.jobName}"),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -733,13 +723,11 @@ internal fun ErrorAggregationSection(
 
 @Composable
 private fun ErrorBucketCard(bucket: ErrorBucket, onViewEvents: () -> Unit) {
-    Card(
+    AppCard(
         modifier = Modifier
             .width(240.dp)
             .testTag("error-bucket-card-${bucket.component}"),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -833,12 +821,10 @@ internal fun SystemEventList(
 
 @Composable
 internal fun SystemEventRow(event: SystemEvent, onClick: () -> Unit) {
-    Card(
+    AppCard(
         modifier = Modifier.fillMaxWidth().testTag("sysevents-row-${event.id}").focusRing(),
         onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(12.dp),

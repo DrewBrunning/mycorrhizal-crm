@@ -18,8 +18,17 @@ import androidx.core.view.WindowCompat
  * painted `primary` needs `darkTheme` as its "light appearance" value; every
  * other role (surface, surfaceContainerLow, bone) needs `!darkTheme`.
  */
-internal fun statusBarLightAppearance(darkTheme: Boolean, onPrimaryBar: Boolean): Boolean =
-    if (onPrimaryBar) darkTheme else !darkTheme
+internal fun statusBarLightAppearance(
+    darkTheme: Boolean,
+    onPrimaryBar: Boolean,
+    statusBarColor: Int
+): Boolean = if (onPrimaryBar) {
+    systemBarNeedsDarkIcons(
+        androidx.compose.ui.graphics.Color(statusBarColor)
+    )
+} else {
+    !darkTheme
+}
 
 /**
  * The navigation bar sits on bone / boneDark from API 27+ (dark icons only in
@@ -56,7 +65,11 @@ internal fun applySystemBarAppearance(
         window.navigationBarColor = navigationBarColor
     }
     val controller = WindowCompat.getInsetsController(window, window.decorView)
-    controller.isAppearanceLightStatusBars = statusBarLightAppearance(darkTheme, onPrimaryBar)
+    controller.isAppearanceLightStatusBars = statusBarLightAppearance(
+        darkTheme,
+        onPrimaryBar,
+        statusBarColor
+    )
     controller.isAppearanceLightNavigationBars =
         navigationBarLightAppearance(darkTheme, Build.VERSION.SDK_INT)
 }

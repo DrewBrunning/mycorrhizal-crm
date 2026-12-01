@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -42,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -49,7 +51,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
@@ -215,7 +216,11 @@ import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.selectionIndicator
+import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
+import com.mycorrhizal.crm.ui.theme.LocalThemeExtras
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -385,6 +390,9 @@ fun MycorrhizalApp(
     val drawerOpen = drawerState.isOpen
     val activity = LocalContext.current as android.app.Activity
     val primaryArgb = MaterialTheme.colorScheme.primary.toArgbCompat()
+    // #3114: the app bar (and so the status bar behind it) is the light palette's brand
+    // colour in both modes, not the mode's `primary`.
+    val brandBarArgb = LocalBrandBarColors.current.container.toArgbCompat()
     val surfaceArgb = MaterialTheme.colorScheme.surface.toArgbCompat()
     val surfaceContainerLowArgb = MaterialTheme.colorScheme.surfaceContainerLow.toArgbCompat()
     val onPrimaryBar = session.isLoggedIn && !drawerOpen
@@ -396,7 +404,7 @@ fun MycorrhizalApp(
         darkTheme = darkTheme,
         onPrimaryBar = onPrimaryBar,
         statusBarColor = when {
-            onPrimaryBar -> primaryArgb
+            onPrimaryBar -> brandBarArgb
             session.isLoggedIn -> surfaceContainerLowArgb
             else -> surfaceArgb
         },
@@ -1157,7 +1165,11 @@ private fun DrawerItem(
         selected = isSelected(currentRoute, item),
         onClick = { onDestinationClick(item.route) },
         icon = { NavIcon(item) },
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = LocalThemeExtras.current.selected
+        ),
         modifier = Modifier.padding(horizontal = 8.dp).testTag("drawer-${item.route}").focusRing()
+            .selectionIndicator(isSelected(currentRoute, item), CircleShape)
     )
 }
 
@@ -1304,10 +1316,7 @@ private fun ContactListPlaceholder() {
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         }
     ) { padding ->

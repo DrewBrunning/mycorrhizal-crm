@@ -30,10 +30,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.selectionIndicator
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.ThemeGroup
 import com.mycorrhizal.crm.ui.theme.ThemeTier
@@ -120,7 +122,9 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
                                     )
                                 }
                             },
-                            modifier = Modifier.testTag(themeOptionTag(id)),
+                            modifier = Modifier.testTag(themeOptionTag(id))
+                                .selectionIndicator(id == activeId)
+                                .semantics { selected = id == activeId },
                             onClick = {
                                 expanded = false
                                 onSelect(id)

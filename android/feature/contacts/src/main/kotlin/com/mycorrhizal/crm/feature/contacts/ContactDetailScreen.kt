@@ -74,8 +74,6 @@ import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -113,6 +111,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -143,7 +142,6 @@ import com.mycorrhizal.crm.feature.timeline.TimelineSection
 import com.mycorrhizal.crm.feature.timeline.toTimelineItems
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.CadencePolicyInput
-import com.mycorrhizal.crm.model.network.Card
 import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
@@ -177,6 +175,7 @@ import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AmbientExplanation
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.HealthScoreBadge
@@ -197,6 +196,7 @@ import com.mycorrhizal.crm.ui.components.targetTierLabel
 import com.mycorrhizal.crm.ui.components.typeOptionLabel
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 import com.mycorrhizal.crm.ui.theme.AppTypography
+import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 import com.mycorrhizal.crm.ui.theme.MycorrhizalFonts
 import com.yalantis.ucrop.UCrop
 import java.io.File
@@ -465,9 +465,12 @@ fun ContactDetailScreen(
     }
     // Icon color: dark over the bone surface at the top, white once the green
     // bar collapses in — lerped continuously so the tint follows the drag.
+    // #3114: the collapsed bar is the brand bar (light-palette primary in both modes).
+    val brandBar = LocalBrandBarColors.current
     val onSurface = MaterialTheme.colorScheme.onSurface
-    val onPrimary = MaterialTheme.colorScheme.onPrimary
-    val barIconColor = lerp(onSurface, onPrimary, collapseProgress)
+    val barIconColor = lerp(onSurface, brandBar.content, collapseProgress)
+    // Status-bar icons over the collapsed brand bar follow its luminance, not the theme mode.
+    val brandBarNeedsDarkIcons = brandBar.container.luminance() > BRAND_BAR_LIGHT_LUMINANCE
 
     // Edge-to-edge: the app draws behind a transparent status bar, so the
     // collapsing TopAppBar (transparent at the top, green once collapsed) is
@@ -483,13 +486,14 @@ fun ContactDetailScreen(
     val drawerOpen = LocalDrawerOpen.current
     val darkTheme = LocalDarkTheme.current
     val window = (LocalContext.current as android.app.Activity).window
-    LaunchedEffect(drawerOpen, darkTheme) {
+    LaunchedEffect(drawerOpen, darkTheme, brandBarNeedsDarkIcons) {
         if (drawerOpen) return@LaunchedEffect
         snapshotFlow { collapseProgress }
             .collect { progress ->
                 val collapsedNow = progress > 0.5f
                 WindowCompat.getInsetsController(window, window.decorView)
-                    .isAppearanceLightStatusBars = if (collapsedNow) darkTheme else !darkTheme
+                    .isAppearanceLightStatusBars =
+                    if (collapsedNow) brandBarNeedsDarkIcons else !darkTheme
             }
     }
     // Restore the app-wide default (green app bar) when leaving this screen,
@@ -506,12 +510,12 @@ fun ContactDetailScreen(
     // needs rememberUpdatedState to see the *live* values at actual dispose
     // time rather than the stale ones captured at first composition.
     val latestDrawerOpen = rememberUpdatedState(drawerOpen)
-    val latestDarkTheme = rememberUpdatedState(darkTheme)
+    val latestBrandBarDarkIcons = rememberUpdatedState(brandBarNeedsDarkIcons)
     DisposableEffect(Unit) {
         onDispose {
             if (latestDrawerOpen.value) return@onDispose
             WindowCompat.getInsetsController(window, window.decorView)
-                .isAppearanceLightStatusBars = latestDarkTheme.value
+                .isAppearanceLightStatusBars = latestBrandBarDarkIcons.value
         }
     }
 
@@ -818,10 +822,10 @@ fun ContactDetailScreen(
                     // explicitly from the same continuous progress.
                     containerColor = lerp(
                         Color.Transparent,
-                        MaterialTheme.colorScheme.primary,
+                        brandBar.container,
                         collapseProgress
                     ),
-                    scrolledContainerColor = MaterialTheme.colorScheme.primary,
+                    scrolledContainerColor = brandBar.container,
                     navigationIconContentColor = barIconColor,
                     titleContentColor = barIconColor,
                     actionIconContentColor = barIconColor
@@ -2433,11 +2437,9 @@ private fun DrillDownRow(
 
 @Composable
 internal fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(
+    AppCard(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
     ) {
         Column(modifier = Modifier.padding(vertical = 8.dp)) {
             // T63 Android port: field-group captions ("Phone", "Address",
@@ -3567,3 +3569,6 @@ internal fun EmptyFieldRow(fieldName: String, onAdd: () -> Unit) {
         }
     }
 }
+
+// Same threshold as :app's systemBarNeedsDarkIcons.
+private const val BRAND_BAR_LIGHT_LUMINANCE = 0.5f

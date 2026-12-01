@@ -1,6 +1,5 @@
 package com.mycorrhizal.crm.applock
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -38,6 +36,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.BrandLogo
 import com.mycorrhizal.crm.ui.components.focusRing
 import kotlinx.coroutines.launch
 
@@ -134,11 +133,7 @@ fun AppLockContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_brand_logo),
-                contentDescription = stringResource(R.string.app_name),
-                modifier = Modifier.size(96.dp)
-            )
+            BrandLogo(modifier = Modifier.size(96.dp))
             Text(
                 text = stringResource(R.string.app_lock_heading),
                 style = MaterialTheme.typography.titleLarge,

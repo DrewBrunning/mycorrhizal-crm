@@ -45,6 +45,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.selectionIndicator
 
 @StringRes
 internal fun mergeFieldLabelRes(field: String): Int = when (field) {
@@ -149,6 +150,7 @@ fun EntityMergeDialog(
                         items(candidates, key = { it.id }) { candidate ->
                             Row(
                                 modifier = Modifier.fillMaxWidth()
+                                    .selectionIndicator(candidate.id == selectedId)
                                     .selectable(
                                         selected = candidate.id == selectedId,
                                         role = Role.RadioButton,
@@ -212,6 +214,7 @@ fun EntityMergeDialog(
                         fillable.forEach { field ->
                             Row(
                                 modifier = Modifier.fillMaxWidth()
+                                    .selectionIndicator(field in fill)
                                     .toggleable(
                                         value = field in fill,
                                         role = Role.Checkbox,
@@ -278,6 +281,7 @@ private fun KeepOption(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth()
+            .selectionIndicator(selected)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .heightIn(min = MIN_ROW_HEIGHT)
             .padding(vertical = 4.dp)

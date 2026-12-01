@@ -29,6 +29,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.selectionIndicator
 
 /** Issue #2136: stateful host; closes and calls [onAdded] once every selection is a member. */
 @Composable
@@ -116,6 +117,7 @@ internal fun AddToActivitiesDialogContent(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .selectionIndicator(checked)
                                 .toggleable(
                                     value = checked,
                                     role = Role.Checkbox,

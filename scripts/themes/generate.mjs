@@ -174,7 +174,8 @@ export function androidKotlin(themes) {
             group = ThemeGroup.${t.group.toUpperCase()},
             sortOrder = ${t.sortOrder},
             borderWidth = ${t.borderWidth ?? 1},
-            focusRingWidth = ${t.focusRingWidth ?? 2}
+            focusRingWidth = ${t.focusRingWidth ?? 2},
+            aaaBrandSurface = ${t.aaaBrandSurface === true}
         )`,
     )
     .join(',\n');
@@ -198,7 +199,8 @@ data class ThemePalette(
     val group: ThemeGroup,
     val sortOrder: Int,
     val borderWidth: Int,
-    val focusRingWidth: Int
+    val focusRingWidth: Int,
+    val aaaBrandSurface: Boolean
 )
 
 const val DEFAULT_THEME_ID = "${DEFAULT_THEME_ID}"
