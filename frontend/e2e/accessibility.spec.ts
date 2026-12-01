@@ -82,6 +82,8 @@ const AUTH_ROUTES: Array<[string, string]> = [
   ['occasions', '/occasions'],
   ['search', '/search?q=Alice'],
   ['entity-detail', '/entities/:entityId'],
+  // ShareTargetPage ignores ?text= (it reads only a Cache API `key`), so this covers the
+  // "nothing was shared" state: the info alert and the "Back home" button.
   ['share-target', '/share?text=Alice%20Example'],
 ];
 
@@ -169,12 +171,13 @@ test.beforeAll(async () => {
       const made = await ctx.post(`${API_BASE_URL}/entities`, {
         data: { kind: 'organisation', name: `A11y Entity ${uniqueToken()}` },
       });
-      if (made.ok()) {
-        const body = await made.json();
-        entityId = String((body.entity ?? body).id);
-        entityCreated = true;
-      }
+      expect(made.ok(), `create entity failed: ${made.status()} ${await made.text()}`).toBeTruthy();
+      const body = await made.json();
+      entityId = String((body.entity ?? body).id);
+      entityCreated = true;
     }
+    // Never let the scans load /entities/undefined (an error page can pass axe).
+    expect(entityId, 'an entity id resolved for the /entities/:entityId scans').toBeDefined();
     const search = await ctx.get(`${API_BASE_URL}/contacts?search=Alice&limit=1`);
     if (search.ok()) {
       const { contacts } = await search.json();
