@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -143,6 +144,35 @@ func TestEveryFilterHasAnArea(t *testing.T) {
 	}
 	for name := range areas {
 		t.Errorf("prepr area %q does not exist in .github/filters.yaml", name)
+	}
+}
+
+// TestThemeCodeSelectsThemesArea pins issue #3103: the every-theme a11y
+// battery (A11Y_ALL_THEMES in e2e-tests.yml) and the local theme checks run on
+// the `themes` filter, so the code that turns theme tokens into rendered
+// colours must select it, not only assets/themes/**.
+func TestThemeCodeSelectsThemesArea(t *testing.T) {
+	file, err := os.Open(filepath.Join(repoRoot(t), ".github", "filters.yaml"))
+	if err != nil {
+		t.Fatalf("open filters.yaml: %v", err)
+	}
+	defer file.Close()
+	f, err := LoadFilters(file)
+	if err != nil {
+		t.Fatalf("LoadFilters: %v", err)
+	}
+	for _, path := range []string{
+		"assets/themes/graphite.json",
+		"frontend/src/themes/buildTheme.ts",
+		"frontend/src/components/Surface.tsx",
+		"scripts/themes/derive.mjs",
+		"frontend/src/AppThemeProvider.tsx",
+		"frontend/e2e/themeMatrix.ts",
+		"frontend/e2e/accessibility.spec.ts",
+	} {
+		if got := f.Select([]string{path}); !slices.Contains(got, "themes") {
+			t.Errorf("Select([%q]) = %v, want it to contain %q", path, got, "themes")
+		}
 	}
 }
 

@@ -3,6 +3,7 @@ import { request as apiRequest } from '@playwright/test';
 import type { SystemStatusResponse } from '../src/api/systemStatus';
 // Used only by the #3041 regression case below to pin a shipped regression palette.
 import { THEME_TOKENS } from '../src/themes/generated/tokens';
+import { SKIP_COLOR_CONTRAST } from './a11yChecks';
 import {
   assertNoAaaContrastViolations,
   assertNoAxeRuleViolations,
@@ -13,7 +14,7 @@ import {
   expect,
   LOGGED_OUT,
   SKIP_A11Y_SCAN,
-  setColorContrastDisabled,
+  skipsColorContrast,
   test,
   uniqueToken,
   waitForLoading,
@@ -22,7 +23,13 @@ import { keyboardFocusViolations, positiveTabindexViolations } from './focusOrde
 import { collectTabindexEntries, describeActiveStop, walkTabOrder } from './focusWalk';
 import { API_BASE_URL } from './global-setup';
 import { measureInputTextContrast } from './inputContrast';
-import { claimsAaaBrandSurface, THEME_VARIANTS, variantFor } from './themeMatrix';
+import {
+  claimsAaaBrandSurface,
+  THEME_VARIANTS,
+  type ThemeVariant,
+  themeVariants,
+  variantFor,
+} from './themeMatrix';
 
 /**
  * Automated accessibility smoke gate (issue #195). Landed on top of the WCAG
@@ -47,8 +54,8 @@ import { claimsAaaBrandSurface, THEME_VARIANTS, variantFor } from './themeMatrix
 // ---------------------------------------------------------------------------
 // Coverage inventory
 // ---------------------------------------------------------------------------
-// 20 authenticated routes x 2 themes + login/register (logged out) x 2 themes
-// = 44 route scans. `:contactId` is resolved to a real contact at runtime via
+// 24 authenticated routes x 2 themes + login/register (logged out) x 2 themes
+// = 52 route scans. `:contactId` is resolved to a real contact at runtime via
 // beforeAll (hardcoding an id like /contacts/2 is fragile: seeded-contact ids
 // shift with the schema, and parallel specs churn the shared account's data).
 const AUTH_ROUTES: Array<[string, string]> = [
@@ -72,6 +79,12 @@ const AUTH_ROUTES: Array<[string, string]> = [
   ['settings', '/settings'],
   ['data-settings', '/settings/data'],
   ['triage', '/circle-tag-triage'],
+  ['occasions', '/occasions'],
+  ['search', '/search?q=Alice'],
+  ['entity-detail', '/entities/:entityId'],
+  // ShareTargetPage ignores ?text= (it reads only a Cache API `key`), so this covers the
+  // "nothing was shared" state: the info alert and the "Back home" button.
+  ['share-target', '/share?text=Alice%20Example'],
 ];
 
 // Routes whose rows are a live feed of every write on the shared e2e account
@@ -91,9 +104,11 @@ const LOGGED_OUT_ROUTES: Array<[string, string]> = [
 const THEMES: readonly string[] = THEME_VARIANTS.map((v) => v.name);
 type Theme = string;
 
-async function applyTheme(page: Page, theme: Theme): Promise<void> {
-  const v = variantFor(theme);
-  setColorContrastDisabled(v.skipColorContrast);
+async function applyTheme(page: Page, theme: Theme | ThemeVariant): Promise<void> {
+  const v = typeof theme === 'string' ? variantFor(theme) : theme;
+  if (v.skipColorContrast) {
+    test.info().annotations.push({ type: SKIP_COLOR_CONTRAST, description: 'low-contrast tier' });
+  }
   await page.addInitScript(
     ([id, mode]) => {
       localStorage.setItem('themePreference', mode as string);
@@ -110,7 +125,11 @@ async function applyTheme(page: Page, theme: Theme): Promise<void> {
 // can never define "blocking" differently.
 const assertNoBlockingViolations = assertNoBlockingA11yViolations;
 
-async function gotoWithTheme(page: Page, route: string, theme: Theme): Promise<void> {
+async function gotoWithTheme(
+  page: Page,
+  route: string,
+  theme: Theme | ThemeVariant,
+): Promise<void> {
   await applyTheme(page, theme);
   await page.goto(route);
   await waitForLoading(page);
@@ -133,6 +152,8 @@ test.use({ sharedUser: true });
 
 let contactId: number | undefined;
 let contactCreated = false;
+let entityId: string | undefined;
+let entityCreated = false;
 
 test.beforeAll(async () => {
   const ctx = await apiRequest.newContext({
@@ -140,6 +161,23 @@ test.beforeAll(async () => {
     storageState: AUTH_STORAGE_STATE,
   });
   try {
+    const entities = await ctx.get(`${API_BASE_URL}/entities?limit=1`);
+    if (entities.ok()) {
+      const body = await entities.json();
+      const first = (body.entities ?? [])[0];
+      if (first) entityId = String(first.id);
+    }
+    if (!entityId) {
+      const made = await ctx.post(`${API_BASE_URL}/entities`, {
+        data: { kind: 'organisation', name: `A11y Entity ${uniqueToken()}` },
+      });
+      expect(made.ok(), `create entity failed: ${made.status()} ${await made.text()}`).toBeTruthy();
+      const body = await made.json();
+      entityId = String((body.entity ?? body).id);
+      entityCreated = true;
+    }
+    // Never let the scans load /entities/undefined (an error page can pass axe).
+    expect(entityId, 'an entity id resolved for the /entities/:entityId scans').toBeDefined();
     const search = await ctx.get(`${API_BASE_URL}/contacts?search=Alice&limit=1`);
     if (search.ok()) {
       const { contacts } = await search.json();
@@ -161,7 +199,18 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  // Only delete the contact we created ourselves — never the seeded one.
+  // Only delete what we created ourselves — never the seeded data.
+  if (entityCreated && entityId) {
+    const ctx = await apiRequest.newContext({
+      baseURL: 'http://localhost:7300',
+      storageState: AUTH_STORAGE_STATE,
+    });
+    try {
+      await ctx.delete(`${API_BASE_URL}/entities/${entityId}`);
+    } finally {
+      await ctx.dispose();
+    }
+  }
   if (contactCreated && contactId) {
     const ctx = await apiRequest.newContext({
       baseURL: 'http://localhost:7300',
@@ -182,7 +231,9 @@ test.describe('accessibility route scans', {
     for (const theme of THEMES) {
       for (const [name, route] of AUTH_ROUTES) {
         test(`${name} (${theme}) has no critical or serious a11y violations`, async ({ page }) => {
-          const resolved = route.replace(':contactId', String(contactId));
+          const resolved = route
+            .replace(':contactId', String(contactId))
+            .replace(':entityId', String(entityId));
           await gotoWithTheme(page, resolved, theme);
           await assertNoBlockingViolations(page);
           // #2920 review: the repeated-name check (#2911's class) ran only in
@@ -225,9 +276,6 @@ test.describe('Notes filter toggle (#3041)', {
 }, () => {
   test('selected scope toggle keeps AA contrast on a tinted dark surface', async ({ page }) => {
     expect(THEME_TOKENS.graphite, 'graphite is the pinned regression palette').toBeTruthy();
-    // A low-contrast theme earlier in this worker disables color-contrast for
-    // its own scan; this test is the AA check, so turn it back on.
-    setColorContrastDisabled(false);
     await page.addInitScript(() => {
       localStorage.setItem('themePreference', 'dark');
       localStorage.setItem('themeId', 'graphite');
@@ -238,6 +286,31 @@ test.describe('Notes filter toggle (#3041)', {
     await assertNoBlockingViolations(page);
   });
 });
+
+// ---------------------------------------------------------------------------
+// #3101: the low-contrast tier's color-contrast skip must stay with the test
+// that scanned under it. A Playwright worker runs many tests (and spec files)
+// in one module instance, so a module-level flag leaked into every later
+// auto-scanned test in that worker. Serial pins the two tests to one worker,
+// in order: the second runs right after a low-contrast scan.
+// ---------------------------------------------------------------------------
+const LOW_CONTRAST_VARIANT = themeVariants(true).find((v) => v.skipColorContrast);
+
+test.describe
+  .serial('low-contrast color-contrast skip is per test (#3101)', {
+    annotation: { type: SKIP_A11Y_SCAN, description: 'scans the low-contrast route explicitly' },
+  }, () => {
+    test('a low-contrast scan skips color-contrast for its own test', async ({ page }) => {
+      expect(LOW_CONTRAST_VARIANT, 'a low-contrast tier theme ships').toBeDefined();
+      await gotoWithTheme(page, '/notes', LOW_CONTRAST_VARIANT as ThemeVariant);
+      expect(skipsColorContrast(test.info().annotations)).toBe(true);
+      await assertNoBlockingViolations(page);
+    });
+
+    test('the next test in the worker keeps color-contrast on', () => {
+      expect(skipsColorContrast(test.info().annotations)).toBe(false);
+    });
+  });
 
 test.describe('accessibility dialog scans', {
   annotation: { type: SKIP_A11Y_SCAN, description: 'already scans explicitly per dialog/theme' },

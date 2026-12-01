@@ -127,6 +127,14 @@ backend:
 # theme, not just the default one (see e2e-tests.yml's A11Y_ALL_THEMES).
 themes:
   - 'assets/themes/**'
+  # Token -> rendered-colour code (#3103): a regression here must run the
+  # every-theme accessibility battery, not only default-theme checks.
+  - 'scripts/themes/**'
+  - 'frontend/src/themes/**'
+  - 'frontend/src/AppThemeProvider.tsx'
+  - 'frontend/src/components/Surface.tsx'
+  - 'frontend/e2e/themeMatrix.ts'
+  - 'frontend/e2e/accessibility.spec.ts'
 
 frontend:
   - 'frontend/**'
