@@ -8,7 +8,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { alpha, type Theme } from '@mui/material/styles';
+import type { Theme } from '@mui/material/styles';
 import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -119,6 +119,8 @@ function toOptions(result: SearchResult, query: string, t: TFunction): Option[] 
 // Falls back to white when rendered outside AppThemeProvider (plain MUI theme).
 const barText = (theme: Theme): string =>
   theme.palette.brandBar?.contrastText ?? theme.palette.common.white;
+const barMuted = (theme: Theme): string =>
+  theme.palette.brandBar?.contrastTextMuted ?? theme.palette.common.white;
 
 export default function GlobalSearch() {
   const { t } = useTranslation();
@@ -340,20 +342,15 @@ export default function GlobalSearch() {
               width: { xs: 150, sm: 200, md: 300 },
               mr: 2,
               '& .MuiOutlinedInput-root': {
-                backgroundColor: (theme) => alpha(barText(theme), 0.15),
-                '&:hover': { backgroundColor: (theme) => alpha(barText(theme), 0.25) },
-                '& fieldset': { borderColor: (theme) => alpha(barText(theme), 0.3) },
-                '&:hover fieldset': { borderColor: (theme) => alpha(barText(theme), 0.5) },
-                // #186: rgba(255,255,255,0.7) on the AppBar computes to 5.04:1.
-                '&.Mui-focused fieldset': {
-                  borderColor: (theme) => alpha(barText(theme), 0.7),
-                },
+                // #3097: no alpha tints; roles guaranteed against primary.main.
+                backgroundColor: 'transparent',
+                '&:hover': { backgroundColor: 'transparent' },
+                '& fieldset': { borderColor: barMuted },
+                '&:hover fieldset': { borderColor: barText },
+                '&.Mui-focused fieldset': { borderColor: barText },
               },
               '& .MuiInputBase-input': { color: barText },
-              '& .MuiInputBase-input::placeholder': {
-                color: (theme) => alpha(barText(theme), 0.7),
-                opacity: 1,
-              },
+              '& .MuiInputBase-input::placeholder': { color: barMuted, opacity: 1 },
             }}
             slotProps={{
               ...params.slotProps,
@@ -366,7 +363,7 @@ export default function GlobalSearch() {
                       size="small"
                       onClick={submit}
                       aria-label={t('app.submitSearch')}
-                      sx={{ color: (theme) => alpha(barText(theme), 0.7), p: 0.5 }}
+                      sx={{ color: barMuted, p: 0.5 }}
                     >
                       <SearchIcon />
                     </IconButton>
@@ -378,7 +375,7 @@ export default function GlobalSearch() {
                       size="small"
                       onClick={reset}
                       aria-label={t('contacts.searchClear')}
-                      sx={{ color: (theme) => alpha(barText(theme), 0.7), p: 0.5 }}
+                      sx={{ color: barMuted, p: 0.5 }}
                     >
                       <ClearIcon fontSize="small" />
                     </IconButton>
