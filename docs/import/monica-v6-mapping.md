@@ -54,23 +54,23 @@ A 401/403 from a credentialed probe means the token is wrong, not that the gener
 
 | Monica v6 (export) | Lands as | Notes |
 |---|---|---|
-| display `name_representations` | `Card.Name` components + `Full` | exactly one is marked display; transliterations/phonetics are named losses |
+| display `name_representations` | `Card.Name` components + `Full` | exactly one is marked display; any other written/transliterated/phonetic form is named `lossy` (`name_representations`) |
 | `nickname`, `maiden_name` | `Card.Nicknames`, surname2 component | |
 | `is_favourite`, `is_archived` | `Contact.IsFavorite`, `Contact.Archived` | CRM-local flags |
 | `is_me` | `plan.SelfContact` | merged onto the destination's own “Me” |
-| `is_partial` | — | reported `skipped`; the relationship carries it |
+| `is_partial` | — | reported `skipped`; relationships, life-event participation and reminders pointing at it are skipped too and named |
 | values `email` / `phone` / `website` | `Card.Emails` / `Phones` / `Links` | value label becomes the entry label |
 | values `address` | `Card.Addresses` | structured parts + country code; an extended line folds into the street line (named lossy) |
 | value `birthday` (+ `year_is_unknown`) | birth `Card.Anniversaries` | partial date survives as `--MM-DD` |
 | values `gender`, `categories`, `hobbies`, `passions`, `languages_*` | `CRMEnvelope.Gender`, tags, `Card.PersonalInfo`, preferred languages | categories become tags, not circles |
 | values `description`, `notes`, `job_role`, `organisation`, `met_*` | `ContactInformation`, `Card.Notes`, titles, organisations, `HowWeMet` | |
-| values `dietary_preferences`, `favourite_dishes`, `favourite_drinks` | food/drink `Preference` | |
+| values `dietary_preferences`, `favourite_dishes`, `favourite_drinks`, `allergies` | food/drink `Preference` | repeated rows of one field keep distinct refs (the row number is part of the ref) |
 | any other template field | — | `unsupported`, named per contact and field |
 | `avatar_file` | embedded `Card.Media` photo | the export carries base64 bytes; the engine persists them through the existing photo path |
 | `relationships[]` | `RelationshipEdge` | direction below; status/notes/period preserved in metadata |
 | `life_events[]` | `Activity` | all contact participants; life-event template fields and non-contact participants are named losses |
-| `reminders[]` | `Reminder` | cadence folded; inactive and past one-time rows skipped |
-| `groups[]` | `Circle` | current members only; roles, dates, notes, files and reminders are named losses |
+| `reminders[]` | `Reminder` | cadence folded; `time_of_day` applied in the reminder's own `timezone`; inactive and past one-time rows skipped |
+| `groups[]` | `Circle` | current members only; roles, membership and group dates, notes, files and reminders are named losses |
 | `entities[]` (profiles) | — | `unsupported`, named per profile |
 | unreadable/unknown export major | — | refused (`monica_v6_export_format`) |
 
@@ -102,6 +102,10 @@ for example) resolves its date from the contact value the export points at. A ye
 falls on the contact's birthday keeps `reoccur_from_completion = false`, so completing it does not
 walk the birthday forward a week each year (the classic mapper's pinned behaviour).
 
+`time_of_day` (`HH:MM:SS` or `HH:MM`) is read in the reminder's own `timezone`, so 09:00
+`America/New_York` lands as 13:00Z in summer. An unknown zone falls back to UTC and an unreadable
+time keeps the start of the day; each is named `lossy` rather than applied silently.
+
 ## Fixture and tests
 
 `backend/testdata/monica-v6-fixture/export.json` is a **hand-built** export document modelled on
@@ -110,11 +114,15 @@ known and unknown template fields, an embedded avatar, three relationships (incl
 type), a life event, manual and birthday reminders, a group and a profile. It is not captured from a
 running instance; that remains an open item on #689.
 
-- `backend/monica/detect_test.go` — every generation probe and the rejected-token path.
-- `backend/monica/v6_test.go` — export create/poll/download, the scope refusal, version refusal.
+- `backend/monica/detect_test.go` — every generation probe, the rejected-token path, and that the
+  unauthenticated status probe never carries the token.
+- `backend/monica/v6_test.go` — export create/poll/download, the scope refusal, version refusal,
+  multi-page and server-capped pagination, retry exhaustion and cancellation during a retry wait.
 - `backend/services/monica_v6_import_test.go` — the fixture through the real engine: contacts,
   tags, preferences, relationships, activities, reminders, circles, avatar, loss report, idempotent
-  re-run, and the direction pin.
+  re-run, and the direction pin. `monica_v6_import_helpers_test.go` pins every mapped value of a
+  kitchen-sink contact plus the timezone, name-representation, group-date, preference-row and
+  partial-contact cases. The mapper is in the `services-import` gremlins scope.
 - `backend/services/monica_v6_import_session_test.go` — Connect → fetch → preview for v6, and the
   Chandler/unknown refusals.
 
@@ -129,7 +137,12 @@ running instance; that remains an open item on #689.
 - **Groups lose their structure.** Roles, membership dates, notes, files and group reminders fold
   to plain circle membership and are reported.
 - **Life-event fields and entity participants are lost** and reported.
-- **Translations/phonetic name representations are not carried.**
+- **Translations/phonetic name representations are not carried** (named per contact).
+- **Sensitivity is not mapped.** Every imported value lands as `normal`. If Monica's export marks
+  values as sensitive, they would leave the instance through sync and shares until mapped; see the
+  ADR's open questions.
+- **The server-side export is not deleted after download.** It stays on the Monica instance until
+  Monica expires it.
 - **The export format is a preview.** A different major is refused; a stable tag must re-capture
   the fixture.
 - **The wizard's classic options are only partly generation-aware.** The relationship checkbox

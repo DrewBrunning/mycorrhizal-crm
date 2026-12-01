@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"mycorrhizal/contactmodel"
+	"mycorrhizal/models"
 	"mycorrhizal/monica"
 
 	"github.com/stretchr/testify/assert"
@@ -254,6 +255,8 @@ func TestMonicaV6KitchenSinkMapping(t *testing.T) {
 
 	plan := MapMonicaV6Export(exp, now)
 	require.NotEmpty(t, plan.Contacts)
+	assertV6KitchenSinkContact(t, plan)
+	assertV6KitchenSinkRecords(t, plan)
 	require.Len(t, plan.Tags, 1)
 	assert.Equal(t, "Office", plan.Tags[0].Name)
 	// The relationship to a missing contact is skipped, the custom type and
@@ -295,4 +298,271 @@ func TestMonicaV6NilExport(t *testing.T) {
 	require.NotNil(t, plan)
 	assert.Equal(t, "monica", plan.System)
 	assert.Empty(t, plan.Contacts)
+}
+
+func v6PlanContact(t *testing.T, plan *ImportSourcePlan, uuid string) MappedContact {
+	t.Helper()
+	for _, mc := range plan.Contacts {
+		if mc.Ref.ExternalID == "contact/"+uuid {
+			return mc
+		}
+	}
+	t.Fatalf("contact %s not in plan", uuid)
+	return MappedContact{}
+}
+
+// assertV6KitchenSinkContact pins every value the kitchen-sink contact
+// carries, so dropping or misrouting any one of them fails here rather than
+// only lowering an unasserted line count.
+func assertV6KitchenSinkContact(t *testing.T, plan *ImportSourcePlan) {
+	t.Helper()
+	mc := v6PlanContact(t, plan, "all")
+	assert.True(t, mc.Archived)
+	assert.True(t, mc.Favorite)
+	assert.Empty(t, plan.SelfContact.ExternalID, "no contact in this export is marked is_me")
+	card := mc.Record.Card
+
+	require.NotNil(t, card.Name)
+	assert.Equal(t, "Ada Lovelace", card.Name.Full)
+	assert.Equal(t, []contactmodel.NameComponent{
+		{Kind: "title", Value: "Dr"},
+		{Kind: "given", Value: "Ada"},
+		{Kind: "given2", Value: "Augusta"},
+		{Kind: "surname", Value: "Lovelace"},
+		{Kind: "generation", Value: "Jr"},
+		{Kind: "surname2", Value: "Maiden"},
+	}, card.Name.Components)
+	require.Len(t, card.Nicknames, 1)
+	assert.Equal(t, "Nick", card.Nicknames[0].Name)
+
+	require.Len(t, card.Emails, 1)
+	assert.Equal(t, "ada@example.test", card.Emails[0].Address)
+	assert.Equal(t, "Work", card.Emails[0].Label)
+	require.Len(t, card.Phones, 1)
+	assert.Equal(t, "+15551212", card.Phones[0].Number)
+	assert.Equal(t, "Home", card.Phones[0].Label)
+	require.Len(t, card.Links, 1)
+	assert.Equal(t, "https://ada.example.test", card.Links[0].URI)
+
+	require.Len(t, card.Addresses, 1)
+	assert.Equal(t, []string{"work"}, card.Addresses[0].Contexts)
+	assert.Equal(t, "GB", card.Addresses[0].CountryCode)
+
+	require.Len(t, card.Anniversaries, 1)
+	assert.Equal(t, "birth", card.Anniversaries[0].Kind)
+	require.NotNil(t, card.Anniversaries[0].Date.Partial)
+	assert.Equal(t, 1815, *card.Anniversaries[0].Date.Partial.Year)
+
+	assert.Equal(t, "First\nSecond", mc.Record.Envelope.ContactInformation, "repeated descriptions are joined, not overwritten")
+	require.Len(t, card.Titles, 1)
+	assert.Equal(t, "Programmer", card.Titles[0].Name)
+	require.Len(t, card.Organizations, 1)
+	assert.Equal(t, "Analytical Engine Co", card.Organizations[0].Name)
+	require.Len(t, card.Notes, 2)
+	assert.Equal(t, "Note one", card.Notes[0].Note)
+	assert.Equal(t, "Note two", card.Notes[1].Note)
+	assert.Equal(t, "female", mc.Record.Envelope.Gender)
+	assert.Equal(t, "Met on 1840-01-01 — A lecture — Introduced by a friend", mc.Record.Envelope.HowWeMet)
+
+	langs := make([]string, 0, len(card.PreferredLanguages))
+	for _, l := range card.PreferredLanguages {
+		langs = append(langs, l.Language)
+	}
+	assert.Equal(t, []string{"English", "French"}, langs)
+	assert.Equal(t, []contactmodel.PersonalInfo{
+		{Kind: "hobby", Value: "Maths"},
+		{Kind: "interest", Value: "Engines"},
+		{Kind: "interest", Value: "Poetry"},
+	}, card.PersonalInfo)
+	assert.Empty(t, card.Media, "a missing avatar file is reported, not invented")
+
+	fallback := v6PlanContact(t, plan, "fallback")
+	require.Len(t, fallback.Record.Card.Media, 1)
+	assert.Equal(t, "data:application/octet-stream;base64,aGVsbG8=", fallback.Record.Card.Media[0].URI)
+}
+
+// assertV6KitchenSinkRecords pins the non-contact records' values.
+func assertV6KitchenSinkRecords(t *testing.T, plan *ImportSourcePlan) {
+	t.Helper()
+	prefs := map[string]MappedPreference{}
+	for _, p := range plan.Preferences {
+		prefs[p.Key] = p
+	}
+	require.Len(t, prefs, 4)
+	assert.Equal(t, MappedPreference{Ref: SourceRef{System: "monica", ExternalID: "contact/all/value//dietary_preferences"}, Contact: v6Ref("contact", "all"), Category: models.PreferenceCategoryFood, Key: "dietary_preferences", Value: "Vegetarian"}, prefs["dietary_preferences"])
+	assert.Equal(t, models.PreferenceCategoryFood, prefs["favourite_dishes"].Category)
+	assert.Equal(t, "Pie", prefs["favourite_dishes"].Value)
+	assert.Equal(t, models.PreferenceCategoryDrink, prefs["favourite_drinks"].Category)
+	assert.Equal(t, "Tea", prefs["favourite_drinks"].Value)
+	assert.Equal(t, models.PreferenceCategoryFood, prefs["allergies"].Category)
+	assert.Equal(t, "Pollen", prefs["allergies"].Value)
+
+	rels := map[string]MappedRelationship{}
+	for _, r := range plan.Relationships {
+		rels[r.Ref.ExternalID] = r
+	}
+	r1 := rels["relationship/r1"]
+	assert.Equal(t, "related_to", r1.Type)
+	assert.Equal(t, map[string]interface{}{"status": "ended"}, r1.Metadata)
+	require.NotNil(t, r1.EndDate)
+	assert.Equal(t, 2020, *r1.EndDate.Year)
+	assert.Nil(t, r1.StartDate)
+	assert.Equal(t, "friend_of", rels["relationship/r2"].Type)
+
+	acts := map[string]MappedActivity{}
+	for _, a := range plan.Activities {
+		acts[a.Ref.ExternalID] = a
+	}
+	assert.Equal(t, "Lunch", acts["life_event/le3"].Title)
+	assert.Equal(t, []SourceRef{v6Ref("contact", "all")}, acts["life_event/le3"].Contacts)
+
+	reminders := map[string]MappedReminder{}
+	for _, r := range plan.Reminders {
+		reminders[r.Ref.ExternalID] = r
+	}
+	assert.Equal(t, "weekly", reminders["reminder/rm4"].Recurrence)
+	assert.Equal(t, "quarterly", reminders["reminder/rm5"].Recurrence)
+	assert.Equal(t, "six-months", reminders["reminder/rm6"].Recurrence)
+	assert.Equal(t, "monthly", reminders["reminder/rm7"].Recurrence)
+	birthday := reminders["reminder/rm9"]
+	assert.Equal(t, "yearly", birthday.Recurrence)
+	assert.Equal(t, "2026-12-10T00:00:00Z", birthday.RemindAt)
+	require.NotNil(t, birthday.ReoccurFromCompletion)
+	assert.False(t, *birthday.ReoccurFromCompletion, "a yearly reminder on the birthday recurs on the date, not from completion")
+	require.NotNil(t, reminders["reminder/rm4"].ReoccurFromCompletion)
+	assert.True(t, *reminders["reminder/rm4"].ReoccurFromCompletion)
+
+	circles := map[string]MappedCircle{}
+	for _, c := range plan.Circles {
+		circles[c.Name] = c
+	}
+	assert.Equal(t, "Desc", circles["Full"].Description)
+	assert.Equal(t, []SourceRef{v6Ref("contact", "all")}, circles["Full"].Members)
+	assert.Empty(t, circles["Empty"].Members)
+}
+
+func v6SinglePersonExport(contact monica.V6Contact, vault func(*monica.V6Vault)) *monica.V6Export {
+	if contact.UUID == "" {
+		contact.UUID = "p"
+	}
+	if contact.NameRepresentations == nil {
+		contact.NameRepresentations = []monica.V6Name{{IsDisplay: true, GivenName: v6Ptr("Pat")}}
+	}
+	v := monica.V6Vault{UUID: "v", Contacts: []monica.V6Contact{contact}}
+	if vault != nil {
+		vault(&v)
+	}
+	return &monica.V6Export{Version: "2.0-preview.1", Account: monica.V6Account{Vaults: []monica.V6Vault{v}}}
+}
+
+// TestMonicaV6ReminderTimeOfDayUsesItsTimezone: Monica stores a reminder's
+// time of day in the reminder's own zone. 09:00 in New York is 13:00Z in
+// September, not 09:00Z.
+func TestMonicaV6ReminderTimeOfDayUsesItsTimezone(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
+	reminder := func(id, timeOfDay, tz string) monica.V6Reminder {
+		r := monica.V6Reminder{UUID: id, Record: "p", Name: id, Cadence: "yearly", Interval: 1, StartsOn: v6Ptr("2026-09-01"), IsActive: true}
+		if timeOfDay != "" {
+			r.TimeOfDay = v6Ptr(timeOfDay)
+		}
+		if tz != "" {
+			r.Timezone = v6Ptr(tz)
+		}
+		return r
+	}
+	exp := v6SinglePersonExport(monica.V6Contact{}, func(v *monica.V6Vault) {
+		v.Reminders = []monica.V6Reminder{
+			reminder("zoned", "09:00:00", "America/New_York"),
+			reminder("short", "09:30", "Europe/Berlin"),
+			reminder("utc", "07:15:00", ""),
+			reminder("bad-zone", "09:00:00", "Mars/Olympus_Mons"),
+			reminder("bad-time", "9 o'clock", "America/New_York"),
+		}
+	})
+	plan := MapMonicaV6Export(exp, now)
+	at := map[string]time.Time{}
+	for _, r := range plan.Reminders {
+		parsed, err := time.Parse(time.RFC3339, r.RemindAt)
+		require.NoError(t, err, r.RemindAt)
+		at[r.Ref.ExternalID] = parsed
+	}
+	require.Len(t, at, 5)
+	assert.True(t, time.Date(2026, 9, 1, 13, 0, 0, 0, time.UTC).Equal(at["reminder/zoned"]), at["reminder/zoned"])
+	assert.True(t, time.Date(2026, 9, 1, 7, 30, 0, 0, time.UTC).Equal(at["reminder/short"]), at["reminder/short"])
+	assert.True(t, time.Date(2026, 9, 1, 7, 15, 0, 0, time.UTC).Equal(at["reminder/utc"]), at["reminder/utc"])
+	assert.True(t, time.Date(2026, 9, 1, 9, 0, 0, 0, time.UTC).Equal(at["reminder/bad-zone"]), at["reminder/bad-zone"])
+	assert.True(t, hasV6IssueFor(plan, "monica reminder/bad-zone", "reminder.timezone", ImportIssueCategoryLossy), "an unknown zone is named, not silently read as UTC")
+	assert.True(t, hasV6IssueFor(plan, "monica reminder/bad-time", "reminder.time_of_day", ImportIssueCategoryLossy), "an unreadable time of day is named, not silently dropped")
+}
+
+// TestMonicaV6NonDisplayNamesAreNamedLosses: the mapping doc promises that
+// transliterated and phonetic name representations are named in the loss
+// report.
+func TestMonicaV6NonDisplayNamesAreNamedLosses(t *testing.T) {
+	t.Parallel()
+	exp := v6SinglePersonExport(monica.V6Contact{NameRepresentations: []monica.V6Name{
+		{IsDisplay: true, Kind: "written", GivenName: v6Ptr("Yuki")},
+		{Kind: "phonetic", GivenName: v6Ptr("ユキ")},
+	}}, nil)
+	plan := MapMonicaV6Export(exp, time.Now())
+	assert.True(t, hasV6IssueFor(plan, "monica contact/p", "name_representations", ImportIssueCategoryLossy))
+
+	single := MapMonicaV6Export(v6SinglePersonExport(monica.V6Contact{}, nil), time.Now())
+	assert.False(t, hasV6IssueFor(single, "monica contact/p", "name_representations", ImportIssueCategoryLossy), "one representation loses nothing")
+}
+
+func TestMonicaV6GroupDatesAreNamedLosses(t *testing.T) {
+	t.Parallel()
+	exp := v6SinglePersonExport(monica.V6Contact{}, func(v *monica.V6Vault) {
+		v.Groups = []monica.V6Group{
+			{UUID: "dated", Name: "Dated", StartedOn: v6Ptr("2005-01-01"), Members: []monica.V6Member{{Contact: "p"}}},
+			{UUID: "plain", Name: "Plain", Members: []monica.V6Member{{Contact: "p"}}},
+		}
+	})
+	plan := MapMonicaV6Export(exp, time.Now())
+	assert.True(t, hasV6IssueFor(plan, "monica group/dated", "group.dates", ImportIssueCategoryUnsupported))
+	assert.False(t, hasV6IssueFor(plan, "monica group/plain", "group.dates", ImportIssueCategoryUnsupported))
+}
+
+// TestMonicaV6RepeatedPreferenceRowsKeepDistinctRefs: two rows of the same
+// template field are two preferences; sharing a ref would make the engine
+// treat the second as a re-run of the first.
+func TestMonicaV6RepeatedPreferenceRowsKeepDistinctRefs(t *testing.T) {
+	t.Parallel()
+	exp := v6SinglePersonExport(monica.V6Contact{Values: []monica.V6FieldValue{
+		{Section: "food", Field: "allergies", Row: v6Ptr(0), Value: "Peanuts"},
+		{Section: "food", Field: "allergies", Row: v6Ptr(1), Value: "Shellfish"},
+	}}, nil)
+	plan := MapMonicaV6Export(exp, time.Now())
+	require.Len(t, plan.Preferences, 2)
+	assert.NotEqual(t, plan.Preferences[0].Ref, plan.Preferences[1].Ref)
+}
+
+// TestMonicaV6PartialContactMessageIsAccurate: a partial contact is skipped
+// and so is everything that points at it; the report must not claim the
+// relationship carries it.
+func TestMonicaV6PartialContactMessageIsAccurate(t *testing.T) {
+	t.Parallel()
+	exp := v6SinglePersonExport(monica.V6Contact{}, func(v *monica.V6Vault) {
+		v.Contacts = append(v.Contacts, monica.V6Contact{UUID: "stub", IsPartial: true})
+		v.Relationships = []monica.V6Relationship{{UUID: "r", Contact: "p", OtherContact: "stub"}}
+	})
+	plan := MapMonicaV6Export(exp, time.Now())
+	assert.Empty(t, plan.Relationships)
+	for _, issue := range plan.Report.Issues {
+		if issue.Record == "monica contact/stub" {
+			assert.NotContains(t, issue.Message, "carries it")
+		}
+	}
+	assert.True(t, hasV6IssueFor(plan, "monica relationship/r", "relationship", ImportIssueCategorySkipped))
+}
+
+func hasV6IssueFor(plan *ImportSourcePlan, record, field, category string) bool {
+	for _, issue := range plan.Report.Issues {
+		if issue.Record == record && issue.Field == field && issue.Category == category {
+			return true
+		}
+	}
+	return false
 }

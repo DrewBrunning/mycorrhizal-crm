@@ -89,7 +89,7 @@ func MapMonicaV6Export(exp *monica.V6Export, now time.Time) *ImportSourcePlan {
 					Record:   ref.String(),
 					Field:    "contact",
 					Category: ImportIssueCategorySkipped,
-					Message:  "Monica v6 partial contact (a name-only stub behind a relationship) — the relationship carries it",
+					Message:  "Monica v6 partial contact (a name-only stub behind a relationship) — skipped, along with the relationships, life events and reminders that point at it",
 				})
 				continue
 			}
@@ -269,11 +269,7 @@ func MapMonicaV6Export(exp *monica.V6Export, now time.Time) *ImportSourcePlan {
 				})
 				continue
 			}
-			if r.TimeOfDay != nil && strings.TrimSpace(*r.TimeOfDay) != "" {
-				if t, err := time.Parse("2006-01-02 15:04:05", remindAt.Format("2006-01-02")+" "+strings.TrimSpace(*r.TimeOfDay)); err == nil {
-					remindAt = t
-				}
-			}
+			remindAt = v6ReminderClock(remindAt, r, plan)
 			reoccur := recurrence != "yearly" || contactBirthdays[r.Record] == "" ||
 				remindAt.Format("01-02") != contactBirthdays[r.Record]
 			plan.Reminders = append(plan.Reminders, MappedReminder{
@@ -323,6 +319,14 @@ func MapMonicaV6Export(exp *monica.V6Export, now time.Time) *ImportSourcePlan {
 					break
 				}
 			}
+			if v6StringPtr(g.StartedOn) != "" || v6StringPtr(g.EndedOn) != "" {
+				plan.Report.appendIssue(ImportIssue{
+					Record:   ref.String(),
+					Field:    "group.dates",
+					Category: ImportIssueCategoryUnsupported,
+					Message:  "the group's start and end dates have no neutral circle home",
+				})
+			}
 			if len(g.Files) > 0 || len(g.LifeEvents) > 0 || len(g.Reminders) > 0 {
 				plan.Report.appendIssue(ImportIssue{
 					Record:   ref.String(),
@@ -371,6 +375,14 @@ func mapMonicaV6Contact(c monica.V6Contact, ref SourceRef, fileURI func(string) 
 	card := contactmodel.Card{}
 
 	name := v6DisplayName(c.NameRepresentations)
+	if len(c.NameRepresentations) > 1 {
+		plan.Report.appendIssue(ImportIssue{
+			Record:   ref.String(),
+			Field:    "name_representations",
+			Category: ImportIssueCategoryLossy,
+			Message:  fmt.Sprintf("only the display name was imported; %d other written, transliterated or phonetic form(s) were not", len(c.NameRepresentations)-1),
+		})
+	}
 	if name != nil {
 		nm := &contactmodel.Name{Full: strings.TrimSpace(v6StringPtr(name.FormattedName))}
 		add := func(kind, value string) {
@@ -484,7 +496,7 @@ func mapMonicaV6Contact(c monica.V6Contact, ref SourceRef, fileURI func(string) 
 				category = models.PreferenceCategoryDrink
 			}
 			plan.Preferences = append(plan.Preferences, MappedPreference{
-				Ref:      SourceRef{System: "monica", ExternalID: ref.ExternalID + "/value/" + v.Section + "/" + v.Field},
+				Ref:      SourceRef{System: "monica", ExternalID: v6ValueRef(ref, v)},
 				Contact:  ref,
 				Category: category,
 				Key:      v.Field,
@@ -634,6 +646,55 @@ func v6ReminderDateKey(section, field string, row *int) string {
 	return section + "\x00" + field + "\x00" + rowText
 }
 
+// v6ValueRef is the stable source ref of one template value. Repeated rows
+// of the same field get their row number so each lands as its own record;
+// a single (row-less) value keeps the plain section/field ref.
+func v6ValueRef(contact SourceRef, v monica.V6FieldValue) string {
+	id := contact.ExternalID + "/value/" + v.Section + "/" + v.Field
+	if v.Row != nil {
+		id += "/" + strconv.Itoa(*v.Row)
+	}
+	return id
+}
+
+// v6ReminderClock applies a reminder's time of day in the reminder's own
+// time zone (Monica stores both on the reminder). An unknown zone falls back
+// to UTC and an unreadable time keeps midnight; each is named in the loss
+// report rather than applied silently.
+func v6ReminderClock(day time.Time, r monica.V6Reminder, plan *ImportSourcePlan) time.Time {
+	clock := v6StringPtr(r.TimeOfDay)
+	if clock == "" {
+		return day
+	}
+	record := v6Ref("reminder", r.UUID).String()
+	loc := time.UTC
+	if zone := v6StringPtr(r.Timezone); zone != "" {
+		if l, err := time.LoadLocation(zone); err == nil {
+			loc = l
+		} else {
+			plan.Report.appendIssue(ImportIssue{
+				Record:   record,
+				Field:    "reminder.timezone",
+				Category: ImportIssueCategoryLossy,
+				Message:  "unknown time zone " + zone + "; the time of day was read as UTC",
+			})
+		}
+	}
+	date := day.Format("2006-01-02")
+	for _, layout := range []string{"2006-01-02 15:04:05", "2006-01-02 15:04"} {
+		if t, err := time.ParseInLocation(layout, date+" "+clock, loc); err == nil {
+			return t
+		}
+	}
+	plan.Report.appendIssue(ImportIssue{
+		Record:   record,
+		Field:    "reminder.time_of_day",
+		Category: ImportIssueCategoryLossy,
+		Message:  "unreadable time of day " + clock + "; the reminder was set for the start of the day",
+	})
+	return day
+}
+
 func v6FilesByUUID(files []monica.V6File) map[string]monica.V6File {
 	out := make(map[string]monica.V6File, len(files))
 	for _, f := range files {
@@ -665,9 +726,6 @@ func v6RelationshipToken(rt monica.V6RelationshipType, found bool) (string, bool
 	// A user-defined type often has no key; the export uses its UUID. The
 	// roles still describe the two people, so keep the edge and say the type
 	// was genericised rather than drop it.
-	if strings.TrimSpace(rt.Name) != "" {
-		return "related_to", true
-	}
 	return "related_to", true
 }
 

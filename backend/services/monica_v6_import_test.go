@@ -43,8 +43,8 @@ func TestMonicaV6Import_FixtureLandsInRealMigratedSchema(t *testing.T) {
 	now := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
 	db, user, report, plan := importMonicaV6Fixture(t, now)
 
-	// Me, Pam, Dwight and Cece import; the partial contact is skipped and its
-	// relationship is carried by the named person.
+	// Me, Pam, Dwight and Cece import; the partial contact is skipped (and
+	// anything pointing at it would be too).
 	assert.Equal(t, 4, report.ContactsCreated)
 	assert.Equal(t, "contact/contact-me", plan.SelfContact.ExternalID)
 
@@ -119,9 +119,15 @@ func TestMonicaV6Import_FixtureLandsInRealMigratedSchema(t *testing.T) {
 	require.Len(t, byType["parent_of"], 1)
 	assert.Equal(t, byName["Michael"].VCardUID, byType["parent_of"][0].SourceID)
 	assert.Equal(t, byName["Cece"].VCardUID, byType["parent_of"][0].TargetID)
+	require.NotNil(t, byType["parent_of"][0].StartDate, "the relationship period survives")
+	assert.Equal(t, 2018, *byType["parent_of"][0].StartDate.Year)
+	assert.Equal(t, 10, *byType["parent_of"][0].StartDate.Month)
 	require.Len(t, byType["spouse_of"], 1)
 	require.Len(t, byType["related_to"], 1)
 	assert.Equal(t, "ended", byType["related_to"][0].Metadata["status"])
+	assert.Equal(t, "A user-defined type with no neutral token.", byType["related_to"][0].Metadata["notes"])
+	require.NotNil(t, byType["related_to"][0].EndDate)
+	assert.Equal(t, 2020, *byType["related_to"][0].EndDate.Year)
 
 	// Life event with both contact participants.
 	var activities []models.Activity
@@ -129,6 +135,7 @@ func TestMonicaV6Import_FixtureLandsInRealMigratedSchema(t *testing.T) {
 	require.Len(t, activities, 1)
 	assert.Equal(t, "Lunch at Cugino's", activities[0].Title)
 	assert.Equal(t, "Scranton", activities[0].Location)
+	assert.Equal(t, "Pam and Dwight argued about the beet salad.", activities[0].Description)
 	assert.Equal(t, "2025-04-30", activities[0].Date.Format("2006-01-02"))
 	var activityContacts int64
 	require.NoError(t, db.Table("activity_contacts").Where("activity_id = ?", activities[0].ID).Count(&activityContacts).Error)
@@ -145,6 +152,12 @@ func TestMonicaV6Import_FixtureLandsInRealMigratedSchema(t *testing.T) {
 	birthday := remindersByMessage["Birthday"]
 	assert.Equal(t, "yearly", birthday.Recurrence)
 	assert.Equal(t, "2027-03-25", birthday.RemindAt.Format("2006-01-02"))
+	require.NotNil(t, birthday.ReoccurFromCompletion)
+	assert.False(t, *birthday.ReoccurFromCompletion)
+	// The manual reminder's 09:00 is New York time (the reminder's own zone).
+	manual := remindersByMessage["Ask about the art school application"]
+	assert.Equal(t, "yearly", manual.Recurrence)
+	assert.True(t, time.Date(2026, 9, 1, 13, 0, 0, 0, time.UTC).Equal(manual.RemindAt), manual.RemindAt.String())
 
 	// A group becomes a circle with its current members only.
 	var circles []models.Circle

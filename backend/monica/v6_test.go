@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +72,10 @@ func TestFetchV6ExportHandshake(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/exports":
+			assert.Equal(t, "Bearer test-token", r.Header.Get("Authorization"))
+			assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
+			body, _ := io.ReadAll(r.Body)
+			assert.JSONEq(t, `{}`, string(body), "the export request asks for the whole account")
 			w.WriteHeader(http.StatusAccepted)
 			_, _ = w.Write([]byte(`{"data":{"type":"account_export","id":"export-1","attributes":{"status":"preparing"}}}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/exports/export-1":
@@ -217,8 +222,87 @@ func TestV6CreateExportRetriesExhausted(t *testing.T) {
 	}))
 	defer server.Close()
 	_, err := newTestClient(t, server.URL).FetchV6Export(context.Background())
-	assert.ErrorIs(t, err, ErrInvalidData)
+	// Exhausted 429/5xx retries mean the server is unavailable, as the classic
+	// client reports it, not that it answered like something other than Monica.
+	assert.ErrorIs(t, err, ErrUnreachable)
+	assert.NotErrorIs(t, err, ErrInvalidData)
 	assert.Equal(t, maxRetries+1, calls)
+}
+
+func TestV6RequestRetriesServerErrorThenSucceeds(t *testing.T) {
+	t.Parallel()
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		if calls == 1 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":[{"attributes":{"contact_count":7}}],"meta":{"page":1,"per_page":100,"total":1}}`))
+	}))
+	defer server.Close()
+	counts, err := newTestClient(t, server.URL).CountV6(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 7, counts.Contacts)
+	assert.Equal(t, 2, calls)
+}
+
+func TestCountV6WalksEveryPage(t *testing.T) {
+	t.Parallel()
+	var pages []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page := r.URL.Query().Get("page")
+		pages = append(pages, page)
+		assert.Equal(t, "100", r.URL.Query().Get("per_page"))
+		items := make([]map[string]any, 0, 100)
+		n := 100
+		if page == "2" {
+			n = 50
+		}
+		for i := 0; i < n; i++ {
+			items = append(items, map[string]any{"type": "vault", "id": page + "-" + strconv.Itoa(i), "attributes": map[string]int{"contact_count": 1}})
+		}
+		body, _ := json.Marshal(map[string]any{"data": items, "meta": map[string]int{"page": 1, "per_page": 100, "total": 150}})
+		_, _ = w.Write(body)
+	}))
+	defer server.Close()
+	counts, err := newTestClient(t, server.URL).CountV6(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 150, counts.Contacts)
+	assert.Equal(t, []string{"1", "2"}, pages)
+}
+
+// A server that caps per_page below the requested 100 returns short pages
+// that are not the last page; the meta total keeps the walk going.
+func TestCountV6FollowsServerCappedPageSize(t *testing.T) {
+	t.Parallel()
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		_, _ = w.Write([]byte(`{"data":[{"attributes":{"contact_count":2}}],"meta":{"page":` + r.URL.Query().Get("page") + `,"per_page":1,"total":3}}`))
+	}))
+	defer server.Close()
+	counts, err := newTestClient(t, server.URL).CountV6(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 3, calls)
+	assert.Equal(t, 6, counts.Contacts)
+}
+
+// A list whose meta carries a total but no per_page (or a server that ignores
+// ?page) must still stop: page*0 never reaches the total.
+func TestCountV6StopsWhenMetaHasNoPerPage(t *testing.T) {
+	t.Parallel()
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		_, _ = w.Write([]byte(`{"data":[{"attributes":{"contact_count":3}}],"meta":{"total":5}}`))
+	}))
+	defer server.Close()
+	counts, err := newTestClient(t, server.URL).CountV6(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 1, calls)
+	assert.Equal(t, 3, counts.Contacts)
 }
 
 func TestV6WaitExportErrorStatuses(t *testing.T) {
@@ -308,18 +392,39 @@ func TestV6DownloadErrorStatuses(t *testing.T) {
 	}
 }
 
-func TestV6RequestHonoursContextCancellation(t *testing.T) {
+func TestV6RequestCancelledBeforeTheRequest(t *testing.T) {
 	t.Parallel()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	client := newTestClient(t, "http://monica.example.test")
+	client.http.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+		t.Error("no request may be sent on a cancelled context")
+		return nil, errors.New("unreachable")
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := client.CountV6(ctx)
+	assert.ErrorIs(t, err, context.Canceled)
+}
+
+// TestV6RequestCancelledDuringRetryWait cancels while the client is honouring
+// a long Retry-After: the wait must end at once with the cancellation.
+func TestV6RequestCancelledDuringRetryWait(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
 		w.Header().Set("Retry-After", "90")
 		w.WriteHeader(http.StatusTooManyRequests)
+		go func() { time.Sleep(20 * time.Millisecond); cancel() }()
 	}))
 	defer server.Close()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
+	start := time.Now()
 	_, err := newTestClient(t, server.URL).CountV6(ctx)
-	assert.Error(t, err)
+	assert.ErrorIs(t, err, context.Canceled)
+	assert.Less(t, time.Since(start), 10*time.Second, "the retry wait must not outlive the context")
+	assert.Equal(t, 1, calls)
 }
 
 func TestV6RequestTransportErrors(t *testing.T) {

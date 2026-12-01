@@ -1000,6 +1000,24 @@ private fun localizedReason(reason: ErrorReason?): String? {
         ErrorReasonCode.MONICA_UNREACHABLE ->
             stringResource(R.string.error_reason_monica_unreachable)
 
+        ErrorReasonCode.MONICA_VERSION_CHANDLER_UNSUPPORTED ->
+            stringResource(R.string.error_reason_monica_version_chandler_unsupported)
+
+        ErrorReasonCode.MONICA_VERSION_NEWER_THAN_TESTED ->
+            stringResource(R.string.error_reason_monica_version_newer_than_tested)
+
+        ErrorReasonCode.MONICA_VERSION_UNKNOWN ->
+            stringResource(R.string.error_reason_monica_version_unknown)
+
+        ErrorReasonCode.MONICA_V6_EXPORT_SCOPE ->
+            stringResource(R.string.error_reason_monica_v6_export_scope)
+
+        ErrorReasonCode.MONICA_V6_EXPORT_FAILED ->
+            stringResource(R.string.error_reason_monica_v6_export_failed)
+
+        ErrorReasonCode.MONICA_V6_EXPORT_FORMAT ->
+            stringResource(R.string.error_reason_monica_v6_export_format)
+
         ErrorReasonCode.MONICA_TOO_MANY_CONTACTS -> {
             val total = reason.int("total")
             val max = reason.int("max")

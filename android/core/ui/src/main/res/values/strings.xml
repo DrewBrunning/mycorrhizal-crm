@@ -3288,9 +3288,9 @@
     <string name="error_reason_monica_fetch_in_progress">A fetch is already running for this session</string>
     <string name="error_reason_monica_not_fetched">The Monica data is not fetched yet</string>
     <string name="error_reason_monica_v6_export_scope">A Monica v6 import needs an API key with the sensitive-fields scope, because the account export contains every value.</string>
-    <string name="error_reason_monica_v6_export_failed">Monica could not build the account export. Try again, or check the server's queue and storage.</string>
+    <string name="error_reason_monica_v6_export_failed">The Monica account export did not finish: it failed, expired or was not ready in time. Try again, or check the server\'s queue and storage.</string>
     <string name="error_reason_monica_v6_export_format">The Monica account export is not a v6 export this importer understands.</string>
-    <string name="error_reason_monica_version_chandler_unsupported">Monica's v5 beta (Chandler) can't be imported directly. Export your contacts as vCards from Chandler, or connect to it over CardDAV, and import them with the vCard or CardDAV import.</string>
+    <string name="error_reason_monica_version_chandler_unsupported">Monica\'s v5 beta (Chandler) can\'t be imported directly. Export your contacts as vCards from Chandler, or connect to it over CardDAV, and import them with the vCard or CardDAV import.</string>
     <string name="error_reason_monica_version_newer_than_tested">This Monica looks newer than the v6 versions the importer was tested with.</string>
     <string name="error_reason_monica_version_unknown">The server did not answer like any Monica version the importer knows.</string>
     <string name="error_reason_bundle_session_not_found">Import session expired or not found</string>

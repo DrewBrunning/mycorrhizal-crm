@@ -163,6 +163,8 @@ func TestLeadingMajor(t *testing.T) {
 		"12.3":            12,
 		"preview":         -1,
 		"":                -1,
+		"6":               6,
+		" 6.0 ":           6,
 	}
 	for input, want := range cases {
 		assert.Equal(t, want, leadingMajor(input), input)
@@ -244,13 +246,27 @@ func TestDetectServerFailuresAndProbeErrors(t *testing.T) {
 		assert.ErrorIs(t, err, ErrUnreachable)
 	})
 
-	t.Run("cancelled context before the request", func(t *testing.T) {
+	t.Run("limiter refuses before the request", func(t *testing.T) {
 		client := newTestClient(t, "http://monica.example.test")
 		client.limiter = rate.NewLimiter(rate.Every(time.Hour), 0)
+		client.http.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+			t.Error("no request may be sent when the limiter refuses")
+			return nil, errors.New("unreachable")
+		})
+		_, err := client.Detect(context.Background())
+		assert.Error(t, err)
+	})
+
+	t.Run("cancelled context before the request", func(t *testing.T) {
+		client := newTestClient(t, "http://monica.example.test")
+		client.http.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+			t.Error("no request may be sent on a cancelled context")
+			return nil, errors.New("unreachable")
+		})
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 		_, err := client.Detect(ctx)
-		assert.Error(t, err)
+		assert.ErrorIs(t, err, context.Canceled)
 	})
 
 	t.Run("cancelled during the request", func(t *testing.T) {
@@ -258,10 +274,76 @@ func TestDetectServerFailuresAndProbeErrors(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		client.http.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
 			cancel()
-			return nil, context.Canceled
+			return nil, errors.New("connection reset")
 		})
 		_, err := client.Detect(ctx)
-		assert.Error(t, err)
+		assert.ErrorIs(t, err, context.Canceled, "a cancelled probe reports the cancellation, not ErrUnreachable")
+	})
+}
+
+// TestDetectStatusProbeCarriesNoToken pins the reason the status probe runs
+// first: a mistyped URL must not receive the API token before the server has
+// identified itself as Monica v6.
+func TestDetectStatusProbeCarriesNoToken(t *testing.T) {
+	t.Parallel()
+	for _, version := range []string{"6.0.0-preview.1", "7.0.0", "1.2.3"} {
+		t.Run(version, func(t *testing.T) {
+			t.Parallel()
+			var statusCalls int
+			server := detectServer(t, map[string]http.HandlerFunc{
+				"/api/v1/status": func(w http.ResponseWriter, r *http.Request) {
+					statusCalls++
+					assert.Empty(t, r.Header.Get("Authorization"), "the status probe must not carry the API token")
+					_, _ = w.Write([]byte(`{"status":"ok","version":"` + version + `"}`))
+				},
+			})
+			defer server.Close()
+			_, _ = newTestClient(t, server.URL).Detect(context.Background())
+			assert.Equal(t, 1, statusCalls)
+		})
+	}
+}
+
+func TestDetectEdgeStatuses(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		routes map[string]http.HandlerFunc
+		want   error
+	}{
+		{"status probe rate limited", map[string]http.HandlerFunc{
+			"/api/v1/status": func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) },
+		}, ErrUnreachable},
+		{"classic probe forbidden", map[string]http.HandlerFunc{
+			"/api/contacts": func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) },
+		}, ErrUnauthorized},
+		{"classic probe rate limited", map[string]http.HandlerFunc{
+			"/api/contacts": func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) },
+		}, ErrUnreachable},
+		{"vault probe forbidden", map[string]http.HandlerFunc{
+			"/api/user":   func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{}`)) },
+			"/api/vaults": func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) },
+		}, ErrUnauthorized},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			server := detectServer(t, tc.routes)
+			defer server.Close()
+			_, err := newTestClient(t, server.URL).Detect(context.Background())
+			assert.ErrorIs(t, err, tc.want)
+		})
+	}
+
+	t.Run("a status without a version string falls through", func(t *testing.T) {
+		t.Parallel()
+		server := detectServer(t, map[string]http.HandlerFunc{
+			"/api/v1/status": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"status":"ok"}`)) },
+		})
+		defer server.Close()
+		info, err := newTestClient(t, server.URL).Detect(context.Background())
+		require.NoError(t, err)
+		assert.Equal(t, GenerationUnknown, info.Generation)
 	})
 }
 

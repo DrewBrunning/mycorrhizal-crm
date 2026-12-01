@@ -60,6 +60,48 @@ func TestMonicaV6ImportSession_ConnectFetchPreview(t *testing.T) {
 	assert.NotEmpty(t, preview.LossReport, "profiles and unknown fields are named in the loss report")
 }
 
+// TestMonicaV6ImportSession_IncludeRelationships drives the v6 branch with
+// the relationship checkbox on: the export's edges reach the preview (the
+// fixture test pins how they land in the database).
+func TestMonicaV6ImportSession_IncludeRelationships(t *testing.T) {
+	monica.DisableRateLimitForTesting()
+	fixture, err := os.ReadFile(findUp(t, monicaV6ExportRelPath))
+	require.NoError(t, err)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/v1/status":
+			assert.Empty(t, r.Header.Get("Authorization"))
+			_, _ = w.Write([]byte(`{"status":"ok","version":"6.0.0-preview.1"}`))
+		case r.URL.Path == "/api/v1/vaults":
+			_, _ = w.Write([]byte(`{"data":[{"attributes":{"contact_count":5}}],"meta":{"page":1,"per_page":100,"total":1}}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/exports":
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"data":{"id":"export-1","attributes":{"status":"preparing"}}}`))
+		case r.URL.Path == "/api/v1/exports/export-1":
+			_, _ = w.Write([]byte(`{"data":{"id":"export-1","attributes":{"status":"ready"}}}`))
+		case r.URL.Path == "/api/v1/exports/export-1/download":
+			_, _ = w.Write(fixture)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	db := setupSourceImportTestDB(t)
+	user := createSourceImportUser(t, db)
+	log := monicaTestLogger(&syncBuffer{})
+	mgr := NewMonicaImportManager()
+	resp, appErr := mgr.Connect(context.Background(), user.ID,
+		models.MonicaConnectRequest{BaseURL: srv.URL, APIToken: monicaTestToken}, false)
+	require.Nil(t, appErr)
+	require.Nil(t, mgr.StartFetch(db, user.ID, models.MonicaFetchRequest{SessionID: resp.SessionID, IncludeRelationships: true}, log))
+	waitForPhase(t, mgr, user.ID, resp.SessionID, models.MonicaPhaseReady)
+
+	preview, appErr := mgr.Preview(user.ID, resp.SessionID)
+	require.Nil(t, appErr)
+	assert.Equal(t, 3, preview.Totals.Relationships, "parent, spouse and the user-defined type")
+}
+
 func TestMonicaV6ImportSession_ChandlerIsRefused(t *testing.T) {
 	monica.DisableRateLimitForTesting()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

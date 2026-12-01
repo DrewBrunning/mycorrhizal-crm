@@ -808,7 +808,7 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonMonicaVersionNewer:           {Template: "This Monica looks newer than the v6 versions the importer was tested with."},
 	ReasonMonicaVersionUnknown:         {Template: "The server did not answer like any Monica version the importer knows."},
 	ReasonMonicaV6ExportScope:          {Template: "A Monica v6 import needs an API key with the sensitive-fields scope, because the account export contains every value."},
-	ReasonMonicaV6ExportFailed:         {Template: "Monica could not build the account export. Try again, or check the server's queue and storage."},
+	ReasonMonicaV6ExportFailed:         {Template: "The Monica account export did not finish: it failed, expired or was not ready in time. Try again, or check the server's queue and storage."},
 	ReasonMonicaV6ExportFormat:         {Template: "The Monica account export is not a v6 export this importer understands."},
 	ReasonBundleSessionNotFound:        {Template: "Import session expired or not found"},
 	ReasonBundleSessionExpired:         {Template: "Import session expired"},

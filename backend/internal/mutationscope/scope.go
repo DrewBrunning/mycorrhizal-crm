@@ -128,6 +128,7 @@ var Scopes = []Scope{
 			"meerkat_import_session.go",
 			"monica_import.go",
 			"monica_import_session.go",
+			"monica_v6_import.go",
 			"source_import_session.go",
 		},
 		Efficacy:       85,

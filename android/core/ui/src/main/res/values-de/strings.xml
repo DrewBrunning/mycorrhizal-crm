@@ -3269,7 +3269,7 @@
     <string name="error_reason_monica_fetch_in_progress">Für diese Sitzung läuft bereits ein Abruf</string>
     <string name="error_reason_monica_not_fetched">Die Monica-Daten wurden noch nicht abgerufen</string>
     <string name="error_reason_monica_v6_export_scope">Ein Monica-v6-Import benötigt einen API-Schlüssel mit dem Sensitive-Fields-Berechtigungsumfang, weil der Kontenexport jeden Wert enthält.</string>
-    <string name="error_reason_monica_v6_export_failed">Monica konnte den Kontenexport nicht erstellen. Versuchen Sie es erneut oder prüfen Sie Warteschlange und Speicher des Servers.</string>
+    <string name="error_reason_monica_v6_export_failed">Der Monica-Kontenexport wurde nicht abgeschlossen: Er ist fehlgeschlagen, abgelaufen oder war nicht rechtzeitig bereit. Versuchen Sie es erneut oder prüfen Sie Warteschlange und Speicher des Servers.</string>
     <string name="error_reason_monica_v6_export_format">Der Monica-Kontenexport ist kein v6-Export, den dieser Importer versteht.</string>
     <string name="error_reason_monica_version_chandler_unsupported">Monikas v5-Beta (Chandler) kann nicht direkt importiert werden. Exportieren Sie Ihre Kontakte als vCards aus Chandler oder verbinden Sie sich per CardDAV und importieren Sie sie mit dem vCard- oder CardDAV-Import.</string>
     <string name="error_reason_monica_version_newer_than_tested">Diese Monica-Version wirkt neuer als die v6-Versionen, mit denen der Importer getestet wurde.</string>

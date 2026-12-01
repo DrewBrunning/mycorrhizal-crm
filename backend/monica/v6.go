@@ -234,6 +234,8 @@ type V6Group struct {
 	CreatedAt   string            `json:"created_at"`
 	Name        string            `json:"name"`
 	Description *string           `json:"description"`
+	StartedOn   *string           `json:"started_on"`
+	EndedOn     *string           `json:"ended_on"`
 	Members     []V6Member        `json:"members"`
 	Notes       []V6GroupNote     `json:"notes"`
 	Files       []string          `json:"files"`
@@ -494,7 +496,11 @@ func v6ListAll[T any](ctx context.Context, c *Client, path string) ([]v6Resource
 		if len(resp.Data) == 0 {
 			return all, nil
 		}
-		if resp.Meta.Total > 0 {
+		// Trust the meta total only when it comes with the page size the
+		// server actually used (it may cap per_page below ours); without
+		// per_page, page*0 never reaches the total, so fall back to the
+		// short-page rule instead of walking to maxPages.
+		if resp.Meta.Total > 0 && resp.Meta.PerPage > 0 {
 			if page*resp.Meta.PerPage >= resp.Meta.Total {
 				return all, nil
 			}
@@ -506,8 +512,8 @@ func v6ListAll[T any](ctx context.Context, c *Client, path string) ([]v6Resource
 }
 
 // v6Request performs one rate-limited request against the v6 API, retrying
-// 429/5xx the same way the classic client does. The caller classifies the
-// returned status.
+// 429/5xx the same way the classic client does and returning ErrUnreachable
+// once the retries are spent. The caller classifies any other status.
 func (c *Client) v6Request(ctx context.Context, method, path string, query url.Values, body []byte) (int, []byte, error) {
 	u := *c.baseURL
 	u.Path = c.baseURL.Path + path
@@ -549,7 +555,9 @@ func (c *Client) v6Request(ctx context.Context, method, path string, query url.V
 			delay := retryDelay(resp)
 			resp.Body.Close()
 			if !retry {
-				return resp.StatusCode, nil, nil
+				// Same classification as the classic client: a server that
+				// stays rate-limited or broken is unreachable, not "not Monica".
+				return 0, nil, fmt.Errorf("%w: status %d after %d attempts", ErrUnreachable, resp.StatusCode, attempt+1)
 			}
 			select {
 			case <-ctx.Done():

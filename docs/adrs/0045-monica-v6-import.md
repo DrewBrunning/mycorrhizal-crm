@@ -141,3 +141,11 @@ to fork the UI now.
    answer stay "mint a key with the scope"?
 5. How should a live v6 preview show the export's background job (creation, queue wait, size) in the
    wizard's progress phases?
+6. Does the export mark individual values as sensitive? The sensitive-fields scope exists because it
+   carries them, but the hand-built fixture has no such flag and every value imports as `normal`.
+   A real capture must answer this before shipping: a sensitive value imported as `normal` leaves
+   the instance through CardDAV sync and shares, so it needs to map to `private`/`secret`.
+7. Should the importer delete the server-side export once it has downloaded it? The document holds
+   every sensitive value of the account and otherwise stays on the Monica instance until it
+   expires. The prototype does not call a delete route because none is confirmed in the export
+   API; the capture should check for one.
