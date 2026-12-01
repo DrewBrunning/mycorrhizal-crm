@@ -61,7 +61,11 @@ text, every fill colour used as a meaningful non-text element, and the focus rin
 
 `action.selected` and `action.hover` are grounds too: the opaque colours behind selected and hovered
 rows. Every rule above holds on them except `border.strong`, because outlined fields do not sit inside
-selected rows. They must also stay visibly apart, measured as OKLab distance: `action.selected` at
+selected rows. `border.strong` is excluded for a reason: a form-control border needs 3:1 only against the
+colour just outside it, and selected and hover colours fill selectable rows. A selectable row never
+contains an outlined input (an interactive control nested inside an interactive row breaks tap
+handling on mobile), so no `border.strong` outline is ever drawn on `action.selected` or
+`action.hover`. They must also stay visibly apart, measured as OKLab distance: `action.selected` at
 least 0.020 from each of `background.default|paper` and `surface.raised`, `action.hover` at least
 0.010 from each, and `action.selected` at least 0.010 from `action.hover`. Selection is never colour
 alone (WCAG 1.4.1): selected rows also carry a 3px inline-start bar in `primary.main` (selected
