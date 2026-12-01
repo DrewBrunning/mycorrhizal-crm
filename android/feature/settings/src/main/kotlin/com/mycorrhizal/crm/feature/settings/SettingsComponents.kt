@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.ScreenTitle
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /* Issue #1759: the building blocks shared by the Settings root and its grouped sub-screens, so a
  * row, a section heading and a sub-screen frame look and behave the same everywhere.
@@ -252,7 +254,12 @@ internal fun SettingsToggleRow(
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f).padding(end = 16.dp)
         )
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        )
     }
 }
 
@@ -295,7 +302,7 @@ internal fun SettingsSaveButton(
                     } else if (!canSave) {
                         stateDescription = disabledHint
                     }
-                }
+                }.focusRing()
         ) {
             if (isSaving) {
                 CircularProgressIndicator(
@@ -332,7 +339,7 @@ internal fun SettingsDropdown(
         Box {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 Text(
                     text = if (value.isEmpty()) {

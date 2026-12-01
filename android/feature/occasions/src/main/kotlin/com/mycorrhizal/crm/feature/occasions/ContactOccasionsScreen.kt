@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -27,7 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -78,6 +78,8 @@ import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ScreenTitle
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import java.time.LocalDate
 import java.time.Month
@@ -157,7 +159,10 @@ fun ContactOccasionsScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -264,13 +269,16 @@ fun ContactOccasionsScreen(
             title = { Text(stringResource(R.string.occasion_ob_delete_title)) },
             text = { Text(stringResource(R.string.occasions_delete_confirm, target.label)) },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.delete(target.id)
-                    pendingDelete = null
-                }) { Text(stringResource(R.string.action_delete)) }
+                TextButton(
+                    onClick = {
+                        viewModel.delete(target.id)
+                        pendingDelete = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -480,7 +488,7 @@ private fun OccasionObligationForm(
             // The stored token ("gift") is shown as its label; typing a label maps back to the
             // token, and any other text is a custom kind kept verbatim (issue #2626).
             val kindLabels = OccasionObligationKinds.ALL.associateWith { obligationKindText(it) }
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = kindLabels[kind] ?: kind,
                 onValueChange = { kind = kindFromInput(it, kindLabels) },
                 label = { Text(stringResource(R.string.occasion_ob_kind)) },
@@ -496,7 +504,7 @@ private fun OccasionObligationForm(
                     )
                 }
             }
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = label,
                 onValueChange = { label = it },
                 label = { Text(stringResource(R.string.occasion_ob_label)) },
@@ -561,7 +569,7 @@ private fun OccasionObligationForm(
                 },
                 modifier = Modifier.testTag("occasion-ob-day")
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = leadTime,
                 onValueChange = { leadTime = it },
                 label = { Text(stringResource(R.string.occasion_ob_lead_time)) },
@@ -586,7 +594,11 @@ private fun OccasionObligationForm(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(stringResource(R.string.occasion_ob_active))
-                Switch(checked = active, onCheckedChange = null)
+                Switch(
+                    checked = active,
+                    onCheckedChange = null,
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                )
             }
             LabelledDropdown(
                 label = stringResource(R.string.occasions_sensitivity),
@@ -597,7 +609,7 @@ private fun OccasionObligationForm(
                 onSelect = { sensitivity = it },
                 modifier = Modifier.testTag("occasion-ob-sensitivity")
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
                 label = { Text(stringResource(R.string.occasions_notes)) },

@@ -17,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,7 +40,9 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
@@ -171,7 +172,7 @@ fun NoteFormContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = state.content,
             onValueChange = onContentChange,
             label = { Text(stringResource(R.string.note_content)) },
@@ -208,11 +209,11 @@ fun NoteFormContent(
                     modifier = Modifier.weight(1f)
                 )
                 if (!changing) {
-                    TextButton(onClick = { changing = true }) {
+                    TextButton(onClick = { changing = true }, modifier = Modifier.focusRing()) {
                         Text(stringResource(R.string.note_change_contact))
                     }
                 }
-                TextButton(onClick = onClearContact) {
+                TextButton(onClick = onClearContact, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.note_clear_contact))
                 }
             }
@@ -256,7 +257,10 @@ fun NoteFormContent(
             )
         ) {
             HorizontalDivider()
-            OutlinedButton(onClick = { onShare(uuid) }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { onShare(uuid) },
+                modifier = Modifier.fillMaxWidth().focusRing()
+            ) {
                 Text(stringResource(R.string.shares_standing_title_note))
             }
         }

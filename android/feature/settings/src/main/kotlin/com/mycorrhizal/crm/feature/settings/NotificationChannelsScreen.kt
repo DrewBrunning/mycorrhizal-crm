@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,7 +20,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -62,7 +64,10 @@ fun NotificationChannelsScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -162,7 +167,7 @@ fun NotificationChannelsContent(
                 checked = state.notifyNtfy,
                 onCheckedChange = onNotifyNtfyChange
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.ntfyUrl,
                 onValueChange = onNtfyUrlChange,
                 label = { Text(stringResource(R.string.settings_notifications_ntfy_url)) },
@@ -170,7 +175,7 @@ fun NotificationChannelsContent(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.ntfyTopic,
                 onValueChange = onNtfyTopicChange,
                 label = { Text(stringResource(R.string.settings_notifications_ntfy_topic)) },
@@ -178,7 +183,7 @@ fun NotificationChannelsContent(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.ntfyToken,
                 onValueChange = onNtfyTokenChange,
                 label = { Text(stringResource(R.string.settings_notifications_ntfy_token)) },
@@ -203,7 +208,7 @@ fun NotificationChannelsContent(
                 modifier = Modifier.fillMaxWidth()
             )
             if (state.ntfyHasToken && !state.clearNtfyToken) {
-                TextButton(onClick = onClearNtfyToken) {
+                TextButton(onClick = onClearNtfyToken, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.settings_notifications_ntfy_token_remove))
                 }
             }
@@ -224,7 +229,7 @@ fun NotificationChannelsContent(
                 checked = state.notifyGotify,
                 onCheckedChange = onNotifyGotifyChange
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.gotifyUrl,
                 onValueChange = onGotifyUrlChange,
                 label = { Text(stringResource(R.string.settings_notifications_gotify_url)) },
@@ -232,7 +237,7 @@ fun NotificationChannelsContent(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.gotifyToken,
                 onValueChange = onGotifyTokenChange,
                 label = { Text(stringResource(R.string.settings_notifications_gotify_token)) },
@@ -288,7 +293,7 @@ fun NotificationChannelsContent(
                 enabled = !state.isSaving,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { if (state.isSaving) stateDescription = savingLabel }
+                    .semantics { if (state.isSaving) stateDescription = savingLabel }.focusRing()
             ) {
                 if (state.isSaving) {
                     CircularProgressIndicator(
@@ -317,7 +322,11 @@ private fun ChannelToggle(label: String, checked: Boolean, onCheckedChange: (Boo
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        )
     }
 }
 
@@ -326,7 +335,7 @@ private fun TestButton(enabled: Boolean, testing: Boolean, onClick: () -> Unit) 
     Button(
         onClick = onClick,
         enabled = enabled && !testing,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().focusRing()
     ) {
         if (testing) {
             CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp), strokeWidth = 2.dp)

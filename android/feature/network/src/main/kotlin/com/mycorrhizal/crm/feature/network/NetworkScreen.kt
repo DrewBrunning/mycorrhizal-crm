@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Business
@@ -29,7 +30,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -69,7 +69,9 @@ import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.HealthScoreDot
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.entityRoleLabelRes
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.healthBandLabel
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.relationshipRoleLabel
@@ -220,7 +222,7 @@ fun NetworkScreenContent(
                             text = stringResource(R.string.network_pick_prompt),
                             style = MaterialTheme.typography.bodyLarge
                         )
-                        OutlinedButton(onClick = onOpenPicker) {
+                        OutlinedButton(onClick = onOpenPicker, modifier = Modifier.focusRing()) {
                             Text(stringResource(R.string.network_pick_button))
                         }
                     }
@@ -334,7 +336,7 @@ private fun NetworkControls(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            TextButton(onClick = onOpenPicker) {
+            TextButton(onClick = onOpenPicker, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.network_change))
             }
         }
@@ -354,7 +356,7 @@ private fun NetworkControls(
                     selected = uiState.depth == depth,
                     onClick = { onDepthChange(depth) },
                     label = { Text(depth.toString()) },
-                    modifier = Modifier.testTag("depth-$depth")
+                    modifier = Modifier.testTag("depth-$depth").focusRing()
                 )
             }
             if (uiState.circles.isNotEmpty()) {
@@ -368,7 +370,7 @@ private fun NetworkControls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = uiState.relationInput,
                 onValueChange = onRelationInputChange,
                 label = { Text(stringResource(R.string.network_relation)) },
@@ -378,7 +380,7 @@ private fun NetworkControls(
             )
             TextButton(
                 onClick = onRelationApply,
-                modifier = Modifier.testTag("relation-apply")
+                modifier = Modifier.testTag("relation-apply").focusRing()
             ) {
                 Text(stringResource(R.string.network_relation_apply))
             }
@@ -404,7 +406,11 @@ private fun NetworkControls(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
-                Switch(checked = uiState.showEntities, onCheckedChange = null)
+                Switch(
+                    checked = uiState.showEntities,
+                    onCheckedChange = null,
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                )
             }
         }
     }
@@ -417,7 +423,7 @@ private fun CircleFilter(uiState: NetworkUiState, onCircleSelect: (String?) -> U
     Box {
         OutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier.testTag("circle-filter")
+            modifier = Modifier.testTag("circle-filter").focusRing()
         ) {
             Text(
                 text = selectedName ?: stringResource(R.string.network_all_circles),
@@ -472,7 +478,7 @@ private fun NetworkList(
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        TextButton(onClick = onRefresh) {
+                        TextButton(onClick = onRefresh, modifier = Modifier.focusRing()) {
                             Text(stringResource(R.string.action_retry))
                         }
                     }
@@ -709,7 +715,7 @@ internal fun ContactPickerDialog(
         title = { Text(stringResource(R.string.network_pick_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = uiState.contactSearchQuery,
                     onValueChange = onSearch,
                     label = { Text(stringResource(R.string.network_search_contacts)) },
@@ -752,7 +758,10 @@ internal fun ContactPickerDialog(
         // One dismiss action only: the dialog has nothing to confirm (a tap on a result selects).
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

@@ -55,6 +55,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.activityTypeLabel
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -202,7 +203,8 @@ fun ActivitiesInboxScreenContent(
                                     ) {
                                         Button(
                                             onClick = onLoadMore,
-                                            enabled = !state.isLoadingMore
+                                            enabled = !state.isLoadingMore,
+                                            modifier = Modifier.focusRing()
                                         ) {
                                             Text(stringResource(R.string.action_load_more))
                                         }
@@ -229,15 +231,18 @@ fun ActivitiesInboxScreenContent(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onDelete(activity.id)
-                    pendingDelete = null
-                }) {
+                TextButton(
+                    onClick = {
+                        onDelete(activity.id)
+                        pendingDelete = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -318,7 +323,7 @@ private fun InboxActivityRow(
                             // separate touch-dispatch expansion) only a real height constraint
                             // changes what accessibility services see; minimumInteractiveComponentSize
                             // reserves layout space only, it does not change reported bounds.
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.heightIn(min = 48.dp).focusRing()
                         )
                     }
                 }

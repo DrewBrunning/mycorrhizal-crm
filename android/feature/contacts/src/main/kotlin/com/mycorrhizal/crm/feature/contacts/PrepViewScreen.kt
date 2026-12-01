@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -61,6 +62,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AmbientExplanation
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.humanizeToken
 import com.mycorrhizal.crm.ui.components.lifeEventTypeLabel
 import com.mycorrhizal.crm.ui.components.localizedMessage
@@ -97,7 +99,10 @@ fun PrepViewScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -163,7 +168,7 @@ private fun PrepErrorState(message: String, onRetry: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) {
+        Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp).focusRing()) {
             Text(stringResource(R.string.action_retry))
         }
     }
@@ -369,7 +374,8 @@ private fun PrepHeader(briefing: ContactBriefing) {
             if (briefing.kind == "animal") {
                 AssistChip(
                     onClick = {},
-                    label = { Text(stringResource(R.string.contact_kind_animal)) }
+                    label = { Text(stringResource(R.string.contact_kind_animal)) },
+                    modifier = Modifier.focusRing()
                 )
             }
         }
@@ -577,7 +583,8 @@ private fun UpcomingDateRow(d: BriefingUpcomingDate, dateFormat: String, today: 
                         d.daysUntil
                     )
                 )
-            }
+            },
+            modifier = Modifier.focusRing()
         )
     }
 }

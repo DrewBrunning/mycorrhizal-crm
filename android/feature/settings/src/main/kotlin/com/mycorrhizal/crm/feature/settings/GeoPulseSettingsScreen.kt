@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -20,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -62,7 +64,10 @@ fun GeoPulseSettingsScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -106,7 +111,8 @@ fun GeoPulseSettingsScreen(
                     onClick = {
                         showRemoveConfirm = false
                         viewModel.remove()
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(
                         stringResource(R.string.geopulse_settings_remove),
@@ -116,7 +122,8 @@ fun GeoPulseSettingsScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { showRemoveConfirm = false }
+                    onClick = { showRemoveConfirm = false },
+                    modifier = Modifier.focusRing()
                 ) { Text(stringResource(R.string.action_cancel)) }
             }
         )
@@ -168,7 +175,7 @@ fun GeoPulseSettingsContent(
             )
         }
 
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = state.baseUrl,
             onValueChange = onBaseUrlChange,
             label = {
@@ -181,7 +188,7 @@ fun GeoPulseSettingsContent(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = state.apiKey,
             onValueChange = onApiKeyChange,
             label = {
@@ -219,7 +226,7 @@ fun GeoPulseSettingsContent(
             Button(
                 onClick = onTest,
                 enabled = !state.isTesting,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 if (state.isTesting) {
                     CircularProgressIndicator(
@@ -269,7 +276,7 @@ fun GeoPulseSettingsContent(
             OutlinedButton(
                 onClick = onRemove,
                 enabled = !state.isRemoving,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 if (state.isRemoving) {
                     CircularProgressIndicator(

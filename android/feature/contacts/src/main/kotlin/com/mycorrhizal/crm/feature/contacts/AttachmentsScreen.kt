@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
@@ -66,6 +67,7 @@ import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListBottomPadding
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -173,7 +175,10 @@ fun AttachmentsScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -318,13 +323,14 @@ fun AttachmentsScreenContent(
                     onClick = {
                         pendingDelete = null
                         onDelete(attachment)
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.attachments_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -375,7 +381,9 @@ private fun AttachmentRow(
         } else {
             IconButton(
                 onClick = onDelete,
-                modifier = Modifier.testTag("delete-attachment-${attachment.id}")
+                modifier = Modifier.testTag(
+                    "delete-attachment-${attachment.id}"
+                ).focusRing(shape = CircleShape)
             ) {
                 Icon(
                     Icons.Outlined.Delete,

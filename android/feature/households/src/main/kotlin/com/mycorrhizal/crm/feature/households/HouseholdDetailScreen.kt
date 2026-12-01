@@ -27,7 +27,6 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -61,6 +60,8 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -354,7 +355,7 @@ private fun HouseholdRolePicker(
         expanded = expanded,
         onExpandedChange = onExpandedChange
     ) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = HouseholdRoleLabels.label(role),
             onValueChange = {},
             readOnly = true,
@@ -416,15 +417,18 @@ fun AddHouseholdMemberDialog(
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = {
-                            selectedContact = null
-                            onClearSearch()
-                        }) {
+                        TextButton(
+                            onClick = {
+                                selectedContact = null
+                                onClearSearch()
+                            },
+                            modifier = Modifier.focusRing()
+                        ) {
                             Text(stringResource(R.string.households_change_selection))
                         }
                     }
                 } else {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = query,
                         onValueChange = onQueryChange,
                         label = { Text(stringResource(R.string.households_member_search)) },
@@ -470,7 +474,7 @@ fun AddHouseholdMemberDialog(
                     expanded = roleExpanded,
                     onExpandedChange = { roleExpanded = it }
                 ) {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = HouseholdRoleLabels.label(role),
                         onValueChange = {},
                         readOnly = true,
@@ -507,13 +511,14 @@ fun AddHouseholdMemberDialog(
                 onClick = {
                     if (selectedUid != null) onConfirm(selectedUid, role)
                 },
-                enabled = selectedUid != null && selectedUid !in existingMemberUids
+                enabled = selectedUid != null && selectedUid !in existingMemberUids,
+                modifier = Modifier.focusRing()
             ) {
                 Text(stringResource(R.string.action_add))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

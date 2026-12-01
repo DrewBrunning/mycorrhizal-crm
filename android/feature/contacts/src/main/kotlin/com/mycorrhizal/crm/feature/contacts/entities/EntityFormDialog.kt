@@ -8,7 +8,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +34,8 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.DiscardChangesDialog
 import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 private const val NAME_MAX = 200
@@ -117,7 +118,7 @@ fun EntityFormDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = name,
                     onValueChange = {
                         name = it.take(NAME_MAX)
@@ -173,7 +174,7 @@ fun EntityFormDialog(
         confirmButton = {
             TextButton(
                 enabled = !saving,
-                modifier = Modifier.testTag("entity-form-save"),
+                modifier = Modifier.testTag("entity-form-save").focusRing(),
                 onClick = {
                     val trimmed = name.trim()
                     if (trimmed.isEmpty()) {
@@ -196,7 +197,7 @@ fun EntityFormDialog(
             ) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
-            TextButton(enabled = !saving, onClick = requestClose) {
+            TextButton(enabled = !saving, onClick = requestClose, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }
@@ -224,7 +225,7 @@ private fun TextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     supporting: Int? = null
 ) {
-    OutlinedTextField(
+    ThemedOutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(stringResource(label)) },

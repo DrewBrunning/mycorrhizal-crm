@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 
@@ -135,7 +136,7 @@ private fun ButtonsSection() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(onClick = {}) { Text("Filled") }
+            Button(onClick = {}, modifier = Modifier.focusRing()) { Text("Filled") }
             FilledTonalButton(onClick = {}) { Text("Tonal") }
             ElevatedButton(onClick = {}) { Text("Elevated") }
             OutlinedButton(onClick = {}) { Text("Outlined") }

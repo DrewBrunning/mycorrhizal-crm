@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -26,7 +27,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -73,7 +73,9 @@ import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ScreenTitle
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.typeOptionLabel
 
@@ -104,7 +106,10 @@ private fun SectionListScaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -170,7 +175,7 @@ private fun SectionHeading(text: String, action: (@Composable () -> Unit)? = nul
 
 @Composable
 private fun AddTextButton(label: String, tag: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.testTag(tag)) {
+    TextButton(onClick = onClick, modifier = Modifier.testTag(tag).focusRing()) {
         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(label, modifier = Modifier.padding(start = 4.dp))
     }
@@ -210,10 +215,16 @@ private fun EntryRow(
                 }
                 badges()
             }
-            IconButton(onClick = onEdit, modifier = Modifier.testTag(editTag)) {
+            IconButton(
+                onClick = onEdit,
+                modifier = Modifier.testTag(editTag).focusRing(shape = CircleShape)
+            ) {
                 Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.action_edit))
             }
-            IconButton(onClick = onDelete, modifier = Modifier.testTag(deleteTag)) {
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.testTag(deleteTag).focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.Outlined.Delete,
                     contentDescription = stringResource(R.string.action_delete)
@@ -261,7 +272,7 @@ private fun DeleteConfirmDialog(label: String, onConfirm: () -> Unit, onDismiss:
         title = { Text(stringResource(R.string.contact_section_delete_title)) },
         text = { Text(stringResource(R.string.contact_section_delete_confirm, label)) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            TextButton(onClick = onConfirm, modifier = Modifier.focusRing()) {
                 Text(
                     stringResource(R.string.action_delete),
                     color = MaterialTheme.colorScheme.error
@@ -269,7 +280,10 @@ private fun DeleteConfirmDialog(label: String, onConfirm: () -> Unit, onDismiss:
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -529,7 +543,7 @@ private fun PersonalInfoFormScreen(
                 },
                 modifier = Modifier.testTag("personal-info-kind")
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = value,
                 onValueChange = { value = it },
                 label = { Text(stringResource(R.string.contact_skills_value)) },
@@ -559,7 +573,7 @@ private fun PersonalInfoFormScreen(
                 onSelect = { level = it },
                 modifier = Modifier.testTag("personal-info-level")
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = label,
                 onValueChange = { label = it },
                 label = { Text(stringResource(R.string.contact_personal_info_label)) },
@@ -569,7 +583,7 @@ private fun PersonalInfoFormScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("personal-info-label")
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
                 label = { Text(stringResource(R.string.contact_skills_notes)) },
@@ -604,7 +618,11 @@ private fun PersonalInfoFormScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f)
                 )
-                Switch(checked = favorite, onCheckedChange = null)
+                Switch(
+                    checked = favorite,
+                    onCheckedChange = null,
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                )
             }
         }
     }
@@ -881,14 +899,14 @@ private fun PeriodFields(
     onEndChange: (String) -> Unit
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = start,
             onValueChange = onStartChange,
             label = { Text(stringResource(R.string.contact_period_from)) },
             singleLine = true,
             modifier = Modifier.weight(1f).testTag("work-period-start")
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = end,
             onValueChange = onEndChange,
             label = { Text(stringResource(R.string.contact_period_to)) },
@@ -958,14 +976,14 @@ private fun OrganizationFormScreen(
             ).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.contact_work_organization_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("organization-name")
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = department,
                 onValueChange = { department = it },
                 label = { Text(stringResource(R.string.contact_work_department_optional)) },
@@ -1050,7 +1068,7 @@ private fun TitleFormScreen(
                 onSelect = { kind = it },
                 modifier = Modifier.testTag("title-kind")
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.contact_work_title_name)) },
@@ -1088,7 +1106,7 @@ private fun WorkInformationFormScreen(
             ).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = value,
                 onValueChange = { value = it },
                 label = { Text(stringResource(R.string.contact_work_section_information)) },

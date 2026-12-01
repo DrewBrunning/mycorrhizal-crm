@@ -51,6 +51,7 @@ import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /** Issue #2302: one entity - core details, custom fields, People, and edit/merge/delete/restore. */
@@ -148,7 +149,10 @@ internal fun EntityDetailContent(
                     state.error?.let {
                         Text(it.localizedMessage(), color = MaterialTheme.colorScheme.error)
                     }
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                    TextButton(
+                        onClick = onRetry,
+                        modifier = Modifier.focusRing()
+                    ) { Text(stringResource(R.string.action_retry)) }
                 }
 
                 state.deleted -> BannerCard(
@@ -193,7 +197,7 @@ internal fun EntityDetailContent(
                         onClick = { onOpenEntity(outcome.survivor.id) },
                         modifier = Modifier.padding(
                             horizontal = 8.dp
-                        ).testTag("entity-open-survivor")
+                        ).testTag("entity-open-survivor").focusRing()
                     ) {
                         Text(
                             stringResource(
@@ -290,7 +294,7 @@ private fun BannerCard(
         OutlinedButton(
             onClick = onAction,
             enabled = enabled,
-            modifier = Modifier.testTag(actionTag)
+            modifier = Modifier.testTag(actionTag).focusRing()
         ) {
             Text(actionLabel)
         }
@@ -364,13 +368,22 @@ private fun EntityBody(
                 Modifier.padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                TextButton(onClick = onEdit, modifier = Modifier.testTag("entity-edit")) {
+                TextButton(
+                    onClick = onEdit,
+                    modifier = Modifier.testTag("entity-edit").focusRing()
+                ) {
                     Text(stringResource(R.string.shared_entities_detail_edit))
                 }
-                TextButton(onClick = onMerge, modifier = Modifier.testTag("entity-merge")) {
+                TextButton(
+                    onClick = onMerge,
+                    modifier = Modifier.testTag("entity-merge").focusRing()
+                ) {
                     Text(stringResource(R.string.shared_entities_detail_merge))
                 }
-                TextButton(onClick = onDelete, modifier = Modifier.testTag("entity-delete")) {
+                TextButton(
+                    onClick = onDelete,
+                    modifier = Modifier.testTag("entity-delete").focusRing()
+                ) {
                     Text(
                         stringResource(R.string.shared_entities_detail_delete),
                         color = MaterialTheme.colorScheme.error
@@ -587,7 +600,8 @@ internal fun EntityDeleteDialog(
                         Checkbox(
                             checked = adoptAll,
                             onCheckedChange = null,
-                            enabled = !peopleFailed
+                            enabled = !peopleFailed,
+                            modifier = Modifier.focusRing()
                         )
                         Text(
                             stringResource(
@@ -617,7 +631,7 @@ internal fun EntityDeleteDialog(
         confirmButton = {
             TextButton(
                 enabled = !deleting,
-                modifier = Modifier.testTag("entity-delete-confirm"),
+                modifier = Modifier.testTag("entity-delete-confirm").focusRing(),
                 onClick = { onConfirm(adoptAll) }
             ) {
                 Text(
@@ -627,7 +641,10 @@ internal fun EntityDeleteDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

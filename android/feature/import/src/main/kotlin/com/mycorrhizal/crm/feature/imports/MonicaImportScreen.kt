@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,7 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,6 +46,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.MonicaConnectResponse
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import kotlin.math.roundToInt
 
@@ -107,7 +109,10 @@ fun MonicaImportScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -235,7 +240,7 @@ private fun ConnectStep(
             text = stringResource(R.string.monica_import_description),
             style = MaterialTheme.typography.bodyMedium
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = uiState.baseUrl,
             onValueChange = onBaseUrlChange,
             label = { Text(stringResource(R.string.monica_import_url_label)) },
@@ -247,7 +252,7 @@ private fun ConnectStep(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth().testTag("monica-import-url")
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = uiState.apiToken,
             onValueChange = onApiTokenChange,
             label = { Text(stringResource(R.string.monica_import_token_label)) },
@@ -281,7 +286,7 @@ private fun ConnectStep(
             Button(
                 onClick = onConnect,
                 enabled = uiState.canConnect,
-                modifier = Modifier.fillMaxWidth().testTag("monica-import-connect")
+                modifier = Modifier.fillMaxWidth().testTag("monica-import-connect").focusRing()
             ) {
                 Text(
                     stringResource(
@@ -337,7 +342,7 @@ private fun OptionSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
-            modifier = Modifier.testTag(tag)
+            modifier = Modifier.testTag(tag).focusRing(shape = CircleShape)
         )
     }
 }
@@ -384,7 +389,7 @@ private fun ConnectedSummary(
         Button(
             onClick = onStart,
             enabled = enabled,
-            modifier = Modifier.testTag("monica-import-start")
+            modifier = Modifier.testTag("monica-import-start").focusRing()
         ) {
             Text(stringResource(R.string.monica_import_start))
         }

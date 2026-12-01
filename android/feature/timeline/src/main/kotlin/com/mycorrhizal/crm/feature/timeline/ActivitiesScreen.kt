@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -57,6 +58,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.activityTypeLabel
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -127,7 +129,10 @@ fun ActivitiesScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -239,7 +244,8 @@ fun ActivitiesScreenContent(
                                         ) {
                                             Button(
                                                 onClick = onLoadMore,
-                                                enabled = !state.isLoadingMore
+                                                enabled = !state.isLoadingMore,
+                                                modifier = Modifier.focusRing()
                                             ) {
                                                 Text(stringResource(R.string.action_load_more))
                                             }
@@ -267,15 +273,18 @@ fun ActivitiesScreenContent(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onDelete(activity.id)
-                    pendingDelete = null
-                }) {
+                TextButton(
+                    onClick = {
+                        onDelete(activity.id)
+                        pendingDelete = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -355,7 +364,8 @@ fun ActivityListItem(
                     contacts.forEach { contact: ContactFlat ->
                         AssistChip(
                             onClick = { onContactClick(contact.id) },
-                            label = { Text(contact.displayName) }
+                            label = { Text(contact.displayName) },
+                            modifier = Modifier.focusRing()
                         )
                     }
                 }
@@ -378,13 +388,17 @@ fun ActivityListItem(
         }
         // Issue #1763: an explicit pencil, matching preferences/relationships —
         // tapping the row still opens the same edit form.
-        IconButton(onClick = onClick) {
+        IconButton(onClick = onClick, modifier = Modifier.focusRing(shape = CircleShape)) {
             Icon(
                 Icons.Outlined.Edit,
                 contentDescription = stringResource(R.string.activity_edit)
             )
         }
-        IconButton(onClick = onDelete, enabled = !isDeleting) {
+        IconButton(
+            onClick = onDelete,
+            enabled = !isDeleting,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        ) {
             // #205: the row-action label carries the activity's title so TalkBack
             // doesn't read a bare "Delete" on every row.
             Icon(

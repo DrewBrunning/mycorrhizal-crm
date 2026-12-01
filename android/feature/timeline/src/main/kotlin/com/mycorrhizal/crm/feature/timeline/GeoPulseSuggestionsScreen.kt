@@ -49,6 +49,7 @@ import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.DateField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import java.time.ZoneId
 
@@ -147,7 +148,7 @@ fun GeoPulseSuggestionsContent(
                     Button(
                         onClick = onLookup,
                         enabled = state.date.isNotBlank() && !state.isLoading,
-                        modifier = Modifier.heightIn(min = 56.dp)
+                        modifier = Modifier.heightIn(min = 56.dp).focusRing()
                     ) {
                         Text(
                             stringResource(
@@ -197,7 +198,7 @@ fun GeoPulseSuggestionsContent(
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
                         )
-                        OutlinedButton(onClick = onOpenSettings) {
+                        OutlinedButton(onClick = onOpenSettings, modifier = Modifier.focusRing()) {
                             Text(stringResource(R.string.geopulse_open_settings))
                         }
                     }
@@ -267,7 +268,7 @@ fun GeoPulseSuggestionsContent(
                                     },
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
-                                        .semantics { contentDescription = logLabel }
+                                        .semantics { contentDescription = logLabel }.focusRing()
                                 ) {
                                     Text(stringResource(R.string.geopulse_log_activity))
                                 }

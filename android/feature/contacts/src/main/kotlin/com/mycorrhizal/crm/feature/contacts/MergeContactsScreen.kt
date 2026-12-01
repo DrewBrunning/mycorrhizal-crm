@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -46,6 +47,7 @@ import com.mycorrhizal.crm.model.network.ContactMergeAssociationCounts
 import com.mycorrhizal.crm.model.network.ContactMergeFieldConflict
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,7 +114,10 @@ fun MergeContactsScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -222,7 +227,7 @@ fun MergeContactsScreenContent(
                             it.field
                         )
                     },
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).focusRing()
                 ) {
                     Text(stringResource(R.string.merge_commit))
                 }
@@ -231,7 +236,7 @@ fun MergeContactsScreenContent(
                 Text(stringResource(R.string.merge_done), color = MaterialTheme.colorScheme.primary)
                 OutlinedButton(
                     onClick = onOpenKept,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).focusRing()
                 ) {
                     Text(stringResource(R.string.cd_open_contact))
                 }
@@ -444,7 +449,11 @@ private fun ConflictRow(
                         role = Role.RadioButton
                     )
             ) {
-                RadioButton(selected = chosen == option, onClick = null)
+                RadioButton(
+                    selected = chosen == option,
+                    onClick = null,
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                )
                 Text(option, modifier = Modifier.weight(1f))
             }
         }

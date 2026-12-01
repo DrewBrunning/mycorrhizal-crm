@@ -22,7 +22,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +50,8 @@ import com.mycorrhizal.crm.model.network.WebAuthnCredential
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessageOrServerText
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -172,7 +173,7 @@ fun PasskeysContent(
                         enabled = !state.busy,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .semantics { if (state.busy) stateDescription = addingLabel }
+                            .semantics { if (state.busy) stateDescription = addingLabel }.focusRing()
                     ) {
                         Text(stringResource(R.string.settings_passkeys_add_button))
                     }
@@ -274,7 +275,7 @@ private fun PasskeyRow(passkey: WebAuthnCredential, enabled: Boolean, onRemove: 
         TextButton(
             onClick = onRemove,
             enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = removeDescription }
+            modifier = Modifier.semantics { contentDescription = removeDescription }.focusRing()
         ) {
             Text(
                 stringResource(R.string.settings_passkeys_remove_button),
@@ -308,7 +309,7 @@ internal fun AddPasskeyDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = name,
                     onValueChange = { if (it.length <= MAX_NAME_LENGTH) name = it },
                     singleLine = true,
@@ -323,7 +324,7 @@ internal fun AddPasskeyDialog(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = code,
                         onValueChange = { code = it },
                         singleLine = true,
@@ -336,7 +337,7 @@ internal fun AddPasskeyDialog(
                         OutlinedButton(
                             onClick = { onUseExistingPasskey(name) },
                             enabled = !busy,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().focusRing()
                         ) {
                             Text(stringResource(R.string.settings_passkeys_add_use_existing))
                         }
@@ -371,13 +372,14 @@ internal fun AddPasskeyDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(name, code) },
-                enabled = !busy && (!needsProof || code.isNotBlank())
+                enabled = !busy && (!needsProof || code.isNotBlank()),
+                modifier = Modifier.focusRing()
             ) {
                 Text(stringResource(R.string.settings_passkeys_add_confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }
@@ -410,7 +412,7 @@ internal fun RemovePasskeyDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = code,
                     onValueChange = { code = it },
                     singleLine = true,
@@ -437,7 +439,7 @@ internal fun RemovePasskeyDialog(
                     OutlinedButton(
                         onClick = onUseAnotherPasskey,
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.settings_passkeys_use_another))
                     }
@@ -445,7 +447,11 @@ internal fun RemovePasskeyDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirmCode(code) }, enabled = !busy && code.isNotBlank()) {
+            TextButton(
+                onClick = { onConfirmCode(code) },
+                enabled = !busy && code.isNotBlank(),
+                modifier = Modifier.focusRing()
+            ) {
                 Text(
                     stringResource(
                         if (busy) R.string.settings_passkeys_remove_submitting else R.string.settings_passkeys_remove_confirm
@@ -454,7 +460,7 @@ internal fun RemovePasskeyDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }

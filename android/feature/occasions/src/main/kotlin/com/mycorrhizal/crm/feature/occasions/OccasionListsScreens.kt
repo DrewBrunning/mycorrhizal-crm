@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -58,6 +59,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ScreenTitle
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.currentToday
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
@@ -128,7 +130,7 @@ fun OccasionListsActions(
                     Button(
                         onClick = viewModel::download,
                         enabled = !state.isDownloading,
-                        modifier = Modifier.testTag("occasion-card-list-share")
+                        modifier = Modifier.testTag("occasion-card-list-share").focusRing()
                     ) { Text(stringResource(R.string.occasion_card_list_share)) }
                 }
                 state.error?.let { error ->
@@ -141,7 +143,7 @@ fun OccasionListsActions(
             }
         }
         Card(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenShoppingList)
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenShoppingList).focusRing()
         ) {
             Row(
                 modifier = Modifier.padding(16.dp),
@@ -195,7 +197,10 @@ private fun CardListSummaryLine(state: OccasionCardListUiState, onRetry: () -> U
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+            TextButton(
+                onClick = onRetry,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_retry)) }
         }
 
         state.isSummaryLoading -> Text(
@@ -273,7 +278,10 @@ fun GiftShoppingListScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -308,7 +316,7 @@ fun GiftShoppingListScreen(
                         state.error?.localizedMessage().orEmpty(),
                         color = MaterialTheme.colorScheme.error
                     )
-                    TextButton(onClick = viewModel::load) {
+                    TextButton(onClick = viewModel::load, modifier = Modifier.focusRing()) {
                         Text(stringResource(R.string.action_retry))
                     }
                 }
@@ -346,7 +354,8 @@ internal fun OccasionWindowChips(
             FilterChip(
                 selected = days == window,
                 onClick = { onDaysChange(window) },
-                label = { Text(occasionWindowLabel(window)) }
+                label = { Text(occasionWindowLabel(window)) },
+                modifier = Modifier.focusRing()
             )
         }
     }
@@ -360,7 +369,7 @@ private fun occasionWindowLabel(days: Int): String {
 
 @Composable
 private fun GiftShoppingRow(item: GiftShoppingItem, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing()) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

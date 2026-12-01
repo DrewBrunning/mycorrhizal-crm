@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
@@ -46,6 +47,7 @@ import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.resolveServerUri
 
 /** The stored sensitivity of an unrestricted image; a missing value reads as this. */
@@ -217,7 +219,11 @@ fun <T> OwnerImageSection(
 ) {
     if (images.isEmpty() && pendingCount == 0 && !loading) {
         Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onAdd, enabled = !busy) {
+            IconButton(
+                onClick = onAdd,
+                enabled = !busy,
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = labels.add)
             }
             Text(
@@ -248,7 +254,9 @@ fun <T> OwnerImageSection(
                     IconButton(
                         onClick = { onDelete(imageId(image)) },
                         enabled = !busy,
-                        modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
+                        modifier = Modifier.align(
+                            Alignment.TopEnd
+                        ).size(28.dp).focusRing(shape = CircleShape)
                     ) {
                         Icon(
                             Icons.Outlined.Close,
@@ -269,7 +277,11 @@ fun <T> OwnerImageSection(
         if (busy || loading) {
             CircularProgressIndicator(modifier = Modifier.size(20.dp))
         }
-        IconButton(onClick = onAdd, enabled = !busy) {
+        IconButton(
+            onClick = onAdd,
+            enabled = !busy,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        ) {
             Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = labels.add)
         }
     }

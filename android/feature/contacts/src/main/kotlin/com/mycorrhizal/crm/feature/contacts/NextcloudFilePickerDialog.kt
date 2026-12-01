@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.WebDAVItem
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Issue #236: the Nextcloud/WebDAV file picker, mirroring web's
@@ -55,7 +56,10 @@ fun NextcloudFilePickerDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
-                        TextButton(onClick = { onEnterDir(parentDirPath(browsePath) ?: "/") }) {
+                        TextButton(
+                            onClick = { onEnterDir(parentDirPath(browsePath) ?: "/") },
+                            modifier = Modifier.focusRing()
+                        ) {
                             Text(stringResource(R.string.action_back))
                         }
                     }
@@ -121,7 +125,10 @@ fun NextcloudFilePickerDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

@@ -55,6 +55,7 @@ import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.markdown.MarkdownText
 
@@ -222,7 +223,8 @@ fun NotesInboxScreenContent(
                                     ) {
                                         Button(
                                             onClick = onLoadMore,
-                                            enabled = !state.isLoadingMore
+                                            enabled = !state.isLoadingMore,
+                                            modifier = Modifier.focusRing()
                                         ) {
                                             Text(stringResource(R.string.action_load_more))
                                         }
@@ -255,13 +257,13 @@ private fun NotesScopeFilter(scope: NotesScope, onScopeChange: (NotesScope) -> U
             selected = scope == NotesScope.ALL,
             onClick = { onScopeChange(NotesScope.ALL) },
             label = { Text(stringResource(R.string.notes_filter_all)) },
-            modifier = Modifier.heightIn(min = 48.dp)
+            modifier = Modifier.heightIn(min = 48.dp).focusRing()
         )
         FilterChip(
             selected = scope == NotesScope.UNFILED,
             onClick = { onScopeChange(NotesScope.UNFILED) },
             label = { Text(stringResource(R.string.notes_filter_unfiled)) },
-            modifier = Modifier.heightIn(min = 48.dp)
+            modifier = Modifier.heightIn(min = 48.dp).focusRing()
         )
     }
 }
@@ -299,7 +301,7 @@ private fun InboxNoteRow(
                             onClick = { onContactClick(contact.id) },
                             label = { Text(contact.displayName) },
                             // #214: 48dp touch target, as in the Activities contact chips.
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.heightIn(min = 48.dp).focusRing()
                         )
                     }
                     // v1.6.0: the row's photos, as on web's /notes page.

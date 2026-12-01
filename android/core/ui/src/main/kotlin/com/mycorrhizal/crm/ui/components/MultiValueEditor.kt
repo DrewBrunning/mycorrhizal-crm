@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -20,7 +21,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -542,7 +542,7 @@ fun <T> MultiValueEditor(
         }
         // Issue #1724: visible "Add email" text (web parity) instead of a bare
         // plus whose only labelling was the generic "Add".
-        TextButton(onClick = { onChange(items + spec.blank()) }) {
+        TextButton(onClick = { onChange(items + spec.blank()) }, modifier = Modifier.focusRing()) {
             Icon(Icons.Outlined.Add, contentDescription = null)
             Spacer(Modifier.width(4.dp))
             Text(stringResource(R.string.contact_add_named, itemLabel))
@@ -589,7 +589,7 @@ private fun <T> MultiValueRow(
             // The service name (e.g. "Signal") is what the detail screen's link-action
             // resolver keys on, so it gets its own field rather than riding the generic
             // value field (issue: a handle alone never resolves to a link action).
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = spec.serviceName(item),
                 onValueChange = onServiceNameChange,
                 label = { Text(stringResource(R.string.contact_online_service_service)) },
@@ -628,7 +628,7 @@ private fun <T> MultiValueRow(
                     modifier = valueModifier.weight(1f)
                 )
             } else {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = spec.value(item),
                     onValueChange = onValueChange,
                     label = { Text(valueLabel) },
@@ -639,7 +639,11 @@ private fun <T> MultiValueRow(
                     modifier = valueModifier.weight(1f)
                 )
             }
-            IconButton(onClick = onRemove, enabled = canRemove) {
+            IconButton(
+                onClick = onRemove,
+                enabled = canRemove,
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.Outlined.Delete,
                     contentDescription = stringResource(
@@ -667,7 +671,8 @@ private fun <T> MultiValueRow(
                 FilterChip(
                     selected = spec.pref(item) == 1,
                     onClick = onPrefToggle,
-                    label = { Text(stringResource(R.string.contact_preferred)) }
+                    label = { Text(stringResource(R.string.contact_preferred)) },
+                    modifier = Modifier.focusRing()
                 )
             }
         }
@@ -696,7 +701,7 @@ fun TypeDropdown(
         onExpandedChange = { expanded = it },
         modifier = modifier
     ) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = current?.takeIf { it.isNotBlank() }?.let { typeOptionLabel(it) }.orEmpty(),
             onValueChange = {},
             readOnly = true,

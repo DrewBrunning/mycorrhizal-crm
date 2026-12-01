@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -20,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -65,7 +67,10 @@ fun NextcloudSettingsScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -110,7 +115,8 @@ fun NextcloudSettingsScreen(
                     onClick = {
                         showRemoveConfirm = false
                         viewModel.remove()
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(
                         stringResource(R.string.action_delete),
@@ -119,7 +125,10 @@ fun NextcloudSettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRemoveConfirm = false }) {
+                TextButton(
+                    onClick = { showRemoveConfirm = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -174,7 +183,7 @@ fun NextcloudSettingsContent(
                 )
             }
 
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.baseUrl,
                 onValueChange = onBaseUrlChange,
                 label = {
@@ -186,7 +195,7 @@ fun NextcloudSettingsContent(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.username,
                 onValueChange = onUsernameChange,
                 label = {
@@ -197,7 +206,7 @@ fun NextcloudSettingsContent(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.appPassword,
                 onValueChange = onAppPasswordChange,
                 label = {
@@ -229,7 +238,7 @@ fun NextcloudSettingsContent(
                     enabled =
                         !state.isTesting && state.baseUrl.isNotBlank() &&
                             state.username.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     if (state.isTesting) {
                         CircularProgressIndicator(
@@ -276,7 +285,7 @@ fun NextcloudSettingsContent(
                 OutlinedButton(
                     onClick = onRemove,
                     enabled = !state.isRemoving,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     if (state.isRemoving) {
                         CircularProgressIndicator(

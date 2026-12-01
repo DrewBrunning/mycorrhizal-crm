@@ -9,7 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,6 +24,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.BULK_EDITABLE_FIELDS
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Issue #2140: bulk "Edit fields" dialog (web parity). One text field plus a Clear checkbox per
@@ -65,7 +66,7 @@ internal fun BulkEditFieldsDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedTextField(
+                        ThemedOutlinedTextField(
                             value = values[key].orEmpty(),
                             onValueChange = { values[key] = it },
                             enabled = !isCleared,
@@ -78,7 +79,7 @@ internal fun BulkEditFieldsDialog(
                         Checkbox(
                             checked = isCleared,
                             onCheckedChange = { cleared[key] = it },
-                            modifier = Modifier.testTag("bulk-field-clear-$key")
+                            modifier = Modifier.testTag("bulk-field-clear-$key").focusRing()
                         )
                         Text(
                             stringResource(R.string.bulk_edit_fields_clear),
@@ -92,13 +93,13 @@ internal fun BulkEditFieldsDialog(
             TextButton(
                 onClick = { onApply(values.toMap(), clearKeys.toSet()) },
                 enabled = canApply,
-                modifier = Modifier.testTag("bulk-fields-apply")
+                modifier = Modifier.testTag("bulk-fields-apply").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_edit_fields_apply))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

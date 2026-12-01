@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -16,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -84,7 +84,7 @@ fun ChipListEditor(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
                 label = { Text(stringResource(R.string.contact_add)) },
@@ -93,7 +93,10 @@ fun ChipListEditor(
                 keyboardActions = KeyboardActions(onDone = { commitDraft() }),
                 modifier = Modifier.weight(1f)
             )
-            IconButton(onClick = { commitDraft() }) {
+            IconButton(
+                onClick = { commitDraft() },
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.contact_add))
             }
         }

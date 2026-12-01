@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -86,7 +87,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -183,8 +183,10 @@ import com.mycorrhizal.crm.ui.components.HealthScoreBadge
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ScreenTitle
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.contactFieldLabel
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.healthBandColor
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.looksLikeEmail
@@ -520,7 +522,10 @@ fun ContactDetailScreen(
             // with a small avatar + name once collapsed.
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back),
@@ -563,7 +568,10 @@ fun ContactDetailScreen(
                 },
                 actions = {
                     state.contact?.let { contact ->
-                        IconButton(onClick = { onEdit(contact.id) }) {
+                        IconButton(
+                            onClick = { onEdit(contact.id) },
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        ) {
                             Icon(
                                 Icons.Outlined.Edit,
                                 contentDescription = stringResource(R.string.contact_edit),
@@ -578,7 +586,10 @@ fun ContactDetailScreen(
                         // "Export" item, so the sharing group stays compact.
                         var exportExpanded by remember { mutableStateOf(false) }
                         Box {
-                            IconButton(onClick = { menuExpanded = true }) {
+                            IconButton(
+                                onClick = { menuExpanded = true },
+                                modifier = Modifier.focusRing(shape = CircleShape)
+                            ) {
                                 Icon(
                                     Icons.Outlined.MoreVert,
                                     contentDescription = stringResource(
@@ -982,7 +993,8 @@ fun ContactDetailScreen(
                     onClick = {
                         showDeleteConfirm = false
                         viewModel.deleteContact()
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(
                         stringResource(R.string.action_delete),
@@ -991,7 +1003,10 @@ fun ContactDetailScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
+                TextButton(
+                    onClick = { showDeleteConfirm = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -1022,7 +1037,8 @@ fun ContactDetailScreen(
                     onClick = {
                         showMeConfirm = false
                         viewModel.toggleMe()
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(
                         stringResource(
@@ -1032,7 +1048,7 @@ fun ContactDetailScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showMeConfirm = false }) {
+                TextButton(onClick = { showMeConfirm = false }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -1064,13 +1080,17 @@ fun ContactDetailScreen(
                     onClick = {
                         showArchiveConfirm = false
                         viewModel.setArchived(archived = true)
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.contact_archive))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showArchiveConfirm = false }) {
+                TextButton(
+                    onClick = { showArchiveConfirm = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -1094,13 +1114,17 @@ fun ContactDetailScreen(
                     onClick = {
                         showUnarchiveConfirm = false
                         viewModel.setArchived(archived = false)
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.contact_unarchive))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showUnarchiveConfirm = false }) {
+                TextButton(
+                    onClick = { showUnarchiveConfirm = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -1117,7 +1141,8 @@ fun ContactDetailScreen(
                     onClick = {
                         pendingUndoCompletionId = null
                         viewModel.undoCompletion(completionId)
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(
                         stringResource(R.string.reminder_completion_undo),
@@ -1126,7 +1151,10 @@ fun ContactDetailScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingUndoCompletionId = null }) {
+                TextButton(
+                    onClick = { pendingUndoCompletionId = null },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -1143,7 +1171,7 @@ fun ContactDetailScreen(
             text = {
                 Column {
                     TextButton(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().focusRing(),
                         onClick = {
                             photoSourceChooserOpen = false
                             photoPicker.launch(
@@ -1156,7 +1184,7 @@ fun ContactDetailScreen(
                         Text(stringResource(R.string.profile_picture_source_gallery))
                     }
                     TextButton(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().focusRing(),
                         onClick = {
                             photoSourceChooserOpen = false
                             immichPickerOpen = true
@@ -1168,7 +1196,10 @@ fun ContactDetailScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { photoSourceChooserOpen = false }) {
+                TextButton(
+                    onClick = { photoSourceChooserOpen = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -1196,7 +1227,8 @@ fun ContactDetailScreen(
                     onClick = {
                         pendingExternalLinkDelete = null
                         viewModel.deleteExternalIdentity(identity.id)
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(
                         stringResource(R.string.action_delete),
@@ -1205,7 +1237,10 @@ fun ContactDetailScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingExternalLinkDelete = null }) {
+                TextButton(
+                    onClick = { pendingExternalLinkDelete = null },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -1222,7 +1257,8 @@ fun ContactDetailScreen(
                     onClick = {
                         pendingImmichUnlink = false
                         viewModel.unlinkImmichPerson()
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(
                         stringResource(R.string.immich_unlink),
@@ -1231,7 +1267,10 @@ fun ContactDetailScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingImmichUnlink = false }) {
+                TextButton(
+                    onClick = { pendingImmichUnlink = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -1545,7 +1584,7 @@ fun ContactDetailContent(
                             onClick = {},
                             enabled = false,
                             label = { Text(stringResource(R.string.contact_deceased_badge)) },
-                            modifier = Modifier.testTag("deceased-badge")
+                            modifier = Modifier.testTag("deceased-badge").focusRing()
                         )
                     }
                     if (isMe) {
@@ -1555,7 +1594,7 @@ fun ContactDetailContent(
                             onClick = {},
                             enabled = false,
                             label = { Text(stringResource(R.string.contact_you_badge)) },
-                            modifier = Modifier.testTag("you-badge")
+                            modifier = Modifier.testTag("you-badge").focusRing()
                         )
                     }
                     // Issue #383 (ADR-0023): the relationship health score badge.
@@ -1582,7 +1621,7 @@ fun ContactDetailContent(
                                         color = healthBandColor(targetStatusBand(target.status))
                                     )
                                 },
-                                modifier = Modifier.testTag("target-closeness-chip")
+                                modifier = Modifier.testTag("target-closeness-chip").focusRing()
                             )
                         }
                     }
@@ -1946,7 +1985,7 @@ fun ContactDetailContent(
                 SectionTitle(stringResource(R.string.contact_timeline))
                 TextButton(
                     onClick = { onViewTimeline(contact.id) },
-                    modifier = Modifier.padding(end = 8.dp)
+                    modifier = Modifier.padding(end = 8.dp).focusRing()
                 ) {
                     Text(stringResource(R.string.timeline_view_all))
                 }
@@ -2215,7 +2254,10 @@ fun ContactDetailContent(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showScoreDetails = false }) {
+                TextButton(
+                    onClick = { showScoreDetails = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_close))
                 }
             }
@@ -2243,12 +2285,12 @@ fun ContactDetailContent(
                 )
             },
             confirmButton = {
-                TextButton(onClick = onAcceptCadenceOffer) {
+                TextButton(onClick = onAcceptCadenceOffer, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.target_closeness_offer_accept))
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismissCadenceOffer) {
+                TextButton(onClick = onDismissCadenceOffer, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.target_closeness_offer_dismiss))
                 }
             }
@@ -2269,7 +2311,7 @@ private fun TargetClosenessPicker(selected: String?, onSelect: (String?) -> Unit
     val selectedLabel = selected?.let { targetTierLabel(it) }
         ?: stringResource(R.string.target_closeness_none)
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = selectedLabel,
             onValueChange = {},
             readOnly = true,
@@ -2508,7 +2550,8 @@ internal fun CustomFieldValueRow(
                         editorValue = wireToEditorValue(definition, value)
                         editing = false
                     },
-                    enabled = !saving
+                    enabled = !saving,
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -2522,7 +2565,8 @@ internal fun CustomFieldValueRow(
                         onSave(next)
                         editing = false
                     },
-                    enabled = !saving
+                    enabled = !saving,
+                    modifier = Modifier.focusRing()
                 ) {
                     if (saving) {
                         CircularProgressIndicator(
@@ -2588,7 +2632,7 @@ private fun CustomFieldValueEditor(
                     }
                 }
             }
-            TextButton(onClick = { onChange(rows + "") }) {
+            TextButton(onClick = { onChange(rows + "") }, modifier = Modifier.focusRing()) {
                 Icon(
                     Icons.Outlined.Add,
                     contentDescription = null,
@@ -2620,7 +2664,11 @@ private fun CustomFieldScalarEditor(
         "boolean" -> {
             val checked = value == "true"
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = checked, onCheckedChange = { onChange(it) })
+                Switch(
+                    checked = checked,
+                    onCheckedChange = { onChange(it) },
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                )
                 Text(stringResource(R.string.contact_custom_field_value_label))
             }
         }
@@ -2629,7 +2677,7 @@ private fun CustomFieldScalarEditor(
             var expanded by remember { mutableStateOf(false) }
             val options = definition.constraints?.values.orEmpty()
             ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = value,
                     onValueChange = {},
                     readOnly = true,
@@ -2657,7 +2705,7 @@ private fun CustomFieldScalarEditor(
             }
         }
 
-        "number" -> OutlinedTextField(
+        "number" -> ThemedOutlinedTextField(
             value = value,
             onValueChange = onChange,
             label = { Text(stringResource(R.string.contact_custom_field_value_label)) },
@@ -2686,7 +2734,7 @@ private fun CustomFieldScalarEditor(
             modifier = Modifier.fillMaxWidth()
         )
 
-        "text" -> OutlinedTextField(
+        "text" -> ThemedOutlinedTextField(
             value = value,
             onValueChange = onChange,
             label = { Text(stringResource(R.string.contact_custom_field_value_label)) },
@@ -2694,7 +2742,7 @@ private fun CustomFieldScalarEditor(
             modifier = Modifier.fillMaxWidth()
         )
 
-        "email" -> OutlinedTextField(
+        "email" -> ThemedOutlinedTextField(
             value = value,
             onValueChange = onChange,
             label = { Text(stringResource(R.string.contact_custom_field_value_label)) },
@@ -2703,7 +2751,7 @@ private fun CustomFieldScalarEditor(
             modifier = Modifier.fillMaxWidth()
         )
 
-        "phone" -> OutlinedTextField(
+        "phone" -> ThemedOutlinedTextField(
             value = value,
             onValueChange = onChange,
             label = { Text(stringResource(R.string.contact_custom_field_value_label)) },
@@ -2712,7 +2760,7 @@ private fun CustomFieldScalarEditor(
             modifier = Modifier.fillMaxWidth()
         )
 
-        "uri" -> OutlinedTextField(
+        "uri" -> ThemedOutlinedTextField(
             value = value,
             onValueChange = onChange,
             label = { Text(stringResource(R.string.contact_custom_field_value_label)) },
@@ -2721,7 +2769,7 @@ private fun CustomFieldScalarEditor(
             modifier = Modifier.fillMaxWidth()
         )
 
-        else -> OutlinedTextField(
+        else -> ThemedOutlinedTextField(
             value = value,
             onValueChange = onChange,
             label = { Text(stringResource(R.string.contact_custom_field_value_label)) },
@@ -2784,14 +2832,20 @@ private fun EmailRow(email: Email) {
             }
         }
         if (address.isNotBlank()) {
-            IconButton(onClick = { context.startActivity(FieldActions.emailIntent(address)) }) {
+            IconButton(
+                onClick = { context.startActivity(FieldActions.emailIntent(address)) },
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.Outlined.Email,
                     contentDescription = stringResource(R.string.cd_compose_email),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
-            IconButton(onClick = { FieldActions.copyText(context, "email", address) }) {
+            IconButton(
+                onClick = { FieldActions.copyText(context, "email", address) },
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.Outlined.ContentCopy,
                     contentDescription = stringResource(R.string.cd_copy_email),
@@ -2818,7 +2872,10 @@ private fun PhoneRow(phone: Phone) {
             modifier = Modifier.weight(1f)
         )
         if (number.isNotBlank()) {
-            IconButton(onClick = { context.startActivity(FieldActions.dialIntent(number)) }) {
+            IconButton(
+                onClick = { context.startActivity(FieldActions.dialIntent(number)) },
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.Outlined.Call,
                     contentDescription = stringResource(R.string.cd_call),
@@ -2832,7 +2889,10 @@ private fun PhoneRow(phone: Phone) {
             // CRM-created contacts carry the type in `label`, so checking only
             // `features` (as this did) hid the SMS button for those.
             if (phone.isMobile()) {
-                IconButton(onClick = { context.startActivity(FieldActions.smsIntent(number)) }) {
+                IconButton(
+                    onClick = { context.startActivity(FieldActions.smsIntent(number)) },
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                ) {
                     Icon(
                         Icons.AutoMirrored.Outlined.Message,
                         contentDescription = stringResource(R.string.cd_text),
@@ -2840,7 +2900,10 @@ private fun PhoneRow(phone: Phone) {
                     )
                 }
             }
-            IconButton(onClick = { FieldActions.copyText(context, "phone", number) }) {
+            IconButton(
+                onClick = { FieldActions.copyText(context, "phone", number) },
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.Outlined.ContentCopy,
                     contentDescription = stringResource(R.string.cd_copy_phone),
@@ -2875,14 +2938,20 @@ private fun AddressRow(address: Address, projectedEntityName: String?) {
             if (projected) ProjectedFromChip(entityName = projectedEntityName)
         }
         if (text.isNotBlank()) {
-            IconButton(onClick = { context.startActivity(FieldActions.mapIntent(text)) }) {
+            IconButton(
+                onClick = { context.startActivity(FieldActions.mapIntent(text)) },
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.Outlined.Map,
                     contentDescription = stringResource(R.string.cd_open_maps),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
-            IconButton(onClick = { FieldActions.copyText(context, "address", text) }) {
+            IconButton(
+                onClick = { FieldActions.copyText(context, "address", text) },
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.Outlined.ContentCopy,
                     contentDescription = stringResource(R.string.cd_copy_address),
@@ -2921,7 +2990,10 @@ private fun OnlineServiceRow(service: OnlineService) {
                 }
             }
             if (handle.isNotBlank()) {
-                IconButton(onClick = { FieldActions.copyText(context, "url", handle) }) {
+                IconButton(
+                    onClick = { FieldActions.copyText(context, "url", handle) },
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                ) {
                     Icon(
                         Icons.Outlined.ContentCopy,
                         contentDescription = stringResource(R.string.cd_copy_link),
@@ -2957,14 +3029,20 @@ private fun LinkRow(uri: String, label: String, linkType: MobileLinkType?) {
                 modifier = Modifier.weight(1f)
             )
             if (uri.isNotBlank()) {
-                IconButton(onClick = { context.startActivity(FieldActions.browserIntent(uri)) }) {
+                IconButton(
+                    onClick = { context.startActivity(FieldActions.browserIntent(uri)) },
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                ) {
                     Icon(
                         Icons.AutoMirrored.Outlined.OpenInNew,
                         contentDescription = stringResource(R.string.cd_open_link),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
-                IconButton(onClick = { FieldActions.copyText(context, "url", uri) }) {
+                IconButton(
+                    onClick = { FieldActions.copyText(context, "url", uri) },
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                ) {
                     Icon(
                         Icons.Outlined.ContentCopy,
                         contentDescription = stringResource(R.string.cd_copy_link),
@@ -3050,7 +3128,7 @@ private fun MobileLinkActions(linkType: MobileLinkType, handle: String) {
                             modifier = Modifier.size(18.dp)
                         )
                     },
-                    modifier = Modifier.height(32.dp)
+                    modifier = Modifier.height(32.dp).focusRing()
                 )
             }
         }
@@ -3107,7 +3185,7 @@ internal fun <T> ChipEditorRow(
                     },
                     modifier = Modifier
                         .heightIn(min = 48.dp)
-                        .semantics { contentDescription = removeLabel }
+                        .semantics { contentDescription = removeLabel }.focusRing()
                 )
             }
         }
@@ -3117,7 +3195,7 @@ internal fun <T> ChipEditorRow(
             Box(modifier = Modifier.padding(top = 4.dp)) {
                 AssistChip(
                     onClick = { menuExpanded = true },
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.heightIn(min = 48.dp).focusRing(),
                     label = { Text(addLabel) },
                     leadingIcon = {
                         Icon(
@@ -3289,7 +3367,10 @@ private fun ImmichLinkRow(
             )
         }
         if (safeUrl != null) {
-            IconButton(onClick = { context.startActivity(FieldActions.browserIntent(safeUrl)) }) {
+            IconButton(
+                onClick = { context.startActivity(FieldActions.browserIntent(safeUrl)) },
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.AutoMirrored.Outlined.OpenInNew,
                     contentDescription = stringResource(R.string.cd_open_link),
@@ -3312,7 +3393,7 @@ private fun ImmichLinkRow(
                 )
             }
         }
-        IconButton(onClick = onUnlink) {
+        IconButton(onClick = onUnlink, modifier = Modifier.focusRing(shape = CircleShape)) {
             Icon(
                 Icons.Outlined.Delete,
                 // #205: the row action names the linked person so TalkBack
@@ -3358,7 +3439,10 @@ private fun GenericExternalLinkRow(identity: ExternalIdentity, onDelete: () -> U
             )
         }
         if (safeUrl != null) {
-            IconButton(onClick = { context.startActivity(FieldActions.browserIntent(safeUrl)) }) {
+            IconButton(
+                onClick = { context.startActivity(FieldActions.browserIntent(safeUrl)) },
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.AutoMirrored.Outlined.OpenInNew,
                     contentDescription = stringResource(R.string.cd_open_link),
@@ -3366,7 +3450,7 @@ private fun GenericExternalLinkRow(identity: ExternalIdentity, onDelete: () -> U
                 )
             }
         }
-        IconButton(onClick = onDelete) {
+        IconButton(onClick = onDelete, modifier = Modifier.focusRing(shape = CircleShape)) {
             Icon(
                 Icons.Outlined.Delete,
                 // #205: the row action names the linked system so TalkBack
@@ -3391,7 +3475,7 @@ private fun AddExternalLinkRow(label: String, onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp)
+            .padding(horizontal = 8.dp).focusRing()
     ) {
         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
         Text(label)
@@ -3418,7 +3502,7 @@ private fun ContactFieldToolbar(
         if (hiddenEmptyFields.isNotEmpty()) {
             var expanded by remember { mutableStateOf(false) }
             Box {
-                TextButton(onClick = { expanded = true }) {
+                TextButton(onClick = { expanded = true }, modifier = Modifier.focusRing()) {
                     Icon(
                         Icons.Outlined.Add,
                         contentDescription = null,
@@ -3442,7 +3526,7 @@ private fun ContactFieldToolbar(
                 }
             }
         }
-        TextButton(onClick = onCustomize) {
+        TextButton(onClick = onCustomize, modifier = Modifier.focusRing()) {
             Icon(
                 Icons.Outlined.Tune,
                 contentDescription = null,
@@ -3478,7 +3562,7 @@ internal fun EmptyFieldRow(fieldName: String, onAdd: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = onAdd) {
+        TextButton(onClick = onAdd, modifier = Modifier.focusRing()) {
             Text(stringResource(R.string.contact_add_named, fieldName))
         }
     }

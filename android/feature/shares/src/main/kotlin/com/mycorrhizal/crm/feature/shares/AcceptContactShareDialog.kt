@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.ImportPreviewResponse
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -105,7 +106,7 @@ fun AcceptContactShareDialog(
                             val selected = confirmAction == value
                             OutlinedButton(
                                 onClick = { onActionChange(value) },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().focusRing(),
                                 enabled = !confirming
                             ) {
                                 Text(
@@ -126,7 +127,8 @@ fun AcceptContactShareDialog(
             TextButton(
                 onClick = onConfirm,
                 enabled = !confirming && !previewLoading && previewError == null &&
-                    preview?.rows?.firstOrNull() != null
+                    preview?.rows?.firstOrNull() != null,
+                modifier = Modifier.focusRing()
             ) {
                 Text(
                     if (confirming) {
@@ -138,7 +140,11 @@ fun AcceptContactShareDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !confirming) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !confirming,
+                modifier = Modifier.focusRing()
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

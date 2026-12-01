@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -18,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -138,7 +138,8 @@ fun AddressEditor(
                         contexts = listOf("home")
                     )
                 )
-            }
+            },
+            modifier = Modifier.focusRing()
         ) {
             Icon(Icons.Outlined.Add, contentDescription = null)
             Text(
@@ -300,7 +301,11 @@ private fun AddressRow(
                 onTypeChange = { type -> onDraftChange(draft.copy(type = type.orEmpty())) },
                 modifier = Modifier.weight(1f)
             )
-            IconButton(onClick = onRemove, enabled = canRemove) {
+            IconButton(
+                onClick = onRemove,
+                enabled = canRemove,
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.Outlined.Delete,
                     contentDescription = stringResource(
@@ -326,21 +331,21 @@ private fun AddressRow(
         )
         if (showAdditional) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = draft.pobox,
                     onValueChange = { onDraftChange(draft.copy(pobox = it)) },
                     label = { Text(stringResource(R.string.contact_address_pobox)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = draft.apartment,
                     onValueChange = { onDraftChange(draft.copy(apartment = it)) },
                     label = { Text(stringResource(R.string.contact_address_apartment)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = draft.floor,
                     onValueChange = { onDraftChange(draft.copy(floor = it)) },
                     label = { Text(stringResource(R.string.contact_address_floor)) },
@@ -349,7 +354,7 @@ private fun AddressRow(
                 )
             }
         } else {
-            TextButton(onClick = onRevealAdditional) {
+            TextButton(onClick = onRevealAdditional, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.contact_address_additional))
             }
         }
@@ -396,7 +401,7 @@ private fun AddressRow(
         // ADR 0025 (#1233): the period this address was lived at — whole years,
         // either side blank (open-ended). The wire carries the full PartialDate.
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = periodStart,
                 onValueChange = { onPeriodChange(it, periodEnd) },
                 label = { Text(stringResource(R.string.contact_period_from)) },
@@ -404,7 +409,7 @@ private fun AddressRow(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = periodEnd,
                 onValueChange = { onPeriodChange(periodStart, it) },
                 label = { Text(stringResource(R.string.contact_period_to)) },
@@ -427,7 +432,7 @@ private fun SensitivityDropdown(current: String?, onChange: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val effective = current?.takeIf { it.isNotBlank() } ?: "normal"
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = sensitivityLabel(effective),
             onValueChange = {},
             readOnly = true,
@@ -498,7 +503,7 @@ private fun CoordinatesField(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.Top
         ) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = text,
                 onValueChange = { input ->
                     text = input
@@ -526,7 +531,7 @@ private fun CoordinatesField(
             OutlinedButton(
                 onClick = onFind,
                 enabled = findReason == null && !finding,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp).focusRing()
             ) {
                 Text(
                     stringResource(

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Card
@@ -44,6 +45,7 @@ import com.mycorrhizal.crm.model.network.ImportRun
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.formatInstant
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
@@ -73,7 +75,8 @@ fun ImportHistoryScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(
-                        onClick = { if (state.reportOpen) viewModel.closeReport() else onBack() }
+                        onClick = { if (state.reportOpen) viewModel.closeReport() else onBack() },
+                        modifier = Modifier.focusRing(shape = CircleShape)
                     ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -213,7 +216,7 @@ private fun ImportRunCard(run: ImportRun, onViewReport: () -> Unit) {
             if (run.issueCount > 0 && isServerFeatureSupported(ServerFeature.IMPORT_RUN_REPORT)) {
                 TextButton(
                     onClick = onViewReport,
-                    modifier = Modifier.testTag("import-history-report-${run.id}")
+                    modifier = Modifier.testTag("import-history-report-${run.id}").focusRing()
                 ) {
                     Text(stringResource(R.string.import_history_view_report))
                 }

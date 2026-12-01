@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MergeType
@@ -49,7 +50,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -108,6 +108,8 @@ import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -324,7 +326,7 @@ fun ContactListScreenContent(
 
                         // Issue #1762: the search bar lives in the app bar, not
                         // in a fixed block that steals a third of the viewport.
-                        else -> OutlinedTextField(
+                        else -> ThemedOutlinedTextField(
                             value = search,
                             onValueChange = {
                                 search = it
@@ -383,7 +385,7 @@ fun ContactListScreenContent(
                     } else if (selectMode) {
                         TextButton(
                             onClick = onToggleSelectAll,
-                            modifier = Modifier.testTag("select-all")
+                            modifier = Modifier.testTag("select-all").focusRing()
                         ) {
                             Text(
                                 stringResource(R.string.contacts_select_all),
@@ -581,7 +583,10 @@ fun ContactListScreenContent(
                                     onAction = if (isPicker) null else onCreateContact
                                 )
                                 if (!isPicker) {
-                                    OutlinedButton(onClick = onImportContacts) {
+                                    OutlinedButton(
+                                        onClick = onImportContacts,
+                                        modifier = Modifier.focusRing()
+                                    ) {
                                         Text(stringResource(R.string.import_title))
                                     }
                                 }
@@ -706,7 +711,7 @@ fun ContactListScreenContent(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { picker = null }) {
+                TextButton(onClick = { picker = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -764,7 +769,8 @@ fun ContactListScreenContent(
                         pendingAction = null
                         pendingCircleId = null
                         pendingTagId = null
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.action_confirm))
                 }
@@ -775,7 +781,8 @@ fun ContactListScreenContent(
                         pendingAction = null
                         pendingCircleId = null
                         pendingTagId = null
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -846,7 +853,7 @@ private fun ContactListFilterChips(
             label = { Text(stringResource(R.string.contacts_show_favorites)) },
             modifier = Modifier
                 .testTag("favorites-toggle")
-                .semantics { toggleableState = ToggleableState(includeFavorites) }
+                .semantics { toggleableState = ToggleableState(includeFavorites) }.focusRing()
         )
         FilterChip(
             selected = includeArchived,
@@ -854,7 +861,7 @@ private fun ContactListFilterChips(
             label = { Text(stringResource(R.string.contacts_show_archived)) },
             modifier = Modifier
                 .testTag("archived-toggle")
-                .semantics { toggleableState = ToggleableState(includeArchived) }
+                .semantics { toggleableState = ToggleableState(includeArchived) }.focusRing()
         )
         Box {
             FilterChip(
@@ -862,7 +869,7 @@ private fun ContactListFilterChips(
                 onClick = { circleExpanded = true },
                 label = { Text(circleFilter ?: stringResource(R.string.contacts_all_circles)) },
                 trailingIcon = { Icon(Icons.Outlined.ExpandMore, contentDescription = null) },
-                modifier = Modifier.testTag("circle-filter")
+                modifier = Modifier.testTag("circle-filter").focusRing()
             )
             DropdownMenu(
                 expanded = circleExpanded,
@@ -894,7 +901,7 @@ private fun ContactListFilterChips(
                     Text(stringResource(R.string.contacts_sort_label, sortLabel(sort)))
                 },
                 trailingIcon = { Icon(Icons.Outlined.ExpandMore, contentDescription = null) },
-                modifier = Modifier.testTag("sort-filter")
+                modifier = Modifier.testTag("sort-filter").focusRing()
             )
             DropdownMenu(
                 expanded = sortExpanded,
@@ -973,56 +980,56 @@ private fun BulkActionBar(
             TextButton(
                 onClick = onArchive,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-archive")
+                modifier = Modifier.testTag("bulk-archive").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_archive))
             }
             TextButton(
                 onClick = onUnarchive,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-unarchive")
+                modifier = Modifier.testTag("bulk-unarchive").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_unarchive))
             }
             TextButton(
                 onClick = onDelete,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-delete")
+                modifier = Modifier.testTag("bulk-delete").focusRing()
             ) {
                 Text(stringResource(R.string.action_delete))
             }
             TextButton(
                 onClick = onAddCircle,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-add-circle")
+                modifier = Modifier.testTag("bulk-add-circle").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_add_circle))
             }
             TextButton(
                 onClick = onRemoveCircle,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-remove-circle")
+                modifier = Modifier.testTag("bulk-remove-circle").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_remove_circle))
             }
             TextButton(
                 onClick = onAddTag,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-add-tag")
+                modifier = Modifier.testTag("bulk-add-tag").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_add_tag))
             }
             TextButton(
                 onClick = onRemoveTag,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-remove-tag")
+                modifier = Modifier.testTag("bulk-remove-tag").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_remove_tag))
             }
             TextButton(
                 onClick = onEditFields,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-edit-fields")
+                modifier = Modifier.testTag("bulk-edit-fields").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_edit_fields))
             }
@@ -1030,7 +1037,7 @@ private fun BulkActionBar(
             TextButton(
                 onClick = onMerge,
                 enabled = !isRunning && mergeEnabled,
-                modifier = Modifier.testTag("bulk-merge")
+                modifier = Modifier.testTag("bulk-merge").focusRing()
             ) {
                 Text(stringResource(R.string.merge_commit))
             }
@@ -1066,7 +1073,11 @@ private fun BulkMergePrimaryDialog(
                             )
                             .testTag("bulk-merge-primary-$id")
                     ) {
-                        RadioButton(selected = primary == id, onClick = null)
+                        RadioButton(
+                            selected = primary == id,
+                            onClick = null,
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        )
                         Text(name, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
@@ -1075,13 +1086,16 @@ private fun BulkMergePrimaryDialog(
         confirmButton = {
             TextButton(
                 onClick = { onContinue(primary) },
-                modifier = Modifier.testTag("bulk-merge-continue")
+                modifier = Modifier.testTag("bulk-merge-continue").focusRing()
             ) {
                 Text(stringResource(R.string.merge_commit))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag("bulk-merge-cancel")) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("bulk-merge-cancel").focusRing()
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         }
@@ -1162,7 +1176,8 @@ fun ContactListItem(
             // unlabeled way to trigger the same action.
             Checkbox(
                 checked = selected,
-                onCheckedChange = null
+                onCheckedChange = null,
+                modifier = Modifier.focusRing()
             )
         }
         ContactAvatar(
@@ -1411,13 +1426,15 @@ private fun SearchNoteRow(note: SearchNoteHit, onContactClick: (Int) -> Unit) {
             if (contactId != null && !contactName.isNullOrBlank()) {
                 AssistChip(
                     onClick = { onContactClick(contactId) },
-                    label = { Text(contactName) }
+                    label = { Text(contactName) },
+                    modifier = Modifier.focusRing()
                 )
             } else {
                 AssistChip(
                     onClick = {},
                     enabled = false,
-                    label = { Text(stringResource(R.string.contacts_search_unfiled)) }
+                    label = { Text(stringResource(R.string.contacts_search_unfiled)) },
+                    modifier = Modifier.focusRing()
                 )
             }
             note.date?.let {

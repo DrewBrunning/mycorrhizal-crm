@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -26,7 +27,6 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -58,6 +58,8 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
@@ -224,7 +226,8 @@ fun ShareContactScreen(
                                 Checkbox(
                                     checked = if (locked) false else checked,
                                     onCheckedChange = null,
-                                    enabled = !locked
+                                    enabled = !locked,
+                                    modifier = Modifier.focusRing()
                                 )
                                 Text(
                                     text = stringResource(sectionLabelRes(section.token)),
@@ -249,7 +252,7 @@ fun ShareContactScreen(
                         if (!state.sensitiveRevealed) {
                             OutlinedButton(
                                 onClick = { showSensitiveConfirm = true },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().focusRing()
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Lock,
@@ -281,7 +284,7 @@ fun ShareContactScreen(
                         OutlinedButton(
                             onClick = viewModel::share,
                             enabled = state.canShare,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().focusRing()
                         ) {
                             Text(shareButtonLabel(state))
                         }
@@ -311,13 +314,17 @@ fun ShareContactScreen(
                     onClick = {
                         viewModel.revealSensitive()
                         showSensitiveConfirm = false
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.shares_reveal_confirm_button))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSensitiveConfirm = false }) {
+                TextButton(
+                    onClick = { showSensitiveConfirm = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -398,7 +405,12 @@ private fun ModeOption(
                 role = Role.RadioButton
             )
     ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            enabled = enabled,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        )
         Column(modifier = Modifier.padding(vertical = 8.dp)) {
             Text(text = label, style = MaterialTheme.typography.bodyLarge)
             Text(
@@ -456,7 +468,7 @@ internal fun RecipientField(
         expanded = expanded && recipients.isNotEmpty(),
         onExpandedChange = onExpandedChange
     ) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = if (searchMode) query else selectedRecipient.orEmpty(),
             onValueChange = {
                 onQueryChange(it)

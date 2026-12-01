@@ -38,6 +38,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 import kotlinx.coroutines.launch
 
 /**
@@ -165,7 +166,7 @@ fun AppLockContent(
             } else if (state.canAuthenticate) {
                 Button(
                     onClick = onUnlockRequest,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     Text(stringResource(R.string.app_lock_unlock))
                 }
@@ -183,7 +184,7 @@ fun AppLockContent(
 
             TextButton(
                 onClick = onLogout,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 Text(stringResource(R.string.settings_log_out))
             }
