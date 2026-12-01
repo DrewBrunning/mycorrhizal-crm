@@ -70,7 +70,8 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 # 2026-11-19 (alpine-pin-bump, automated): libssl3 3.5.9-r0 -> 3.5.9-r1, libcrypto3 3.5.9-r0 -> 3.5.9-r1. Alpine pruned the old version from the index.
 # 2026-11-23 (alpine-pin-bump, automated): shadow 4.18.0-r1 -> 4.20.4-r0. Alpine pruned the old version from the index.
 # 2026-12-01 (alpine-pin-bump, automated): libssl3 3.5.9-r1 -> 3.5.9-r2, libcrypto3 3.5.9-r1 -> 3.5.9-r2. Alpine pruned the old version from the index.
-RUN apk add --no-cache ca-certificates=20261020-r0 tzdata=2026f-r0 shadow=4.20.4-r0 su-exec=0.3-r0 libc6-compat=1.1.0-r4 libssl3=3.5.9-r2 libcrypto3=3.5.9-r2 zlib=1.4-r0
+# 2026-12-01: libssl3 3.5.9-r2 -> 3.5.10-r0, libcrypto3 3.5.9-r2 -> 3.5.10-r0. The automated bump to 3.5.9-r2 named a version absent from the index (only 3.5.10-r0 is published); fixes image builds.
+RUN apk add --no-cache ca-certificates=20261020-r0 tzdata=2026f-r0 shadow=4.20.4-r0 su-exec=0.3-r0 libc6-compat=1.1.0-r4 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0
 
 WORKDIR /app
 

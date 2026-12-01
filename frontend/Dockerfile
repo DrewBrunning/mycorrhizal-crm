@@ -82,7 +82,8 @@ USER 0
 # 2026-11-06 (alpine-pin-bump, automated): zlib 1.3.2-r1 -> 1.4-r0. Alpine pruned the old version from the index.
 # 2026-11-19 (alpine-pin-bump, automated): libssl3 3.5.9-r0 -> 3.5.9-r1, libcrypto3 3.5.9-r0 -> 3.5.9-r1. Alpine pruned the old version from the index.
 # 2026-12-01 (alpine-pin-bump, automated): libssl3 3.5.9-r1 -> 3.5.9-r2, libcrypto3 3.5.9-r1 -> 3.5.9-r2. Alpine pruned the old version from the index.
-RUN apk add --no-cache libssl3=3.5.9-r2 libcrypto3=3.5.9-r2 zlib=1.4-r0
+# 2026-12-01: libssl3 3.5.9-r2 -> 3.5.10-r0, libcrypto3 3.5.9-r2 -> 3.5.10-r0. The automated bump to 3.5.9-r2 named a version absent from the index (only 3.5.10-r0 is published); fixes image builds.
+RUN apk add --no-cache libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0
 USER 101
 
 # Copy custom nginx config
