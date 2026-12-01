@@ -3,6 +3,7 @@ import { request as apiRequest } from '@playwright/test';
 import type { SystemStatusResponse } from '../src/api/systemStatus';
 // Used only by the #3041 regression case below to pin a shipped regression palette.
 import { THEME_TOKENS } from '../src/themes/generated/tokens';
+import { SKIP_COLOR_CONTRAST } from './a11yChecks';
 import {
   assertNoAaaContrastViolations,
   assertNoAxeRuleViolations,
@@ -13,7 +14,6 @@ import {
   expect,
   LOGGED_OUT,
   SKIP_A11Y_SCAN,
-  setColorContrastDisabled,
   skipsColorContrast,
   test,
   uniqueToken,
@@ -54,8 +54,8 @@ import {
 // ---------------------------------------------------------------------------
 // Coverage inventory
 // ---------------------------------------------------------------------------
-// 20 authenticated routes x 2 themes + login/register (logged out) x 2 themes
-// = 44 route scans. `:contactId` is resolved to a real contact at runtime via
+// 24 authenticated routes x 2 themes + login/register (logged out) x 2 themes
+// = 52 route scans. `:contactId` is resolved to a real contact at runtime via
 // beforeAll (hardcoding an id like /contacts/2 is fragile: seeded-contact ids
 // shift with the schema, and parallel specs churn the shared account's data).
 const AUTH_ROUTES: Array<[string, string]> = [
@@ -79,6 +79,10 @@ const AUTH_ROUTES: Array<[string, string]> = [
   ['settings', '/settings'],
   ['data-settings', '/settings/data'],
   ['triage', '/circle-tag-triage'],
+  ['occasions', '/occasions'],
+  ['search', '/search?q=Alice'],
+  ['entity-detail', '/entities/:entityId'],
+  ['share-target', '/share?text=Alice%20Example'],
 ];
 
 // Routes whose rows are a live feed of every write on the shared e2e account
@@ -100,7 +104,9 @@ type Theme = string;
 
 async function applyTheme(page: Page, theme: Theme | ThemeVariant): Promise<void> {
   const v = typeof theme === 'string' ? variantFor(theme) : theme;
-  setColorContrastDisabled(v.skipColorContrast);
+  if (v.skipColorContrast) {
+    test.info().annotations.push({ type: SKIP_COLOR_CONTRAST, description: 'low-contrast tier' });
+  }
   await page.addInitScript(
     ([id, mode]) => {
       localStorage.setItem('themePreference', mode as string);
@@ -144,6 +150,8 @@ test.use({ sharedUser: true });
 
 let contactId: number | undefined;
 let contactCreated = false;
+let entityId: string | undefined;
+let entityCreated = false;
 
 test.beforeAll(async () => {
   const ctx = await apiRequest.newContext({
@@ -151,6 +159,22 @@ test.beforeAll(async () => {
     storageState: AUTH_STORAGE_STATE,
   });
   try {
+    const entities = await ctx.get(`${API_BASE_URL}/entities?limit=1`);
+    if (entities.ok()) {
+      const body = await entities.json();
+      const first = (body.entities ?? [])[0];
+      if (first) entityId = String(first.id);
+    }
+    if (!entityId) {
+      const made = await ctx.post(`${API_BASE_URL}/entities`, {
+        data: { kind: 'organisation', name: `A11y Entity ${uniqueToken()}` },
+      });
+      if (made.ok()) {
+        const body = await made.json();
+        entityId = String((body.entity ?? body).id);
+        entityCreated = true;
+      }
+    }
     const search = await ctx.get(`${API_BASE_URL}/contacts?search=Alice&limit=1`);
     if (search.ok()) {
       const { contacts } = await search.json();
@@ -172,7 +196,18 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  // Only delete the contact we created ourselves — never the seeded one.
+  // Only delete what we created ourselves — never the seeded data.
+  if (entityCreated && entityId) {
+    const ctx = await apiRequest.newContext({
+      baseURL: 'http://localhost:7300',
+      storageState: AUTH_STORAGE_STATE,
+    });
+    try {
+      await ctx.delete(`${API_BASE_URL}/entities/${entityId}`);
+    } finally {
+      await ctx.dispose();
+    }
+  }
   if (contactCreated && contactId) {
     const ctx = await apiRequest.newContext({
       baseURL: 'http://localhost:7300',
@@ -193,7 +228,9 @@ test.describe('accessibility route scans', {
     for (const theme of THEMES) {
       for (const [name, route] of AUTH_ROUTES) {
         test(`${name} (${theme}) has no critical or serious a11y violations`, async ({ page }) => {
-          const resolved = route.replace(':contactId', String(contactId));
+          const resolved = route
+            .replace(':contactId', String(contactId))
+            .replace(':entityId', String(entityId));
           await gotoWithTheme(page, resolved, theme);
           await assertNoBlockingViolations(page);
           // #2920 review: the repeated-name check (#2911's class) ran only in
@@ -236,9 +273,6 @@ test.describe('Notes filter toggle (#3041)', {
 }, () => {
   test('selected scope toggle keeps AA contrast on a tinted dark surface', async ({ page }) => {
     expect(THEME_TOKENS.graphite, 'graphite is the pinned regression palette').toBeTruthy();
-    // A low-contrast theme earlier in this worker disables color-contrast for
-    // its own scan; this test is the AA check, so turn it back on.
-    setColorContrastDisabled(false);
     await page.addInitScript(() => {
       localStorage.setItem('themePreference', 'dark');
       localStorage.setItem('themeId', 'graphite');

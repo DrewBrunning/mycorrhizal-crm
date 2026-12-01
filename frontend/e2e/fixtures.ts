@@ -17,6 +17,7 @@ import {
   findRepeatedAccessibleNames,
   isBlockingA11yViolation,
   isExemptA11yViolationNode,
+  skipsColorContrast,
   WCAG_A11Y_TAGS,
 } from './a11yChecks';
 import { allCandidatesAreToast, toastRetryCandidates } from './a11yRetry';
@@ -197,25 +198,11 @@ async function onlyTransientToastContrast(
  * below and accessibility.spec.ts's own dedicated route/theme/dialog scans,
  * so the two can never drift out of sync on what counts as blocking.
  */
-// #3041: the low-contrast theme tier knowingly fails WCAG AA, so axe's
-// `color-contrast` is skipped while a scan runs under it (and only then). Set
-// by the accessibility spec's theme matrix; a worker runs tests serially.
-let colorContrastDisabled = false;
-export function setColorContrastDisabled(disabled: boolean): void {
-  colorContrastDisabled = disabled;
-}
-
-/**
- * Whether the current test's scans skip axe's `color-contrast` rule.
- *
- * TEST-FIRST SHIM (#3101): exposes today's module-level state, which leaks
- * across tests in one worker, so accessibility.spec.ts's serial leak test
- * fails. The fix re-exports a11yChecks' annotation-based `skipsColorContrast`
- * here and deletes the module variable.
- */
-export function skipsColorContrast(_annotations: ReadonlyArray<{ type: string }>): boolean {
-  return colorContrastDisabled;
-}
+// #3041/#3101: the low-contrast theme tier knowingly fails WCAG AA, so axe's
+// `color-contrast` is skipped while a scan runs under it (and only then). The
+// opt-out is a per-test annotation (see a11yChecks.skipsColorContrast), never
+// worker-level state, so it cannot leak into a later test.
+export { skipsColorContrast };
 
 export async function assertNoBlockingA11yViolations(page: Page, context?: string): Promise<void> {
   await waitForAnimationsToSettle(page);
@@ -226,7 +213,8 @@ export async function assertNoBlockingA11yViolations(page: Page, context?: strin
   const extraRules: Record<string, { enabled: boolean }> = Object.fromEntries(
     EXTRA_A11Y_RULES.map((id) => [id, { enabled: true }]),
   );
-  if (colorContrastDisabled) extraRules['color-contrast'] = { enabled: false };
+  if (skipsColorContrast(test.info().annotations))
+    extraRules['color-contrast'] = { enabled: false };
   const scan = async () => {
     const builder = new AxeBuilder({ page }).options({
       runOnly: { type: 'tag', values: WCAG_A11Y_TAGS },

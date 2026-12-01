@@ -326,7 +326,10 @@ jobs:
           # only; light @perf specs run unconditionally.
           RUN_PERF_HEAVY: ${{ github.event_name == 'schedule' && '1' || '' }}
           # #3041: every theme x mode. Forced by the release battery, and on any
-          # PR that changes a palette: a theme-only regression would otherwise
+          # PR that matches the `themes` filter in .github/filters.yaml
+          # (assets/themes/**, scripts/themes/**, frontend/src/themes/**,
+          # AppThemeProvider.tsx, Surface.tsx, e2e/themeMatrix.ts and
+          # e2e/accessibility.spec.ts): a theme-only regression would otherwise
           # survive until the release run (the gallery covers the sample UI,
           # not the real routes).
           A11Y_ALL_THEMES: ${{ (inputs.all_themes || needs.changes.outputs.themes == 'true') && '1' || '' }}
