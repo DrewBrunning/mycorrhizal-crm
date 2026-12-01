@@ -21,6 +21,7 @@ import {
 import { keyboardFocusViolations, positiveTabindexViolations } from './focusOrder';
 import { collectTabindexEntries, describeActiveStop, walkTabOrder } from './focusWalk';
 import { API_BASE_URL } from './global-setup';
+import { measureInputTextContrast } from './inputContrast';
 import { claimsAaaBrandSurface, THEME_VARIANTS, variantFor } from './themeMatrix';
 
 /**
@@ -604,6 +605,21 @@ test.describe('global search dropdown (#2695)', {
       const box = page.getByRole('combobox', { name: 'Search everything' });
       await box.fill('Alice');
       await expect(page.getByRole('listbox')).toBeVisible();
+
+      // #3097: axe reports this input as `incomplete`, so measure the typed
+      // text against the AppBar it sits on. The bar's pair is AAA where the
+      // theme claims it; the low-contrast tier's floor is the standard's 3:1.
+      const variant = variantFor(theme);
+      const floor = claimsAaaBrandSurface(variant) ? 7 : variant.skipColorContrast ? 3 : 4.5;
+      const typed = (await measureInputTextContrast(page, 'header')).find(
+        (e) => e.selector === 'input[aria-label="Search everything"]' && e.kind === 'value',
+      );
+      expect(typed, 'search field typed text was not measured').toBeDefined();
+      expect(
+        typed?.ratio,
+        `${theme}: typed search text on the app bar is ${typed?.ratio}:1, needs ${floor}:1`,
+      ).toBeGreaterThanOrEqual(floor);
+
       await assertNoBlockingViolations(page);
       await assertNoAxeRuleViolations(page, [
         'aria-required-children',
