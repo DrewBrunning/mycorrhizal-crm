@@ -53,6 +53,11 @@
 //     matter by its .html name: the site builds with plain Jekyll and no
 //     jekyll-relative-links plugin, so a .md link between two rendered pages is
 //     a 404 there even though GitHub follows it.
+//
+//  9. The accessibility statement (issue #3106). docs/accessibility.md carries
+//     its required sections, a table row for every theme in assets/themes/
+//     (id, label, group, tier, colour-vision target), and the picker's English
+//     lowContrastNote verbatim. See accessibility.go.
 package main
 
 import (
@@ -105,6 +110,7 @@ func collectFindings(root string) []string {
 	findings = append(findings, checkPIIInventory(root)...)
 	findings = append(findings, checkPublishedFrontMatter(root)...)
 	findings = append(findings, checkPublishedMdLinks(root)...)
+	findings = append(findings, checkAccessibilityStatement(root)...)
 	return findings
 }
 

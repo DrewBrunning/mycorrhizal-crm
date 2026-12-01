@@ -90,7 +90,7 @@ tier's muted floor, both on `primary.main`.
 
 `low-contrast` knowingly fails WCAG AA. It is an opt-in accommodation, never auto-selected; its
 picker description states the trade-off; axe `color-contrast` is skipped for this tier only; the
-accessibility statement says so. The upper bounds in its column are part of the rule, so the tier
+[accessibility statement](../accessibility.html) says so. The upper bounds in its column are part of the rule, so the tier
 cannot drift into a high-contrast palette.
 
 `tier` is the per-theme conformance claim, not an assumption about the theme's group: a new
