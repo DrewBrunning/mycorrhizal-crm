@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -35,7 +36,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -137,11 +138,15 @@ private fun ButtonsSection() {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Button(onClick = {}, modifier = Modifier.focusRing()) { Text("Filled") }
-            FilledTonalButton(onClick = {}) { Text("Tonal") }
+            FilledTonalButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Tonal") }
             ElevatedButton(onClick = {}) { Text("Elevated") }
-            OutlinedButton(onClick = {}) { Text("Outlined") }
-            TextButton(onClick = {}) { Text("Text") }
-            Button(onClick = {}, enabled = false) { Text("Disabled") }
+            OutlinedButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Outlined") }
+            TextButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Text") }
+            Button(
+                onClick = {},
+                enabled = false,
+                modifier = Modifier.focusRing()
+            ) { Text("Disabled") }
         }
     }
 }
@@ -151,13 +156,13 @@ private fun FormsSection() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Form controls")
         var text by remember { mutableStateOf("Ada Lovelace") }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = text,
             onValueChange = { text = it },
             label = { Text("Name") },
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = "Not an email",
             onValueChange = {},
             label = { Text("With error") },
@@ -165,7 +170,7 @@ private fun FormsSection() {
             supportingText = { Text("Enter a valid email address") },
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = "Read only",
             onValueChange = {},
             label = { Text("Disabled") },
@@ -176,32 +181,40 @@ private fun FormsSection() {
             Checkbox(
                 checked = true,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Checked sample" }
+                modifier = Modifier.semantics { contentDescription = "Checked sample" }.focusRing()
             )
             Checkbox(
                 checked = false,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Unchecked sample" }
+                modifier = Modifier.semantics { contentDescription = "Unchecked sample" }.focusRing()
             )
             RadioButton(
                 selected = true,
                 onClick = {},
-                modifier = Modifier.semantics { contentDescription = "Selected radio sample" }
+                modifier = Modifier.semantics { contentDescription = "Selected radio sample" }.focusRing(
+                    shape = CircleShape
+                )
             )
             RadioButton(
                 selected = false,
                 onClick = {},
-                modifier = Modifier.semantics { contentDescription = "Unselected radio sample" }
+                modifier = Modifier.semantics { contentDescription = "Unselected radio sample" }.focusRing(
+                    shape = CircleShape
+                )
             )
             Switch(
                 checked = true,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Switch on sample" }
+                modifier = Modifier.semantics { contentDescription = "Switch on sample" }.focusRing(
+                    shape = CircleShape
+                )
             )
             Switch(
                 checked = false,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Switch off sample" }
+                modifier = Modifier.semantics { contentDescription = "Switch off sample" }.focusRing(
+                    shape = CircleShape
+                )
             )
         }
         var slider by remember { mutableFloatStateOf(0.4f) }
@@ -221,9 +234,19 @@ private fun ChipsSection() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AssistChip(onClick = {}, label = { Text("Assist") })
-            FilterChip(selected = true, onClick = {}, label = { Text("Selected") })
-            FilterChip(selected = false, onClick = {}, label = { Text("Unselected") })
+            AssistChip(onClick = {}, label = { Text("Assist") }, modifier = Modifier.focusRing())
+            FilterChip(
+                selected = true,
+                onClick = {},
+                label = { Text("Selected") },
+                modifier = Modifier.focusRing()
+            )
+            FilterChip(
+                selected = false,
+                onClick = {},
+                label = { Text("Unselected") },
+                modifier = Modifier.focusRing()
+            )
         }
     }
 }
@@ -312,12 +335,14 @@ private fun FeedbackSection() {
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {}) { Text("Cancel") }
-                    Button(onClick = {}) { Text("Delete") }
+                    TextButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Cancel") }
+                    Button(onClick = {}, modifier = Modifier.focusRing()) { Text("Delete") }
                 }
             }
         }
-        Snackbar(action = { TextButton(onClick = {}) { Text("Undo") } }) { Text("Contact saved") }
+        Snackbar(
+            action = { TextButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Undo") } }
+        ) { Text("Contact saved") }
         LinearProgressIndicator(progress = { 0.6f }, modifier = Modifier.fillMaxWidth())
         CircularProgressIndicator()
     }

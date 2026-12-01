@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.ui.components
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
@@ -11,17 +12,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.sp
+import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.LocalThemeMetrics
 
 /**
@@ -66,13 +70,14 @@ fun ThemedOutlinedTextField(
     val labelLineHeight = MaterialTheme.typography.bodySmall.lineHeight.takeIf { it.isSp } ?: 16.sp
     val labelTopPadding = with(density) { labelLineHeight.toDp() / 2 }
     val source = interactionSource ?: remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val invalidInput = stringResource(R.string.text_field_invalid_input)
     val textColor = textStyle.color.takeOrElse {
-        if (!enabled) {
-            colors.disabledTextColor
-        } else if (isError) {
-            colors.errorTextColor
-        } else {
-            colors.focusedTextColor
+        when {
+            !enabled -> colors.disabledTextColor
+            isError -> colors.errorTextColor
+            focused -> colors.focusedTextColor
+            else -> colors.unfocusedTextColor
         }
     }
     val mergedStyle = textStyle.merge(TextStyle(color = textColor))
@@ -80,8 +85,15 @@ fun ThemedOutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier
-            .then(if (label != null) Modifier.padding(top = labelTopPadding) else Modifier)
-            .semantics { if (isError) error("") }
+            .then(
+                if (label != null) {
+                    // As M3: the semantics node starts above the label's reserved space.
+                    Modifier.semantics(mergeDescendants = true) {}.padding(top = labelTopPadding)
+                } else {
+                    Modifier
+                }
+            )
+            .semantics { if (isError) error(invalidInput) }
             .defaultMinSize(
                 minWidth = OutlinedTextFieldDefaults.MinWidth,
                 minHeight = OutlinedTextFieldDefaults.MinHeight

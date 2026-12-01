@@ -3804,4 +3804,6 @@
         <item quantity="one">%1$d Ort erstellt.</item>
         <item quantity="other">%1$d Orte erstellt.</item>
     </plurals>
+    <!-- #3107: spoken as the field's error state when no specific error is supplied (M3's own default). -->
+    <string name="text_field_invalid_input">Ungültige Eingabe</string>
 </resources>

@@ -9,7 +9,7 @@ import org.junit.Test
  * #3107: every outlined text field goes through [ThemedOutlinedTextField], which draws the
  * outline at the theme's `borderWidth`/`focusRingWidth` (2dp/3dp in the high-contrast tier).
  * A raw Material `OutlinedTextField(` keeps M3's fixed 1dp/2dp, so the high-contrast theme
- * silently stops applying to that field. Scans every module's `src/main/kotlin`; the wrapper
+ * silently stops applying to that field. Scans every module's `src/main/kotlin` and `src/debug/kotlin`; the wrapper
  * itself is the one file allowed to call it.
  */
 class NoRawOutlinedTextFieldTest {
@@ -24,7 +24,11 @@ class NoRawOutlinedTextFieldTest {
 
     private fun mainSources() = androidRoot.walkTopDown()
         .onEnter { dir -> dir.name != "build" && dir.name != ".gradle" }
-        .filter { it.isFile && it.extension == "kt" && "/src/main/kotlin/" in it.invariantPath() }
+        .filter {
+            val path = it.invariantPath()
+            it.isFile && it.extension == "kt" &&
+                ("/src/main/kotlin/" in path || "/src/debug/kotlin/" in path)
+        }
 
     @Test
     fun `no raw OutlinedTextField call outside ThemedOutlinedTextField`() {

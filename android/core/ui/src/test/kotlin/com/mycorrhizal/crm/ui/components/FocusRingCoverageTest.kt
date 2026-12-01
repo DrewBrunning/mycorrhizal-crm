@@ -27,7 +27,13 @@ class FocusRingCoverageTest {
     fun `every focusable Material control applies focusRing`() {
         val offenders = androidRoot.walkTopDown()
             .onEnter { dir -> dir.name != "build" && dir.name != ".gradle" }
-            .filter { it.isFile && it.extension == "kt" && "/src/main/kotlin/" in it.invariantPath() }
+            .filter {
+                it.isFile && it.extension == "kt" &&
+                    (
+                        "/src/main/kotlin/" in it.invariantPath() ||
+                            "/src/debug/kotlin/" in it.invariantPath()
+                        )
+            }
             .flatMap { file ->
                 val relative = file.relativeTo(androidRoot).invariantPath()
                 FocusRingScan.missing(file.readText()).map { "$relative:${it.line} ${it.name}(" }
@@ -45,7 +51,13 @@ class FocusRingCoverageTest {
         // Guards the guard: a broken walk or pattern would pass vacuously.
         val calls = androidRoot.walkTopDown()
             .onEnter { dir -> dir.name != "build" && dir.name != ".gradle" }
-            .filter { it.isFile && it.extension == "kt" && "/src/main/kotlin/" in it.invariantPath() }
+            .filter {
+                it.isFile && it.extension == "kt" &&
+                    (
+                        "/src/main/kotlin/" in it.invariantPath() ||
+                            "/src/debug/kotlin/" in it.invariantPath()
+                        )
+            }
             .sumOf { FocusRingScan.calls(it.readText()).size }
         assertTrue("found only $calls controls", calls > 300)
     }
