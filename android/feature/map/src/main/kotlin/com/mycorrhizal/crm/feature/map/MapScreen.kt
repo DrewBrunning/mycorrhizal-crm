@@ -38,6 +38,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /** Test tag on the map canvas slot (the stub in tests carries the same tag). */
@@ -148,7 +149,10 @@ fun MapScreenContent(
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                    TextButton(
+                        onClick = onRetry,
+                        modifier = Modifier.focusRing()
+                    ) { Text(stringResource(R.string.action_retry)) }
                 }
 
                 else -> {
@@ -218,7 +222,7 @@ private fun SelectedCard(
             if (point.label.isNotBlank()) {
                 Text(point.label, style = MaterialTheme.typography.bodyMedium)
             }
-            Button(onClick = { onOpenContact(point.contactId) }) {
+            Button(onClick = { onOpenContact(point.contactId) }, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.map_open_contact))
             }
         }

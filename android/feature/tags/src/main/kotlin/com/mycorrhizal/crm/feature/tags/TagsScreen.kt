@@ -18,7 +18,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -54,6 +53,8 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.RowAction
 import com.mycorrhizal.crm.ui.components.RowOverflowMenu
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -213,15 +214,18 @@ private fun TagListItem(
             },
             text = { Text(stringResource(R.string.tags_delete_confirm, tag.name)) },
             confirmButton = {
-                TextButton(onClick = {
-                    onDelete()
-                    deleting = false
-                }) {
+                TextButton(
+                    onClick = {
+                        onDelete()
+                        deleting = false
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleting = false }) {
+                TextButton(onClick = { deleting = false }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -281,7 +285,7 @@ fun TagNameDialog(
         onDismissRequest = requestDismiss,
         title = { Text(title, modifier = Modifier.semantics { heading() }) },
         text = {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.tags_name)) },
@@ -291,13 +295,14 @@ fun TagNameDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(name) },
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank(),
+                modifier = Modifier.focusRing()
             ) {
                 Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = requestDismiss) {
+            TextButton(onClick = requestDismiss, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

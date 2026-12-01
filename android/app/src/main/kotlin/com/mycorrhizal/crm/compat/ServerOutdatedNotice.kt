@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.compat
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -18,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Issue #528: the non-blocking "your server is older than this app" notice.
@@ -56,7 +58,7 @@ fun ServerOutdatedNotice(
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
-            IconButton(onClick = onDismiss) {
+            IconButton(onClick = onDismiss, modifier = Modifier.focusRing(shape = CircleShape)) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
                     contentDescription = stringResource(R.string.server_outdated_notice_dismiss)

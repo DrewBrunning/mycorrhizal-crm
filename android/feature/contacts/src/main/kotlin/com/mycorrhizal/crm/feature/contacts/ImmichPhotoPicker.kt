@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +41,8 @@ import com.mycorrhizal.crm.model.network.ImmichAssetSummary
 import com.mycorrhizal.crm.model.network.ImmichPerson
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Issue #219/#220: the "choose from Immich" profile-photo picker, mirroring
@@ -111,7 +112,7 @@ private fun ImmichPersonSearchStep(
         title = { Text(stringResource(R.string.immich_person_search_title)) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     label = { Text(stringResource(R.string.immich_person_search_placeholder)) },
@@ -162,7 +163,10 @@ private fun ImmichPersonSearchStep(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -235,7 +239,10 @@ private fun ImmichAssetGridStep(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

@@ -28,7 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -67,6 +66,8 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.RowAction
 import com.mycorrhizal.crm.ui.components.RowOverflowMenu
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -318,7 +319,11 @@ private fun AddressSuggestionCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 8.dp)
             ) {
-                TextButton(onClick = onAccept, enabled = !pending) {
+                TextButton(
+                    onClick = onAccept,
+                    enabled = !pending,
+                    modifier = Modifier.focusRing()
+                ) {
                     Icon(
                         Icons.Outlined.AutoAwesome,
                         contentDescription = null,
@@ -326,7 +331,11 @@ private fun AddressSuggestionCard(
                     )
                     Text(stringResource(R.string.households_accept_suggestion))
                 }
-                TextButton(onClick = onDismiss, enabled = !pending) {
+                TextButton(
+                    onClick = onDismiss,
+                    enabled = !pending,
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.households_dismiss_suggestion))
                 }
             }
@@ -366,15 +375,18 @@ private fun HouseholdListItem(
             title = { Text(stringResource(R.string.households_delete_title)) },
             text = { Text(stringResource(R.string.households_delete_confirm, household.name)) },
             confirmButton = {
-                TextButton(onClick = {
-                    onDelete()
-                    deleting = false
-                }) {
+                TextButton(
+                    onClick = {
+                        onDelete()
+                        deleting = false
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleting = false }) {
+                TextButton(onClick = { deleting = false }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -446,7 +458,7 @@ fun HouseholdFormDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.households_name)) },
@@ -456,7 +468,7 @@ fun HouseholdFormDialog(
                     expanded = expanded,
                     onExpandedChange = { expanded = it }
                 ) {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = HouseholdTypeLabels.label(type),
                         onValueChange = {},
                         readOnly = true,
@@ -490,13 +502,14 @@ fun HouseholdFormDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(name, type) },
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank(),
+                modifier = Modifier.focusRing()
             ) {
                 Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = requestDismiss) {
+            TextButton(onClick = requestDismiss, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

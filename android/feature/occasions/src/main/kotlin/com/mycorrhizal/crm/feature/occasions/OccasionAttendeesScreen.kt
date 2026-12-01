@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -25,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -52,6 +52,8 @@ import com.mycorrhizal.crm.model.registry.OccasionRsvp
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.ErrorState
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -81,7 +83,10 @@ fun OccasionAttendeesScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -176,14 +181,16 @@ fun OccasionAttendeesScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                    }
+                                    },
+                                    modifier = Modifier.focusRing()
                                 )
                             }
                         }
                         TextButton(
                             enabled =
                                 state.selectedCircleIds.isNotEmpty() && !state.suggestionsLoading,
-                            onClick = { viewModel.suggest() }
+                            onClick = { viewModel.suggest() },
+                            modifier = Modifier.focusRing()
                         ) { Text(stringResource(R.string.occasions_suggest)) }
                     }
 
@@ -191,7 +198,7 @@ fun OccasionAttendeesScreen(
                         OutlinedButton(
                             enabled = !state.isMutating,
                             onClick = { viewModel.addAllSuggested() },
-                            modifier = Modifier.testTag("occasion-add-everyone")
+                            modifier = Modifier.testTag("occasion-add-everyone").focusRing()
                         ) {
                             Text(
                                 stringResource(
@@ -208,7 +215,10 @@ fun OccasionAttendeesScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(suggestion.contactName, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { viewModel.addAttendee(suggestion.entityId) }) {
+                            TextButton(
+                                onClick = { viewModel.addAttendee(suggestion.entityId) },
+                                modifier = Modifier.focusRing()
+                            ) {
                                 Text(stringResource(R.string.action_add))
                             }
                         }
@@ -225,7 +235,7 @@ fun OccasionAttendeesScreen(
 
                     HorizontalDivider()
 
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = state.contactQuery,
                         onValueChange = viewModel::onContactQueryChange,
                         label = { Text(stringResource(R.string.occasions_search_contacts)) },
@@ -246,7 +256,10 @@ fun OccasionAttendeesScreen(
                             )
                             val uid = contact.uid
                             if (uid != null) {
-                                IconButton(onClick = { viewModel.addAttendee(uid) }) {
+                                IconButton(
+                                    onClick = { viewModel.addAttendee(uid) },
+                                    modifier = Modifier.focusRing(shape = CircleShape)
+                                ) {
                                     Icon(
                                         Icons.Outlined.Add,
                                         contentDescription = stringResource(
@@ -277,12 +290,14 @@ fun OccasionAttendeesScreen(
                     onClick = {
                         viewModel.removeAttendee(attendee.entityId)
                         pendingRemove = null
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) { Text(stringResource(R.string.action_remove)) }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { pendingRemove = null }
+                    onClick = { pendingRemove = null },
+                    modifier = Modifier.focusRing()
                 ) { Text(stringResource(R.string.action_cancel)) }
             }
         )
@@ -309,7 +324,11 @@ private fun AttendeeRow(
             overflow = TextOverflow.Ellipsis
         )
         Box {
-            OutlinedButton(enabled = enabled, onClick = { expanded = true }) {
+            OutlinedButton(
+                enabled = enabled,
+                onClick = { expanded = true },
+                modifier = Modifier.focusRing()
+            ) {
                 Text(rsvpLabel(attendee.rsvp), maxLines = 1)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

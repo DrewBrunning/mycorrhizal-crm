@@ -19,7 +19,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -54,6 +53,8 @@ import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -168,7 +169,7 @@ internal fun EntitiesFromContactsContent(
                             error = error,
                             tag = "from-contacts-load-error"
                         )
-                        TextButton(onClick = actions.onRetry) {
+                        TextButton(onClick = actions.onRetry, modifier = Modifier.focusRing()) {
                             Text(stringResource(R.string.action_retry))
                         }
                     }
@@ -203,7 +204,9 @@ internal fun EntitiesFromContactsContent(
             Button(
                 onClick = actions.onCreate,
                 enabled = !state.isCreating && state.chosenCount > 0,
-                modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("from-contacts-create")
+                modifier = Modifier.fillMaxWidth().padding(
+                    16.dp
+                ).testTag("from-contacts-create").focusRing()
             ) {
                 Text(createLabel(state.kind, state.chosenCount))
             }
@@ -258,7 +261,11 @@ private fun GroupCard(
                     .testTag("from-contacts-include-${group.key}"),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(checked = edit.selected, onCheckedChange = null)
+                Checkbox(
+                    checked = edit.selected,
+                    onCheckedChange = null,
+                    modifier = Modifier.focusRing()
+                )
                 Text(
                     pluralStringResource(
                         R.plurals.shared_entities_from_contacts_group_title,
@@ -310,7 +317,7 @@ private fun GroupEditor(
     val nameDescription =
         stringResource(R.string.shared_entities_from_contacts_name, group.name)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = edit.name,
             onValueChange = { actions.onName(group.key, it) },
             // A short visible label: a long group name wrapped to two lines and overlapped the
@@ -377,7 +384,7 @@ private fun CheckRow(
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.focusRing())
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
@@ -422,7 +429,7 @@ private fun ResultCard(result: FromContactsResult, onDismiss: () -> Unit) {
             }
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testTag("from-contacts-result-dismiss")
+                modifier = Modifier.testTag("from-contacts-result-dismiss").focusRing()
             ) { Text(stringResource(R.string.action_done)) }
         }
     }

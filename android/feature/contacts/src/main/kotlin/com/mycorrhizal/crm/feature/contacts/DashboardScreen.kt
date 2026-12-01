@@ -105,6 +105,7 @@ import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.targetTierLabel
 import com.mycorrhizal.crm.ui.currentToday
@@ -265,13 +266,15 @@ fun DashboardScreen(
                         onClick = {
                             showQuickCapture = false
                             onCreateNote()
-                        }
+                        },
+                        modifier = Modifier.focusRing()
                     ) { Text(stringResource(R.string.cd_new_note)) }
                     TextButton(
                         onClick = {
                             showQuickCapture = false
                             onCreateReminder()
-                        }
+                        },
+                        modifier = Modifier.focusRing()
                     ) { Text(stringResource(R.string.cd_new_reminder)) }
                 }
                 QuickCaptureSheet(
@@ -594,13 +597,14 @@ internal fun DashboardContent(
                     onClick = {
                         onCompleteReminder(reminder.id, true)
                         pendingSkip = null
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.reminder_skip))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingSkip = null }) {
+                TextButton(onClick = { pendingSkip = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -679,10 +683,12 @@ private fun BackupReminderBanner(onBackUpNow: () -> Unit, onDismiss: () -> Unit)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
-                    onClick = onBackUpNow
+                    onClick = onBackUpNow,
+                    modifier = Modifier.focusRing()
                 ) { Text(stringResource(R.string.dashboard_backup_reminder_action)) }
                 TextButton(
-                    onClick = onDismiss
+                    onClick = onDismiss,
+                    modifier = Modifier.focusRing()
                 ) { Text(stringResource(R.string.dashboard_backup_reminder_dismiss)) }
             }
         }
@@ -702,7 +708,7 @@ private fun DashboardErrorState(message: String, onRetry: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) {
+        Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp).focusRing()) {
             Text(stringResource(R.string.action_retry))
         }
     }
@@ -751,7 +757,7 @@ private fun OverdueRow(cadence: OverdueCadence, dateFormat: String, onClick: () 
     val name = cadence.contactName.ifBlank { stringResource(R.string.dashboard_unknown_contact) }
     val nextDue = DateFormat.formatTimestamp(cadence.health?.nextDue, dateFormat)
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
         border = BorderStroke(1.dp, LocalWarningColors.current.foreground)
     ) {
         Row(
@@ -810,7 +816,7 @@ private fun DataDecayRow(
     val name = overdue.contactName.ifBlank { stringResource(R.string.dashboard_unknown_contact) }
     val nextDue = DateFormat.formatTimestamp(overdue.health?.nextDue, dateFormat)
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
         border = BorderStroke(1.dp, LocalWarningColors.current.foreground)
     ) {
         Row(
@@ -899,7 +905,7 @@ private fun ReachOutRow(
         }
     }
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
     ) {
         Row(
@@ -946,7 +952,7 @@ private fun ReachOutRow(
 private fun BirthdayRow(birthday: Birthday, dateFormat: String, onClick: () -> Unit) {
     val today = isBirthdayToday(birthday.birthday)
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
         border = if (today) BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary) else null
     ) {
         Row(
@@ -983,7 +989,7 @@ private fun ReminderRow(
     val overdue = isOverdue(reminder.remindAt)
     val dateText = DateFormat.formatTimestamp(reminder.remindAt, dateFormat)
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
         border = if (overdue) BorderStroke(1.dp, LocalWarningColors.current.foreground) else null
     ) {
         Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Top) {
@@ -1055,7 +1061,7 @@ private fun ReminderRow(
 
 @Composable
 private fun RandomContactRow(contact: DashboardRandomContact, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1124,7 +1130,7 @@ private fun stayInTouchReason(relationship: DashboardContactRelationship?): Stri
 // contact list; the only difference is the section it lives in.
 @Composable
 private fun FavoriteContactRow(contact: DashboardRandomContact, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1262,7 +1268,8 @@ private fun OccasionWindowChips(days: Int, onDaysChange: (Int) -> Unit) {
                             }
                         )
                     )
-                }
+                },
+                modifier = Modifier.focusRing()
             )
         }
     }
@@ -1279,7 +1286,7 @@ private fun UpcomingOccasionRow(occasion: UpcomingOccasion, onClick: () -> Unit)
     // alone carries a click action but no role, and a bare Modifier.clickable neither).
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
+        modifier = Modifier.fillMaxWidth().semantics { role = Role.Button }.focusRing(),
         border = if (daysUntil == 0) {
             BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
         } else {

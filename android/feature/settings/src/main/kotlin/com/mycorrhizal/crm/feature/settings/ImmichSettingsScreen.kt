@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -21,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -64,7 +66,10 @@ fun ImmichSettingsScreen(onBack: () -> Unit, viewModel: ImmichSettingsViewModel 
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -109,7 +114,8 @@ fun ImmichSettingsScreen(onBack: () -> Unit, viewModel: ImmichSettingsViewModel 
                     onClick = {
                         showRemoveConfirm = false
                         viewModel.remove()
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(
                         stringResource(R.string.action_delete),
@@ -118,7 +124,10 @@ fun ImmichSettingsScreen(onBack: () -> Unit, viewModel: ImmichSettingsViewModel 
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRemoveConfirm = false }) {
+                TextButton(
+                    onClick = { showRemoveConfirm = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -186,7 +195,7 @@ fun ImmichSettingsContent(
                 )
             }
 
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.baseUrl,
                 onValueChange = onBaseUrlChange,
                 label = {
@@ -198,7 +207,7 @@ fun ImmichSettingsContent(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.apiKey,
                 onValueChange = onApiKeyChange,
                 label = {
@@ -241,7 +250,11 @@ fun ImmichSettingsContent(
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.weight(1f)
                     )
-                    Switch(checked = state.syncEnabled, onCheckedChange = null)
+                    Switch(
+                        checked = state.syncEnabled,
+                        onCheckedChange = null,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    )
                 }
             }
 
@@ -249,7 +262,7 @@ fun ImmichSettingsContent(
                 Button(
                     onClick = onTest,
                     enabled = !state.isTesting && state.baseUrl.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     if (state.isTesting) {
                         CircularProgressIndicator(
@@ -296,7 +309,7 @@ fun ImmichSettingsContent(
                 OutlinedButton(
                     onClick = onRemove,
                     enabled = !state.isRemoving,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     if (state.isRemoving) {
                         CircularProgressIndicator(

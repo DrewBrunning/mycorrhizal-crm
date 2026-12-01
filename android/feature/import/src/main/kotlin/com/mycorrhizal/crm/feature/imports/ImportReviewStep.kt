@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +37,8 @@ import com.mycorrhizal.crm.model.network.ImportMergeDiff
 import com.mycorrhizal.crm.model.network.ImportRowEdit
 import com.mycorrhizal.crm.model.network.ImportRowPreview
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
 /**
@@ -92,7 +93,10 @@ fun ImportReviewStep(
         FileDiagnosticsNotice(fileDiagnostics)
         // Nothing to resolve without a duplicate row (issue #2630).
         if (rows.any { it.duplicateMatch != null || it.batchDuplicateOf != null }) {
-            TextButton(onClick = onResolveAll, modifier = Modifier.padding(horizontal = 8.dp)) {
+            TextButton(
+                onClick = onResolveAll,
+                modifier = Modifier.padding(horizontal = 8.dp).focusRing()
+            ) {
                 Text(stringResource(R.string.import_resolve_all))
             }
         }
@@ -115,7 +119,7 @@ fun ImportReviewStep(
         }
         Button(
             onClick = onConfirm,
-            modifier = Modifier.fillMaxWidth().padding(16.dp)
+            modifier = Modifier.fillMaxWidth().padding(16.dp).focusRing()
         ) {
             Text(stringResource(R.string.import_apply_decisions, decisions))
         }
@@ -173,7 +177,7 @@ private fun FilterChips(
                 label = {
                     Text(stringResource(label, rows.count { it.matches(filter, rowEdits) }))
                 },
-                modifier = Modifier.testTag(tag)
+                modifier = Modifier.testTag(tag).focusRing()
             )
         }
     }
@@ -301,7 +305,8 @@ private fun ImportRowCard(
                     selected = action == value,
                     onClick = { if (!hasErrors || fixed) onActionChange(value) },
                     enabled = !hasErrors || fixed,
-                    label = { Text(stringResource(label)) }
+                    label = { Text(stringResource(label)) },
+                    modifier = Modifier.focusRing()
                 )
             }
         }
@@ -321,7 +326,7 @@ private fun RowFixSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = { fixing = true }) {
+            TextButton(onClick = { fixing = true }, modifier = Modifier.focusRing()) {
                 Text(
                     stringResource(
                         if (edit != null) R.string.import_row_fix_edit else R.string.import_row_fix
@@ -353,7 +358,7 @@ private fun RowFixSection(
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FIX_FIELDS.forEach { key ->
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = draft.value.getValue(key),
                 onValueChange = { draft.value = draft.value + (key to it) },
                 label = { Text(stringResource(fixLabelRes(key))) },
@@ -362,27 +367,31 @@ private fun RowFixSection(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                // Only the fields the user actually changed are sent; "" removes an entry.
-                val changed = FIX_FIELDS.filter {
-                    draft.value.getValue(
-                        it
-                    ) != original.getValue(it)
-                }
-                    .associateWith { draft.value.getValue(it) }
-                onSave(
-                    ImportRowEdit(
-                        rowIndex = row.rowIndex,
-                        firstname = changed["firstname"],
-                        lastname = changed["lastname"],
-                        email = changed["email"],
-                        phone = changed["phone"]
+            Button(
+                onClick = {
+                    // Only the fields the user actually changed are sent; "" removes an entry.
+                    val changed = FIX_FIELDS.filter {
+                        draft.value.getValue(
+                            it
+                        ) != original.getValue(it)
+                    }
+                        .associateWith { draft.value.getValue(it) }
+                    onSave(
+                        ImportRowEdit(
+                            rowIndex = row.rowIndex,
+                            firstname = changed["firstname"],
+                            lastname = changed["lastname"],
+                            email = changed["email"],
+                            phone = changed["phone"]
+                        )
                     )
-                )
-                fixing = false
-            }) { Text(stringResource(R.string.import_row_fix_save)) }
+                    fixing = false
+                },
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.import_row_fix_save)) }
             TextButton(
-                onClick = { fixing = false }
+                onClick = { fixing = false },
+                modifier = Modifier.focusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     }

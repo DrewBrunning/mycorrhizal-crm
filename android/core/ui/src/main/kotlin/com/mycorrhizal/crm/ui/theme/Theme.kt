@@ -17,6 +17,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mycorrhizal.crm.ui.R
@@ -150,6 +151,17 @@ internal fun warningColorsFor(c: ThemeColors) = WarningColors(
 
 /** Defaults to the default theme's light pair so previews that skip [MycorrhizalTheme] still resolve. */
 val LocalWarningColors = staticCompositionLocalOf { warningColorsFor(DefaultTheme.light) }
+
+/**
+ * Per-theme stroke widths (#3107): the high-contrast tier draws thicker borders
+ * (2dp) and focus rings (3dp); every other theme is 1dp / 2dp, as on web.
+ */
+data class ThemeMetrics(val borderWidth: Dp, val focusRingWidth: Dp)
+
+val LocalThemeMetrics = staticCompositionLocalOf { ThemeMetrics(1.dp, 2.dp) }
+
+/** Keyboard / D-pad focus ring colour (#3108), from the active mode's `focus.ring`. */
+val LocalFocusRingColor = staticCompositionLocalOf { DefaultTheme.light.focusRing }
 
 internal val LightColors = colorSchemeFor(DefaultTheme.light, darkTheme = false)
 
@@ -331,7 +343,15 @@ fun MycorrhizalTheme(
     val scheme = remember(colors, darkTheme) { colorSchemeFor(colors, darkTheme) }
     // #200: the warning role has no M3 slot, so it is resolved here per theme.
     val warningColors = remember(colors) { warningColorsFor(colors) }
-    CompositionLocalProvider(LocalWarningColors provides warningColors) {
+    val palette = GeneratedThemes.getValue(resolveThemeId(themeId))
+    val metrics = remember(
+        palette
+    ) { ThemeMetrics(palette.borderWidth.dp, palette.focusRingWidth.dp) }
+    CompositionLocalProvider(
+        LocalWarningColors provides warningColors,
+        LocalThemeMetrics provides metrics,
+        LocalFocusRingColor provides colors.focusRing
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             shapes = MycorrhizalShapes,

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -23,7 +24,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -62,6 +62,8 @@ import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessageOrServerText
 import java.time.Instant
 import java.time.ZoneId
@@ -252,7 +254,7 @@ fun UsersScreen(onBack: () -> Unit, viewModel: UsersViewModel = hiltViewModel())
                         ) {
                             stateDescription = deletingLabel
                         }
-                    }
+                    }.focusRing()
                 ) {
                     if (state.deletingId == user.id) {
                         CircularProgressIndicator(
@@ -264,10 +266,13 @@ fun UsersScreen(onBack: () -> Unit, viewModel: UsersViewModel = hiltViewModel())
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    deletingUser = null
-                    if (state.error != null) viewModel.onErrorShown()
-                }) {
+                TextButton(
+                    onClick = {
+                        deletingUser = null
+                        if (state.error != null) viewModel.onErrorShown()
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -312,7 +317,7 @@ fun UsersScreen(onBack: () -> Unit, viewModel: UsersViewModel = hiltViewModel())
                         }
                     },
                     enabled = !resetting,
-                    modifier = Modifier.semantics { if (resetting) stateDescription = savingLabel }
+                    modifier = Modifier.semantics { if (resetting) stateDescription = savingLabel }.focusRing()
                 ) {
                     if (resetting) {
                         CircularProgressIndicator(
@@ -329,7 +334,8 @@ fun UsersScreen(onBack: () -> Unit, viewModel: UsersViewModel = hiltViewModel())
                         resettingTwoFactorUser = null
                         if (state.error != null) viewModel.onErrorShown()
                     },
-                    enabled = !resetting
+                    enabled = !resetting,
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -444,14 +450,14 @@ internal fun UserEditorDialog(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
                     )
                 }
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
                     label = { Text(stringResource(R.string.users_username)) },
                     singleLine = true,
                     enabled = !isSaving
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
                     label = { Text(stringResource(R.string.users_email)) },
@@ -459,7 +465,7 @@ internal fun UserEditorDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     enabled = !isSaving
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text(stringResource(R.string.users_password)) },
@@ -492,7 +498,11 @@ internal fun UserEditorDialog(
                         stringResource(R.string.users_is_admin),
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Switch(checked = isAdmin, onCheckedChange = null)
+                    Switch(
+                        checked = isAdmin,
+                        onCheckedChange = null,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    )
                 }
             }
         },
@@ -502,7 +512,7 @@ internal fun UserEditorDialog(
                 onClick = { onConfirm(username.trim(), email.trim(), password, isAdmin) },
                 enabled = !isSaving && username.isNotBlank() && email.isNotBlank() &&
                     (initial != null || password.isNotBlank()),
-                modifier = Modifier.semantics { if (isSaving) stateDescription = savingLabel }
+                modifier = Modifier.semantics { if (isSaving) stateDescription = savingLabel }.focusRing()
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
@@ -514,7 +524,7 @@ internal fun UserEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving) {
+            TextButton(onClick = onDismiss, enabled = !isSaving, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

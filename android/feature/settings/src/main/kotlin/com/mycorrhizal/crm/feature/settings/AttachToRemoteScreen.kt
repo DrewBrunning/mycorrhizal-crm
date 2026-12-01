@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -19,7 +20,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -54,6 +54,8 @@ import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.feature.imports.ImportReviewStep
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -157,13 +159,17 @@ fun AttachToRemoteScreen(onBack: () -> Unit, viewModel: AttachToRemoteViewModel 
             title = { Text(stringResource(R.string.attach_discard_title)) },
             text = { Text(pluralStringResource(R.plurals.attach_discard_body, count, count)) },
             confirmButton = {
-                TextButton(onClick = viewModel::confirmDiscardAndFinish) {
+                TextButton(
+                    onClick = viewModel::confirmDiscardAndFinish,
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.attach_discard_confirm))
                 }
             },
             dismissButton = {
                 TextButton(
-                    onClick = viewModel::dismissDiscard
+                    onClick = viewModel::dismissDiscard,
+                    modifier = Modifier.focusRing()
                 ) { Text(stringResource(R.string.settings_cancel)) }
             }
         )
@@ -175,7 +181,10 @@ private fun BlockedStep(onBack: () -> Unit) {
     // The reason is already announced by the error banner above; repeating it here
     // would have a screen reader read it twice.
     Column(Modifier.padding(16.dp)) {
-        TextButton(onClick = onBack) { Text(stringResource(R.string.cd_back)) }
+        TextButton(
+            onClick = onBack,
+            modifier = Modifier.focusRing()
+        ) { Text(stringResource(R.string.cd_back)) }
     }
 }
 
@@ -224,14 +233,14 @@ private fun SignInStep(
             )
         }
         if (selected == null) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = label,
                 onValueChange = { label = it },
                 label = { Text(stringResource(R.string.settings_servers_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("attach-label")
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = url,
                 onValueChange = { url = it },
                 label = { Text(stringResource(R.string.settings_servers_url)) },
@@ -240,14 +249,14 @@ private fun SignInStep(
                 modifier = Modifier.fillMaxWidth().testTag("attach-url")
             )
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = identifier,
             onValueChange = { identifier = it },
             label = { Text(stringResource(R.string.attach_identifier)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("attach-identifier")
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = password,
             onValueChange = { password = it },
             label = { Text(stringResource(R.string.attach_password)) },
@@ -257,7 +266,7 @@ private fun SignInStep(
         )
         Button(
             onClick = { onSignIn(selected, label, url, identifier, password) },
-            modifier = Modifier.fillMaxWidth().testTag("attach-sign-in")
+            modifier = Modifier.fillMaxWidth().testTag("attach-sign-in").focusRing()
         ) {
             Text(stringResource(R.string.attach_sign_in))
         }
@@ -281,7 +290,11 @@ private fun ServerChoice(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        )
         Column {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (!subtitle.isNullOrBlank()) {
@@ -334,14 +347,14 @@ internal fun TwoFactorStep(
         if (prompt.offersPasskey) {
             Button(
                 onClick = onUsePasskey,
-                modifier = Modifier.fillMaxWidth().testTag("attach-2fa-passkey")
+                modifier = Modifier.fillMaxWidth().testTag("attach-2fa-passkey").focusRing()
             ) {
                 Text(stringResource(R.string.login_two_factor_use_passkey))
             }
         }
         val recoveryOnly = prompt == SecondFactorPrompt.RECOVERY_CODE_ONLY ||
             prompt == SecondFactorPrompt.PASSKEY_OR_RECOVERY_CODE
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = code,
             onValueChange = { code = it },
             label = {
@@ -357,7 +370,7 @@ internal fun TwoFactorStep(
         Button(
             onClick = { onSubmit(code) },
             enabled = code.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().testTag("attach-2fa-submit")
+            modifier = Modifier.fillMaxWidth().testTag("attach-2fa-submit").focusRing()
         ) {
             Text(stringResource(R.string.attach_two_factor_verify))
         }
@@ -403,7 +416,10 @@ private fun PrepareFailedStep(onRetry: () -> Unit) {
             stringResource(R.string.attach_prepare_failed),
             style = MaterialTheme.typography.bodyLarge
         )
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().testTag("attach-retry")) {
+        Button(
+            onClick = onRetry,
+            modifier = Modifier.fillMaxWidth().testTag("attach-retry").focusRing()
+        ) {
             Text(stringResource(R.string.attach_retry))
         }
     }
@@ -477,7 +493,10 @@ private fun DoneStep(state: AttachUiState, onDone: () -> Unit) {
             stringResource(R.string.attach_done_archive_note),
             style = MaterialTheme.typography.bodyMedium
         )
-        Button(onClick = onDone, modifier = Modifier.fillMaxWidth().testTag("attach-done")) {
+        Button(
+            onClick = onDone,
+            modifier = Modifier.fillMaxWidth().testTag("attach-done").focusRing()
+        ) {
             Text(stringResource(R.string.attach_done_button))
         }
     }

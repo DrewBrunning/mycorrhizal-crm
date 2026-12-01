@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -73,6 +74,7 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListBottomPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -167,7 +169,10 @@ fun ContactGalleryScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -264,13 +269,14 @@ fun ContactGalleryScreenContent(
                     onClick = {
                         onDelete(photo)
                         pendingDelete = null
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -422,7 +428,7 @@ private fun PhotoMenu(
         IconButton(
             onClick = { expanded = true },
             enabled = enabled,
-            modifier = Modifier.testTag("photo-menu-${photo.key}")
+            modifier = Modifier.testTag("photo-menu-${photo.key}").focusRing(shape = CircleShape)
         ) {
             Icon(
                 Icons.Outlined.MoreVert,
@@ -478,7 +484,11 @@ private fun SensitivityDialog(
                             )
                             .testTag("sensitivity-$value")
                     ) {
-                        RadioButton(selected = current == value, onClick = null)
+                        RadioButton(
+                            selected = current == value,
+                            onClick = null,
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        )
                         Text(
                             stringResource(label),
                             modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 12.dp)
@@ -489,7 +499,10 @@ private fun SensitivityDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

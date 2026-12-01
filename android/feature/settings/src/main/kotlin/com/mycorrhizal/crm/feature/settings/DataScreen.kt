@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -50,6 +51,7 @@ import com.mycorrhizal.crm.model.network.ContactAddressSuggestion
 import com.mycorrhizal.crm.model.network.formatSuggestionAddress
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.relationshipRoleLabel
 import kotlinx.coroutines.Dispatchers
@@ -93,7 +95,10 @@ fun DataScreen(
                     // Issue #1758: a top-level drawer destination opens the drawer (no Back arrow);
                     // null at Expanded width where the rail replaces it.
                     onMenuClick?.let { onMenu ->
-                        IconButton(onClick = onMenu) {
+                        IconButton(
+                            onClick = onMenu,
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        ) {
                             Icon(
                                 Icons.Outlined.Menu,
                                 contentDescription = stringResource(R.string.cd_menu)
@@ -224,7 +229,7 @@ fun DataScreen(
                             stateDescription =
                                 suggestingLabel
                         }
-                    }
+                    }.focusRing()
             ) {
                 if (state.isSuggestingRelationships) {
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
@@ -251,7 +256,7 @@ fun DataScreen(
                 enabled = !state.suggestionsLoading,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { if (state.suggestionsLoading) stateDescription = loadingLabel }
+                    .semantics { if (state.suggestionsLoading) stateDescription = loadingLabel }.focusRing()
             ) {
                 if (state.suggestionsLoading) {
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
@@ -336,7 +341,7 @@ private fun AddressSuggestionRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 8.dp)
             ) {
-                TextButton(onClick = onApply, enabled = !pending) {
+                TextButton(onClick = onApply, enabled = !pending, modifier = Modifier.focusRing()) {
                     Icon(
                         Icons.Outlined.AutoAwesome,
                         contentDescription = null,
@@ -387,7 +392,7 @@ private fun ExportRow(
         enabled = !exporting,
         modifier = modifier
             .fillMaxWidth()
-            .semantics { if (exporting) stateDescription = loadingLabel }
+            .semantics { if (exporting) stateDescription = loadingLabel }.focusRing()
     ) {
         if (exporting) {
             CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))

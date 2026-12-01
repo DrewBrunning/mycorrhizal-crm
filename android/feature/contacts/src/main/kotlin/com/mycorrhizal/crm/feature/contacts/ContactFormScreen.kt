@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -25,7 +26,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -60,7 +60,9 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.MultiValueEditor
 import com.mycorrhizal.crm.ui.components.OnlineServiceSpec
 import com.mycorrhizal.crm.ui.components.PhoneSpec
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.theme.MycorrhizalFonts
 
@@ -262,7 +264,7 @@ fun ContactFormContent(
             )
         }
         if (ContactFieldKey.NICKNAME in enabled) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.nickname,
                 onValueChange = onNicknameChange,
                 label = { Text(stringResource(R.string.contact_nickname)) },
@@ -273,7 +275,7 @@ fun ContactFormContent(
         // Issue #832: crm.gender — free text, distinct from the standardized
         // speakToAs/grammatical-gender/pronouns concept below.
         if (ContactFieldKey.GENDER in enabled) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.gender,
                 onValueChange = onGenderChange,
                 label = { Text(stringResource(R.string.contact_gender)) },
@@ -289,7 +291,7 @@ fun ContactFormContent(
         run {
             var kindMenuExpanded by remember { mutableStateOf(false) }
             Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = if (state.kind == ContactFormState.KIND_ANIMAL) {
                         stringResource(R.string.contact_kind_animal)
                     } else {
@@ -300,7 +302,10 @@ fun ContactFormContent(
                     label = { Text(stringResource(R.string.contact_kind)) },
                     modifier = Modifier.fillMaxWidth().testTag("contact-kind-field"),
                     trailingIcon = {
-                        IconButton(onClick = { kindMenuExpanded = true }) {
+                        IconButton(
+                            onClick = { kindMenuExpanded = true },
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        ) {
                             Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null)
                         }
                     }
@@ -340,7 +345,13 @@ fun ContactFormContent(
                 ),
             headlineContent = { Text(stringResource(R.string.contact_ambient_toggle)) },
             supportingContent = { Text(stringResource(R.string.ambient_explainer)) },
-            trailingContent = { Switch(checked = state.ambient == true, onCheckedChange = null) }
+            trailingContent = {
+                Switch(
+                    checked = state.ambient == true,
+                    onCheckedChange = null,
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                )
+            }
         )
 
         // Issue #832: Card.kind (RFC 9553 §2.1.4) — the real `cardKind` toggle key. An
@@ -358,7 +369,7 @@ fun ContactFormContent(
         // M24: default language tag (web's LanguageField is a full picker; a text field is the
         // pragmatic mobile equivalent — the backend stores any RFC 9554 tag unvalidated).
         if (ContactFieldKey.LANGUAGE in enabled) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.language,
                 onValueChange = onLanguageChange,
                 label = { Text(stringResource(R.string.contact_language)) },
@@ -506,7 +517,7 @@ fun ContactFormContent(
 
         // M7 Tier 3: CRM-envelope strings that appeared in neither the old form nor detail.
         if (ContactFieldKey.HOW_WE_MET in enabled) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.howWeMet,
                 onValueChange = onHowWeMetChange,
                 label = { Text(stringResource(R.string.contact_how_we_met)) },
@@ -516,7 +527,7 @@ fun ContactFormContent(
         }
         // Issue #1728: work_information moved to the Work drill-down.
         if (ContactFieldKey.CONTACT_INFORMATION in enabled) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.contactInformation,
                 onValueChange = onContactInformationChange,
                 label = { Text(stringResource(R.string.contact_contact_information)) },

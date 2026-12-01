@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -34,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -100,7 +101,7 @@ fun ForgotPasswordScreenContent(
                         text = stringResource(R.string.forgot_password_request_hint),
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = uiState.serverUrl,
                         onValueChange = onServerUrlChange,
                         label = { Text(stringResource(R.string.login_server_url)) },
@@ -108,7 +109,7 @@ fun ForgotPasswordScreenContent(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = uiState.email,
                         onValueChange = onEmailChange,
                         label = { Text(stringResource(R.string.forgot_password_email)) },
@@ -119,7 +120,10 @@ fun ForgotPasswordScreenContent(
                     if (uiState.isLoading) {
                         CircularProgressIndicator()
                     } else {
-                        Button(onClick = onRequestReset, modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = onRequestReset,
+                            modifier = Modifier.fillMaxWidth().focusRing()
+                        ) {
                             Text(stringResource(R.string.forgot_password_send))
                         }
                     }
@@ -133,7 +137,7 @@ fun ForgotPasswordScreenContent(
                             color = MaterialTheme.colorScheme.tertiary
                         )
                     }
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = token,
                         onValueChange = {
                             token = it
@@ -143,7 +147,7 @@ fun ForgotPasswordScreenContent(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = newPassword,
                         onValueChange = { newPassword = it },
                         label = { Text(stringResource(R.string.forgot_password_new_password)) },
@@ -152,7 +156,7 @@ fun ForgotPasswordScreenContent(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
                         label = { Text(stringResource(R.string.forgot_password_confirm_password)) },
@@ -166,7 +170,7 @@ fun ForgotPasswordScreenContent(
                     } else {
                         Button(
                             onClick = { onConfirmReset(token, newPassword, confirmPassword) },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().focusRing()
                         ) {
                             Text(stringResource(R.string.forgot_password_reset))
                         }
@@ -178,14 +182,14 @@ fun ForgotPasswordScreenContent(
                         text = stringResource(R.string.forgot_password_done),
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = onDone, modifier = Modifier.fillMaxWidth().focusRing()) {
                         Text(stringResource(R.string.action_close))
                     }
                 }
             }
 
             if (uiState.step != PasswordResetStep.DONE) {
-                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().focusRing()) {
                     Text(stringResource(R.string.register_back_to_login))
                 }
             }

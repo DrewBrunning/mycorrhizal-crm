@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
@@ -14,7 +15,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -98,7 +100,10 @@ fun QuickCaptureSheet(
                     text = stringResource(R.string.quick_capture_sheet_title),
                     style = MaterialTheme.typography.titleMedium
                 )
-                IconButton(onClick = onDismiss) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                ) {
                     Icon(
                         Icons.Outlined.Close,
                         contentDescription = stringResource(R.string.action_cancel)
@@ -129,7 +134,7 @@ fun QuickCaptureSheet(
             // semantics { error(...) } is what makes TalkBack say "invalid
             // entry" with the reason — none of that came from the old loose
             // Text below the note field.
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.title,
                 onValueChange = state::onTitleChange,
                 label = { Text(stringResource(R.string.quick_capture_title_label)) },
@@ -142,7 +147,7 @@ fun QuickCaptureSheet(
                     .focusRequester(titleFocusRequester)
                     .semantics { errorMessage?.let { error(it) } }
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.type,
                 onValueChange = state::onTypeChange,
                 label = { Text(stringResource(R.string.quick_capture_type_label)) },
@@ -150,7 +155,7 @@ fun QuickCaptureSheet(
                 enabled = !state.isSaving,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.description,
                 onValueChange = state::onDescriptionChange,
                 label = { Text(stringResource(R.string.quick_capture_note_label)) },
@@ -167,7 +172,7 @@ fun QuickCaptureSheet(
                 Button(
                     onClick = onDismiss,
                     enabled = !state.isSaving,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).focusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -176,7 +181,7 @@ fun QuickCaptureSheet(
                     enabled = !state.isSaving,
                     modifier = Modifier
                         .weight(1f)
-                        .semantics { if (state.isSaving) stateDescription = savingLabel }
+                        .semantics { if (state.isSaving) stateDescription = savingLabel }.focusRing()
                 ) {
                     if (state.isSaving) {
                         CircularProgressIndicator(

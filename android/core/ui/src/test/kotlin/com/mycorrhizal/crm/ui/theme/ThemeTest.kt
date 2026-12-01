@@ -3,12 +3,15 @@ package com.mycorrhizal.crm.ui.theme
 import android.content.Context
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +22,68 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ThemeTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private fun metricsUnder(themeId: String, darkTheme: Boolean = false): ThemeMetrics {
+        lateinit var seen: ThemeMetrics
+        composeTestRule.setContent {
+            MycorrhizalTheme(
+                themeId = themeId,
+                darkTheme = darkTheme
+            ) { seen = LocalThemeMetrics.current }
+        }
+        composeTestRule.waitForIdle()
+        return seen
+    }
+
+    // #3107: the high-contrast tier's widths reach Android (web parity, #3045).
+    @Test
+    fun `high-contrast provides 2dp borders and a 3dp focus ring`() {
+        assertEquals(ThemeMetrics(2.dp, 3.dp), metricsUnder("high-contrast"))
+    }
+
+    @Test
+    fun `high-contrast dark provides the same widths`() {
+        assertEquals(ThemeMetrics(2.dp, 3.dp), metricsUnder("high-contrast", darkTheme = true))
+    }
+
+    @Test
+    fun `mycorrhizal provides the default 1dp borders and 2dp focus ring`() {
+        assertEquals(ThemeMetrics(1.dp, 2.dp), metricsUnder("mycorrhizal"))
+    }
+
+    @Test
+    fun `an unknown theme id provides the default theme's widths`() {
+        assertEquals(ThemeMetrics(1.dp, 2.dp), metricsUnder("no-such-theme"))
+    }
+
+    @Test
+    fun `every theme provides its generated widths and focus ring colour`() {
+        val metrics = mutableMapOf<String, ThemeMetrics>()
+        val rings = mutableMapOf<Pair<String, Boolean>, Color>()
+        composeTestRule.setContent {
+            GeneratedThemes.keys.forEach { id ->
+                listOf(false, true).forEach { dark ->
+                    MycorrhizalTheme(themeId = id, darkTheme = dark) {
+                        metrics[id] = LocalThemeMetrics.current
+                        rings[id to dark] = LocalFocusRingColor.current
+                    }
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        GeneratedThemes.forEach { (id, palette) ->
+            assertEquals(
+                id,
+                ThemeMetrics(palette.borderWidth.dp, palette.focusRingWidth.dp),
+                metrics[id]
+            )
+            assertEquals("$id light", palette.light.focusRing, rings[id to false])
+            assertEquals("$id dark", palette.dark.focusRing, rings[id to true])
+        }
+    }
 
     @Test
     fun `brand fonts are bundled as font resources`() {

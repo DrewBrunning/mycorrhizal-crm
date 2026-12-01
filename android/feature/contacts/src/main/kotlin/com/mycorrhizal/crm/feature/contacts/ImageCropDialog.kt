@@ -32,6 +32,7 @@ import com.mycorrhizal.crm.model.network.ContactPhoto
 import com.mycorrhizal.crm.model.network.ImageCrop
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Square avatar-crop editor for one of the contact's own images (ADR 0040 decision 10).
@@ -66,18 +67,21 @@ fun ImageCropDialog(
                 CropSlider(R.string.contact_images_crop_zoom, zoom, MIN_CROP_ZOOM) { zoom = it }
                 CropSlider(R.string.contact_images_crop_horizontal, posX) { posX = it }
                 CropSlider(R.string.contact_images_crop_vertical, posY) { posY = it }
-                TextButton(onClick = onClear) {
+                TextButton(onClick = onClear, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.contact_images_crop_reset))
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(crop) }) {
+            TextButton(onClick = { onSave(crop) }, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.contact_images_crop_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

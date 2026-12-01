@@ -11,7 +11,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +27,8 @@ import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ImportFixedAssignment
 import com.mycorrhizal.crm.model.network.Tag
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Issue #2135: the mapping-step picker for circles/tags applied to every imported contact
@@ -71,12 +72,14 @@ internal fun ImportFixedAssignmentPicker(
                 FilterChip(
                     selected = circle.id in selectedCircleIds,
                     onClick = { onToggleCircle(circle.id) },
-                    label = { Text(circle.name) }
+                    label = { Text(circle.name) },
+                    modifier = Modifier.focusRing()
                 )
             }
             AssistChip(
                 onClick = { creating = KIND_CIRCLE },
-                label = { Text(stringResource(R.string.import_fixed_new_circle)) }
+                label = { Text(stringResource(R.string.import_fixed_new_circle)) },
+                modifier = Modifier.focusRing()
             )
         }
         Text(
@@ -88,12 +91,14 @@ internal fun ImportFixedAssignmentPicker(
                 FilterChip(
                     selected = tag.id in selectedTagIds,
                     onClick = { onToggleTag(tag.id) },
-                    label = { Text(tag.name) }
+                    label = { Text(tag.name) },
+                    modifier = Modifier.focusRing()
                 )
             }
             AssistChip(
                 onClick = { creating = KIND_TAG },
-                label = { Text(stringResource(R.string.import_fixed_new_tag)) }
+                label = { Text(stringResource(R.string.import_fixed_new_tag)) },
+                modifier = Modifier.focusRing()
             )
         }
     }
@@ -124,7 +129,7 @@ private fun CreateNameDialog(title: String, onCreate: (String) -> Unit, onDismis
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.import_fixed_name)) },
@@ -133,12 +138,19 @@ private fun CreateNameDialog(title: String, onCreate: (String) -> Unit, onDismis
             )
         },
         confirmButton = {
-            TextButton(onClick = { onCreate(name) }, enabled = name.isNotBlank()) {
+            TextButton(
+                onClick = { onCreate(name) },
+                enabled = name.isNotBlank(),
+                modifier = Modifier.focusRing()
+            ) {
                 Text(stringResource(R.string.import_fixed_create))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

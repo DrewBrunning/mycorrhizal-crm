@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.ThemeGroup
 import com.mycorrhizal.crm.ui.theme.ThemeTier
@@ -89,7 +90,7 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
         Box {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth().testTag(THEME_PICKER_TAG)
+                modifier = Modifier.fillMaxWidth().testTag(THEME_PICKER_TAG).focusRing()
             ) {
                 ThemeSwatches(activeId, darkTheme)
                 Text(

@@ -40,6 +40,7 @@ import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Issue #1759: the routes of the Settings root and its grouped sub-screens. The app's NavHost
@@ -260,15 +261,18 @@ fun SettingsRootContent(
             title = { Text(stringResource(R.string.settings_log_out_title)) },
             text = { Text(stringResource(R.string.settings_log_out_body)) },
             confirmButton = {
-                Button(onClick = {
-                    confirmLogout = false
-                    onLogout()
-                }) {
+                Button(
+                    onClick = {
+                        confirmLogout = false
+                        onLogout()
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.settings_log_out))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmLogout = false }) {
+                TextButton(onClick = { confirmLogout = false }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }

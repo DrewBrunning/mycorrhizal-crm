@@ -3931,4 +3931,6 @@
         <item quantity="many">Se crearon %1$d lugares.</item>
         <item quantity="other">Se crearon %1$d lugares.</item>
     </plurals>
+    <!-- #3107: spoken as the field's error state when no specific error is supplied (M3's own default). -->
+    <string name="text_field_invalid_input">Entrada no válida</string>
 </resources>

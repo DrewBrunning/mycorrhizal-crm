@@ -2,7 +2,6 @@ package com.mycorrhizal.crm.ui.components
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -39,7 +38,7 @@ fun AutofillOutlinedTextField(
     placeholder: String? = null,
     supportingText: String? = null
 ) {
-    OutlinedTextField(
+    ThemedOutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },

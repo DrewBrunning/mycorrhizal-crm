@@ -24,6 +24,7 @@ import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Settings > Appearance (issue #1759): language, date format and theme. The date format lives
@@ -202,7 +203,9 @@ fun PrivacySettingsContent(
                 OutlinedButton(
                     onClick = onRemoveBiometricSignIn,
                     enabled = !state.isBiometricBusy,
-                    modifier = Modifier.fillMaxWidth().testTag("biometric-signin-remove")
+                    modifier = Modifier.fillMaxWidth().testTag(
+                        "biometric-signin-remove"
+                    ).focusRing()
                 ) {
                     Text(stringResource(R.string.settings_biometric_signin_remove))
                 }

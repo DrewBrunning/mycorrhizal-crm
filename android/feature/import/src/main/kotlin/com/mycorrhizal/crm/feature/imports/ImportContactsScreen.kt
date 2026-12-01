@@ -64,6 +64,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -187,7 +188,10 @@ fun ImportContactsScreen(
                 // device has any contacts to list.
                 TextButton(
                     onClick = onImportVcf,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    modifier = Modifier.fillMaxWidth().padding(
+                        horizontal = 16.dp,
+                        vertical = 4.dp
+                    ).focusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -198,7 +202,10 @@ fun ImportContactsScreen(
                 }
                 TextButton(
                     onClick = onImportCsv,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    modifier = Modifier.fillMaxWidth().padding(
+                        horizontal = 16.dp,
+                        vertical = 4.dp
+                    ).focusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -210,7 +217,7 @@ fun ImportContactsScreen(
                 TextButton(
                     onClick = onImportMeerkat,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .testTag("import-meerkat-entry")
+                        .testTag("import-meerkat-entry").focusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -222,7 +229,7 @@ fun ImportContactsScreen(
                 TextButton(
                     onClick = onImportMonica,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .testTag("import-monica-entry")
+                        .testTag("import-monica-entry").focusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -297,7 +304,7 @@ fun ImportContactsScreen(
                     Button(
                         onClick = { viewModel.submitSelected() },
                         enabled = state.selected.isNotEmpty() && !state.isImporting,
-                        modifier = Modifier.fillMaxWidth().padding(16.dp)
+                        modifier = Modifier.fillMaxWidth().padding(16.dp).focusRing()
                     ) {
                         Text(
                             if (state.selected.isEmpty()) {
@@ -352,10 +359,14 @@ private fun ContactsPermissionRationale(
         )
         if (permanentlyDenied) {
             Button(
-                onClick = onOpenSettings
+                onClick = onOpenSettings,
+                modifier = Modifier.focusRing()
             ) { Text(stringResource(R.string.import_permission_open_settings)) }
         } else {
-            Button(onClick = onGrant) { Text(stringResource(R.string.import_permission_grant)) }
+            Button(
+                onClick = onGrant,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.import_permission_grant)) }
         }
     }
 }
@@ -380,7 +391,7 @@ private fun DeviceContactRow(
             .toggleable(value = checked, onValueChange = { onToggle() }, role = Role.Checkbox)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.focusRing())
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = candidate.device.displayName ?: stringResource(R.string.import_unnamed),

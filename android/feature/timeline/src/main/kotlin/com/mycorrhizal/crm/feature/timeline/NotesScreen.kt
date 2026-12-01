@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -19,7 +20,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -54,7 +54,9 @@ import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.markdown.MarkdownText
 
@@ -123,7 +125,10 @@ fun NotesScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -226,7 +231,8 @@ fun NotesScreenContent(
                                         ) {
                                             Button(
                                                 onClick = onLoadMore,
-                                                enabled = !state.isLoadingMore
+                                                enabled = !state.isLoadingMore,
+                                                modifier = Modifier.focusRing()
                                             ) {
                                                 Text(stringResource(R.string.action_load_more))
                                             }
@@ -251,15 +257,18 @@ fun NotesScreenContent(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onDelete(note.id)
-                    pendingDelete = null
-                }) {
+                TextButton(
+                    onClick = {
+                        onDelete(note.id)
+                        pendingDelete = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -300,7 +309,7 @@ fun TimelineFilterRow(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchChange,
             label = { Text(stringResource(searchLabelRes)) },
@@ -364,7 +373,11 @@ fun NoteListItem(
             }
         },
         trailingContent = {
-            IconButton(onClick = onDelete, enabled = !isDeleting) {
+            IconButton(
+                onClick = onDelete,
+                enabled = !isDeleting,
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 // #205: the row-action label carries the note's content so
                 // TalkBack doesn't read a bare "Delete" on every row.
                 Icon(

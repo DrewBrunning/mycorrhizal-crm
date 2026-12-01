@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -24,7 +25,6 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -53,6 +53,8 @@ import com.mycorrhizal.crm.model.network.ImportUploadResponse
 import com.mycorrhizal.crm.model.registry.ImportableContactFields
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -148,7 +150,10 @@ fun CsvImportScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -255,7 +260,7 @@ private fun CsvPickStep(onPick: () -> Unit, error: String?) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(vertical = 16.dp)
         )
-        Button(onClick = onPick) {
+        Button(onClick = onPick, modifier = Modifier.focusRing()) {
             Text(stringResource(R.string.import_csv_pick))
         }
         PickError(error)
@@ -296,7 +301,9 @@ private fun MappingStep(
         }
         Button(
             onClick = onContinue,
-            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("csv-mapping-continue")
+            modifier = Modifier.fillMaxWidth().padding(
+                16.dp
+            ).testTag("csv-mapping-continue").focusRing()
         ) {
             Text(stringResource(R.string.import_csv_mapping_continue))
         }
@@ -322,7 +329,7 @@ private fun ColumnMappingRow(
             )
         }
         ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = fieldLabel(selectedField),
                 onValueChange = {},
                 readOnly = true,

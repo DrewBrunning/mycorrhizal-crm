@@ -215,6 +215,7 @@ import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.focusRing
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -1156,7 +1157,7 @@ private fun DrawerItem(
         selected = isSelected(currentRoute, item),
         onClick = { onDestinationClick(item.route) },
         icon = { NavIcon(item) },
-        modifier = Modifier.padding(horizontal = 8.dp).testTag("drawer-${item.route}")
+        modifier = Modifier.padding(horizontal = 8.dp).testTag("drawer-${item.route}").focusRing()
     )
 }
 

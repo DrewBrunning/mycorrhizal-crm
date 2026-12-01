@@ -21,7 +21,6 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +41,9 @@ import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.FormScaffold
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
@@ -172,14 +173,14 @@ fun ActivityFormContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = state.title,
             onValueChange = onTitleChange,
             label = { Text(stringResource(R.string.activity_title)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = state.type,
             onValueChange = onTypeChange,
             label = { Text(stringResource(R.string.activity_type)) },
@@ -212,14 +213,14 @@ fun ActivityFormContent(
             testTag = "activity-end-date",
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = state.location,
             onValueChange = onLocationChange,
             label = { Text(stringResource(R.string.activity_location)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = state.description,
             onValueChange = onDescriptionChange,
             label = { Text(stringResource(R.string.activity_description)) },
@@ -292,7 +293,10 @@ fun ActivityFormContent(
             )
         ) {
             HorizontalDivider()
-            OutlinedButton(onClick = { onShare(uuid) }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { onShare(uuid) },
+                modifier = Modifier.fillMaxWidth().focusRing()
+            ) {
                 Text(stringResource(R.string.shares_standing_title_activity))
             }
         }

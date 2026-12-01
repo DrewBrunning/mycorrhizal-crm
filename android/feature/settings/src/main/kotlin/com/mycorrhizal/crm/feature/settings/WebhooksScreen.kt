@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -25,7 +26,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -57,6 +57,8 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -116,7 +118,10 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -264,13 +269,16 @@ fun WebhooksScreen(onBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewMo
             title = { Text(stringResource(R.string.settings_webhooks_delete_title)) },
             text = { Text(stringResource(R.string.settings_webhooks_delete_body, webhook.name)) },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.delete(webhook)
-                    deletingWebhook = null
-                }) { Text(stringResource(R.string.settings_webhooks_delete)) }
+                TextButton(
+                    onClick = {
+                        viewModel.delete(webhook)
+                        deletingWebhook = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) { Text(stringResource(R.string.settings_webhooks_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingWebhook = null }) {
+                TextButton(onClick = { deletingWebhook = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
@@ -332,7 +340,11 @@ internal fun WebhookRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onTest, enabled = !testing) {
+            IconButton(
+                onClick = onTest,
+                enabled = !testing,
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 if (testing) {
                     CircularProgressIndicator(modifier = Modifier.padding(4.dp), strokeWidth = 2.dp)
                 } else {
@@ -347,7 +359,7 @@ internal fun WebhookRow(
                     )
                 }
             }
-            IconButton(onClick = onEdit) {
+            IconButton(onClick = onEdit, modifier = Modifier.focusRing(shape = CircleShape)) {
                 // #205: the row-action label carries the webhook name so TalkBack
                 // doesn't read a bare "Edit" on every row.
                 Icon(
@@ -358,7 +370,7 @@ internal fun WebhookRow(
                     )
                 )
             }
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = onDelete, modifier = Modifier.focusRing(shape = CircleShape)) {
                 Icon(
                     Icons.Outlined.Delete,
                     contentDescription = stringResource(
@@ -370,7 +382,7 @@ internal fun WebhookRow(
         }
         TextButton(
             onClick = onToggleDeliveries,
-            modifier = Modifier.padding(start = 4.dp)
+            modifier = Modifier.padding(start = 4.dp).focusRing()
         ) {
             Text(
                 stringResource(
@@ -464,13 +476,13 @@ internal fun WebhookEditorDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.settings_webhooks_name)) },
                     singleLine = true
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
                     label = { Text(stringResource(R.string.settings_webhooks_url)) },
@@ -508,7 +520,8 @@ internal fun WebhookEditorDialog(
                                     eventLabel(event),
                                     style = MaterialTheme.typography.labelMedium
                                 )
-                            }
+                            },
+                            modifier = Modifier.focusRing()
                         )
                     }
                 }
@@ -531,7 +544,11 @@ internal fun WebhookEditorDialog(
                         stringResource(R.string.settings_webhooks_active),
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Switch(checked = isActive, onCheckedChange = null)
+                    Switch(
+                        checked = isActive,
+                        onCheckedChange = null,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    )
                 }
                 // Issue #2888: the same switch and v2.0.0 notice as web.
                 Row(
@@ -549,7 +566,11 @@ internal fun WebhookEditorDialog(
                         stringResource(R.string.settings_webhooks_include_sensitive),
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Switch(checked = includeSensitive ?: true, onCheckedChange = null)
+                    Switch(
+                        checked = includeSensitive ?: true,
+                        onCheckedChange = null,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    )
                 }
                 Text(
                     text = stringResource(
@@ -563,7 +584,10 @@ internal fun WebhookEditorDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (includeSensitive == null) {
-                    TextButton(onClick = { includeSensitive = true }) {
+                    TextButton(
+                        onClick = { includeSensitive = true },
+                        modifier = Modifier.focusRing()
+                    ) {
                         Text(stringResource(R.string.settings_webhooks_keep_full_data))
                     }
                 }
@@ -584,7 +608,7 @@ internal fun WebhookEditorDialog(
                     )
                 },
                 enabled = !isSaving && name.isNotBlank() && url.isNotBlank() && events.isNotEmpty(),
-                modifier = Modifier.semantics { if (isSaving) stateDescription = savingLabel }
+                modifier = Modifier.semantics { if (isSaving) stateDescription = savingLabel }.focusRing()
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
@@ -596,7 +620,10 @@ internal fun WebhookEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
 }
@@ -609,7 +636,7 @@ private fun SecretRevealDialog(secret: String, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.settings_webhooks_secret_warning))
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = secret,
                     onValueChange = {},
                     readOnly = true,
@@ -619,7 +646,10 @@ private fun SecretRevealDialog(secret: String, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_ok)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.settings_ok)) }
         }
     )
 }

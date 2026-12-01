@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
@@ -17,7 +18,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -40,6 +40,8 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -63,7 +65,10 @@ fun TriageScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -148,7 +153,7 @@ internal fun ClassifyContent(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        OutlinedTextField(
+                        ThemedOutlinedTextField(
                             value = item.name,
                             onValueChange = { onSetName(index, it) },
                             label = { Text(stringResource(R.string.triage_name)) },
@@ -169,17 +174,20 @@ internal fun ClassifyContent(
                         FilterChip(
                             selected = item.classification == TriageClassification.CIRCLE,
                             onClick = { onSetClassification(index, TriageClassification.CIRCLE) },
-                            label = { Text(stringResource(R.string.triage_circle)) }
+                            label = { Text(stringResource(R.string.triage_circle)) },
+                            modifier = Modifier.focusRing()
                         )
                         FilterChip(
                             selected = item.classification == TriageClassification.TAG,
                             onClick = { onSetClassification(index, TriageClassification.TAG) },
-                            label = { Text(stringResource(R.string.triage_tag)) }
+                            label = { Text(stringResource(R.string.triage_tag)) },
+                            modifier = Modifier.focusRing()
                         )
                         FilterChip(
                             selected = item.classification == TriageClassification.SKIP,
                             onClick = { onSetClassification(index, TriageClassification.SKIP) },
-                            label = { Text(stringResource(R.string.triage_skip)) }
+                            label = { Text(stringResource(R.string.triage_skip)) },
+                            modifier = Modifier.focusRing()
                         )
                     }
                 }
@@ -212,7 +220,7 @@ internal fun ClassifyContent(
             Button(
                 onClick = onApply,
                 enabled = state.hasWork && !state.applying,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 Text(stringResource(R.string.triage_apply))
             }
@@ -266,7 +274,7 @@ internal fun DoneContent(state: TriageUiState, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.error
             )
         }
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().focusRing()) {
             Text(stringResource(R.string.action_done))
         }
     }

@@ -48,7 +48,9 @@ data class ThemePalette(
     val dark: ThemeColors,
     val tier: ThemeTier,
     val group: ThemeGroup,
-    val sortOrder: Int
+    val sortOrder: Int,
+    val borderWidth: Int,
+    val focusRingWidth: Int
 )
 
 const val DEFAULT_THEME_ID = "mycorrhizal"
@@ -128,7 +130,9 @@ val GeneratedThemes: Map<String, ThemePalette> =
             ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.EVERYDAY,
-            sortOrder = 10
+            sortOrder = 10,
+            borderWidth = 1,
+            focusRingWidth = 2
         ),
         "professional" to ThemePalette(
             light = ThemeColors(
@@ -203,7 +207,9 @@ val GeneratedThemes: Map<String, ThemePalette> =
             ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.EVERYDAY,
-            sortOrder = 20
+            sortOrder = 20,
+            borderWidth = 1,
+            focusRingWidth = 2
         ),
         "graphite" to ThemePalette(
             light = ThemeColors(
@@ -278,7 +284,9 @@ val GeneratedThemes: Map<String, ThemePalette> =
             ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.EVERYDAY,
-            sortOrder = 30
+            sortOrder = 30,
+            borderWidth = 1,
+            focusRingWidth = 2
         ),
         "high-contrast" to ThemePalette(
             light = ThemeColors(
@@ -353,7 +361,9 @@ val GeneratedThemes: Map<String, ThemePalette> =
             ),
             tier = ThemeTier.HIGH_CONTRAST,
             group = ThemeGroup.ACCESSIBILITY,
-            sortOrder = 10
+            sortOrder = 10,
+            borderWidth = 2,
+            focusRingWidth = 3
         ),
         "low-contrast" to ThemePalette(
             light = ThemeColors(
@@ -428,7 +438,9 @@ val GeneratedThemes: Map<String, ThemePalette> =
             ),
             tier = ThemeTier.LOW_CONTRAST,
             group = ThemeGroup.ACCESSIBILITY,
-            sortOrder = 20
+            sortOrder = 20,
+            borderWidth = 1,
+            focusRingWidth = 2
         ),
         "protanopia" to ThemePalette(
             light = ThemeColors(
@@ -503,7 +515,9 @@ val GeneratedThemes: Map<String, ThemePalette> =
             ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.ACCESSIBILITY,
-            sortOrder = 30
+            sortOrder = 30,
+            borderWidth = 1,
+            focusRingWidth = 2
         ),
         "deuteranopia" to ThemePalette(
             light = ThemeColors(
@@ -578,7 +592,9 @@ val GeneratedThemes: Map<String, ThemePalette> =
             ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.ACCESSIBILITY,
-            sortOrder = 40
+            sortOrder = 40,
+            borderWidth = 1,
+            focusRingWidth = 2
         ),
         "tritanopia" to ThemePalette(
             light = ThemeColors(
@@ -653,6 +669,8 @@ val GeneratedThemes: Map<String, ThemePalette> =
             ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.ACCESSIBILITY,
-            sortOrder = 50
+            sortOrder = 50,
+            borderWidth = 1,
+            focusRingWidth = 2
         )
     )

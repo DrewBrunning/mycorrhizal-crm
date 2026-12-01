@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -55,6 +56,7 @@ import com.mycorrhizal.crm.model.network.DuplicateReasons
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -111,7 +113,10 @@ fun DuplicatePairsScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -161,7 +166,10 @@ fun DuplicatePairsScreenContent(
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
-                                Button(onClick = onLoad, modifier = Modifier.padding(top = 12.dp)) {
+                                Button(
+                                    onClick = onLoad,
+                                    modifier = Modifier.padding(top = 12.dp).focusRing()
+                                ) {
                                     Text(stringResource(R.string.action_retry))
                                 }
                             }
@@ -246,13 +254,13 @@ fun DuplicatePairsScreenContent(
                         pendingDismiss = null
                         onDismiss(pair)
                     },
-                    modifier = Modifier.testTag("dismiss-confirm")
+                    modifier = Modifier.testTag("dismiss-confirm").focusRing()
                 ) {
                     Text(stringResource(R.string.duplicates_not_duplicate))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDismiss = null }) {
+                TextButton(onClick = { pendingDismiss = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -292,7 +300,8 @@ private fun DuplicatePairRow(
                 AssistChip(
                     onClick = {},
                     label = { Text(reasonLabel(reason)) },
-                    enabled = false
+                    enabled = false,
+                    modifier = Modifier.focusRing()
                 )
             }
             Text(
@@ -316,11 +325,15 @@ private fun DuplicatePairRow(
             OutlinedButton(
                 onClick = onMerge,
                 enabled = !dismissing,
-                modifier = Modifier.testTag("merge-pair-${pair.reviewKey}")
+                modifier = Modifier.testTag("merge-pair-${pair.reviewKey}").focusRing()
             ) {
                 Text(stringResource(R.string.duplicates_merge))
             }
-            TextButton(onClick = onDismiss, enabled = !dismissing) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !dismissing,
+                modifier = Modifier.focusRing()
+            ) {
                 Text(stringResource(R.string.duplicates_not_duplicate))
             }
         }
@@ -407,7 +420,8 @@ private fun MergeKeeperDialog(
                     ) {
                         RadioButton(
                             selected = keeperUid == contact.uid,
-                            onClick = null
+                            onClick = null,
+                            modifier = Modifier.focusRing(shape = CircleShape)
                         )
                         Text(contact.displayName, modifier = Modifier.padding(start = 8.dp))
                     }
@@ -418,13 +432,13 @@ private fun MergeKeeperDialog(
             TextButton(
                 onClick = { if (keeperUid.isNotBlank()) onConfirm(keeperUid) },
                 enabled = keeperUid.isNotBlank(),
-                modifier = Modifier.testTag("merge-confirm")
+                modifier = Modifier.testTag("merge-confirm").focusRing()
             ) {
                 Text(stringResource(R.string.duplicates_merge))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) {
+            TextButton(onClick = onDismissRequest, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

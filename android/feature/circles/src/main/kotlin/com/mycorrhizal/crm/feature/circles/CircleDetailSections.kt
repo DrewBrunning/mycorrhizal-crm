@@ -28,7 +28,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +53,8 @@ import com.mycorrhizal.crm.model.network.CircleTimelineItem
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.DiscardChangesDialog
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.lifeEventTypeLabelRes
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
@@ -163,7 +164,10 @@ internal fun LazyListScope.circleTimelineSection(
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier.focusRing()
+                ) { Text(stringResource(R.string.action_retry)) }
             }
         }
     }
@@ -190,7 +194,7 @@ internal fun LazyListScope.circleTimelineSection(
             TextButton(
                 onClick = onLoadMore,
                 enabled = !state.isTimelineLoading,
-                modifier = Modifier.padding(horizontal = 8.dp)
+                modifier = Modifier.padding(horizontal = 8.dp).focusRing()
             ) {
                 Text(stringResource(R.string.action_load_more))
             }
@@ -270,7 +274,7 @@ internal fun CircleEditDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = name,
                     onValueChange = {
                         name = it
@@ -282,7 +286,7 @@ internal fun CircleEditDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag(CIRCLE_EDIT_NAME_TAG)
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = description,
                     onValueChange = { description = it.take(CircleColors.MAX_DESCRIPTION) },
                     label = { Text(stringResource(R.string.circles_description_label)) },
@@ -310,13 +314,14 @@ internal fun CircleEditDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(name, description, color) },
-                enabled = name.isNotBlank() && dirty && !isSaving
+                enabled = name.isNotBlank() && dirty && !isSaving,
+                modifier = Modifier.focusRing()
             ) {
                 Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = requestDismiss) {
+            TextButton(onClick = requestDismiss, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

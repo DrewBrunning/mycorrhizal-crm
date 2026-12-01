@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -30,7 +31,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -74,6 +74,8 @@ import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.relationshipRoleLabel
 
@@ -280,15 +282,18 @@ fun RelationshipsScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.delete(edge.id)
-                    pendingDelete = null
-                }) {
+                TextButton(
+                    onClick = {
+                        viewModel.delete(edge.id)
+                        pendingDelete = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -305,15 +310,18 @@ fun RelationshipsScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.delete(edge.id)
-                    pendingReject = null
-                }) {
+                TextButton(
+                    onClick = {
+                        viewModel.delete(edge.id)
+                        pendingReject = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.relationships_reject))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingReject = null }) {
+                TextButton(onClick = { pendingReject = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -407,7 +415,8 @@ private fun RelationshipEdgeRow(
             AssistChip(
                 onClick = { onAccept?.invoke() },
                 enabled = !accepting,
-                label = { Text(stringResource(R.string.relationships_accept)) }
+                label = { Text(stringResource(R.string.relationships_accept)) },
+                modifier = Modifier.focusRing()
             )
             AccessibleIconButton(onClick = { onReject?.invoke() }) {
                 // #205: the row-action label carries the other party's name so
@@ -628,7 +637,11 @@ fun RelationshipEdgeForm(
                             role = Role.RadioButton
                         )
                     ) {
-                        RadioButton(selected = !linkedMode, onClick = null)
+                        RadioButton(
+                            selected = !linkedMode,
+                            onClick = null,
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        )
                         Text(text = stringResource(R.string.relationships_enter_manually))
                     }
                     Row(
@@ -639,7 +652,11 @@ fun RelationshipEdgeForm(
                             role = Role.RadioButton
                         )
                     ) {
-                        RadioButton(selected = linkedMode, onClick = null)
+                        RadioButton(
+                            selected = linkedMode,
+                            onClick = null,
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        )
                         Text(text = stringResource(R.string.relationships_link_to_contact))
                     }
                 }
@@ -656,15 +673,18 @@ fun RelationshipEdgeForm(
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(onClick = {
-                                selectedContact = null
-                                onSearchChange("")
-                            }) {
+                            TextButton(
+                                onClick = {
+                                    selectedContact = null
+                                    onSearchChange("")
+                                },
+                                modifier = Modifier.focusRing()
+                            ) {
                                 Text(stringResource(R.string.relationships_change_selection))
                             }
                         }
                     } else {
-                        OutlinedTextField(
+                        ThemedOutlinedTextField(
                             value = state.contactSearchQuery,
                             onValueChange = onSearchChange,
                             label = {
@@ -718,7 +738,7 @@ fun RelationshipEdgeForm(
                         }
                     }
                 } else {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
                         label = { Text(stringResource(R.string.relationships_other_name)) },
@@ -742,7 +762,7 @@ fun RelationshipEdgeForm(
             )
 
             if (!isEditing && !linkedMode) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = gender,
                     onValueChange = { gender = it },
                     label = { Text(stringResource(R.string.relationships_gender)) },

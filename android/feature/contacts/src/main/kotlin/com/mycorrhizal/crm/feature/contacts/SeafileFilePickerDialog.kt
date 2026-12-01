@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.SeafileItem
 import com.mycorrhizal.crm.model.network.SeafileLibrary
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 import kotlin.math.ln
 import kotlin.math.pow
 
@@ -64,7 +65,10 @@ fun SeafileFilePickerDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
-                        TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
+                        TextButton(
+                            onClick = onBack,
+                            modifier = Modifier.focusRing()
+                        ) { Text(stringResource(R.string.action_back)) }
                     }
                 }
                 when {
@@ -150,7 +154,10 @@ fun SeafileFilePickerDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

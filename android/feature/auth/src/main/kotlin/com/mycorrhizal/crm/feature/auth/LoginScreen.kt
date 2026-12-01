@@ -14,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -56,6 +55,8 @@ import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.data.passkey.offersPasskey
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AutofillOutlinedTextField
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 @Composable
@@ -232,7 +233,7 @@ fun LoginScreenContent(
                     style = MaterialTheme.typography.bodyLarge
                 )
 
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = serverUrl,
                     onValueChange = {
                         serverUrl = it
@@ -277,7 +278,7 @@ fun LoginScreenContent(
                         visualTransformation = PasswordVisualTransformation()
                     )
                 } else {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = apiToken,
                         onValueChange = { apiToken = it },
                         label = { Text(stringResource(R.string.login_api_token)) },
@@ -300,7 +301,7 @@ fun LoginScreenContent(
                         onClick = {
                             onSubmit(serverUrl, identifier, password, apiToken)
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.login_sign_in))
                     }
@@ -314,7 +315,7 @@ fun LoginScreenContent(
                     OutlinedButton(
                         onClick = onUsePasswordlessPasskey,
                         enabled = serverUrl.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.login_sign_in_with_passkey))
                     }
@@ -324,7 +325,7 @@ fun LoginScreenContent(
                     OutlinedButton(
                         onClick = onUseBiometric,
                         enabled = serverUrl.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.login_sign_in_with_biometrics))
                     }
@@ -339,7 +340,7 @@ fun LoginScreenContent(
                     enabled = ssoEnabled,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { if (!ssoEnabled) stateDescription = ssoHint }
+                        .semantics { if (!ssoEnabled) stateDescription = ssoHint }.focusRing()
                 ) {
                     Text(stringResource(R.string.login_sso))
                 }
@@ -358,13 +359,13 @@ fun LoginScreenContent(
                 // them together here too.
                 TextButton(
                     onClick = onRegisterClick,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     Text(stringResource(R.string.login_no_account))
                 }
                 TextButton(
                     onClick = onForgotPasswordClick,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     Text(stringResource(R.string.login_forgot_password))
                 }
@@ -373,7 +374,7 @@ fun LoginScreenContent(
                 if (localModeEnabled) {
                     TextButton(
                         onClick = onUseLocalOnly,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.login_use_local_only))
                     }
@@ -464,12 +465,12 @@ private fun TwoFactorLoginStep(
             Button(
                 onClick = onUsePasskey,
                 enabled = !isLoading,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 Text(stringResource(R.string.login_two_factor_use_passkey))
             }
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = code,
             onValueChange = onCodeChange,
             label = {
@@ -492,14 +493,14 @@ private fun TwoFactorLoginStep(
             Button(
                 onClick = onTwoFactorSubmit,
                 enabled = code.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 Text(stringResource(R.string.login_sign_in))
             }
             TextButton(
                 onClick = onBackToCredentials,
                 enabled = !isLoading,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 Text(stringResource(R.string.login_two_factor_back))
             }
