@@ -122,7 +122,7 @@ function SubsystemCard({
   return (
     <Surface
       component="button"
-      variant="inset"
+      variant="panel"
       type="button"
       onClick={onClick}
       data-testid={`subsystem-health-${health.subsystem}`}

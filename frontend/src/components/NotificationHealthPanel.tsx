@@ -94,7 +94,7 @@ function ChannelCard({ health }: { health: NotificationChannelHealth }) {
 
   return (
     <Surface
-      variant="inset"
+      variant="panel"
       data-testid={`notification-health-${health.channel}`}
       sx={{
         textAlign: 'left',

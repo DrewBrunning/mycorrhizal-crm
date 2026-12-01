@@ -172,7 +172,7 @@ function JobRow({ job }: { job: JobRunHealth }) {
         />
 
         {failing && job.consecutive_failures > 0 && (
-          <Typography variant="caption" color="error">
+          <Typography variant="caption" sx={{ color: 'error.dark' }}>
             {t('backgroundJobs.consecutiveFailures', { n: job.consecutive_failures })}
             {job.incident_first_failure_at &&
               ` ${t('backgroundJobs.incidentSince', {
@@ -245,7 +245,11 @@ function JobRow({ job }: { job: JobRunHealth }) {
             </Box>
           )}
           {history.error && (
-            <Typography color="error" variant="caption" data-user-content sx={{ display: 'block' }}>
+            <Typography
+              variant="caption"
+              data-user-content
+              sx={{ display: 'block', color: 'error.dark' }}
+            >
               {history.error}
             </Typography>
           )}
