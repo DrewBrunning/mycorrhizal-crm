@@ -385,11 +385,11 @@ function AppContent({
     // the top of this file).
     borderInlineStart: '3px solid transparent',
     '&.Mui-selected': {
-      backgroundColor: 'action.selected',
+      backgroundColor: 'selection.selected',
       borderInlineStartColor: 'primary.main',
     },
     '&.Mui-selected:hover': {
-      backgroundColor: 'action.selected',
+      backgroundColor: 'selection.selected',
     },
   };
   // T98: Garamond has a smaller x-height than IBM Plex Sans, so ListItemText's

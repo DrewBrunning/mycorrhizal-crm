@@ -160,17 +160,17 @@ test('every shipped theme paints selected and hovered rows in its own opaque col
       const { palette } = buildTheme(roles, mode);
       const tag = `${def.id}/${mode}`;
       for (const state of ['selected', 'hover'] as const) {
-        const painted = palette.action[state];
+        const painted = palette.selection[state];
         const token = tokens?.[state];
         if (!token) {
           failures.push(`${tag}: no generated action.${state} token`);
           continue;
         }
         if (painted.toLowerCase() !== token.toLowerCase())
-          failures.push(`${tag}: palette.action.${state} ${painted} is not the token ${token}`);
+          failures.push(`${tag}: palette.selection.${state} ${painted} is not the token ${token}`);
         const { values, type } = decomposeColor(painted);
         if (type.endsWith('a') && values[3] !== 1)
-          failures.push(`${tag}: palette.action.${state} ${painted} is translucent`);
+          failures.push(`${tag}: palette.selection.${state} ${painted} is translucent`);
         const check = (name: string, fg: string, floor: number) => {
           const ratio = contrast(fg, token);
           if (ratio < floor)

@@ -44,6 +44,8 @@ declare module '@mui/material/styles' {
     /** Theme roles beyond MUI's palette: the Surface primitive reads these (#3047). */
     surface: { default: string; raised: string; sunken: string };
     border: { subtle: string; strong: string };
+    /** Opaque selected/hover row colours (#3100); not palette.action, which MUI spreads into Chips. */
+    selection: { selected: string; hover: string };
     /** Photo-less contact fills, indexed deterministically by contact uid. */
     avatar: { main: string; contrastText: string }[];
   }
@@ -51,6 +53,7 @@ declare module '@mui/material/styles' {
     brandBar?: { main: string; contrastText: string; contrastTextMuted?: string };
     surface?: { default: string; raised: string; sunken: string };
     border?: { subtle: string; strong: string };
+    selection?: { selected: string; hover: string };
     avatar?: { main: string; contrastText: string }[];
   }
 }
@@ -86,6 +89,7 @@ export function buildTheme(
   });
 
   const rowBar = () => ({ borderInlineStart: `${BAR_WIDTH}px solid transparent` });
+  const hoverRow = { backgroundColor: roles.action.hover };
   const selectedRow = {
     backgroundColor: roles.action.selected,
     borderInlineStartColor: roles.primary.main,
@@ -103,9 +107,10 @@ export function buildTheme(
       background: { default: roles.background.default, paper: roles.background.paper },
       text: { primary: roles.text.primary, secondary: roles.text.secondary },
       divider: roles.divider,
-      // #3100: opaque per-theme colours behind selected and hovered rows; MUI's
-      // own selected/hover tints (an opacity of black/white/primary) are replaced.
-      action: { selected: roles.action.selected, hover: roles.action.hover },
+      // #3100: opaque per-theme colours behind selected and hovered rows. Deliberately
+      // not palette.action: MUI reads action.selected/hover for every default filled
+      // Chip and more, so only the component overrides below consume these.
+      selection: { selected: roles.action.selected, hover: roles.action.hover },
       brandBar,
       surface: roles.surface,
       border: roles.border,
@@ -140,9 +145,6 @@ export function buildTheme(
         },
       },
 
-      // #3047: every Paper-based surface (Card, Accordion, in-page Paper) is an
-      // outlined surface -- a 1px `border.subtle` edge and no shadow. Floating
-      // layers (menus, popovers, dialogs, toasts) put their shadow back below.
       // #3100: selection is never colour alone (WCAG 1.4.1). A selected row paints the
       // theme's opaque action.selected and a 3px inline-start bar in primary.main. The
       // bar is a border (forced-colours mode drops box-shadows); every row reserves it
@@ -152,6 +154,7 @@ export function buildTheme(
           root: ({ ownerState }) => ({
             ...rowBar(),
             ...(ownerState.disableGutters ? {} : { paddingInlineStart: GUTTER_MINUS_BAR }),
+            '&:hover': hoverRow,
             '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': selectedRow,
           }),
         },
@@ -161,6 +164,7 @@ export function buildTheme(
           root: ({ ownerState }) => ({
             ...rowBar(),
             ...(ownerState.disableGutters ? {} : { paddingInlineStart: GUTTER_MINUS_BAR }),
+            '&:hover': hoverRow,
             '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': selectedRow,
           }),
         },
@@ -170,6 +174,7 @@ export function buildTheme(
         styleOverrides: {
           root: {
             ...rowBar(),
+            '&.MuiTableRow-hover:hover': hoverRow,
             '&.Mui-selected, &.Mui-selected:hover': selectedRow,
           },
         },
@@ -177,6 +182,7 @@ export function buildTheme(
       MuiToggleButton: {
         styleOverrides: {
           root: ({ ownerState }) => ({
+            '&:hover': hoverRow,
             '&.Mui-selected, &.Mui-selected:hover': {
               backgroundColor: roles.action.selected,
               // 2px inset bottom border; the padding gives the extra pixel back.
@@ -188,6 +194,9 @@ export function buildTheme(
         },
       },
 
+      // #3047: every Paper-based surface (Card, Accordion, in-page Paper) is an
+      // outlined surface -- a 1px `border.subtle` edge and no shadow. Floating
+      // layers (menus, popovers, dialogs, toasts) put their shadow back below.
       MuiPaper: {
         defaultProps: { variant: 'outlined' },
         styleOverrides: {
@@ -328,7 +337,13 @@ export function buildTheme(
           option: {
             ...rowBar(),
             paddingInlineStart: GUTTER_MINUS_BAR,
-            '&[aria-selected="true"], &[aria-selected="true"].Mui-focused, &[aria-selected="true"]:hover':
+          },
+          // MUI's own selected-option tint is declared on the listbox with the same
+          // specificity as an option override and wins by order, so the selection
+          // states live here, doubled (&&) to outrank it.
+          listbox: {
+            '&& .MuiAutocomplete-option.Mui-focused': hoverRow,
+            '&& .MuiAutocomplete-option[aria-selected="true"], && .MuiAutocomplete-option[aria-selected="true"].Mui-focused':
               selectedRow,
           },
         },
