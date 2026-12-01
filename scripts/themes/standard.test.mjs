@@ -84,7 +84,9 @@ test('surface.sunken carries every ground rule (#3099)', () => {
   assert.ok(f.ratio >= 4.35 && f.ratio < 4.45, `ratio ${f.ratio}`);
   // The other rule families reach the sunken ground too (a lone text.secondary row is not enough).
   const t2 = load('pass-standard');
-  t2.light.surface.sunken = { hex: '#30271F' }; // text.primary's own colour: everything collapses
+  // border.strong's own colour (a mid tone): every pair collapses, border.strong to 1:1.
+  // (text.primary's colour, #30271F, left border.strong at 3.94:1, so that rule never fired.)
+  t2.light.surface.sunken = { hex: '#918368' };
   const pairs = checkTheme(t2).failures.filter((x) => x.mode === 'light').map((x) => x.pair);
   for (const p of [
     'text.primary on surface.sunken',
