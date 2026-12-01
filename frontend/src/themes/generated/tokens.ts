@@ -12,6 +12,7 @@ export interface ThemeRoles {
   text: { primary: string; secondary: string; onBrand: string; onBrandMuted: string };
   border: { strong: string; subtle: string };
   divider: string;
+  action: { selected: string; hover: string };
   focus: { ring: string };
   avatar: { main: string; contrastText: string }[];
 }
@@ -79,7 +80,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#EFE7D9',
         raised: '#FAF5EA',
-        sunken: '#E7DFD1',
+        sunken: '#EAE2D4',
       },
       text: {
         primary: '#30271F',
@@ -88,10 +89,14 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         onBrandMuted: '#C5CCC5',
       },
       border: {
-        strong: '#918368',
+        strong: '#8E8065',
         subtle: '#DFDBD0',
       },
       divider: '#CBC7BF',
+      action: {
+        selected: '#C9ECC8',
+        hover: '#D9EAD8',
+      },
       focus: {
         ring: '#3E543E',
       },
@@ -142,9 +147,9 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         dark: '#C0C5A7',
       },
       success: {
-        main: '#3FAE72',
+        main: '#41B073',
         contrastText: '#1E1A13',
-        dark: '#51BE81',
+        dark: '#53C083',
       },
       warning: {
         main: '#DDAE6C',
@@ -152,14 +157,14 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         dark: '#EEBE7C',
       },
       error: {
-        main: '#DE8579',
+        main: '#E0877A',
         contrastText: '#1E1A13',
-        dark: '#EF9588',
+        dark: '#F1978A',
       },
       info: {
-        main: '#A898C7',
+        main: '#AA9AC9',
         contrastText: '#1E1A13',
-        dark: '#B8A7D7',
+        dark: '#BAA9D9',
       },
       background: {
         default: '#1E1A13',
@@ -181,6 +186,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#453F34',
       },
       divider: '#45423B',
+      action: {
+        selected: '#243A1E',
+        hover: '#2D372B',
+      },
       focus: {
         ring: '#9EB698',
       },
@@ -266,7 +275,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#FFFFFF',
         raised: '#FFFFFF',
-        sunken: '#EEF1F5',
+        sunken: '#F2F5F9',
       },
       text: {
         primary: '#303338',
@@ -279,6 +288,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#E4E4E4',
       },
       divider: '#DDE3EB',
+      action: {
+        selected: '#EBF2FF',
+        hover: '#F5F5F5',
+      },
       focus: {
         ring: '#2D68DD',
       },
@@ -368,6 +381,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#32373D',
       },
       divider: '#2C323A',
+      action: {
+        selected: '#122240',
+        hover: '#192335',
+      },
       focus: {
         ring: '#5688E4',
       },
@@ -454,7 +471,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#FFFFFF',
         raised: '#FFFFFF',
-        sunken: '#EFEFEF',
+        sunken: '#F5F5F5',
       },
       text: {
         primary: '#313131',
@@ -467,6 +484,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#E4E4E4',
       },
       divider: '#E2E2E2',
+      action: {
+        selected: '#FFEAF0',
+        hover: '#F4F1F2',
+      },
       focus: {
         ring: '#6D6D6D',
       },
@@ -556,6 +577,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#343434',
       },
       divider: '#2D2D2D',
+      action: {
+        selected: '#3A1522',
+        hover: '#2E1D22',
+      },
       focus: {
         ring: '#888888',
       },
@@ -641,7 +666,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#F8FAFD',
         raised: '#F8FAFD',
-        sunken: '#EBEDF0',
+        sunken: '#EDEFF2',
       },
       text: {
         primary: '#242527',
@@ -654,6 +679,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#6B6C6F',
       },
       divider: '#E4E6E9',
+      action: {
+        selected: '#E3EEFF',
+        hover: '#EBF2FD',
+      },
       focus: {
         ring: '#01479E',
       },
@@ -730,7 +759,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#17181A',
         raised: '#1A1B1D',
-        sunken: '#080A0B',
+        sunken: '#090B0C',
       },
       text: {
         primary: '#DDE1E3',
@@ -743,6 +772,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#87888B',
       },
       divider: '#232426',
+      action: {
+        selected: '#0A1E3A',
+        hover: '#121C2B',
+      },
       focus: {
         ring: '#7EB0F9',
       },
@@ -828,7 +861,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#F3F0EA',
         raised: '#F3F0EA',
-        sunken: '#E4E1DC',
+        sunken: '#E8E5E0',
       },
       text: {
         primary: '#5F5C56',
@@ -841,6 +874,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#D9D6D0',
       },
       divider: '#DFDCD6',
+      action: {
+        selected: '#AFE9F1',
+        hover: '#D0E7E9',
+      },
       focus: {
         ring: '#498188',
       },
@@ -917,10 +954,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#312F2B',
         raised: '#34322E',
-        sunken: '#211F1B',
+        sunken: '#22201C',
       },
       text: {
-        primary: '#A5A29C',
+        primary: '#9F9C96',
         secondary: '#908D86',
         onBrand: '#141414',
         onBrandMuted: '#28393A',
@@ -930,6 +967,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#4B4945',
       },
       divider: '#3E3C38',
+      action: {
+        selected: '#003C41',
+        hover: '#233739',
+      },
       focus: {
         ring: '#558E94',
       },
@@ -1016,7 +1057,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#FFFFFF',
         raised: '#FFFFFF',
-        sunken: '#EDF2F6',
+        sunken: '#F1F6FA',
       },
       text: {
         primary: '#303337',
@@ -1029,6 +1070,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#E4E4E4',
       },
       divider: '#EBEBEB',
+      action: {
+        selected: '#F2F1FF',
+        hover: '#F5F5FC',
+      },
       focus: {
         ring: '#3B1D7D',
       },
@@ -1118,6 +1163,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#31383E',
       },
       divider: '#252B31',
+      action: {
+        selected: '#241E3F',
+        hover: '#211F32',
+      },
       focus: {
         ring: '#A694FD',
       },
@@ -1204,7 +1253,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#FFFFFF',
         raised: '#FFFFFF',
-        sunken: '#EDF2F6',
+        sunken: '#F1F6FA',
       },
       text: {
         primary: '#303337',
@@ -1217,6 +1266,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#E4E4E4',
       },
       divider: '#EBEBEB',
+      action: {
+        selected: '#E8F3FF',
+        hover: '#EFF6FD',
+      },
       focus: {
         ring: '#025CA1',
       },
@@ -1306,6 +1359,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#31383E',
       },
       divider: '#252B31',
+      action: {
+        selected: '#251F40',
+        hover: '#232133',
+      },
       focus: {
         ring: '#A694FD',
       },
@@ -1392,7 +1449,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       surface: {
         default: '#FFFFFF',
         raised: '#FFFFFF',
-        sunken: '#F7EFEF',
+        sunken: '#FBF3F3',
       },
       text: {
         primary: '#373131',
@@ -1405,6 +1462,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#E4E4E4',
       },
       divider: '#EBEBEB',
+      action: {
+        selected: '#FFECFD',
+        hover: '#FAF2F9',
+      },
       focus: {
         ring: '#5E055B',
       },
@@ -1494,6 +1555,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
         subtle: '#3D3433',
       },
       divider: '#302827',
+      action: {
+        selected: '#351933',
+        hover: '#2C1E2B',
+      },
       focus: {
         ring: '#CC75C5',
       },

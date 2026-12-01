@@ -19,6 +19,11 @@ const CONTAINER_RADIUS = CONTROL_RADIUS * 2;
 // static style objects (themeAccessibility.test.ts reads them without a theme).
 const { shadows: STOCK_SHADOWS } = createTheme();
 
+// #3100: the selected-row bar and the padding that gives its width back.
+const BAR_WIDTH = 3;
+const GUTTER_MINUS_BAR = 16 - BAR_WIDTH;
+const TOGGLE_PADDING_Y = { small: 7, medium: 11, large: 15 };
+
 export interface BuildThemeOptions {
   /** Theme's optional borderWidth (px); defaults to 1. */
   borderWidth?: number;
@@ -39,6 +44,8 @@ declare module '@mui/material/styles' {
     /** Theme roles beyond MUI's palette: the Surface primitive reads these (#3047). */
     surface: { default: string; raised: string; sunken: string };
     border: { subtle: string; strong: string };
+    /** Opaque selected/hover row colours (#3100); not palette.action, which MUI spreads into Chips. */
+    selection: { selected: string; hover: string };
     /** Photo-less contact fills, indexed deterministically by contact uid. */
     avatar: { main: string; contrastText: string }[];
   }
@@ -46,6 +53,7 @@ declare module '@mui/material/styles' {
     brandBar?: { main: string; contrastText: string; contrastTextMuted?: string };
     surface?: { default: string; raised: string; sunken: string };
     border?: { subtle: string; strong: string };
+    selection?: { selected: string; hover: string };
     avatar?: { main: string; contrastText: string }[];
   }
 }
@@ -80,6 +88,13 @@ export function buildTheme(
     contrastText: r.contrastText,
   });
 
+  const rowBar = () => ({ borderInlineStart: `${BAR_WIDTH}px solid transparent` });
+  const hoverRow = { backgroundColor: roles.action.hover };
+  const selectedRow = {
+    backgroundColor: roles.action.selected,
+    borderInlineStartColor: roles.primary.main,
+  };
+
   return createTheme({
     palette: {
       mode,
@@ -92,6 +107,10 @@ export function buildTheme(
       background: { default: roles.background.default, paper: roles.background.paper },
       text: { primary: roles.text.primary, secondary: roles.text.secondary },
       divider: roles.divider,
+      // #3100: opaque per-theme colours behind selected and hovered rows. Deliberately
+      // not palette.action: MUI reads action.selected/hover for every default filled
+      // Chip and more, so only the component overrides below consume these.
+      selection: { selected: roles.action.selected, hover: roles.action.hover },
       brandBar,
       surface: roles.surface,
       border: roles.border,
@@ -123,6 +142,55 @@ export function buildTheme(
               outlineOffset: '2px',
             },
           },
+        },
+      },
+
+      // #3100: selection is never colour alone (WCAG 1.4.1). A selected row paints the
+      // theme's opaque action.selected and a 3px inline-start bar in primary.main. The
+      // bar is a border (forced-colours mode drops box-shadows); every row reserves it
+      // transparent and the start padding gives the 3px back, so content never shifts.
+      MuiMenuItem: {
+        styleOverrides: {
+          root: ({ ownerState }) => ({
+            ...rowBar(),
+            ...(ownerState.disableGutters ? {} : { paddingInlineStart: GUTTER_MINUS_BAR }),
+            '&:hover': hoverRow,
+            '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': selectedRow,
+          }),
+        },
+      },
+      MuiListItemButton: {
+        styleOverrides: {
+          root: ({ ownerState }) => ({
+            ...rowBar(),
+            ...(ownerState.disableGutters ? {} : { paddingInlineStart: GUTTER_MINUS_BAR }),
+            '&:hover': hoverRow,
+            '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': selectedRow,
+          }),
+        },
+      },
+      // A tr's border sits on the row itself (MUI tables collapse borders).
+      MuiTableRow: {
+        styleOverrides: {
+          root: {
+            ...rowBar(),
+            '&.MuiTableRow-hover:hover': hoverRow,
+            '&.Mui-selected, &.Mui-selected:hover': selectedRow,
+          },
+        },
+      },
+      MuiToggleButton: {
+        styleOverrides: {
+          root: ({ ownerState }) => ({
+            '&:hover': hoverRow,
+            '&.Mui-selected, &.Mui-selected:hover': {
+              backgroundColor: roles.action.selected,
+              // 2px inset bottom border; the padding gives the extra pixel back.
+              borderBottomWidth: 2,
+              borderBottomColor: roles.primary.main,
+              paddingBottom: TOGGLE_PADDING_Y[ownerState.size ?? 'medium'] - 1,
+            },
+          }),
         },
       },
 
@@ -266,6 +334,18 @@ export function buildTheme(
       MuiAutocomplete: {
         styleOverrides: {
           paper: { backgroundColor: roles.surface.raised, boxShadow: STOCK_SHADOWS[8] },
+          option: {
+            ...rowBar(),
+            paddingInlineStart: GUTTER_MINUS_BAR,
+          },
+          // MUI's own selected-option tint is declared on the listbox with the same
+          // specificity as an option override and wins by order, so the selection
+          // states live here, doubled (&&) to outrank it.
+          listbox: {
+            '&& .MuiAutocomplete-option.Mui-focused': hoverRow,
+            '&& .MuiAutocomplete-option[aria-selected="true"], && .MuiAutocomplete-option[aria-selected="true"].Mui-focused':
+              selectedRow,
+          },
         },
       },
       // Found by the theme gallery's axe sweep (#3055): MUI's stock tooltip is a 92%-opaque

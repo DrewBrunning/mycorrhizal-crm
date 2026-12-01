@@ -134,3 +134,56 @@ test('buildThemeFor carries the muted brand-bar foreground (light anchor in both
     }
   }
 });
+
+// #3100: MUI paints selected and hovered rows (MenuItem, ListItemButton,
+// ToggleButton, Autocomplete options, nav links) with `palette.action.selected`
+// / `.hover`. Each theme mode carries its own opaque colours for them
+// (generated from assets/themes/*.json), so the row's text keeps the tier
+// floors on them directly. Reads the shipped tokens (this file mocks them) and
+// builds each theme, so a buildTheme regression is caught too.
+type SelectionTokens = { action?: { selected?: string; hover?: string } };
+
+test('every shipped theme paints selected and hovered rows in its own opaque colours', async () => {
+  const { THEME_TOKENS: shipped } =
+    await vi.importActual<typeof import('./generated/tokens')>('./generated/tokens');
+  const { buildTheme } = await import('./buildTheme');
+  const { decomposeColor } = await import('@mui/material/styles');
+  const { contrast, TEXT_ROLES, TIER_RULES } = await import('../gallery/contrast');
+
+  const failures: string[] = [];
+  expect(Object.keys(shipped).length).toBeGreaterThan(0);
+  for (const def of Object.values(shipped)) {
+    const rules = TIER_RULES[def.tier];
+    for (const mode of ['light', 'dark'] as const) {
+      const roles = def[mode];
+      const tokens = (roles as unknown as SelectionTokens).action;
+      const { palette } = buildTheme(roles, mode);
+      const tag = `${def.id}/${mode}`;
+      for (const state of ['selected', 'hover'] as const) {
+        const painted = palette.selection[state];
+        const token = tokens?.[state];
+        if (!token) {
+          failures.push(`${tag}: no generated action.${state} token`);
+          continue;
+        }
+        if (painted.toLowerCase() !== token.toLowerCase())
+          failures.push(`${tag}: palette.selection.${state} ${painted} is not the token ${token}`);
+        const { values, type } = decomposeColor(painted);
+        if (type.endsWith('a') && values[3] !== 1)
+          failures.push(`${tag}: palette.selection.${state} ${painted} is translucent`);
+        const check = (name: string, fg: string, floor: number) => {
+          const ratio = contrast(fg, token);
+          if (ratio < floor)
+            failures.push(`${tag}: ${name} on action.${state} ${ratio.toFixed(2)} < ${floor}`);
+        };
+        check('text.primary', roles.text.primary, rules.textPrimary.min);
+        check('text.secondary', roles.text.secondary, rules.textSecondary.min);
+        for (const role of TEXT_ROLES) {
+          check(`${role}.main`, roles[role].main, rules.colourAsText.min);
+          check(`${role}.dark`, roles[role].dark, rules.darkAsText.min);
+        }
+      }
+    }
+  }
+  expect(failures).toEqual([]);
+});

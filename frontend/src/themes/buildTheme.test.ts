@@ -32,3 +32,46 @@ for (const def of Object.values(THEME_TOKENS)) {
     });
   }
 }
+
+// #3100: the selected-row bar's padding give-back is a function override; call it with
+// each ownerState branch (gutters on/off, toggle size set/unset) so content never shifts.
+type OverrideFn = (args: { ownerState: Record<string, unknown> }) => Record<string, unknown>;
+
+function fnOverride(theme: Theme, component: string): OverrideFn {
+  const components = theme.components as unknown as
+    | Record<string, { styleOverrides?: { root?: unknown } }>
+    | undefined;
+  const root = components?.[component]?.styleOverrides?.root;
+  if (typeof root !== 'function') throw new Error(`${component}.root is not a function override`);
+  return root as OverrideFn;
+}
+
+const sample = THEME_TOKENS.mycorrhizal ?? Object.values(THEME_TOKENS)[0];
+
+for (const component of ['MuiMenuItem', 'MuiListItemButton']) {
+  test(`${component}: the row bar gives 3px of the 16px gutter back unless gutters are off`, () => {
+    const theme = buildTheme(sample.light, 'light', { borderWidth: sample.borderWidth });
+    const root = fnOverride(theme, component);
+    expect(root({ ownerState: {} }).paddingInlineStart).toBe(13);
+    expect(root({ ownerState: { disableGutters: false } }).paddingInlineStart).toBe(13);
+    const flush = root({ ownerState: { disableGutters: true } });
+    expect(flush).not.toHaveProperty('paddingInlineStart');
+    expect(flush.borderInlineStart).toBe('3px solid transparent');
+  });
+}
+
+test('MuiToggleButton: the 2px selected bar takes 1px from the size-matched bottom padding', () => {
+  const theme = buildTheme(sample.light, 'light', { borderWidth: sample.borderWidth });
+  const root = fnOverride(theme, 'MuiToggleButton');
+  const selected = (size?: string) =>
+    root({ ownerState: size ? { size } : {} })['&.Mui-selected, &.Mui-selected:hover'] as {
+      paddingBottom: number;
+      borderBottomWidth: number;
+    };
+  expect(selected('small').paddingBottom).toBe(6);
+  expect(selected('medium').paddingBottom).toBe(10);
+  expect(selected('large').paddingBottom).toBe(14);
+  // No size in ownerState falls back to medium.
+  expect(selected().paddingBottom).toBe(10);
+  expect(selected().borderBottomWidth).toBe(2);
+});

@@ -127,6 +127,12 @@ export function contrastRows(roles: ThemeRoles, tier: ThemeTier): ContrastRow[] 
     ['background.paper', roles.background.paper],
     // Dialogs, menus and popovers paint on the raised surface (see theme-standards.md).
     ['surface.raised', roles.surface.raised],
+    // Inset wells (<Surface variant="inset">) paint the sunken surface (#3099).
+    ['surface.sunken', roles.surface.sunken],
+    // Selected and hovered rows paint opaque per-theme colours (#3100). Outlined
+    // fields do not sit inside them, so border.strong is not checked there.
+    ['action.selected', roles.action.selected],
+    ['action.hover', roles.action.hover],
   ];
   for (const [name, bg] of backs) {
     add(`text.primary on ${name}`, roles.text.primary, bg, rules.textPrimary);
@@ -139,7 +145,8 @@ export function contrastRows(roles: ThemeRoles, tier: ThemeTier): ContrastRow[] 
     for (const role of NON_TEXT_ROLES)
       add(`${role}.main as element on ${name}`, roles[role].main, bg, rules.nonText);
     add(`focus.ring on ${name}`, roles.focus.ring, bg, rules.focusRing);
-    add(`border.strong on ${name}`, roles.border.strong, bg, rules.borderStrong);
+    if (!name.startsWith('action.'))
+      add(`border.strong on ${name}`, roles.border.strong, bg, rules.borderStrong);
   }
   for (const role of NON_TEXT_ROLES) {
     add(

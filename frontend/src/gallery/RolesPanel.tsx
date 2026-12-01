@@ -27,6 +27,8 @@ const ROLE_PATHS = [
   'surface.default',
   'surface.raised',
   'surface.sunken',
+  'action.selected',
+  'action.hover',
   'text.primary',
   'text.secondary',
   'text.onBrand',

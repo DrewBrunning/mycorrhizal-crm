@@ -93,7 +93,11 @@ test('low-contrast sits inside the readable band with recorded margin', () => {
     const mode = t[modeName];
     for (const [groundName, ground] of grounds(mode)) {
       const primary = contrast(mode.text.primary.hex, ground);
-      atLeast(primary, 5, `${modeName} text.primary on ${groundName}`);
+      // 4.5:1 is WCAG AA for body text. The earlier 5:1 margin left no room for a
+      // visible surface.sunken well in Low Contrast dark: text must stay <= 6:1 on the
+      // darkest ground, and 5:1 on the raised surface forces more than that on the
+      // sunken one. Maintainer decision, 2026-12-01 (#3099).
+      atLeast(primary, 4.5, `${modeName} text.primary on ${groundName}`);
       atMost(primary, 6, `${modeName} text.primary on ${groundName}`);
       const secondary = contrast(mode.text.secondary.hex, ground);
       atLeast(secondary, 3.8, `${modeName} text.secondary on ${groundName}`);

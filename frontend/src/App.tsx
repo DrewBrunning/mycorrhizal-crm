@@ -383,13 +383,13 @@ function AppContent({
     // #211: a left border, not a background tint -- the tint measured 1.19:1,
     // this measures 6.73:1 light / 6.88:1 dark (see the model comment block at
     // the top of this file).
-    borderLeft: '3px solid transparent',
+    borderInlineStart: '3px solid transparent',
     '&.Mui-selected': {
-      backgroundColor: 'action.selected',
-      borderLeftColor: 'primary.main',
+      backgroundColor: 'selection.selected',
+      borderInlineStartColor: 'primary.main',
     },
     '&.Mui-selected:hover': {
-      backgroundColor: 'action.selected',
+      backgroundColor: 'selection.selected',
     },
   };
   // T98: Garamond has a smaller x-height than IBM Plex Sans, so ListItemText's

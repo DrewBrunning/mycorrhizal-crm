@@ -55,6 +55,25 @@ test('the roles panel covers text, non-text, hover and border rules', () => {
   expect(rows).toContain('border.strong on surface.raised');
 });
 
+// #3099: <Surface variant="inset"> paints surface.sunken, so it is the fourth
+// checked ground, with every rule family the other three carry.
+test('the roles panel checks the sunken ground like the other three', () => {
+  const roles = Object.values(THEME_TOKENS)[0].light;
+  const rows = contrastRows(roles, 'standard').map((r) => r.pair);
+  for (const pair of [
+    'text.primary on surface.sunken',
+    'text.secondary on surface.sunken',
+    'primary.main as text on surface.sunken',
+    'warning.dark as text on surface.sunken',
+    'secondary.main as element on surface.sunken',
+    'focus.ring on surface.sunken',
+    'border.strong on surface.sunken',
+  ])
+    expect(rows).toContain(pair);
+  const per = (ground: string) => rows.filter((p) => p.endsWith(` on ${ground}`)).length;
+  expect(per('surface.sunken')).toBe(per('surface.raised'));
+});
+
 test('a bounded tier renders an explicit min-max requirement', () => {
   const roles = Object.values(THEME_TOKENS)[0].light;
   const row = contrastRows(roles, 'low-contrast').find(
