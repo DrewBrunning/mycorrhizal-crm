@@ -1,6 +1,6 @@
 {
-  "id": "fail-selected-tint",
-  "label": "Fixture Selected Tint",
+  "id": "fail-selected-ground",
+  "label": "Fixture Selected Ground",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",
@@ -464,7 +464,14 @@
       "hex": "#45423B"
     },
     "action": {
-      "selectedOpacity": 0.16
+      "selected": {
+        "oklch": {
+          "l": 0.3899,
+          "c": 0.0293,
+          "h": 139.4
+        },
+        "hex": "#3D493A"
+      }
     }
   }
 }

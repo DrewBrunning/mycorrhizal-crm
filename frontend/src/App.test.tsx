@@ -9,6 +9,7 @@ import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
 import { expectValidAriaReferences } from './testSupport/a11y';
+import { DEFAULT_THEME_ID, getThemeDefinition } from './themes';
 
 // Stub the lazy-load target so these tests exercise only App's wiring to it
 // (#2448), not the entity pages' own data fetching.
@@ -613,4 +614,51 @@ test('answering a pending share lowers the nav badge without navigating (#2691)'
   fireEvent.click(await screen.findByRole('button', { name: /^Accept Board game night/ }));
   expect(await screen.findByRole('img', { name: PENDING_ONE })).toBeVisible();
   expect(window.location.pathname).toBe('/shared-with-me');
+});
+
+// #3100: the current nav link is marked by more than colour (WCAG 1.4.1): the
+// theme's opaque action.selected colour plus a 3px inline-start bar in
+// primary.main, declared as border-inline-start (forced-colours mode drops
+// box-shadows; jsdom aliases border-left onto the logical property, so the
+// declaration itself is read). jsdom has no matchMedia: the shell is light.
+test('the current nav link shows the inline-start bar and the selected colour (#3100)', () => {
+  visit('/settings');
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+  const current = nav.querySelector('a[aria-current="page"]');
+  const other = nav.querySelector('a[href="/contacts"]');
+  if (!current || !other) throw new Error('nav links not rendered');
+  const roles = getThemeDefinition(DEFAULT_THEME_ID).tokens.light;
+  const selected = (roles as unknown as { action?: { selected?: string } }).action?.selected;
+  const rgb = (hex: string) =>
+    `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+
+  const s = getComputedStyle(current);
+  expect(selected, 'no generated action.selected token').toMatch(/^#[0-9A-Fa-f]{6}$/);
+  expect(s.backgroundColor).toBe(rgb(selected ?? '#000000'));
+  expect(s.getPropertyValue('border-inline-start-width')).toBe('3px');
+  expect(s.getPropertyValue('border-inline-start-color')).toBe(rgb(roles.primary.main));
+
+  const declared = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+    .filter((rule) => {
+      try {
+        return current.matches(rule.selectorText);
+      } catch {
+        return false;
+      }
+    })
+    .map((rule) => rule.cssText)
+    .join('\n');
+  expect(declared).toMatch(/border-inline-start/);
+
+  // Selecting a link does not move its content.
+  const offset = (el: Element) => {
+    const cs = getComputedStyle(el);
+    return (
+      Number.parseFloat(cs.getPropertyValue('border-inline-start-width') || '0') +
+      Number.parseFloat(cs.paddingLeft || '0')
+    );
+  };
+  expect(offset(current)).toBe(offset(other));
 });

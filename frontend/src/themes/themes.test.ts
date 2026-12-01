@@ -137,73 +137,50 @@ test('buildThemeFor carries the muted brand-bar foreground (light anchor in both
 
 // #3100: MUI paints selected and hovered rows (MenuItem, ListItemButton,
 // ToggleButton, Autocomplete options, nav links) with `palette.action.selected`
-// / `.hover` over whatever ground the row sits on. buildTheme must derive those
-// tints from the theme (text.primary at the theme's own opacity) so the row's
-// text keeps the tier floors. Reads the shipped tokens (this file mocks them)
-// and builds each theme, so a buildTheme regression is caught too.
-test('every shipped theme keeps text readable on its selected and hover tints', async () => {
+// / `.hover`. Each theme mode carries its own opaque colours for them
+// (generated from assets/themes/*.json), so the row's text keeps the tier
+// floors on them directly. Reads the shipped tokens (this file mocks them) and
+// builds each theme, so a buildTheme regression is caught too.
+type SelectionTokens = { action?: { selected?: string; hover?: string } };
+
+test('every shipped theme paints selected and hovered rows in its own opaque colours', async () => {
   const { THEME_TOKENS: shipped } =
     await vi.importActual<typeof import('./generated/tokens')>('./generated/tokens');
   const { buildTheme } = await import('./buildTheme');
   const { decomposeColor } = await import('@mui/material/styles');
-  const { contrast, TIER_RULES } = await import('../gallery/contrast');
-
-  const rgb = (c: string) => decomposeColor(c).values.slice(0, 3).map(Math.round);
-  const hex = (v: number[]) =>
-    `#${v
-      .map((x) =>
-        Math.max(0, Math.min(255, Math.round(x)))
-          .toString(16)
-          .padStart(2, '0'),
-      )
-      .join('')}`;
-  // Gamma-encoded sRGB blend: what the browser paints (scripts/themes/color.mjs composite).
-  const over = (tint: string, ground: string) => {
-    const { values } = decomposeColor(tint);
-    const a = values[3] ?? 1;
-    const g = rgb(ground);
-    return hex(values.slice(0, 3).map((v, i) => v * a + g[i] * (1 - a)));
-  };
+  const { contrast, TEXT_ROLES, TIER_RULES } = await import('../gallery/contrast');
 
   const failures: string[] = [];
   expect(Object.keys(shipped).length).toBeGreaterThan(0);
   for (const def of Object.values(shipped)) {
     const rules = TIER_RULES[def.tier];
     for (const mode of ['light', 'dark'] as const) {
-      const theme = buildTheme(def[mode], mode);
-      const { action, text, background, surface } = theme.palette;
+      const roles = def[mode];
+      const tokens = (roles as unknown as SelectionTokens).action;
+      const { palette } = buildTheme(roles, mode);
       const tag = `${def.id}/${mode}`;
-      // The tint is the theme's own text colour, not MUI's black/white.
-      for (const [name, colour, opacity] of [
-        ['selected', action.selected, action.selectedOpacity],
-        ['hover', action.hover, action.hoverOpacity],
-      ] as const) {
-        const { values } = decomposeColor(colour);
-        if (rgb(colour).join() !== rgb(text.primary).join() || values[3] !== opacity)
-          failures.push(`${tag}: action.${name} ${colour} is not text.primary at ${opacity}`);
-      }
-      const grounds = {
-        'background.default': background.default,
-        'background.paper': background.paper,
-        'surface.raised': surface.raised,
-      };
-      for (const [ground, bg] of Object.entries(grounds)) {
-        for (const [name, tint] of [
-          ['selected', action.selected],
-          ['hover', action.hover],
-        ] as const) {
-          const painted = over(tint, bg);
-          for (const [fgName, fg, floor] of [
-            ['primary.main', theme.palette.primary.main, rules.colourAsText.min],
-            ['text.secondary', text.secondary, rules.textSecondary.min],
-            ['text.primary', text.primary, rules.textPrimary.min],
-          ] as const) {
-            const ratio = contrast(fg, painted);
-            if (ratio < floor)
-              failures.push(
-                `${tag}: ${fgName} on action.${name} over ${ground} ${ratio.toFixed(2)} < ${floor}`,
-              );
-          }
+      for (const state of ['selected', 'hover'] as const) {
+        const painted = palette.action[state];
+        const token = tokens?.[state];
+        if (!token) {
+          failures.push(`${tag}: no generated action.${state} token`);
+          continue;
+        }
+        if (painted.toLowerCase() !== token.toLowerCase())
+          failures.push(`${tag}: palette.action.${state} ${painted} is not the token ${token}`);
+        const { values, type } = decomposeColor(painted);
+        if (type.endsWith('a') && values[3] !== 1)
+          failures.push(`${tag}: palette.action.${state} ${painted} is translucent`);
+        const check = (name: string, fg: string, floor: number) => {
+          const ratio = contrast(fg, token);
+          if (ratio < floor)
+            failures.push(`${tag}: ${name} on action.${state} ${ratio.toFixed(2)} < ${floor}`);
+        };
+        check('text.primary', roles.text.primary, rules.textPrimary.min);
+        check('text.secondary', roles.text.secondary, rules.textSecondary.min);
+        for (const role of TEXT_ROLES) {
+          check(`${role}.main`, roles[role].main, rules.colourAsText.min);
+          check(`${role}.dark`, roles[role].dark, rules.darkAsText.min);
         }
       }
     }

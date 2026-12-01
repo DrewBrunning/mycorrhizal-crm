@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { composite, contrast, hexToOklab, shiftLightness } from './color.mjs';
-import { COLOR_ROLES, deriveTheme } from './derive.mjs';
+import { colorFromHex, composite, contrast, hexToOklab, oklabDistance, shiftLightness } from './color.mjs';
+import { COLOR_ROLES, deriveTheme, getPath } from './derive.mjs';
 import { NON_TEXT_ROLES, RULES, TEXT_ROLES } from './standard.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -135,4 +135,83 @@ test('surface.sunken steps back toward background.default until every ground rul
   assert.notDeepEqual(sunkenFailures(deeper), [], `one step deeper (${deeper.surface.sunken.hex}) also passes`);
   // A theme that already passes keeps the documented 0.025 / 0.03 well (covered above).
   assert.equal(sunkenFailures(deriveTheme(load('pass-standard')).light).length, 0);
+});
+
+// #3100: opaque selected/hover colours, searched in OKLCH at primary.main's hue
+// (C 0..0.06, L within ±0.10 of the grounds' mean OKLab L, 0.002 steps).
+const SELECTION_GROUNDS = ['background.default', 'background.paper', 'surface.raised'];
+const minGroundDistance = (m, hex) =>
+  Math.min(...SELECTION_GROUNDS.map((g) => oklabDistance(hex, getPath(m, g).hex)));
+const shippedThemes = () => {
+  const dir = join(here, '..', '..', 'assets', 'themes');
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.json') && f !== 'theme.schema.json')
+    .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+};
+
+test('selection colours are derived deterministically (#3100)', () => {
+  const t = load('pass-standard');
+  const a = deriveTheme(t);
+  const b = deriveTheme(structuredClone(t));
+  for (const m of ['light', 'dark']) {
+    for (const g of ['selected', 'hover']) {
+      assert.match(a[m].action?.[g]?.hex ?? '', /^#[0-9A-F]{6}$/, `${m}.action.${g} not derived`);
+      assert.equal(a[m].action[g].hex, b[m].action[g].hex, `${m}.action.${g} differs between runs`);
+    }
+  }
+  // Idempotent like every other derived role.
+  assert.deepEqual(deriveTheme(a), a);
+});
+
+test('an explicit selection colour is kept; only the missing one is derived (#3100)', () => {
+  const t = load('pass-standard');
+  const before = JSON.stringify(t);
+  t.dark.action = { selected: { hex: '#252017' } };
+  const d = deriveTheme(t);
+  assert.equal(d.dark.action.selected.hex, '#252017');
+  assert.match(d.dark.action.hover?.hex ?? '', /^#[0-9A-F]{6}$/);
+  t.dark.action = { hover: { hex: '#201C15' } };
+  assert.equal(deriveTheme(t).dark.action.hover.hex, '#201C15');
+  delete t.dark.action;
+  assert.equal(JSON.stringify(t), before, 'derive mutated its input');
+});
+
+test('derived selection colours stay inside the search space (#3100)', () => {
+  for (const t of [load('pass-standard'), ...shippedThemes()]) {
+    const d = deriveTheme(t);
+    for (const m of ['light', 'dark']) {
+      const meanL =
+        SELECTION_GROUNDS.reduce((s, g) => s + hexToOklab(getPath(d[m], g).hex)[0], 0) / 3;
+      const hue = colorFromHex(d[m].primary.main.hex).oklch.h;
+      for (const g of ['selected', 'hover']) {
+        const c = colorFromHex(d[m].action[g].hex).oklch;
+        const tag = `${t.id}/${m} action.${g} ${d[m].action[g].hex}`;
+        assert.ok(c.c <= 0.06 + 0.005, `${tag}: chroma ${c.c}`);
+        assert.ok(Math.abs(c.l - meanL) <= 0.1 + 0.005, `${tag}: L ${c.l} vs mean ${meanL}`);
+        if (c.c > 0.015) {
+          const dh = Math.abs(((c.h - hue + 540) % 360) - 180);
+          assert.ok(dh <= 6, `${tag}: hue ${c.h} vs primary ${hue}`);
+        }
+      }
+    }
+  }
+});
+
+test('derived selection colours meet the distance floors for every shipped theme (#3100)', () => {
+  for (const t of shippedThemes()) {
+    const d = deriveTheme(t);
+    for (const m of ['light', 'dark']) {
+      const tag = `${t.id}/${m}`;
+      const sel = d[m].action?.selected?.hex;
+      const hov = d[m].action?.hover?.hex;
+      assert.ok(sel && hov, `${tag}: selection colours not derived`);
+      const ds = minGroundDistance(d[m], sel);
+      const dh = minGroundDistance(d[m], hov);
+      assert.ok(ds >= 0.02, `${tag}: selected ${sel} is ${ds.toFixed(4)} from a ground`);
+      assert.ok(dh >= 0.01, `${tag}: hover ${hov} is ${dh.toFixed(4)} from a ground`);
+      assert.ok(oklabDistance(sel, hov) >= 0.01, `${tag}: selected vs hover ${oklabDistance(sel, hov)}`);
+      // Hover is the quieter state: about half the selected colour's distance.
+      assert.ok(dh < ds, `${tag}: hover (${dh}) is not quieter than selected (${ds})`);
+    }
+  }
 });

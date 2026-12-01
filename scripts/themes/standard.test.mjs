@@ -6,11 +6,12 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as standard from './standard.mjs';
 import { AAA_BRAND_MIN, checkTheme, KEY_ROLES, MONOCHROMACY_MIN_DELTA_L, NON_TEXT_ROLES, RULES, TEXT_ROLES, VISION_MIN_DELTA } from './standard.mjs';
+import { contrast, oklabDistance } from './color.mjs';
 import { COLOR_ROLES, deriveTheme } from './derive.mjs';
 
-// #3100: exported by standard.mjs once the selected-tint rule lands (namespace
+// #3100: exported by standard.mjs once the selection grounds land (namespace
 // read so this file still loads and the other cases still run before then).
-const SELECTED_OPACITY_MIN = standard.SELECTED_OPACITY_MIN;
+const { SELECTED_DISTANCE_MIN, HOVER_DISTANCE_MIN, SELECTED_HOVER_DISTANCE_MIN } = standard;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (name) => JSON.parse(readFileSync(join(here, 'testdata', `${name}.json`), 'utf8'));
@@ -47,9 +48,8 @@ const EXPECTED = {
   'fail-aaa-brand': ['light', 'primary.contrastText on primary.main (AAA brand surface)'],
   // #3099: <Surface variant="inset"> paints surface.sunken, so it is a checked ground.
   'fail-sunken-ground': ['light', 'text.secondary on surface.sunken'],
-  // #3100: an explicit selected tint is composited (text.primary at selectedOpacity)
-  // over each ground and the text rules run on the result.
-  'fail-selected-tint': ['dark', 'primary.main as text on action.selected over background.paper'],
+  // #3100: action.selected / action.hover are opaque grounds of their own.
+  'fail-selected-ground': ['dark', 'primary.main as text on action.selected'],
 };
 
 for (const [name, [mode, pair]] of Object.entries(EXPECTED)) {
@@ -97,36 +97,96 @@ test('surface.sunken carries every ground rule (#3099)', () => {
     assert.ok(pairs.includes(p), `${p} missing; got ${JSON.stringify(pairs)}`);
 });
 
-test('an explicit selected tint that drops a text role is rejected, the derived one passes (#3100)', () => {
-  const t = load('fail-selected-tint');
-  // Sanity: the bare ground is fine; only the 0.16 tint breaks it.
-  assert.ok(!checkTheme(load('pass-standard')).failures.some((x) => x.pair.includes('primary.main as text on background.paper')));
-  const r = checkTheme(t);
-  const f = r.failures.find((x) => x.mode === 'dark' && x.pair === 'primary.main as text on action.selected over background.paper');
-  assert.ok(f, JSON.stringify(r.failures.map((x) => [x.mode, x.pair])));
-  assert.ok(f.ratio < 4.5 && f.required === '>=4.5', JSON.stringify(f));
-  // Without the explicit value derive picks an opacity that passes, at or above the visibility floor.
-  delete t.dark.action;
-  const ok = checkTheme(t);
-  assert.equal(ok.ok, true, JSON.stringify(ok.failures));
-  const d = deriveTheme(t);
-  for (const m of ['light', 'dark']) {
-    assert.equal(typeof d[m].action?.selectedOpacity, 'number', `${m}.action.selectedOpacity not derived`);
-    assert.equal(typeof d[m].action?.hoverOpacity, 'number', `${m}.action.hoverOpacity not derived`);
-    assert.ok(d[m].action.selectedOpacity >= SELECTED_OPACITY_MIN, `${m} ${d[m].action.selectedOpacity}`);
-  }
-  assert.ok(d.dark.action.selectedOpacity < 0.16, `dark ${d.dark.action.selectedOpacity}`);
+// #3100: selected and hovered rows paint opaque per-theme colours. Both are grounds
+// (every ground rule except border.strong) and must stay visibly apart from the
+// three grounds and from each other (OKLab distance floors).
+const SELECTION = ['action.selected', 'action.hover'];
+
+test('the selection distance floors are the documented constants (#3100)', () => {
+  assert.equal(SELECTED_DISTANCE_MIN, 0.02);
+  assert.equal(HOVER_DISTANCE_MIN, 0.01);
+  assert.equal(SELECTED_HOVER_DISTANCE_MIN, 0.01);
 });
 
-test('a selected tint below 0.04 fails: the selection would no longer show (#3100)', () => {
-  assert.equal(SELECTED_OPACITY_MIN, 0.04);
+test('an explicit action.selected that drops primary.main fails, naming the pair (#3100)', () => {
+  const t = load('fail-selected-ground');
+  // The fixture's grounds are fine; only the selected colour breaks the pair.
+  assert.ok(contrast(t.dark.primary.main.hex, t.dark.background.paper.hex) >= 4.5);
+  const r = checkTheme(t);
+  const f = r.failures.find((x) => x.mode === 'dark' && x.pair === 'primary.main as text on action.selected');
+  assert.ok(f, JSON.stringify(r.failures.map((x) => [x.mode, x.pair])));
+  assert.ok(f.ratio < 4.5 && f.required === '>=4.5', JSON.stringify(f));
+});
+
+test('both selection colours carry every ground rule except border.strong (#3100)', () => {
   const t = load('pass-standard');
-  t.light.action = { selectedOpacity: 0.03 };
-  const f = checkTheme(t).failures.find((x) => x.pair === 'action.selectedOpacity');
-  assert.ok(f, JSON.stringify(checkTheme(t).failures.map((x) => [x.mode, x.pair])));
+  // text.primary's own colour as the ground: every contrast pair collapses.
+  t.light.action = { selected: { hex: '#30271F' }, hover: { hex: '#30271F' } };
+  const pairs = checkTheme(t).failures.filter((x) => x.mode === 'light').map((x) => x.pair);
+  for (const g of SELECTION) {
+    for (const p of [
+      `text.primary on ${g}`,
+      `text.secondary on ${g}`,
+      ...TEXT_ROLES.flatMap((r) => [`${r}.main as text on ${g}`, `${r}.dark as text on ${g}`]),
+      ...NON_TEXT_ROLES.map((r) => `${r}.main as element on ${g}`),
+      `focus.ring on ${g}`,
+    ])
+      assert.ok(pairs.includes(p), `${p} missing; got ${JSON.stringify(pairs)}`);
+    // Outlined fields do not sit inside selected rows (maintainer decision on #3100).
+    assert.ok(!pairs.includes(`border.strong on ${g}`), `border.strong is checked on ${g}`);
+  }
+});
+
+test('a selected colour 0.015 from a ground fails the 0.020 distance floor (#3100)', () => {
+  const t = load('pass-standard');
+  const sel = '#F5F0E5'; // background.default moved 0.015 in OKLab L
+  const d = oklabDistance(sel, t.light.background.default.hex);
+  assert.ok(d > 0.012 && d < 0.018, `fixture distance ${d}`);
+  t.light.action = { selected: { hex: sel } };
+  const r = checkTheme(t);
+  const f = r.failures.find((x) => x.pair === 'action.selected distance to background.default');
+  assert.ok(f, JSON.stringify(r.failures.map((x) => [x.mode, x.pair])));
   assert.equal(f.mode, 'light');
-  assert.equal(f.ratio, 0.03);
-  assert.equal(f.required, '>=0.04');
+  assert.ok(Math.abs(f.ratio - d) < 1e-9, `ratio ${f.ratio} is not the OKLab distance ${d}`);
+  assert.equal(f.required, '>=0.02');
+});
+
+test('a hover colour under 0.010 from a ground fails (#3100)', () => {
+  const t = load('pass-standard');
+  // A valid selected colour (>= 0.024 from every dark ground), so only hover is at fault.
+  t.dark.action = { selected: { hex: '#252017' }, hover: { hex: '#201C15' } };
+  const d = oklabDistance('#201C15', t.dark.background.default.hex);
+  assert.ok(d > 0.006 && d < 0.01, `fixture distance ${d}`);
+  const r = checkTheme(t);
+  const f = r.failures.find((x) => x.pair === 'action.hover distance to background.default');
+  assert.ok(f, JSON.stringify(r.failures.map((x) => [x.mode, x.pair])));
+  assert.equal(f.mode, 'dark');
+  assert.equal(f.required, '>=0.01');
+  assert.ok(!r.failures.some((x) => x.pair.startsWith('action.selected distance to background')));
+});
+
+test('selected and hover closer than 0.010 to each other fail (#3100)', () => {
+  const t = load('pass-standard');
+  t.dark.action = { selected: { hex: '#252017' }, hover: { hex: '#262118' } };
+  const d = oklabDistance('#252017', '#262118');
+  assert.ok(d < 0.01, `fixture distance ${d}`);
+  const r = checkTheme(t);
+  const f = r.failures.find((x) => x.pair === 'action.selected distance to action.hover');
+  assert.ok(f, JSON.stringify(r.failures.map((x) => [x.mode, x.pair])));
+  assert.equal(f.mode, 'dark');
+  assert.equal(f.required, '>=0.01');
+});
+
+test('every shipped theme derives selection colours that pass the standard (#3100)', () => {
+  for (const t of themeFiles()) {
+    const d = deriveTheme(t);
+    for (const m of ['light', 'dark']) {
+      for (const g of ['selected', 'hover'])
+        assert.match(d[m].action?.[g]?.hex ?? '', /^#[0-9A-F]{6}$/, `${t.id}.${m}.action.${g} not derived`);
+    }
+    const r = checkTheme(t);
+    assert.equal(r.ok, true, `${t.id}: ${JSON.stringify(r.failures)}`);
+  }
 });
 
 test('AAA brand claim is only enforced when the theme declares it', () => {

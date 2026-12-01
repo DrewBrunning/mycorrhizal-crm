@@ -177,8 +177,13 @@ class ThemeContrastTest {
             "background.paper" to c.backgroundPaper,
             "surface.raised" to c.surfaceRaised,
             // #3099: inset wells (Surface variant="inset" on web) paint surface.sunken.
-            "surface.sunken" to c.surfaceSunken
+            "surface.sunken" to c.surfaceSunken,
+            // #3100: selected and hovered rows paint these opaque colours.
+            "action.selected" to c.actionSelected,
+            "action.hover" to c.actionHover
         )
+        // Outlined fields do not sit inside selected or hovered rows (#3100).
+        val noBorderGrounds = setOf("action.selected", "action.hover")
         for ((groundName, ground) in grounds) {
             assertContrast(
                 c.textPrimary,
@@ -215,12 +220,14 @@ class ThemeContrastTest {
                 f.nonText,
                 "$id/$mode focus.ring on $groundName"
             )
-            assertContrast(
-                c.borderStrong,
-                ground,
-                f.border,
-                "$id/$mode border.strong on $groundName"
-            )
+            if (groundName !in noBorderGrounds) {
+                assertContrast(
+                    c.borderStrong,
+                    ground,
+                    f.border,
+                    "$id/$mode border.strong on $groundName"
+                )
+            }
         }
     }
 
