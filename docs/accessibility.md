@@ -17,7 +17,7 @@ The web app targets **WCAG 2.1 level AA**. The one declared exception is the opt
 Pick a colour theme under **Settings → Appearance → Color theme** (see [User Settings](settings.html)). The default is **Mycorrhizal**. Groups are shown in the picker as Everyday and Accessibility.
 
 | Theme | Who it is for | Id | Group | Tier | Colour vision | AAA brand bar |
-|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|
 | Mycorrhizal | The default look. | `mycorrhizal` | Everyday | standard | — | Yes |
 | Professional | A more neutral, businesslike palette. | `professional` | Everyday | standard | — | No |
 | Graphite | People who see little or no colour; it carries meaning without relying on hue. | `graphite` | Everyday | standard | monochromacy | No |
@@ -27,7 +27,7 @@ Pick a colour theme under **Settings → Appearance → Color theme** (see [User
 | Deuteranopia | Green-blind (deuteranopia) or green-weak colour vision. | `deuteranopia` | Accessibility | standard | deuteranopia | No |
 | Tritanopia | Blue-yellow colour vision differences. | `tritanopia` | Accessibility | standard | tritanopia | Yes |
 
-**Tier** is the contrast claim each theme is tested against: `standard` themes meet WCAG AA, `high-contrast` meets AAA and beyond, and `low-contrast` deliberately claims neither. **AAA brand surface** means the top app bar's text and background pair meets the AAA 7:1 contrast ratio. Only the four themes marked Yes make that claim. The rest of their palettes are tested to their tier. The full rules are in [Theme standards](design/theme-standards.html).
+**Tier** is the contrast claim each theme is tested against: `standard` themes meet WCAG AA, `high-contrast` meets AAA and beyond, and `low-contrast` deliberately claims neither. **AAA brand surface** means the top app bar's text and background pair meets the AAA 7:1 contrast ratio. Only Mycorrhizal, High contrast, Protanopia and Tritanopia make that claim. The rest of their palettes are tested to their tier. The full rules are in [Theme standards](design/theme-standards.html).
 
 ## Low contrast
 
