@@ -6,7 +6,6 @@ import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 import WarningIcon from '@mui/icons-material/Warning';
 import {
   Alert,
-  Avatar,
   Box,
   Button,
   Chip,
@@ -74,8 +73,10 @@ import { MAX_CSV_IMPORT_MB, MAX_VCF_IMPORT_MB } from '../utils/importLimits';
 import { importWarningKey } from '../utils/importWarning';
 import AppDialog from './AppDialog';
 import ConfirmDiscardDialog from './ConfirmDiscardDialog';
+import ContactAvatar from './ContactAvatar';
 import ImportFixedAssignmentPicker from './ImportFixedAssignmentPicker';
 import ImportIssuesReport from './ImportIssuesReport';
+import Surface from './Surface';
 
 interface ImportContactsDialogProps {
   open: boolean;
@@ -1628,23 +1629,20 @@ function ImportRowCard({
   };
 
   return (
-    <Box
+    <Surface
       role="group"
+      variant="inset"
       aria-labelledby={`import-row-${row.row_index}`}
-      sx={{
-        p: 1.5,
-        border: '1px solid',
-        borderColor: 'divider',
-        borderRadius: 1,
-        bgcolor: 'background.paper',
-      }}
+      sx={{ p: 1.5 }}
     >
       <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
-        <Avatar
-          sx={{ width: 36, height: 36, bgcolor: 'primary.main', fontSize: '1rem', flexShrink: 0 }}
-        >
-          {(shown.firstname || '?').charAt(0)}
-        </Avatar>
+        <ContactAvatar
+          firstname={shown.firstname}
+          lastname={shown.lastname}
+          name={name}
+          seed={[name, shown.email].filter(Boolean).join('|')}
+          sx={{ width: 36, height: 36, fontSize: '1rem', flexShrink: 0 }}
+        />
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography
             id={`import-row-${row.row_index}`}
@@ -1863,6 +1861,6 @@ function ImportRowCard({
             : t('contacts.import.preview.actionSkip', 'Skip')}
         </ToggleButton>
       </ToggleButtonGroup>
-    </Box>
+    </Surface>
   );
 }

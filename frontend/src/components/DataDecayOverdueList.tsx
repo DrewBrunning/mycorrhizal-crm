@@ -1,19 +1,11 @@
 import WarningIcon from '@mui/icons-material/Warning';
-import {
-  Alert,
-  Avatar,
-  Box,
-  Card,
-  CardContent,
-  Chip,
-  CircularProgress,
-  Typography,
-} from '@mui/material';
+import { Alert, Box, Card, CardContent, Chip, CircularProgress, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { OverdueDataDecayPolicy } from '../api/dataDecayPolicies';
 import { useDateFormat } from '../DateFormatProvider';
 import { calendarDateOnly } from '../utils/localDate';
+import ContactAvatar from './ContactAvatar';
 
 interface DataDecayOverdueListProps {
   overdue: OverdueDataDecayPolicy[];
@@ -91,13 +83,13 @@ export default function DataDecayOverdueList({
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                   {/* #196: decorative -- aria-hidden so the initial doesn't
                       double into the row link's accessible name. */}
-                  <Avatar
+                  <ContactAvatar
                     aria-hidden
-                    src={item.photo_thumbnail || undefined}
-                    sx={{ bgcolor: 'warning.main', width: 40, height: 40 }}
-                  >
-                    {(item.contact_name || item.policy.entity_id).charAt(0).toUpperCase()}
-                  </Avatar>
+                    photo={item.photo_thumbnail}
+                    name={item.contact_name || item.policy.entity_id}
+                    seed={String(item.contact_id)}
+                    sx={{ width: 40, height: 40 }}
+                  />
                   <Box sx={{ flexGrow: 1 }}>
                     <Typography
                       variant="body2"

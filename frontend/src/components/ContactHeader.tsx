@@ -18,7 +18,6 @@ import StarBorderIcon from '@mui/icons-material/StarBorder';
 import UnarchiveIcon from '@mui/icons-material/Unarchive';
 import {
   Autocomplete,
-  Avatar,
   Box,
   Button,
   Card,
@@ -69,6 +68,7 @@ import { healthBandChipColor, healthBandIcon, targetStatusBand } from '../utils/
 import { formatScoreReason } from '../utils/scoreReason';
 import AmbientExplanation from './AmbientExplanation';
 import CadenceOfferDialog from './CadenceOfferDialog';
+import ContactAvatar from './ContactAvatar';
 import LanguageField from './LanguageField';
 
 export interface ProfileValues {
@@ -423,9 +423,10 @@ export default function ContactHeader({
       ]
     : [];
 
-  // #211: only the avatar-initial needs `firstname` on its own; the rest of
-  // the name-component assembly lives in the shared getContactDisplayName.
+  // #211: the avatar needs the name parts on their own; the rest of the
+  // name-component assembly lives in the shared getContactDisplayName.
   const firstname = nameComponentValue(record.card?.name?.components, 'given') || '';
+  const lastname = nameComponentValue(record.card?.name?.components, 'surname') || '';
   const kind = record.crm?.kind || '';
   const archived = record.archived;
 
@@ -499,8 +500,13 @@ export default function ContactHeader({
               },
             }}
           >
-            <Avatar
-              src={profilePic || undefined}
+            <ContactAvatar
+              data-testid="contact-avatar"
+              photo={profilePic}
+              firstname={firstname}
+              lastname={lastname}
+              name={displayName}
+              seed={String(record.id)}
               // MUI renders `src` as a plain <img> with no alt attribute at
               // all unless one is passed -- axe's image-alt rule (critical;
               // issue #259) flags that. The fallback-initial <Avatar>
@@ -516,14 +522,11 @@ export default function ContactHeader({
                 width: 90,
                 height: 90,
                 cursor: 'pointer',
-                bgcolor: 'primary.main',
                 fontSize: '2rem',
                 '&:hover': { opacity: 0.8 },
               }}
               onClick={onUploadProfilePicture}
-            >
-              {firstname.charAt(0)}
-            </Avatar>
+            />
             <IconButton
               className="camera-badge"
               size="small"

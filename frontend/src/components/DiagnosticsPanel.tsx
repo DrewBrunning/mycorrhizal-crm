@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { DiagnosticCheck, DiagnosticStatus } from '../api/diagnostics';
 import { useDiagnostics } from '../hooks/useDiagnostics';
 import PageHeader from './PageHeader';
+import Surface from './Surface';
 
 const STATUS_COLORS: Record<DiagnosticStatus, 'success' | 'warning' | 'error' | 'default'> = {
   ok: 'success',
@@ -128,16 +129,14 @@ function CheckRow({ check }: { check: DiagnosticCheck }) {
   const isKnown = (diagnosticsCheckNames as readonly string[]).includes(check.name);
 
   return (
-    <Box
+    <Surface
+      variant="inset"
       data-testid={`diagnostics-check-${check.name}`}
       sx={{
         display: 'flex',
         alignItems: 'flex-start',
         gap: 1,
         p: 0.75,
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: 1,
       }}
     >
       <Chip
@@ -160,6 +159,6 @@ function CheckRow({ check }: { check: DiagnosticCheck }) {
           {check.message}
         </Typography>
       </Box>
-    </Box>
+    </Surface>
   );
 }

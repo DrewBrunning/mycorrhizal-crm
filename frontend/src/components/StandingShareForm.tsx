@@ -29,6 +29,7 @@ import { describeJSContact } from '../utils/jscontactDisplay';
 import DateField from './DateField';
 import SharedContactCard from './SharedContactCard';
 import ShareRecipientPicker from './ShareRecipientPicker';
+import Surface from './Surface';
 
 interface StandingShareFormProps {
   entityType: ShareGrantEntityType;
@@ -235,10 +236,11 @@ export default function StandingShareForm({
           />
 
           {isContact && selected.size > 0 && (
-            <Box
+            <Surface
               component="section"
+              variant="inset"
               aria-labelledby="standing-share-preview-title"
-              sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}
+              sx={{ p: 1.5 }}
             >
               <Typography id="standing-share-preview-title" variant="subtitle2" component="h3">
                 {t('standingShares.form.previewTitle')}
@@ -247,7 +249,7 @@ export default function StandingShareForm({
                 {t('standingShares.form.previewHint')}
               </Typography>
               <Box sx={{ mt: 1 }}>{previewBody}</Box>
-            </Box>
+            </Surface>
           )}
 
           {error && (

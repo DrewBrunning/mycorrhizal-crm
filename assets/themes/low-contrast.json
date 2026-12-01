@@ -274,7 +274,153 @@
         },
         "hex": "#498188"
       }
-    }
+    },
+    "avatar": [
+      {
+        "main": {
+          "oklch": {
+            "l": 0.6008,
+            "c": 0.0353,
+            "h": 203.6
+          },
+          "hex": "#68878A"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5991,
+            "c": 0.0346,
+            "h": 186.3
+          },
+          "hex": "#698783"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5996,
+            "c": 0.0351,
+            "h": 224.6
+          },
+          "hex": "#6A8590"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.6008,
+            "c": 0.0342,
+            "h": 245.4
+          },
+          "hex": "#708394"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5994,
+            "c": 0.0356,
+            "h": 266
+          },
+          "hex": "#768096"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5994,
+            "c": 0.0349,
+            "h": 165.5
+          },
+          "hex": "#6D877B"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.6011,
+            "c": 0.0347,
+            "h": 285.3
+          },
+          "hex": "#7E7E95"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5994,
+            "c": 0.0348,
+            "h": 146.6
+          },
+          "hex": "#738674"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      }
+    ]
   },
   "dark": {
     "primary": {
@@ -546,6 +692,152 @@
         },
         "hex": "#558E94"
       }
-    }
+    },
+    "avatar": [
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5201,
+            "c": 0.0404,
+            "h": 204.9
+          },
+          "hex": "#4D7074"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5204,
+            "c": 0.0408,
+            "h": 185
+          },
+          "hex": "#4E716C"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5198,
+            "c": 0.0404,
+            "h": 226.5
+          },
+          "hex": "#506E7B"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5208,
+            "c": 0.04,
+            "h": 244.7
+          },
+          "hex": "#566C7F"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5206,
+            "c": 0.0404,
+            "h": 265.7
+          },
+          "hex": "#5E6981"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5211,
+            "c": 0.0405,
+            "h": 166.3
+          },
+          "hex": "#537164"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5196,
+            "c": 0.0392,
+            "h": 285
+          },
+          "hex": "#66667F"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      },
+      {
+        "main": {
+          "oklch": {
+            "l": 0.5185,
+            "c": 0.0399,
+            "h": 146.2
+          },
+          "hex": "#5A6F5B"
+        },
+        "contrastText": {
+          "oklch": {
+            "l": 1,
+            "c": 0,
+            "h": 0
+          },
+          "hex": "#FFFFFF"
+        }
+      }
+    ]
   }
 }

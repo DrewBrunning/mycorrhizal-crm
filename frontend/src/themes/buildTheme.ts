@@ -39,11 +39,14 @@ declare module '@mui/material/styles' {
     /** Theme roles beyond MUI's palette: the Surface primitive reads these (#3047). */
     surface: { default: string; raised: string; sunken: string };
     border: { subtle: string; strong: string };
+    /** Photo-less contact fills, indexed deterministically by contact uid. */
+    avatar: { main: string; contrastText: string }[];
   }
   interface PaletteOptions {
     brandBar?: { main: string; contrastText: string };
     surface?: { default: string; raised: string; sunken: string };
     border?: { subtle: string; strong: string };
+    avatar?: { main: string; contrastText: string }[];
   }
 }
 
@@ -91,6 +94,7 @@ export function buildTheme(
       brandBar,
       surface: roles.surface,
       border: roles.border,
+      avatar: roles.avatar,
     },
 
     shape: { borderRadius: CONTROL_RADIUS },
@@ -134,7 +138,23 @@ export function buildTheme(
 
       MuiCard: {
         defaultProps: { variant: 'outlined' },
-        styleOverrides: { root: { borderRadius: CONTAINER_RADIUS } },
+        styleOverrides: {
+          root: {
+            // Match <Surface variant="panel">: a Card is the same bounded
+            // surface, not a darker MUI Paper tint (#3047 follow-up).
+            backgroundColor: roles.surface.raised,
+            borderRadius: CONTAINER_RADIUS,
+          },
+        },
+      },
+
+      // #3047 follow-up: buttons are controls, not floating layers. MUI's
+      // contained variant ships with a shadow; removing it leaves shadows to
+      // dialogs, menus, popovers and toasts only.
+      MuiButton: {
+        styleOverrides: {
+          root: { boxShadow: 'none', '&:hover': { boxShadow: 'none' } },
+        },
       },
 
       // The tier's borderWidth is the visible outline of text fields and selects

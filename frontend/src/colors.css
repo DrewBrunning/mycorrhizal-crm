@@ -17,12 +17,12 @@
   --color-error-contrast-text: #FFFFFF;
   --color-info-main: #6A5A87;
   --color-info-contrast-text: #FFFFFF;
-  --color-background-default: #FAF5EA;
-  --color-background-paper: #EFE7D9;
+  --color-background-default: #EFE7D9;
+  --color-background-paper: #FAF5EA;
   --color-surface-default: #EFE7D9;
-  --color-surface-raised: #FFFFFF;
+  --color-surface-raised: #FAF5EA;
   --color-text-primary: #30271F;
-  --color-text-secondary: #595148;
+  --color-text-secondary: #50483F;
   --color-border-strong: #918368;
   --color-divider: #CBC7BF;
   --color-primary-dark: #314631;
@@ -31,8 +31,8 @@
   --color-warning-dark: #784D00;
   --color-error-dark: #933B32;
   --color-info-dark: #5C4C78;
-  --color-surface-sunken: #F2EDE2;
-  --color-border-subtle: #D5CDBF;
+  --color-surface-sunken: #E7DFD1;
+  --color-border-subtle: #DFDBD0;
   --color-focus-ring: #3E543E;
   --color-text-on-brand: #FFFFFF;
   --color-text-on-brand-muted: #C5CCC5;

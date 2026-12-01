@@ -120,7 +120,10 @@ class ThemeTest {
         // The shared JSON is the one source; these pin that a regeneration did not
         // silently move the brand colours (the web ThemeTest-equivalent for Android).
         assertEquals(Color(0xFF3E543E), DefaultTheme.light.primaryMain)
-        assertEquals(Color(0xFFFAF5EA), DefaultTheme.light.backgroundDefault)
+        // Web and Android share the theme file. The light canvas is the darker
+        // warm tone now; the cream tone is the raised surface (sidebar, cards,
+        // panels) so elevation reads by lightness instead of white cards.
+        assertEquals(Color(0xFFEFE7D9), DefaultTheme.light.backgroundDefault)
         assertEquals(Color(0xFF30271F), DefaultTheme.light.textPrimary)
         assertEquals(Color(0xFF9EB698), DefaultTheme.dark.primaryMain)
         assertEquals(Color(0xFF1E1A13), DefaultTheme.dark.backgroundDefault)

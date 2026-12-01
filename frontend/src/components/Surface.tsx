@@ -1,5 +1,5 @@
 import { Box, type BoxProps } from '@mui/material';
-import type { ElementType, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ElementType, ReactNode } from 'react';
 
 export type SurfaceVariant = 'panel' | 'inset';
 
@@ -7,6 +7,8 @@ export interface SurfaceProps extends Omit<BoxProps, 'variant'> {
   /** `panel`: raised container (cards, filter bars). `inset`: sunken well inside one. */
   variant?: SurfaceVariant;
   component?: ElementType;
+  /** For `component="button"`; BoxProps cannot narrow the element type. */
+  type?: ButtonHTMLAttributes<HTMLButtonElement>['type'];
   children?: ReactNode;
 }
 

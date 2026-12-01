@@ -8,7 +8,6 @@ import FavoriteIcon from '@mui/icons-material/Favorite';
 import WarningIcon from '@mui/icons-material/Warning';
 import {
   Alert,
-  Avatar,
   Box,
   Button,
   Card,
@@ -31,6 +30,7 @@ import {
 import { type Gift, getGifts } from './api/gifts';
 import { getPreferences, type Preference } from './api/preferences';
 import AmbientExplanation from './components/AmbientExplanation';
+import ContactAvatar from './components/ContactAvatar';
 import { useSnackbar } from './context/SnackbarContext';
 import { useDateFormat } from './DateFormatProvider';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
@@ -132,12 +132,12 @@ export default function PrepViewPage() {
       {/* Header */}
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Avatar
-            src={briefing.photo_thumbnail || undefined}
-            sx={{ width: 56, height: 56, bgcolor: 'primary.main' }}
-          >
-            {(briefing.name || '?').charAt(0).toUpperCase()}
-          </Avatar>
+          <ContactAvatar
+            photo={briefing.photo_thumbnail}
+            name={briefing.name || '?'}
+            seed={String(briefing.contact_id)}
+            sx={{ width: 56, height: 56 }}
+          />
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>
             <Typography
               variant="h5"

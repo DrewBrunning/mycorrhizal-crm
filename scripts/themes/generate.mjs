@@ -58,11 +58,23 @@ function nest(mode) {
     for (const k of keys.slice(0, -1)) c = c[k] ??= {};
     c[keys.at(-1)] = getPath(mode, role).hex;
   }
+  o.avatar = mode.avatar.map(({ main, contrastText }) => ({
+    main: main.hex,
+    contrastText: contrastText.hex,
+  }));
   return o;
 }
 
 function tsObject(o, indent) {
   const pad = '  '.repeat(indent);
+  if (Array.isArray(o)) {
+    return `[\n${o
+      .map(
+        (v) =>
+          `${pad}  ${typeof v === 'string' ? `'${v}'` : tsObject(v, indent + 1)},`,
+      )
+      .join('\n')}\n${pad}]`;
+  }
   return `{\n${Object.entries(o)
     .map(([k, v]) => `${pad}  ${/^[a-z_$][\w$]*$/i.test(k) ? k : `'${k}'`}: ${typeof v === 'string' ? `'${v}'` : tsObject(v, indent + 1)},`)
     .join('\n')}\n${pad}}`;
@@ -101,6 +113,7 @@ export function webTokens(themes) {
   return `// ${HEADER}\n
 export interface ThemeRoles {
 ${iface}
+  avatar: { main: string; contrastText: string }[];
 }
 
 export type ThemeGroup = 'everyday' | 'seasonal' | 'accessibility';
@@ -128,6 +141,8 @@ export const DEFAULT_THEME_ID = '${DEFAULT_THEME_ID}';
 }
 
 export function webCss(themes) {
+  // Avatar fills stay in the generated TS tokens (the only consumer); emitting
+  // them here as well would add ~256 unused custom properties to index.css.
   const block = (mode) => ALL_ROLES.map((r) => `  ${cssVar(r)}: ${getPath(mode, r).hex};`).join('\n');
   const parts = [`/* ${HEADER}\n   Variables are scoped by [data-theme] and [data-color-mode] on <html>\n   (AppThemeProvider). The default theme's light palette also lives on :root so the\n   page is coloured before the provider mounts. */\n`];
   for (const t of themes) {

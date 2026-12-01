@@ -150,7 +150,7 @@ export default function AttachmentsSection({ contactId }: AttachmentsSectionProp
             <ListItem
               key={attachment.ID}
               disableGutters
-              sx={{ borderBottom: '1px solid', borderColor: 'divider' }}
+              divider
               secondaryAction={
                 <Box sx={{ display: 'flex' }}>
                   <Tooltip title={t('attachments.download')}>
