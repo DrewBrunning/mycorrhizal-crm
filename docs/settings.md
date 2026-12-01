@@ -25,8 +25,16 @@ Choose whether times of day are shown in **12-hour** (3:30 PM) or **24-hour** (1
 
 ## Appearance
 
-Choose your preference between light mode and dark mode. This setting is stored locally in your browser and is not synced across devices.
+Choose between **Use system default**, **Light mode** and **Dark mode**. System default follows your device's light/dark setting. This setting is stored locally in your browser and is not synced across devices.
 
+
+## Color theme
+
+Under **Appearance**, below the light/dark **Theme** choice, the **Color theme** picker changes the palette: everyday themes plus accessibility themes such as High contrast and ones for different kinds of colour vision.
+
+Mode (light, dark or system default) and colour theme are separate choices that work together. On the web, both are stored locally in your browser and are not synced across devices.
+
+What each colour theme is for, and which system settings the app follows: [Accessibility](accessibility.html).
 
 ## Custom Field Names
 

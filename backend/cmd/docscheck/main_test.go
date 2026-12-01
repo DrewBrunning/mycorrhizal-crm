@@ -47,6 +47,7 @@ func fixtureTree(t *testing.T) string {
 
 	write(t, root, "docs/getting-started.md", "---\ntitle: x\n---\n\n"+"# Getting Started\n\nTo build from source:\n\n```sh\ndocker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build\n```\n")
 	write(t, root, "docs/deployment.md", "---\ntitle: x\n---\n\n"+"# Deployment\n\n## Upgrades\n\n```sh\ndocker compose pull\ndocker compose up -d\n```\n")
+	writeAccessibilityFixture(t, root)
 	write(t, root, ".github/workflows/deploy-smoke.yml", "name: smoke\njobs:\n  smoke:\n    runs-on: ubuntu-latest\n    env:\n      COMPOSE_FILE: docker-compose.yml:docker-compose.build.yml\n    steps:\n      - run: docker compose up -d --build\n")
 	return root
 }
