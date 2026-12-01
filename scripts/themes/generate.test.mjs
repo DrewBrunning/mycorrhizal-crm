@@ -74,7 +74,7 @@ test('android ThemePalette carries borderWidth and focusRingWidth (#3107)', () =
   delete std.borderWidth;
   delete std.focusRingWidth;
   const kt = generate('android', [...themes, fixture('pass-high-contrast'), std])[ANDROID_PATH];
-  assert.match(kt, /data class ThemePalette\([^)]*\n    val borderWidth: Int,\n    val focusRingWidth: Int\n\)/);
+  assert.match(kt, /data class ThemePalette\([^)]*\n    val borderWidth: Int,\n    val focusRingWidth: Int(,\n|\n\))/);
   const entry = (id) => {
     const m = kt.match(new RegExp(`^ {8}"${id}" to ThemePalette\\(([\\s\\S]*?)^ {8}\\)`, 'm'));
     assert.ok(m, `${id} entry missing`);
@@ -82,6 +82,26 @@ test('android ThemePalette carries borderWidth and focusRingWidth (#3107)', () =
   };
   for (const [id, border, ring] of [['pass-high-contrast', 2, 3], ['high-contrast', 2, 3], ['no-widths', 1, 2], ['mycorrhizal', 1, 2]]) {
     const body = entry(id);
-    assert.match(body, new RegExp(`\\n {12}borderWidth = ${border},\\n {12}focusRingWidth = ${ring}\\n$`), `${id} widths`);
+    assert.match(body, new RegExp(`\\n {12}borderWidth = ${border},\\n {12}focusRingWidth = ${ring}(,\\n|\\n$)`), `${id} widths`);
+  }
+});
+
+// #3114: the AAA brand-bar claim reaches Android so ThemeContrastTest can hold the light brand
+// pair to 7:1 where a theme makes it. An absent field resolves in the generator to false.
+test('android ThemePalette carries aaaBrandSurface (#3114)', () => {
+  const claimed = { ...fixture('pass-aaa-brand'), id: 'claims-aaa' };
+  const plain = { ...fixture('pass-standard'), id: 'no-claim' };
+  delete plain.aaaBrandSurface;
+  const kt = generate('android', [...themes, claimed, plain])[ANDROID_PATH];
+  assert.match(kt, /data class ThemePalette\([^)]*\n    val focusRingWidth: Int,\n    val aaaBrandSurface: Boolean\n\)/);
+  const entry = (id) => {
+    const m = kt.match(new RegExp(`^ {8}"${id}" to ThemePalette\\(([\\s\\S]*?)^ {8}\\)`, 'm'));
+    assert.ok(m, `${id} entry missing`);
+    return m[1];
+  };
+  const shipped = Object.fromEntries(themes.map((t) => [t.id, t.aaaBrandSurface === true]));
+  assert.equal(shipped.mycorrhizal, true, 'fixture sanity: the default theme claims AAA');
+  for (const [id, aaa] of [['claims-aaa', true], ['no-claim', false], ...Object.entries(shipped)]) {
+    assert.match(entry(id), new RegExp(`\\n {12}focusRingWidth = \\d+,\\n {12}aaaBrandSurface = ${aaa}\\n$`), `${id} aaaBrandSurface`);
   }
 });

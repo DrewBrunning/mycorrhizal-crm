@@ -339,4 +339,37 @@ class ThemeContrastTest {
             }
         }
     }
+
+    // --- #3114: the brand bar is the light pair in both modes -------------------------------
+
+    // The issue says 4.5 for every theme; the floor here is the tier's text floor instead
+    // (4.5 standard, 7 high-contrast, 3 low-contrast), as scripts/themes/standard.mjs applies it.
+    // The low-contrast theme's light brand pair is 4.39:1 by design. The AAA claim lifts it to 7.
+    @Test
+    fun `every theme's brand bar text clears its tier floor, or AAA when it claims aaaBrandSurface`() {
+        GeneratedThemes.forEach { (id, palette) ->
+            val tierFloor = floorsFor(palette.tier).text
+            val minimum = if (palette.aaaBrandSurface) maxOf(tierFloor, 7.0) else tierFloor
+            assertContrast(
+                palette.light.primaryContrastText,
+                palette.light.primaryMain,
+                minimum,
+                "$id brand bar (light primary.contrastText on light primary.main" +
+                    ", aaaBrandSurface=${palette.aaaBrandSurface})"
+            )
+        }
+    }
+
+    @Test
+    fun `the aaaBrandSurface claim reaches Android for the themes that make it`() {
+        // assets/themes/*.json set it on these four when #3114 was filed; a theme may add the
+        // claim, but these must not silently lose it in generation.
+        listOf("mycorrhizal", "high-contrast", "protanopia", "tritanopia").forEach { id ->
+            assertTrue("$id aaaBrandSurface", GeneratedThemes.getValue(id).aaaBrandSurface)
+        }
+        assertTrue(
+            "professional makes no AAA claim",
+            !GeneratedThemes.getValue("professional").aaaBrandSurface
+        )
+    }
 }
