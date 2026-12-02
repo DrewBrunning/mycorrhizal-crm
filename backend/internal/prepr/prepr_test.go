@@ -919,3 +919,24 @@ func TestExecuteFailureWithRootDir(t *testing.T) {
 		t.Errorf("output missing root-dir command:\n%s", out.String())
 	}
 }
+
+// Issue #3171: `jacocoInstrumentDebug` once read shared intermediates roots, so
+// a build that ran the unit tests and buildHealth together failed Gradle's
+// implicit-dependency validation while CI's separate invocations stayed green.
+// The focused Android plan runs them in ONE invocation to catch that locally.
+func TestBuildFocusedAndroidRunsUnitTestsWithBuildHealthInOneInvocation(t *testing.T) {
+	f := loadFixture(t)
+	plan := Build(f, []string{"android/app/src/test/kotlin/com/x/ContactTest.kt"}, ModeFocused, "origin/main")
+	step := stepByLabel(plan, "android: unit tests + buildHealth (one invocation, #3171)")
+	if step == nil {
+		t.Fatalf("focused android plan has no combined unit-test + buildHealth step; got %v", labelsFor(plan, "android"))
+	}
+	for _, want := range []string{"--warning-mode=fail", "testDebugUnitTest", "buildHealth"} {
+		if !contains(step.Command.Argv, want) {
+			t.Errorf("combined step argv = %v, missing %q", step.Command.Argv, want)
+		}
+	}
+	if step.Command.Dir != "android" {
+		t.Errorf("combined step Dir = %q, want android", step.Command.Dir)
+	}
+}
