@@ -71,10 +71,18 @@ jobs:
           # cannot be granted. Set the optional repo secret GOVERNANCE_READ_TOKEN
           # (a fine-grained PAT with Administration: read) to enable this job;
           # without it the job records a note and moves on. See
-          # docs/development/repo-governance.md.
-          GH_TOKEN: ${{ secrets.GOVERNANCE_READ_TOKEN || secrets.GITHUB_TOKEN }}
+          # docs/development/repo-governance.md. Deliberately no fallback to
+          # GITHUB_TOKEN: it can list rulesets but only sees the public view
+          # (no bypass_actors), so every ruleset would report false drift on
+          # runs without secrets (fork PRs, Dependabot).
+          GH_TOKEN: ${{ secrets.GOVERNANCE_READ_TOKEN }}
         run: |
           set -eu
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::notice::GOVERNANCE_READ_TOKEN is not available (fork PR, or secret not set); skipping ruleset-drift."
+            echo "### :information_source: ruleset-drift skipped -- GOVERNANCE_READ_TOKEN not available" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           # Fields that are instance-specific or server-generated: drop them
           # before comparing so the diff is about intent, not bookkeeping.
           # integration_id on a required check is GitHub's Actions-app id;
