@@ -1443,8 +1443,10 @@ test('phones: the overflow menu items and the FAB open their dialogs', async () 
 
 // #3164: an account with no contacts and no filters used to render nothing at
 // all under the toolbar. It now explains the page and repeats "Add Contact".
+// A new account is never literally empty: it holds the user's own "Me" card,
+// so that card alone counts as empty too.
 const NO_CONTACTS =
-  'No contacts yet. Contacts are the people you want to keep up with — add your first one, or import a vCard or CSV file.';
+  'No one else here yet. Contacts are the people you want to keep up with — add your first one, or import a vCard or CSV file.';
 
 function mockNoContacts() {
   vi.mocked(getContacts).mockResolvedValue({
@@ -1502,4 +1504,41 @@ test('an active filter with no matches does not show the empty state', async () 
   );
   await waitFor(() => expect(screen.queryByTestId('contact-card')).not.toBeInTheDocument());
   expect(screen.queryByTestId('contacts-empty')).not.toBeInTheDocument();
+});
+
+test("an account holding only the user's own card still shows the empty state below it", async () => {
+  localStorage.setItem(
+    'user_info',
+    JSON.stringify({ user_id: 1, username: 'me', self_contact_vcard_uid: 'uid-me' }),
+  );
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(1, 'uid-me', 'Me')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  } as never);
+  renderPage();
+
+  const empty = await screen.findByTestId('contacts-empty');
+  expect(within(empty).getByText(NO_CONTACTS)).toBeInTheDocument();
+  expect(screen.getByLabelText('Select Me')).toBeInTheDocument();
+  localStorage.removeItem('user_info');
+});
+
+test('one contact that is not the own card shows no empty state', async () => {
+  localStorage.setItem(
+    'user_info',
+    JSON.stringify({ user_id: 1, username: 'me', self_contact_vcard_uid: 'uid-me' }),
+  );
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(2, 'uid-ada', 'Ada')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  } as never);
+  renderPage();
+
+  await screen.findByLabelText('Select Ada');
+  expect(screen.queryByTestId('contacts-empty')).not.toBeInTheDocument();
+  localStorage.removeItem('user_info');
 });

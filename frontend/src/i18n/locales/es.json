@@ -342,7 +342,7 @@
     "searchClear": "Borrar",
     "searchMinLengthHint": "Escribe al menos dos caracteres para buscar.",
     "searchNoResults": "Sin resultados para \"{{query}}\".",
-    "empty": "Aún no hay contactos. Los contactos son las personas con las que quieres mantener el trato: agrega el primero o importa un archivo vCard o CSV.",
+    "empty": "Aún no hay nadie más. Los contactos son las personas con las que quieres mantener el trato: agrega el primero o importa un archivo vCard o CSV.",
     "searchNotesHeader_one": "{{count}} coincidencia en notas y actividades",
     "searchNotesHeader_other": "{{count}} coincidencias en notas y actividades",
     "searchNotesHeader_many": "{{count}} coincidencias en notas y actividades",

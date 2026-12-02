@@ -44,6 +44,7 @@ import { getCurrentUser } from './api/admin';
 import { type BulkAction, runBulkOperation } from './api/bulkOperations';
 import { type Contact, favoriteContact, unfavoriteContact } from './api/contacts';
 import { type FieldDefinition, getFieldDefinitions } from './api/fieldDefinitions';
+import { getCachedSelfContactVCardUID } from './auth';
 import AddContactDialog from './components/AddContactDialog';
 import BulkActionsBar from './components/BulkActionsBar';
 import BulkEditFieldsDialog, { type BulkFieldsPayload } from './components/BulkEditFieldsDialog';
@@ -352,12 +353,20 @@ export default function ContactsPage() {
   const showNoResults = searchActive && !loading && contacts.length === 0 && crossEmpty;
 
   // #3164: the first-run empty state, only when nothing narrows the list (a
-  // search or filter with no matches is a different state).
+  // search or filter with no matches is a different state). A new account is
+  // never literally empty -- it holds the user's own "Me" card -- so that card
+  // alone counts as empty and the explanation renders below it.
+  const selfContactUid = getCachedSelfContactVCardUID();
+  const onlySelfOrNone =
+    total === 0 ||
+    (total === 1 &&
+      contacts.length === 1 &&
+      !!selfContactUid &&
+      contacts[0].uid === selfContactUid);
   const showEmptyState =
     !loading &&
     !error &&
-    contacts.length === 0 &&
-    total === 0 &&
+    onlySelfOrNone &&
     searchQuery.trim() === '' &&
     !selectedCircle &&
     !showArchived &&

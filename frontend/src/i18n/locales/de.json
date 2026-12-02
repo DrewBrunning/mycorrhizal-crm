@@ -333,7 +333,7 @@
     "searchClear": "Löschen",
     "searchMinLengthHint": "Geben Sie mindestens zwei Zeichen ein, um zu suchen.",
     "searchNoResults": "Keine Ergebnisse für \"{{query}}\".",
-    "empty": "Noch keine Kontakte. Kontakte sind die Menschen, mit denen Sie in Verbindung bleiben möchten – fügen Sie den ersten hinzu oder importieren Sie eine vCard- oder CSV-Datei.",
+    "empty": "Noch niemand sonst hier. Kontakte sind die Menschen, mit denen Sie in Verbindung bleiben möchten – fügen Sie den ersten hinzu oder importieren Sie eine vCard- oder CSV-Datei.",
     "searchNotesHeader_one": "{{count}} Treffer in Notizen und Interaktionen",
     "searchNotesHeader_other": "{{count}} Treffer in Notizen und Interaktionen",
     "searchNotesHint": "Notizen und Interaktionen werden ebenfalls durchsucht — Kreis- und Archiv-Filter gelten für sie nicht.",

@@ -333,7 +333,7 @@
     "searchClear": "Clear",
     "searchMinLengthHint": "Type at least two characters to search.",
     "searchNoResults": "No results for \"{{query}}\".",
-    "empty": "No contacts yet. Contacts are the people you want to keep up with — add your first one, or import a vCard or CSV file.",
+    "empty": "No one else here yet. Contacts are the people you want to keep up with — add your first one, or import a vCard or CSV file.",
     "searchNotesHeader_one": "{{count}} match in notes and activities",
     "searchNotesHeader_other": "{{count}} matches in notes and activities",
     "searchNotesHint": "Notes and activities are searched too — circle and archived filters don't apply to them.",
