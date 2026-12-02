@@ -759,7 +759,9 @@ private fun OverdueRow(cadence: OverdueCadence, dateFormat: String, onClick: () 
             ContactAvatar(
                 photoUri = cadence.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = cadence.contactId.toString(),
+                name = name
             )
             // Issue #1761: the status chip lives under the name, not beside it.
             // Sharing the width with a fixed chip squeezed the name/date column
@@ -818,7 +820,9 @@ private fun DataDecayRow(
             ContactAvatar(
                 photoUri = overdue.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = overdue.contactId.toString(),
+                name = name
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.bodyLarge)
@@ -907,7 +911,9 @@ private fun ReachOutRow(
             ContactAvatar(
                 photoUri = suggestion.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = suggestion.contactId.toString(),
+                name = suggestion.contactName
             )
             // Issue #1761: same reflow as OverdueRow — the chip under the text
             // keeps the name/change column wide enough at font scale 2.0.
@@ -958,7 +964,9 @@ private fun BirthdayRow(birthday: Birthday, dateFormat: String, onClick: () -> U
             ContactAvatar(
                 photoUri = birthday.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = birthday.contactId.toString(),
+                name = birthday.name
             )
             Column {
                 Text(birthday.name, style = MaterialTheme.typography.bodyLarge)
@@ -1069,7 +1077,11 @@ private fun RandomContactRow(contact: DashboardRandomContact, onClick: () -> Uni
             ContactAvatar(
                 photoUri = contact.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = contact.id.toString(),
+                givenName = contact.firstname,
+                familyName = contact.lastname,
+                name = randomContactName(contact)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(randomContactName(contact), style = MaterialTheme.typography.bodyLarge)
@@ -1138,7 +1150,11 @@ private fun FavoriteContactRow(contact: DashboardRandomContact, onClick: () -> U
             ContactAvatar(
                 photoUri = contact.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = contact.id.toString(),
+                givenName = contact.firstname,
+                familyName = contact.lastname,
+                name = randomContactName(contact)
             )
             Text(randomContactName(contact), style = MaterialTheme.typography.bodyLarge)
         }

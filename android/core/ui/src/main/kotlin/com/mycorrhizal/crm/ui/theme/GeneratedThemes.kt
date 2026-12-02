@@ -43,9 +43,14 @@ data class ThemeColors(
     val textOnBrandMuted: Color
 )
 
+/** One photo-less avatar fill and the label colour that clears the tier's text floor on it (#3183). */
+data class AvatarColor(val main: Color, val contrastText: Color)
+
 data class ThemePalette(
     val light: ThemeColors,
     val dark: ThemeColors,
+    val lightAvatar: List<AvatarColor>,
+    val darkAvatar: List<AvatarColor>,
     val tier: ThemeTier,
     val group: ThemeGroup,
     val sortOrder: Int,
@@ -129,6 +134,26 @@ val GeneratedThemes: Map<String, ThemePalette> =
                 textOnBrand = Color(0xFF1E1A13),
                 textOnBrandMuted = Color(0xFF3E4134)
             ),
+            lightAvatar = listOf(
+                AvatarColor(Color(0xFFAAC7AA), Color(0xFF30271F)),
+                AvatarColor(Color(0xFFBCC29E), Color(0xFF30271F)),
+                AvatarColor(Color(0xFFCABD9A), Color(0xFF30271F)),
+                AvatarColor(Color(0xFFD8B6A0), Color(0xFF30271F)),
+                AvatarColor(Color(0xFFDCB2AB), Color(0xFF30271F)),
+                AvatarColor(Color(0xFFDCB1B3), Color(0xFF30271F)),
+                AvatarColor(Color(0xFF98C8CA), Color(0xFF30271F)),
+                AvatarColor(Color(0xFFCDB4D2), Color(0xFF30271F))
+            ),
+            darkAvatar = listOf(
+                AvatarColor(Color(0xFF3D5B3E), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF51572F), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF5F5129), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF6C4932), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF70463F), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF704548), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF225C60), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF614867), Color(0xFFFFFFFF))
+            ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.EVERYDAY,
             sortOrder = 10,
@@ -206,6 +231,26 @@ val GeneratedThemes: Map<String, ThemePalette> =
                 focusRing = Color(0xFF5688E4),
                 textOnBrand = Color(0xFF141414),
                 textOnBrandMuted = Color(0xFF1B2029)
+            ),
+            lightAvatar = listOf(
+                AvatarColor(Color(0xFFA9BFE5), Color(0xFF303338)),
+                AvatarColor(Color(0xFFA1C1E4), Color(0xFF303338)),
+                AvatarColor(Color(0xFF9AC4E0), Color(0xFF303338)),
+                AvatarColor(Color(0xFF95C6DC), Color(0xFF303338)),
+                AvatarColor(Color(0xFF91C8D5), Color(0xFF303338)),
+                AvatarColor(Color(0xFF90CACE), Color(0xFF303338)),
+                AvatarColor(Color(0xFF90CACA), Color(0xFF303338)),
+                AvatarColor(Color(0xFFB1BCE5), Color(0xFF303338))
+            ),
+            darkAvatar = listOf(
+                AvatarColor(Color(0xFF3D5279), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF335578), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF295875), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF1E5A70), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF155C6A), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF105E63), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF105E5F), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF464F79), Color(0xFFFFFFFF))
             ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.EVERYDAY,
@@ -285,6 +330,26 @@ val GeneratedThemes: Map<String, ThemePalette> =
                 textOnBrand = Color(0xFF141414),
                 textOnBrandMuted = Color(0xFF202020)
             ),
+            lightAvatar = listOf(
+                AvatarColor(Color(0xFFE4E4E4), Color(0xFF000000)),
+                AvatarColor(Color(0xFFCACACA), Color(0xFF000000)),
+                AvatarColor(Color(0xFFB1B1B1), Color(0xFF000000)),
+                AvatarColor(Color(0xFF989898), Color(0xFF000000)),
+                AvatarColor(Color(0xFF424242), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF2E2E2E), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF1B1B1B), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF090909), Color(0xFFFFFFFF))
+            ),
+            darkAvatar = listOf(
+                AvatarColor(Color(0xFFD7D7D7), Color(0xFF000000)),
+                AvatarColor(Color(0xFFBEBEBE), Color(0xFF000000)),
+                AvatarColor(Color(0xFFA4A4A4), Color(0xFF000000)),
+                AvatarColor(Color(0xFF8C8C8C), Color(0xFF000000)),
+                AvatarColor(Color(0xFF4D4D4D), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF383838), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF242424), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF121212), Color(0xFFFFFFFF))
+            ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.EVERYDAY,
             sortOrder = 30,
@@ -362,6 +427,26 @@ val GeneratedThemes: Map<String, ThemePalette> =
                 focusRing = Color(0xFF7EB0F9),
                 textOnBrand = Color(0xFF141414),
                 textOnBrandMuted = Color(0xFF1F242B)
+            ),
+            lightAvatar = listOf(
+                AvatarColor(Color(0xFF062B5F), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF551112), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF003909), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF492200), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF003538), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF43184C), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF3A2C00), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF52102C), Color(0xFFFFFFFF))
+            ),
+            darkAvatar = listOf(
+                AvatarColor(Color(0xFF0C3164), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF5C1717), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF013F0B), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF502600), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF003B3E), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF481E52), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF403100), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF581631), Color(0xFFFFFFFF))
             ),
             tier = ThemeTier.HIGH_CONTRAST,
             group = ThemeGroup.ACCESSIBILITY,
@@ -441,6 +526,26 @@ val GeneratedThemes: Map<String, ThemePalette> =
                 textOnBrand = Color(0xFF141414),
                 textOnBrandMuted = Color(0xFF28393A)
             ),
+            lightAvatar = listOf(
+                AvatarColor(Color(0xFF68878A), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF698783), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF6A8590), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF708394), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF768096), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF6D877B), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF7E7E95), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF738674), Color(0xFFFFFFFF))
+            ),
+            darkAvatar = listOf(
+                AvatarColor(Color(0xFF4D7074), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF4E716C), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF506E7B), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF566C7F), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF5E6981), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF537164), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF66667F), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF5A6F5B), Color(0xFFFFFFFF))
+            ),
             tier = ThemeTier.LOW_CONTRAST,
             group = ThemeGroup.ACCESSIBILITY,
             sortOrder = 20,
@@ -518,6 +623,26 @@ val GeneratedThemes: Map<String, ThemePalette> =
                 focusRing = Color(0xFFA694FD),
                 textOnBrand = Color(0xFF141414),
                 textOnBrandMuted = Color(0xFF39344E)
+            ),
+            lightAvatar = listOf(
+                AvatarColor(Color(0xFFB6B2D9), Color(0xFF303337)),
+                AvatarColor(Color(0xFF9DBBDA), Color(0xFF303337)),
+                AvatarColor(Color(0xFF8EC3C5), Color(0xFF303337)),
+                AvatarColor(Color(0xFFD2B095), Color(0xFF303337)),
+                AvatarColor(Color(0xFF9FC2A5), Color(0xFF303337)),
+                AvatarColor(Color(0xFF94BFD4), Color(0xFF303337)),
+                AvatarColor(Color(0xFFBFB990), Color(0xFF303337)),
+                AvatarColor(Color(0xFFC8ADCE), Color(0xFF303337))
+            ),
+            darkAvatar = listOf(
+                AvatarColor(Color(0xFF4D4671), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF2E5072), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF04585C), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF694323), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF2F5838), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF1B546C), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF564E1B), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF5E4065), Color(0xFFFFFFFF))
             ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.ACCESSIBILITY,
@@ -597,6 +722,26 @@ val GeneratedThemes: Map<String, ThemePalette> =
                 textOnBrand = Color(0xFF141414),
                 textOnBrandMuted = Color(0xFF39344E)
             ),
+            lightAvatar = listOf(
+                AvatarColor(Color(0xFF9DBBDA), Color(0xFF303337)),
+                AvatarColor(Color(0xFFD2B095), Color(0xFF303337)),
+                AvatarColor(Color(0xFF8FC3BF), Color(0xFF303337)),
+                AvatarColor(Color(0xFFBCB0D6), Color(0xFF303337)),
+                AvatarColor(Color(0xFFBFB990), Color(0xFF303337)),
+                AvatarColor(Color(0xFF90C0D0), Color(0xFF303337)),
+                AvatarColor(Color(0xFFD9AAA6), Color(0xFF303337)),
+                AvatarColor(Color(0xFFCCABC8), Color(0xFF303337))
+            ),
+            darkAvatar = listOf(
+                AvatarColor(Color(0xFF2E5072), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF694323), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF085955), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF53446E), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF564E1B), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF115667), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF6E3D39), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF633F5F), Color(0xFFFFFFFF))
+            ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.ACCESSIBILITY,
             sortOrder = 40,
@@ -674,6 +819,26 @@ val GeneratedThemes: Map<String, ThemePalette> =
                 focusRing = Color(0xFFCC75C5),
                 textOnBrand = Color(0xFF141414),
                 textOnBrandMuted = Color(0xFF392737)
+            ),
+            lightAvatar = listOf(
+                AvatarColor(Color(0xFFCCABC8), Color(0xFF373131)),
+                AvatarColor(Color(0xFFD9AAA9), Color(0xFF373131)),
+                AvatarColor(Color(0xFF8EC3C5), Color(0xFF373131)),
+                AvatarColor(Color(0xFF9DBBDA), Color(0xFF373131)),
+                AvatarColor(Color(0xFF9AC3AB), Color(0xFF373131)),
+                AvatarColor(Color(0xFFBCB0D6), Color(0xFF373131)),
+                AvatarColor(Color(0xFFB0B4DB), Color(0xFF373131)),
+                AvatarColor(Color(0xFFBFB990), Color(0xFF373131))
+            ),
+            darkAvatar = listOf(
+                AvatarColor(Color(0xFF633F5F), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF6E3D3D), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF04585C), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF2E5072), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF255940), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF53446E), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF464873), Color(0xFFFFFFFF)),
+                AvatarColor(Color(0xFF564E1B), Color(0xFFFFFFFF))
             ),
             tier = ThemeTier.STANDARD,
             group = ThemeGroup.ACCESSIBILITY,

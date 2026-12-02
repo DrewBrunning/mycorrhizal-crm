@@ -53,8 +53,10 @@ private const val CONTAINER_TINT = 0.3f
 
 /** The default theme's palettes, for call sites and tests that need "the brand colours". */
 object DefaultTheme {
+    private val default: ThemePalette get() = GeneratedThemes.getValue(DEFAULT_THEME_ID)
     val light: ThemeColors get() = GeneratedThemes.getValue(DEFAULT_THEME_ID).light
     val dark: ThemeColors get() = GeneratedThemes.getValue(DEFAULT_THEME_ID).dark
+    val lightAvatar: List<AvatarColor> get() = default.lightAvatar
 }
 
 /** An unknown or missing theme id resolves to [DEFAULT_THEME_ID]. */
@@ -212,6 +214,9 @@ internal fun warningColorsFor(c: ThemeColors) = WarningColors(
     onContainer = c.warningContrastText,
     foreground = c.warningMain
 )
+
+/** The active mode's eight photo-less avatar fills (#3183); Material 3 has no slot for them. */
+val LocalAvatarColors = staticCompositionLocalOf { DefaultTheme.lightAvatar }
 
 /** Defaults to the default theme's light pair so previews that skip [MycorrhizalTheme] still resolve. */
 val LocalWarningColors = staticCompositionLocalOf { warningColorsFor(DefaultTheme.light) }
@@ -435,6 +440,7 @@ fun MycorrhizalTheme(
     CompositionLocalProvider(
         LocalWarningColors provides warningColors,
         LocalThemeMetrics provides metrics,
+        LocalAvatarColors provides if (darkTheme) palette.darkAvatar else palette.lightAvatar,
         LocalFocusRingColor provides colors.focusRing,
         LocalBrandBarColors provides brandBarColorsFor(themeId),
         LocalThemeExtras provides ThemeExtras(colors.actionSelected, colors.actionHover)

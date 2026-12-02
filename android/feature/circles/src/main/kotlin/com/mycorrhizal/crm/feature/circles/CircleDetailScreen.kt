@@ -299,7 +299,13 @@ private fun MemberRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ContactAvatar(photoUri = photoUri, contentDescription = null, size = 40.dp)
+        ContactAvatar(
+            photoUri = photoUri,
+            contentDescription = null,
+            size = 40.dp,
+            seed = resolvedContactId?.toString(),
+            name = displayName
+        )
         Text(
             text = displayName,
             style = MaterialTheme.typography.bodyLarge,

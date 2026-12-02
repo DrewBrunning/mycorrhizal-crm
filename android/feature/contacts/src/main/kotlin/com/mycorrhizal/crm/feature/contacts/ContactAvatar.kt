@@ -24,6 +24,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import com.mycorrhizal.crm.ui.LocalServerUrl
+import com.mycorrhizal.crm.ui.avatar.InitialsAvatar
+import com.mycorrhizal.crm.ui.avatar.contactInitials
+import com.mycorrhizal.crm.ui.avatar.contactInitialsFromName
 import com.mycorrhizal.crm.ui.resolveServerUri
 
 /**
@@ -36,7 +39,10 @@ import com.mycorrhizal.crm.ui.resolveServerUri
  *    rewrites it onto the configured server and AuthInterceptor attaches the
  *    JWT — the ImageLoader is wired to that same client (M5 §3.1);
  *  - an absolute http(s) URL via Coil;
- *  - the person icon fallback when neither is present.
+ *  - with no photo, two initials on the active theme's avatar palette (web #3092 parity, #3183):
+ *    the fill is picked by [seed] (the contact id; falls back to the name), the initials come from
+ *    [givenName]/[familyName] or, for single-string records, [name]. The person icon remains only
+ *    when there are no initials.
  *
  * Handles both the list's flat `photoThumbnail` and the detail's
  * `card.media[].uri` (kind=photo), which the detail endpoint guarantees via
@@ -55,7 +61,11 @@ fun ContactAvatar(
     size: Dp,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    onClickLabel: String? = null
+    onClickLabel: String? = null,
+    seed: String? = null,
+    givenName: String? = null,
+    familyName: String? = null,
+    name: String? = null
 ) {
     val serverOrigin = LocalServerUrl.current
     val uri = photoUri?.trim()?.takeIf { it.isNotEmpty() }
@@ -93,7 +103,27 @@ fun ContactAvatar(
                 )
             }
 
-            else -> PersonFallback(size, contentDescription)
+            else -> {
+                val fullName = listOfNotNull(
+                    givenName,
+                    familyName
+                ).joinToString(" ").ifBlank { name.orEmpty() }
+                val initials = if (!givenName.isNullOrBlank() || !familyName.isNullOrBlank()) {
+                    contactInitials(givenName.orEmpty(), familyName.orEmpty())
+                } else {
+                    contactInitialsFromName(name.orEmpty())
+                }
+                if (initials.isEmpty()) {
+                    PersonFallback(size, contentDescription)
+                } else {
+                    InitialsAvatar(
+                        initials = initials,
+                        seed = seed?.takeIf { it.isNotBlank() } ?: fullName,
+                        size = size,
+                        contentDescription = contentDescription
+                    )
+                }
+            }
         }
     }
 }

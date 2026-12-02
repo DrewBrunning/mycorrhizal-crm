@@ -347,7 +347,9 @@ private fun PrepHeader(briefing: ContactBriefing) {
             ContactAvatar(
                 photoUri = briefing.photoThumbnail,
                 contentDescription = null,
-                size = 56.dp
+                size = 56.dp,
+                seed = briefing.contactId.toString(),
+                name = briefing.name
             )
             Column(modifier = Modifier.weight(1f)) {
                 // #208: the contact name is the de facto page heading but
