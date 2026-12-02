@@ -10,6 +10,8 @@ import com.google.android.apps.common.testing.accessibility.framework.Accessibil
 import com.google.android.apps.common.testing.accessibility.framework.Parameters
 import com.google.android.apps.common.testing.accessibility.framework.uielement.AccessibilityHierarchyAndroid
 import com.google.android.apps.common.testing.accessibility.framework.utils.contrast.BitmapImage
+import com.mycorrhizal.crm.ui.theme.GeneratedThemes
+import com.mycorrhizal.crm.ui.theme.ThemeContrastFloors
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -26,10 +28,13 @@ import org.junit.runners.Parameterized
  * accessibility tree from `UiAutomation`, which includes Compose's semantics nodes, on the
  * dashboard, a contact's detail screen and Settings, for three themes. A label check fails the
  * run and names the node (removing the dashboard quick-capture FAB's `contentDescription` fails
- * all three themed runs with `Button testTag=dashboard-quick-capture`). **It does not evaluate
- * contrast:** for nodes built from `AccessibilityNodeInfo` ATF cannot tell a Compose text node is a
- * `TextView`, so `TextContrastCheck`, `ImageContrastCheck` and `TextSizeCheck` are `NOT_RUN`. Theme
- * contrast is verified by `ThemeContrastTest` and the `ThemeGallery` goldens. The earlier Espresso
+ * all three themed runs with `Button testTag=dashboard-quick-capture`). For nodes built from
+ * `AccessibilityNodeInfo`, ATF cannot tell that a Compose text node is a `TextView`, so its own
+ * `TextContrastCheck`, `ImageContrastCheck` and `TextSizeCheck` are `NOT_RUN`. Issue #3169 adds
+ * [RenderedTextContrast] instead. It measures every visible, enabled text node in the same
+ * screenshot with ATF's foreground/background estimate, and fails below the theme tier's text floor
+ * ([ThemeContrastFloors]). Setting a theme's `text.secondary` to its `background.default` fails that
+ * theme's run, naming the node. The earlier Espresso
  * `AccessibilityValidator` and Compose `enableAccessibilityChecks()` path this test used evaluated
  * only the window's `DecorView`, so a green run proved nothing.
  *
@@ -98,16 +103,34 @@ class ComposeA11yChecksTest(private val themeId: String) : E2eBaseTest() {
         waitForText("Account")
         scan("settings")
 
-        if (findings.isNotEmpty()) {
-            fail(
-                "ATF found ${findings.size} error(s) with the $themeId theme over " +
-                    "$scannedElements accessibility node(s):\n" + findings.joinToString("\n")
-            )
+        val failures = buildList {
+            if (findings.isNotEmpty()) {
+                add(
+                    "ATF found ${findings.size} error(s) with the $themeId theme over " +
+                        "$scannedElements accessibility node(s):\n" + findings.joinToString("\n")
+                )
+            }
+            if (contrastFindings.isNotEmpty()) {
+                add(
+                    "${contrastFindings.size} of $measuredTextNodes text node(s) are below the " +
+                        "$themeId theme's $textFloor:1 text floor:\n" +
+                        contrastFindings.joinToString("\n")
+                )
+            }
         }
+        if (failures.isNotEmpty()) fail(failures.joinToString("\n\n"))
     }
 
     private val findings = mutableListOf<String>()
+    private val contrastFindings = mutableListOf<String>()
     private var scannedElements = 0
+    private var measuredTextNodes = 0
+
+    /** The theme tier's text floor (#3169), from the same table `ThemeContrastTest` checks. */
+    private val textFloor: Double by lazy {
+        val palette = checkNotNull(GeneratedThemes[themeId]) { "no generated theme '$themeId'" }
+        ThemeContrastFloors.forTier(palette.tier).text
+    }
 
     /**
      * Runs ATF's hierarchy checks (the full LATEST preset) over the window's accessibility tree
@@ -115,15 +138,16 @@ class ComposeA11yChecksTest(private val themeId: String) : E2eBaseTest() {
      * Compose's per-semantics-node children. The `Context`-and-`View` builder, the Espresso
      * `AccessibilityValidator` and Compose's `enableAccessibilityChecks()` all stop at the
      * window's `DecorView` and so evaluate nothing; `rootInActiveWindow` is the path that
-     * reaches the nodes. The screenshot the contrast check samples comes from `UiAutomation`
-     * too, so nothing here touches a View off the main thread.
+     * reaches the nodes. The screenshot comes from `UiAutomation` too, taken once the app's window
+     * is in front, so nothing here touches a View off the main thread, and the pixels and the
+     * node bounds describe the same frame.
      */
     private fun scan(screen: String) {
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val uiAutomation = instrumentation.uiAutomation
-        val screenshot = uiAutomation.takeScreenshot()
         val root = awaitAppRoot(instrumentation, screen)
+        val screenshot = checkNotNull(uiAutomation.takeScreenshot()) { "[$screen] no screenshot" }
         val hierarchy = AccessibilityHierarchyAndroid.newBuilder(
             root,
             instrumentation.targetContext
@@ -151,9 +175,20 @@ class ComposeA11yChecksTest(private val themeId: String) : E2eBaseTest() {
                 }
             }
         }
+        val contrast = RenderedTextContrast(screenshot, textFloor)
+        contrastFindings += contrast.findings(root, screen, themeId)
+        assertTrue(
+            "[$screen] the text-contrast pass measured no text nodes; it is not reaching the text",
+            contrast.measured > 0
+        )
+        measuredTextNodes += contrast.measured
         Log.i(
             "AtfCompose",
-            "[$screen] $themeId: $elements element(s), ${findings.size} error(s) so far"
+            "[$screen] $themeId: $elements element(s), ${findings.size} error(s) so far; " +
+                "${contrast.measured} text node(s) measured, ${contrastFindings.size} below " +
+                "$textFloor:1 so far; lowest ${contrast.lowest?.let { (ratio, text) ->
+                    "%.2f:1 (\"%s\")".format(Locale.US, ratio, text)
+                }}"
         )
     }
 

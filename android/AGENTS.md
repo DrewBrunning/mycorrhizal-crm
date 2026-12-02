@@ -136,11 +136,15 @@ The rendered per-theme goldens are in "Screenshot goldens". Snackbars use the th
 `inverseOnSurface` and `inversePrimary` (mapped in `colorSchemeFor`; the action is the other mode's primary, adjusted toward the message colour by `readableAccent` only as far as
 `accentTarget` needs: 80% of the best contrast that pair reaches, capped at 7:1), pinned by `ThemeTest` and `ThemeContrastTest`.
 
-`ComposeA11yChecksTest` (on-demand, API 34+; Espresso 3.7.0 breaks on API 37 emulators, use API 35 as CI does) runs once each
+`ComposeA11yChecksTest` (on-demand, API 34+) runs once each
 for `mycorrhizal`, `high-contrast` and `inkcap` (greyscale), writing `theme_id` to the DataStore first, and scans the
 dashboard, a contact's detail and Settings with ATF's hierarchy checks over `UiAutomation`'s accessibility tree (ATF 4.1.1),
 which includes the Compose nodes. A missing label fails the run and names the node. It requires the app's own window to be
 in front (`awaitAppRoot` fails naming the package that has focus, e.g. a system dialog) and a Compose-sized tree (30+ elements;
-the screens measure 43-67), so it cannot pass blind. **It does not evaluate contrast** (`TextContrastCheck`, `ImageContrastCheck` and
-`TextSizeCheck` are `NOT_RUN` for node-info trees), so the goldens and `ThemeContrastTest` remain the contrast verification.
+the screens measure 43-67), so it cannot pass blind. ATF's own `TextContrastCheck`, `ImageContrastCheck` and `TextSizeCheck`
+are `NOT_RUN` for node-info trees, so `RenderedTextContrast` (#3169) measures text contrast itself. In the screenshot taken after
+`awaitAppRoot`, it crops every visible, enabled text node with ATF's `ContrastSwatch` estimate. It fails below the theme tier's text
+floor from `ThemeContrastFloors` (`:core:ui`, shared with `ThemeContrastTest`), naming screen, theme, text, bounds and ratio. Icon
+(non-text) contrast stays with the goldens and `ThemeContrastTest`. The theme standard refuses a palette whose text fails, so the
+probe's mutation check has to inject the failing colour after `prepareThemes` (see #3169's PR).
 The Espresso `AccessibilityValidator` and `enableAccessibilityChecks()` paths see only the `DecorView`; do not use them.
