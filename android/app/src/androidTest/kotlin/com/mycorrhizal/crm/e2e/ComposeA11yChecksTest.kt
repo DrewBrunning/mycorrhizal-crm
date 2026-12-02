@@ -123,8 +123,7 @@ class ComposeA11yChecksTest(private val themeId: String) : E2eBaseTest() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val uiAutomation = instrumentation.uiAutomation
         val screenshot = uiAutomation.takeScreenshot()
-        val root = uiAutomation.rootInActiveWindow
-            ?: error("[$screen] UiAutomation has no active window, so ATF has nothing to scan")
+        val root = awaitAppRoot(instrumentation, screen)
         val hierarchy = AccessibilityHierarchyAndroid.newBuilder(
             root,
             instrumentation.targetContext
@@ -159,8 +158,12 @@ class ComposeA11yChecksTest(private val themeId: String) : E2eBaseTest() {
     }
 
     companion object {
-        /** A Compose screen is dozens of elements; the View-only ATF paths see one. */
-        const val MIN_ELEMENTS = 10
+        /**
+         * The app's screens measure 43 to 67 elements (dashboard 45, contact detail 67, Settings 50);
+         * the View-only ATF paths see one, and another app's dialog about a dozen. 30 sits well
+         * under the real screens and well over those.
+         */
+        const val MIN_ELEMENTS = 30
 
         /** The default, the high-contrast tier and the greyscale theme (#3112). */
         val THEME_IDS = listOf("mycorrhizal", "high-contrast", "inkcap")

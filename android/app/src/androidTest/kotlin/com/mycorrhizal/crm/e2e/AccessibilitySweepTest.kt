@@ -1,7 +1,6 @@
 package com.mycorrhizal.crm.e2e
 
 import android.util.Log
-import android.view.View
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -123,34 +122,16 @@ class AccessibilitySweepTest : E2eBaseTest() {
         // this drains any in-flight recomposition before ATF reads the tree.
         compose.waitForIdle()
 
-        val root: View = compose.activity.window.decorView
         // Build from the sealed AccessibilityNodeInfo tree the system serves to
         // an accessibility client, not from the View tree: Compose renders into
         // one AndroidComposeView, and only the node-info path includes its
         // virtual (per-semantics-node) children. A node obtained directly from
         // View.createAccessibilityNodeInfo() is unsealed and cannot be traversed.
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        // The active window can be absent for a moment after a screen change (the login screen
-        // after clearSession), so poll before falling back.
-        var rootNode = instrumentation.uiAutomation.rootInActiveWindow
-        var attempts = 0
-        while (rootNode == null && attempts++ < ROOT_NODE_ATTEMPTS) {
-            Thread.sleep(ROOT_NODE_POLL_MS)
-            rootNode = instrumentation.uiAutomation.rootInActiveWindow
-        }
-        val hierarchy = if (rootNode != null) {
-            AccessibilityHierarchyAndroid
-                .newBuilder(rootNode, instrumentation.targetContext)
-                .build()
-        } else {
-            // The View-based builder creates Compose's node info lazily and must run on the
-            // main thread; from the instrumentation thread it throws CalledFromWrongThread.
-            var built: AccessibilityHierarchyAndroid? = null
-            instrumentation.runOnMainSync {
-                built = AccessibilityHierarchyAndroid.newBuilder(root).build()
-            }
-            built!!
-        }
+        val rootNode = awaitAppRoot(instrumentation, label)
+        val hierarchy = AccessibilityHierarchyAndroid
+            .newBuilder(rootNode, instrumentation.targetContext)
+            .build()
         val parameters = Parameters().apply {
             // TextContrastCheck samples this capture; without it the check has
             // no pixels to evaluate.
@@ -230,7 +211,5 @@ class AccessibilitySweepTest : E2eBaseTest() {
 
     private companion object {
         const val TAG = "AtfScan"
-        const val ROOT_NODE_ATTEMPTS = 20
-        const val ROOT_NODE_POLL_MS = 250L
     }
 }

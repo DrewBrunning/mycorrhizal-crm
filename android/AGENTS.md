@@ -139,7 +139,8 @@ The rendered per-theme goldens are in "Screenshot goldens". Snackbars use the th
 `ComposeA11yChecksTest` (on-demand, API 34+; Espresso 3.7.0 breaks on API 37 emulators, use API 35 as CI does) runs once each
 for `mycorrhizal`, `high-contrast` and `inkcap` (greyscale), writing `theme_id` to the DataStore first, and scans the
 dashboard, a contact's detail and Settings with ATF's hierarchy checks over `UiAutomation`'s accessibility tree (ATF 4.1.1),
-which includes the Compose nodes. A missing label fails the run and names the node; it asserts the tree has Compose-sized
-content so it cannot go blind again. **It does not evaluate contrast** (`TextContrastCheck`, `ImageContrastCheck` and
+which includes the Compose nodes. A missing label fails the run and names the node. It requires the app's own window to be
+in front (`awaitAppRoot` fails naming the package that has focus, e.g. a system dialog) and a Compose-sized tree (30+ elements;
+the screens measure 43-67), so it cannot pass blind. **It does not evaluate contrast** (`TextContrastCheck`, `ImageContrastCheck` and
 `TextSizeCheck` are `NOT_RUN` for node-info trees), so the goldens and `ThemeContrastTest` remain the contrast verification.
 The Espresso `AccessibilityValidator` and `enableAccessibilityChecks()` paths see only the `DecorView`; do not use them.
