@@ -304,7 +304,6 @@ class MeerkatImportViewModel @Inject constructor(
 
     override fun onCleared() {
         cancel()
-        super.onCleared()
     }
 
     fun onErrorShown() {

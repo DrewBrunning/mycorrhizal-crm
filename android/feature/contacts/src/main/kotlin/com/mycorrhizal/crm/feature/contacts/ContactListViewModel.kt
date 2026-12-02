@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.contacts
 
+import android.annotation.SuppressLint
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -129,6 +130,8 @@ sealed interface ContactListEvent {
 }
 
 @HiltViewModel
+// The default `SavedStateHandle()` is for callers/tests without a deep link; Hilt always supplies one.
+@SuppressLint("VisibleForTests")
 class ContactListViewModel @Inject constructor(
     private val contactRepository: ContactRepository,
     // T87: /search is cross-entity (notes + activities), not owned by any one repository —

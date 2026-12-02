@@ -60,6 +60,7 @@ class ImportHistoryScreenTest {
         dateFormat: String = DateFormat.EU,
         is24Hour: Boolean = true
     ) {
+        val screenViewModel = ImportHistoryViewModel(apiClient)
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalServerVersion provides serverVersion,
@@ -67,7 +68,7 @@ class ImportHistoryScreenTest {
                 LocalIs24Hour provides is24Hour
             ) {
                 MycorrhizalTheme {
-                    ImportHistoryScreen(onBack = {}, viewModel = ImportHistoryViewModel(apiClient))
+                    ImportHistoryScreen(onBack = {}, viewModel = screenViewModel)
                 }
             }
         }
