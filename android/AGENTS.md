@@ -136,7 +136,7 @@ The rendered per-theme goldens are in "Screenshot goldens". Snackbars use the th
 `inverseOnSurface` and `inversePrimary` (mapped in `colorSchemeFor`; the action is the other mode's primary, adjusted toward the message colour by `readableAccent` only as far as
 `accentTarget` needs: 80% of the best contrast that pair reaches, capped at 7:1), pinned by `ThemeTest` and `ThemeContrastTest`.
 
-`ComposeA11yChecksTest` (on-demand, API 34+; Espresso 3.7.0 breaks on API 37 emulators, use API 35 as CI does) runs once each
+`ComposeA11yChecksTest` (on-demand, API 34+) runs once each
 for `mycorrhizal`, `high-contrast` and `inkcap` (greyscale), writing `theme_id` to the DataStore first, and scans the
 dashboard, a contact's detail and Settings with ATF's hierarchy checks over `UiAutomation`'s accessibility tree (ATF 4.1.1),
 which includes the Compose nodes. A missing label fails the run and names the node. It requires the app's own window to be
