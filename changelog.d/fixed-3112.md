@@ -1,0 +1,1 @@
+- **Android snackbars follow your colour theme** ([#3112](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3112)): the short messages at the bottom of the screen, and their Undo action, now use the selected theme instead of a fixed grey and purple, including the greyscale and High contrast themes.
