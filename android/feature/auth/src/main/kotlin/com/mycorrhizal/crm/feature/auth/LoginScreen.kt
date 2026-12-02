@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.auth
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -40,8 +42,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -111,6 +115,9 @@ fun LoginScreen(
     LoginScreenContent(
         uiState = state,
         onServerUrlChange = viewModel::onServerUrlChange,
+        onSelectServer = viewModel::onSelectServer,
+        onAddServer = viewModel::onAddServer,
+        onForgetServer = viewModel::onForgetServer,
         onModeChange = viewModel::onModeChange,
         onSubmit = viewModel::onSubmit,
         onTwoFactorSubmit = viewModel::onSubmitTwoFactorCode,
@@ -155,7 +162,10 @@ fun LoginScreenContent(
     onUseLocalOnly: () -> Unit = {},
     onErrorShown: () -> Unit = {},
     oidcError: String? = null,
-    onOidcErrorShown: () -> Unit = {}
+    onOidcErrorShown: () -> Unit = {},
+    onSelectServer: (String) -> Unit = {},
+    onAddServer: () -> Unit = {},
+    onForgetServer: (String) -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
@@ -173,6 +183,12 @@ fun LoginScreenContent(
     LaunchedEffect(uiState.serverUrl) {
         if (!serverUrlEdited) serverUrl = uiState.serverUrl
     }
+    // Issue #3148: selecting / adding / forgetting a server sets the URL from the
+    // ViewModel; that must overwrite the field even after the user has typed.
+    LaunchedEffect(uiState.serverUrlRevision) {
+        if (uiState.serverUrlRevision > 0) serverUrl = uiState.serverUrl
+    }
+    var forgetCandidate by remember { mutableStateOf<RememberedServer?>(null) }
     var identifier by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var apiToken by remember { mutableStateOf("") }
@@ -181,6 +197,28 @@ fun LoginScreenContent(
     // challenge is single-use, and the code is transient by design).
     LaunchedEffect(uiState.twoFactorStep) {
         if (!uiState.twoFactorStep) twoFactorCode = ""
+    }
+
+    forgetCandidate?.let { server ->
+        AlertDialog(
+            onDismissRequest = { forgetCandidate = null },
+            title = { Text(stringResource(R.string.login_forget_server_title)) },
+            text = { Text(stringResource(R.string.login_forget_server_body, server.label)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        forgetCandidate = null
+                        onForgetServer(server.id)
+                    },
+                    modifier = Modifier.focusRing()
+                ) { Text(stringResource(R.string.login_forget_server_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { forgetCandidate = null }, modifier = Modifier.focusRing()) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -226,6 +264,13 @@ fun LoginScreenContent(
                 Text(
                     text = stringResource(R.string.login_connect_to_server),
                     style = MaterialTheme.typography.bodyLarge
+                )
+
+                RememberedServersList(
+                    servers = uiState.servers,
+                    onSelect = onSelectServer,
+                    onAdd = onAddServer,
+                    onForget = { forgetCandidate = it }
                 )
 
                 ThemedOutlinedTextField(
@@ -396,6 +441,62 @@ fun LoginScreenContent(
                     currentOnOidcErrorShown.value()
                 }
             }
+        }
+    }
+}
+
+/**
+ * Issue #3148: the signed-out twin of Settings -> Servers. One tap selects a
+ * remembered server; forgetting is a separate, confirmed action. Shows only the
+ * non-secret label and host.
+ */
+@Composable
+private fun RememberedServersList(
+    servers: List<RememberedServer>,
+    onSelect: (String) -> Unit,
+    onAdd: () -> Unit,
+    onForget: (RememberedServer) -> Unit
+) {
+    if (servers.isEmpty()) return
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(R.string.login_saved_servers),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics { heading() }
+        )
+        servers.forEach { server ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = { onSelect(server.id) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("remembered_server_${server.id}")
+                        .semantics { selected = server.active }
+                        .focusRing()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = server.label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (server.active) FontWeight.Bold else FontWeight.Normal
+                        )
+                        if (server.host != server.label) {
+                            Text(text = server.host, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                val forgetLabel = stringResource(R.string.login_forget_server, server.label)
+                TextButton(
+                    onClick = { onForget(server) },
+                    modifier = Modifier
+                        .testTag("forget_server_${server.id}")
+                        .semantics { contentDescription = forgetLabel }
+                        .focusRing()
+                ) { Text(stringResource(R.string.login_forget_server_confirm)) }
+            }
+        }
+        TextButton(onClick = onAdd, modifier = Modifier.testTag("add_server").focusRing()) {
+            Text(stringResource(R.string.login_add_server))
         }
     }
 }
