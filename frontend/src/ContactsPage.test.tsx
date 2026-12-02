@@ -1440,3 +1440,41 @@ test('phones: the overflow menu items and the FAB open their dialogs', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Add Contact' }));
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });
+
+// #3048: the page's primary actions live in the PageHeader beside the <h1>, not
+// in the sticky filter surface where they read as filter controls (T111 keeps
+// search + filters pinned with the list).
+test('wider screens: Add/Import/Review render in the page header, filters stay with the list', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+
+  const header = screen.getByTestId('page-header');
+  expect(within(header).getByRole('heading', { level: 1, name: 'Contacts' })).toBeInTheDocument();
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+  const actions = screen.getByTestId('page-header-actions');
+  const add = within(actions).getByRole('button', { name: 'Add Contact' });
+  const imp = within(actions).getByRole('button', { name: 'Import' });
+  const review = within(actions).getByRole('button', { name: 'Review duplicates' });
+  // Add is the primary (filled) action; Import and Review are secondary.
+  expect(add).toHaveClass('MuiButton-contained');
+  expect(imp).toHaveClass('MuiButton-outlined');
+  expect(review).toHaveClass('MuiButton-outlined');
+  for (const button of [add, imp, review]) expect(closestSticky(button)).toBeNull();
+
+  const sticky = closestSticky(screen.getByLabelText(/search contacts/i));
+  expect(sticky).not.toBeNull();
+  expect(closestSticky(screen.getByLabelText('Only with contact info'))).toBe(sticky);
+});
+
+test('phones: the page header carries no actions (FAB + overflow menu instead)', async () => {
+  setPhoneViewport(true);
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+  expect(
+    within(screen.getByTestId('page-header')).getByRole('heading', { level: 1 }),
+  ).toBeInTheDocument();
+  expect(screen.queryByTestId('page-header-actions')).toBeNull();
+});

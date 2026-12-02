@@ -680,17 +680,20 @@ test.describe('global search dropdown (#2695)', {
       await expect(page.getByRole('listbox')).toBeVisible();
 
       // #3097: axe reports this input as `incomplete`, so measure the typed
-      // text against the AppBar it sits on. The bar's pair is AAA where the
-      // theme claims it; the low-contrast tier's floor is the standard's 3:1.
+      // text against the surface it sits on. #3048 pins the field in the
+      // sidebar at >= md (this spec's default viewport), so that surface is
+      // the drawer's paper, not the AppBar; scanning the page keeps the check
+      // with the field instead of hard-coding one shell region.
       const variant = variantFor(theme);
-      const floor = claimsAaaBrandSurface(variant) ? 7 : variant.skipColorContrast ? 3 : 4.5;
-      const typed = (await measureInputTextContrast(page, 'header')).find(
+      // The tier's `text.primary` floor from scripts/themes/grounds.mjs.
+      const floor = variant.tier === 'high-contrast' ? 10 : variant.skipColorContrast ? 3 : 7;
+      const typed = (await measureInputTextContrast(page)).find(
         (e) => e.selector === 'input[aria-label="Search everything"]' && e.kind === 'value',
       );
       expect(typed, 'search field typed text was not measured').toBeDefined();
       expect(
         typed?.ratio,
-        `${theme}: typed search text on the app bar is ${typed?.ratio}:1, needs ${floor}:1`,
+        `${theme}: typed search text on its surface is ${typed?.ratio}:1, needs ${floor}:1`,
       ).toBeGreaterThanOrEqual(floor);
 
       await assertNoBlockingViolations(page);

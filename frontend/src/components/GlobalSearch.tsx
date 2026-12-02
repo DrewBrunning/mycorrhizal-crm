@@ -10,10 +10,11 @@ import {
 } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import type { TFunction } from 'i18next';
-import { useEffect, useRef, useState } from 'react';
+import { type Ref, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import { type SearchResult, searchAll } from '../api/search';
+import { SEARCH_SHORTCUT_ARIA } from '../hooks/useSearchShortcut';
 import { ENTITY_KIND_KEYS, ENTITY_SENSITIVITY_KEYS } from '../utils/entityLabels';
 import {
   activityHref,
@@ -122,7 +123,25 @@ const barText = (theme: Theme): string =>
 const barMuted = (theme: Theme): string =>
   theme.palette.brandBar?.contrastTextMuted ?? theme.palette.common.white;
 
-export default function GlobalSearch() {
+// #3048: the shortcut hint shows the platform's modifier.
+const isApplePlatform = (): boolean =>
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+
+export interface GlobalSearchProps {
+  /**
+   * `bar` (default): styled against the dark AppBar (`palette.brandBar`).
+   * `surface` (#3048): the sidebar instance -- full width, ordinary surface
+   * text colours and the theme's control outline, plus a Ctrl/⌘ K hint.
+   */
+  variant?: 'bar' | 'surface';
+  /** The text input, for the shell's Ctrl/⌘+K shortcut. */
+  inputRef?: Ref<HTMLInputElement>;
+}
+
+export default function GlobalSearch({ variant = 'bar', inputRef }: GlobalSearchProps = {}) {
+  const surface = variant === 'surface';
+  // Icon colour for the adornment buttons.
+  const iconColor = surface ? 'text.secondary' : barMuted;
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -338,23 +357,36 @@ export default function GlobalSearch() {
             {...params}
             placeholder={t('globalSearch.placeholder')}
             variant="outlined"
-            sx={{
-              width: { xs: 150, sm: 200, md: 300 },
-              mr: 2,
-              '& .MuiOutlinedInput-root': {
-                // #3097: no alpha tints; roles guaranteed against primary.main.
-                backgroundColor: 'transparent',
-                '&:hover': { backgroundColor: 'transparent' },
-                '& fieldset': { borderColor: barMuted },
-                '&:hover fieldset': { borderColor: barText },
-                '&.Mui-focused fieldset': { borderColor: barText },
-              },
-              '& .MuiInputBase-input': { color: barText },
-              '& .MuiInputBase-input::placeholder': { color: barMuted, opacity: 1 },
-            }}
+            inputRef={inputRef}
+            sx={
+              surface
+                ? {
+                    width: '100%',
+                    '& .MuiInputBase-input': { color: 'text.primary' },
+                    '& .MuiInputBase-input::placeholder': { color: 'text.secondary', opacity: 1 },
+                  }
+                : {
+                    width: { xs: 150, sm: 200, md: 300 },
+                    mr: 2,
+                    '& .MuiOutlinedInput-root': {
+                      // #3097: no alpha tints; roles guaranteed against primary.main.
+                      backgroundColor: 'transparent',
+                      '&:hover': { backgroundColor: 'transparent' },
+                      '& fieldset': { borderColor: barMuted },
+                      '&:hover fieldset': { borderColor: barText },
+                      '&.Mui-focused fieldset': { borderColor: barText },
+                    },
+                    '& .MuiInputBase-input': { color: barText },
+                    '& .MuiInputBase-input::placeholder': { color: barMuted, opacity: 1 },
+                  }
+            }
             slotProps={{
               ...params.slotProps,
-              htmlInput: { ...params.slotProps.htmlInput, 'aria-label': t('globalSearch.label') },
+              htmlInput: {
+                ...params.slotProps.htmlInput,
+                'aria-label': t('globalSearch.label'),
+                'aria-keyshortcuts': SEARCH_SHORTCUT_ARIA,
+              },
               input: {
                 ...params.slotProps.input,
                 startAdornment: (
@@ -363,7 +395,7 @@ export default function GlobalSearch() {
                       size="small"
                       onClick={submit}
                       aria-label={t('app.submitSearch')}
-                      sx={{ color: barMuted, p: 0.5 }}
+                      sx={{ color: iconColor, p: 0.5 }}
                     >
                       <SearchIcon />
                     </IconButton>
@@ -375,10 +407,32 @@ export default function GlobalSearch() {
                       size="small"
                       onClick={reset}
                       aria-label={t('contacts.searchClear')}
-                      sx={{ color: barMuted, p: 0.5 }}
+                      sx={{ color: iconColor, p: 0.5 }}
                     >
                       <ClearIcon fontSize="small" />
                     </IconButton>
+                  </InputAdornment>
+                ) : surface ? (
+                  // The shortcut itself is exposed through aria-keyshortcuts;
+                  // the visible hint is decoration for sighted users.
+                  <InputAdornment position="end" aria-hidden>
+                    <Box
+                      component="kbd"
+                      sx={{
+                        px: 0.75,
+                        py: 0.25,
+                        border: 1,
+                        borderColor: 'divider',
+                        borderRadius: 1,
+                        color: 'text.secondary',
+                        fontFamily: 'inherit',
+                        fontSize: '0.75rem',
+                        lineHeight: 1.4,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {isApplePlatform() ? '⌘ K' : t('globalSearch.shortcutHint')}
+                    </Box>
                   </InputAdornment>
                 ) : null,
               },

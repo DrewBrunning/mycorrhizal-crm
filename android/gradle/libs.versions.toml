@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.1"
+agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.11"
 firebaseMessaging = "24.1.2"
@@ -9,7 +9,7 @@ coreSplashscreen = "1.2.0"
 lifecycle = "2.8.7"
 activityCompose = "1.9.3"
 composeBom = "2026.08.00"
-navigationCompose = "2.8.5"
+navigationCompose = "2.10.2"
 hilt = "2.60.1"
 hiltNavigationCompose = "1.2.0"
 room = "2.8.5"
@@ -28,7 +28,7 @@ turbine = "1.2.1"
 # Java 25 class files). Test-only, so no release lockfile is affected.
 mockk = "1.14.12"
 junit = "4.13.2"
-robolectric = "4.16.1"
+robolectric = "4.18.1"
 # Issue #2534: Compose screenshot regression on the Robolectric stack this repo
 # already uses (Paparazzi would add a second layoutlib renderer and Compose
 # harness). 1.79.0 is the current stable; it needs Kotlin >= 2.3, which this
@@ -83,7 +83,7 @@ detekt = "2.0.0-alpha.6"
 # FragmentActivity, so the app also carries fragment-ktx (MainActivity is
 # single-Activity Compose, no Fragments are ever added).
 biometric = "1.1.0"
-fragment = "1.8.5"
+fragment = "1.9.1"
 # Issue #722: ProcessLifecycleOwner distinguishes a real backgrounding from
 # launching one of the app's own activities (the uCrop crop screen), so the
 # app lock's grace period only counts true background/foreground transitions.
