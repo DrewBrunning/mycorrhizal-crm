@@ -1003,15 +1003,15 @@ test('same-text notes: each row action is described by its own date (#2920)', as
   }
 });
 
-// #3164: an empty collection says what notes are for and repeats "Add Note";
-// the Unfiled inbox and the filtered-empty state stay plain sentences.
+// #3164: an empty collection says what notes are for and offers a first-note
+// action; the Unfiled inbox and the filtered-empty state stay plain sentences.
 test('the empty notes state explains the page and its button opens the add dialog', async () => {
   mockFetchByUrl({ '/notes?': emptyNotesResponse, '/contacts': () => ({ contacts: [] }) });
   renderPage();
 
   const empty = await screen.findByTestId('notes-empty');
   expect(within(empty).getByText(NO_NOTES)).toBeDefined();
-  fireEvent.click(within(empty).getByRole('button', { name: 'Add Note' }));
+  fireEvent.click(within(empty).getByRole('button', { name: 'Write your first note' }));
   await waitFor(() => expect(screen.getByRole('dialog')).toBeDefined());
   expect(screen.getByLabelText('Content *')).toBeDefined();
 });

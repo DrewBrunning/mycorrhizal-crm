@@ -382,7 +382,7 @@ const ActivitiesPage: React.FC = () => {
               onClick={handleAddActivity}
               sx={{ mt: 2, minHeight: 44 }}
             >
-              {t('activities.addActivity')}
+              {t('activities.addFirstActivity')}
             </Button>
           )}
         </Paper>

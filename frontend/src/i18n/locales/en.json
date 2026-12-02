@@ -39,6 +39,7 @@
     },
     "placeholder": "Search contacts, notes, activities, places…",
     "label": "Search everything",
+    "shortcutHint": "Ctrl K",
     "open": "Search",
     "resultCount_one": "{{count}} result",
     "resultCount_other": "{{count}} results",
@@ -395,6 +396,7 @@
     "addTag": "Add tag",
     "add": {
       "button": "Add Contact",
+      "addFirstContact": "Add your first contact",
       "title": "Add New Contact",
       "create": "Create",
       "addCircle": "Add",
@@ -1007,6 +1009,7 @@
     "title": "Activities",
     "search": "Search activities...",
     "addActivity": "Add Activity",
+    "addFirstActivity": "Log your first activity",
     "noActivities": "No activities yet. Activities log the time you spend with people — a call, a visit, a meal — so you can see when you last caught up.",
     "noResults": "No activities match your filters",
     "fromDate": "From",
@@ -1021,6 +1024,7 @@
   "notes": {
     "title": "Notes",
     "addNote": "Add Note",
+    "addFirstNote": "Write your first note",
     "search": "Search...",
     "noNotes": "No unfiled notes",
     "noNotesAll": "No notes yet. Notes keep what you want to remember about people — write one now and file it under a contact whenever you like.",

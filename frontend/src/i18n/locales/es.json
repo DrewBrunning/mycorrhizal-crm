@@ -40,6 +40,7 @@
     },
     "placeholder": "Buscar contactos, notas, actividades, lugares…",
     "label": "Buscar en todo",
+    "shortcutHint": "Ctrl K",
     "open": "Buscar",
     "resultCount_one": "{{count}} resultado",
     "resultCount_other": "{{count}} resultados",
@@ -405,6 +406,7 @@
     "addTag": "Agregar etiqueta",
     "add": {
       "button": "Agregar Contacto",
+      "addFirstContact": "Agrega tu primer contacto",
       "title": "Agregar Nuevo Contacto",
       "create": "Crear",
       "addCircle": "Agregar",
@@ -1031,6 +1033,7 @@
     "title": "Actividades",
     "search": "Buscar actividades...",
     "addActivity": "Agregar Actividad",
+    "addFirstActivity": "Registra tu primera actividad",
     "noActivities": "Aún no hay actividades. Las actividades registran el tiempo que pasas con la gente (una llamada, una visita, una comida) para que veas cuándo fue el último encuentro.",
     "noResults": "Ninguna actividad coincide con los filtros",
     "fromDate": "Desde",
@@ -1045,6 +1048,7 @@
   "notes": {
     "title": "Notas",
     "addNote": "Agregar Nota",
+    "addFirstNote": "Escribe tu primera nota",
     "search": "Buscar…",
     "noNotes": "Sin notas sin archivar",
     "noNotesAll": "Aún no hay notas. Las notas guardan lo que quieres recordar de las personas: escribe una ahora y asígnala a un contacto cuando quieras.",

@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -42,6 +43,8 @@ import com.mycorrhizal.crm.ui.R
  * | `surface.sunken` | `surfaceContainerLowest` |
  * | `text.primary` / `text.secondary` | `onSurface`, `onBackground` / `onSurfaceVariant` |
  * | `border.strong` / `border.subtle` | `outline` / `outlineVariant` |
+ * | `text.primary` / `background.default` | `inverseSurface` / `inverseOnSurface` (Snackbar) |
+ * | the other mode's `primary.main` | `inversePrimary` (Snackbar action) |
  *
  * `secondary/tertiary/errorContainer` are the accent tinted over
  * `background.default` ([CONTAINER_TINT]) with `text.primary` on top.
@@ -63,7 +66,54 @@ fun themeColors(themeId: String?, darkTheme: Boolean): ThemeColors {
     return if (darkTheme) palette.dark else palette.light
 }
 
-internal fun colorSchemeFor(c: ThemeColors, darkTheme: Boolean): ColorScheme {
+private fun Color.wcagContrastOn(other: Color): Double {
+    val a = luminance() + 0.05
+    val b = other.luminance() + 0.05
+    return maxOf(a, b) / minOf(a, b)
+}
+
+/** The most the Snackbar action asks for on its container: AAA for normal text. */
+internal const val SNACKBAR_ACTION_MAX_CONTRAST = 7.0
+
+/** Share of the best reachable contrast the action takes, so it can keep a hue (see [accentTarget]). */
+internal const val ACCENT_REACH = 0.8
+
+/**
+ * The contrast the Snackbar action aims for on [on]: 80% of the best that pair can reach
+ * ([toward] on [on], the message colour), capped at 7:1. Every tier's text pair reaches well past
+ * its own floor, so a theme with a strong pair (standard, high contrast) gets a full 7:1 or close
+ * to it, and the low-contrast tier, whose pair only reaches about 5.5:1, gets about 4.4:1, still
+ * above its 3:1 floor. Aiming for the whole 7:1 there would push the action all the way onto the
+ * message colour and lose its accent, which is the failure this rule exists to avoid.
+ */
+internal fun accentTarget(on: Color, toward: Color): Double =
+    minOf(SNACKBAR_ACTION_MAX_CONTRAST, ACCENT_REACH * toward.wcagContrastOn(on))
+
+/**
+ * [accent] itself when it already reaches [accentTarget] on [on]; otherwise the smallest step of
+ * it toward [toward] (the colour that is readable on [on]) that does. That moves it lighter on a
+ * dark container and darker on a light one. The hue is kept as far as the contrast allows, and a
+ * greyscale accent stays grey. The other mode's primary is tuned for the opposite ground and
+ * falls short on some themes, which is why it cannot be used as is.
+ */
+internal fun readableAccent(accent: Color, on: Color, toward: Color): Color {
+    val target = accentTarget(on, toward)
+    var step = 0
+    while (step <= ACCENT_STEPS) {
+        val candidate = lerp(accent, toward, step / ACCENT_STEPS.toFloat())
+        if (candidate.wcagContrastOn(on) >= target) return candidate
+        step++
+    }
+    return toward
+}
+
+internal const val ACCENT_STEPS = 20
+
+internal fun colorSchemeFor(
+    c: ThemeColors,
+    darkTheme: Boolean,
+    otherMode: ThemeColors
+): ColorScheme {
     fun tint(accent: Color) = lerp(c.backgroundDefault, accent, CONTAINER_TINT)
     return if (darkTheme) {
         darkColorScheme(
@@ -95,7 +145,14 @@ internal fun colorSchemeFor(c: ThemeColors, darkTheme: Boolean): ColorScheme {
             errorContainer = tint(c.errorMain),
             onErrorContainer = c.textPrimary,
             outline = c.borderStrong,
-            outlineVariant = c.borderSubtle
+            outlineVariant = c.borderSubtle,
+            inverseSurface = c.textPrimary,
+            inverseOnSurface = c.backgroundDefault,
+            inversePrimary = readableAccent(
+                accent = otherMode.primaryMain,
+                on = c.textPrimary,
+                toward = c.backgroundDefault
+            )
         )
     } else {
         lightColorScheme(
@@ -127,7 +184,14 @@ internal fun colorSchemeFor(c: ThemeColors, darkTheme: Boolean): ColorScheme {
             errorContainer = tint(c.errorMain),
             onErrorContainer = c.textPrimary,
             outline = c.borderStrong,
-            outlineVariant = c.borderSubtle
+            outlineVariant = c.borderSubtle,
+            inverseSurface = c.textPrimary,
+            inverseOnSurface = c.backgroundDefault,
+            inversePrimary = readableAccent(
+                accent = otherMode.primaryMain,
+                on = c.textPrimary,
+                toward = c.backgroundDefault
+            )
         )
     }
 }
@@ -178,9 +242,9 @@ val LocalThemeExtras = staticCompositionLocalOf {
     ThemeExtras(DefaultTheme.light.actionSelected, DefaultTheme.light.actionHover)
 }
 
-internal val LightColors = colorSchemeFor(DefaultTheme.light, darkTheme = false)
+internal val LightColors = colorSchemeFor(DefaultTheme.light, darkTheme = false, DefaultTheme.dark)
 
-internal val DarkColors = colorSchemeFor(DefaultTheme.dark, darkTheme = true)
+internal val DarkColors = colorSchemeFor(DefaultTheme.dark, darkTheme = true, DefaultTheme.light)
 
 /**
  * The bundled brand fonts:
@@ -356,7 +420,12 @@ fun MycorrhizalTheme(
     content: @Composable () -> Unit
 ) {
     val colors = remember(themeId, darkTheme) { themeColors(themeId, darkTheme) }
-    val scheme = remember(colors, darkTheme) { colorSchemeFor(colors, darkTheme) }
+    val otherMode = remember(themeId, darkTheme) { themeColors(themeId, !darkTheme) }
+    val scheme = remember(
+        colors,
+        darkTheme,
+        otherMode
+    ) { colorSchemeFor(colors, darkTheme, otherMode) }
     // #200: the warning role has no M3 slot, so it is resolved here per theme.
     val warningColors = remember(colors) { warningColorsFor(colors) }
     val palette = GeneratedThemes.getValue(resolveThemeId(themeId))

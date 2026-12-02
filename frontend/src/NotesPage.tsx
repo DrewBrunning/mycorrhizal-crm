@@ -363,7 +363,7 @@ const NotesPage: React.FC = () => {
               onClick={handleAddNote}
               sx={{ mt: 2, minHeight: 44 }}
             >
-              {t('notes.addNote')}
+              {t('notes.addFirstNote')}
             </Button>
           )}
         </Paper>

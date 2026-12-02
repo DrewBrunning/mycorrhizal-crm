@@ -40,6 +40,7 @@
     },
     "placeholder": "Cerca contatti, note, attività, luoghi…",
     "label": "Cerca ovunque",
+    "shortcutHint": "Ctrl K",
     "open": "Cerca",
     "resultCount_one": "{{count}} risultato",
     "resultCount_other": "{{count}} risultati",
@@ -405,6 +406,7 @@
     "addTag": "Aggiungi tag",
     "add": {
       "button": "Aggiungi Contatto",
+      "addFirstContact": "Aggiungi il tuo primo contatto",
       "title": "Aggiungi Nuovo Contatto",
       "create": "Crea",
       "addCircle": "Aggiungi",
@@ -1031,6 +1033,7 @@
     "title": "Attività",
     "search": "Cerca attività...",
     "addActivity": "Aggiungi Attività",
+    "addFirstActivity": "Registra la tua prima attività",
     "noActivities": "Nessuna attività ancora. Le attività registrano il tempo che passi con le persone, come una telefonata, una visita o un pranzo, così sai quando vi siete visti l'ultima volta.",
     "noResults": "Nessuna attività corrisponde ai filtri",
     "fromDate": "Dal",
@@ -1045,6 +1048,7 @@
   "notes": {
     "title": "Notes",
     "addNote": "Aggiungi Nota",
+    "addFirstNote": "Scrivi la tua prima nota",
     "search": "Cerca…",
     "noNotes": "Nessuna nota da archiviare",
     "noNotesAll": "Ancora nessuna nota. Le note conservano ciò che vuoi ricordare delle persone: scrivine una ora e collegala a un contatto quando vuoi.",

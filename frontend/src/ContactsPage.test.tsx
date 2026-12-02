@@ -1442,9 +1442,9 @@ test('phones: the overflow menu items and the FAB open their dialogs', async () 
 });
 
 // #3164: an account with no contacts and no filters used to render nothing at
-// all under the toolbar. It now explains the page and repeats "Add Contact".
-// A new account is never literally empty: it holds the user's own "Me" card,
-// so that card alone counts as empty too.
+// all under the toolbar. It now explains the page and offers a first-contact
+// action. A new account is never literally empty: it holds the user's own "Me"
+// card, so that card alone counts as empty too.
 const NO_CONTACTS =
   'No one else here yet. Contacts are the people you want to keep up with — add your first one, or import a vCard or CSV file.';
 
@@ -1463,7 +1463,7 @@ test('an empty account explains the page and its button opens the add dialog', a
 
   const empty = await screen.findByTestId('contacts-empty');
   expect(within(empty).getByText(NO_CONTACTS)).toBeInTheDocument();
-  fireEvent.click(within(empty).getByRole('button', { name: 'Add Contact' }));
+  fireEvent.click(within(empty).getByRole('button', { name: 'Add your first contact' }));
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });
 
@@ -1473,7 +1473,7 @@ test('phones: the empty-state button is a 44px touch target', async () => {
   renderPage();
 
   const empty = await screen.findByTestId('contacts-empty');
-  const button = within(empty).getByRole('button', { name: 'Add Contact' });
+  const button = within(empty).getByRole('button', { name: 'Add your first contact' });
   expect(getComputedStyle(button).minHeight).toBe('44px');
 });
 
@@ -1541,4 +1541,42 @@ test('one contact that is not the own card shows no empty state', async () => {
   await screen.findByLabelText('Select Ada');
   expect(screen.queryByTestId('contacts-empty')).not.toBeInTheDocument();
   localStorage.removeItem('user_info');
+});
+
+// #3048: the page's primary actions live in the PageHeader beside the <h1>, not
+// in the sticky filter surface where they read as filter controls (T111 keeps
+// search + filters pinned with the list).
+test('wider screens: Add/Import/Review render in the page header, filters stay with the list', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+
+  const header = screen.getByTestId('page-header');
+  expect(within(header).getByRole('heading', { level: 1, name: 'Contacts' })).toBeInTheDocument();
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+  const actions = screen.getByTestId('page-header-actions');
+  const add = within(actions).getByRole('button', { name: 'Add Contact' });
+  const imp = within(actions).getByRole('button', { name: 'Import' });
+  const review = within(actions).getByRole('button', { name: 'Review duplicates' });
+  // Add is the primary (filled) action; Import and Review are secondary.
+  expect(add).toHaveClass('MuiButton-contained');
+  expect(imp).toHaveClass('MuiButton-outlined');
+  expect(review).toHaveClass('MuiButton-outlined');
+  for (const button of [add, imp, review]) expect(closestSticky(button)).toBeNull();
+
+  const sticky = closestSticky(screen.getByLabelText(/search contacts/i));
+  expect(sticky).not.toBeNull();
+  expect(closestSticky(screen.getByLabelText('Only with contact info'))).toBe(sticky);
+});
+
+test('phones: the page header carries no actions (FAB + overflow menu instead)', async () => {
+  setPhoneViewport(true);
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+  expect(
+    within(screen.getByTestId('page-header')).getByRole('heading', { level: 1 }),
+  ).toBeInTheDocument();
+  expect(screen.queryByTestId('page-header-actions')).toBeNull();
 });

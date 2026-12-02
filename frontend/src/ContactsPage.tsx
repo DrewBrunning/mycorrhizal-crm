@@ -53,6 +53,7 @@ import ContactAvatar from './components/ContactAvatar';
 import ImportContactsDialog from './components/ImportContactsDialog';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import MergeContactsDialog from './components/MergeContactsDialog';
+import PageHeader from './components/PageHeader';
 import ReviewDuplicatesDialog from './components/ReviewDuplicatesDialog';
 import SearchNotesActivities from './components/SearchNotesActivities';
 import Surface from './components/Surface';
@@ -688,9 +689,44 @@ export default function ContactsPage() {
 
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 2, p: 2, pb: { xs: 10, sm: 2 } }}>
-      <Typography variant="h5" component="h1" gutterBottom sx={{ mb: 2 }}>
-        {t('contacts.title')}
-      </Typography>
+      {/* #3048: the page's own actions sit in the header beside the <h1>, so
+          they no longer read as filter controls; "Add contact" is the primary
+          (filled) action. Phones keep the FAB + overflow menu (#1788). */}
+      <PageHeader
+        title={t('contacts.title')}
+        sx={{ mb: 2 }}
+        actions={
+          phone ? undefined : (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={<FileUploadIcon />}
+                onClick={() => setImportDialogOpen(true)}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
+                {t('contacts.import.button', 'Import')}
+              </Button>
+              <Button
+                variant="outlined"
+                startIcon={<DifferenceIcon />}
+                onClick={() => setReviewDuplicatesOpen(true)}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
+                {t('contacts.reviewDuplicates')}
+              </Button>
+              <Button
+                variant="contained"
+                color="primary"
+                startIcon={<PersonAddIcon />}
+                onClick={() => setAddDialogOpen(true)}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
+                {t('contacts.add.button')}
+              </Button>
+            </>
+          )
+        }
+      />
       {/* T111: search, filters and bulk actions are pinned above the scrolling
           list. The sticky offset clears the fixed AppBar (the same
           { xs: 56, sm: 64 } top ContactDetailPage's jump-nav uses), and the
@@ -802,31 +838,6 @@ export default function ContactsPage() {
             }}
           >
             {filterControls}
-            <Button
-              variant="outlined"
-              startIcon={<FileUploadIcon />}
-              onClick={() => setImportDialogOpen(true)}
-              sx={{ whiteSpace: 'nowrap' }}
-            >
-              {t('contacts.import.button', 'Import')}
-            </Button>
-            <Button
-              variant="outlined"
-              startIcon={<DifferenceIcon />}
-              onClick={() => setReviewDuplicatesOpen(true)}
-              sx={{ whiteSpace: 'nowrap' }}
-            >
-              {t('contacts.reviewDuplicates')}
-            </Button>
-            <Button
-              variant="contained"
-              color="primary"
-              startIcon={<PersonAddIcon />}
-              onClick={() => setAddDialogOpen(true)}
-              sx={{ whiteSpace: 'nowrap' }}
-            >
-              {t('contacts.add.button')}
-            </Button>
           </Box>
         )}
         {/* T103: disclose the filter so it never reads as silently
@@ -1081,7 +1092,7 @@ export default function ContactsPage() {
                 onClick={() => setAddDialogOpen(true)}
                 sx={{ minHeight: 44 }}
               >
-                {t('contacts.add.button')}
+                {t('contacts.add.addFirstContact')}
               </Button>
             </Surface>
           )}

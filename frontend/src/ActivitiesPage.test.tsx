@@ -878,8 +878,8 @@ function computeDescription(el: HTMLElement): string {
     .trim();
 }
 
-// #3164: an empty collection says what the page is for and repeats the header's
-// "Add Activity" action; the filtered-empty state stays a plain sentence.
+// #3164: an empty collection says what the page is for and offers a first
+// activity; the filtered-empty state stays a plain sentence.
 test('the empty activities state explains the page and its button opens the add dialog', async () => {
   mockFetchRoutes([
     { pattern: '/activities?', handler: { body: { activities: [], next_cursor: '', limit: 25 } } },
@@ -889,7 +889,7 @@ test('the empty activities state explains the page and its button opens the add 
 
   const empty = await screen.findByTestId('activities-empty');
   expect(within(empty).getByText(NO_ACTIVITIES)).toBeDefined();
-  fireEvent.click(within(empty).getByRole('button', { name: 'Add Activity' }));
+  fireEvent.click(within(empty).getByRole('button', { name: 'Log your first activity' }));
   await waitFor(() => expect(screen.getByLabelText('Title *')).toBeDefined());
 });
 
