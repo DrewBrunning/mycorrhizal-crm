@@ -289,7 +289,8 @@ private const val JACOCO_TOOL_VERSION = "0.8.14"
  * `performEnroll$app_obtainiumDebug`, so only a variant's own instrumented
  * class tree is a valid classpath entry for its tests.)
  */
-private val COVERAGE_VARIANT_GLOBS = arrayOf("**/obtainiumDebug/**", "**/debug/**")
+private val COVERAGE_VARIANTS = listOf("obtainiumDebug", "debug")
+private val COVERAGE_VARIANT_GLOBS = COVERAGE_VARIANTS.map { "**/$it/**" }.toTypedArray()
 private val COVERAGE_EXEC_GLOBS = arrayOf(
     "jacoco/testObtainiumDebugUnitTest.exec",
     "jacoco/testDebugUnitTest.exec",
@@ -376,7 +377,7 @@ internal fun Project.configureJacoco() {
     val instrumentedDir = layout.buildDirectory.dir("jacoco/instrumented")
     val instrumentTask = tasks.register("jacocoInstrumentDebug") {
         group = "verification"
-        description = "Offline-instruments every debug variant's classes for Robolectric coverage."
+        description = "Offline-instruments the coverage variant's classes for Robolectric coverage."
         // The `obtainiumDebug` variant for a flavored module (:app, issue
         // #1133) and the plain `debug` for the unflavored libraries — the two
         // variants coverage is collected from, so the F-Droid/Play variants
@@ -385,60 +386,52 @@ internal fun Project.configureJacoco() {
         // mangles `internal` members with the variant-specific module name
         // (`performEnroll$app_fossDebug`), so the flavor trees are NOT
         // interchangeable and must not be flattened together.
-        val javaClasses = fileTree(layout.buildDirectory.dir("intermediates/javac")) {
-            include(*COVERAGE_VARIANT_GLOBS)
+        // Issue #3171: one tree per coverage variant, rooted at that
+        // variant's own compiler output. Gradle tracks a fileTree's producers
+        // by its root, so the old shared `intermediates/javac` and
+        // `intermediates/built_in_kotlinc` roots made every variant's compile
+        // (release included) an undeclared input, which failed validation
+        // whenever buildHealth's release compile shared the build. AGP 9's
+        // built-in Kotlin writes `built_in_kotlinc/<variant>/compile<Variant>Kotlin/classes`.
+        val variantTrees = COVERAGE_VARIANTS.map { variant ->
+            val cap = variant.replaceFirstChar { it.uppercaseChar() }
+            variant to listOf(
+                fileTree(layout.buildDirectory.dir("intermediates/javac/$variant/compile${cap}JavaWithJavac/classes")),
+                fileTree(layout.buildDirectory.dir("intermediates/built_in_kotlinc/$variant/compile${cap}Kotlin/classes")),
+            )
         }
-        // AGP 9's built-in Kotlin writes compiled classes under
-        // `intermediates/built_in_kotlinc/<variant>/compile<Variant>Kotlin/classes`
-        // instead of the old `tmp/kotlin-classes` root. Both roots are listed
-        // through the same variant globs so the flavor split is unchanged.
-        val kotlinClasses = fileTree(layout.buildDirectory.dir("intermediates/built_in_kotlinc")) {
-            include(*COVERAGE_VARIANT_GLOBS)
-        }
-        // Depend on every debug variant's compiler: the tree roots are shared,
-        // so even though the includes select only obtainiumDebug/debug, Gradle
-        // requires the producer edge for every flavor it can see under that root.
-        dependsOn(tasks.matching { it.name.matches(Regex("compile.*Debug.*(Kotlin|JavaWithJavac)")) })
-        inputs.files(javaClasses, kotlinClasses)
+        // The producers of those roots. A module has only one of the two
+        // variants (`:app` is flavored, the libraries are not), and `matching`
+        // simply finds nothing for the other.
+        val compileTaskNames = COVERAGE_VARIANTS.flatMap { variant ->
+            val cap = variant.replaceFirstChar { it.uppercaseChar() }
+            listOf("compile${cap}Kotlin", "compile${cap}JavaWithJavac")
+        }.toSet()
+        dependsOn(tasks.matching { it.name in compileTaskNames })
+        inputs.files(variantTrees.flatMap { it.second })
         outputs.dir(instrumentedDir)
         doLast {
             val dest = instrumentedDir.get().asFile
             val instrumenter = Instrumenter(OfflineInstrumentationAccessGenerator())
-            val classTree = (javaClasses + kotlinClasses).matching {
-                exclude(JACOCO_EXCLUDES)
-            }
-            classTree.visit(object : FileVisitor {
-                override fun visitDir(dirDetails: FileVisitDetails) {}
-                override fun visitFile(fileDetails: FileVisitDetails) {
-                    // Keep the leading `<variant>` segment as a subtree and
-                    // write only the package path inside it:
-                    //   `obtainiumDebug/compile…Kotlin/classes/com/...` ->
-                    //   `instrumented/obtainiumDebug/com/...`
-                    // (the old `tmp/kotlin-classes` layout had no intermediate
-                    // compiler directory, so the class root is located by its
-                    // `/classes/` marker rather than by stripping one segment).
-                    // Each variant's test task prepends its own subtree, so the
-                    // mangled internal names never cross flavors. Requiring a
-                    // non-empty variant + marker skips a class sitting directly
-                    // at the tree root (no real one is, but writing to the dest
-                    // dir itself would fail loudly).
-                    val rel = fileDetails.relativePath.pathString
-                    val classesMarker = "/classes/"
-                    val marker = rel.indexOf(classesMarker)
-                    val variant = rel.substringBefore('/')
-                    if (fileDetails.name.endsWith(".class") && marker > 0 && variant.isNotEmpty()) {
-                        val inner = rel.substring(marker + classesMarker.length)
-                        val target = File(File(dest, variant), inner)
-                        target.parentFile.mkdirs()
-                        target.writeBytes(
-                            instrumenter.instrument(
-                                fileDetails.file.readBytes(),
-                                inner,
-                            ),
-                        )
-                    }
+            variantTrees.forEach { (variant, trees) ->
+                // Each variant is written to its own `instrumented/<variant>/`
+                // subtree; each variant's test task prepends its own subtree,
+                // so the mangled internal names never cross flavors.
+                trees.forEach { tree ->
+                    tree.matching { exclude(JACOCO_EXCLUDES) }.visit(object : FileVisitor {
+                        override fun visitDir(dirDetails: FileVisitDetails) {}
+                        override fun visitFile(fileDetails: FileVisitDetails) {
+                            if (!fileDetails.name.endsWith(".class")) return
+                            // The tree root is the class root, so the relative
+                            // path is already the package path.
+                            val inner = fileDetails.relativePath.pathString
+                            val target = File(File(dest, variant), inner)
+                            target.parentFile.mkdirs()
+                            target.writeBytes(instrumenter.instrument(fileDetails.file.readBytes(), inner))
+                        }
+                    })
                 }
-            })
+            }
         }
     }
 

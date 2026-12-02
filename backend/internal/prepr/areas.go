@@ -94,6 +94,11 @@ var Areas = []Area{
 			// The aggregated report below depends on the obtainium/debug tasks, so
 			// these are up-to-date by the time it runs.
 			{Label: "android: unit tests", Dir: "android", Argv: []string{"./gradlew", "--warning-mode=fail", "testDebugUnitTest", ":app:testObtainiumDebugUnitTest", ":app:testFossDebugUnitTest"}},
+			// Issue #3171: CI runs the tests and buildHealth as separate
+			// invocations, so a task that reads another variant's output without
+			// declaring it only fails when both share one build. The tests are
+			// up-to-date here, so this step costs buildHealth plus validation.
+			{Label: "android: unit tests + buildHealth (one invocation, #3171)", Dir: "android", Argv: []string{"./gradlew", "--warning-mode=fail", "testDebugUnitTest", "buildHealth"}},
 			{Label: "android: aggregated jacoco report", Dir: "android", Argv: []string{"./gradlew", "--warning-mode=fail", "jacocoTestReportAggregated"}},
 			{Label: "android: coverage ratchet", Dir: "backend", Argv: []string{"go", "run", "./cmd/androidcoverageratchet"}},
 		}},
