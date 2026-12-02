@@ -65,18 +65,33 @@ function nest(mode) {
   return o;
 }
 
+/**
+ * A TypeScript single-quoted string literal for free text (theme labels and
+ * descriptions). Backslash is escaped first so the later escapes are not
+ * themselves re-escaped; line breaks (including U+2028/U+2029) would otherwise
+ * end the literal.
+ */
+export const tsString = (v) =>
+  `'${String(v)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')}'`;
+
 function tsObject(o, indent) {
   const pad = '  '.repeat(indent);
   if (Array.isArray(o)) {
     return `[\n${o
       .map(
         (v) =>
-          `${pad}  ${typeof v === 'string' ? `'${v}'` : tsObject(v, indent + 1)},`,
+          `${pad}  ${typeof v === 'string' ? tsString(v) : tsObject(v, indent + 1)},`,
       )
       .join('\n')}\n${pad}]`;
   }
   return `{\n${Object.entries(o)
-    .map(([k, v]) => `${pad}  ${/^[a-z_$][\w$]*$/i.test(k) ? k : `'${k}'`}: ${typeof v === 'string' ? `'${v}'` : tsObject(v, indent + 1)},`)
+    .map(([k, v]) => `${pad}  ${/^[a-z_$][\w$]*$/i.test(k) ? k : `'${k}'`}: ${typeof v === 'string' ? tsString(v) : tsObject(v, indent + 1)},`)
     .join('\n')}\n${pad}}`;
 }
 
@@ -106,7 +121,7 @@ export function webTokens(themes) {
         dark: nest(t.dark),
       };
       const body = Object.entries(meta)
-        .map(([k, v]) => `    ${k}: ${typeof v === 'string' ? `'${v}'` : typeof v === 'number' ? v : tsObject(v, 2)},`)
+        .map(([k, v]) => `    ${k}: ${typeof v === 'string' ? tsString(v) : typeof v === 'number' ? v : tsObject(v, 2)},`)
         .join('\n');
       return `  ${/^[a-z_$][\w$]*$/i.test(t.id) ? t.id : `'${t.id}'`}: {\n${body}\n  },`;
     })
