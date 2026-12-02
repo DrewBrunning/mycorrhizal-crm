@@ -12,7 +12,7 @@ Contacts are the core of Mycorrhizal CRM and represent people from your network.
 
 When creating a contact you can optionally create a birthday reminder. This simply adds a reminder for this contact's birthday. Independently of that you will receive emails (if set up) for all birthdays anyway. 
 
-You can add **custom fields** through the settings menu. These will appear on every contact and can hold any text value. When deleting a custom field the information will still be stored in the database but not be visible. It will reappear when you add the same custom field again.
+You can add **custom fields** through the settings menu. These will appear on every contact. Each field has a type: text (single-line or multi-line), number, yes/no, date, date and time, link, email address, phone number, or a choice from a list you define. **Deleting a custom field permanently deletes every value stored in it on every contact, and this cannot be undone.** Re-adding a field with the same name starts empty. To keep the data, export your contacts (CSV) or an account backup before deleting the field.
 
 **Profile pictures** are stored downsized to 400x400px as files as well as as 48x48px thumbnails in the database (base64). You upload pictures directly or enter an image URL and have the backend pull it in from the web. Currently JPEG, PNG and HEIC up to 10 MB are supported file formats.
 
