@@ -1946,7 +1946,7 @@
       "moveDown": "Sposta {{name}} in basso",
       "deleteDialog": {
         "title": "Elimina Campo Personalizzato",
-        "message": "Sei sicuro di voler eliminare il campo \"{{fieldName}}\"? Questo rimuoverà il campo da tutti i contatti.",
+        "message": "Sei sicuro di voler eliminare il campo \"{{fieldName}}\"? Questo elimina definitivamente i valori salvati in questo campo per tutti i contatti e non può essere annullato.",
         "cancel": "Annulla",
         "confirm": "Elimina"
       }

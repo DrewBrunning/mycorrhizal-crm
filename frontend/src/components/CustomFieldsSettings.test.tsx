@@ -168,7 +168,7 @@ test('deleting a definition requires confirmation and calls delete with the id',
   expect(screen.getByText('Delete Custom Field')).toBeInTheDocument();
   expect(
     screen.getByText(
-      'Are you sure you want to delete the field "Pronouns"? This will remove the field from all contacts.',
+      'Are you sure you want to delete the field "Pronouns"? This permanently deletes the values stored in this field on every contact and cannot be undone.',
     ),
   ).toBeInTheDocument();
 
