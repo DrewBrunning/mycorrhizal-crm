@@ -1064,6 +1064,7 @@ export default function ContactsPage() {
               data-testid="contacts-empty"
               sx={{
                 p: 4,
+                mt: 2,
                 textAlign: 'center',
                 display: 'flex',
                 flexDirection: 'column',
