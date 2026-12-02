@@ -16,6 +16,9 @@ export function useExternalLinks(contactUid: string | undefined) {
   const [activities, setActivities] = useState<ExternalActivity[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // True when the identities fetch returned a next_cursor (#3165): `identities`
+  // is then only the first page.
+  const [identitiesHasMore, setIdentitiesHasMore] = useState(false);
 
   const refresh = useCallback(
     async (overrideUid?: string) => {
@@ -29,6 +32,7 @@ export function useExternalLinks(contactUid: string | undefined) {
           getExternalActivities({ contactId: uid, limit: 100 }),
         ]);
         setIdentities(identitiesRes.external_identities || []);
+        setIdentitiesHasMore(Boolean(identitiesRes.next_cursor));
         setActivities(activitiesRes.external_activities || []);
       } catch (err) {
         setError(handleFetchError(err, 'fetching external links'));
@@ -41,6 +45,7 @@ export function useExternalLinks(contactUid: string | undefined) {
 
   return {
     identities,
+    identitiesHasMore,
     activities,
     loading,
     error,

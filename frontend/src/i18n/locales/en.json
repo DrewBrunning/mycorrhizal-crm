@@ -770,7 +770,9 @@
       "skills": "Skills & interests",
       "work": "Work",
       "anniversaries": "Anniversaries",
-      "entities": "Organisations, places & pets"
+      "entities": "Organisations, places & pets",
+      "withCount_one": "{{label}} ({{count}})",
+      "withCount_other": "{{label}} ({{count}})"
     },
     "email": "Email",
     "phone": "Phone",
