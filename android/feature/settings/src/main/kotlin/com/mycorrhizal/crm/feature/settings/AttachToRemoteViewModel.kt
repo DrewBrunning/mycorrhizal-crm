@@ -348,7 +348,6 @@ class AttachToRemoteViewModel @Inject constructor(
         // The bundle must not outlive the wizard. close() is synchronous and
         // idempotent; the remote session (if any) expires server-side.
         coordinator.close()
-        super.onCleared()
     }
 
     private suspend fun onSignedIn(outcome: AttachSignInResult) {

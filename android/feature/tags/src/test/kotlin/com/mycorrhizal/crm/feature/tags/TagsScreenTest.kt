@@ -176,9 +176,10 @@ class TagsScreenTest {
             Result.failure(ApiError.Network(java.io.IOException("offline"))),
             Result.success(listOf(Tag(id = "t1", name = "vip")))
         )
+        val screenViewModel = TagsViewModel(repository)
         composeTestRule.setContent {
             MycorrhizalTheme {
-                TagsScreen(onOpenTag = {}, viewModel = TagsViewModel(repository))
+                TagsScreen(onOpenTag = {}, viewModel = screenViewModel)
             }
         }
         composeTestRule.waitForIdle()

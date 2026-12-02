@@ -2,11 +2,11 @@ package com.mycorrhizal.crm
 
 import android.app.Activity
 import android.app.Application
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.view.WindowCompat
 import com.mycorrhizal.crm.ui.theme.DEFAULT_THEME_ID
@@ -38,7 +38,7 @@ class SystemBarsEffectTest {
 
     private fun setContent() {
         composeTestRule.setContent {
-            activity = LocalContext.current as Activity
+            activity = checkNotNull(LocalActivity.current)
             SystemBarsEffect(
                 window = activity.window,
                 darkTheme = darkTheme,

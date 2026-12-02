@@ -63,13 +63,14 @@ class EntitiesScreenMergeFlowTest {
     }
 
     private fun show() {
+        val screenViewModel = EntitiesViewModel(repository)
         composeTestRule.setContent {
             MycorrhizalTheme {
                 EntitiesScreen(
                     onBack = {},
                     onOpenEntity = {},
                     onCreateFromContacts = {},
-                    viewModel = EntitiesViewModel(repository)
+                    viewModel = screenViewModel
                 )
             }
         }

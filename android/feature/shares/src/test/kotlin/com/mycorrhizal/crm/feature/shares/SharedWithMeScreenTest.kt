@@ -66,12 +66,13 @@ class SharedWithMeScreenTest {
     }
 
     private fun screen(onOpen: (IncomingShareGrant) -> Unit = {}) {
+        val screenViewModel = SharedWithMeViewModel(repository)
         composeTestRule.setContent {
             MycorrhizalTheme {
                 SharedWithMeScreen(
                     onBack = {},
                     onOpenGrant = onOpen,
-                    viewModel = SharedWithMeViewModel(repository)
+                    viewModel = screenViewModel
                 )
             }
         }

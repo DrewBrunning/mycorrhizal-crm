@@ -385,7 +385,6 @@ class VcfImportViewModel @Inject constructor(private val apiClient: ApiClient) :
 
     override fun onCleared() {
         cancel()
-        super.onCleared()
     }
 
     fun onErrorShown() {
