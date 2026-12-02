@@ -279,6 +279,34 @@ class ThemeContrastTest {
         }
     }
 
+    // --- #3112: the Snackbar's inverse roles ---------------------------------
+
+    @Test
+    fun `every generated theme keeps snackbar text and its action legible`() {
+        GeneratedThemes.forEach { (id, palette) ->
+            listOf("light" to false, "dark" to true).forEach { (mode, dark) ->
+                val scheme = if (dark) {
+                    colorSchemeFor(palette.dark, true, palette.light)
+                } else {
+                    colorSchemeFor(palette.light, false, palette.dark)
+                }
+                val f = floorsFor(palette.tier)
+                assertContrast(
+                    scheme.inverseOnSurface,
+                    scheme.inverseSurface,
+                    f.text,
+                    "$id/$mode snackbar message (inverseOnSurface on inverseSurface)"
+                )
+                assertContrast(
+                    scheme.inversePrimary,
+                    scheme.inverseSurface,
+                    f.text,
+                    "$id/$mode snackbar action (inversePrimary on inverseSurface)"
+                )
+            }
+        }
+    }
+
     // --- M3 containers: Android derives these in Theme.kt -------------------
     //
     // The JSON standard only knows the shared roles; the 30% accent tints and
@@ -291,7 +319,11 @@ class ThemeContrastTest {
     fun `every generated theme keeps text legible on the M3 container slots`() {
         GeneratedThemes.forEach { (id, palette) ->
             listOf("light" to false, "dark" to true).forEach { (mode, dark) ->
-                val scheme = colorSchemeFor(if (dark) palette.dark else palette.light, dark)
+                val scheme = if (dark) {
+                    colorSchemeFor(palette.dark, true, palette.light)
+                } else {
+                    colorSchemeFor(palette.light, false, palette.dark)
+                }
                 val f = floorsFor(palette.tier)
                 val surfaces = listOf(
                     "surface" to scheme.surface,
