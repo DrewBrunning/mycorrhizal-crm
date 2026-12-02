@@ -2,10 +2,12 @@ package com.mycorrhizal.crm.feature.settings
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -14,8 +16,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -42,6 +49,7 @@ import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
+import com.mycorrhizal.crm.ui.theme.LocalAutoThemeId
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import com.mycorrhizal.crm.ui.theme.ThemeGroup
 import com.mycorrhizal.crm.ui.theme.themeDisplayName
@@ -459,7 +467,9 @@ class SettingsScreenTest {
             composeTestRule.onNodeWithText(title).assertExists()
         }
         val last = themesByGroup().last().second.last()
-        composeTestRule.onNodeWithTag(themeOptionTag(last)).performClick()
+        // The menu scrolls once descriptions and the low-contrast note make it taller than the
+        // test screen, so bring the last option into view before clicking it.
+        composeTestRule.onNodeWithTag(themeOptionTag(last)).performScrollTo().performClick()
         assertEquals(last, changedTo)
     }
 
@@ -486,6 +496,158 @@ class SettingsScreenTest {
 
         // An id that no longer exists renders as the default theme.
         composeTestRule.onNodeWithTag(THEME_PICKER_TAG).assertTextContains("Mycorrhizal")
+    }
+
+    // --- #3113: TalkBack semantics on the colour-theme picker --------------------------------
+
+    private val lowContrastNote: String
+        get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+            .getString(com.mycorrhizal.crm.ui.R.string.settings_theme_low_contrast_note)
+
+    private fun showThemePicker(themeId: String = AppSettingsRepository.THEME_ID_DEFAULT) {
+        show { AppearanceSettingsContent(state = SettingsUiState(themeId = themeId)) }
+    }
+
+    @Test
+    fun `the theme picker is one labelled drop-down list naming the current theme`() {
+        showThemePicker()
+
+        // The visible label is "Colour theme" (British English, like every values/ string), and
+        // the spoken name starts with it (WCAG 2.5.3 label in name).
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG)
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ContentDescription,
+                    listOf("Colour theme: Mycorrhizal")
+                )
+            )
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList))
+    }
+
+    // The node TalkBack focuses is the one with the click action; the spoken name and the role
+    // must be on it, not on a child it never lands on (round-1 review of #3113).
+    @Test
+    fun `the clickable picker node itself carries the description and the drop-down role`() {
+        showThemePicker()
+
+        val pickerNode = hasClickAction() and hasContentDescription("Colour theme: Mycorrhizal")
+        composeTestRule.onAllNodes(pickerNode).assertCountEquals(1)
+        composeTestRule.onNode(pickerNode, useUnmergedTree = true).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)
+        )
+        // And it is not also announced as a plain button.
+        val plainButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        val insidePicker = hasAnyAncestor(hasTestTag(THEME_PICKER_TAG))
+        composeTestRule.onAllNodes(plainButton and insidePicker, useUnmergedTree = true)
+            .assertCountEquals(0)
+        // Exactly one node anywhere, merged or not, speaks the description (no duplicate).
+        composeTestRule.onAllNodes(
+            hasContentDescription("Colour theme: Mycorrhizal"),
+            useUnmergedTree = true
+        ).assertCountEquals(1)
+    }
+
+    @Test
+    fun `the closed picker shows the low-contrast note while that theme is active`() {
+        showThemePicker("low-contrast")
+
+        composeTestRule.onAllNodesWithText(lowContrastNote, substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `an automatically applied theme is what the picker shows and selects`() {
+        var picked: String? = null
+        var expected = ""
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                expected = "Colour theme: " + themeDisplayName("high-contrast")
+                CompositionLocalProvider(LocalAutoThemeId provides "high-contrast") {
+                    AppearanceSettingsContent(
+                        state = SettingsUiState(themeId = AppSettingsRepository.THEME_ID_DEFAULT),
+                        onThemeIdChange = { picked = it }
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.ContentDescription,
+                listOf(expected)
+            )
+        )
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
+        composeTestRule.onNodeWithTag(themeOptionTag("high-contrast")).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+        )
+        composeTestRule.onNodeWithTag(themeOptionTag("mycorrhizal")).performClick()
+        assertEquals("mycorrhizal", picked)
+    }
+
+    @Test
+    fun `the theme picker description follows the active theme`() {
+        var expected by mutableStateOf("")
+        show {
+            // The resolved display name, so the check does not hard-code a theme's translation.
+            expected = "Colour theme: " + themeDisplayName("high-contrast")
+            AppearanceSettingsContent(state = SettingsUiState(themeId = "high-contrast"))
+        }
+
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(expected))
+        )
+    }
+
+    // #3139 (A-G2, #3118) already sets Selected on the options; this pins the #3113 contract
+    // over the whole list: exactly one option, the active one, is selected.
+    @Test
+    fun `exactly the active theme option is selected`() {
+        showThemePicker()
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
+
+        GeneratedThemes.keys.forEach { id ->
+            composeTestRule.onNodeWithTag(themeOptionTag(id)).assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.Selected,
+                    id == AppSettingsRepository.THEME_ID_DEFAULT
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `only the active theme option shows the check icon`() {
+        // A non-default theme, so the check cannot be on the default by fallback.
+        val active = "cornflower"
+        assertTrue("$active is not a generated theme", active in GeneratedThemes)
+        showThemePicker(active)
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
+
+        composeTestRule.onAllNodesWithTag(THEME_OPTION_CHECK_TAG, useUnmergedTree = true)
+            .assertCountEquals(1)
+        val inActiveOption = hasAnyAncestor(hasTestTag(themeOptionTag(active)))
+        composeTestRule.onNode(
+            hasTestTag(THEME_OPTION_CHECK_TAG) and inActiveOption,
+            useUnmergedTree = true
+        ).assertExists()
+    }
+
+    @Test
+    fun `the low-contrast option carries its note before it is chosen`() {
+        showThemePicker()
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
+
+        val note = lowContrastNote
+        composeTestRule.onNodeWithTag(themeOptionTag("low-contrast"))
+            .assertTextContains(note, substring = true)
+        // Only that option carries it: the note is not repeated under the picker or elsewhere.
+        composeTestRule.onAllNodesWithText(note, substring = true).assertCountEquals(1)
+        composeTestRule.onNodeWithTag(themeOptionTag("high-contrast")).assert(
+            SemanticsMatcher("has no low-contrast note") { node ->
+                node.config.getOrElse(SemanticsProperties.Text) { emptyList() }
+                    .none { it.text.contains(note) }
+            }
+        )
     }
 
     @Test

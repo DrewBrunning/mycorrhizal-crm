@@ -653,6 +653,7 @@
     <string name="settings_theme_light">Mode clair</string>
     <string name="settings_theme_dark">Mode sombre</string>
     <string name="settings_color_theme">Thème de couleurs</string>
+    <string name="settings_color_theme_current">Thème de couleurs : %1$s</string>
     <string name="settings_theme_group_everyday">Au quotidien</string>
     <string name="settings_theme_group_seasonal">Saisonniers</string>
     <string name="settings_theme_group_accessibility">Accessibilité</string>

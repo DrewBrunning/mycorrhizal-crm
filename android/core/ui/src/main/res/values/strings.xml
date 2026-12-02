@@ -685,6 +685,7 @@
     <string name="settings_theme_light">Light mode</string>
     <string name="settings_theme_dark">Dark mode</string>
     <string name="settings_color_theme">Colour theme</string>
+    <string name="settings_color_theme_current">Colour theme: %1$s</string>
     <string name="settings_theme_group_everyday">Everyday</string>
     <string name="settings_theme_group_seasonal">Seasonal</string>
     <string name="settings_theme_group_accessibility">Accessibility</string>
