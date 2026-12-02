@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +81,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -386,7 +387,7 @@ fun MycorrhizalApp(
     // never re-runs over it -- the same guarantee MainScaffold's effect gave.
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val drawerOpen = drawerState.isOpen
-    val activity = LocalContext.current as android.app.Activity
+    val activity = checkNotNull(LocalActivity.current) { "not hosted in an Activity" }
     val primaryArgb = MaterialTheme.colorScheme.primary.toArgbCompat()
     // #3114: the app bar (and so the status bar behind it) is the light palette's brand
     // colour in both modes, not the mode's `primary`.
@@ -617,7 +618,7 @@ private fun MainScaffold(
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
     val scope = rememberCoroutineScope()
-    val activity = LocalContext.current as android.app.Activity
+    val activity = checkNotNull(LocalActivity.current) { "not hosted in an Activity" }
     // M25: the language setting needs the whole activity recreated so
     // attachBaseContext re-wraps resources in the new locale.
     val recreateActivity = { activity.recreate() }

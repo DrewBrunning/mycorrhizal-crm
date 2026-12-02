@@ -182,11 +182,17 @@ export function androidKotlin(themes) {
   const fields = ALL_ROLES.map(camelPath);
   const ctor = (mode, ind) =>
     `ThemeColors(\n${ALL_ROLES.map((r) => `${ind}    ${camelPath(r)} = ${ktColor(getPath(mode, r).hex)}`).join(',\n')}\n${ind})`;
+  const avatars = (mode, ind) =>
+    `listOf(\n${mode.avatar
+      .map((a) => `${ind}    AvatarColor(${ktColor(a.main.hex)}, ${ktColor(a.contrastText.hex)})`)
+      .join(',\n')}\n${ind})`;
   const entries = themes
     .map(
       (t) => `        "${t.id}" to ThemePalette(
             light = ${ctor(t.light, '            ')},
             dark = ${ctor(t.dark, '            ')},
+            lightAvatar = ${avatars(t.light, '            ')},
+            darkAvatar = ${avatars(t.dark, '            ')},
             tier = ThemeTier.${t.tier.toUpperCase().replace('-', '_')},
             group = ThemeGroup.${t.group.toUpperCase()},
             sortOrder = ${t.sortOrder},
@@ -209,9 +215,14 @@ data class ThemeColors(
 ${fields.map((f) => `    val ${f}: Color`).join(',\n')}
 )
 
+/** One photo-less avatar fill and the label colour that clears the tier's text floor on it (#3183). */
+data class AvatarColor(val main: Color, val contrastText: Color)
+
 data class ThemePalette(
     val light: ThemeColors,
     val dark: ThemeColors,
+    val lightAvatar: List<AvatarColor>,
+    val darkAvatar: List<AvatarColor>,
     val tier: ThemeTier,
     val group: ThemeGroup,
     val sortOrder: Int,

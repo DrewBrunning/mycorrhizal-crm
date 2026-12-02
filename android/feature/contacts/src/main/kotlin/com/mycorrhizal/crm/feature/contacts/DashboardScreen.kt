@@ -75,7 +75,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.feature.tracking.QuickCaptureSheet
 import com.mycorrhizal.crm.model.network.Birthday
@@ -342,7 +342,13 @@ internal fun DashboardContent(
             )
         }
         if (state.favorites.isEmpty()) {
-            item { DashboardEmptyRow(stringResource(R.string.dashboard_no_favorites)) }
+            item {
+                EmptyState(
+                    title = stringResource(R.string.dashboard_no_favorites),
+                    body = stringResource(R.string.dashboard_no_favorites_body),
+                    icon = Icons.Outlined.Star
+                )
+            }
         } else {
             items(state.favorites, key = { dashboardKey("favorite", it.id) }) { contact ->
                 FavoriteContactRow(contact, onClick = { onOpenContact(contact.id) })
@@ -442,7 +448,13 @@ internal fun DashboardContent(
             )
         }
         if (state.birthdays.isEmpty()) {
-            item { DashboardEmptyRow(stringResource(R.string.dashboard_no_birthdays)) }
+            item {
+                EmptyState(
+                    title = stringResource(R.string.dashboard_no_birthdays),
+                    body = stringResource(R.string.dashboard_no_birthdays_body),
+                    icon = Icons.Outlined.Cake
+                )
+            }
         } else {
             items(state.birthdays, key = { dashboardKey("birthday", it.contactId) }) { birthday ->
                 BirthdayRow(birthday, dateFormat, onClick = {
@@ -463,6 +475,7 @@ internal fun DashboardContent(
             item {
                 EmptyState(
                     title = stringResource(R.string.dashboard_no_reminders),
+                    body = stringResource(R.string.dashboard_no_reminders_body),
                     icon = Icons.Outlined.Notifications,
                     actionLabel = stringResource(R.string.dashboard_add_reminder),
                     onAction = onCreateReminder
@@ -759,7 +772,9 @@ private fun OverdueRow(cadence: OverdueCadence, dateFormat: String, onClick: () 
             ContactAvatar(
                 photoUri = cadence.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = cadence.contactId.toString(),
+                name = name
             )
             // Issue #1761: the status chip lives under the name, not beside it.
             // Sharing the width with a fixed chip squeezed the name/date column
@@ -818,7 +833,9 @@ private fun DataDecayRow(
             ContactAvatar(
                 photoUri = overdue.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = overdue.contactId.toString(),
+                name = name
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.bodyLarge)
@@ -907,7 +924,9 @@ private fun ReachOutRow(
             ContactAvatar(
                 photoUri = suggestion.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = suggestion.contactId.toString(),
+                name = suggestion.contactName
             )
             // Issue #1761: same reflow as OverdueRow — the chip under the text
             // keeps the name/change column wide enough at font scale 2.0.
@@ -958,7 +977,9 @@ private fun BirthdayRow(birthday: Birthday, dateFormat: String, onClick: () -> U
             ContactAvatar(
                 photoUri = birthday.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = birthday.contactId.toString(),
+                name = birthday.name
             )
             Column {
                 Text(birthday.name, style = MaterialTheme.typography.bodyLarge)
@@ -1069,7 +1090,11 @@ private fun RandomContactRow(contact: DashboardRandomContact, onClick: () -> Uni
             ContactAvatar(
                 photoUri = contact.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = contact.id.toString(),
+                givenName = contact.firstname,
+                familyName = contact.lastname,
+                name = randomContactName(contact)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(randomContactName(contact), style = MaterialTheme.typography.bodyLarge)
@@ -1138,7 +1163,11 @@ private fun FavoriteContactRow(contact: DashboardRandomContact, onClick: () -> U
             ContactAvatar(
                 photoUri = contact.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = contact.id.toString(),
+                givenName = contact.firstname,
+                familyName = contact.lastname,
+                name = randomContactName(contact)
             )
             Text(randomContactName(contact), style = MaterialTheme.typography.bodyLarge)
         }

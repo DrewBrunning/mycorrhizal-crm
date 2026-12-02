@@ -1910,7 +1910,7 @@
       "moveDown": "{{name}} nach unten verschieben",
       "deleteDialog": {
         "title": "Benutzerdefiniertes Feld löschen",
-        "message": "Möchten Sie das Feld \"{{fieldName}}\" wirklich löschen? Dies entfernt das Feld von allen Kontakten.",
+        "message": "Möchten Sie das Feld \"{{fieldName}}\" wirklich löschen? Dadurch werden die in diesem Feld gespeicherten Werte bei allen Kontakten dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.",
         "cancel": "Abbrechen",
         "confirm": "Löschen"
       }

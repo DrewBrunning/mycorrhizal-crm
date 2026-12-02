@@ -1950,7 +1950,7 @@
       "moveDown": "Déplacer {{name}} vers le bas",
       "deleteDialog": {
         "title": "Supprimer le champ personnalisé",
-        "message": "Êtes-vous sûr de vouloir supprimer le champ \"{{fieldName}}\" ? Cela supprimera le champ de tous les contacts.",
+        "message": "Êtes-vous sûr de vouloir supprimer le champ \"{{fieldName}}\" ? Cela supprime définitivement les valeurs enregistrées dans ce champ pour tous les contacts et ne peut pas être annulé.",
         "cancel": "Annuler",
         "confirm": "Supprimer"
       }

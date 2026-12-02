@@ -45,7 +45,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.BriefingRelationship
 import com.mycorrhizal.crm.model.network.BriefingUpcomingDate
@@ -347,7 +347,9 @@ private fun PrepHeader(briefing: ContactBriefing) {
             ContactAvatar(
                 photoUri = briefing.photoThumbnail,
                 contentDescription = null,
-                size = 56.dp
+                size = 56.dp,
+                seed = briefing.contactId.toString(),
+                name = briefing.name
             )
             Column(modifier = Modifier.weight(1f)) {
                 // #208: the contact name is the de facto page heading but

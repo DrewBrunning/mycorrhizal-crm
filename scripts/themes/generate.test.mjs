@@ -124,3 +124,11 @@ test('android ThemePalette carries aaaBrandSurface (#3114)', () => {
     assert.match(entry(id), new RegExp(`\\n {12}focusRingWidth = \\d+,\\n {12}aaaBrandSurface = ${aaa}\\n$`), `${id} aaaBrandSurface`);
   }
 });
+
+test('android ThemePalette carries each mode avatar palette (#3183)', () => {
+  const kt = generate('android', themes)[ANDROID_PATH];
+  assert.match(kt, /data class AvatarColor\(val main: Color, val contrastText: Color\)/);
+  assert.match(kt, /val lightAvatar: List<AvatarColor>,\n\s+val darkAvatar: List<AvatarColor>,/);
+  const fills = kt.match(/AvatarColor\(Color\(0x[0-9A-F]{8}\), Color\(0x[0-9A-F]{8}\)\)/g) ?? [];
+  assert.equal(fills.length, themes.length * 16);
+});

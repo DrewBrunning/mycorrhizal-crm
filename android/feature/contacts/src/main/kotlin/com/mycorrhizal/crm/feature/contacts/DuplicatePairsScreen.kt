@@ -47,7 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.DuplicatePair
@@ -341,7 +341,11 @@ private fun DuplicateContactLine(contact: ContactSummary, modifier: Modifier = M
         ContactAvatar(
             photoUri = contact.photoThumbnail ?: contact.photo,
             contentDescription = contact.displayName,
-            size = 40.dp
+            size = 40.dp,
+            seed = contact.id.toString(),
+            givenName = contact.firstname,
+            familyName = contact.lastname,
+            name = contact.displayName
         )
         Column(modifier = Modifier.padding(start = 8.dp)) {
             Text(

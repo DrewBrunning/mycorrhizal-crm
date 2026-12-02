@@ -119,39 +119,9 @@ class ThemeContrastTest {
 
     // --- #3076: the same floors over every generated palette -----------------
 
-    private data class Floors(
-        val textPrimary: Double,
-        val text: Double,
-        val nonText: Double,
-        val border: Double,
-        val subtle: Double
-    )
-
-    private fun floorsFor(tier: ThemeTier) = when (tier) {
-        ThemeTier.STANDARD -> Floors(
-            textPrimary = 7.0,
-            text = 4.5,
-            nonText = 3.0,
-            border = 3.0,
-            subtle = 1.2
-        )
-
-        ThemeTier.HIGH_CONTRAST -> Floors(
-            textPrimary = 10.0,
-            text = 7.0,
-            nonText = 4.5,
-            border = 4.5,
-            subtle = 4.5
-        )
-
-        ThemeTier.LOW_CONTRAST -> Floors(
-            textPrimary = 3.0,
-            text = 3.0,
-            nonText = 3.0,
-            border = 3.0,
-            subtle = 1.2
-        )
-    }
+    // The tier floors live in ThemeContrastFloors (#3169) so the on-device rendered-text pass
+    // reads the same numbers.
+    private fun floorsFor(tier: ThemeTier) = ThemeContrastFloors.forTier(tier)
 
     private fun roleFills(c: ThemeColors) = mapOf(
         "primary" to (c.primaryMain to c.primaryContrastText),
@@ -171,7 +141,12 @@ class ThemeContrastTest {
         "info" to c.infoDark
     )
 
-    private fun assertGroundPairs(id: String, mode: String, c: ThemeColors, f: Floors) {
+    private fun assertGroundPairs(
+        id: String,
+        mode: String,
+        c: ThemeColors,
+        f: ThemeContrastFloors
+    ) {
         val grounds = listOf(
             "background.default" to c.backgroundDefault,
             "background.paper" to c.backgroundPaper,
@@ -231,7 +206,7 @@ class ThemeContrastTest {
         }
     }
 
-    private fun assertRoleLabels(id: String, mode: String, c: ThemeColors, f: Floors) {
+    private fun assertRoleLabels(id: String, mode: String, c: ThemeColors, f: ThemeContrastFloors) {
         val darks = roleDarks(c)
         for ((role, colors) in roleFills(c)) {
             val (main, label) = colors
@@ -275,6 +250,27 @@ class ThemeContrastTest {
                 val f = floorsFor(palette.tier)
                 assertGroundPairs(id, mode, c, f)
                 assertRoleLabels(id, mode, c, f)
+            }
+        }
+    }
+
+    // --- #3183: photo-less avatar fills ----------------------------------------
+
+    @Test
+    fun `every generated theme carries eight avatar fills that clear their tier's text floor`() {
+        GeneratedThemes.forEach { (id, palette) ->
+            val f = floorsFor(palette.tier)
+            listOf("light" to palette.light, "dark" to palette.dark).forEach { (mode, _) ->
+                val fills = if (mode == "light") palette.lightAvatar else palette.darkAvatar
+                assertTrue("$id/$mode avatar palette size", fills.size == 8)
+                fills.forEachIndexed { i, fill ->
+                    assertContrast(
+                        fill.contrastText,
+                        fill.main,
+                        f.text,
+                        "$id/$mode avatar[$i] contrastText on main"
+                    )
+                }
             }
         }
     }

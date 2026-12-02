@@ -162,6 +162,10 @@ class DefaultSessionManager(
     override suspend fun setServerUrl(serverUrl: String) {
         stateMutex.withLock {
             val trimmed = serverUrl.trim().trimEnd('/')
+            // Issue #3148: the Auth screen persists every keystroke, so emptying
+            // the field must not erase the remembered server (or mint a profile
+            // with no URL). Forgetting a server is the explicit removeProfile.
+            if (trimmed.isEmpty()) return@withLock
             val active = activeProfile()
             if (active == null) {
                 // No profile yet: the first URL typed on the Auth screen creates

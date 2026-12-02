@@ -1950,7 +1950,7 @@
       "moveDown": "Move {{name}} down",
       "deleteDialog": {
         "title": "Delete Custom Field",
-        "message": "Are you sure you want to delete the field \"{{fieldName}}\"? This will remove the field from all contacts.",
+        "message": "Are you sure you want to delete the field \"{{fieldName}}\"? This permanently deletes the values stored in this field on every contact and cannot be undone.",
         "cancel": "Cancel",
         "confirm": "Delete"
       }

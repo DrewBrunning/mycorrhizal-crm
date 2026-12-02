@@ -58,6 +58,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.ui.avatar.InitialsAvatar
+import com.mycorrhizal.crm.ui.avatar.avatarPaletteIndex
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -91,6 +93,7 @@ fun ThemeGalleryScreen(themeId: String, darkTheme: Boolean) {
                 ChipsSection()
                 CardsSection()
                 ListsSection()
+                AvatarsSection()
                 NavigationSection()
                 FeedbackSection()
                 StatusRolesSection()
@@ -284,6 +287,28 @@ private fun ListsSection() {
         }
     }
 }
+
+@Composable
+private fun AvatarsSection() {
+    val people = listOf("AL", "MB", "C", "JD", "RK", "SO", "TN", "WP")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Avatars")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // One per palette slot, seeded by index so every fill is on screen.
+            people.forEachIndexed { slot, initials ->
+                InitialsAvatar(
+                    initials = initials,
+                    seed = paletteSeedFor(slot),
+                    size = 36.dp
+                )
+            }
+        }
+    }
+}
+
+/** A seed whose [avatarPaletteIndex] is [slot], so the gallery shows each fill once. */
+private fun paletteSeedFor(slot: Int): String =
+    generateSequence(0) { it + 1 }.map { it.toString() }.first { avatarPaletteIndex(it) == slot }
 
 @Composable
 private fun NavigationSection() {

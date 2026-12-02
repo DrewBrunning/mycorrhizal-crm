@@ -1,0 +1,1 @@
+- **Clearer custom-field delete warning** ([#3166](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3166)): deleting a custom field in Settings now says its values on every contact are permanently deleted and cannot be undone, and the data-model docs no longer claim they come back.

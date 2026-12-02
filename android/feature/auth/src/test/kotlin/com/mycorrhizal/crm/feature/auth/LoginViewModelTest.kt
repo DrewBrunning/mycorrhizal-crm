@@ -12,7 +12,10 @@ import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.ProfilesSnapshot
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.data.session.SessionPrefsStorage
+import com.mycorrhizal.crm.data.session.SwitchProfileResult
 import com.mycorrhizal.crm.data.session.TokenStorage
+import com.mycorrhizal.crm.domain.profile.ServerProfile
+import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
@@ -27,6 +30,7 @@ import com.mycorrhizal.crm.testing.MainDispatcherRule
 import com.mycorrhizal.crm.ui.R
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,7 +79,9 @@ class LoginViewModelTest {
         passkeyClient: FakePasskeyClient = FakePasskeyClient(),
         biometricAvailable: Boolean = false,
         deviceGrantToken: String? = "grant-token",
-        localAuthOutcome: LocalAuthOutcome = LocalAuthOutcome.SUCCESS
+        localAuthOutcome: LocalAuthOutcome = LocalAuthOutcome.SUCCESS,
+        profiles: MutableStateFlow<List<ServerProfile>> = MutableStateFlow(emptyList()),
+        activeProfile: MutableStateFlow<ServerProfile?> = MutableStateFlow(null)
     ): Harness {
         val authRepository = mockk<AuthRepository>()
         coEvery { authRepository.observeSession() } returns MutableStateFlow(SessionState())
@@ -87,6 +93,18 @@ class LoginViewModelTest {
         // server URL so the login screen can pre-fill it after a logout.
         coEvery { sessionManager.awaitHydrated() } returns Unit
         coEvery { sessionManager.serverUrl() } returns storedServerUrl
+        // Issue #3148: the remembered-servers list observes the profile list.
+        every { sessionManager.observeProfiles() } returns profiles
+        every { sessionManager.observeActiveProfile() } returns activeProfile
+        coEvery { sessionManager.switchProfile(any(), any()) } returns SwitchProfileResult.Switched
+        coEvery { sessionManager.addRemoteProfile(any(), any()) } answers {
+            ServerProfile(
+                "new",
+                ServerProfileKind.Remote(secondArg()),
+                firstArg<String>().ifBlank { "new" }
+            )
+        }
+        coEvery { sessionManager.removeProfile(any()) } returns Unit
         val deviceGrantRepository = mockk<DeviceGrantRepository>()
         coEvery { deviceGrantRepository.hasStoredGrantFor(any()) } returns biometricAvailable
         coEvery { deviceGrantRepository.storedGrantToken() } returns deviceGrantToken
@@ -1552,5 +1570,107 @@ class LoginViewModelTest {
         assertFalse(h.viewModel.uiState.value.isLoading)
         assertNull(h.viewModel.uiState.value.error)
         coVerify(exactly = 2) { h.authRepository.login("alice", any()) }
+    }
+
+    // --- Issue #3148: remembered servers on the signed-out surface -----------
+
+    private val alpha = ServerProfile(
+        "a",
+        ServerProfileKind.Remote("https://a.example.com"),
+        "Alpha"
+    )
+    private val beta = ServerProfile(
+        "b",
+        ServerProfileKind.Remote("https://b.example.com/api"),
+        "Beta"
+    )
+    private val local = ServerProfile("l", ServerProfileKind.Local, "On this device")
+
+    @Test
+    fun `remembered servers list shows remote profiles with host and active flag`() = runTest {
+        val h = harness(
+            storedServerUrl = "https://a.example.com",
+            profiles = MutableStateFlow(listOf(alpha, local, beta)),
+            activeProfile = MutableStateFlow(alpha)
+        )
+        advanceUntilIdle()
+
+        val servers = h.viewModel.uiState.value.servers
+        assertEquals(listOf("a", "b"), servers.map { it.id })
+        assertEquals(listOf("a.example.com", "b.example.com"), servers.map { it.host })
+        assertEquals(listOf(true, false), servers.map { it.active })
+    }
+
+    @Test
+    fun `selecting a remembered server activates it and fills the field`() = runTest {
+        val active = MutableStateFlow<ServerProfile?>(alpha)
+        val h = harness(
+            storedServerUrl = "https://a.example.com",
+            profiles = MutableStateFlow(listOf(alpha, beta)),
+            activeProfile = active
+        )
+        advanceUntilIdle()
+
+        h.viewModel.onSelectServer("b")
+        advanceUntilIdle()
+
+        coVerify { h.sessionManager.switchProfile("b", true) }
+        assertEquals("https://b.example.com/api", h.viewModel.uiState.value.serverUrl)
+    }
+
+    @Test
+    fun `add server clears the field and the first URL creates a new profile instead of rewriting the old one`() =
+        runTest {
+            val h = harness(
+                storedServerUrl = "https://a.example.com",
+                profiles = MutableStateFlow(listOf(alpha)),
+                activeProfile = MutableStateFlow(alpha)
+            )
+            advanceUntilIdle()
+
+            h.viewModel.onAddServer()
+            assertEquals("", h.viewModel.uiState.value.serverUrl)
+            h.viewModel.onServerUrlChange("https://c.example.com")
+            advanceUntilIdle()
+
+            coVerify { h.sessionManager.addRemoteProfile("", "https://c.example.com") }
+            coVerify { h.sessionManager.switchProfile("new", true) }
+            coVerify(exactly = 0) { h.sessionManager.setServerUrl("https://c.example.com") }
+        }
+
+    @Test
+    fun `forgetting a server removes that profile only after the explicit call`() = runTest {
+        val h = harness(
+            storedServerUrl = "https://a.example.com",
+            profiles = MutableStateFlow(listOf(alpha, beta)),
+            activeProfile = MutableStateFlow(alpha)
+        )
+        advanceUntilIdle()
+
+        h.viewModel.onForgetServer("b")
+        advanceUntilIdle()
+
+        coVerify { h.sessionManager.removeProfile("b") }
+    }
+
+    @Test
+    fun `keystrokes after the first one of a new server wait for the profile switch`() = runTest {
+        val h = harness(
+            storedServerUrl = "https://a.example.com",
+            profiles = MutableStateFlow(listOf(alpha)),
+            activeProfile = MutableStateFlow(alpha)
+        )
+        advanceUntilIdle()
+        h.viewModel.onAddServer()
+
+        h.viewModel.onServerUrlChange("h")
+        h.viewModel.onServerUrlChange("ht")
+        advanceUntilIdle()
+
+        coVerifyOrder {
+            h.sessionManager.addRemoteProfile("", "h")
+            h.sessionManager.switchProfile("new", true)
+            h.sessionManager.setServerUrl("ht")
+        }
     }
 }

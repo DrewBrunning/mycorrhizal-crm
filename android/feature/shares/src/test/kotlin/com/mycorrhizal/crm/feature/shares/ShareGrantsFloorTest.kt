@@ -48,6 +48,7 @@ class ShareGrantsFloorTest {
         val empty = Result.success(ContactSharesPage())
         coEvery { repository.listIncoming(any(), any()) } returns empty
         coEvery { repository.listOutgoing(any(), any()) } returns empty
+        val screenViewModel = ContactSharesViewModel(repository)
         composeTestRule.setContent {
             CompositionLocalProvider(LocalServerVersion provides version) {
                 MycorrhizalTheme {
@@ -55,7 +56,7 @@ class ShareGrantsFloorTest {
                         onMenuClick = {},
                         onOpenSharedWithMe = {},
                         onOpenSharedByMe = {},
-                        viewModel = ContactSharesViewModel(repository)
+                        viewModel = screenViewModel
                     )
                 }
             }

@@ -35,7 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.feature.contacts.ContactAvatar
@@ -299,7 +299,13 @@ private fun MemberRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ContactAvatar(photoUri = photoUri, contentDescription = null, size = 40.dp)
+        ContactAvatar(
+            photoUri = photoUri,
+            contentDescription = null,
+            size = 40.dp,
+            seed = resolvedContactId?.toString(),
+            name = displayName
+        )
         Text(
             text = displayName,
             style = MaterialTheme.typography.bodyLarge,

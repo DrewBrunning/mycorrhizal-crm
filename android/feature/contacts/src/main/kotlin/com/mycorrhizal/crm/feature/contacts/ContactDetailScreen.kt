@@ -130,7 +130,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -566,6 +566,8 @@ fun ContactDetailScreen(
                                     card?.displayName.orEmpty()
                                 ),
                                 size = 36.dp,
+                                seed = contact.id.toString(),
+                                name = card?.displayName,
                                 onClick = onUploadProfilePicture,
                                 onClickLabel = stringResource(R.string.contacts_photo_change)
                             )
@@ -1574,6 +1576,8 @@ fun ContactDetailContent(
                         card?.displayName.orEmpty()
                     ),
                     size = 120.dp,
+                    seed = contact.id.toString(),
+                    name = card?.displayName,
                     onClick = onUploadProfilePicture,
                     onClickLabel = stringResource(R.string.contacts_photo_change)
                 )

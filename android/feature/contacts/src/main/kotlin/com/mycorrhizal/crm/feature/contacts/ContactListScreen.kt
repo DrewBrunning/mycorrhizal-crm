@@ -81,7 +81,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -1191,7 +1191,11 @@ fun ContactListItem(
                 R.string.contacts_photo_description,
                 contact.displayName
             ),
-            size = 40.dp
+            size = 40.dp,
+            seed = contact.id.toString(),
+            givenName = contact.firstname,
+            familyName = contact.lastname,
+            name = contact.displayName
         )
         Column(modifier = Modifier.weight(1f)) {
             Row(
