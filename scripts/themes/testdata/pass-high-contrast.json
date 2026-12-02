@@ -1,6 +1,7 @@
 {
   "id": "pass-high-contrast",
   "label": "Fixture HC",
+  "description": "Test fixture pass-high-contrast.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "high-contrast",

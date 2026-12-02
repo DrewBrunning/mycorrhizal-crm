@@ -1,6 +1,7 @@
 {
   "id": "tritanopia",
-  "label": "Tritanopia",
+  "label": "Wild Orchid",
+  "description": "Blue-yellow safe, for tritanopia.",
   "group": "accessibility",
   "sortOrder": 50,
   "tier": "standard",

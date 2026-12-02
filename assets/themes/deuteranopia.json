@@ -1,6 +1,7 @@
 {
   "id": "deuteranopia",
-  "label": "Deuteranopia",
+  "label": "Indigo Milkcap",
+  "description": "Red-green safe, for deuteranopia and deuteranomaly.",
   "group": "accessibility",
   "sortOrder": 40,
   "tier": "standard",

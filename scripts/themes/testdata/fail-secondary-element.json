@@ -1,6 +1,7 @@
 {
   "id": "fail-secondary-element",
   "label": "Fixture Secondary Not An Element",
+  "description": "Test fixture fail-secondary-element.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

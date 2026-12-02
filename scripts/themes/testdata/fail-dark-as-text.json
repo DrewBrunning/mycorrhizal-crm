@@ -1,6 +1,7 @@
 {
   "id": "fail-dark-as-text",
   "label": "Fixture Hover Shade Too Light As Text",
+  "description": "Test fixture fail-dark-as-text.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

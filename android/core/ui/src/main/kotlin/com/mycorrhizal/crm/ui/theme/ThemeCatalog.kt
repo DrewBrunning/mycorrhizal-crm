@@ -30,14 +30,23 @@ fun themeSwatches(colors: ThemeColors): List<Color> =
  * become underscores, e.g. `theme_high_contrast`). Falls back to the id so a
  * theme file added without a translation still renders.
  */
-@SuppressLint("DiscouragedApi") // theme ids are data; the label key is derived from the id
 @Composable
-fun themeDisplayName(themeId: String): String {
+fun themeDisplayName(themeId: String): String = themeString(themeKey(themeId)) ?: themeId
+
+/**
+ * The one-line description shown under the name in the picker, from the
+ * `theme_<id>_description` string resource; null when a theme file was added
+ * without one.
+ */
+@Composable
+fun themeDescription(themeId: String): String? = themeString(themeKey(themeId) + "_description")
+
+private fun themeKey(themeId: String) = "theme_" + themeId.replace('-', '_')
+
+@SuppressLint("DiscouragedApi") // theme ids are data; the string key is derived from the id
+@Composable
+private fun themeString(key: String): String? {
     val resources = LocalResources.current
-    val resId = resources.getIdentifier(
-        "theme_" + themeId.replace('-', '_'),
-        "string",
-        LocalContext.current.packageName
-    )
-    return if (resId != 0) stringResource(resId) else themeId
+    val resId = resources.getIdentifier(key, "string", LocalContext.current.packageName)
+    return if (resId != 0) stringResource(resId) else null
 }

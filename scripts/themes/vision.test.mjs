@@ -33,11 +33,11 @@ const TEXT_ROLES = ['primary', ...STATUS];
  */
 const TARGETS = {
   deuteranopia: 'deuteranopia',
-  graphite: 'monochromacy',
+  inkcap: 'monochromacy',
   'high-contrast': undefined,
   'low-contrast': undefined,
   mycorrhizal: undefined,
-  professional: undefined,
+  cornflower: undefined,
   protanopia: 'protanopia',
   tritanopia: 'tritanopia',
 };
@@ -51,7 +51,7 @@ const MINIMA = {
   protanopia: { light: 0.145, dark: 0.1381 },
   deuteranopia: { light: 0.1325, dark: 0.1386 },
   tritanopia: { light: 0.1437, dark: 0.1189 },
-  graphite: { light: 0.0896, dark: 0.0829 },
+  inkcap: { light: 0.0896, dark: 0.0829 },
 };
 
 const pairList = (monochromacy) => {

@@ -57,8 +57,8 @@ const contentOffset = (el: Element): number => {
 type SelectionTokens = { action?: { selected?: string } };
 
 const CASES: Array<[string, 'light' | 'dark']> = [
-  ['professional', 'light'],
-  ['graphite', 'dark'],
+  ['cornflower', 'light'],
+  ['inkcap', 'dark'],
 ];
 
 const COMPONENTS: Array<[string, (selected: boolean, label: string) => ReactElement]> = [

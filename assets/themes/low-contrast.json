@@ -1,6 +1,7 @@
 {
   "id": "low-contrast",
-  "label": "Low contrast",
+  "label": "Lichen",
+  "description": "Reduced glare, with softer contrast for light sensitivity.",
   "group": "accessibility",
   "sortOrder": 20,
   "tier": "low-contrast",

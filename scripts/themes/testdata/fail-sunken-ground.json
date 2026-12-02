@@ -1,6 +1,7 @@
 {
   "id": "fail-sunken-ground",
   "label": "Fixture Sunken Ground",
+  "description": "Test fixture fail-sunken-ground.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

@@ -33,15 +33,15 @@ async function pickTheme(page: Page, id: string): Promise<void> {
 test.describe('Theme picker', () => {
   test('selecting a theme repaints the page and persists across a reload', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('themePreference', 'light'));
-    const expected = hexToRgb(THEME_TOKENS.graphite.light.background.default);
-    await pickTheme(page, 'graphite');
+    const expected = hexToRgb(THEME_TOKENS.inkcap.light.background.default);
+    await pickTheme(page, 'inkcap');
 
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
-    expect(await page.evaluate(() => localStorage.getItem('themeId'))).toBe('graphite');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'inkcap');
+    expect(await page.evaluate(() => localStorage.getItem('themeId'))).toBe('inkcap');
     await expect.poll(() => bodyBackground(page)).toBe(expected);
 
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'inkcap');
     await expect.poll(() => bodyBackground(page)).toBe(expected);
   });
 

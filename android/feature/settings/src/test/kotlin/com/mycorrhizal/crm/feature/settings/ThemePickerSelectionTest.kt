@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,7 +37,7 @@ class ThemePickerSelectionTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private val active = "professional"
+    private val active = "cornflower"
     private val other = "mycorrhizal"
 
     private fun openPicker(dark: Boolean) {
@@ -69,6 +70,17 @@ class ThemePickerSelectionTest {
             x++
         }
         return run
+    }
+
+    @Test
+    fun `every option shows its theme description under the name`() {
+        openPicker(dark = false)
+        composeTestRule.onNodeWithTag(themeOptionTag(active))
+            .assertTextContains("Cornflower")
+            .assertTextContains("Crisp blue on cool white.")
+        composeTestRule.onNodeWithTag(themeOptionTag("deuteranopia"))
+            .assertTextContains("Indigo Milkcap")
+            .assertTextContains("Red-green safe, for deuteranopia and deuteranomaly.")
     }
 
     private fun assertActiveOption(dark: Boolean) {

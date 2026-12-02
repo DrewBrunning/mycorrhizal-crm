@@ -16,7 +16,7 @@ const MASK_URL = 'url(/mycorrhizal-logo-light_512.png)';
  * The Mycorrhizal mark, painted with `primary.main`.
  *
  * A CSS mask is used rather than an `<img>` or a hue-rotate filter: the fill
- * is exactly the theme role (including Graphite's near-black and Professional's
+ * is exactly the theme role (including Inkcap's near-black and Cornflower's
  * blue), and the anti-aliased edges stay crisp. `role="img"` plus `aria-label`
  * replaces the image's native alt text.
  */

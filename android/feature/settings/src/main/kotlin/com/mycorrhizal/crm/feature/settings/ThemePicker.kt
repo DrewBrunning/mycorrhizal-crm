@@ -41,6 +41,7 @@ import com.mycorrhizal.crm.ui.theme.ThemeGroup
 import com.mycorrhizal.crm.ui.theme.ThemeTier
 import com.mycorrhizal.crm.ui.theme.resolveThemeId
 import com.mycorrhizal.crm.ui.theme.themeColors
+import com.mycorrhizal.crm.ui.theme.themeDescription
 import com.mycorrhizal.crm.ui.theme.themeDisplayName
 import com.mycorrhizal.crm.ui.theme.themeSwatches
 import com.mycorrhizal.crm.ui.theme.themesByGroup
@@ -116,10 +117,16 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
                             text = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     ThemeSwatches(id, darkTheme)
-                                    Text(
-                                        text = themeDisplayName(id),
-                                        modifier = Modifier.padding(start = 12.dp)
-                                    )
+                                    Column(modifier = Modifier.padding(start = 12.dp)) {
+                                        Text(text = themeDisplayName(id))
+                                        themeDescription(id)?.let {
+                                            Text(
+                                                text = it,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                 }
                             },
                             modifier = Modifier.testTag(themeOptionTag(id))

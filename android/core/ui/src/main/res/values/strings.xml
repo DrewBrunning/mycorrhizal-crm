@@ -688,15 +688,31 @@
     <string name="settings_theme_group_everyday">Everyday</string>
     <string name="settings_theme_group_seasonal">Seasonal</string>
     <string name="settings_theme_group_accessibility">Accessibility</string>
+    <!-- mycorrhiza -->
     <string name="theme_mycorrhizal">Mycorrhizal</string>
-    <string name="theme_professional">Professional</string>
-    <string name="theme_graphite">Graphite</string>
-    <string name="theme_high_contrast">High contrast</string>
-    <string name="theme_low_contrast">Low contrast</string>
-    <string name="theme_protanopia">Protanopia</string>
-    <string name="theme_deuteranopia">Deuteranopia</string>
-    <string name="theme_tritanopia">Tritanopia</string>
-    <string name="settings_theme_low_contrast_note">Low contrast is an opt-in comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.</string>
+    <string name="theme_mycorrhizal_description">Moss green on warm cream.</string>
+    <!-- Centaurea cyanus -->
+    <string name="theme_cornflower">Cornflower</string>
+    <string name="theme_cornflower_description">Crisp blue on cool white.</string>
+    <!-- Coprinopsis atramentaria -->
+    <string name="theme_inkcap">Inkcap</string>
+    <string name="theme_inkcap_description">Greyscale, with no colour.</string>
+    <!-- Gentiana (gentian) -->
+    <string name="theme_high_contrast">Gentian</string>
+    <string name="theme_high_contrast_description">Maximum contrast, with thicker borders and focus rings.</string>
+    <!-- lichen -->
+    <string name="theme_low_contrast">Lichen</string>
+    <string name="theme_low_contrast_description">Reduced glare, with softer contrast for light sensitivity.</string>
+    <!-- Cortinarius violaceus -->
+    <string name="theme_protanopia">Violet Cort</string>
+    <string name="theme_protanopia_description">Red-green safe, for protanopia and protanomaly.</string>
+    <!-- Lactarius indigo -->
+    <string name="theme_deuteranopia">Indigo Milkcap</string>
+    <string name="theme_deuteranopia_description">Red-green safe, for deuteranopia and deuteranomaly.</string>
+    <!-- wild orchid (Orchidaceae) -->
+    <string name="theme_tritanopia">Wild Orchid</string>
+    <string name="theme_tritanopia_description">Blue-yellow safe, for tritanopia.</string>
+    <string name="settings_theme_low_contrast_note">Lichen is an opt-in low-contrast comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.</string>
     <string name="settings_date_format_eu">European (DD.MM.YYYY)</string>
     <string name="settings_date_format_us">US (MM/DD/YYYY)</string>
     <string name="settings_date_format_iso">ISO (YYYY-MM-DD)</string>

@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * #3110 (web #3094 parity): the brand mark is painted with the active theme's primary, so the
- * fixed green PNG no longer clashes with Professional, Graphite and the accessibility themes.
+ * fixed green PNG no longer clashes with Cornflower, Inkcap and the accessibility themes.
  * [BrandLogo] tints `R.drawable.ic_brand_logo` with `colorScheme.primary` via `SrcIn`, keeping
  * the PNG's alpha as the shape (web's CSS mask).
  */
@@ -77,10 +77,10 @@ class BrandLogoTest {
     }
 
     @Test
-    fun `the logo is painted in professional's primary`() = assertTintedWithPrimary("professional")
+    fun `the logo is painted in cornflower's primary`() = assertTintedWithPrimary("cornflower")
 
     @Test
-    fun `the logo is painted in graphite's primary`() = assertTintedWithPrimary("graphite")
+    fun `the logo is painted in inkcap's primary`() = assertTintedWithPrimary("inkcap")
 
     // Tests run with the module directory (android/core/ui) as the working directory.
     private val androidRoot = File("../..").canonicalFile

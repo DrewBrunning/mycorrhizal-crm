@@ -1,6 +1,7 @@
 {
   "id": "fail-missing-dark",
   "label": "Fixture Standard",
+  "description": "Test fixture fail-missing-dark.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

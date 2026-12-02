@@ -136,7 +136,7 @@ val GeneratedThemes: Map<String, ThemePalette> =
             focusRingWidth = 2,
             aaaBrandSurface = true
         ),
-        "professional" to ThemePalette(
+        "cornflower" to ThemePalette(
             light = ThemeColors(
                 primaryMain = Color(0xFF2D68DD),
                 primaryContrastText = Color(0xFFFFFFFF),
@@ -214,7 +214,7 @@ val GeneratedThemes: Map<String, ThemePalette> =
             focusRingWidth = 2,
             aaaBrandSurface = false
         ),
-        "graphite" to ThemePalette(
+        "inkcap" to ThemePalette(
             light = ThemeColors(
                 primaryMain = Color(0xFF6D6D6D),
                 primaryContrastText = Color(0xFFFFFFFF),

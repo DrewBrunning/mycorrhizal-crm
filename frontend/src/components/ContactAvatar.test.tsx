@@ -34,14 +34,14 @@ test('the fill is deterministic for a contact seed', () => {
 test('different themes use their own avatar palettes', () => {
   const index = avatarPaletteIndex('uid-beth');
   const mycorrhizal = buildThemeFor('mycorrhizal', 'light').palette.avatar[index].main;
-  const graphite = buildThemeFor('graphite', 'light').palette.avatar[index].main;
-  expect(mycorrhizal).not.toBe(graphite);
+  const inkcap = buildThemeFor('inkcap', 'light').palette.avatar[index].main;
+  expect(mycorrhizal).not.toBe(inkcap);
 
   renderAvatar('mycorrhizal', 'light');
   expect(screen.getByTestId('contact-avatar')).toHaveStyle({ backgroundColor: mycorrhizal });
   cleanup();
-  renderAvatar('graphite', 'light');
-  expect(screen.getByTestId('contact-avatar')).toHaveStyle({ backgroundColor: graphite });
+  renderAvatar('inkcap', 'light');
+  expect(screen.getByTestId('contact-avatar')).toHaveStyle({ backgroundColor: inkcap });
 });
 
 test('a photo keeps its accessible alt text', () => {

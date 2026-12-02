@@ -1581,7 +1581,7 @@
       "palette": {
         "label": "Tema colore",
         "description": "Scegli la combinazione di colori. Funziona insieme alla modalità chiara o scura qui sopra.",
-        "lowContrastNote": "Il contrasto basso è un tema di comfort facoltativo. Testo e bordi sono volutamente sotto il contrasto minimo WCAG AA, quindi per alcune persone la lettura sarà più difficile.",
+        "lowContrastNote": "Lichene è un tema di comfort facoltativo a basso contrasto. Testo e bordi sono volutamente sotto il contrasto minimo WCAG AA, quindi per alcune persone la lettura sarà più difficile.",
         "groups": {
           "everyday": "Di tutti i giorni",
           "seasonal": "Stagionali",
@@ -1589,13 +1589,23 @@
         },
         "names": {
           "mycorrhizal": "Micorriza",
-          "professional": "Professionale",
-          "graphite": "Grafite",
-          "high-contrast": "Contrasto elevato",
-          "low-contrast": "Contrasto basso",
-          "protanopia": "Protanopia",
-          "deuteranopia": "Deuteranopia",
-          "tritanopia": "Tritanopia"
+          "cornflower": "Fiordaliso",
+          "inkcap": "Coprino",
+          "high-contrast": "Genziana",
+          "low-contrast": "Lichene",
+          "protanopia": "Cortinario viola",
+          "deuteranopia": "Lattario indaco",
+          "tritanopia": "Orchidea selvatica"
+        },
+        "descriptions": {
+          "mycorrhizal": "Verde muschio su crema caldo.",
+          "cornflower": "Blu nitido su bianco freddo.",
+          "inkcap": "Scala di grigi, senza colore.",
+          "high-contrast": "Contrasto massimo, con bordi e anelli di focus più spessi.",
+          "low-contrast": "Meno abbagliamento, con un contrasto più morbido per la sensibilità alla luce.",
+          "protanopia": "Sicuro per rosso-verde, per protanopia e protanomalia.",
+          "deuteranopia": "Sicuro per rosso-verde, per deuteranopia e deuteranomalia.",
+          "tritanopia": "Sicuro per blu-giallo, per tritanopia."
         }
       }
     },

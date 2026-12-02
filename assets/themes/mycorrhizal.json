@@ -1,6 +1,7 @@
 {
   "id": "mycorrhizal",
   "label": "Mycorrhizal",
+  "description": "Moss green on warm cream.",
   "group": "everyday",
   "sortOrder": 10,
   "tier": "standard",

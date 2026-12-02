@@ -38,6 +38,17 @@ class ThemeStringsTest {
     }
 
     @Test
+    fun `every generated theme has a description string in every locale`() {
+        for (locale in locales) {
+            val keys = keysFor(locale)
+            for (id in GeneratedThemes.keys) {
+                val key = "theme_" + id.replace('-', '_') + "_description"
+                assertTrue("$locale/strings.xml is missing $key", key in keys)
+            }
+        }
+    }
+
+    @Test
     fun `the picker group headings exist in every locale`() {
         val groups = ThemeGroup.entries.map { "settings_theme_group_" + it.name.lowercase() }
         for (locale in locales) {

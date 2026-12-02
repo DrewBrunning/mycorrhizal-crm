@@ -39,6 +39,11 @@ const DYNAMIC_KEY_SOURCES: readonly DynamicKeySource[] = [
     reason: 'one entry per theme file; a new theme adds its name without a code edit',
   },
   {
+    prefix: 'settings.theme.palette.descriptions.',
+    file: 'components/ThemeSelect.tsx',
+    reason: 'one entry per theme file; a new theme adds its description without a code edit',
+  },
+  {
     prefix: 'settings.theme.palette.groups.',
     file: 'components/ThemeSelect.tsx',
     values: ['everyday', 'seasonal', 'accessibility'],

@@ -71,6 +71,7 @@ export function validateShape(t) {
   if (!t || typeof t !== 'object') return ['theme is not an object'];
   if (typeof t.id !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(t.id)) bad('id must be kebab-case');
   if (typeof t.label !== 'string' || !t.label) bad('label is required');
+  if (typeof t.description !== 'string' || !t.description) bad('description is required');
   if (!GROUPS.includes(t.group)) bad(`group must be one of ${GROUPS.join('|')}`);
   if (!Number.isInteger(t.sortOrder)) bad('sortOrder must be an integer');
   if (!TIERS.includes(t.tier)) bad(`tier must be one of ${TIERS.join('|')}`);

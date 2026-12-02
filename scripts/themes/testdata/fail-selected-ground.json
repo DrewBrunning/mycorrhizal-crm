@@ -1,6 +1,7 @@
 {
   "id": "fail-selected-ground",
   "label": "Fixture Selected Ground",
+  "description": "Test fixture fail-selected-ground.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

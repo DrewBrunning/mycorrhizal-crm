@@ -368,8 +368,8 @@ class ThemeContrastTest {
             assertTrue("$id aaaBrandSurface", GeneratedThemes.getValue(id).aaaBrandSurface)
         }
         assertTrue(
-            "professional makes no AAA claim",
-            !GeneratedThemes.getValue("professional").aaaBrandSurface
+            "cornflower makes no AAA claim",
+            !GeneratedThemes.getValue("cornflower").aaaBrandSurface
         )
     }
 }

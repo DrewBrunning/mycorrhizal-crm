@@ -162,7 +162,7 @@ func TestThemeCodeSelectsThemesArea(t *testing.T) {
 		t.Fatalf("LoadFilters: %v", err)
 	}
 	for _, path := range []string{
-		"assets/themes/graphite.json",
+		"assets/themes/inkcap.json",
 		"frontend/src/themes/buildTheme.ts",
 		"frontend/src/components/Surface.tsx",
 		"scripts/themes/derive.mjs",

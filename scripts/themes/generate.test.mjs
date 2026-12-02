@@ -63,6 +63,12 @@ test('web tokens carry each theme avatar palette', () => {
   assert.match(ts, /avatar: \[\n\s+\{\n\s+main: '#[0-9A-F]{6}',\n\s+contrastText: '#[0-9A-F]{6}'/);
 });
 
+test('web tokens carry each theme description', () => {
+  const ts = generate('web', themes)[WEB_TOKENS_PATH];
+  assert.match(ts, /  description: string;/);
+  for (const t of themes) assert.ok(ts.includes(`description: '${t.description.replace(/'/g, "\\'")}'`), t.id);
+});
+
 test('unknown target is an error', () => {
   assert.throws(() => generate('ios', themes), /unknown target/);
 });

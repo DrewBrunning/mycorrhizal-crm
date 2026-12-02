@@ -29,7 +29,7 @@ Choose between **Use system default**, **Light mode** and **Dark mode**. System 
 
 ## Color theme
 
-Under **Appearance**, below the light/dark **Theme** choice, the **Color theme** picker changes the palette: everyday themes plus accessibility themes such as High contrast and ones for different kinds of colour vision.
+Under **Appearance**, below the light/dark **Theme** choice, the **Color theme** picker changes the palette: everyday themes plus accessibility themes such as Gentian (high contrast) and ones for different kinds of colour vision. Each theme shows a one-line description of how it looks or who it is for.
 
 Mode (light, dark or system default) and colour theme are separate choices that work together. On the web, both are stored locally in your browser and are not synced across devices.
 

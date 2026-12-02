@@ -95,6 +95,7 @@ export function webTokens(themes) {
       const meta = {
         id: t.id,
         label: t.label,
+        description: t.description,
         group: t.group,
         sortOrder: t.sortOrder,
         tier: t.tier,
@@ -122,6 +123,7 @@ export type ThemeTier = 'standard' | 'high-contrast' | 'low-contrast';
 export interface ThemeTokens {
   id: string;
   label: string;
+  description: string;
   group: ThemeGroup;
   sortOrder: number;
   tier: ThemeTier;

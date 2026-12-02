@@ -22,7 +22,7 @@ class StatusBarBackdropTest {
         dark
     ).backgroundDefault
 
-    private val themes = listOf("mycorrhizal", "professional", "high-contrast")
+    private val themes = listOf("mycorrhizal", "cornflower", "high-contrast")
 
     @Test
     fun `edge to edge backdrop is the page surface while expanded and the brand colour when collapsed`() {
@@ -61,7 +61,7 @@ class StatusBarBackdropTest {
 
     @Test
     fun `expanded light mode on API 35 plus gets dark icons over the light page surface`() {
-        for (theme in listOf("mycorrhizal", "professional")) {
+        for (theme in listOf("mycorrhizal", "cornflower")) {
             val s = surface(theme, dark = false)
             val brand = brandBarColorsFor(theme).container
             assertTrue(theme, systemBarNeedsDarkIcons(statusBarBackdrop(37, true, s, brand)))
@@ -72,7 +72,7 @@ class StatusBarBackdropTest {
 
     @Test
     fun `expanded dark mode gets light icons over the dark page surface on every API`() {
-        for (theme in listOf("mycorrhizal", "professional")) {
+        for (theme in listOf("mycorrhizal", "cornflower")) {
             val s = surface(theme, dark = true)
             val brand = brandBarColorsFor(theme).container
             for (api in listOf(33, 35, 37)) {

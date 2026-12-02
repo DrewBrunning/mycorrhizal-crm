@@ -1,6 +1,7 @@
 {
   "id": "fail-border-strong-raised",
   "label": "Fixture Border Strong Fails On Raised",
+  "description": "Test fixture fail-border-strong-raised.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

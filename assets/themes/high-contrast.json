@@ -1,6 +1,7 @@
 {
   "id": "high-contrast",
-  "label": "High contrast",
+  "label": "Gentian",
+  "description": "Maximum contrast, with thicker borders and focus rings.",
   "group": "accessibility",
   "sortOrder": 10,
   "tier": "high-contrast",

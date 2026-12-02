@@ -1546,7 +1546,7 @@
       "palette": {
         "label": "Farbthema",
         "description": "Wählen Sie das Farbschema. Es wirkt zusammen mit dem oben gewählten hellen oder dunklen Modus.",
-        "lowContrastNote": "Niedriger Kontrast ist ein freiwilliges Komfort-Thema. Text und Rahmen unterschreiten bewusst den WCAG-AA-Mindestkontrast; manchen Personen fällt das Lesen dadurch schwerer.",
+        "lowContrastNote": "Flechte ist ein freiwilliges Komfort-Thema mit niedrigem Kontrast. Text und Rahmen unterschreiten bewusst den WCAG-AA-Mindestkontrast; manchen Personen fällt das Lesen dadurch schwerer.",
         "groups": {
           "everyday": "Alltag",
           "seasonal": "Jahreszeiten",
@@ -1554,13 +1554,23 @@
         },
         "names": {
           "mycorrhizal": "Mykorrhiza",
-          "professional": "Professional",
-          "graphite": "Graphit",
-          "high-contrast": "Hoher Kontrast",
-          "low-contrast": "Niedriger Kontrast",
-          "protanopia": "Protanopie",
-          "deuteranopia": "Deuteranopie",
-          "tritanopia": "Tritanopie"
+          "cornflower": "Kornblume",
+          "inkcap": "Tintling",
+          "high-contrast": "Enzian",
+          "low-contrast": "Flechte",
+          "protanopia": "Violetter Schleierling",
+          "deuteranopia": "Indigo-Milchling",
+          "tritanopia": "Wildorchidee"
+        },
+        "descriptions": {
+          "mycorrhizal": "Moosgrün auf warmem Cremeweiß.",
+          "cornflower": "Klares Blau auf kühlem Weiß.",
+          "inkcap": "Graustufen, ohne Farbe.",
+          "high-contrast": "Maximaler Kontrast, mit dickeren Rahmen und Fokusringen.",
+          "low-contrast": "Weniger Blendung, mit sanfterem Kontrast bei Lichtempfindlichkeit.",
+          "protanopia": "Rot-Grün-sicher, für Protanopie und Protanomalie.",
+          "deuteranopia": "Rot-Grün-sicher, für Deuteranopie und Deuteranomalie.",
+          "tritanopia": "Blau-Gelb-sicher, für Tritanopie."
         }
       }
     },

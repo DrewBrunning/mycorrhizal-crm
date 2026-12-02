@@ -116,7 +116,7 @@ class SelectionIndicatorTest {
 
     @Test
     fun `the selected fill and bar follow the theme`() = assertSelected(
-        "professional",
+        "cornflower",
         dark = false
     )
 

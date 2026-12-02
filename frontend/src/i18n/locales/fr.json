@@ -1581,7 +1581,7 @@
       "palette": {
         "label": "Thème de couleurs",
         "description": "Choisissez la palette de couleurs. Elle s'associe au mode clair ou sombre ci-dessus.",
-        "lowContrastNote": "Le contraste faible est un thème de confort facultatif. Son texte et ses bordures sont volontairement sous le contraste minimal WCAG AA : certaines personnes liront plus difficilement.",
+        "lowContrastNote": "Lichen est un thème de confort facultatif à contraste faible. Son texte et ses bordures sont volontairement sous le contraste minimal WCAG AA : certaines personnes liront plus difficilement.",
         "groups": {
           "everyday": "Au quotidien",
           "seasonal": "Saisonniers",
@@ -1589,13 +1589,23 @@
         },
         "names": {
           "mycorrhizal": "Mycorhize",
-          "professional": "Professionnel",
-          "graphite": "Graphite",
-          "high-contrast": "Contraste élevé",
-          "low-contrast": "Contraste faible",
-          "protanopia": "Protanopie",
-          "deuteranopia": "Deutéranopie",
-          "tritanopia": "Tritanopie"
+          "cornflower": "Bleuet",
+          "inkcap": "Coprin",
+          "high-contrast": "Gentiane",
+          "low-contrast": "Lichen",
+          "protanopia": "Cortinaire violet",
+          "deuteranopia": "Lactaire indigo",
+          "tritanopia": "Orchidée sauvage"
+        },
+        "descriptions": {
+          "mycorrhizal": "Vert mousse sur crème chaud.",
+          "cornflower": "Bleu vif sur blanc froid.",
+          "inkcap": "Niveaux de gris, sans couleur.",
+          "high-contrast": "Contraste maximal, avec des bordures et des anneaux de focus plus épais.",
+          "low-contrast": "Moins d’éblouissement, avec un contraste plus doux pour la sensibilité à la lumière.",
+          "protanopia": "Adapté au rouge-vert, pour la protanopie et la protanomalie.",
+          "deuteranopia": "Adapté au rouge-vert, pour la deutéranopie et la deutéranomalie.",
+          "tritanopia": "Adapté au bleu-jaune, pour la tritanopie."
         }
       }
     },

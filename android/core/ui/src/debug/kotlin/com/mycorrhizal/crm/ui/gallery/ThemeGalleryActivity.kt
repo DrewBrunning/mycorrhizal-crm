@@ -7,7 +7,7 @@ import com.mycorrhizal.crm.ui.theme.DEFAULT_THEME_ID
 
 /**
  * Debug-only host for [ThemeGalleryScreen]. Theme and mode come from intent extras:
- * `--es theme professional --ez dark true`. Unknown ids fall back to the default theme.
+ * `--es theme cornflower --ez dark true`. Unknown ids fall back to the default theme.
  */
 class ThemeGalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

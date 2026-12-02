@@ -265,7 +265,7 @@ test.describe('accessibility route scans', {
 // of the palettes where a coloured ToggleButton's selected state failed. MUI
 // tints a `color="primary"` selected button with `action.selected` but keeps
 // the label on primary.main; the theme standard checks primary.main against
-// background.default/paper, never that composite. Graphite dark rendered
+// background.default/paper, never that composite. Inkcap dark rendered
 // primary.main (#888888) on the tint (#2D2D2D) at 3.88:1.
 // ---------------------------------------------------------------------------
 test.describe('Notes filter toggle (#3041)', {
@@ -275,10 +275,10 @@ test.describe('Notes filter toggle (#3041)', {
   },
 }, () => {
   test('selected scope toggle keeps AA contrast on a tinted dark surface', async ({ page }) => {
-    expect(THEME_TOKENS.graphite, 'graphite is the pinned regression palette').toBeTruthy();
+    expect(THEME_TOKENS.inkcap, 'inkcap is the pinned regression palette').toBeTruthy();
     await page.addInitScript(() => {
       localStorage.setItem('themePreference', 'dark');
-      localStorage.setItem('themeId', 'graphite');
+      localStorage.setItem('themeId', 'inkcap');
     });
     await page.goto('/notes');
     await waitForLoading(page);

@@ -1,6 +1,7 @@
 {
   "id": "fail-hc-text-too-bright",
   "label": "Fixture HC",
+  "description": "Test fixture fail-hc-text-too-bright.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "high-contrast",
