@@ -23,6 +23,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Contact, getContacts } from '../api/contacts';
 import {
+  formatHouseholdAddress,
   HOUSEHOLD_ROLES,
   type Household,
   type HouseholdMember,
@@ -227,6 +228,14 @@ export default function HouseholdList({
                 >
                   {t('household.members', { count: householdMembers.length })}
                 </Typography>
+                {formatHouseholdAddress(household.address) && (
+                  <Typography
+                    variant="body2"
+                    sx={{ color: 'text.secondary', mt: 0.5, overflowWrap: 'anywhere' }}
+                  >
+                    {formatHouseholdAddress(household.address)}
+                  </Typography>
+                )}
               </Box>
               <Box
                 sx={{

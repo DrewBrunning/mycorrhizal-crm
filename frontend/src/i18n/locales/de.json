@@ -155,7 +155,11 @@
     "dismissSuggestion": "Verwerfen",
     "suggestionAccepted": "Haushalt aus dem Vorschlag erstellt",
     "suggestionDismissed": "Vorschlag verworfen",
-    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter Einstellungen → Daten prüfen."
+    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter Einstellungen → Daten prüfen.",
+    "address": "Adresse",
+    "livesAt": "Wohnt in",
+    "yourRole": "Rolle: {{role}}",
+    "alsoHere": "Außerdem hier:"
   },
   "circlesTags": {
     "title": "Kreise & Tags",

@@ -1,0 +1,1 @@
+- **Renaming a household no longer erases its shared address** ([#3163](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3163)): the address is now kept when you rename a household or change its type, and you can view and edit it on the Households page. A contact's page also shows which household they live in, with its address and housemates.

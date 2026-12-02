@@ -71,6 +71,7 @@ import ConnectionsPanel from './components/ConnectionsPanel';
 import ContactEntityLinksPanel from './components/ContactEntityLinksPanel';
 import ContactFieldVisibilityDialog from './components/ContactFieldVisibilityDialog';
 import ContactHeader from './components/ContactHeader';
+import ContactHouseholds from './components/ContactHouseholds';
 import ContactImageGallery from './components/ContactImageGallery';
 import ContactInformation from './components/ContactInformation';
 import ContactTimeline from './components/ContactTimeline';
@@ -1614,6 +1615,7 @@ export default function ContactDetailPage() {
 
       {/* People — relationships + connections/graph */}
       <SectionGroup id="people" twoColumn>
+        <ContactHouseholds contactUid={record.uid} />
         <PanelCard
           title={t('relationships.title')}
           actions={

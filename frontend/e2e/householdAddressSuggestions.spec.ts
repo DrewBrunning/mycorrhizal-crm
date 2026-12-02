@@ -61,11 +61,15 @@ test.describe('Address-based household suggestions', () => {
       const householdTitle = page.locator('.MuiTypography-h6', { hasText: eitherOrder });
       await expect(householdTitle).toBeVisible();
 
-      // The suggestion is gone from the list, and the new household persists
-      // after reload.
-      await expect(page.getByText(address)).toBeHidden();
+      // The suggestion is gone from the list (its Accept button with it). The
+      // accepted address now lives on the new household (#3163), so the text
+      // stays visible exactly once, on the household row -- and persists, with
+      // the household, after reload.
+      await expect(page.getByRole('button', { name: 'Accept' })).toBeHidden();
+      await expect(page.getByText(address)).toHaveCount(1);
       await page.reload();
       await expect(householdTitle).toBeVisible();
+      await expect(page.getByText(address)).toHaveCount(1);
     } finally {
       await deleteTestContact(page.request, a.ID);
       await deleteTestContact(page.request, b.ID);

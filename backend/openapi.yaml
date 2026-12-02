@@ -8066,6 +8066,15 @@ paths:
           in: query
           description: When true, also returns a members array for the page's households.
           schema: { type: boolean, default: false }
+        - name: member_vcard_uid
+          in: query
+          description: >
+            When set, returns only the caller's households that contain this
+            contact (matched on the contact's vCard UID). An unknown UID, or
+            one that only appears in another user's households, yields an
+            empty list (200), never an error. Combines with include_members,
+            which still returns every member of the matching households.
+          schema: { type: string, format: uuid }
       responses:
         "401":
           description: Not authenticated (missing or invalid session cookie or full-scope bearer token).
@@ -8159,7 +8168,13 @@ paths:
       operationId: updateHousehold
       tags:
         - Households
-      description: Only name, type, and address are editable; membership lives in the member endpoints.
+      description: >
+        Only name, type, and address are editable; membership lives in the
+        member endpoints. The address follows absent-means-unchanged
+        semantics: a body with no `address` key leaves the stored address
+        untouched (so a rename or type change from a client that does not
+        know about addresses never erases it), `"address": null` clears it,
+        and an address object replaces it.
       requestBody:
         required: true
         content:
@@ -19080,6 +19095,10 @@ components:
           $ref: "#/components/schemas/Address"
     HouseholdInput:
       type: object
+      description: >
+        address semantics: on create, absent or null means none. On update,
+        absent leaves the stored address unchanged, an explicit null clears
+        it, and an object replaces it.
       required: [name, type]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }

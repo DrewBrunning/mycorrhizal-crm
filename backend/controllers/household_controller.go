@@ -86,6 +86,15 @@ func ListHouseholds(c *gin.Context) {
 	var total int64
 
 	baseQuery := db.Model(&models.Household{}).Where("user_id = ?", userID)
+	if memberUID := c.Query("member_vcard_uid"); memberUID != "" {
+		// Ownership stays enforced on the membership row too (user_id), so
+		// another user's UID collision can never leak a household.
+		baseQuery = baseQuery.Where(
+			"id IN (?)",
+			db.Model(&models.HouseholdMember{}).Select("household_id").
+				Where("user_id = ? AND member_vcard_uid = ?", userID, memberUID),
+		)
+	}
 	if err := baseQuery.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to count households").WithError(err))
 		return
@@ -133,7 +142,8 @@ func ListHouseholds(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
-// UpdateHousehold updates a Household's Name and Type. Membership lifecycle
+// UpdateHousehold updates a Household's Name and Type, and its Address when
+// the request carries an "address" key (null clears it). Membership lifecycle
 // is not editable here — see AddHouseholdMember/RemoveHouseholdMember below.
 func UpdateHousehold(c *gin.Context) {
 	id := c.Param("id")
@@ -161,7 +171,11 @@ func UpdateHousehold(c *gin.Context) {
 
 	household.Name = input.Name
 	household.Type = input.Type
-	household.Address = input.Address
+	// #3163: an absent "address" key leaves the stored address unchanged;
+	// only an explicit "address": null clears it.
+	if input.AddressSet {
+		household.Address = input.Address
+	}
 	if err := db.Save(&household).Error; err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save household").WithError(err))
 		return

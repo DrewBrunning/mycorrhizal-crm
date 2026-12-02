@@ -137,3 +137,37 @@ test('shows the empty state when there are no households', () => {
     ),
   ).toBeInTheDocument();
 });
+
+test('shows the household address as one line, and omits it when absent', () => {
+  const { rerender } = renderList({
+    households: [
+      {
+        ...household,
+        address: {
+          components: [
+            { kind: 'name', value: '1 Main St' },
+            { kind: 'locality', value: 'Springfield' },
+            { kind: 'postcode', value: '12345' },
+          ],
+        },
+      },
+    ],
+  });
+  expect(screen.getByText('1 Main St, Springfield, 12345')).toBeInTheDocument();
+
+  rerender(
+    <HouseholdList
+      households={[household]}
+      members={members}
+      contactsByUid={contactsByUid}
+      suggestPendingId={null}
+      onEdit={vi.fn()}
+      onDelete={vi.fn()}
+      onSuggest={vi.fn()}
+      onAddMember={vi.fn()}
+      onRemoveMember={vi.fn()}
+      onRoleChange={vi.fn()}
+    />,
+  );
+  expect(screen.queryByText('1 Main St, Springfield, 12345')).not.toBeInTheDocument();
+});
