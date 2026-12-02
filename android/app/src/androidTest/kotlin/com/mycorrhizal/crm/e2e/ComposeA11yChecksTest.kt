@@ -3,10 +3,12 @@ package com.mycorrhizal.crm.e2e
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
 /**
  * Compose-aware ATF re-evaluation (the follow-up to AccessibilitySweepTest).
@@ -21,12 +23,38 @@ import org.junit.runner.RunWith
  * `android-tests.yml`'s manual `run_a11y_scan` dispatch runs it. Its output is
  * the triage input; promote it to a gate once a clean run is achieved.
  *
+ * Issue #3112: the scan runs once per theme in [THEME_IDS] — the default, the high-contrast tier
+ * and the greyscale `inkcap` (the issue's "graphite", renamed in #3139) — so ATF's contrast checks
+ * see more than the default palette. The theme is written to the app DataStore (`theme_id`)
+ * before the base setup logs in, and the previous id is written back afterwards. Writing it back
+ * marks the theme as chosen, which turns off the automatic high-contrast follow (#3111) on that
+ * device; this on-demand probe accepts that rather than reaching into `:core:data` internals.
+ *
  * Requires API 34+ (the Compose accessibility API is not available below U).
  */
 @SdkSuppress(minSdkVersion = 34)
-@RunWith(AndroidJUnit4::class)
+@RunWith(Parameterized::class)
 @OnDemandA11yScan
-class ComposeA11yChecksTest : E2eBaseTest() {
+class ComposeA11yChecksTest(private val themeId: String) : E2eBaseTest() {
+
+    private var previousThemeId: String? = null
+
+    override fun e2eSetUp() {
+        val settings = compose.activity.appSettings
+        previousThemeId = settings.currentThemeId()
+        runBlocking { settings.setThemeId(themeId) }
+        assertEquals("theme_id was not stored", themeId, settings.currentThemeId())
+        super.e2eSetUp()
+    }
+
+    override fun e2eTearDown() {
+        try {
+            super.e2eTearDown()
+        } finally {
+            val settings = compose.activity.appSettings
+            previousThemeId?.let { id -> runBlocking { settings.setThemeId(id) } }
+        }
+    }
 
     @Test
     fun scanMainScreensWithComposeAccessibilityChecks() {
@@ -59,5 +87,14 @@ class ComposeA11yChecksTest : E2eBaseTest() {
         // Leaving settings triggers the check on the settings screen.
         navigateViaDrawer("Dashboard")
         waitForText("Dashboard")
+    }
+
+    companion object {
+        /** The default, the high-contrast tier and the greyscale theme (#3112). */
+        val THEME_IDS = listOf("mycorrhizal", "high-contrast", "inkcap")
+
+        @JvmStatic
+        @Parameterized.Parameters(name = "theme={0}")
+        fun themes(): List<Array<Any>> = THEME_IDS.map { arrayOf<Any>(it) }
     }
 }

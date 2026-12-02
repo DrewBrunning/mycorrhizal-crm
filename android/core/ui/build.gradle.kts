@@ -1,6 +1,17 @@
 plugins {
     id("mycorrhizal.android.library")
     id("org.jetbrains.kotlin.plugin.compose")
+    // Issue #3112: per-theme gallery goldens on the Robolectric stack
+    // (recordRoborazziDebug / verifyRoborazziDebug), as in :feature:settings.
+    alias(libs.plugins.roborazzi)
+}
+
+// Issue #3112: goldens are committed next to the tests, not in build/, so a
+// review sees the changed pixels. A failing verify writes
+// `<golden>_actual`/`<golden>_compare` under build/outputs/roborazzi/, which the
+// android-unit CI job uploads on failure.
+roborazzi {
+    outputDir.set(file("src/test/screenshots"))
 }
 
 android {
@@ -23,6 +34,9 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    // Issue #3112: ThemeGalleryScreenshotTest (captureRoboImage +
+    // RobolectricDeviceQualifiers ship in `roborazzi` itself).
+    testImplementation(libs.roborazzi)
 }
 
 // NoRawErrorMessageTest reads the feature modules' sources; declare them so a
