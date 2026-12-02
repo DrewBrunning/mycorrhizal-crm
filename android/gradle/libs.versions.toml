@@ -35,8 +35,8 @@ robolectric = "4.18.1"
 # toolchain has. The Gradle plugin, the capture runtime and the rule-free
 # compose artifact share this version.
 roborazzi = "1.79.0"
-androidxTest = "1.6.1"
-androidxTestExtJunit = "1.2.1"
+androidxTest = "1.7.0"
+androidxTestExtJunit = "1.3.0"
 mockwebserver = "4.12.0"
 # ADR 0031 / issue #1287: the contact map renderer (the Android counterpart of the
 # web's maplibre-gl).
@@ -229,9 +229,12 @@ androidx-work-testing = { group = "androidx.work", name = "work-testing", versio
 androidx-hilt-work = { group = "androidx.hilt", name = "hilt-work", version.ref = "hiltNavigationCompose" }
 androidx-hilt-compiler = { group = "androidx.hilt", name = "hilt-compiler", version.ref = "hiltNavigationCompose" }
 androidx-startup = { group = "androidx.startup", name = "startup-runtime", version = "1.1.1" }
-# Issue #238: espresso 3.7.0 (androidTest) needs concurrent-futures 1.2.0, but
-# work-runtime 2.9.1 (main) pulls 1.1.0; Gradle 9's consistent resolution forces
-# every configuration to agree, so :app pins 1.2.0 explicitly (backwards-compatible).
+# Issue #238: espresso 3.7.0 (androidTest) asks for concurrent-futures 1.2.0 and
+# work-runtime (main) pulls 1.1.0. :app pinned this entry until #2114 dropped the
+# declaration; no module declares it now. AGP aligns the androidTest runtime
+# classpath to the app's, so the test APK gets {strictly 1.1.0}, and espresso
+# 3.7.0 runs on it (verified on API 35 and API 37 in #3170). Declare this entry
+# only if a test library needs a 1.2.0-only API.
 androidx-concurrent-futures = { group = "androidx.concurrent", name = "concurrent-futures", version = "1.2.0" }
 
 # Testing
