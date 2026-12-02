@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
@@ -314,7 +315,8 @@ class MainActivity : FragmentActivity() {
             val themeIdChosen by appSettings.themeIdChosen()
                 .collectAsStateWithLifecycle(initialValue = appSettings.currentThemeIdChosen())
             // Re-read on resume and unregistered on stop, so no listener outlives the activity.
-            val contrast by systemContrastFlow(this@MainActivity)
+            val contrastFlow = remember { systemContrastFlow(this@MainActivity) }
+            val contrast by contrastFlow
                 .collectAsStateWithLifecycle(initialValue = systemContrast(this@MainActivity))
             val effectiveThemeId = resolveEffectiveThemeId(
                 stored = themeId,

@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.settings
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,6 +17,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -46,6 +49,7 @@ import com.mycorrhizal.crm.model.network.ServerHealth
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
+import com.mycorrhizal.crm.ui.theme.LocalAutoThemeId
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import com.mycorrhizal.crm.ui.theme.ThemeGroup
 import com.mycorrhizal.crm.ui.theme.themeDisplayName
@@ -516,6 +520,66 @@ class SettingsScreenTest {
                 )
             )
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList))
+    }
+
+    // The node TalkBack focuses is the one with the click action; the spoken name and the role
+    // must be on it, not on a child it never lands on (round-1 review of #3113).
+    @Test
+    fun `the clickable picker node itself carries the description and the drop-down role`() {
+        showThemePicker()
+
+        val pickerNode = hasClickAction() and hasContentDescription("Colour theme: Mycorrhizal")
+        composeTestRule.onAllNodes(pickerNode).assertCountEquals(1)
+        composeTestRule.onNode(pickerNode, useUnmergedTree = true).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)
+        )
+        // And it is not also announced as a plain button.
+        val plainButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        val insidePicker = hasAnyAncestor(hasTestTag(THEME_PICKER_TAG))
+        composeTestRule.onAllNodes(plainButton and insidePicker, useUnmergedTree = true)
+            .assertCountEquals(0)
+        // Exactly one node anywhere, merged or not, speaks the description (no duplicate).
+        composeTestRule.onAllNodes(
+            hasContentDescription("Colour theme: Mycorrhizal"),
+            useUnmergedTree = true
+        ).assertCountEquals(1)
+    }
+
+    @Test
+    fun `the closed picker shows the low-contrast note while that theme is active`() {
+        showThemePicker("low-contrast")
+
+        composeTestRule.onAllNodesWithText(lowContrastNote, substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `an automatically applied theme is what the picker shows and selects`() {
+        var picked: String? = null
+        var expected = ""
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                expected = "Colour theme: " + themeDisplayName("high-contrast")
+                CompositionLocalProvider(LocalAutoThemeId provides "high-contrast") {
+                    AppearanceSettingsContent(
+                        state = SettingsUiState(themeId = AppSettingsRepository.THEME_ID_DEFAULT),
+                        onThemeIdChange = { picked = it }
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.ContentDescription,
+                listOf(expected)
+            )
+        )
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
+        composeTestRule.onNodeWithTag(themeOptionTag("high-contrast")).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+        )
+        composeTestRule.onNodeWithTag(themeOptionTag("mycorrhizal")).performClick()
+        assertEquals("mycorrhizal", picked)
     }
 
     @Test
