@@ -337,7 +337,7 @@ const NotesPage: React.FC = () => {
       {isInitialLoading ? (
         <ListSkeleton count={8} />
       ) : notes.length === 0 && error ? null : notes.length === 0 ? (
-        <Paper sx={{ p: 3, textAlign: 'center' }}>
+        <Paper data-testid="notes-empty" sx={{ p: 3, textAlign: 'center' }}>
           <Typography
             variant="body1"
             sx={{
@@ -350,6 +350,22 @@ const NotesPage: React.FC = () => {
                 ? t('notes.noNotesAll')
                 : t('notes.noNotes')}
           </Typography>
+          {/* #3164: an empty notebook repeats the header's create action; an
+              empty Unfiled inbox or filtered result does not. */}
+          {!hasFilters && scope === 'all' && (
+            <Button
+              variant="contained"
+              startIcon={
+                <SvgIcon>
+                  <path d={mdiNotePlusOutline} />
+                </SvgIcon>
+              }
+              onClick={handleAddNote}
+              sx={{ mt: 2, minHeight: 44 }}
+            >
+              {t('notes.addFirstNote')}
+            </Button>
+          )}
         </Paper>
       ) : (
         <Timeline

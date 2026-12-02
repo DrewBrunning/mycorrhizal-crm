@@ -1441,6 +1441,108 @@ test('phones: the overflow menu items and the FAB open their dialogs', async () 
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });
 
+// #3164: an account with no contacts and no filters used to render nothing at
+// all under the toolbar. It now explains the page and offers a first-contact
+// action. A new account is never literally empty: it holds the user's own "Me"
+// card, so that card alone counts as empty too.
+const NO_CONTACTS =
+  'No one else here yet. Contacts are the people you want to keep up with — add your first one, or import a vCard or CSV file.';
+
+function mockNoContacts() {
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [],
+    next_cursor: '',
+    limit: 50,
+    total: 0,
+  } as never);
+}
+
+test('an empty account explains the page and its button opens the add dialog', async () => {
+  mockNoContacts();
+  renderPage();
+
+  const empty = await screen.findByTestId('contacts-empty');
+  expect(within(empty).getByText(NO_CONTACTS)).toBeInTheDocument();
+  fireEvent.click(within(empty).getByRole('button', { name: 'Add your first contact' }));
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+});
+
+test('phones: the empty-state button is a 44px touch target', async () => {
+  setPhoneViewport(true);
+  mockNoContacts();
+  renderPage();
+
+  const empty = await screen.findByTestId('contacts-empty');
+  const button = within(empty).getByRole('button', { name: 'Add your first contact' });
+  expect(getComputedStyle(button).minHeight).toBe('44px');
+});
+
+test('a search with no matches shows the no-results line, not the empty state', async () => {
+  mockNoContacts();
+  vi.mocked(searchAll).mockImplementation(
+    async (q: string) =>
+      ({
+        query: q,
+        resolved_relation: '',
+        contacts: [],
+        notes: [],
+        activities: [],
+      }) as never,
+  );
+  renderPage('/contacts?search=zz');
+
+  await waitFor(() => expect(screen.getByText('No results for "zz".')).toBeInTheDocument());
+  expect(screen.queryByTestId('contacts-empty')).not.toBeInTheDocument();
+});
+
+test('an active filter with no matches does not show the empty state', async () => {
+  mockNoContacts();
+  renderPage('/contacts?has_contact_info=true');
+
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenCalledWith(expect.objectContaining({ hasContactInfo: true })),
+  );
+  await waitFor(() => expect(screen.queryByTestId('contact-card')).not.toBeInTheDocument());
+  expect(screen.queryByTestId('contacts-empty')).not.toBeInTheDocument();
+});
+
+test("an account holding only the user's own card still shows the empty state below it", async () => {
+  localStorage.setItem(
+    'user_info',
+    JSON.stringify({ user_id: 1, username: 'me', self_contact_vcard_uid: 'uid-me' }),
+  );
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(1, 'uid-me', 'Me')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  } as never);
+  renderPage();
+
+  const empty = await screen.findByTestId('contacts-empty');
+  expect(within(empty).getByText(NO_CONTACTS)).toBeInTheDocument();
+  expect(screen.getByLabelText('Select Me')).toBeInTheDocument();
+  localStorage.removeItem('user_info');
+});
+
+test('one contact that is not the own card shows no empty state', async () => {
+  localStorage.setItem(
+    'user_info',
+    JSON.stringify({ user_id: 1, username: 'me', self_contact_vcard_uid: 'uid-me' }),
+  );
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(2, 'uid-ada', 'Ada')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  } as never);
+  renderPage();
+
+  await screen.findByLabelText('Select Ada');
+  expect(screen.queryByTestId('contacts-empty')).not.toBeInTheDocument();
+  localStorage.removeItem('user_info');
+});
+
 // #3048: the page's primary actions live in the PageHeader beside the <h1>, not
 // in the sticky filter surface where they read as filter controls (T111 keeps
 // search + filters pinned with the list).
