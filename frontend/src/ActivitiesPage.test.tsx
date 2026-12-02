@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import './i18n/config';
@@ -101,6 +101,10 @@ function renderPage(url = '/') {
   );
 }
 
+// #3164: the no-filter empty state explains the page and repeats its create action.
+const NO_ACTIVITIES =
+  'No activities yet. Activities log the time you spend with people — a call, a visit, a meal — so you can see when you last caught up.';
+
 const emptyContactsPage = () => ({ contacts: [], next_cursor: '', limit: 25, total: 0 });
 
 function activity(overrides: Record<string, unknown> = {}) {
@@ -126,7 +130,7 @@ test('the initial fetch requests contacts included at the page size', async () =
   renderPage();
 
   await waitFor(() => {
-    expect(screen.getByText('No activities found')).toBeDefined();
+    expect(screen.getByText(NO_ACTIVITIES)).toBeDefined();
   });
 
   const listCall = calls.find((c) => c.method === 'GET' && c.url.includes('/activities?'));
@@ -192,7 +196,7 @@ test('from/to date filters are sent as fromDate/toDate query params', async () =
   ]);
 
   renderPage();
-  await waitFor(() => expect(screen.getByText('No activities found')).toBeDefined());
+  await waitFor(() => expect(screen.getByText(NO_ACTIVITIES)).toBeDefined());
 
   await pickDate('From', '2026-01-01');
   await pickDate('To', '2026-01-31');
@@ -272,10 +276,10 @@ test('handleAddActivity creates the activity, closes the dialog, and refetches',
   ]);
 
   renderPage();
-  await waitFor(() => expect(screen.getByText('No activities found')).toBeDefined());
+  await waitFor(() => expect(screen.getByText(NO_ACTIVITIES)).toBeDefined());
   const fetchCountBeforeCreate = calls.filter((c) => c.method === 'GET').length;
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add Activity' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Add Activity' })[0]);
   await waitFor(() => expect(screen.getByLabelText('Title *')).toBeDefined());
 
   fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'New Meetup' } });
@@ -335,7 +339,7 @@ test('Log from location history opens the GeoPulse dialog and a confirmed stay r
   ]);
 
   renderPage();
-  await waitFor(() => expect(screen.getByText('No activities found')).toBeDefined());
+  await waitFor(() => expect(screen.getByText(NO_ACTIVITIES)).toBeDefined());
   const getsBefore = calls.filter(
     (c) => c.method === 'GET' && c.url.includes('/activities?'),
   ).length;
@@ -393,10 +397,10 @@ test('with GeoPulse not configured, "Log from location history" is hidden but Ad
   ]);
 
   renderPage();
-  await waitFor(() => expect(screen.getByText('No activities found')).toBeDefined());
+  await waitFor(() => expect(screen.getByText(NO_ACTIVITIES)).toBeDefined());
   await settleGeoPulseConfigProbe(calls);
   expect(screen.queryByRole('button', { name: 'Log from location history' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Add Activity' })).toBeDefined();
+  expect(screen.getAllByRole('button', { name: 'Add Activity' })[0]).toBeDefined();
 });
 
 test('when the GeoPulse config fetch fails, "Log from location history" stays hidden', async () => {
@@ -407,7 +411,7 @@ test('when the GeoPulse config fetch fails, "Log from location history" stays hi
   ]);
 
   renderPage();
-  await waitFor(() => expect(screen.getByText('No activities found')).toBeDefined());
+  await waitFor(() => expect(screen.getByText(NO_ACTIVITIES)).toBeDefined());
   await settleGeoPulseConfigProbe(calls);
   expect(screen.queryByRole('button', { name: 'Log from location history' })).toBeNull();
 });
@@ -419,8 +423,8 @@ test('the ordinary Add Activity button does not open the location dialog', async
   ]);
 
   renderPage();
-  await waitFor(() => expect(screen.getByText('No activities found')).toBeDefined());
-  fireEvent.click(screen.getByRole('button', { name: 'Add Activity' }));
+  await waitFor(() => expect(screen.getByText(NO_ACTIVITIES)).toBeDefined());
+  fireEvent.click(screen.getAllByRole('button', { name: 'Add Activity' })[0]);
 
   await waitFor(() => expect(screen.getByLabelText('Title *')).toBeDefined());
   expect(screen.queryByText('Log activity from location history')).toBeNull();
@@ -707,7 +711,7 @@ test('the empty list marks no text as user content', async () => {
   ]);
 
   const { container } = renderPage();
-  expect(await screen.findByText('No activities found')).toBeInTheDocument();
+  expect(await screen.findByText(NO_ACTIVITIES)).toBeInTheDocument();
   expect(container.querySelectorAll('[data-user-content]')).toHaveLength(0);
 });
 
@@ -873,3 +877,31 @@ function computeDescription(el: HTMLElement): string {
     .join(' ')
     .trim();
 }
+
+// #3164: an empty collection says what the page is for and repeats the header's
+// "Add Activity" action; the filtered-empty state stays a plain sentence.
+test('the empty activities state explains the page and its button opens the add dialog', async () => {
+  mockFetchRoutes([
+    { pattern: '/activities?', handler: { body: { activities: [], next_cursor: '', limit: 25 } } },
+    { pattern: '/contacts?', handler: { body: emptyContactsPage() } },
+  ]);
+  renderPage();
+
+  const empty = await screen.findByTestId('activities-empty');
+  expect(within(empty).getByText(NO_ACTIVITIES)).toBeDefined();
+  fireEvent.click(within(empty).getByRole('button', { name: 'Add Activity' }));
+  await waitFor(() => expect(screen.getByLabelText('Title *')).toBeDefined());
+});
+
+test('the filtered-empty activities state offers no add button', async () => {
+  mockFetchRoutes([
+    { pattern: '/activities?', handler: { body: { activities: [], next_cursor: '', limit: 25 } } },
+  ]);
+  renderPage();
+  await screen.findByTestId('activities-empty');
+
+  fireEvent.change(screen.getByLabelText('Search activities...'), { target: { value: 'zzz' } });
+  const empty = await screen.findByText('No activities match your filters');
+  expect(screen.getByTestId('activities-empty')).toContainElement(empty);
+  expect(within(screen.getByTestId('activities-empty')).queryByRole('button')).toBeNull();
+});

@@ -351,6 +351,19 @@ export default function ContactsPage() {
     (searchResult.activities || []).length === 0;
   const showNoResults = searchActive && !loading && contacts.length === 0 && crossEmpty;
 
+  // #3164: the first-run empty state, only when nothing narrows the list (a
+  // search or filter with no matches is a different state).
+  const showEmptyState =
+    !loading &&
+    !error &&
+    contacts.length === 0 &&
+    total === 0 &&
+    searchQuery.trim() === '' &&
+    !selectedCircle &&
+    !showArchived &&
+    !showFavorites &&
+    !hasContactInfo;
+
   // Fetch enabled contact fields
   useEffect(() => {
     const fetchData = async () => {
@@ -1035,6 +1048,33 @@ export default function ContactsPage() {
               </Card>
             ))}
           </Stack>
+          {showEmptyState && (
+            // #3164: an account with no contacts and no filters used to render
+            // nothing here. Explain the page and repeat the Add Contact action.
+            <Surface
+              data-testid="contacts-empty"
+              sx={{
+                p: 4,
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 2,
+              }}
+            >
+              <Typography variant="body1" sx={{ color: 'text.secondary' }}>
+                {t('contacts.empty')}
+              </Typography>
+              <Button
+                variant="contained"
+                startIcon={<PersonAddIcon />}
+                onClick={() => setAddDialogOpen(true)}
+                sx={{ minHeight: 44 }}
+              >
+                {t('contacts.add.button')}
+              </Button>
+            </Surface>
+          )}
           {showNoResults && (
             <Typography
               variant="body2"

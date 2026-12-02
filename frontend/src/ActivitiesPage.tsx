@@ -360,7 +360,7 @@ const ActivitiesPage: React.FC = () => {
       {isInitialLoading ? (
         <ListSkeleton count={8} />
       ) : activities.length === 0 && error ? null : activities.length === 0 ? (
-        <Paper sx={{ p: 4, textAlign: 'center' }}>
+        <Paper data-testid="activities-empty" sx={{ p: 4, textAlign: 'center' }}>
           <Typography
             variant="body1"
             sx={{
@@ -369,6 +369,22 @@ const ActivitiesPage: React.FC = () => {
           >
             {hasFilters ? t('activities.noResults') : t('activities.noActivities')}
           </Typography>
+          {/* #3164: an empty log repeats the header's create action; a filtered
+              empty result does not (the filters are what to change there). */}
+          {!hasFilters && (
+            <Button
+              variant="contained"
+              startIcon={
+                <SvgIcon>
+                  <path d={mdiCalendarPlus} />
+                </SvgIcon>
+              }
+              onClick={handleAddActivity}
+              sx={{ mt: 2, minHeight: 44 }}
+            >
+              {t('activities.addActivity')}
+            </Button>
+          )}
         </Paper>
       ) : (
         <Timeline position="right" sx={timelinePhoneSx}>

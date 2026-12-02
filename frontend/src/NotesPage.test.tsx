@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import './i18n/config';
@@ -36,6 +36,10 @@ function mockFetchByUrl(handlers: Record<string, () => unknown>) {
     }),
   );
 }
+
+// #3164: the no-filter empty state explains the page and repeats its create action.
+const NO_NOTES =
+  'No notes yet. Notes keep what you want to remember about people — write one now and file it under a contact whenever you like.';
 
 const emptyNotesResponse = () => ({
   notes: [],
@@ -89,7 +93,7 @@ test('renders empty inbox when no notes exist', async () => {
   });
 
   expect(screen.getByText('0')).toBeDefined();
-  expect(screen.getByText('No notes yet')).toBeDefined();
+  expect(screen.getByText(NO_NOTES)).toBeDefined();
 });
 
 // #2744: every note shows its own date, so the list is ordered by that date
@@ -171,7 +175,7 @@ test('inbox is empty when all notes are filed', async () => {
   });
 
   expect(screen.getByText('0')).toBeDefined();
-  expect(screen.getByText('No notes yet')).toBeDefined();
+  expect(screen.getByText(NO_NOTES)).toBeDefined();
 });
 
 // T17: with a non-empty next_cursor the Load more button appears and appends
@@ -239,7 +243,7 @@ test('renders the Add Note button', async () => {
     expect(screen.getByText('Notes')).toBeDefined();
   });
 
-  expect(screen.getByText('Add Note')).toBeDefined();
+  expect(screen.getAllByText('Add Note')[0]).toBeDefined();
 });
 
 // T9: The filter/search bar is rendered.
@@ -353,12 +357,12 @@ test('shows the filtered-empty message once a search excludes every note', async
   mockFetchByUrl({ '/notes?': emptyNotesResponse });
   renderPage();
 
-  await waitFor(() => expect(screen.getByText('No notes yet')).toBeDefined());
+  await waitFor(() => expect(screen.getByText(NO_NOTES)).toBeDefined());
 
   fireEvent.change(screen.getByLabelText('Search...'), { target: { value: 'zzz-no-such-note' } });
 
   await waitFor(() => expect(screen.getByText('No notes match your filters')).toBeDefined());
-  expect(screen.queryByText('No notes yet')).toBeNull();
+  expect(screen.queryByText(NO_NOTES)).toBeNull();
 });
 
 // Error state: a rejected POST must keep the compose dialog open and show an
@@ -388,9 +392,9 @@ test('a failed note creation shows an inline error and keeps the dialog open', a
   );
 
   renderPage();
-  await waitFor(() => expect(screen.getByText('No notes yet')).toBeDefined());
+  await waitFor(() => expect(screen.getByText(NO_NOTES)).toBeDefined());
 
-  fireEvent.click(screen.getByText('Add Note'));
+  fireEvent.click(screen.getAllByText('Add Note')[0]);
   await waitFor(() => expect(screen.getByRole('dialog')).toBeDefined());
 
   fireEvent.change(screen.getByLabelText('Content *'), { target: { value: 'draft note' } });
@@ -445,7 +449,7 @@ test('the info button opens the explanation popover', async () => {
   mockFetchByUrl({ '/notes?': emptyNotesResponse });
   renderPage();
 
-  await waitFor(() => expect(screen.getByText('No notes yet')).toBeDefined());
+  await waitFor(() => expect(screen.getByText(NO_NOTES)).toBeDefined());
 
   fireEvent.click(screen.getByRole('button', { name: /^About / }));
 
@@ -458,7 +462,7 @@ test('the from/to date filters accept input', async () => {
   mockFetchByUrl({ '/notes?': emptyNotesResponse });
   renderPage();
 
-  await waitFor(() => expect(screen.getByText('No notes yet')).toBeDefined());
+  await waitFor(() => expect(screen.getByText(NO_NOTES)).toBeDefined());
 
   await pickDate('From', '2026-01-01');
   await pickDate('To', '2026-02-01');
@@ -673,7 +677,7 @@ test('the empty state names the active filter', async () => {
   });
   renderPage();
 
-  await waitFor(() => expect(screen.getByText('No notes yet')).toBeDefined());
+  await waitFor(() => expect(screen.getByText(NO_NOTES)).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Unfiled' }));
   await waitFor(() => expect(screen.getByText('No unfiled notes')).toBeDefined());
 });
@@ -828,9 +832,9 @@ test('an image-only note is created with awaiting_images and its photo uploads',
     }),
   );
   renderPage();
-  await waitFor(() => expect(screen.getByText('No notes yet')).toBeDefined());
+  await waitFor(() => expect(screen.getByText(NO_NOTES)).toBeDefined());
 
-  fireEvent.click(screen.getByText('Add Note'));
+  fireEvent.click(screen.getAllByText('Add Note')[0]);
   await waitFor(() => expect(screen.getByRole('dialog')).toBeDefined());
   const file = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
   fireEvent.change(screen.getByLabelText('Add photos'), { target: { files: [file] } });
@@ -997,4 +1001,27 @@ test('same-text notes: each row action is described by its own date (#2920)', as
     expect(b).not.toBe('');
     expect(a).not.toBe(b);
   }
+});
+
+// #3164: an empty collection says what notes are for and repeats "Add Note";
+// the Unfiled inbox and the filtered-empty state stay plain sentences.
+test('the empty notes state explains the page and its button opens the add dialog', async () => {
+  mockFetchByUrl({ '/notes?': emptyNotesResponse, '/contacts': () => ({ contacts: [] }) });
+  renderPage();
+
+  const empty = await screen.findByTestId('notes-empty');
+  expect(within(empty).getByText(NO_NOTES)).toBeDefined();
+  fireEvent.click(within(empty).getByRole('button', { name: 'Add Note' }));
+  await waitFor(() => expect(screen.getByRole('dialog')).toBeDefined());
+  expect(screen.getByLabelText('Content *')).toBeDefined();
+});
+
+test('the empty Unfiled inbox offers no add button', async () => {
+  mockFetchByUrl({ '/notes?': emptyNotesResponse });
+  renderPage();
+  await screen.findByTestId('notes-empty');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Unfiled' }));
+  await waitFor(() => expect(screen.getByText('No unfiled notes')).toBeDefined());
+  expect(within(screen.getByTestId('notes-empty')).queryByRole('button')).toBeNull();
 });
