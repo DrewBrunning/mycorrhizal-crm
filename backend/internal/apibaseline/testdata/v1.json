@@ -6328,6 +6328,11 @@
           "required": false
         },
         {
+          "name": "member_vcard_uid",
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "order",
           "in": "query",
           "required": false

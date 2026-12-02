@@ -1,5 +1,6 @@
 // Household API calls -- T1.
 import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './client';
+import type { CardAddress } from './contacts';
 import type { RelationshipEdge } from './relationshipEdges';
 
 // Mirrors backend/models/household.go's HouseholdType* constants and the
@@ -21,6 +22,8 @@ export interface Household {
   updated_at: string;
   name: string;
   type: HouseholdType;
+  // Shared household address (neutral Address shape). Absent when none.
+  address?: CardAddress | null;
 }
 
 export interface HouseholdMember {
@@ -44,6 +47,9 @@ export interface HouseholdListResponse {
 export interface HouseholdInput {
   name: string;
   type: HouseholdType;
+  // Update semantics (#3163): omit to leave the stored address unchanged,
+  // `null` to clear it, an object to replace it.
+  address?: CardAddress | null;
 }
 
 export interface HouseholdMemberInput {
@@ -65,13 +71,16 @@ export async function listHouseholds(params?: {
   cursor?: string;
   limit?: number;
   include_members?: boolean;
+  // Only households (of the caller) that contain this contact.
+  member_vcard_uid?: string;
 }): Promise<HouseholdListResponse> {
-  const { cursor, limit = 100, include_members = false } = params || {};
+  const { cursor, limit = 100, include_members = false, member_vcard_uid } = params || {};
   const queryParams = new URLSearchParams({
     limit: limit.toString(),
   });
   if (cursor) queryParams.append('cursor', cursor);
   if (include_members) queryParams.append('include_members', 'true');
+  if (member_vcard_uid) queryParams.append('member_vcard_uid', member_vcard_uid);
   const response = await apiFetch(`${API_BASE_URL}/households?${queryParams.toString()}`, {
     headers: getAuthHeaders(),
   });
@@ -209,6 +218,21 @@ export function formatSuggestionAddress(address: AddressHouseholdSuggestion['add
     .map((kind) => byKind[kind])
     .filter((v) => v?.trim());
   return parts.join(', ');
+}
+
+// Renders a household's shared address as a single display line (street,
+// city, region, postcode, country), falling back to the full text. Empty
+// string when the household has no address.
+export function formatHouseholdAddress(address: CardAddress | null | undefined): string {
+  if (!address) return '';
+  const byKind: Record<string, string> = {};
+  for (const comp of address.components ?? []) {
+    if (!(comp.kind in byKind)) byKind[comp.kind] = comp.value;
+  }
+  const parts = ['name', 'locality', 'region', 'postcode', 'country']
+    .map((kind) => byKind[kind])
+    .filter((v) => v?.trim());
+  return parts.length > 0 ? parts.join(', ') : (address.full ?? '');
 }
 
 // POST /households/suggest-addresses -- T40 detection trigger. Read-only and

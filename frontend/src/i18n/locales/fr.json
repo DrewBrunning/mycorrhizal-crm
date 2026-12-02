@@ -161,7 +161,11 @@
     "dismissSuggestion": "Ignorer",
     "suggestionAccepted": "Foyer créé à partir de la suggestion",
     "suggestionDismissed": "Suggestion ignorée",
-    "addressSuggestionsAvailable": "De nouvelles suggestions d'adresses sont disponibles — examinez-les sous Réglages → Données."
+    "addressSuggestionsAvailable": "De nouvelles suggestions d'adresses sont disponibles — examinez-les sous Réglages → Données.",
+    "address": "Adresse",
+    "livesAt": "Habite à",
+    "yourRole": "Rôle : {{role}}",
+    "alsoHere": "Aussi ici :"
   },
   "circlesTags": {
     "title": "Cercles et étiquettes",

@@ -10,13 +10,22 @@ import {
 } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  type CardAddress,
+  type ContactAddress,
+  cardAddressesToValues,
+  valuesToCardAddresses,
+} from '../api/contacts';
 import { HOUSEHOLD_TYPES, type Household, type HouseholdType } from '../api/households';
 import { useDirtyDialog } from '../hooks/useDirtyDialog';
+import AddressFields from './AddressFields';
 import AppDialog from './AppDialog';
 
 export interface HouseholdFormData {
   name: string;
   type: HouseholdType;
+  // Omitted = leave unchanged (server keeps it), null = clear, object = set.
+  address?: CardAddress | null;
 }
 
 interface HouseholdDialogProps {
@@ -37,6 +46,8 @@ export default function HouseholdDialog({
 
   const [name, setName] = useState('');
   const [type, setType] = useState<HouseholdType>('family_unit');
+  const [addressRows, setAddressRows] = useState<ContactAddress[]>([]);
+  const [addressDirty, setAddressDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const { markDirty, requestClose, guardElement } = useDirtyDialog(open, onClose);
@@ -45,6 +56,8 @@ export default function HouseholdDialog({
     if (open) {
       setName(household?.name || '');
       setType(household?.type || 'family_unit');
+      setAddressRows(household?.address ? cardAddressesToValues([household.address]) : []);
+      setAddressDirty(false);
       setError('');
     }
   }, [open, household]);
@@ -56,7 +69,16 @@ export default function HouseholdDialog({
     }
     setSaving(true);
     try {
-      await onSave({ name: name.trim(), type });
+      const data: HouseholdFormData = { name: name.trim(), type };
+      if (addressDirty) {
+        // A household has one shared address; extra rows are not offered.
+        const [card] = valuesToCardAddresses(addressRows.slice(0, 1));
+        // Cleared (all fields emptied) means an explicit null on update, and
+        // no address on create.
+        if (card) data.address = card;
+        else if (isEditing) data.address = null;
+      }
+      await onSave(data);
       onClose();
     } catch {
       setError(t('household.saveFailed'));
@@ -102,6 +124,16 @@ export default function HouseholdDialog({
               </MenuItem>
             ))}
           </TextField>
+          <AddressFields
+            label={t('household.address')}
+            value={addressRows}
+            onChange={(next) => {
+              markDirty();
+              setAddressDirty(true);
+              setAddressRows(next.slice(0, 1));
+              setError('');
+            }}
+          />
           {error && (
             <Typography color="error" variant="body2">
               {error}

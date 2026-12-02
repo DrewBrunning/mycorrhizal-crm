@@ -161,7 +161,11 @@
     "dismissSuggestion": "Descartar",
     "suggestionAccepted": "Hogar creado a partir de la sugerencia",
     "suggestionDismissed": "Sugerencia descartada",
-    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revíselas en Ajustes → Datos."
+    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revíselas en Ajustes → Datos.",
+    "address": "Dirección",
+    "livesAt": "Vive en",
+    "yourRole": "Rol: {{role}}",
+    "alsoHere": "También aquí:"
   },
   "circlesTags": {
     "title": "Círculos y etiquetas",

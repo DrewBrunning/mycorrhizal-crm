@@ -264,6 +264,9 @@ type Mutation =
   | 'giftUpdate';
 
 let unrouted: string[] = [];
+// GET /households?member_vcard_uid=... response (#3163); empty = not a member.
+const noHouseholds = { households: [], total: 0, next_cursor: '', limit: 100, members: [] };
+let householdsFixture: unknown = noHouseholds;
 
 const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
 const errorResponse = (message: string, status = 500) => ({
@@ -549,6 +552,8 @@ function mockFetch({
               next_cursor: '',
               limit: 100,
             }));
+          case '/households':
+            return json(householdsFixture);
           case '/graph/connections':
             return json({ from_vcard_uid: 'alice-uid', from_name: 'Alice', depth: 1, chains: [] });
           case '/contacts/1/entity-links':
@@ -714,6 +719,7 @@ let consoleError: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   unrouted = [];
+  householdsFixture = noHouseholds;
   localStorage.clear();
   consoleError = vi.spyOn(console, 'error');
 });
@@ -3005,4 +3011,40 @@ test('every jump-nav entry still has a matching section id (#3165 dual registrat
     const id = (link.getAttribute('href') ?? '').slice(1);
     expect(document.getElementById(id), id).not.toBeNull();
   }
+});
+
+test('a household member sees the "Lives at" block in the People section (#3163)', async () => {
+  householdsFixture = {
+    households: [
+      {
+        id: 'h1',
+        created_at: '',
+        updated_at: '',
+        name: 'Wonder Household',
+        type: 'family_unit',
+        address: { components: [{ kind: 'name', value: '1 Main St' }] },
+      },
+    ],
+    total: 1,
+    next_cursor: '',
+    limit: 100,
+    members: [{ id: 1, household_id: 'h1', member_vcard_uid: 'alice-uid', role: 'adult' }],
+  };
+  mockFetch();
+  await renderLoaded();
+  const people = within(document.getElementById('people') as HTMLElement);
+  expect(await people.findByRole('link', { name: 'Wonder Household' })).toHaveAttribute(
+    'href',
+    '/households',
+  );
+  expect(people.getByText('1 Main St')).toBeInTheDocument();
+});
+
+test('a contact in no household has no "Lives at" block (#3163)', async () => {
+  mockFetch();
+  await renderLoaded();
+  await within(document.getElementById('people') as HTMLElement).findByRole('button', {
+    name: 'Bob Builder',
+  });
+  expect(screen.queryByText('Lives at')).not.toBeInTheDocument();
 });

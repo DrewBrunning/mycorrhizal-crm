@@ -671,6 +671,15 @@ func buildQueryScopeRows() []qsRow {
 			baseOut: qsMk("uid-c1", "uid-c2"),
 		},
 		qsRow{
+			name: "households ?member_vcard_uid=", path: "/api/v1/households",
+			params: []string{"member_vcard_uid"}, reads: []string{"ListHouseholds:member_vcard_uid"},
+			query:   func(a *qsActor) string { return "member_vcard_uid=" + a.c1.VCardUID },
+			in:      qsMk("house1"),
+			out:     qsMk("house2"),
+			baseIn:  qsMk("house1", "house2"),
+			baseOut: qsMk(),
+		},
+		qsRow{
 			name: "tags ?include_contacts=", path: "/api/v1/tags",
 			params: []string{"include_contacts"}, reads: []string{"ListTags:include_contacts"},
 			query:   func(a *qsActor) string { return "include_contacts=true" },

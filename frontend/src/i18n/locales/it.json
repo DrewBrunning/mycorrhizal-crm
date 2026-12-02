@@ -161,7 +161,11 @@
     "dismissSuggestion": "Ignora",
     "suggestionAccepted": "Nucleo familiare creato dal suggerimento",
     "suggestionDismissed": "Suggerimento ignorato",
-    "addressSuggestionsAvailable": "Ci sono nuovi suggerimenti di indirizzi: rivedili in Impostazioni → Dati."
+    "addressSuggestionsAvailable": "Ci sono nuovi suggerimenti di indirizzi: rivedili in Impostazioni → Dati.",
+    "address": "Indirizzo",
+    "livesAt": "Vive a",
+    "yourRole": "Ruolo: {{role}}",
+    "alsoHere": "Anche qui:"
   },
   "circlesTags": {
     "title": "Cerchie e tag",

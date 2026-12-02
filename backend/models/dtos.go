@@ -100,6 +100,24 @@ type HouseholdInput struct {
 	Name    string                `json:"name" validate:"required,min=1,max=200"`
 	Type    string                `json:"type" validate:"required,oneof=family_unit roommates other"`
 	Address *contactmodel.Address `json:"address,omitempty"`
+	// AddressSet records whether the request body carried an "address" key at
+	// all. PUT uses it to tell "absent: leave the stored address alone" from
+	// an explicit "address": null ("clear it"). Never serialized.
+	AddressSet bool `json:"-"`
+}
+
+// UnmarshalJSON decodes the input and records "address" key presence (#3163).
+func (h *HouseholdInput) UnmarshalJSON(data []byte) error {
+	type plain HouseholdInput
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(data, &keys); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(data, (*plain)(h)); err != nil {
+		return err
+	}
+	_, h.AddressSet = keys["address"]
+	return nil
 }
 
 // HouseholdMemberInput is the DTO for POST /households/:id/members. Role is

@@ -155,7 +155,11 @@
     "dismissSuggestion": "Dismiss",
     "suggestionAccepted": "Household created from the suggestion",
     "suggestionDismissed": "Suggestion dismissed",
-    "addressSuggestionsAvailable": "New address suggestions are available — review them under Settings → Data."
+    "addressSuggestionsAvailable": "New address suggestions are available — review them under Settings → Data.",
+    "address": "Address",
+    "livesAt": "Lives at",
+    "yourRole": "Role: {{role}}",
+    "alsoHere": "Also here:"
   },
   "circlesTags": {
     "title": "Circles & Tags",
