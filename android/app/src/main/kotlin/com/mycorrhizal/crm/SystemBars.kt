@@ -5,6 +5,7 @@ import android.view.Window
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.core.view.WindowCompat
+import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
 
 /**
  * Issue #1771: the system-bar icon appearance must follow the *resolved* theme
@@ -13,10 +14,9 @@ import androidx.core.view.WindowCompat
  * `onCreate`, so after a Settings -> Theme switch (which does not recreate the
  * Activity) nothing but this code updates the bars.
  *
- * `primary` is the one color role that inverts between themes (mycelium is
- * dark-toned in light mode, myceliumDark light-toned in dark mode), so a bar
- * painted `primary` needs `darkTheme` as its "light appearance" value; every
- * other role (surface, surfaceContainerLow, bone) needs `!darkTheme`.
+ * The brand bar paints the light palette's primary in both modes (#3114), so its
+ * icon tone follows that colour's luminance, not the mode; every other role
+ * (surface, surfaceContainerLow, bone) needs `!darkTheme`.
  */
 internal fun statusBarLightAppearance(
     darkTheme: Boolean,

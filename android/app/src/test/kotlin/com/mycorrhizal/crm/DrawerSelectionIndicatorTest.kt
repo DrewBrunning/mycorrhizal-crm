@@ -81,6 +81,16 @@ class DrawerSelectionIndicatorTest {
         return run
     }
 
+    /**
+     * Fraction of the item's height covered by the [color] bar, sampled down the middle column
+     * of the 3dp bar (the outer column is shaved by any corner radius, so it understates a
+     * rounded-rect item; the pill's crescent still fails by a wide margin there).
+     */
+    private fun startBarCoverage(map: PixelMap, color: Color): Float {
+        val covered = (0 until map.height).count { y -> matches(map[BAR_MID_COLUMN, y], color) }
+        return covered.toFloat() / map.height
+    }
+
     private fun assertSelectedItem(dark: Boolean) {
         val palette = GeneratedThemes.getValue("mycorrhizal")
         val c: ThemeColors = if (dark) palette.dark else palette.light
@@ -89,6 +99,13 @@ class DrawerSelectionIndicatorTest {
         val map = item(selectedRoute)
         val run = startRun(map, c.primaryMain)
         assertTrue("dark=$dark: start bar $run px, expected 9 +/- 1 (3dp)", run in 8..10)
+        // A pill's round end clips the bar to a crescent (43% of the height); the item uses the
+        // 10dp control radius so the bar runs nearly the full height.
+        val coverage = startBarCoverage(map, c.primaryMain)
+        assertTrue(
+            "dark=$dark: bar covers ${(coverage * 100).toInt()}% of the item, expected >= 80%",
+            coverage >= 0.8f
+        )
         // The item's empty end, clear of the icon and label (the pill's 28dp radius ends well
         // before 12dp from the right edge at the vertical centre).
         val fill = map[map.width - 36, map.height / 2]
@@ -115,6 +132,7 @@ class DrawerSelectionIndicatorTest {
     }
 
     private companion object {
+        const val BAR_MID_COLUMN = 4
         const val TOL = 0.06f
         const val FILL_TOL = 2.5f / 255f
     }

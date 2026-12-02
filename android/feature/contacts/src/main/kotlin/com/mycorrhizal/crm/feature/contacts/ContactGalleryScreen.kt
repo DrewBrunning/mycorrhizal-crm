@@ -76,6 +76,7 @@ import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 
 /**
  * ADR 0040 slice c: the contact Photos screen (web Photos section parity). It shows
@@ -197,7 +198,7 @@ fun ContactGalleryScreenContent(
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
                         strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
+                        color = LocalBrandBarColors.current.content
                     )
                 } else {
                     Icon(

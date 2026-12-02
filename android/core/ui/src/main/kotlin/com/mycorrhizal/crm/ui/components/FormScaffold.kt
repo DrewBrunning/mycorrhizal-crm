@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 
 /**
  * Issue #1404: the primary Save/Create action of a full-screen create/edit form,
@@ -175,8 +176,8 @@ fun FormScaffold(
                                 onClick = onSave,
                                 enabled = saveEnabled && !isSaving,
                                 colors = ButtonDefaults.textButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(
+                                    contentColor = LocalBrandBarColors.current.content,
+                                    disabledContentColor = LocalBrandBarColors.current.content.copy(
                                         alpha = 0.38f
                                     )
                                 ),

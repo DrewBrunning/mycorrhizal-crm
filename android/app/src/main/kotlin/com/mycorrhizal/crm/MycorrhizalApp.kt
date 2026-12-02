@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -705,13 +704,10 @@ private fun MainScaffold(
     // surfaceContainerLow surface shows under the status bar, so the status
     // bar follows that surface instead (other apps do the same inversion).
     //
-    // isAppearanceLightStatusBars has two different rules depending on which
-    // color role is behind the bar: `primary` is the one M3 role in this
-    // palette that inverts between themes (mycelium is dark-toned in light
-    // mode, myceliumDark is light-toned in dark mode -- deliberately, per
-    // Theme.kt), so primary-role bars need `darkTheme` (inverted). Every
-    // other role here (surface/surfaceContainerLow) follows the intuitive
-    // direction, so it needs `!darkTheme`.
+    // isAppearanceLightStatusBars has two rules depending on what is behind the bar:
+    // the brand bar is the light palette's primary in both modes (#3114), so its icon
+    // tone follows that colour's luminance (statusBarLightAppearance); the page
+    // surfaces (surface/surfaceContainerLow) follow the intuitive direction, `!darkTheme`.
 
     // Issue #150: a destination tap navigates the same way from the rail and the
     // drawer. Closing the drawer is a no-op at Expanded (it never opens), so one
@@ -1165,11 +1161,14 @@ private fun DrawerItem(
         selected = isSelected(currentRoute, item),
         onClick = { onDestinationClick(item.route) },
         icon = { NavIcon(item) },
+        // The control radius (10dp, as web's bar), not M3's pill: a pill's round end clips the
+        // 3dp selection bar to a crescent (#3118).
+        shape = MaterialTheme.shapes.small,
         colors = NavigationDrawerItemDefaults.colors(
             selectedContainerColor = LocalThemeExtras.current.selected
         ),
         modifier = Modifier.padding(horizontal = 8.dp).testTag("drawer-${item.route}").focusRing()
-            .selectionIndicator(isSelected(currentRoute, item), CircleShape)
+            .selectionIndicator(isSelected(currentRoute, item), MaterialTheme.shapes.small)
     )
 }
 

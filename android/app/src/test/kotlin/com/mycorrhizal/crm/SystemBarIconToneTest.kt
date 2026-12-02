@@ -3,6 +3,7 @@ package com.mycorrhizal.crm
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
+import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -104,14 +104,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -169,7 +167,6 @@ import com.mycorrhizal.crm.model.network.wireToEditorValue
 import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.model.util.DateFormat.display
-import com.mycorrhizal.crm.ui.LocalDarkTheme
 import com.mycorrhizal.crm.ui.LocalDrawerOpen
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
@@ -198,6 +195,7 @@ import com.mycorrhizal.crm.ui.isServerFeatureSupported
 import com.mycorrhizal.crm.ui.theme.AppTypography
 import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 import com.mycorrhizal.crm.ui.theme.MycorrhizalFonts
+import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
 import com.yalantis.ucrop.UCrop
 import java.io.File
 import kotlin.math.roundToInt
@@ -470,31 +468,23 @@ fun ContactDetailScreen(
     val onSurface = MaterialTheme.colorScheme.onSurface
     val barIconColor = lerp(onSurface, brandBar.content, collapseProgress)
     // Status-bar icons over the collapsed brand bar follow its luminance, not the theme mode.
-    val brandBarNeedsDarkIcons = brandBar.container.luminance() > BRAND_BAR_LIGHT_LUMINANCE
+    val brandBarNeedsDarkIcons = systemBarNeedsDarkIcons(brandBar.container)
 
     // Edge-to-edge: the app draws behind a transparent status bar, so the
     // collapsing TopAppBar (transparent at the top, green once collapsed) is
     // the bar's background now that Window.statusBarColor is a no-op on API
-    // 35+. Only the icon appearance needs updating: isAppearanceLightStatusBars
-    // has two rules depending on the color role behind the bar -- see
-    // MycorrhizalApp.kt's MainScaffold for the full explanation: `primary` is
-    // the one M3 role that inverts between themes, so it needs `darkTheme`;
-    // `background` follows the intuitive direction, so it needs `!darkTheme`.
+    // 35+. Only the icon appearance needs updating. The window's status bar is the
+    // brand container (the light palette's primary, #3114) in both the expanded and
+    // collapsed states, so the icon tone follows its luminance, not the mode.
     // While the navigation drawer is open, the app-level scaffold owns the
     // status bar, so this screen stays out of the way and re-applies its own
     // state when the drawer closes.
     val drawerOpen = LocalDrawerOpen.current
-    val darkTheme = LocalDarkTheme.current
     val window = (LocalContext.current as android.app.Activity).window
-    LaunchedEffect(drawerOpen, darkTheme, brandBarNeedsDarkIcons) {
+    LaunchedEffect(drawerOpen, brandBarNeedsDarkIcons) {
         if (drawerOpen) return@LaunchedEffect
-        snapshotFlow { collapseProgress }
-            .collect { progress ->
-                val collapsedNow = progress > 0.5f
-                WindowCompat.getInsetsController(window, window.decorView)
-                    .isAppearanceLightStatusBars =
-                    if (collapsedNow) brandBarNeedsDarkIcons else !darkTheme
-            }
+        WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightStatusBars = brandBarNeedsDarkIcons
     }
     // Restore the app-wide default (green app bar) when leaving this screen,
     // so the always-green sub-screens (life events, gifts, ...) get the right
@@ -3569,6 +3559,3 @@ internal fun EmptyFieldRow(fieldName: String, onAdd: () -> Unit) {
         }
     }
 }
-
-// Same threshold as :app's systemBarNeedsDarkIcons.
-private const val BRAND_BAR_LIGHT_LUMINANCE = 0.5f

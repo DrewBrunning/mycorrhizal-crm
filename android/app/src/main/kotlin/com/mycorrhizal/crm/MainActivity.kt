@@ -12,7 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.luminance
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
@@ -34,6 +33,7 @@ import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import com.mycorrhizal.crm.ui.theme.brandBarColorsFor
 import com.mycorrhizal.crm.ui.theme.themeColors
 import com.mycorrhizal.crm.ui.util.LocaleContextWrapper
+import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -68,12 +68,6 @@ private fun systemBarStyle(color: androidx.compose.ui.graphics.Color): SystemBar
     } else {
         SystemBarStyle.dark(color.toArgbCompat())
     }
-
-/** True when [color] is light enough that the bar needs dark icons. */
-internal fun systemBarNeedsDarkIcons(color: androidx.compose.ui.graphics.Color): Boolean =
-    color.luminance() >= SYSTEM_BAR_LIGHT_LUMINANCE
-
-private const val SYSTEM_BAR_LIGHT_LUMINANCE = 0.5f
 
 internal fun launchStatusBarColor(themeId: String?): androidx.compose.ui.graphics.Color =
     brandBarColorsFor(themeId).container

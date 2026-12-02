@@ -41,6 +41,35 @@ class BrandTopAppBarTest {
     }
 
     @Test
+    fun `no brand bar content is painted with the mode's own onPrimary`() {
+        val offenders = mainSources().flatMap { file ->
+            val relative = file.relativeTo(androidRoot).invariantPath()
+            TopAppBarScan.onPrimaryInBrandBarFile(file.readText()).map { "$relative:$it" }
+        }.toList()
+        assertEquals(
+            "colorScheme.onPrimary is the dark palette's dark ink in dark mode, 2.1:1 on the " +
+                "light-primary brand bar; use LocalBrandBarColors.current.content / " +
+                "contentMuted (${offenders.size}): $offenders",
+            emptyList<String>(),
+            offenders
+        )
+    }
+
+    @Test
+    fun `the onPrimary scan only looks at files that use the brand bar`() {
+        val bar = "colors = brandTopAppBarColors()\ntint = MaterialTheme.colorScheme.onPrimary\n" +
+            "// color = MaterialTheme.colorScheme.onPrimary\n" +
+            "tint = MaterialTheme.colorScheme.onPrimaryContainer"
+        assertEquals(listOf(2), TopAppBarScan.onPrimaryInBrandBarFile(bar))
+        assertEquals(
+            emptyList<Int>(),
+            TopAppBarScan.onPrimaryInBrandBarFile(
+                "contentColor = MaterialTheme.colorScheme.onPrimary"
+            )
+        )
+    }
+
+    @Test
     fun `the helper exists and the app bars use it`() {
         val file = File(androidRoot, helper)
         assertTrue("$helper missing", file.exists())
@@ -81,6 +110,29 @@ internal object TopAppBarScan {
     private fun code(source: String) = source.lines().joinToString("\n") { line ->
         val i = line.indexOf("//")
         if (i >= 0) line.substring(0, i) else line
+    }
+
+    private val onPrimary = Regex("""\bcolorScheme\.onPrimary(?!\w)""")
+    private val brandBar = Regex("""(?<![\w.])brandTopAppBarColors\(\)""")
+
+    /**
+     * Lines using the plain `onPrimary` role in a file that paints a brand bar. Such files hold
+     * only bar content (titles, search fields, in-bar spinners, Save buttons); the primary FAB
+     * (`BrandFab`) is in a file without a brand bar and is unaffected.
+     */
+    fun onPrimaryInBrandBarFile(source: String): List<Int> {
+        val text = code(source)
+        if (!brandBar.containsMatchIn(text)) return emptyList()
+        return text.lines().mapIndexedNotNull { i, line ->
+            if (onPrimary.containsMatchIn(
+                    line
+                )
+            ) {
+                i + 1
+            } else {
+                null
+            }
+        }
     }
 
     fun primaryBars(source: String): List<Int> {

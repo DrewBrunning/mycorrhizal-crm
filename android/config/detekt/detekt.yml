@@ -89,7 +89,7 @@ Compose:
     # #2617, and the theme's stroke widths and keyboard focus-ring colour, #3107/#3108, and the light-palette brand-bar colours and the selected/hover state
     # fills, #3114/#3118); they are provided once at the root rather than threaded through every
     # screen. New locals still need adding here (and a reason).
-    allowedCompositionLocals: LocalDarkTheme,LocalDateFormat,LocalDrawerOpen,LocalFocusRingColor,LocalIs24Hour,LocalPendingShareGrantCount,LocalBrandBarColors,LocalServerCapabilities,LocalServerUrl,LocalServerVersion,LocalThemeExtras,LocalThemeMetrics,LocalToday,LocalWarningColors
+    allowedCompositionLocals: LocalBrandBarColors,LocalDarkTheme,LocalDateFormat,LocalDrawerOpen,LocalFocusRingColor,LocalIs24Hour,LocalPendingShareGrantCount,LocalServerCapabilities,LocalServerUrl,LocalServerVersion,LocalThemeExtras,LocalThemeMetrics,LocalToday,LocalWarningColors
   CompositionLocalNaming:
     active: true
   ConditionHoist:

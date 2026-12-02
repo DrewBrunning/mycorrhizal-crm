@@ -25,16 +25,14 @@ fun AppSurface(
     content: @Composable () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val container = when (variant) {
+        SurfaceVariant.Panel -> scheme.surfaceContainer
+        SurfaceVariant.Inset -> scheme.surfaceContainerLowest
+    }
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
-        color = if (variant ==
-            SurfaceVariant.Panel
-        ) {
-            scheme.surfaceContainer
-        } else {
-            scheme.surfaceContainerLowest
-        },
+        color = container,
         border = BorderStroke(LocalThemeMetrics.current.borderWidth, scheme.outlineVariant)
     ) { Box(Modifier.padding(12.dp)) { content() } }
 }
