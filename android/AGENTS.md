@@ -141,6 +141,10 @@ for `mycorrhizal`, `high-contrast` and `inkcap` (greyscale), writing `theme_id` 
 dashboard, a contact's detail and Settings with ATF's hierarchy checks over `UiAutomation`'s accessibility tree (ATF 4.1.1),
 which includes the Compose nodes. A missing label fails the run and names the node. It requires the app's own window to be
 in front (`awaitAppRoot` fails naming the package that has focus, e.g. a system dialog) and a Compose-sized tree (30+ elements;
-the screens measure 43-67), so it cannot pass blind. **It does not evaluate contrast** (`TextContrastCheck`, `ImageContrastCheck` and
-`TextSizeCheck` are `NOT_RUN` for node-info trees), so the goldens and `ThemeContrastTest` remain the contrast verification.
+the screens measure 43-67), so it cannot pass blind. ATF's own `TextContrastCheck`, `ImageContrastCheck` and `TextSizeCheck`
+are `NOT_RUN` for node-info trees, so `RenderedTextContrast` (#3169) measures text contrast itself. In the screenshot taken after
+`awaitAppRoot`, it crops every visible, enabled text node with ATF's `ContrastSwatch` estimate. It fails below the theme tier's text
+floor from `ThemeContrastFloors` (`:core:ui`, shared with `ThemeContrastTest`), naming screen, theme, text, bounds and ratio. Icon
+(non-text) contrast stays with the goldens and `ThemeContrastTest`. The theme standard refuses a palette whose text fails, so the
+probe's mutation check has to inject the failing colour after `prepareThemes` (see #3169's PR).
 The Espresso `AccessibilityValidator` and `enableAccessibilityChecks()` paths see only the `DecorView`; do not use them.
