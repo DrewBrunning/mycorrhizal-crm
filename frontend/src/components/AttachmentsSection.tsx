@@ -31,9 +31,13 @@ import { getErrorMessage } from '../utils/errorHandler';
 // attachments — upload, list, download, delete.
 interface AttachmentsSectionProps {
   contactId: number | string;
+  // Issue #3165: the number of attachments once the (unpaginated) list has
+  // loaded, undefined while it is loading or after a failed load, so the
+  // page's jump nav can show an accurate count or none.
+  onCountChange?: (count: number | undefined) => void;
 }
 
-export default function AttachmentsSection({ contactId }: AttachmentsSectionProps) {
+export default function AttachmentsSection({ contactId, onCountChange }: AttachmentsSectionProps) {
   const { t } = useTranslation();
   const { showError } = useSnackbar();
 
@@ -41,14 +45,17 @@ export default function AttachmentsSection({ contactId }: AttachmentsSectionProp
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
     try {
       const response = await listContactAttachments(contactId);
       setAttachments(response.attachments);
+      setLoaded(true);
       setError('');
     } catch (err) {
+      setLoaded(false);
       setError(getErrorMessage(err));
     } finally {
       setLoading(false);
@@ -58,6 +65,10 @@ export default function AttachmentsSection({ contactId }: AttachmentsSectionProp
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    onCountChange?.(loaded ? attachments.length : undefined);
+  }, [onCountChange, loaded, attachments.length]);
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

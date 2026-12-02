@@ -17,6 +17,9 @@ export function useGifts(entityId: string | undefined) {
   const [items, setItems] = useState<Gift[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // True when the last fetch returned a next_cursor: `items` is then only the
+  // first page, so it is not a count of this contact's gifts (#3165).
+  const [hasMore, setHasMore] = useState(false);
 
   const refresh = useCallback(
     async (overrideEntityId?: string) => {
@@ -27,6 +30,7 @@ export function useGifts(entityId: string | undefined) {
       try {
         const response = await getGifts({ entityId: uid, limit: 100 });
         setItems(response.gifts || []);
+        setHasMore(Boolean(response.next_cursor));
       } catch (err) {
         setError(handleFetchError(err, 'fetching gifts'));
       } finally {
@@ -65,6 +69,7 @@ export function useGifts(entityId: string | undefined) {
 
   return {
     items,
+    hasMore,
     ideas,
     resolved,
     loading,

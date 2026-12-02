@@ -23,6 +23,9 @@ export function useRelationshipEdges(
   const [editingEdge, setEditingEdge] = useState<RelationshipEdge | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // True when the last fetch returned a next_cursor (#3165): `edges` is then
+  // only the first page.
+  const [hasMore, setHasMore] = useState(false);
 
   const confirmedEdges = useMemo(() => edges.filter((e) => e.status === 'confirmed'), [edges]);
   const suggestedEdges = useMemo(() => edges.filter((e) => e.status === 'suggested'), [edges]);
@@ -42,6 +45,7 @@ export function useRelationshipEdges(
         const response = await getRelationshipEdges({ contactId: uid, limit: 100 });
         const fetched = response.relationship_edges || [];
         setEdges(fetched);
+        setHasMore(Boolean(response.next_cursor));
         const otherUids = fetched.map((e) => getOtherPartyId(e, uid));
         setContactsByUid(otherUids.length > 0 ? await getContactsByUid(otherUids) : new Map());
       } catch (err) {
@@ -113,6 +117,7 @@ export function useRelationshipEdges(
     edges,
     confirmedEdges,
     suggestedEdges,
+    hasMore,
     contactsByUid,
     relationshipDialogOpen,
     editingEdge,
