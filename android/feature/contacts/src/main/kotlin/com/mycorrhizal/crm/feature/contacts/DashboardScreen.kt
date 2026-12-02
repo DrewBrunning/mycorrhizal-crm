@@ -342,7 +342,13 @@ internal fun DashboardContent(
             )
         }
         if (state.favorites.isEmpty()) {
-            item { DashboardEmptyRow(stringResource(R.string.dashboard_no_favorites)) }
+            item {
+                EmptyState(
+                    title = stringResource(R.string.dashboard_no_favorites),
+                    body = stringResource(R.string.dashboard_no_favorites_body),
+                    icon = Icons.Outlined.Star
+                )
+            }
         } else {
             items(state.favorites, key = { dashboardKey("favorite", it.id) }) { contact ->
                 FavoriteContactRow(contact, onClick = { onOpenContact(contact.id) })
@@ -442,7 +448,13 @@ internal fun DashboardContent(
             )
         }
         if (state.birthdays.isEmpty()) {
-            item { DashboardEmptyRow(stringResource(R.string.dashboard_no_birthdays)) }
+            item {
+                EmptyState(
+                    title = stringResource(R.string.dashboard_no_birthdays),
+                    body = stringResource(R.string.dashboard_no_birthdays_body),
+                    icon = Icons.Outlined.Cake
+                )
+            }
         } else {
             items(state.birthdays, key = { dashboardKey("birthday", it.contactId) }) { birthday ->
                 BirthdayRow(birthday, dateFormat, onClick = {
@@ -463,6 +475,7 @@ internal fun DashboardContent(
             item {
                 EmptyState(
                     title = stringResource(R.string.dashboard_no_reminders),
+                    body = stringResource(R.string.dashboard_no_reminders_body),
                     icon = Icons.Outlined.Notifications,
                     actionLabel = stringResource(R.string.dashboard_add_reminder),
                     onAction = onCreateReminder

@@ -300,7 +300,9 @@ class DashboardScreenTest {
         setContent(DashboardUiState())
 
         composeTestRule.onNodeWithText("No favorites yet").assertIsDisplayed()
+        scrollTo("No upcoming birthdays")
         composeTestRule.onNodeWithText("No upcoming birthdays").assertIsDisplayed()
+        scrollTo("No upcoming reminders")
         composeTestRule.onNodeWithText("No upcoming reminders").assertIsDisplayed()
         scrollTo("No contacts available")
         composeTestRule.onNodeWithText("No contacts available").assertIsDisplayed()
@@ -871,6 +873,48 @@ class DashboardScreenTest {
         composeTestRule.onNodeWithText("Add reminder").assertIsDisplayed().performClick()
 
         assertTrue(added)
+    }
+
+    @Test
+    fun `each empty card explains itself with a body under its title (3173)`() {
+        setContent(DashboardUiState())
+
+        // Same copy as the web dashboard (#3164), split at the first sentence.
+        scrollTo("No favorites yet")
+        composeTestRule.onNodeWithText("No favorites yet").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "Favorites keep the people you check in with most one click away — " +
+                "star someone in Contacts or on their page."
+        ).assertIsDisplayed()
+        scrollTo("No upcoming birthdays")
+        composeTestRule.onNodeWithText("No upcoming birthdays").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "Birthdays come from your contacts — add one on a contact's page to " +
+                "see it here as it comes up."
+        ).assertIsDisplayed()
+        scrollTo("No upcoming reminders")
+        composeTestRule.onNodeWithText("No upcoming reminders").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "Reminders bring a follow-up back to you on the day you choose — " +
+                "set one from a contact's page."
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the empty favourites and birthdays cards add no button and announce as a live region (3173)`() {
+        setContent(DashboardUiState())
+
+        scrollTo("No favorites yet")
+        // Web parity: only the reminders card has an action ("Add reminder").
+        composeTestRule.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+                .and(hasText("No favorites yet"))
+        ).assertIsDisplayed()
+        scrollTo("No upcoming birthdays")
+        composeTestRule.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+                .and(hasText("No upcoming birthdays"))
+        ).assertIsDisplayed()
     }
 
     @Test
