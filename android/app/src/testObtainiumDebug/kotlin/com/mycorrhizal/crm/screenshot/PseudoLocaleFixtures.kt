@@ -10,6 +10,7 @@ import com.mycorrhizal.crm.domain.about.AppBuildInfo
 import com.mycorrhizal.crm.feature.auth.LoginMode
 import com.mycorrhizal.crm.feature.auth.LoginScreenContent
 import com.mycorrhizal.crm.feature.auth.LoginUiState
+import com.mycorrhizal.crm.feature.auth.RememberedServer
 import com.mycorrhizal.crm.feature.contacts.ContactDetailContent
 import com.mycorrhizal.crm.feature.contacts.ContactListScreenContent
 import com.mycorrhizal.crm.feature.contacts.ContactListUiState
@@ -66,7 +67,24 @@ internal const val PSEUDO_LOCALE_QUALIFIERS: String =
 internal object PseudoLocaleFixtures {
     val LOGIN_STATE = LoginUiState(
         serverUrl = "https://crm.example.com",
-        mode = LoginMode.PASSWORD
+        mode = LoginMode.PASSWORD,
+        // Issue #3148: the remembered-servers list is part of the signed-out surface.
+        servers = listOf(
+            RememberedServer(
+                "a",
+                "Home",
+                "crm.example.com",
+                "https://crm.example.com",
+                active = true
+            ),
+            RememberedServer(
+                "b",
+                "Work CRM",
+                "work.example.org",
+                "https://work.example.org",
+                active = false
+            )
+        )
     )
 
     val SAMPLE_CONTACTS = listOf(
@@ -245,7 +263,9 @@ internal object PseudoLocaleFixtures {
     )
 
     /** Typed server URL only; every visible label is a `stringResource`. */
-    val LOGIN_USER_CONTENT: Set<String> = emptySet()
+    // The remembered servers' labels and hosts are user data, not UI copy.
+    val LOGIN_USER_CONTENT: Set<String> =
+        setOf("Home", "crm.example.com", "Work CRM", "work.example.org")
 
     /**
      * The five fixture names, their email/phone subtitle, and the first letter

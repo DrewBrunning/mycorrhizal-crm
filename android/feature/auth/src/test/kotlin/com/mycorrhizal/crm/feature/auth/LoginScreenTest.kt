@@ -9,9 +9,12 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -47,7 +50,10 @@ class LoginScreenTest {
         onUsePasskey: () -> Unit = {},
         onUsePasswordlessPasskey: () -> Unit = {},
         onUseBiometric: () -> Unit = {},
-        onBackToCredentials: () -> Unit = {}
+        onBackToCredentials: () -> Unit = {},
+        onSelectServer: (String) -> Unit = {},
+        onAddServer: () -> Unit = {},
+        onForgetServer: (String) -> Unit = {}
     ) {
         composeTestRule.setContent {
             MycorrhizalTheme {
@@ -60,7 +66,10 @@ class LoginScreenTest {
                     onUsePasskey = onUsePasskey,
                     onUsePasswordlessPasskey = onUsePasswordlessPasskey,
                     onUseBiometric = onUseBiometric,
-                    onBackToCredentials = onBackToCredentials
+                    onBackToCredentials = onBackToCredentials,
+                    onSelectServer = onSelectServer,
+                    onAddServer = onAddServer,
+                    onForgetServer = onForgetServer
                 )
             }
         }
@@ -638,5 +647,70 @@ class LoginScreenTest {
         composeTestRule.onNodeWithText("Back to sign in").performScrollTo().performClick()
 
         assertEquals(true, backed)
+    }
+
+    // --- Issue #3148: remembered servers ---
+
+    private val servers = listOf(
+        RememberedServer(
+            "a",
+            "Home",
+            "home.example.com",
+            "https://home.example.com",
+            active = true
+        ),
+        RememberedServer(
+            "b",
+            "Work",
+            "work.example.com",
+            "https://work.example.com",
+            active = false
+        )
+    )
+
+    @Test
+    fun `remembered servers render and a tap selects one`() {
+        var selected: String? = null
+        setContent(
+            uiState = LoginUiState(servers = servers),
+            onSelectServer = { selected = it }
+        )
+
+        composeTestRule.onNodeWithText("Saved servers").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Work").performScrollTo().performClick()
+
+        assertEquals("b", selected)
+    }
+
+    @Test
+    fun `forgetting needs confirmation and cancel keeps the server`() {
+        var forgotten: String? = null
+        setContent(
+            uiState = LoginUiState(servers = servers),
+            onForgetServer = { forgotten = it }
+        )
+
+        composeTestRule.onNodeWithTag("forget_server_b").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Forget this server?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        assertEquals(null, forgotten)
+
+        composeTestRule.onNodeWithTag("forget_server_b").performScrollTo().performClick()
+        composeTestRule.onNode(hasText("Forget") and hasAnyAncestor(isDialog())).performClick()
+        assertEquals("b", forgotten)
+    }
+
+    @Test
+    fun `add a server is offered and no list shows without remembered servers`() {
+        var added = false
+        setContent(uiState = LoginUiState(servers = servers), onAddServer = { added = true })
+        composeTestRule.onNodeWithText("Add a server").performScrollTo().performClick()
+        assertEquals(true, added)
+    }
+
+    @Test
+    fun `no saved servers heading when none are remembered`() {
+        setContent(uiState = LoginUiState())
+        composeTestRule.onNodeWithText("Saved servers").assertDoesNotExist()
     }
 }

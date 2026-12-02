@@ -177,6 +177,27 @@ class DefaultSessionManagerTest {
     }
 
     @Test
+    fun `clearing the login field after logout does not erase the remembered server (3148)`() =
+        runTest {
+            val (manager, _) = managerPair()
+            manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+            manager.clearSession()
+
+            // The login screen persists every keystroke; emptying the field is one.
+            manager.setServerUrl("")
+
+            assertEquals("https://crm.example.com", manager.serverUrl())
+            assertEquals(1, manager.profiles().size)
+        }
+
+    @Test
+    fun `a blank URL with no profile does not create one (3148)`() = runTest {
+        val (manager, _) = managerPair()
+        manager.setServerUrl("   ")
+        assertTrue(manager.profiles().isEmpty())
+    }
+
+    @Test
     fun `clearSession keepServerUrl=false removes the active profile and its secrets`() = runTest {
         val (manager, tokenStorage) = managerPair()
         val secrets = RecordingSecrets()

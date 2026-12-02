@@ -15,6 +15,8 @@ import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.data.passkey.offersPasskey
 import com.mycorrhizal.crm.data.passkey.secondFactorPrompt
 import com.mycorrhizal.crm.data.session.SessionManager
+import com.mycorrhizal.crm.domain.profile.ServerProfile
+import com.mycorrhizal.crm.domain.profile.defaultProfileLabel
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
@@ -34,12 +36,30 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * Issue #3148: one remembered server on the signed-out surface. Only the
+ * non-secret label and host are exposed — never a credential.
+ */
+data class RememberedServer(
+    val id: String,
+    val label: String,
+    val host: String,
+    val url: String,
+    val active: Boolean
+)
+
 data class LoginUiState(
     val serverUrl: String = "",
+    // Issue #3148: remembered Remote servers, and a counter the screen watches
+    // to overwrite its field when the VM sets the URL (select / add / forget).
+    val servers: List<RememberedServer> = emptyList(),
+    val serverUrlRevision: Int = 0,
+    val addingServer: Boolean = false,
     val mode: LoginMode = LoginMode.PASSWORD,
     val isLoading: Boolean = false,
     /** Static validation error as a string resource id, resolved in the UI. */
@@ -119,6 +139,15 @@ class LoginViewModel @Inject constructor(
     private var biometricAvailabilityJob: Job? = null
 
     init {
+        // Issue #3148: the signed-out surface lists the remembered servers (the
+        // pre-login twin of Settings -> Servers).
+        viewModelScope.launch {
+            combine(
+                sessionManager.observeProfiles(),
+                sessionManager.observeActiveProfile()
+            ) { profiles, active -> profiles.toRemembered(active?.id) }
+                .collect { list -> _uiState.update { it.copy(servers = list) } }
+        }
         // Issue #723: pre-fill the server URL persisted across logout (a
         // self-hoster's origin effectively never changes, so re-entering it
         // after every logout is friction with no upside). Await the startup
@@ -176,12 +205,69 @@ class LoginViewModel @Inject constructor(
         }
     }
 
+    /** Issue #3148: one tap on a remembered server activates it and fills the field. */
+    fun onSelectServer(id: String) {
+        val target = _uiState.value.servers.firstOrNull { it.id == id } ?: return
+        persistInOrder {
+            // Signed out, so there is no unsynced outbox to protect.
+            sessionManager.switchProfile(id, discardPending = true)
+            setUrlFromAction(target.url)
+        }
+    }
+
+    /** Issue #3148: start a new server — the next URL typed creates a profile. */
+    fun onAddServer() {
+        _uiState.update { it.copy(addingServer = true) }
+        setUrlFromAction("")
+    }
+
+    /** Issue #3148: explicit, confirmed removal of a remembered server. */
+    fun onForgetServer(id: String) {
+        persistInOrder {
+            sessionManager.removeProfile(id)
+            setUrlFromAction(sessionManager.serverUrl().orEmpty())
+        }
+    }
+
+    private fun setUrlFromAction(url: String) {
+        _uiState.update {
+            it.copy(serverUrl = url, serverUrlRevision = it.serverUrlRevision + 1)
+        }
+        refreshPasskeyAvailability()
+        refreshBiometricAvailability()
+    }
+
+    // Issue #3148: keystroke-driven URL writes (and the add-server profile
+    // creation) must apply in typing order, or later keystrokes land on the
+    // profile that was active before the new one finished being created.
+    private var persistJob: Job? = null
+
+    private fun persistInOrder(block: suspend () -> Unit) {
+        val previous = persistJob
+        persistJob = viewModelScope.launch {
+            previous?.join()
+            block()
+        }
+    }
+
     fun onServerUrlChange(value: String) {
         _uiState.update { it.copy(serverUrl = value) }
+        val trimmed = value.trim().trimEnd('/')
+        if (_uiState.value.addingServer && trimmed.isNotEmpty()) {
+            // A new server must not rewrite the remembered one the field came from.
+            _uiState.update { it.copy(addingServer = false) }
+            persistInOrder {
+                val profile = sessionManager.addRemoteProfile("", trimmed)
+                sessionManager.switchProfile(profile.id, discardPending = true)
+            }
+            refreshPasskeyAvailability(debounce = true)
+            refreshBiometricAvailability(debounce = true)
+            return
+        }
         // Persist immediately (not just on submit): the register and
         // forgot-password flows are reached from this screen and read the
         // server URL from the session manager (M26).
-        viewModelScope.launch { sessionManager.setServerUrl(value.trim().trimEnd('/')) }
+        persistInOrder { sessionManager.setServerUrl(trimmed) }
         refreshPasskeyAvailability(debounce = true)
         refreshBiometricAvailability(debounce = true)
     }
@@ -666,3 +752,15 @@ class LoginViewModel @Inject constructor(
         _uiState.update { it.copy(errorRes = null, error = null) }
     }
 }
+
+private fun List<ServerProfile>.toRemembered(activeId: String?): List<RememberedServer> =
+    mapNotNull { profile ->
+        val url = profile.remoteUrl?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        RememberedServer(
+            id = profile.id,
+            label = profile.label,
+            host = defaultProfileLabel(url),
+            url = url,
+            active = profile.id == activeId
+        )
+    }

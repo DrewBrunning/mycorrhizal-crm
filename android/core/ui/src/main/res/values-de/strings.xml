@@ -69,6 +69,12 @@
     <string name="login_connect_to_server">Mit Ihrem Mycorrhizal-Server verbinden</string>
     <string name="login_server_url">Server-URL</string>
     <string name="login_server_url_hint">https://crm.example.com</string>
+    <string name="login_saved_servers">Gespeicherte Server</string>
+    <string name="login_add_server">Server hinzufügen</string>
+    <string name="login_forget_server">%1$s vergessen</string>
+    <string name="login_forget_server_title">Diesen Server vergessen?</string>
+    <string name="login_forget_server_body">%1$s von diesem Gerät entfernen? Die gespeicherte Anmeldung wird verworfen. Ihre Daten auf dem Server bleiben unberührt.</string>
+    <string name="login_forget_server_confirm">Vergessen</string>
     <string name="login_mode_password">Passwort</string>
     <string name="login_username_or_email">Benutzername oder E-Mail</string>
     <string name="login_api_token">API-Token</string>

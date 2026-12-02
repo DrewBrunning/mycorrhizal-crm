@@ -7,6 +7,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.mycorrhizal.crm.feature.auth.LoginMode
 import com.mycorrhizal.crm.feature.auth.LoginScreenContent
 import com.mycorrhizal.crm.feature.auth.LoginUiState
+import com.mycorrhizal.crm.feature.auth.RememberedServer
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import java.io.File
@@ -57,6 +58,20 @@ class LoginScreenshotTest {
         uiState = CREDENTIALS.copy(errorRes = R.string.login_error_invalid_credentials)
     )
 
+    @Test
+    fun rememberedServersInLightTheme() = capture(
+        "Login_servers_light_1.0.png",
+        darkTheme = false,
+        uiState = CREDENTIALS.copy(servers = SERVERS)
+    )
+
+    @Test
+    fun rememberedServersInDarkTheme() = capture(
+        "Login_servers_dark_1.0.png",
+        darkTheme = true,
+        uiState = CREDENTIALS.copy(servers = SERVERS)
+    )
+
     private fun capture(
         goldenName: String,
         darkTheme: Boolean,
@@ -90,6 +105,23 @@ class LoginScreenshotTest {
          * disabled-SSO hint (#1760) is asserted in `LoginScreenTest`, not pinned
          * here, to keep each golden attributable to one state.
          */
+        val SERVERS = listOf(
+            RememberedServer(
+                "a",
+                "Home",
+                "crm.example.com",
+                "https://crm.example.com",
+                active = true
+            ),
+            RememberedServer(
+                "b",
+                "Work CRM",
+                "work.example.org",
+                "https://work.example.org",
+                active = false
+            )
+        )
+
         val CREDENTIALS = LoginUiState(
             serverUrl = "https://crm.example.com",
             mode = LoginMode.PASSWORD
