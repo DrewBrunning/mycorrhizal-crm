@@ -1,10 +1,16 @@
 package com.mycorrhizal.crm.e2e
 
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.filters.SdkSuppress
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityViewCheckResult
+import com.google.android.apps.common.testing.accessibility.framework.checks.SpeakableTextPresentCheck
+import com.google.android.apps.common.testing.accessibility.framework.integrations.espresso.AccessibilityValidator
 import kotlinx.coroutines.runBlocking
+import org.hamcrest.BaseMatcher
+import org.hamcrest.Description
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,7 +66,11 @@ class ComposeA11yChecksTest(private val themeId: String) : E2eBaseTest() {
     fun scanMainScreensWithComposeAccessibilityChecks() {
         // The base setup logs in through the real UI first; enable checks for
         // the authenticated screens this probe covers.
-        compose.enableAccessibilityChecks()
+        compose.enableAccessibilityChecks(
+            AccessibilityValidator()
+                .setRunChecksFromRootView(true)
+                .setSuppressingResultMatcher(ComposeRootViewHasNoLabel)
+        )
 
         // E2eBaseTest leaves the dashboard on screen. Each action below checks
         // the screen it is about to leave, so the sequence scans dashboard ->
@@ -87,6 +97,25 @@ class ComposeA11yChecksTest(private val themeId: String) : E2eBaseTest() {
         // Leaving settings triggers the check on the settings screen.
         navigateViaDrawer("Dashboard")
         waitForText("Dashboard")
+    }
+
+    /**
+     * `AndroidComposeView`, the host view of every Compose screen, is focusable so the framework
+     * can route focus into the semantics tree, and has no label of its own: the labelled nodes are
+     * inside it. ATF reports it as `SpeakableTextPresentCheck` on every action, in every theme,
+     * which ended the scan on the first dashboard action before it reached any content. Only that
+     * one result is suppressed, so every check on the Compose nodes still runs.
+     */
+    // AccessibilityViewCheckResult is deprecated, but it is what the validator's matcher API takes.
+    @Suppress("DEPRECATION")
+    private object ComposeRootViewHasNoLabel : BaseMatcher<AccessibilityViewCheckResult>() {
+        override fun matches(item: Any?): Boolean = item is AccessibilityViewCheckResult &&
+            item.sourceCheckClass == SpeakableTextPresentCheck::class.java &&
+            item.view is ViewRootForTest
+
+        override fun describeTo(description: Description) {
+            description.appendText("SpeakableTextPresentCheck on the Compose host view")
+        }
     }
 
     companion object {
