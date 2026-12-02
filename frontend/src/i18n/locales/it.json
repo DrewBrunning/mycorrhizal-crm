@@ -40,6 +40,7 @@
     },
     "placeholder": "Cerca contatti, note, attività, luoghi…",
     "label": "Cerca ovunque",
+    "shortcutHint": "Ctrl K",
     "open": "Cerca",
     "resultCount_one": "{{count}} risultato",
     "resultCount_other": "{{count}} risultati",
@@ -794,7 +795,10 @@
       "skills": "Competenze e interessi",
       "work": "Lavoro",
       "anniversaries": "Anniversari",
-      "entities": "Organizzazioni, luoghi e animali"
+      "entities": "Organizzazioni, luoghi e animali",
+      "withCount_one": "{{label}} ({{count}})",
+      "withCount_many": "{{label}} ({{count}})",
+      "withCount_other": "{{label}} ({{count}})"
     },
     "email": "Email",
     "phone": "Telefono",

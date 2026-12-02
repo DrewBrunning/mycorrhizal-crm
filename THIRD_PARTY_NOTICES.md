@@ -143,15 +143,15 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `@maplibre/mlt` | `1.3.0` | (MIT OR Apache-2.0) | https://github.com/maplibre/maplibre-tile-spec |
 | `@maplibre/vt-pbf` | `4.3.3` | MIT | https://github.com/maplibre/vt-pbf |
 | `@mdi/js` | `7.4.47` | Apache-2.0 | https://github.com/Templarian/MaterialDesign-JS |
-| `@mui/core-downloads-tracker` | `9.5.0` | MIT | https://github.com/mui/material-ui |
-| `@mui/icons-material` | `9.5.0` | MIT | https://github.com/mui/material-ui |
+| `@mui/core-downloads-tracker` | `9.6.0` | MIT | https://github.com/mui/material-ui |
+| `@mui/icons-material` | `9.6.0` | MIT | https://github.com/mui/material-ui |
 | `@mui/lab` | `9.0.0-beta.10` | MIT | https://github.com/mui/material-ui |
-| `@mui/material` | `9.5.0` | MIT | https://github.com/mui/material-ui |
-| `@mui/private-theming` | `9.5.0` | MIT | https://github.com/mui/material-ui |
-| `@mui/styled-engine` | `9.5.0` | MIT | https://github.com/mui/material-ui |
-| `@mui/system` | `9.5.0` | MIT | https://github.com/mui/material-ui |
-| `@mui/types` | `9.5.0` | MIT | https://github.com/mui/material-ui |
-| `@mui/utils` | `9.5.0` | MIT | https://github.com/mui/material-ui |
+| `@mui/material` | `9.6.0` | MIT | https://github.com/mui/material-ui |
+| `@mui/private-theming` | `9.6.0` | MIT | https://github.com/mui/material-ui |
+| `@mui/styled-engine` | `9.6.0` | MIT | https://github.com/mui/material-ui |
+| `@mui/system` | `9.6.0` | MIT | https://github.com/mui/material-ui |
+| `@mui/types` | `9.6.0` | MIT | https://github.com/mui/material-ui |
+| `@mui/utils` | `9.6.0` | MIT | https://github.com/mui/material-ui |
 | `@popperjs/core` | `2.11.8` | MIT | https://github.com/popperjs/popper-core |
 | `@remix-run/route-pattern` | `0.22.1` | MIT | https://github.com/remix-run/remix |
 | `@tweenjs/tween.js` | `25.0.0` | MIT | https://github.com/tweenjs/tween.js |
@@ -159,7 +159,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `@types/geojson` | `7946.0.16` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `@types/parse-json` | `4.0.2` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `@types/prop-types` | `15.7.15` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
-| `@types/react` | `19.3.0` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
+| `@types/react` | `19.3.3` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `@types/react-dom` | `19.3.0` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `@types/react-transition-group` | `4.4.12` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `accessor-fn` | `1.5.3` | MIT | https://github.com/vasturiano/accessor-fn |
@@ -207,7 +207,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `hasown` | `2.0.4` | MIT | https://github.com/inspect-js/hasOwn |
 | `hoist-non-react-statics` | `3.3.2` | BSD-3-Clause | https://github.com/mridgway/hoist-non-react-statics |
 | `html-parse-stringify` | `4.0.1` | MIT | https://github.com/i18next/html-parse-stringify |
-| `i18next` | `27.1.5` | MIT | https://github.com/i18next/i18next |
+| `i18next` | `27.2.9` | MIT | https://github.com/i18next/i18next |
 | `i18next-browser-languagedetector` | `8.3.1` | MIT | https://github.com/i18next/i18next-browser-languageDetector |
 | `idb` | `7.1.1` | ISC | https://github.com/jakearchibald/idb |
 | `import-fresh` | `3.3.1` | MIT | https://github.com/sindresorhus/import-fresh |
@@ -247,11 +247,11 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `react-dom` | `19.3.1` | MIT | https://github.com/react/react |
 | `react-easy-crop` | `6.2.5` | MIT | https://github.com/ValentinH/react-easy-crop |
 | `react-force-graph-2d` | `1.29.2` | MIT | https://github.com/vasturiano/react-force-graph |
-| `react-i18next` | `18.0.2` | MIT | https://github.com/i18next/react-i18next |
+| `react-i18next` | `18.0.3` | MIT | https://github.com/i18next/react-i18next |
 | `react-is` | `16.13.1` | MIT | https://github.com/facebook/react |
 | `react-is` | `19.3.1` | MIT | https://github.com/react/react |
 | `react-kapsule` | `2.6.0` | MIT | https://github.com/vasturiano/react-kapsule |
-| `react-router` | `8.5.2` | MIT | https://github.com/remix-run/react-router |
+| `react-router` | `8.5.3` | MIT | https://github.com/remix-run/react-router |
 | `react-transition-group` | `4.4.5` | BSD-3-Clause | https://github.com/reactjs/react-transition-group |
 | `require-from-string` | `2.0.2` | MIT | https://github.com/floatdrop/require-from-string |
 | `resolve` | `1.22.12` | MIT | https://github.com/browserify/resolve |
