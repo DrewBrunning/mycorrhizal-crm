@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ANDROID_PATH, generate, loadThemes, WEB_CSS_PATH, WEB_TOKENS_PATH } from './generate.mjs';
+import { runInNewContext } from 'node:vm';
+import { ANDROID_PATH, generate, loadThemes, tsString, WEB_CSS_PATH, WEB_TOKENS_PATH } from './generate.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -66,7 +67,19 @@ test('web tokens carry each theme avatar palette', () => {
 test('web tokens carry each theme description', () => {
   const ts = generate('web', themes)[WEB_TOKENS_PATH];
   assert.match(ts, /  description: string;/);
-  for (const t of themes) assert.ok(ts.includes(`description: '${t.description.replace(/'/g, "\\'")}'`), t.id);
+  for (const t of themes) assert.ok(ts.includes(`description: ${tsString(t.description)}`), t.id);
+});
+
+// Labels and descriptions are free text: a quote, backslash or line break must
+// reach the generated TypeScript as an escaped literal that reads back verbatim.
+test('free-text strings are escaped into valid TypeScript literals', () => {
+  const tricky = "Cook's \\ blue,\nwith a 'quote' and \u2028 separator.";
+  const edited = themes.map((t) => (t.id === 'mycorrhizal' ? { ...t, label: tricky, description: tricky } : t));
+  const ts = generate('web', edited)[WEB_TOKENS_PATH];
+  const literal = /^ {4}(label|description): ('(?:[^'\\\n]|\\.)*'),$/gm;
+  const seen = [...ts.matchAll(literal)].filter(([, , lit]) => lit.includes('Cook'));
+  assert.equal(seen.length, 2, 'label and description are each one well-formed single-line literal');
+  for (const [, , lit] of seen) assert.equal(runInNewContext(lit), tricky);
 });
 
 test('unknown target is an error', () => {
