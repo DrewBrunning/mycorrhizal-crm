@@ -1516,6 +1516,8 @@ private fun AppNavGraph(
                 onViewSkills = { id -> navController.navigate("contacts/$id/skills") },
                 onViewWork = { id -> navController.navigate("contacts/$id/work") },
                 onViewEntities = { id -> navController.navigate("contacts/$id/entities") },
+                onOpenHousehold = { id -> navController.navigate("households/$id") },
+                onOpenContact = { id -> navController.navigate("contacts/$id") },
                 onViewAnniversaries = { id ->
                     navController.navigate(
                         "contacts/$id/anniversaries"

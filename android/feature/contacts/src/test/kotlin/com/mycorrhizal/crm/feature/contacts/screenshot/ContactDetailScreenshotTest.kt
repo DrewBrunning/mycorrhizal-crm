@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.mycorrhizal.crm.feature.contacts.ContactDetailContent
+import com.mycorrhizal.crm.feature.contacts.ContactHouseholdBlock
+import com.mycorrhizal.crm.feature.contacts.HouseholdCoMember
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressComponent
 import com.mycorrhizal.crm.model.network.Anniversary
@@ -17,6 +19,7 @@ import com.mycorrhizal.crm.model.network.CRMEnvelope
 import com.mycorrhizal.crm.model.network.Card
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
 import com.mycorrhizal.crm.model.network.Email
+import com.mycorrhizal.crm.model.network.Household
 import com.mycorrhizal.crm.model.network.Name
 import com.mycorrhizal.crm.model.network.NameComponent
 import com.mycorrhizal.crm.model.network.Nickname
@@ -85,7 +88,11 @@ class ContactDetailScreenshotTest {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    ContactDetailContent(contact = CONTACT, dateFormat = "eu")
+                    ContactDetailContent(
+                        contact = CONTACT,
+                        dateFormat = "eu",
+                        households = HOUSEHOLDS
+                    )
                 }
             }
         }
@@ -99,6 +106,26 @@ class ContactDetailScreenshotTest {
 
         /** Fixed identity: changing any value here is a deliberate golden update. */
         const val UID = "urn:uuid:25340000-0000-4000-8000-000000000001"
+
+        /** Issue #3172: the "Lives at" card — address, own role and one resolved co-member. */
+        val HOUSEHOLDS = listOf(
+            ContactHouseholdBlock(
+                household = Household(
+                    id = "h1",
+                    name = "Lovelace household",
+                    address = Address(
+                        components = listOf(
+                            AddressComponent(kind = "name", value = "10 St James's Square"),
+                            AddressComponent(kind = "locality", value = "London")
+                        )
+                    )
+                ),
+                role = "adult",
+                coMembers = listOf(
+                    HouseholdCoMember(uid = "u2", contactId = 8, name = "William King")
+                )
+            )
+        )
 
         val CONTACT = ContactRecordResponse(
             id = 7,

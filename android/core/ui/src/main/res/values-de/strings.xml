@@ -1459,6 +1459,12 @@
     <string name="households_dismiss_suggestion">Verwerfen</string>
     <string name="households_suggestion_accepted">Haushalt aus dem Vorschlag erstellt</string>
     <string name="households_suggestion_dismissed">Vorschlag verworfen</string>
+    <string name="households_address">Adresse</string>
+    <string name="households_add_address">Adresse hinzufügen</string>
+    <string name="households_remove_address">Adresse entfernen</string>
+    <string name="contact_household_lives_at">Wohnt in</string>
+    <string name="contact_household_your_role">Rolle: %1$s</string>
+    <string name="contact_household_also_here">Auch hier:</string>
     <string name="household_type_family_unit">Familieneinheit</string>
     <string name="household_type_roommates">Mitbewohner</string>
     <string name="household_type_other">Sonstiges</string>

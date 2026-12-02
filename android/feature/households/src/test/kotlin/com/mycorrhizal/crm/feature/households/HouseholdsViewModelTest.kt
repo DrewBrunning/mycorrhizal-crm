@@ -5,6 +5,8 @@ import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.domain.repository.ContactsPage
 import com.mycorrhizal.crm.domain.repository.HouseholdDetail
 import com.mycorrhizal.crm.domain.repository.HouseholdRepository
+import com.mycorrhizal.crm.model.network.Address
+import com.mycorrhizal.crm.model.network.AddressComponent
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.Household
@@ -75,7 +77,7 @@ class HouseholdsViewModelTest {
                 Result.failure(offline),
                 Result.success(emptyList())
             )
-            coEvery { householdRepository.create(any(), any()) } returns
+            coEvery { householdRepository.create(any(), any(), any()) } returns
                 Result.failure(ApiError.Client(409, "dup"))
 
             val vm = HouseholdsViewModel(householdRepository, contactRepository)
@@ -107,7 +109,7 @@ class HouseholdsViewModelTest {
     @Test
     fun `create adds the household to the list`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { householdRepository.list(any(), any()) } returns Result.success(emptyList())
-        coEvery { householdRepository.create("Home", HouseholdTypes.FAMILY_UNIT) } returns
+        coEvery { householdRepository.create("Home", HouseholdTypes.FAMILY_UNIT, null) } returns
             Result.success(Household(id = "h9", name = "Home", type = HouseholdTypes.FAMILY_UNIT))
 
         val vm = HouseholdsViewModel(householdRepository, contactRepository)
@@ -131,7 +133,7 @@ class HouseholdsViewModelTest {
         vm.create("   ", HouseholdTypes.FAMILY_UNIT)
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { householdRepository.create(any(), any()) }
+        coVerify(exactly = 0) { householdRepository.create(any(), any(), any()) }
     }
 
     @Test
@@ -143,7 +145,8 @@ class HouseholdsViewModelTest {
             householdRepository.update(
                 "h1",
                 "Main Home",
-                HouseholdTypes.FAMILY_UNIT
+                HouseholdTypes.FAMILY_UNIT,
+                null
             )
         } returns
             Result.success(
@@ -153,7 +156,7 @@ class HouseholdsViewModelTest {
         val vm = HouseholdsViewModel(householdRepository, contactRepository)
         advanceUntilIdle()
 
-        vm.rename("h1", "Main Home", HouseholdTypes.FAMILY_UNIT)
+        vm.rename("h1", "Main Home", HouseholdTypes.FAMILY_UNIT, null)
         advanceUntilIdle()
 
         assertEquals(listOf("Main Home"), vm.uiState.value.households.map { it.name })
@@ -347,7 +350,8 @@ class HouseholdsViewModelTest {
         coEvery {
             householdRepository.create(
                 "Home",
-                HouseholdTypes.FAMILY_UNIT
+                HouseholdTypes.FAMILY_UNIT,
+                null
             )
         } returns Result.failure(
             ApiError.Client(409, "duplicate")
@@ -375,10 +379,10 @@ class HouseholdsViewModelTest {
         val vm = HouseholdsViewModel(householdRepository, contactRepository)
         advanceUntilIdle()
 
-        vm.rename("h1", "   ", HouseholdTypes.FAMILY_UNIT)
+        vm.rename("h1", "   ", HouseholdTypes.FAMILY_UNIT, null)
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { householdRepository.update(any(), any(), any()) }
+        coVerify(exactly = 0) { householdRepository.update(any(), any(), any(), any()) }
         assertEquals("Home", vm.uiState.value.households[0].name)
     }
 
@@ -391,7 +395,8 @@ class HouseholdsViewModelTest {
             householdRepository.update(
                 "h1",
                 "New",
-                HouseholdTypes.FAMILY_UNIT
+                HouseholdTypes.FAMILY_UNIT,
+                null
             )
         } returns Result.failure(
             ApiError.Client(500, "boom")
@@ -400,7 +405,7 @@ class HouseholdsViewModelTest {
         val vm = HouseholdsViewModel(householdRepository, contactRepository)
         advanceUntilIdle()
 
-        vm.rename("h1", "New", HouseholdTypes.FAMILY_UNIT)
+        vm.rename("h1", "New", HouseholdTypes.FAMILY_UNIT, null)
         advanceUntilIdle()
 
         assertEquals("boom", vm.uiState.value.error?.message)
@@ -1061,5 +1066,62 @@ class HouseholdDetailViewModelTest {
         vm.clearContactSearch()
         assertEquals("", vm.uiState.value.memberSearchQuery)
         assertTrue(vm.uiState.value.memberSearchResults.isEmpty())
+    }
+
+    // Issue #3172: the household address round-trips through create/rename and clears with null.
+    private val leeds = Address(
+        components = listOf(AddressComponent(kind = "locality", value = "Leeds"))
+    )
+
+    @Test
+    fun `create passes the address to the repository`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { householdRepository.list(any(), any()) } returns Result.success(emptyList())
+            coEvery {
+                householdRepository.create("Home", HouseholdTypes.FAMILY_UNIT, leeds)
+            } returns Result.success(Household(id = "h9", name = "Home", address = leeds))
+
+            val vm = HouseholdsViewModel(householdRepository, contactRepository)
+            advanceUntilIdle()
+            vm.create("Home", HouseholdTypes.FAMILY_UNIT, leeds)
+            advanceUntilIdle()
+
+            assertEquals(leeds, vm.uiState.value.households.single().address)
+        }
+
+    @Test
+    fun `rename round-trips an edited address into the list`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { householdRepository.list(any(), any()) } returns Result.success(
+                listOf(Household(id = "h1", name = "Home"))
+            )
+            coEvery {
+                householdRepository.update("h1", "Home", HouseholdTypes.FAMILY_UNIT, leeds)
+            } returns Result.success(Household(id = "h1", name = "Home", address = leeds))
+
+            val vm = HouseholdsViewModel(householdRepository, contactRepository)
+            advanceUntilIdle()
+            vm.rename("h1", "Home", HouseholdTypes.FAMILY_UNIT, leeds)
+            advanceUntilIdle()
+
+            assertEquals(leeds, vm.uiState.value.households.single().address)
+        }
+
+    @Test
+    fun `rename with a null address clears it`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { householdRepository.list(any(), any()) } returns Result.success(
+            listOf(Household(id = "h1", name = "Home", address = leeds))
+        )
+        coEvery {
+            householdRepository.update("h1", "Home", HouseholdTypes.FAMILY_UNIT, null)
+        } returns Result.success(Household(id = "h1", name = "Home", address = null))
+
+        val vm = HouseholdsViewModel(householdRepository, contactRepository)
+        advanceUntilIdle()
+        vm.rename("h1", "Home", HouseholdTypes.FAMILY_UNIT, null)
+        advanceUntilIdle()
+
+        coVerify { householdRepository.update("h1", "Home", HouseholdTypes.FAMILY_UNIT, null) }
+        assertNull(vm.uiState.value.households.single().address)
     }
 }

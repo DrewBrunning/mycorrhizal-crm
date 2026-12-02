@@ -52,6 +52,7 @@ import com.mycorrhizal.crm.feature.contacts.FieldActions
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.HouseholdMember
 import com.mycorrhizal.crm.model.network.HouseholdRoles
+import com.mycorrhizal.crm.model.network.formatHouseholdAddress
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
@@ -105,10 +106,23 @@ fun HouseholdDetailScreen(
                     }
                 },
                 title = {
-                    Text(
-                        text = state.household?.name ?: stringResource(R.string.households_title),
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    Column {
+                        Text(
+                            text = state.household?.name
+                                ?: stringResource(R.string.households_title),
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        // #3172: one address line, omitted when the household has none.
+                        val addressLine = formatHouseholdAddress(state.household?.address)
+                        if (addressLine.isNotEmpty()) {
+                            Text(
+                                text = addressLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 },
                 actions = {
                     // Issue #2630: never a silently disabled action; tapping it with too few

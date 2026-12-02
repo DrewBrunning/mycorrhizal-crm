@@ -77,9 +77,17 @@ data class AddHouseholdMemberResponse(
     val member: HouseholdMember? = null
 )
 
-/** POST/PUT /households body. */
-@JsonClass(generateAdapter = true)
-data class HouseholdInput(val name: String, val type: String)
+/**
+ * POST/PUT /households body (not a Moshi class: ApiClient writes it field by field because
+ * PUT distinguishes an absent `address` (unchanged) from `"address": null` (clear it), #3163).
+ * [address] null with [clearAddress] false omits the key; [clearAddress] sends an explicit null.
+ */
+data class HouseholdInput(
+    val name: String,
+    val type: String,
+    val address: Address? = null,
+    val clearAddress: Boolean = false
+)
 
 /** POST /households/{id}/members body. */
 @JsonClass(generateAdapter = true)
@@ -157,4 +165,23 @@ fun formatSuggestionAddress(address: Address?): String {
         .map { byKind[it].orEmpty().trim() }
         .filter { it.isNotEmpty() }
         .joinToString(", ")
+}
+
+/**
+ * One display line for a household's shared address: street, locality, region, postcode, country,
+ * falling back to the free-text `full` when no component is filled in. Empty when there is no
+ * address. Mirrors web's formatHouseholdAddress (#3163).
+ */
+fun formatHouseholdAddress(address: Address?): String {
+    if (address == null) return ""
+    val byKind: Map<String, String> = buildMap {
+        address.components.orEmpty().forEach { comp ->
+            if (comp.kind != null && !containsKey(comp.kind)) put(comp.kind, comp.value.orEmpty())
+        }
+    }
+    val joined = listOf("name", "locality", "region", "postcode", "country")
+        .map { byKind[it].orEmpty().trim() }
+        .filter { it.isNotEmpty() }
+        .joinToString(", ")
+    return joined.ifEmpty { address.full.orEmpty().trim() }
 }

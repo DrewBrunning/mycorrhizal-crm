@@ -5230,6 +5230,85 @@ class ApiClientTest {
         assertTrue(body.contains("u2"))
     }
 
+    // Issue #3172 (#3163): PUT distinguishes an absent `address` (unchanged) from null (clear).
+    @Test
+    fun `update household sends the address when set`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200)
+                .setBody("""{"id": "h1", "name": "Home", "type": "family_unit"}""")
+        )
+        val address = com.mycorrhizal.crm.model.network.Address(
+            components = listOf(
+                com.mycorrhizal.crm.model.network.AddressComponent(
+                    kind = "locality",
+                    value = "Leeds"
+                )
+            )
+        )
+
+        val result = client.updateHousehold(
+            "h1",
+            com.mycorrhizal.crm.model.network.HouseholdInput("Home", "family_unit", address)
+        )
+
+        assertTrue(result.isSuccess)
+        val request = server.takeRequest()
+        assertEquals("PUT", request.method)
+        assertEquals("/api/v1/households/h1", request.path)
+        val body = request.body.readUtf8()
+        assertTrue(body, body.contains(""""address":{"""))
+        assertTrue(body, body.contains(""""value":"Leeds""""))
+    }
+
+    @Test
+    fun `update household sends an explicit null address when cleared`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200)
+                .setBody("""{"id": "h1", "name": "Home", "type": "family_unit"}""")
+        )
+
+        client.updateHousehold(
+            "h1",
+            com.mycorrhizal.crm.model.network.HouseholdInput(
+                "Home",
+                "family_unit",
+                clearAddress = true
+            )
+        )
+
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body, body.contains(""""address":null"""))
+    }
+
+    @Test
+    fun `household body omits the address key when it is neither set nor cleared`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(201)
+                .setBody("""{"household": {"id": "h1", "name": "Home", "type": "family_unit"}}""")
+        )
+
+        client.createHousehold(
+            com.mycorrhizal.crm.model.network.HouseholdInput("Home", "family_unit")
+        )
+
+        val body = server.takeRequest().body.readUtf8()
+        assertEquals("""{"name":"Home","type":"family_unit"}""", body)
+    }
+
+    @Test
+    fun `list households sends member_vcard_uid and include_members`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200)
+                .setBody("""{"households": [], "total": 0, "limit": 100}""")
+        )
+
+        client.listHouseholds(includeMembers = true, memberVcardUid = "uid-1")
+
+        val path = server.takeRequest().path.orEmpty()
+        assertTrue(path, path.contains("member_vcard_uid=uid-1"))
+        assertTrue(path, path.contains("include_members=true"))
+    }
+
     @Test
     fun `dismiss household suggestion posts member uids`() = runBlocking {
         server.enqueue(

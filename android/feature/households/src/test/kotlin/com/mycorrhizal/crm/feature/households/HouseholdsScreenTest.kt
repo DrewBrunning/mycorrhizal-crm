@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.households
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -72,6 +73,33 @@ class HouseholdsScreenTest {
         setScreen(darkTheme = false)
 
         composeTestRule.assertAccessibleSemantics()
+    }
+
+    @Test
+    fun `a household row shows its address line and one without omits it`() {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        coEvery { householdRepository.list(any(), any()) } returns Result.success(
+            listOf(
+                Household(
+                    id = "h1",
+                    name = "The Smiths",
+                    address = com.mycorrhizal.crm.model.network.Address(
+                        components = listOf(
+                            com.mycorrhizal.crm.model.network.AddressComponent("locality", "Leeds")
+                        )
+                    )
+                ),
+                Household(id = "h2", name = "The Joneses")
+            )
+        )
+        val viewModel = HouseholdsViewModel(householdRepository, contactRepository)
+        composeTestRule.setContent {
+            MycorrhizalTheme { HouseholdsScreen(onOpenHousehold = {}, viewModel = viewModel) }
+        }
+
+        composeTestRule.onNodeWithText("Leeds").assertExists()
+        composeTestRule.onAllNodesWithText("Leeds").assertCountEquals(1)
     }
 
     @Test
@@ -183,7 +211,7 @@ class HouseholdsScreenTest {
         val contactRepository = mockk<ContactRepository>()
         coEvery { householdRepository.list(any(), any()) } returns
             Result.failure(ApiError.Client(500, "down"))
-        coEvery { householdRepository.create(any(), any()) } returns
+        coEvery { householdRepository.create(any(), any(), any()) } returns
             Result.failure(ApiError.Client(409, "name-taken"))
         val viewModel = HouseholdsViewModel(householdRepository, contactRepository)
         composeTestRule.setContent {
