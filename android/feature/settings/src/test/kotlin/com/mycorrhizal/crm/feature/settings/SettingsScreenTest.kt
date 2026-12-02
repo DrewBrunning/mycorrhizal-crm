@@ -467,7 +467,9 @@ class SettingsScreenTest {
             composeTestRule.onNodeWithText(title).assertExists()
         }
         val last = themesByGroup().last().second.last()
-        composeTestRule.onNodeWithTag(themeOptionTag(last)).performClick()
+        // The menu scrolls once descriptions and the low-contrast note make it taller than the
+        // test screen, so bring the last option into view before clicking it.
+        composeTestRule.onNodeWithTag(themeOptionTag(last)).performScrollTo().performClick()
         assertEquals(last, changedTo)
     }
 
@@ -615,12 +617,15 @@ class SettingsScreenTest {
 
     @Test
     fun `only the active theme option shows the check icon`() {
-        showThemePicker("professional")
+        // A non-default theme, so the check cannot be on the default by fallback.
+        val active = "cornflower"
+        assertTrue("$active is not a generated theme", active in GeneratedThemes)
+        showThemePicker(active)
         composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
 
         composeTestRule.onAllNodesWithTag(THEME_OPTION_CHECK_TAG, useUnmergedTree = true)
             .assertCountEquals(1)
-        val inActiveOption = hasAnyAncestor(hasTestTag(themeOptionTag("professional")))
+        val inActiveOption = hasAnyAncestor(hasTestTag(themeOptionTag(active)))
         composeTestRule.onNode(
             hasTestTag(THEME_OPTION_CHECK_TAG) and inActiveOption,
             useUnmergedTree = true

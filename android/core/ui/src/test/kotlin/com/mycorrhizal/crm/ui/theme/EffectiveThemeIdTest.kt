@@ -35,8 +35,8 @@ class EffectiveThemeIdTest {
 
     @Test
     fun `a chosen theme wins over a high system contrast`() {
-        val picked = effective(sdk = 34, contrast = 1.0f, chosen = true, id = "professional")
-        assertEquals("professional", picked)
+        val picked = effective(sdk = 34, contrast = 1.0f, chosen = true, id = "cornflower")
+        assertEquals("cornflower", picked)
         assertEquals(stored, effective(sdk = 35, contrast = 1.0f, chosen = true))
     }
 
