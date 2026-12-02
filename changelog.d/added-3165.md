@@ -1,0 +1,1 @@
+- **The web contact page's section menu shows item counts** ([#3165](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3165)): Gifts, Photos, Attachments and other list sections read like "Gifts (3)" and update as you add or remove items; empty sections show just their name.

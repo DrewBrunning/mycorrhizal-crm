@@ -771,7 +771,9 @@
       "skills": "Fähigkeiten & Interessen",
       "work": "Arbeit",
       "anniversaries": "Jahrestage",
-      "entities": "Organisationen, Orte & Haustiere"
+      "entities": "Organisationen, Orte & Haustiere",
+      "withCount_one": "{{label}} ({{count}})",
+      "withCount_other": "{{label}} ({{count}})"
     },
     "email": "E-Mail",
     "phone": "Telefon",

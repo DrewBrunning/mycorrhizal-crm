@@ -795,7 +795,10 @@
       "skills": "Habilidades e intereses",
       "work": "Trabajo",
       "anniversaries": "Aniversarios",
-      "entities": "Organizaciones, lugares y mascotas"
+      "entities": "Organizaciones, lugares y mascotas",
+      "withCount_one": "{{label}} ({{count}})",
+      "withCount_many": "{{label}} ({{count}})",
+      "withCount_other": "{{label}} ({{count}})"
     },
     "email": "Email",
     "phone": "Teléfono",

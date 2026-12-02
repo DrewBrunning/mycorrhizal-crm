@@ -16,6 +16,9 @@ export function useOccasionObligations(entityId: string | undefined, notifier?: 
   const [obligations, setObligations] = useState<OccasionObligation[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // True when the last fetch returned a next_cursor (#3165): `obligations` is
+  // then only the first page.
+  const [hasMore, setHasMore] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!entityId) return;
@@ -24,6 +27,7 @@ export function useOccasionObligations(entityId: string | undefined, notifier?: 
     try {
       const response = await getOccasionObligations({ entityId, limit: 100 });
       setObligations(response.occasion_obligations || []);
+      setHasMore(Boolean(response.next_cursor));
     } catch (err) {
       setError(handleFetchError(err, 'fetching occasion obligations'));
     } finally {
@@ -65,5 +69,5 @@ export function useOccasionObligations(entityId: string | undefined, notifier?: 
     [refresh, notifier],
   );
 
-  return { obligations, loading, error, refresh, handleSave, handleDelete };
+  return { obligations, hasMore, loading, error, refresh, handleSave, handleDelete };
 }
