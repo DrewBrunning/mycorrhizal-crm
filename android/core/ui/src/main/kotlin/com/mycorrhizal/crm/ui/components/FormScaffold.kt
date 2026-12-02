@@ -196,6 +196,7 @@ fun FormScaffold(
                                         modifier = Modifier
                                             .padding(end = 8.dp)
                                             .size(16.dp),
+                                        color = LocalBrandBarColors.current.content,
                                         strokeWidth = 2.dp
                                     )
                                 }

@@ -56,6 +56,37 @@ class BrandTopAppBarTest {
     }
 
     @Test
+    fun `no brand bar progress indicator relies on the default colour`() {
+        val offenders = mainSources().flatMap { file ->
+            val relative = file.relativeTo(androidRoot).invariantPath()
+            TopAppBarScan.uncolouredProgressInBrandBars(file.readText()).map { "$relative:$it" }
+        }.toList()
+        assertEquals(
+            "a progress indicator in a brandTopAppBarColors() bar defaults to colorScheme.primary " +
+                "(1:1 on the light brand bar); set color = LocalBrandBarColors.current.content " +
+                "(${offenders.size}): $offenders",
+            emptyList<String>(),
+            offenders
+        )
+    }
+
+    @Test
+    fun `the progress scan flags only uncoloured indicators inside brand bars`() {
+        val src = """
+            TopAppBar(
+                actions = {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp))
+                    CircularProgressIndicator(color = LocalBrandBarColors.current.content)
+                },
+                colors = brandTopAppBarColors()
+            )
+            Column { CircularProgressIndicator() }
+            TopAppBar(actions = { LinearProgressIndicator() }, colors = other())
+        """.trimIndent()
+        assertEquals(listOf(3), TopAppBarScan.uncolouredProgressInBrandBars(src))
+    }
+
+    @Test
     fun `the onPrimary scan only looks at files that use the brand bar`() {
         val bar = "colors = brandTopAppBarColors()\ntint = MaterialTheme.colorScheme.onPrimary\n" +
             "// color = MaterialTheme.colorScheme.onPrimary\n" +
@@ -133,6 +164,44 @@ internal object TopAppBarScan {
                 null
             }
         }
+    }
+
+    private val topBarCall = Regex("""(?<![\w.])\w*TopAppBar\(""")
+    private val progress = Regex("""(?<![\w.])(?:Circular|Linear)ProgressIndicator\(""")
+
+    private fun balancedEnd(text: String, open: Int): Int {
+        var depth = 0
+        var end = open
+        while (end < text.length) {
+            when (text[end]) {
+                '(' -> depth++
+                ')' -> if (--depth == 0) return end
+            }
+            end++
+        }
+        return text.length
+    }
+
+    /** Lines of progress indicators with no explicit `color =` inside a brand top bar call. */
+    fun uncolouredProgressInBrandBars(source: String): List<Int> {
+        val text = code(source)
+        val out = mutableListOf<Int>()
+        for (bar in topBarCall.findAll(text)) {
+            val end = balancedEnd(text, bar.range.last)
+            val body = text.substring(bar.range.last, end)
+            if (!brandBar.containsMatchIn(body)) continue
+            for (p in progress.findAll(body)) {
+                val argsEnd = balancedEnd(body, p.range.last)
+                val args = body.substring(p.range.last, argsEnd.coerceAtMost(body.length))
+                if (!Regex("""\bcolor\s*=""").containsMatchIn(args)) {
+                    out += text.substring(
+                        0,
+                        bar.range.last + p.range.first
+                    ).count { it == '\n' } + 1
+                }
+            }
+        }
+        return out
     }
 
     fun primaryBars(source: String): List<Int> {

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -104,6 +105,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -195,6 +197,7 @@ import com.mycorrhizal.crm.ui.isServerFeatureSupported
 import com.mycorrhizal.crm.ui.theme.AppTypography
 import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 import com.mycorrhizal.crm.ui.theme.MycorrhizalFonts
+import com.mycorrhizal.crm.ui.util.statusBarBackdrop
 import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
 import com.yalantis.ucrop.UCrop
 import java.io.File
@@ -467,8 +470,9 @@ fun ContactDetailScreen(
     val brandBar = LocalBrandBarColors.current
     val onSurface = MaterialTheme.colorScheme.onSurface
     val barIconColor = lerp(onSurface, brandBar.content, collapseProgress)
-    // Status-bar icons over the collapsed brand bar follow its luminance, not the theme mode.
-    val brandBarNeedsDarkIcons = systemBarNeedsDarkIcons(brandBar.container)
+    // Status-bar icons follow the luminance of what is actually behind the bar (see
+    // statusBarBackdrop), never the theme mode.
+    val pageSurface = MaterialTheme.colorScheme.background
 
     // Edge-to-edge: the app draws behind a transparent status bar, so the
     // collapsing TopAppBar (transparent at the top, green once collapsed) is
@@ -481,10 +485,19 @@ fun ContactDetailScreen(
     // state when the drawer closes.
     val drawerOpen = LocalDrawerOpen.current
     val window = (LocalContext.current as android.app.Activity).window
-    LaunchedEffect(drawerOpen, brandBarNeedsDarkIcons) {
+    LaunchedEffect(drawerOpen, pageSurface, brandBar.container) {
         if (drawerOpen) return@LaunchedEffect
-        WindowCompat.getInsetsController(window, window.decorView)
-            .isAppearanceLightStatusBars = brandBarNeedsDarkIcons
+        snapshotFlow { collapseProgress <= 0.5f }
+            .collect { expanded ->
+                val backdrop = statusBarBackdrop(
+                    Build.VERSION.SDK_INT,
+                    expanded,
+                    pageSurface,
+                    brandBar.container
+                )
+                WindowCompat.getInsetsController(window, window.decorView)
+                    .isAppearanceLightStatusBars = systemBarNeedsDarkIcons(backdrop)
+            }
     }
     // Restore the app-wide default (green app bar) when leaving this screen,
     // so the always-green sub-screens (life events, gifts, ...) get the right
@@ -500,12 +513,17 @@ fun ContactDetailScreen(
     // needs rememberUpdatedState to see the *live* values at actual dispose
     // time rather than the stale ones captured at first composition.
     val latestDrawerOpen = rememberUpdatedState(drawerOpen)
-    val latestBrandBarDarkIcons = rememberUpdatedState(brandBarNeedsDarkIcons)
+    // Leaving restores the always-brand sub-screen bar: the collapsed backdrop.
+    val restoreDarkIcons = rememberUpdatedState(
+        systemBarNeedsDarkIcons(
+            statusBarBackdrop(Build.VERSION.SDK_INT, false, pageSurface, brandBar.container)
+        )
+    )
     DisposableEffect(Unit) {
         onDispose {
             if (latestDrawerOpen.value) return@onDispose
             WindowCompat.getInsetsController(window, window.decorView)
-                .isAppearanceLightStatusBars = latestBrandBarDarkIcons.value
+                .isAppearanceLightStatusBars = restoreDarkIcons.value
         }
     }
 
