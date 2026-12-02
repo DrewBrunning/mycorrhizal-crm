@@ -100,7 +100,9 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
         R.string.settings_color_theme_current,
         themeDisplayName(activeId)
     )
-    val outline = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    // Same tokens as the stock OutlinedButton the sibling Settings dropdowns use.
+    val outline = ButtonDefaults.outlinedButtonBorder(enabled = true)
+    val contentColor = ButtonDefaults.outlinedButtonColors().contentColor
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(
             text = stringResource(R.string.settings_color_theme),
@@ -108,9 +110,9 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Box {
-            // One node carries the click, the drop-down role and the spoken name. Nesting a
-            // semantics modifier around an OutlinedButton left them on separate nodes (seen in a
-            // uiautomator dump), so the anchor is built like LabelledDropdown's (#3113).
+            // One semantics node carries the click, the drop-down role and the spoken name, with
+            // no competing Button role, like LabelledDropdown's anchor (#3113). SettingsScreenTest
+            // pins this on the clickable node.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -127,13 +129,13 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
                 Text(
                     text = themeDisplayName(activeId),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = contentColor,
                     modifier = Modifier.weight(1f).padding(start = 12.dp)
                 )
                 Icon(
                     Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = contentColor
                 )
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
