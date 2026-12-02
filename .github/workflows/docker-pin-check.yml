@@ -35,6 +35,7 @@ permissions:
 jobs:
   build:
     name: Build ${{ matrix.name }} (no cache)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     # The all-in-one image is the slowest (Go + Vite + runtime stages); 45m
     # matches docker-publish.yml's Android APK budget and leaves ample headroom.

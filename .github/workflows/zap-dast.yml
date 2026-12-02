@@ -43,6 +43,7 @@ concurrency:
 jobs:
   dast:
     name: Run DAST (OWASP ZAP)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:

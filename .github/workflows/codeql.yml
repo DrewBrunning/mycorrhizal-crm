@@ -37,6 +37,7 @@ jobs:
   # Scheduled runs must always analyze every language (there is no diff to
   # gate on), so each analyze job below exempts the schedule event.
   changes:
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
       pull-requests: read

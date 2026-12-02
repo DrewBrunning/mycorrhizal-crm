@@ -112,7 +112,7 @@ jobs:
     # pull_request/schedule/dispatch runs are not the post-merge tier this
     # workflow exists to watch, and would otherwise double-report every red PR
     # check here too.
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm' && github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
     timeout-minutes: 5
     permissions:
       contents: read
@@ -146,7 +146,7 @@ jobs:
   manual-test:
     name: Manual main-failure alert test (workflow_dispatch)
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm' && github.event_name == 'workflow_dispatch'
     timeout-minutes: 5
     permissions:
       contents: read

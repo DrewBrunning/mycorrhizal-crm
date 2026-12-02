@@ -45,6 +45,7 @@ jobs:
   # `if:` reports "Success", so every check here can be a required branch
   # check without unrelated areas blocking a PR.
   changes:
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
       pull-requests: read
@@ -401,6 +402,7 @@ jobs:
     timeout-minutes: 5
     needs: changes
     if: >-
+      github.repository == 'DrewBrunning/mycorrhizal-crm' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       needs.changes.outputs.backend != 'true' &&
@@ -995,7 +997,7 @@ jobs:
     # upstream jobs are path-gated out — they come back "skipped", which the
     # gate step treats as green (same net effect as the old single job's
     # `if:` making a skipped job report Success, issue #264).
-    if: always()
+    if: always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
 
     steps:
       - name: Gate on backend-checks and backend-tests
@@ -1184,7 +1186,7 @@ jobs:
       # stub behavior. disable_search so only the selected profile is sent,
       # not the per-leg parts alongside it (#639).
       - name: Upload coverage to Codecov
-        if: needs.backend-tests.result == 'success' && steps.merge.outputs.ok == 'true'
+        if: github.repository == 'DrewBrunning/mycorrhizal-crm' && needs.backend-tests.result == 'success' && steps.merge.outputs.ok == 'true'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -1370,6 +1372,7 @@ jobs:
       # Issue #294: see the backend job's identical step for the
       # same-repo-PR fail-closed expression.
       - name: Upload coverage to Codecov
+        if: github.repository == 'DrewBrunning/mycorrhizal-crm'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}

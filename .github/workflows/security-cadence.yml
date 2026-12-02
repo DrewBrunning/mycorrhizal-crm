@@ -33,6 +33,7 @@ concurrency:
 jobs:
   cadence:
     name: Security stewardship obligations are current
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -90,7 +91,7 @@ jobs:
     name: Open and close token-rotation issues
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: ${{ !cancelled() }}
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm' && !cancelled()
     needs: cadence
     permissions:
       contents: read

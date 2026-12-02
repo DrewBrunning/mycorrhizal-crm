@@ -74,6 +74,7 @@ permissions:
 jobs:
   stryker:
     name: Stryker leg (${{ matrix.leg }})
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
@@ -178,7 +179,7 @@ jobs:
   stryker-result:
     name: Mutation test (core modules)
     needs: stryker
-    if: always()
+    if: always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

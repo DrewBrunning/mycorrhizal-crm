@@ -76,7 +76,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     # Composed into the release battery there is no diff to gate on: the smoke
     # always runs (issue #1484).
-    if: ${{ inputs.image_digest == '' }}
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && inputs.image_digest == ''
     outputs:
       infra: ${{ steps.filter.outputs.infra }}
       workflows: ${{ steps.filter.outputs.workflows }}
@@ -134,7 +134,7 @@ jobs:
     needs: changes
     # `changes` is skipped when composed (image_digest set), so `always()` +
     # an explicit not-failed check replaces the default needs-success rule.
-    if: ${{ always() && needs.changes.result != 'failure' && needs.changes.result != 'cancelled' && (inputs.image_digest != '' || github.event_name == 'schedule' || (needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))) }}
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && always() && needs.changes.result != 'failure' && needs.changes.result != 'cancelled' && (inputs.image_digest != '' || github.event_name == 'schedule' || (needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')))
 
     steps:
       - name: Checkout repository

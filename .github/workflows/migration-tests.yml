@@ -63,6 +63,7 @@ permissions:
 jobs:
   # Issue #264 pattern: path-gated checks — see unit-tests.yml.
   changes:
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
       pull-requests: read
@@ -310,6 +311,7 @@ jobs:
       # Issue #294: multiple `backend`-flag uploads are merged by Codecov, so
       # this composes with unit-tests.yml's upload. Informational only.
       - name: Upload coverage to Codecov
+        if: github.repository == 'DrewBrunning/mycorrhizal-crm'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -450,7 +452,7 @@ jobs:
       - down-direction
       - schemafixture-suite
       - full-install-upgrade
-    if: always()
+    if: always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     steps:
       - name: Require every per-PR migration leg to succeed
         run: |
@@ -491,7 +493,7 @@ jobs:
     # PERF-02 landed (#778). They now pass explicit `-timeout`s; 100 leaves
     # headroom over both plus the seed.
     timeout-minutes: 100
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'))
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
