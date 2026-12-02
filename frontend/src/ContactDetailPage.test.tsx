@@ -251,6 +251,7 @@ type Endpoint =
   | 'occasions'
   | 'cadence'
   | 'dataDecay'
+  | 'entityLinks'
   | 'record';
 
 type Mutation =
@@ -298,15 +299,17 @@ function mockFetch({
   fieldDefinitions = [],
   fieldValues = [],
   giftItems = gifts,
-  giftsNextCursor = '',
+  listNextCursor = '',
   attachmentItems = [],
   photoItems = [],
 }: {
   record?: ContactRecordResponse;
-  // GET /gifts (seeds an in-memory list POST /gifts appends to, issue #3165);
-  // a non-empty next_cursor means the page is not the whole list.
+  // GET /gifts (seeds an in-memory list POST /gifts appends to, issue #3165).
   giftItems?: Gift[];
-  giftsNextCursor?: string;
+  // next_cursor for the cursor-paged lists the jump nav counts (gifts,
+  // relationship edges, occasions, external identities); non-empty means the
+  // page is not the whole list (#3165).
+  listNextCursor?: string;
   // GET /contacts/1/attachments and /contacts/1/photos (issue #3165).
   attachmentItems?: Attachment[];
   photoItems?: ContactPhoto[];
@@ -452,7 +455,7 @@ function mockFetch({
             return get('relationshipEdges', () => ({
               relationship_edges: relationshipEdges,
               total: 1,
-              next_cursor: '',
+              next_cursor: listNextCursor,
               limit: 100,
             }));
           case '/life-events':
@@ -470,14 +473,14 @@ function mockFetch({
           case '/gifts':
             return get('gifts', () => ({
               gifts: [...giftList],
-              next_cursor: giftsNextCursor,
+              next_cursor: listNextCursor,
               limit: 100,
             }));
           case '/external-identities':
             return get('externalIdentities', () => ({
               external_identities: [],
               total: 0,
-              next_cursor: '',
+              next_cursor: listNextCursor,
               limit: 100,
             }));
           case '/external-activities':
@@ -529,7 +532,7 @@ function mockFetch({
             return get('occasions', () => ({
               occasion_obligations: obligations,
               total: obligations.length,
-              next_cursor: '',
+              next_cursor: listNextCursor,
               limit: 100,
             }));
           case '/cadence-policies':
@@ -549,7 +552,7 @@ function mockFetch({
           case '/graph/connections':
             return json({ from_vcard_uid: 'alice-uid', from_name: 'Alice', depth: 1, chains: [] });
           case '/contacts/1/entity-links':
-            return json({ links: entityLinks });
+            return get('entityLinks', () => ({ links: entityLinks }));
           case '/export/vcf':
             return errorResponse('export failed');
           default:
@@ -2884,10 +2887,35 @@ test('adding a gift updates the jump-nav count without a reload (#3165)', async 
   expect(await jumpNav().findByRole('link', { name: 'Gifts (2)' })).toBeInTheDocument();
 });
 
-test('a gifts page with more to fetch shows no count, never a wrong one (#3165)', async () => {
-  mockFetch({ giftsNextCursor: 'CURSOR-2' });
+test('a list page with more to fetch shows no count, never a wrong one (#3165)', async () => {
+  mockFetch({
+    listNextCursor: 'CURSOR-2',
+    occasionObligations: [
+      {
+        id: 'ob-1',
+        entity_id: 'alice-uid',
+        kind: 'card',
+        label: 'Christmas card',
+        lead_time_days: 14,
+        active: true,
+        sensitivity: 'normal',
+        created_at: '',
+        updated_at: '',
+      },
+    ],
+  });
   await renderLoaded();
+  await screen.findByText('Christmas card');
   expect(jumpLinkFor('gifts').textContent).toBe('Gifts');
+  expect(jumpLinkFor('people').textContent).toBe('People');
+  expect(jumpLinkFor('occasions').textContent).toBe('Occasions');
+  expect(jumpLinkFor('external-links').textContent).toBe('External Links');
+});
+
+test('a failed entity-links load shows no count rather than zero (#3165)', async () => {
+  mockFetch({ failGet: ['entityLinks'] });
+  await renderLoaded();
+  expect(jumpLinkFor('entities').textContent).toBe('Organisations, places & pets');
 });
 
 test('sections without a count never show one, even with data on the page (#3165)', async () => {
