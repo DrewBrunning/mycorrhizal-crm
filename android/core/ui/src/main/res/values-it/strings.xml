@@ -1484,6 +1484,12 @@
     <string name="households_dismiss_suggestion">Ignora</string>
     <string name="households_suggestion_accepted">Nucleo familiare creato dal suggerimento</string>
     <string name="households_suggestion_dismissed">Suggerimento ignorato</string>
+    <string name="households_address">Indirizzo</string>
+    <string name="households_add_address">Aggiungi indirizzo</string>
+    <string name="households_remove_address">Rimuovi indirizzo</string>
+    <string name="contact_household_lives_at">Vive a</string>
+    <string name="contact_household_your_role">Ruolo: %1$s</string>
+    <string name="contact_household_also_here">Anche qui:</string>
     <string name="household_type_family_unit">Nucleo familiare</string>
     <string name="household_type_roommates">Coinquilini</string>
     <string name="household_type_other">Altro</string>

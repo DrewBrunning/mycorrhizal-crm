@@ -12,6 +12,7 @@ import com.mycorrhizal.crm.model.network.AddContactTagResponse
 import com.mycorrhizal.crm.model.network.AddContactToActivitiesResponse
 import com.mycorrhizal.crm.model.network.AddHouseholdMemberResponse
 import com.mycorrhizal.crm.model.network.AddOccasionEventAttendeeResponse
+import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressSuggestionsResponse
 import com.mycorrhizal.crm.model.network.AdminUser
 import com.mycorrhizal.crm.model.network.AdminUserCreateInput
@@ -2545,16 +2546,40 @@ class ApiClient(
     suspend fun listHouseholds(
         cursor: String? = null,
         limit: Int? = null,
-        includeMembers: Boolean = false
+        includeMembers: Boolean = false,
+        memberVcardUid: String? = null
     ): Result<HouseholdsPage> {
         val urlBuilder = "$PLACEHOLDER_ORIGIN$HOUSEHOLDS_PATH".toHttpUrl().newBuilder()
         cursor?.let { urlBuilder.addQueryParameter("cursor", it) }
         limit?.let { urlBuilder.addQueryParameter("limit", it.toString()) }
         if (includeMembers) urlBuilder.addQueryParameter("include_members", "true")
+        memberVcardUid?.let { urlBuilder.addQueryParameter("member_vcard_uid", it) }
         return executeGet(urlBuilder.build().toString()) { _, body ->
             moshi.adapter(HouseholdsPage::class.java).fromJson(body)
         }
     }
+
+    /**
+     * Household write body, built field by field: an absent `address` and an explicit null differ
+     * server-side (#3163: absent = unchanged, null = clear), so the null is serialised for this
+     * body only rather than turning on `serializeNulls` for every DTO.
+     */
+    private fun householdBody(input: HouseholdInput): PreSerializedJson {
+        val fields = linkedMapOf<String, Any?>("name" to input.name, "type" to input.type)
+        when {
+            input.address != null ->
+                fields["address"] = moshi.adapter(Address::class.java).toJsonValue(input.address)
+
+            input.clearAddress -> fields["address"] = null
+        }
+        val json = moshi.adapter<Map<String, Any?>>(
+            Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java)
+        ).serializeNulls().toJson(fields)
+        return PreSerializedJson(json)
+    }
+
+    /** A request body already rendered to JSON (see [householdBody]); [toJsonBody] sends it as is. */
+    private class PreSerializedJson(val json: String)
 
     /** GET /api/v1/households/{id} — `{ household, members }`. */
     suspend fun getHousehold(id: String): Result<HouseholdDetailResponse> =
@@ -2564,13 +2589,13 @@ class ApiClient(
 
     /** POST /api/v1/households — wrapped `{ message, household }`, unwrapped here. */
     suspend fun createHousehold(input: HouseholdInput): Result<Household> =
-        executePost(HOUSEHOLDS_PATH, input) { _, body ->
+        executePost(HOUSEHOLDS_PATH, householdBody(input)) { _, body ->
             moshi.adapter(CreateHouseholdResponse::class.java).fromJson(body)?.household
         }
 
     /** PUT /api/v1/households/{id} — raw Household response. */
     suspend fun updateHousehold(id: String, input: HouseholdInput): Result<Household> =
-        executePut("$PLACEHOLDER_ORIGIN$HOUSEHOLDS_PATH/$id", input) { _, body ->
+        executePut("$PLACEHOLDER_ORIGIN$HOUSEHOLDS_PATH/$id", householdBody(input)) { _, body ->
             moshi.adapter(Household::class.java).fromJson(body)
         }
 
@@ -4312,8 +4337,11 @@ class ApiClient(
     private fun Request.Builder.withIfMatch(revision: Int?): Request.Builder =
         if (revision == null) this else header(IF_MATCH_HEADER, "\"$revision\"")
 
-    private fun Any.toJsonBody(): okhttp3.RequestBody =
+    private fun Any.toJsonBody(): okhttp3.RequestBody = if (this is PreSerializedJson) {
+        json.toRequestBody(jsonMediaType)
+    } else {
         moshi.adapter<Any>(javaClass).toJson(this).toRequestBody(jsonMediaType)
+    }
 
     private suspend fun <T> executeDelete(
         url: String,

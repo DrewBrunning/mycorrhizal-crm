@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
@@ -48,13 +51,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.Household
 import com.mycorrhizal.crm.model.network.HouseholdTypes
+import com.mycorrhizal.crm.model.network.formatHouseholdAddress
 import com.mycorrhizal.crm.model.network.formatSuggestionAddress
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AddressEditor
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.DiscardChangesDialog
@@ -234,11 +240,12 @@ fun HouseholdsScreen(
                                         HouseholdListItem(
                                             household = household,
                                             onClick = { onOpenHousehold(household.id) },
-                                            onUpdate = { name, type ->
+                                            onUpdate = { name, type, address ->
                                                 viewModel.rename(
                                                     household.id,
                                                     name,
-                                                    type
+                                                    type,
+                                                    address
                                                 )
                                             },
                                             onDelete = { viewModel.delete(household.id) }
@@ -259,8 +266,8 @@ fun HouseholdsScreen(
             initialName = "",
             initialType = HouseholdTypes.FAMILY_UNIT,
             confirmLabel = stringResource(R.string.action_create),
-            onConfirm = { name, type ->
-                viewModel.create(name, type)
+            onConfirm = { name, type, address ->
+                viewModel.create(name, type, address)
                 showCreateDialog = false
             },
             onDismiss = { showCreateDialog = false }
@@ -346,7 +353,7 @@ private fun suggestionKey(suggestion: AddressHouseholdSuggestion): String =
 private fun HouseholdListItem(
     household: Household,
     onClick: () -> Unit,
-    onUpdate: (String, String) -> Unit,
+    onUpdate: (String, String, Address?) -> Unit,
     onDelete: () -> Unit
 ) {
     var editing by remember { mutableStateOf(false) }
@@ -357,9 +364,10 @@ private fun HouseholdListItem(
             title = stringResource(R.string.households_edit),
             initialName = household.name,
             initialType = household.type,
+            initialAddress = household.address,
             confirmLabel = stringResource(R.string.action_save),
-            onConfirm = { name, type ->
-                onUpdate(name, type)
+            onConfirm = { name, type, address ->
+                onUpdate(name, type, address)
                 editing = false
             },
             onDismiss = { editing = false }
@@ -414,6 +422,17 @@ private fun HouseholdListItem(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            // #3172: one line for the shared address, omitted when there is none.
+            val addressLine = formatHouseholdAddress(household.address)
+            if (addressLine.isNotEmpty()) {
+                Text(
+                    text = addressLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         // #1760: secondary actions behind one overflow button; its label carries
         // the household name so TalkBack doesn't read a bare "More actions" per row (#205).
@@ -439,21 +458,28 @@ fun HouseholdFormDialog(
     initialName: String,
     initialType: String,
     confirmLabel: String,
-    onConfirm: (String, String) -> Unit,
-    onDismiss: () -> Unit
+    onConfirm: (String, String, Address?) -> Unit,
+    onDismiss: () -> Unit,
+    initialAddress: Address? = null
 ) {
     var name by remember { mutableStateOf(initialName) }
     var type by remember { mutableStateOf(initialType) }
+    // The shared address (#3163): null = none. Removing it saves null, which the API treats as
+    // "clear"; an added address with nothing filled in is saved as none too.
+    var address by remember { mutableStateOf(initialAddress) }
     var expanded by remember { mutableStateOf(false) }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
-    val isDirty = name != initialName || type != initialType
+    val isDirty = name != initialName || type != initialType || address != initialAddress
     val requestDismiss = { if (isDirty) showDiscardDialog = true else onDismiss() }
 
     AlertDialog(
         onDismissRequest = requestDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 ThemedOutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -493,11 +519,35 @@ fun HouseholdFormDialog(
                         }
                     }
                 }
+                val current = address
+                if (current == null) {
+                    TextButton(
+                        onClick = { address = Address() },
+                        modifier = Modifier.heightIn(min = 48.dp).focusRing()
+                    ) {
+                        Text(stringResource(R.string.households_add_address))
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.households_address),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    AddressEditor(
+                        addresses = listOf(current),
+                        onChange = { rows -> address = rows.firstOrNull() }
+                    )
+                    TextButton(
+                        onClick = { address = null },
+                        modifier = Modifier.heightIn(min = 48.dp).focusRing()
+                    ) {
+                        Text(stringResource(R.string.households_remove_address))
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(name, type) },
+                onClick = { onConfirm(name, type, address?.takeUnless { it.isBlankAddress() }) },
                 enabled = name.isNotBlank(),
                 modifier = Modifier.focusRing()
             ) {
@@ -522,3 +572,7 @@ fun HouseholdFormDialog(
         )
     }
 }
+
+/** An address with no filled-in component and no free text is no address (an "Add address" tap left empty). */
+private fun Address.isBlankAddress(): Boolean =
+    components.orEmpty().all { it.value.isNullOrBlank() } && full.isNullOrBlank()

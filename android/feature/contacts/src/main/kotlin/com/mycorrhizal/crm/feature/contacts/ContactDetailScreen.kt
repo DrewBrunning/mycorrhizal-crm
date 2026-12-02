@@ -250,6 +250,9 @@ fun ContactDetailScreen(
     onViewWork: (Int) -> Unit = {},
     // Issue #2302 (ADR 0043): the "Organisations, places & pets" section.
     onViewEntities: (Int) -> Unit = {},
+    // Issue #3172: the "Lives at" household cards — open a household / a co-member.
+    onOpenHousehold: (String) -> Unit = {},
+    onOpenContact: (Int) -> Unit = {},
     onViewAnniversaries: (Int) -> Unit = {},
     onViewAgenda: (Int) -> Unit = {},
     onViewTimeline: (Int) -> Unit = {},
@@ -910,6 +913,9 @@ fun ContactDetailScreen(
                             onViewSkills = onViewSkills,
                             onViewWork = onViewWork,
                             onViewEntities = onViewEntities,
+                            households = state.contactHouseholds,
+                            onOpenHousehold = onOpenHousehold,
+                            onOpenContact = onOpenContact,
                             onViewAnniversaries = onViewAnniversaries,
                             onViewAgenda = onViewAgenda,
                             onViewTimeline = onViewTimeline,
@@ -1436,6 +1442,9 @@ fun ContactDetailContent(
     onViewWork: (Int) -> Unit = {},
     // Issue #2302 (ADR 0043): the "Organisations, places & pets" section.
     onViewEntities: (Int) -> Unit = {},
+    households: List<ContactHouseholdBlock> = emptyList(),
+    onOpenHousehold: (String) -> Unit = {},
+    onOpenContact: (Int) -> Unit = {},
     onViewAnniversaries: (Int) -> Unit = {},
     onViewAgenda: (Int) -> Unit = {},
     onViewTimeline: (Int) -> Unit = {},
@@ -1711,6 +1720,8 @@ fun ContactDetailContent(
                 onCustomize = onCustomizeFields
             )
         }
+        // Issue #3172 (#3163 parity): "Lives at" cards, nothing when the contact is in no household.
+        contactHouseholdItems(households, onOpenHousehold, onOpenContact)
         // Issue #1728: non-birth anniversaries moved to their own drill-down
         // (the header's birthday entry stays above). Kept here only for the
         // drill-down row's count.

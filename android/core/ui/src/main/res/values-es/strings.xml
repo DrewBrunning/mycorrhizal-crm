@@ -1484,6 +1484,12 @@
     <string name="households_dismiss_suggestion">Descartar</string>
     <string name="households_suggestion_accepted">Hogar creado a partir de la sugerencia</string>
     <string name="households_suggestion_dismissed">Sugerencia descartada</string>
+    <string name="households_address">Dirección</string>
+    <string name="households_add_address">Añadir dirección</string>
+    <string name="households_remove_address">Quitar dirección</string>
+    <string name="contact_household_lives_at">Vive en</string>
+    <string name="contact_household_your_role">Rol: %1$s</string>
+    <string name="contact_household_also_here">También aquí:</string>
     <string name="household_type_family_unit">Unidad familiar</string>
     <string name="household_type_roommates">Compañeros de piso</string>
     <string name="household_type_other">Otro</string>

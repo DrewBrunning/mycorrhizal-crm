@@ -17,6 +17,7 @@ import com.mycorrhizal.crm.domain.repository.ExternalActivityRepository
 import com.mycorrhizal.crm.domain.repository.ExternalIdentityRepository
 import com.mycorrhizal.crm.domain.repository.FieldDefinitionRepository
 import com.mycorrhizal.crm.domain.repository.GiftRepository
+import com.mycorrhizal.crm.domain.repository.HouseholdRepository
 import com.mycorrhizal.crm.domain.repository.ImmichRepository
 import com.mycorrhizal.crm.domain.repository.LifeEventRepository
 import com.mycorrhizal.crm.domain.repository.NextcloudRepository
@@ -40,6 +41,7 @@ import com.mycorrhizal.crm.model.network.ExternalActivity
 import com.mycorrhizal.crm.model.network.ExternalIdentity
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldValueInput
+import com.mycorrhizal.crm.model.network.Household
 import com.mycorrhizal.crm.model.network.ImmichAssetSummary
 import com.mycorrhizal.crm.model.network.ImmichPerson
 import com.mycorrhizal.crm.model.network.ImmichPersonSummary
@@ -64,8 +66,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** One household on the contact page (#3172): its address, this contact's role, the co-members. */
+data class ContactHouseholdBlock(
+    val household: Household,
+    val role: String?,
+    val coMembers: List<HouseholdCoMember>
+)
+
+/** A co-member; [contactId] is null when the uid did not resolve, [name] null for "unknown". */
+data class HouseholdCoMember(val uid: String, val contactId: Int?, val name: String?)
+
 data class ContactDetailUiState(
     val contact: ContactRecordResponse? = null,
+    /** Issue #3172: households containing this contact (empty = render nothing). */
+    val contactHouseholds: List<ContactHouseholdBlock> = emptyList(),
     val deviceLookupKey: String? = null,
     val isLoading: Boolean = false,
     @StringRes val errorRes: Int? = null,
@@ -289,6 +303,8 @@ class ContactDetailViewModel @Inject constructor(
     private val attachmentRepository: AttachmentRepository,
     private val cadencePolicyRepository: CadencePolicyRepository,
     private val entityRepository: EntityRepository,
+    // Issue #3172 (#3163 parity): the "Lives at" household block.
+    private val householdRepository: HouseholdRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -345,6 +361,7 @@ class ContactDetailViewModel @Inject constructor(
                     loadExternalLinks(contact)
                     loadCounts(contact)
                     loadProjectedEntityNames(contact)
+                    loadHouseholds(contact)
                 },
                 onError = { error ->
                     _uiState.update { it.copy(isLoading = false, error = error) }
@@ -698,6 +715,47 @@ class ContactDetailViewModel @Inject constructor(
                 },
                 onError = {}
             )
+        }
+    }
+
+    /**
+     * Issue #3172: the households this contact belongs to, with the contact's own role and the
+     * co-members' names. Supplementary like the panels above: a failed lookup (or no household)
+     * leaves the block empty, never an error.
+     */
+    private fun loadHouseholds(contact: ContactRecordResponse) {
+        val uid = contact.vcardUid
+        if (uid.isNullOrBlank()) return
+        viewModelScope.launch {
+            val households = householdRepository.listForMember(uid).getOrNull() ?: return@launch
+            val coUids = households
+                .flatMap { it.members }
+                .map { it.memberVCardUid }
+                .filter { it != uid }
+                .distinct()
+            // Names are best-effort: an unresolved co-member renders as "unknown".
+            val resolved = if (coUids.isEmpty()) {
+                emptyMap()
+            } else {
+                contactRepository.resolveByUid(coUids).getOrNull().orEmpty()
+            }
+            val blocks = households.map { mh ->
+                ContactHouseholdBlock(
+                    household = mh.household,
+                    role = mh.members.firstOrNull { it.memberVCardUid == uid }?.role,
+                    coMembers = mh.members
+                        .filter { it.memberVCardUid != uid }
+                        .map { m ->
+                            val summary = resolved[m.memberVCardUid]
+                            HouseholdCoMember(
+                                uid = m.memberVCardUid,
+                                contactId = summary?.id?.takeIf { it != 0 },
+                                name = memberDisplayName(summary)
+                            )
+                        }
+                )
+            }
+            _uiState.update { it.copy(contactHouseholds = blocks) }
         }
     }
 

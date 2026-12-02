@@ -14,8 +14,10 @@ import com.mycorrhizal.crm.domain.repository.ExternalActivityRepository
 import com.mycorrhizal.crm.domain.repository.ExternalIdentityRepository
 import com.mycorrhizal.crm.domain.repository.FieldDefinitionRepository
 import com.mycorrhizal.crm.domain.repository.GiftRepository
+import com.mycorrhizal.crm.domain.repository.HouseholdRepository
 import com.mycorrhizal.crm.domain.repository.ImmichRepository
 import com.mycorrhizal.crm.domain.repository.LifeEventRepository
+import com.mycorrhizal.crm.domain.repository.MemberHousehold
 import com.mycorrhizal.crm.domain.repository.NextcloudRepository
 import com.mycorrhizal.crm.domain.repository.PaperlessRepository
 import com.mycorrhizal.crm.domain.repository.PreferenceRepository
@@ -100,6 +102,10 @@ class ContactDetailViewModelTest {
     private val attachmentRepository = mockk<AttachmentRepository>()
     private val cadencePolicyRepository = mockk<CadencePolicyRepository>()
     private val entityRepository = mockk<EntityRepository>()
+    private val householdRepository = mockk<HouseholdRepository>()
+
+    // Issue #3172: what the contact-page household lookup returns; empty = in no household.
+    private var memberHouseholds: List<MemberHousehold> = emptyList()
 
     private fun viewModel(
         id: Int,
@@ -154,6 +160,7 @@ class ContactDetailViewModelTest {
             attachmentRepository,
             cadencePolicyRepository,
             entityRepository,
+            householdRepository,
             SavedStateHandle(mapOf("contactId" to id))
         )
     }
@@ -207,6 +214,9 @@ class ContactDetailViewModelTest {
 
     /** Issue #1763: default stubs for the drill-down count loads (run on every load()). */
     private fun stubCounts() {
+        coEvery { householdRepository.listForMember(any()) } answers {
+            Result.success(memberHouseholds)
+        }
         coEvery { lifeEventRepository.listForContact(any()) } returns Result.success(emptyList())
         coEvery { giftRepository.listForContact(any()) } returns Result.success(emptyList())
         coEvery { preferenceRepository.listForContact(any()) } returns Result.success(emptyList())
@@ -415,6 +425,97 @@ class ContactDetailViewModelTest {
             )
         }
 
+    // Issue #3172 (#3163 parity): the contact page's household block.
+    private val home = com.mycorrhizal.crm.model.network.Household(
+        id = "h1",
+        name = "Home",
+        address = com.mycorrhizal.crm.model.network.Address(
+            components = listOf(
+                com.mycorrhizal.crm.model.network.AddressComponent("locality", "Leeds")
+            )
+        )
+    )
+
+    @Test
+    fun `a household member gets a block with role address and named co-members`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { contactRepository.getContact(5) } returns Result.success(
+                ContactRecordResponse(
+                    id = 5,
+                    uid = "u5",
+                    card = Card(name = Name(full = "Dana White"))
+                )
+            )
+            memberHouseholds = listOf(
+                com.mycorrhizal.crm.domain.repository.MemberHousehold(
+                    home,
+                    listOf(
+                        com.mycorrhizal.crm.model.network.HouseholdMember(
+                            id = 1,
+                            householdId = "h1",
+                            memberVCardUid = "u5",
+                            role = "adult"
+                        ),
+                        com.mycorrhizal.crm.model.network.HouseholdMember(
+                            id = 2,
+                            householdId = "h1",
+                            memberVCardUid = "u6"
+                        )
+                    )
+                )
+            )
+            coEvery { contactRepository.resolveByUid(listOf("u6")) } returns Result.success(
+                mapOf(
+                    "u6" to com.mycorrhizal.crm.model.network.ContactSummary(
+                        id = 8,
+                        uid = "u6",
+                        firstname = "Bob"
+                    )
+                )
+            )
+
+            val vm = viewModel(5)
+            advanceUntilIdle()
+
+            val block = vm.uiState.value.contactHouseholds.single()
+            assertEquals(home, block.household)
+            assertEquals("adult", block.role)
+            assertEquals(
+                listOf(HouseholdCoMember(uid = "u6", contactId = 8, name = "Bob")),
+                block.coMembers
+            )
+        }
+
+    @Test
+    fun `a contact in no household has no block and a failed lookup shows none`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { contactRepository.getContact(5) } returns Result.success(
+                ContactRecordResponse(id = 5, uid = "u5", card = Card(name = Name(full = "Dana")))
+            )
+            val vm = viewModel(5)
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.contactHouseholds.isEmpty())
+
+            coEvery { householdRepository.listForMember(any()) } returns
+                Result.failure(com.mycorrhizal.crm.network.ApiError.Server(500, "down"))
+            val failing = viewModel(5)
+            advanceUntilIdle()
+            assertTrue(failing.uiState.value.contactHouseholds.isEmpty())
+            assertEquals(null, failing.uiState.value.error)
+        }
+
+    @Test
+    fun `a contact without a vcard uid never asks for households`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { contactRepository.getContact(5) } returns Result.success(
+                ContactRecordResponse(id = 5, card = Card(name = Name(full = "Dana")))
+            )
+            viewModel(5)
+            advanceUntilIdle()
+
+            io.mockk.coVerify(exactly = 0) { householdRepository.listForMember(any()) }
+        }
+
     @Test
     fun `a contact without projected entries never asks for its entity links`() =
         runTest(mainDispatcherRule.testDispatcher) {
@@ -502,6 +603,7 @@ class ContactDetailViewModelTest {
             attachmentRepository,
             cadencePolicyRepository,
             entityRepository,
+            householdRepository,
             SavedStateHandle(mapOf("contactId" to "9"))
         )
         advanceUntilIdle()
@@ -622,7 +724,7 @@ class ContactDetailViewModelTest {
 
         val vm =
             ContactDetailViewModel(
-                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository,
+                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 SavedStateHandle(
                     mapOf("contactId" to 5)
                 )
@@ -669,7 +771,7 @@ class ContactDetailViewModelTest {
 
         val vm =
             ContactDetailViewModel(
-                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository,
+                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 SavedStateHandle(mapOf("contactId" to 5))
             )
         advanceUntilIdle()
@@ -697,7 +799,7 @@ class ContactDetailViewModelTest {
 
         val vm =
             ContactDetailViewModel(
-                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository,
+                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 SavedStateHandle(
                     mapOf("contactId" to 5)
                 )
@@ -734,7 +836,7 @@ class ContactDetailViewModelTest {
 
         val vm =
             ContactDetailViewModel(
-                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository,
+                contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 SavedStateHandle(
                     mapOf("contactId" to 5)
                 )
@@ -779,7 +881,7 @@ class ContactDetailViewModelTest {
 
             val vm =
                 ContactDetailViewModel(
-                    contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository,
+                    contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                     SavedStateHandle(
                         mapOf("contactId" to 5)
                     )

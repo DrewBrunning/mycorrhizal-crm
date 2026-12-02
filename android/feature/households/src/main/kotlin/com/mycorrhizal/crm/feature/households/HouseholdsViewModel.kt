@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.domain.repository.HouseholdRepository
 import com.mycorrhizal.crm.model.network.AcceptHouseholdSuggestionInput
+import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.DismissHouseholdSuggestionInput
@@ -78,12 +79,12 @@ class HouseholdsViewModel @Inject constructor(
         }
     }
 
-    fun create(name: String, type: String, onDone: () -> Unit = {}) {
+    fun create(name: String, type: String, address: Address? = null, onDone: () -> Unit = {}) {
         val trimmed = name.trim()
         if (trimmed.isEmpty() || _uiState.value.isSaving) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null) }
-            householdRepository.create(trimmed, type).foldApiError(
+            householdRepository.create(trimmed, type, address).foldApiError(
                 onSuccess = { household ->
                     _uiState.update {
                         it.copy(
@@ -101,12 +102,13 @@ class HouseholdsViewModel @Inject constructor(
         }
     }
 
-    fun rename(id: String, name: String, type: String) {
+    /** [address] is always stated: it replaces the stored one, or clears it when null (#3163). */
+    fun rename(id: String, name: String, type: String, address: Address?) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             _uiState.update { it.copy(error = null) }
-            householdRepository.update(id, trimmed, type).foldApiError(
+            householdRepository.update(id, trimmed, type, address).foldApiError(
                 onSuccess = { household ->
                     _uiState.update { state ->
                         state.copy(

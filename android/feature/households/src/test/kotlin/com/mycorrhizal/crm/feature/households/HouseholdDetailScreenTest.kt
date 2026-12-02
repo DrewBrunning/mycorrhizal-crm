@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.households
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -97,6 +98,50 @@ class HouseholdDetailScreenTest {
             str(R.string.households_remove_member_named, "uid-1")
         )
             .assertDoesNotExist()
+    }
+
+    // Issue #3172: one address line under the name, omitted when there is none.
+    private fun mountDetail(household: Household) {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        coEvery { householdRepository.getWithMembers("h1") } returns
+            Result.success(HouseholdDetail(household = household, members = emptyList()))
+        val vm = HouseholdDetailViewModel(
+            householdRepository,
+            contactRepository,
+            SavedStateHandle(mapOf("householdId" to "h1"))
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                HouseholdDetailScreen(onBack = {}, onNavigateToContact = {}, viewModel = vm)
+            }
+        }
+    }
+
+    @Test
+    fun `household detail shows the address line when the household has one`() {
+        mountDetail(
+            Household(
+                id = "h1",
+                name = "Home",
+                address = com.mycorrhizal.crm.model.network.Address(
+                    components = listOf(
+                        com.mycorrhizal.crm.model.network.AddressComponent("name", "1 High St"),
+                        com.mycorrhizal.crm.model.network.AddressComponent("locality", "Leeds")
+                    )
+                )
+            )
+        )
+
+        composeTestRule.onNodeWithText("1 High St, Leeds").assertIsDisplayed()
+    }
+
+    @Test
+    fun `household detail omits the address line when there is none`() {
+        mountDetail(Household(id = "h1", name = "Home"))
+
+        composeTestRule.onNodeWithText("Home").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText(",", substring = true).assertCountEquals(0)
     }
 
     @Test

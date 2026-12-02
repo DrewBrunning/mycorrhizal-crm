@@ -186,4 +186,88 @@ class HouseholdRepositoryImplTest {
         io.mockk.coVerify { apiClient.updateHouseholdMember("h1", "u1", capture(inputSlot)) }
         assertEquals("", inputSlot.captured.role)
     }
+
+    // Issue #3172: update always states the address — set it, or clear it with an explicit null.
+    @Test
+    fun `update sends the edited address`() = runTest {
+        val address = com.mycorrhizal.crm.model.network.Address(
+            components = listOf(
+                com.mycorrhizal.crm.model.network.AddressComponent(
+                    kind = "locality",
+                    value = "Leeds"
+                )
+            )
+        )
+        coEvery { apiClient.updateHousehold("h1", any()) } returns
+            Result.success(Household(id = "h1", name = "Home", address = address))
+
+        val result = repository.update("h1", "Home", HouseholdTypes.FAMILY_UNIT, address)
+
+        assertEquals(address, result.getOrThrow().address)
+        val slot = slot<com.mycorrhizal.crm.model.network.HouseholdInput>()
+        io.mockk.coVerify { apiClient.updateHousehold("h1", capture(slot)) }
+        assertEquals(address, slot.captured.address)
+        assertEquals(false, slot.captured.clearAddress)
+    }
+
+    @Test
+    fun `update with no address clears it`() = runTest {
+        coEvery { apiClient.updateHousehold("h1", any()) } returns
+            Result.success(Household(id = "h1", name = "Home"))
+
+        repository.update("h1", "Home", HouseholdTypes.FAMILY_UNIT, null)
+
+        val slot = slot<com.mycorrhizal.crm.model.network.HouseholdInput>()
+        io.mockk.coVerify { apiClient.updateHousehold("h1", capture(slot)) }
+        assertNull(slot.captured.address)
+        assertEquals(true, slot.captured.clearAddress)
+    }
+
+    @Test
+    fun `create sends the address when given and omits it otherwise`() = runTest {
+        val address = com.mycorrhizal.crm.model.network.Address(full = "1 High St")
+        coEvery { apiClient.createHousehold(any()) } returns
+            Result.success(Household(id = "h2", name = "Flat"))
+
+        repository.create("Flat", HouseholdTypes.ROOMMATES, address)
+        repository.create("Flat", HouseholdTypes.ROOMMATES)
+
+        val slots = mutableListOf<com.mycorrhizal.crm.model.network.HouseholdInput>()
+        io.mockk.coVerify(exactly = 2) { apiClient.createHousehold(capture(slots)) }
+        assertEquals(address, slots[0].address)
+        assertNull(slots[1].address)
+        assertEquals(false, slots[1].clearAddress)
+    }
+
+    @Test
+    fun `listForMember groups the member rows under their household`() = runTest {
+        coEvery {
+            apiClient.listHouseholds(
+                cursor = null,
+                limit = 100,
+                includeMembers = true,
+                memberVcardUid = "u1"
+            )
+        } returns Result.success(
+            com.mycorrhizal.crm.model.network.HouseholdsPage(
+                households = listOf(Household(id = "h1", name = "Home"), Household(id = "h2")),
+                members = listOf(
+                    HouseholdMember(
+                        id = 1,
+                        householdId = "h1",
+                        memberVCardUid = "u1",
+                        role = "adult"
+                    ),
+                    HouseholdMember(id = 2, householdId = "h1", memberVCardUid = "u2"),
+                    HouseholdMember(id = 3, householdId = "h2", memberVCardUid = "u1")
+                )
+            )
+        )
+
+        val result = repository.listForMember("u1").getOrThrow()
+
+        assertEquals(listOf("h1", "h2"), result.map { it.household.id })
+        assertEquals(listOf("u1", "u2"), result[0].members.map { it.memberVCardUid })
+        assertEquals(listOf("u1"), result[1].members.map { it.memberVCardUid })
+    }
 }
