@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { listCircles } from './api/circles';
@@ -180,15 +180,31 @@ test('fetches the dashboard composite once and renders all four blocks', async (
   expect(getDashboardMock).toHaveBeenCalledTimes(1);
 });
 
+// #3164: each empty card says what the block shows and where to act. The
+// dashboard has no create action of its own, so the cards point at the
+// contact page instead of adding buttons (the all-clear dashboard stays clean).
+const NO_BIRTHDAYS =
+  "No birthdays in the next two weeks. Birthdays come from your contacts — add one on a contact's page to see it here as it comes up.";
+const NO_REMINDERS =
+  "Nothing due right now. Reminders bring a follow-up back to you on the day you choose — set one from a contact's page.";
+const NO_FAVORITES =
+  'No favorites yet. Favorites keep the people you check in with most one click away — star someone in Contacts or on their page.';
+
 test("empty dashboard renders each column's empty state without crashing", async () => {
   getDashboardMock.mockResolvedValue(emptyDashboard());
 
   renderPage();
 
-  await waitFor(() => expect(screen.getByText('No upcoming birthdays')).toBeInTheDocument());
-  expect(screen.getByText('No upcoming reminders')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText(NO_BIRTHDAYS)).toBeInTheDocument());
+  expect(screen.getByText(NO_REMINDERS)).toBeInTheDocument();
   // Issue #173: the favorites block's empty state.
-  expect(screen.getByText('No favorites yet')).toBeInTheDocument();
+  expect(screen.getByText(NO_FAVORITES)).toBeInTheDocument();
+  // Text only: no button is added inside the empty cards.
+  for (const text of [NO_BIRTHDAYS, NO_REMINDERS, NO_FAVORITES]) {
+    const card = screen.getByText(text).closest('.MuiCard-root');
+    expect(card).not.toBeNull();
+    expect(within(card as HTMLElement).queryByRole('button')).toBeNull();
+  }
 });
 
 test('completing a reminder refetches via the plain upcoming-reminders endpoint and keeps the known contact name', async () => {
@@ -382,7 +398,7 @@ test('an all-clear data decay block is not rendered at all', async () => {
   // Wait for the loaded (not skeleton) state before asserting absence: the
   // block is absent both before and after load, so a call-count wait would
   // pass even if the page never rendered its data.
-  await screen.findByText('No upcoming birthdays');
+  await screen.findByText(NO_BIRTHDAYS);
   expect(screen.queryByText('Info Needs a Check')).not.toBeInTheDocument();
 });
 

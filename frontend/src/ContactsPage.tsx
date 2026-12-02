@@ -44,6 +44,7 @@ import { getCurrentUser } from './api/admin';
 import { type BulkAction, runBulkOperation } from './api/bulkOperations';
 import { type Contact, favoriteContact, unfavoriteContact } from './api/contacts';
 import { type FieldDefinition, getFieldDefinitions } from './api/fieldDefinitions';
+import { getCachedSelfContactVCardUID } from './auth';
 import AddContactDialog from './components/AddContactDialog';
 import BulkActionsBar from './components/BulkActionsBar';
 import BulkEditFieldsDialog, { type BulkFieldsPayload } from './components/BulkEditFieldsDialog';
@@ -351,6 +352,27 @@ export default function ContactsPage() {
     (searchResult.notes || []).length === 0 &&
     (searchResult.activities || []).length === 0;
   const showNoResults = searchActive && !loading && contacts.length === 0 && crossEmpty;
+
+  // #3164: the first-run empty state, only when nothing narrows the list (a
+  // search or filter with no matches is a different state). A new account is
+  // never literally empty -- it holds the user's own "Me" card -- so that card
+  // alone counts as empty and the explanation renders below it.
+  const selfContactUid = getCachedSelfContactVCardUID();
+  const onlySelfOrNone =
+    total === 0 ||
+    (total === 1 &&
+      contacts.length === 1 &&
+      !!selfContactUid &&
+      contacts[0].uid === selfContactUid);
+  const showEmptyState =
+    !loading &&
+    !error &&
+    onlySelfOrNone &&
+    searchQuery.trim() === '' &&
+    !selectedCircle &&
+    !showArchived &&
+    !showFavorites &&
+    !hasContactInfo;
 
   // Fetch enabled contact fields
   useEffect(() => {
@@ -1046,6 +1068,34 @@ export default function ContactsPage() {
               </Card>
             ))}
           </Stack>
+          {showEmptyState && (
+            // #3164: an account with no contacts and no filters used to render
+            // nothing here. Explain the page and repeat the Add Contact action.
+            <Surface
+              data-testid="contacts-empty"
+              sx={{
+                p: 4,
+                mt: 2,
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 2,
+              }}
+            >
+              <Typography variant="body1" sx={{ color: 'text.secondary' }}>
+                {t('contacts.empty')}
+              </Typography>
+              <Button
+                variant="contained"
+                startIcon={<PersonAddIcon />}
+                onClick={() => setAddDialogOpen(true)}
+                sx={{ minHeight: 44 }}
+              >
+                {t('contacts.add.addFirstContact')}
+              </Button>
+            </Surface>
+          )}
           {showNoResults && (
             <Typography
               variant="body2"
