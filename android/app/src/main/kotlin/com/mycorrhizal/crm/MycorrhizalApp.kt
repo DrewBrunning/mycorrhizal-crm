@@ -205,7 +205,6 @@ import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.ShareGrantEntityTypes
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.model.util.TimeFormatPreference
-import com.mycorrhizal.crm.ui.LocalDarkTheme
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.LocalDrawerOpen
 import com.mycorrhizal.crm.ui.LocalIs24Hour
@@ -515,7 +514,6 @@ fun MycorrhizalApp(
             RootSurface.Main -> {
                 Box(Modifier.fillMaxSize()) {
                     MainScaffold(
-                        darkTheme = darkTheme,
                         drawerState = drawerState,
                         serverUrl = session.serverUrl.orEmpty(),
                         dateFormat = session.dateFormat ?: DateFormat.EU,
@@ -599,7 +597,6 @@ private enum class AuthScreen { LOGIN, REGISTER, FORGOT_PASSWORD }
 
 @Composable
 private fun MainScaffold(
-    darkTheme: Boolean,
     drawerState: DrawerState,
     serverUrl: String,
     dateFormat: String = DateFormat.EU,
@@ -725,7 +722,6 @@ private fun MainScaffold(
     // open to everything being available.
     CompositionLocalProvider(
         LocalDrawerOpen provides drawerState.isOpen,
-        LocalDarkTheme provides darkTheme,
         LocalServerUrl provides serverUrl,
         LocalDateFormat provides dateFormat,
         LocalIs24Hour provides TimeFormatPreference.AUTO.is24Hour(

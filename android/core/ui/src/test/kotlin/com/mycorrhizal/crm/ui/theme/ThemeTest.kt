@@ -366,4 +366,13 @@ class ThemeTest {
     fun `labelLarge stays sans`() {
         assertSame(MycorrhizalFonts.sans, MycorrhizalTypography.labelLarge.fontFamily)
     }
+
+    @Test
+    fun `theme extras default to the default light theme outside MycorrhizalTheme`() {
+        lateinit var seen: ThemeExtras
+        composeTestRule.setContent { seen = LocalThemeExtras.current }
+        composeTestRule.waitForIdle()
+        assertEquals(DefaultTheme.light.actionSelected, seen.selected)
+        assertEquals(DefaultTheme.light.actionHover, seen.hover)
+    }
 }
