@@ -1,0 +1,1 @@
+- **Android follows the system high-contrast setting** ([#3111](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3111), [#3113](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3113)): until you pick a colour theme, the app switches to the High contrast theme when Android's contrast level is high, and the theme picker now reads clearly with TalkBack.

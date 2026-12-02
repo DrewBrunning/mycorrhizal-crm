@@ -25,6 +25,7 @@ import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.theme.LocalAutoThemeId
 
 /**
  * Settings > Appearance (issue #1759): language, date format and theme. The date format lives
@@ -122,7 +123,7 @@ fun AppearanceSettingsContent(
             },
             onSelect = onThemeChange
         )
-        ThemePicker(themeId = state.themeId, onSelect = onThemeIdChange)
+        ThemePicker(themeId = LocalAutoThemeId.current ?: state.themeId, onSelect = onThemeIdChange)
     }
 }
 

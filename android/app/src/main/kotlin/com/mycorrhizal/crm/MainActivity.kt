@@ -11,6 +11,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -29,8 +30,10 @@ import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
 import com.mycorrhizal.crm.feature.tracking.NotificationBuilder
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.theme.LocalAutoThemeId
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import com.mycorrhizal.crm.ui.theme.brandBarColorsFor
+import com.mycorrhizal.crm.ui.theme.resolveEffectiveThemeId
 import com.mycorrhizal.crm.ui.theme.themeColors
 import com.mycorrhizal.crm.ui.util.LocaleContextWrapper
 import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
@@ -271,9 +274,17 @@ class MainActivity : FragmentActivity() {
         // (brand bar = the light palette's primary in both modes (#3114), page bar =
         // background.default); the icon
         // tone follows each colour's luminance, so a theme needs no code here.
-        val launchColors = themeColors(appSettings.currentThemeId(), darkThemeAtLaunch)
+        // #3111: with no stored choice, a high system contrast level (Android 14+) picks the
+        // high-contrast theme, so the launch bars match the first composed frame.
+        val launchThemeId = resolveEffectiveThemeId(
+            stored = appSettings.currentThemeId(),
+            chosen = appSettings.currentThemeIdChosen(),
+            sdk = Build.VERSION.SDK_INT,
+            contrast = systemContrast(this)
+        )
+        val launchColors = themeColors(launchThemeId, darkThemeAtLaunch)
         enableEdgeToEdge(
-            statusBarStyle = systemBarStyle(launchStatusBarColor(appSettings.currentThemeId())),
+            statusBarStyle = systemBarStyle(launchStatusBarColor(launchThemeId)),
             navigationBarStyle = when {
                 darkThemeAtLaunch -> systemBarStyle(launchColors.backgroundDefault)
 
@@ -300,17 +311,32 @@ class MainActivity : FragmentActivity() {
             }
             val themeId by appSettings.themeId()
                 .collectAsStateWithLifecycle(initialValue = appSettings.currentThemeId())
-            MycorrhizalTheme(themeId = themeId, darkTheme = darkTheme) {
-                MycorrhizalApp(
-                    darkTheme = darkTheme,
-                    deepLinks = pendingDeepLink,
-                    onDeepLinkHandled = { pendingDeepLink.value = null },
-                    shares = pendingShare,
-                    onShareHandled = { pendingShare.value = null },
-                    onStartOidc = ::startOidcLogin,
-                    oidcError = oidcError,
-                    onOidcErrorShown = { oidcError.value = null }
-                )
+            val themeIdChosen by appSettings.themeIdChosen()
+                .collectAsStateWithLifecycle(initialValue = appSettings.currentThemeIdChosen())
+            // Re-read on resume and unregistered on stop, so no listener outlives the activity.
+            val contrast by systemContrastFlow(this@MainActivity)
+                .collectAsStateWithLifecycle(initialValue = systemContrast(this@MainActivity))
+            val effectiveThemeId = resolveEffectiveThemeId(
+                stored = themeId,
+                chosen = themeIdChosen,
+                sdk = Build.VERSION.SDK_INT,
+                contrast = contrast
+            )
+            MycorrhizalTheme(themeId = effectiveThemeId, darkTheme = darkTheme) {
+                // Settings shows the theme actually in force, not the stored default.
+                val autoThemeId = effectiveThemeId.takeIf { it != themeId }
+                CompositionLocalProvider(LocalAutoThemeId provides autoThemeId) {
+                    MycorrhizalApp(
+                        darkTheme = darkTheme,
+                        deepLinks = pendingDeepLink,
+                        onDeepLinkHandled = { pendingDeepLink.value = null },
+                        shares = pendingShare,
+                        onShareHandled = { pendingShare.value = null },
+                        onStartOidc = ::startOidcLogin,
+                        oidcError = oidcError,
+                        onOidcErrorShown = { oidcError.value = null }
+                    )
+                }
             }
         }
     }

@@ -641,6 +641,7 @@
     <string name="settings_theme_light">Helles Design</string>
     <string name="settings_theme_dark">Dunkles Design</string>
     <string name="settings_color_theme">Farbthema</string>
+    <string name="settings_color_theme_current">Farbthema: %1$s</string>
     <string name="settings_theme_group_everyday">Alltag</string>
     <string name="settings_theme_group_seasonal">Jahreszeiten</string>
     <string name="settings_theme_group_accessibility">Barrierefreiheit</string>
