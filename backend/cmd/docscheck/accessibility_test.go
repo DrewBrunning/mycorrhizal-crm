@@ -23,7 +23,7 @@ func writeAccessibilityFixture(t *testing.T, root string) {
 		"| Mycorrhizal | `mycorrhizal` | Everyday | standard | — |\n"+
 		"| Protanopia | `protanopia` | Accessibility | standard | protanopia |\n\n"+
 		"## Low contrast\n\n> "+fixtureLowContrastNote+"\n\n"+
-		"## System settings the app follows\n\nMode.\n\n"+
+		"## System settings the app follows\n\n- **Increased contrast (web).** A.\n- **Increased contrast (Android).** B.\n\n"+
 		"## Known limitations\n\nIssues.\n")
 }
 
@@ -72,6 +72,12 @@ func TestAccessibilityStatementFindings(t *testing.T) {
 			replaceIn(t, root, "docs/accessibility.md", "| Mycorrhizal | `mycorrhizal` | Everyday | standard | — |\n", "")
 			replaceIn(t, root, "docs/accessibility.md", "AA.", "`mycorrhizal` Mycorrhizal everyday standard")
 		}, "no table row for theme `mycorrhizal`"},
+		{"android contrast entry missing", func(t *testing.T, root string) {
+			replaceIn(t, root, "docs/accessibility.md", "Increased contrast (Android)", "Contrast")
+		}, `no "Increased contrast (Android)" entry`},
+		{"web contrast entry missing", func(t *testing.T, root string) {
+			replaceIn(t, root, "docs/accessibility.md", "Increased contrast (web)", "Contrast")
+		}, `no "Increased contrast (web)" entry`},
 		{"note reworded in the catalogue", func(t *testing.T, root string) {
 			replaceIn(t, root, "frontend/src/i18n/locales/en.json", "knowingly", "deliberately")
 		}, "does not quote the picker's lowContrastNote verbatim"},
