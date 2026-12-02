@@ -254,6 +254,27 @@ class ThemeContrastTest {
         }
     }
 
+    // --- #3183: photo-less avatar fills ----------------------------------------
+
+    @Test
+    fun `every generated theme carries eight avatar fills that clear their tier's text floor`() {
+        GeneratedThemes.forEach { (id, palette) ->
+            val f = floorsFor(palette.tier)
+            listOf("light" to palette.light, "dark" to palette.dark).forEach { (mode, _) ->
+                val fills = if (mode == "light") palette.lightAvatar else palette.darkAvatar
+                assertTrue("$id/$mode avatar palette size", fills.size == 8)
+                fills.forEachIndexed { i, fill ->
+                    assertContrast(
+                        fill.contrastText,
+                        fill.main,
+                        f.text,
+                        "$id/$mode avatar[$i] contrastText on main"
+                    )
+                }
+            }
+        }
+    }
+
     // --- #3112: the Snackbar's inverse roles ---------------------------------
 
     @Test

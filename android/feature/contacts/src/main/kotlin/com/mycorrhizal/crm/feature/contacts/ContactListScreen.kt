@@ -1191,7 +1191,11 @@ fun ContactListItem(
                 R.string.contacts_photo_description,
                 contact.displayName
             ),
-            size = 40.dp
+            size = 40.dp,
+            seed = contact.id.toString(),
+            givenName = contact.firstname,
+            familyName = contact.lastname,
+            name = contact.displayName
         )
         Column(modifier = Modifier.weight(1f)) {
             Row(

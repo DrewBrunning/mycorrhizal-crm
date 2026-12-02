@@ -563,6 +563,8 @@ fun ContactDetailScreen(
                                     card?.displayName.orEmpty()
                                 ),
                                 size = 36.dp,
+                                seed = contact.id.toString(),
+                                name = card?.displayName,
                                 onClick = onUploadProfilePicture,
                                 onClickLabel = stringResource(R.string.contacts_photo_change)
                             )
@@ -1565,6 +1567,8 @@ fun ContactDetailContent(
                         card?.displayName.orEmpty()
                     ),
                     size = 120.dp,
+                    seed = contact.id.toString(),
+                    name = card?.displayName,
                     onClick = onUploadProfilePicture,
                     onClickLabel = stringResource(R.string.contacts_photo_change)
                 )
