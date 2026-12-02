@@ -19,6 +19,9 @@
     <string name="dashboard_no_favorites">No favorites yet</string>
     <string name="dashboard_no_birthdays">No upcoming birthdays</string>
     <string name="dashboard_no_reminders">No upcoming reminders</string>
+    <string name="dashboard_no_favorites_body">Favorites keep the people you check in with most one click away — star someone in Contacts or on their page.</string>
+    <string name="dashboard_no_birthdays_body">Birthdays come from your contacts — add one on a contact\'s page to see it here as it comes up.</string>
+    <string name="dashboard_no_reminders_body">Reminders bring a follow-up back to you on the day you choose — set one from a contact\'s page.</string>
     <string name="dashboard_no_contacts">No contacts available</string>
     <!-- Issue #1824: "Showing N of M" caption under a dashboard block the server capped; quantity follows the total (M). -->
     <plurals name="dashboard_showing_of_total">

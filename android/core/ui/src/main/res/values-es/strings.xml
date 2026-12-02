@@ -19,6 +19,9 @@
     <string name="dashboard_no_favorites">Aún no hay favoritos</string>
     <string name="dashboard_no_birthdays">No hay cumpleaños próximos</string>
     <string name="dashboard_no_reminders">No hay recordatorios próximos</string>
+    <string name="dashboard_no_favorites_body">Los favoritos dejan a un clic a las personas con las que más hablas: marca a alguien con una estrella en Contactos o en su página.</string>
+    <string name="dashboard_no_birthdays_body">Los cumpleaños salen de tus contactos: agrega uno en la página de un contacto para verlo aquí cuando se acerque.</string>
+    <string name="dashboard_no_reminders_body">Los recordatorios te devuelven un seguimiento el día que elijas: crea uno desde la página de un contacto.</string>
     <string name="dashboard_no_contacts">No hay contactos disponibles</string>
     <!-- Issue #1824: "Showing N of M" caption under a dashboard block the server capped; quantity follows the total (M). -->
     <plurals name="dashboard_showing_of_total">

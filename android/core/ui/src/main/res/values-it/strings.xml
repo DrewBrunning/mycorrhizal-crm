@@ -19,6 +19,9 @@
     <string name="dashboard_no_favorites">Nessun preferito</string>
     <string name="dashboard_no_birthdays">Nessun compleanno in arrivo</string>
     <string name="dashboard_no_reminders">Nessun promemoria imminente</string>
+    <string name="dashboard_no_favorites_body">I preferiti tengono a portata di clic le persone che senti più spesso: aggiungi una stella a qualcuno in Contatti o sulla sua pagina.</string>
+    <string name="dashboard_no_birthdays_body">I compleanni vengono dai tuoi contatti: aggiungine uno nella pagina di un contatto per vederlo qui quando si avvicina.</string>
+    <string name="dashboard_no_reminders_body">I promemoria ti riportano un seguito da dare nel giorno che scegli: creane uno dalla pagina di un contatto.</string>
     <string name="dashboard_no_contacts">Nessun contatto disponibile</string>
     <!-- Issue #1824: "Showing N of M" caption under a dashboard block the server capped; quantity follows the total (M). -->
     <plurals name="dashboard_showing_of_total">

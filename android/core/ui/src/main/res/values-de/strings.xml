@@ -19,6 +19,9 @@
     <string name="dashboard_no_favorites">Noch keine Favoriten</string>
     <string name="dashboard_no_birthdays">Keine anstehenden Geburtstage</string>
     <string name="dashboard_no_reminders">Keine anstehenden Erinnerungen</string>
+    <string name="dashboard_no_favorites_body">Favoriten halten die Menschen, mit denen Sie am häufigsten Kontakt haben, einen Klick entfernt – markieren Sie jemanden unter Kontakte oder auf seiner Seite mit einem Stern.</string>
+    <string name="dashboard_no_birthdays_body">Geburtstage stammen aus Ihren Kontakten – tragen Sie einen auf der Seite eines Kontakts ein, damit er hier rechtzeitig erscheint.</string>
+    <string name="dashboard_no_reminders_body">Erinnerungen holen ein Nachfassen an dem Tag zurück, den Sie wählen – legen Sie eine auf der Seite eines Kontakts an.</string>
     <string name="dashboard_no_contacts">Keine Kontakte verfügbar</string>
     <!-- Issue #1824: "Showing N of M" caption under a dashboard block the server capped; quantity follows the total (M). -->
     <plurals name="dashboard_showing_of_total">
