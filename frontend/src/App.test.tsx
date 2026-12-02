@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import App from './App';
 import { AppThemeProvider } from './AppThemeProvider';
@@ -661,4 +661,107 @@ test('the current nav link shows the inline-start bar and the selected colour (#
     );
   };
   expect(offset(current)).toBe(offset(other));
+});
+
+// --- #3048: pinned sidebar search, Ctrl/⌘+K, slim top bar -------------------
+
+// A viewport of `width` CSS px: evaluates the min-/max-width clauses MUI's
+// breakpoint queries use (`(min-width:900px)`, `(max-width:599.95px)`).
+function setViewportWidth(width: number) {
+  window.matchMedia = ((query: string) => {
+    const min = /min-width:\s*([\d.]+)px/.exec(query);
+    const max = /max-width:\s*([\d.]+)px/.exec(query);
+    const matches = (!min || width >= Number(min[1])) && (!max || width <= Number(max[1]));
+    return {
+      matches,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    };
+  }) as unknown as typeof window.matchMedia;
+}
+
+const SEARCH_LABEL = 'Search everything';
+
+test('at 1280px the permanent navigation landmark holds the search field, above the nav list (#3048)', () => {
+  setViewportWidth(1280);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/contacts');
+
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+  const search = within(nav).getByRole('combobox', { name: SEARCH_LABEL });
+  const firstNavLink = within(nav).getAllByRole('link')[0];
+  // DOCUMENT_POSITION_FOLLOWING: the nav list comes after the search field.
+  expect(search.compareDocumentPosition(firstNavLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(search).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+  expect(within(nav).getByText(/^(Ctrl K|⌘ K)$/)).toBeInTheDocument();
+
+  // One search field only: the top bar no longer carries one, nor the brand
+  // title (the brand mark lives in the sidebar).
+  const banner = screen.getByRole('banner');
+  expect(within(banner).queryByRole('combobox')).toBeNull();
+  expect(within(banner).queryByRole('link', { name: i18n.t('app.title') })).toBeNull();
+  expect(within(banner).getByRole('button', { name: 'Logout' })).toBeInTheDocument();
+  expect(screen.getAllByRole('combobox', { name: SEARCH_LABEL })).toHaveLength(1);
+
+  // The document model holds: one banner, one navigation, one main.
+  expect(screen.getAllByRole('banner')).toHaveLength(1);
+  expect(screen.getAllByRole('navigation')).toHaveLength(1);
+  expect(screen.getAllByRole('main')).toHaveLength(1);
+  expectValidAriaReferences(document.body);
+});
+
+test('at 1280px Ctrl+K focuses the sidebar search field (#3048)', () => {
+  setViewportWidth(1280);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+  fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+  expect(within(nav).getByRole('combobox', { name: SEARCH_LABEL })).toHaveFocus();
+});
+
+test('at 600px no navigation landmark exists until the hamburger opens it; search stays in the top bar (#3048)', async () => {
+  setViewportWidth(600);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+
+  // Not merely hidden: jsdom ignores media conditions, so a CSS-hidden drawer
+  // would still be in the tree. `hidden: true` proves none is mounted.
+  expect(screen.queryAllByRole('navigation', { hidden: true })).toHaveLength(0);
+  const banner = screen.getByRole('banner');
+  const search = within(banner).getByRole('combobox', { name: SEARCH_LABEL });
+  // The brand title stays in the bar below `md`.
+  expect(within(banner).getByRole('link', { name: i18n.t('app.title') })).toBeInTheDocument();
+
+  fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
+  expect(search).toHaveFocus();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+  // jsdom applies the temporary drawer's `md: none` media rule regardless of
+  // width (the #2712 test above meets the same thing), so query inside the
+  // opened paper with hidden nodes included.
+  const paper = document.getElementById('mobile-nav-drawer');
+  expect(paper).not.toBeNull();
+  const nav = within(paper as HTMLElement).getByRole('navigation', {
+    name: 'Main navigation',
+    hidden: true,
+  });
+  // Below `md` the drawer is unchanged: no second search field inside it.
+  expect(within(nav).queryByRole('combobox', { hidden: true })).toBeNull();
+});
+
+test('below sm Ctrl+K opens the search page (#3048)', async () => {
+  setViewportWidth(375);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+  expect(screen.queryByRole('combobox', { name: SEARCH_LABEL })).toBeNull();
+  fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+  expect(await screen.findByRole('searchbox', { name: 'Search everything' })).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/search');
 });
