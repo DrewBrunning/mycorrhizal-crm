@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -49,7 +50,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
@@ -205,7 +205,6 @@ import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.ShareGrantEntityTypes
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.model.util.TimeFormatPreference
-import com.mycorrhizal.crm.ui.LocalDarkTheme
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.LocalDrawerOpen
 import com.mycorrhizal.crm.ui.LocalIs24Hour
@@ -215,7 +214,11 @@ import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.selectionIndicator
+import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
+import com.mycorrhizal.crm.ui.theme.LocalThemeExtras
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -385,6 +388,9 @@ fun MycorrhizalApp(
     val drawerOpen = drawerState.isOpen
     val activity = LocalContext.current as android.app.Activity
     val primaryArgb = MaterialTheme.colorScheme.primary.toArgbCompat()
+    // #3114: the app bar (and so the status bar behind it) is the light palette's brand
+    // colour in both modes, not the mode's `primary`.
+    val brandBarArgb = LocalBrandBarColors.current.container.toArgbCompat()
     val surfaceArgb = MaterialTheme.colorScheme.surface.toArgbCompat()
     val surfaceContainerLowArgb = MaterialTheme.colorScheme.surfaceContainerLow.toArgbCompat()
     val onPrimaryBar = session.isLoggedIn && !drawerOpen
@@ -396,7 +402,7 @@ fun MycorrhizalApp(
         darkTheme = darkTheme,
         onPrimaryBar = onPrimaryBar,
         statusBarColor = when {
-            onPrimaryBar -> primaryArgb
+            onPrimaryBar -> brandBarArgb
             session.isLoggedIn -> surfaceContainerLowArgb
             else -> surfaceArgb
         },
@@ -508,7 +514,6 @@ fun MycorrhizalApp(
             RootSurface.Main -> {
                 Box(Modifier.fillMaxSize()) {
                     MainScaffold(
-                        darkTheme = darkTheme,
                         drawerState = drawerState,
                         serverUrl = session.serverUrl.orEmpty(),
                         dateFormat = session.dateFormat ?: DateFormat.EU,
@@ -592,7 +597,6 @@ private enum class AuthScreen { LOGIN, REGISTER, FORGOT_PASSWORD }
 
 @Composable
 private fun MainScaffold(
-    darkTheme: Boolean,
     drawerState: DrawerState,
     serverUrl: String,
     dateFormat: String = DateFormat.EU,
@@ -697,13 +701,10 @@ private fun MainScaffold(
     // surfaceContainerLow surface shows under the status bar, so the status
     // bar follows that surface instead (other apps do the same inversion).
     //
-    // isAppearanceLightStatusBars has two different rules depending on which
-    // color role is behind the bar: `primary` is the one M3 role in this
-    // palette that inverts between themes (mycelium is dark-toned in light
-    // mode, myceliumDark is light-toned in dark mode -- deliberately, per
-    // Theme.kt), so primary-role bars need `darkTheme` (inverted). Every
-    // other role here (surface/surfaceContainerLow) follows the intuitive
-    // direction, so it needs `!darkTheme`.
+    // isAppearanceLightStatusBars has two rules depending on what is behind the bar:
+    // the brand bar is the light palette's primary in both modes (#3114), so its icon
+    // tone follows that colour's luminance (statusBarLightAppearance); the page
+    // surfaces (surface/surfaceContainerLow) follow the intuitive direction, `!darkTheme`.
 
     // Issue #150: a destination tap navigates the same way from the rail and the
     // drawer. Closing the drawer is a no-op at Expanded (it never opens), so one
@@ -721,7 +722,6 @@ private fun MainScaffold(
     // open to everything being available.
     CompositionLocalProvider(
         LocalDrawerOpen provides drawerState.isOpen,
-        LocalDarkTheme provides darkTheme,
         LocalServerUrl provides serverUrl,
         LocalDateFormat provides dateFormat,
         LocalIs24Hour provides TimeFormatPreference.AUTO.is24Hour(
@@ -1157,7 +1157,14 @@ private fun DrawerItem(
         selected = isSelected(currentRoute, item),
         onClick = { onDestinationClick(item.route) },
         icon = { NavIcon(item) },
+        // The control radius (10dp, as web's bar), not M3's pill: a pill's round end clips the
+        // 3dp selection bar to a crescent (#3118).
+        shape = MaterialTheme.shapes.small,
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = LocalThemeExtras.current.selected
+        ),
         modifier = Modifier.padding(horizontal = 8.dp).testTag("drawer-${item.route}").focusRing()
+            .selectionIndicator(isSelected(currentRoute, item), MaterialTheme.shapes.small)
     )
 }
 
@@ -1304,10 +1311,7 @@ private fun ContactListPlaceholder() {
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         }
     ) { padding ->

@@ -67,6 +67,14 @@ test('every fail-* fixture is covered by EXPECTED', () => {
   assert.deepEqual(names.sort(), Object.keys(EXPECTED).sort());
 });
 
+test('a theme without a description fails the shape check', () => {
+  const t = load('pass-standard');
+  delete t.description;
+  const r = checkTheme(t);
+  assert.equal(r.ok, false);
+  assert.ok(r.failures.some((f) => f.pair === 'schema: description is required'), JSON.stringify(r.failures));
+});
+
 test('breaking one value in a passing theme names the pair and ratio', () => {
   const t = load('pass-standard');
   t.light.text.secondary = { hex: '#C0C0C0' };
@@ -252,7 +260,7 @@ test('theme.schema.json requires the same key roles the checker does', () => {
   const schema = JSON.parse(readFileSync(join(here, '..', '..', 'assets', 'themes', 'theme.schema.json'), 'utf8'));
   const roles = schema.$defs.roles;
   assert.deepEqual([...roles.required].sort(), [...new Set(KEY_ROLES.map((r) => r.split('.')[0]))].sort());
-  assert.deepEqual(schema.required.sort(), ['dark', 'group', 'id', 'label', 'light', 'sortOrder', 'tier']);
+  assert.deepEqual(schema.required.sort(), ['dark', 'description', 'group', 'id', 'label', 'light', 'sortOrder', 'tier']);
 });
 
 test('every colour role has an explicit usage class, and every tier defines every contrast rule', () => {
@@ -307,7 +315,7 @@ test('every shipped theme defines an eight-fill avatar palette in both modes', (
 
 test('the everyday themes do not share an avatar palette', () => {
   const byId = Object.fromEntries(themeFiles().map((t) => [t.id, t]));
-  const ids = ['mycorrhizal', 'graphite', 'professional'];
+  const ids = ['mycorrhizal', 'inkcap', 'cornflower'];
   for (const mode of ['light', 'dark']) {
     const signatures = ids.map((id) => JSON.stringify(byId[id][mode].avatar));
     assert.equal(new Set(signatures).size, ids.length, `${mode} avatar palettes are not distinct`);

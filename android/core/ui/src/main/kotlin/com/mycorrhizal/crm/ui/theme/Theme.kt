@@ -163,6 +163,21 @@ val LocalThemeMetrics = staticCompositionLocalOf { ThemeMetrics(1.dp, 2.dp) }
 /** Keyboard / D-pad focus ring colour (#3108), from the active mode's `focus.ring`. */
 val LocalFocusRingColor = staticCompositionLocalOf { DefaultTheme.light.focusRing }
 
+data class BrandBarColors(val container: Color, val content: Color, val contentMuted: Color)
+
+fun brandBarColorsFor(themeId: String?): BrandBarColors {
+    val l = GeneratedThemes.getValue(resolveThemeId(themeId)).light
+    return BrandBarColors(l.primaryMain, l.primaryContrastText, l.textOnBrandMuted)
+}
+
+val LocalBrandBarColors = staticCompositionLocalOf { brandBarColorsFor(DEFAULT_THEME_ID) }
+
+data class ThemeExtras(val selected: Color, val hover: Color)
+
+val LocalThemeExtras = staticCompositionLocalOf {
+    ThemeExtras(DefaultTheme.light.actionSelected, DefaultTheme.light.actionHover)
+}
+
 internal val LightColors = colorSchemeFor(DefaultTheme.light, darkTheme = false)
 
 internal val DarkColors = colorSchemeFor(DefaultTheme.dark, darkTheme = true)
@@ -320,9 +335,10 @@ object AppTypography {
 }
 
 private val MycorrhizalShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(10.dp),
-    large = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(20.dp),
     // NOT CircleShape: M3's AlertDialog also defaults its container to
     // shapes.extraLarge, so overriding it here made every AlertDialog in the
     // app render clipped to a circle/oval (title and buttons cut off) --
@@ -330,7 +346,7 @@ private val MycorrhizalShapes = Shapes(
     // need this token: BrandFab.kt already sets shape = CircleShape on
     // itself explicitly, so this can just be the same rounded shape as the
     // rest of the scale.
-    extraLarge = RoundedCornerShape(10.dp)
+    extraLarge = RoundedCornerShape(20.dp)
 )
 
 @Composable
@@ -350,7 +366,9 @@ fun MycorrhizalTheme(
     CompositionLocalProvider(
         LocalWarningColors provides warningColors,
         LocalThemeMetrics provides metrics,
-        LocalFocusRingColor provides colors.focusRing
+        LocalFocusRingColor provides colors.focusRing,
+        LocalBrandBarColors provides brandBarColorsFor(themeId),
+        LocalThemeExtras provides ThemeExtras(colors.actionSelected, colors.actionHover)
     ) {
         MaterialTheme(
             colorScheme = scheme,

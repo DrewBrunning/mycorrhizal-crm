@@ -19,6 +19,23 @@ node scripts/themes/generate.mjs --target web
 node scripts/themes/generate.mjs --target android
 ```
 
+## Naming
+
+Every theme has a `label` (its name) and a `description` (one line shown under the name in the picker).
+
+- **Names are proper names, in Title Case,** drawn from the forest floor: fungi, wildflowers, lichen.
+  They are evocative, not descriptive; the swatches and the description carry the meaning.
+- **Descriptions are one sentence-case sentence.** Everyday themes describe how they look ("Crisp blue
+  on cool white."). Accessibility themes say what they are for ("Red-green safe, for deuteranopia and
+  deuteranomaly."); the medical term belongs in the description, not the name.
+- **Keys (`id`, the file name):** everyday themes are keyed by their name (`cornflower`, `inkcap`).
+  Accessibility themes keep a key that says what they are for (`deuteranopia`, `high-contrast`), so
+  the file to edit is easy to find.
+- Translations use each language's own common name for the species (Latin names are noted beside the
+  English Android strings) and its own capitalisation rules.
+
+`scripts/themes/names.test.mjs` pins the shipped names and enforces the case rules.
+
 ## Provenance
 
 Base OKLCH values were supplied directly (not derived) — see the `light`/`dark` values in the pre-#3041 `tokens.json` (now `mycorrhizal.json`).

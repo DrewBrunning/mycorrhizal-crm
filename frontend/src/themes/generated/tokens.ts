@@ -23,6 +23,7 @@ export type ThemeTier = 'standard' | 'high-contrast' | 'low-contrast';
 export interface ThemeTokens {
   id: string;
   label: string;
+  description: string;
   group: ThemeGroup;
   sortOrder: number;
   tier: ThemeTier;
@@ -37,6 +38,7 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
   mycorrhizal: {
     id: 'mycorrhizal',
     label: 'Mycorrhizal',
+    description: 'Moss green on warm cream.',
     group: 'everyday',
     sortOrder: 10,
     tier: 'standard',
@@ -229,9 +231,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       ],
     },
   },
-  professional: {
-    id: 'professional',
-    label: 'Professional',
+  cornflower: {
+    id: 'cornflower',
+    label: 'Cornflower',
+    description: 'Crisp blue on cool white.',
     group: 'everyday',
     sortOrder: 20,
     tier: 'standard',
@@ -424,9 +427,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       ],
     },
   },
-  graphite: {
-    id: 'graphite',
-    label: 'Graphite',
+  inkcap: {
+    id: 'inkcap',
+    label: 'Inkcap',
+    description: 'Greyscale, with no colour.',
     group: 'everyday',
     sortOrder: 30,
     tier: 'standard',
@@ -622,7 +626,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
   },
   'high-contrast': {
     id: 'high-contrast',
-    label: 'High contrast',
+    label: 'Gentian',
+    description: 'Maximum contrast, with thicker borders and focus rings.',
     group: 'accessibility',
     sortOrder: 10,
     tier: 'high-contrast',
@@ -817,7 +822,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
   },
   'low-contrast': {
     id: 'low-contrast',
-    label: 'Low contrast',
+    label: 'Lichen',
+    description: 'Reduced glare, with softer contrast for light sensitivity.',
     group: 'accessibility',
     sortOrder: 20,
     tier: 'low-contrast',
@@ -1012,7 +1018,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
   },
   protanopia: {
     id: 'protanopia',
-    label: 'Protanopia',
+    label: 'Violet Cort',
+    description: 'Red-green safe, for protanopia and protanomaly.',
     group: 'accessibility',
     sortOrder: 30,
     tier: 'standard',
@@ -1208,7 +1215,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
   },
   deuteranopia: {
     id: 'deuteranopia',
-    label: 'Deuteranopia',
+    label: 'Indigo Milkcap',
+    description: 'Red-green safe, for deuteranopia and deuteranomaly.',
     group: 'accessibility',
     sortOrder: 40,
     tier: 'standard',
@@ -1404,7 +1412,8 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
   },
   tritanopia: {
     id: 'tritanopia',
-    label: 'Tritanopia',
+    label: 'Wild Orchid',
+    description: 'Blue-yellow safe, for tritanopia.',
     group: 'accessibility',
     sortOrder: 50,
     tier: 'standard',

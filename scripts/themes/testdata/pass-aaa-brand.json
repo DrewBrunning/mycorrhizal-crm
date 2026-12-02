@@ -1,6 +1,7 @@
 {
   "id": "pass-aaa-brand",
   "label": "Fixture AAA Brand",
+  "description": "Test fixture pass-aaa-brand.",
   "group": "accessibility",
   "sortOrder": 901,
   "tier": "standard",

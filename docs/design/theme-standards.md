@@ -33,7 +33,7 @@ that is wrong in the same change.
   `focus.ring`, `divider`.
 - `avatar` is an optional array of exactly **eight** `{ main, contrastText }` fills used for
   photo-less contact avatars. Omit it and the generator derives a palette from the theme's primary
-  hue; every shipped theme defines its own so that Mycorrhizal, Graphite and Professional do not
+  hue; every shipped theme defines its own so that Mycorrhizal, Inkcap and Cornflower do not
   share the same avatars. The palette is chosen by a stable contact seed, not at random.
 
 ## Derived roles

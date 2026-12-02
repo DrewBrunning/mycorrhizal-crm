@@ -1,6 +1,7 @@
 {
   "id": "pass-standard",
   "label": "Fixture Standard",
+  "description": "Test fixture pass-standard.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

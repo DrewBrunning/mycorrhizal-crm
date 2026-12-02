@@ -21,7 +21,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -38,6 +37,7 @@ import com.mycorrhizal.crm.model.network.CONTACT_FIELD_GROUP
 import com.mycorrhizal.crm.model.network.CONTACT_FIELD_GROUP_ORDER
 import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.contactFieldDescription
 import com.mycorrhizal.crm.ui.components.contactFieldGroupLabel
 import com.mycorrhizal.crm.ui.components.contactFieldLabel
@@ -76,12 +76,7 @@ fun ContactFieldSettingsScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         }
     ) { padding ->

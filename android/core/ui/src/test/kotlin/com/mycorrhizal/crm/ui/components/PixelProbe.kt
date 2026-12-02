@@ -23,6 +23,18 @@ internal object PixelProbe {
             actual.alpha >= 1f - TOLERANCE
 
     /**
+     * A solid fill (no anti-aliasing) matches only within 2/255 per channel, tight enough to tell
+     * a theme's `action.selected` from its `action.hover` (as little as 9/255 apart).
+     */
+    fun matchesFill(actual: Color, expected: Color): Boolean =
+        abs(actual.red - expected.red) <= FILL_TOLERANCE &&
+            abs(actual.green - expected.green) <= FILL_TOLERANCE &&
+            abs(actual.blue - expected.blue) <= FILL_TOLERANCE &&
+            actual.alpha >= 1f - FILL_TOLERANCE
+
+    private const val FILL_TOLERANCE = 2.5f / 255f
+
+    /**
      * Pixels of [color] in the band around [bounds]: outside [bounds] itself but within [bandPx]
      * of it. The element's own fill is excluded, so a theme whose focus ring equals its primary
      * colour (most of them) cannot satisfy this with a filled button's background.

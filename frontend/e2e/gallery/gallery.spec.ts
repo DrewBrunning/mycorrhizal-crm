@@ -44,7 +44,7 @@ test('an unknown theme id falls back to the default theme', async ({ page }) => 
 test('a stored preference does not leak into the gallery', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('themePreference', 'dark');
-    localStorage.setItem('themeId', 'professional');
+    localStorage.setItem('themeId', 'cornflower');
   });
   await page.goto('/gallery.html?theme=mycorrhizal&mode=light');
   await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');

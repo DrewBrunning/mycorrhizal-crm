@@ -1,6 +1,5 @@
 package com.mycorrhizal.crm.compat
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.BrandLogo
 import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
@@ -63,11 +62,7 @@ fun ForceUpdateScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_brand_logo),
-                contentDescription = stringResource(R.string.app_name),
-                modifier = Modifier.size(96.dp)
-            )
+            BrandLogo(modifier = Modifier.size(96.dp))
             Text(
                 text = stringResource(R.string.force_update_heading),
                 style = MaterialTheme.typography.titleLarge,

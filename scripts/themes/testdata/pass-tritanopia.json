@@ -1,6 +1,7 @@
 {
   "id": "pass-tritanopia",
   "label": "Fixture Tritanopia",
+  "description": "Test fixture pass-tritanopia.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

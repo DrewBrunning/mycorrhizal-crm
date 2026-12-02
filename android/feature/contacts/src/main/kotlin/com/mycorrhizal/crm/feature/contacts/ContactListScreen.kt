@@ -38,8 +38,6 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -59,7 +57,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -101,6 +98,8 @@ import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AppCard
+import com.mycorrhizal.crm.ui.components.AppSurface
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
@@ -108,9 +107,13 @@ import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
+import com.mycorrhizal.crm.ui.components.SurfaceVariant
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.selectionIndicator
+import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -364,15 +367,15 @@ fun ContactListScreenContent(
                                 // navigation lands on it (#3078).
                                 .semantics { heading() },
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = MaterialTheme.colorScheme.onPrimary,
-                                unfocusedTextColor = MaterialTheme.colorScheme.onPrimary,
-                                focusedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                unfocusedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                focusedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                unfocusedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                focusedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                unfocusedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                cursorColor = MaterialTheme.colorScheme.onPrimary,
+                                focusedTextColor = LocalBrandBarColors.current.content,
+                                unfocusedTextColor = LocalBrandBarColors.current.content,
+                                focusedLabelColor = LocalBrandBarColors.current.content,
+                                unfocusedLabelColor = LocalBrandBarColors.current.content,
+                                focusedLeadingIconColor = LocalBrandBarColors.current.content,
+                                unfocusedLeadingIconColor = LocalBrandBarColors.current.content,
+                                focusedTrailingIconColor = LocalBrandBarColors.current.content,
+                                unfocusedTrailingIconColor = LocalBrandBarColors.current.content,
+                                cursorColor = LocalBrandBarColors.current.content,
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent
                             )
@@ -389,7 +392,7 @@ fun ContactListScreenContent(
                         ) {
                             Text(
                                 stringResource(R.string.contacts_select_all),
-                                color = MaterialTheme.colorScheme.onPrimary
+                                color = LocalBrandBarColors.current.content
                             )
                         }
                         AccessibleIconButton(
@@ -401,7 +404,7 @@ fun ContactListScreenContent(
                                 contentDescription = stringResource(
                                     R.string.contacts_exit_select_mode
                                 ),
-                                tint = MaterialTheme.colorScheme.onPrimary
+                                tint = LocalBrandBarColors.current.content
                             )
                         }
                     } else {
@@ -416,7 +419,7 @@ fun ContactListScreenContent(
                                 // merge glyph names the action.
                                 Icons.AutoMirrored.Outlined.MergeType,
                                 contentDescription = stringResource(R.string.duplicates_title),
-                                tint = MaterialTheme.colorScheme.onPrimary
+                                tint = LocalBrandBarColors.current.content
                             )
                         }
                         AccessibleIconButton(
@@ -426,17 +429,12 @@ fun ContactListScreenContent(
                             Icon(
                                 Icons.Outlined.Checklist,
                                 contentDescription = stringResource(R.string.contacts_select_mode),
-                                tint = MaterialTheme.colorScheme.onPrimary
+                                tint = LocalBrandBarColors.current.content
                             )
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -840,82 +838,86 @@ private fun ContactListFilterChips(
 ) {
     var circleExpanded by remember { mutableStateOf(false) }
     var sortExpanded by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    AppSurface(
+        // 8dp, not the 16dp card margin: AppSurface adds 12dp inside, and on a narrow screen
+        // anything more pushes the circle chip fully off the visible edge of the scroll row.
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        variant = SurfaceVariant.Panel
     ) {
-        FilterChip(
-            selected = includeFavorites,
-            onClick = { onIncludeFavoritesChange(!includeFavorites) },
-            label = { Text(stringResource(R.string.contacts_show_favorites)) },
-            modifier = Modifier
-                .testTag("favorites-toggle")
-                .semantics { toggleableState = ToggleableState(includeFavorites) }.focusRing()
-        )
-        FilterChip(
-            selected = includeArchived,
-            onClick = { onIncludeArchivedChange(!includeArchived) },
-            label = { Text(stringResource(R.string.contacts_show_archived)) },
-            modifier = Modifier
-                .testTag("archived-toggle")
-                .semantics { toggleableState = ToggleableState(includeArchived) }.focusRing()
-        )
-        Box {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             FilterChip(
-                selected = circleFilter != null,
-                onClick = { circleExpanded = true },
-                label = { Text(circleFilter ?: stringResource(R.string.contacts_all_circles)) },
-                trailingIcon = { Icon(Icons.Outlined.ExpandMore, contentDescription = null) },
-                modifier = Modifier.testTag("circle-filter").focusRing()
+                selected = includeFavorites,
+                onClick = { onIncludeFavoritesChange(!includeFavorites) },
+                label = { Text(stringResource(R.string.contacts_show_favorites)) },
+                modifier = Modifier
+                    .testTag("favorites-toggle")
+                    .semantics { toggleableState = ToggleableState(includeFavorites) }.focusRing()
             )
-            DropdownMenu(
-                expanded = circleExpanded,
-                onDismissRequest = { circleExpanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.contacts_all_circles)) },
-                    onClick = {
-                        circleExpanded = false
-                        onCircleFilterChange(null)
-                    }
+            FilterChip(
+                selected = includeArchived,
+                onClick = { onIncludeArchivedChange(!includeArchived) },
+                label = { Text(stringResource(R.string.contacts_show_archived)) },
+                modifier = Modifier
+                    .testTag("archived-toggle")
+                    .semantics { toggleableState = ToggleableState(includeArchived) }.focusRing()
+            )
+            Box {
+                FilterChip(
+                    selected = circleFilter != null,
+                    onClick = { circleExpanded = true },
+                    label = { Text(circleFilter ?: stringResource(R.string.contacts_all_circles)) },
+                    trailingIcon = { Icon(Icons.Outlined.ExpandMore, contentDescription = null) },
+                    modifier = Modifier.testTag("circle-filter").focusRing()
                 )
-                circles.forEach { circle ->
+                DropdownMenu(
+                    expanded = circleExpanded,
+                    onDismissRequest = { circleExpanded = false }
+                ) {
                     DropdownMenuItem(
-                        text = { Text(circle.name) },
+                        text = { Text(stringResource(R.string.contacts_all_circles)) },
                         onClick = {
                             circleExpanded = false
-                            onCircleFilterChange(circle.name)
+                            onCircleFilterChange(null)
                         }
                     )
+                    circles.forEach { circle ->
+                        DropdownMenuItem(
+                            text = { Text(circle.name) },
+                            onClick = {
+                                circleExpanded = false
+                                onCircleFilterChange(circle.name)
+                            }
+                        )
+                    }
                 }
             }
-        }
-        Box {
-            FilterChip(
-                selected = false,
-                onClick = { sortExpanded = true },
-                label = {
-                    Text(stringResource(R.string.contacts_sort_label, sortLabel(sort)))
-                },
-                trailingIcon = { Icon(Icons.Outlined.ExpandMore, contentDescription = null) },
-                modifier = Modifier.testTag("sort-filter").focusRing()
-            )
-            DropdownMenu(
-                expanded = sortExpanded,
-                onDismissRequest = { sortExpanded = false }
-            ) {
-                ContactSort.entries.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(sortLabel(option)) },
-                        onClick = {
-                            sortExpanded = false
-                            onSortChange(option)
-                        },
-                        modifier = Modifier.testTag("sort-option-${option.preferenceValue}")
-                    )
+            Box {
+                FilterChip(
+                    selected = false,
+                    onClick = { sortExpanded = true },
+                    label = {
+                        Text(stringResource(R.string.contacts_sort_label, sortLabel(sort)))
+                    },
+                    trailingIcon = { Icon(Icons.Outlined.ExpandMore, contentDescription = null) },
+                    modifier = Modifier.testTag("sort-filter").focusRing()
+                )
+                DropdownMenu(
+                    expanded = sortExpanded,
+                    onDismissRequest = { sortExpanded = false }
+                ) {
+                    ContactSort.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(sortLabel(option)) },
+                            onClick = {
+                                sortExpanded = false
+                                onSortChange(option)
+                            },
+                            modifier = Modifier.testTag("sort-option-${option.preferenceValue}")
+                        )
+                    }
                 }
             }
         }
@@ -963,19 +965,20 @@ private fun BulkActionBar(
     mergeEnabled: Boolean,
     onMerge: () -> Unit
 ) {
-    Surface(
-        tonalElevation = 3.dp,
-        modifier = Modifier.fillMaxWidth()
+    AppSurface(
+        // #2605: the app is edge-to-edge; inset the bar so the actions sit above the system
+        // navigation bar.
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(
+            horizontal = 16.dp,
+            vertical = 8.dp
+        ),
+        variant = SurfaceVariant.Inset
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                // #2605: the app is edge-to-edge, so the bar's tonal surface paints under the
-                // system navigation bar; inset its content so the actions sit above it.
-                .navigationBarsPadding()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             TextButton(
                 onClick = onArchive,
@@ -1066,6 +1069,7 @@ private fun BulkMergePrimaryDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .selectionIndicator(primary == id)
                             .selectable(
                                 selected = primary == id,
                                 onClick = { primary = id },
@@ -1126,6 +1130,7 @@ fun ContactListItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .selectionIndicator(selected && selectMode)
             .combinedClickable(
                 onClick = onClick,
                 // #214/#210: without onClickLabel/onLongClickLabel the long-press
@@ -1298,10 +1303,8 @@ private fun SearchNotesActivitiesSection(
 
     Column(modifier = Modifier.padding(top = 8.dp)) {
         if (!resolvedRelation.isNullOrBlank()) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ),
+            AppCard(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
             ) {
                 Text(
@@ -1316,7 +1319,9 @@ private fun SearchNotesActivitiesSection(
             }
         }
         if (total > 0) {
-            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            AppCard(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1384,7 +1389,7 @@ private fun SearchNotesActivitiesSection(
 @Composable
 private fun SearchEntitiesSection(entities: List<SearchEntityHit>, onOpenEntity: (String) -> Unit) {
     if (entities.isEmpty()) return
-    Card(
+    AppCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)

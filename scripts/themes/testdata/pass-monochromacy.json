@@ -1,6 +1,7 @@
 {
   "id": "pass-monochromacy",
   "label": "Fixture Monochromacy",
+  "description": "Test fixture pass-monochromacy.",
   "group": "everyday",
   "sortOrder": 900,
   "tier": "standard",

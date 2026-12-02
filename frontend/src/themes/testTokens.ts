@@ -49,6 +49,7 @@ function theme(
   return {
     id,
     label: id,
+    description: `${id} description.`,
     group,
     sortOrder,
     tier,

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -74,8 +75,6 @@ import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -143,7 +142,6 @@ import com.mycorrhizal.crm.feature.timeline.TimelineSection
 import com.mycorrhizal.crm.feature.timeline.toTimelineItems
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.CadencePolicyInput
-import com.mycorrhizal.crm.model.network.Card
 import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
@@ -171,12 +169,12 @@ import com.mycorrhizal.crm.model.network.wireToEditorValue
 import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.model.util.DateFormat.display
-import com.mycorrhizal.crm.ui.LocalDarkTheme
 import com.mycorrhizal.crm.ui.LocalDrawerOpen
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AmbientExplanation
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.HealthScoreBadge
@@ -197,7 +195,10 @@ import com.mycorrhizal.crm.ui.components.targetTierLabel
 import com.mycorrhizal.crm.ui.components.typeOptionLabel
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 import com.mycorrhizal.crm.ui.theme.AppTypography
+import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 import com.mycorrhizal.crm.ui.theme.MycorrhizalFonts
+import com.mycorrhizal.crm.ui.util.statusBarBackdrop
+import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
 import com.yalantis.ucrop.UCrop
 import java.io.File
 import kotlin.math.roundToInt
@@ -465,31 +466,37 @@ fun ContactDetailScreen(
     }
     // Icon color: dark over the bone surface at the top, white once the green
     // bar collapses in — lerped continuously so the tint follows the drag.
+    // #3114: the collapsed bar is the brand bar (light-palette primary in both modes).
+    val brandBar = LocalBrandBarColors.current
     val onSurface = MaterialTheme.colorScheme.onSurface
-    val onPrimary = MaterialTheme.colorScheme.onPrimary
-    val barIconColor = lerp(onSurface, onPrimary, collapseProgress)
+    val barIconColor = lerp(onSurface, brandBar.content, collapseProgress)
+    // Status-bar icons follow the luminance of what is actually behind the bar (see
+    // statusBarBackdrop), never the theme mode.
+    val pageSurface = MaterialTheme.colorScheme.background
 
     // Edge-to-edge: the app draws behind a transparent status bar, so the
     // collapsing TopAppBar (transparent at the top, green once collapsed) is
     // the bar's background now that Window.statusBarColor is a no-op on API
-    // 35+. Only the icon appearance needs updating: isAppearanceLightStatusBars
-    // has two rules depending on the color role behind the bar -- see
-    // MycorrhizalApp.kt's MainScaffold for the full explanation: `primary` is
-    // the one M3 role that inverts between themes, so it needs `darkTheme`;
-    // `background` follows the intuitive direction, so it needs `!darkTheme`.
+    // 35+. Only the icon appearance needs updating. The window's status bar is the
+    // brand container (the light palette's primary, #3114) in both the expanded and
+    // collapsed states, so the icon tone follows its luminance, not the mode.
     // While the navigation drawer is open, the app-level scaffold owns the
     // status bar, so this screen stays out of the way and re-applies its own
     // state when the drawer closes.
     val drawerOpen = LocalDrawerOpen.current
-    val darkTheme = LocalDarkTheme.current
     val window = (LocalContext.current as android.app.Activity).window
-    LaunchedEffect(drawerOpen, darkTheme) {
+    LaunchedEffect(drawerOpen, pageSurface, brandBar.container) {
         if (drawerOpen) return@LaunchedEffect
-        snapshotFlow { collapseProgress }
-            .collect { progress ->
-                val collapsedNow = progress > 0.5f
+        snapshotFlow { collapseProgress <= 0.5f }
+            .collect { expanded ->
+                val backdrop = statusBarBackdrop(
+                    Build.VERSION.SDK_INT,
+                    expanded,
+                    pageSurface,
+                    brandBar.container
+                )
                 WindowCompat.getInsetsController(window, window.decorView)
-                    .isAppearanceLightStatusBars = if (collapsedNow) darkTheme else !darkTheme
+                    .isAppearanceLightStatusBars = systemBarNeedsDarkIcons(backdrop)
             }
     }
     // Restore the app-wide default (green app bar) when leaving this screen,
@@ -506,12 +513,17 @@ fun ContactDetailScreen(
     // needs rememberUpdatedState to see the *live* values at actual dispose
     // time rather than the stale ones captured at first composition.
     val latestDrawerOpen = rememberUpdatedState(drawerOpen)
-    val latestDarkTheme = rememberUpdatedState(darkTheme)
+    // Leaving restores the always-brand sub-screen bar: the collapsed backdrop.
+    val restoreDarkIcons = rememberUpdatedState(
+        systemBarNeedsDarkIcons(
+            statusBarBackdrop(Build.VERSION.SDK_INT, false, pageSurface, brandBar.container)
+        )
+    )
     DisposableEffect(Unit) {
         onDispose {
             if (latestDrawerOpen.value) return@onDispose
             WindowCompat.getInsetsController(window, window.decorView)
-                .isAppearanceLightStatusBars = latestDarkTheme.value
+                .isAppearanceLightStatusBars = restoreDarkIcons.value
         }
     }
 
@@ -818,10 +830,10 @@ fun ContactDetailScreen(
                     // explicitly from the same continuous progress.
                     containerColor = lerp(
                         Color.Transparent,
-                        MaterialTheme.colorScheme.primary,
+                        brandBar.container,
                         collapseProgress
                     ),
-                    scrolledContainerColor = MaterialTheme.colorScheme.primary,
+                    scrolledContainerColor = brandBar.container,
                     navigationIconContentColor = barIconColor,
                     titleContentColor = barIconColor,
                     actionIconContentColor = barIconColor
@@ -2433,11 +2445,9 @@ private fun DrillDownRow(
 
 @Composable
 internal fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(
+    AppCard(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
     ) {
         Column(modifier = Modifier.padding(vertical = 8.dp)) {
             // T63 Android port: field-group captions ("Phone", "Address",

@@ -1,12 +1,17 @@
 package com.mycorrhizal.crm.ui.theme
 
 import android.content.Context
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.TopAppBarColors
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
@@ -83,6 +88,115 @@ class ThemeTest {
             assertEquals("$id light", palette.light.focusRing, rings[id to false])
             assertEquals("$id dark", palette.dark.focusRing, rings[id to true])
         }
+    }
+
+    // --- #3109: one radius scale (web #3047) ---------------------------------------------
+
+    @Test
+    fun `controls use a 10dp radius, cards and dialogs 20dp`() {
+        lateinit var shapes: Shapes
+        composeTestRule.setContent { MycorrhizalTheme { shapes = MaterialTheme.shapes } }
+        composeTestRule.waitForIdle()
+        val ten = RoundedCornerShape(10.dp)
+        val twenty = RoundedCornerShape(20.dp)
+        assertEquals("extraSmall", ten, shapes.extraSmall)
+        assertEquals("small", ten, shapes.small)
+        // M3 Card uses medium; AlertDialog uses extraLarge (20dp stays a rectangle, not a circle).
+        assertEquals("medium", twenty, shapes.medium)
+        assertEquals("large", twenty, shapes.large)
+        assertEquals("extraLarge", twenty, shapes.extraLarge)
+    }
+
+    // --- #3114: the top bar keeps the light brand colour in both modes --------------------
+
+    private fun lightBrandBar(palette: ThemePalette) = BrandBarColors(
+        container = palette.light.primaryMain,
+        content = palette.light.primaryContrastText,
+        contentMuted = palette.light.textOnBrandMuted
+    )
+
+    @Test
+    fun `the brand bar is the light palette's primary in both modes for every theme`() {
+        val bars = mutableMapOf<Pair<String, Boolean>, BrandBarColors>()
+        composeTestRule.setContent {
+            GeneratedThemes.keys.forEach { id ->
+                listOf(false, true).forEach { dark ->
+                    MycorrhizalTheme(themeId = id, darkTheme = dark) {
+                        bars[id to dark] = LocalBrandBarColors.current
+                    }
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        GeneratedThemes.forEach { (id, palette) ->
+            assertEquals("$id dark", palette.light.primaryMain, bars.getValue(id to true).container)
+            assertEquals("$id dark", lightBrandBar(palette), bars[id to true])
+            assertEquals("$id light", lightBrandBar(palette), bars[id to false])
+        }
+    }
+
+    @Test
+    fun `brandBarColorsFor is the light pair and falls back for unknown ids`() {
+        // Non-composable callers (MainActivity's launch status bar) read the same colours.
+        GeneratedThemes.forEach { (id, palette) ->
+            assertEquals(id, lightBrandBar(palette), brandBarColorsFor(id))
+        }
+        assertEquals(
+            lightBrandBar(GeneratedThemes.getValue(DEFAULT_THEME_ID)),
+            brandBarColorsFor("no-such-theme")
+        )
+    }
+
+    @Test
+    fun `brandTopAppBarColors paints the brand bar in dark mode for every theme`() {
+        val seen = mutableMapOf<String, TopAppBarColors>()
+        composeTestRule.setContent {
+            GeneratedThemes.keys.forEach { id ->
+                MycorrhizalTheme(
+                    themeId = id,
+                    darkTheme = true
+                ) { seen[id] = brandTopAppBarColors() }
+            }
+        }
+        composeTestRule.waitForIdle()
+        GeneratedThemes.forEach { (id, palette) ->
+            val c = seen.getValue(id)
+            assertEquals("$id container", palette.light.primaryMain, c.containerColor)
+            assertEquals("$id scrolled", palette.light.primaryMain, c.scrolledContainerColor)
+            assertEquals("$id title", palette.light.primaryContrastText, c.titleContentColor)
+            assertEquals(
+                "$id nav icon",
+                palette.light.primaryContrastText,
+                c.navigationIconContentColor
+            )
+            assertEquals("$id actions", palette.light.primaryContrastText, c.actionIconContentColor)
+        }
+    }
+
+    // --- #3118: dedicated selected / hover colours (web #3100) ----------------------------
+
+    @Test
+    fun `selected and hover resolve from GeneratedThemes for every theme and mode`() {
+        val seen = mutableMapOf<Pair<String, Boolean>, ThemeExtras>()
+        composeTestRule.setContent {
+            (GeneratedThemes.keys + "no-such-theme").forEach { id ->
+                listOf(false, true).forEach { dark ->
+                    MycorrhizalTheme(themeId = id, darkTheme = dark) {
+                        seen[id to dark] = LocalThemeExtras.current
+                    }
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        GeneratedThemes.forEach { (id, palette) ->
+            listOf(false to palette.light, true to palette.dark).forEach { (dark, c) ->
+                val extras = seen.getValue(id to dark)
+                assertEquals("$id dark=$dark selected", c.actionSelected, extras.selected)
+                assertEquals("$id dark=$dark hover", c.actionHover, extras.hover)
+            }
+        }
+        val default = GeneratedThemes.getValue(DEFAULT_THEME_ID)
+        assertEquals(default.dark.actionSelected, seen.getValue("no-such-theme" to true).selected)
     }
 
     @Test
@@ -251,5 +365,14 @@ class ThemeTest {
     @Test
     fun `labelLarge stays sans`() {
         assertSame(MycorrhizalFonts.sans, MycorrhizalTypography.labelLarge.fontFamily)
+    }
+
+    @Test
+    fun `theme extras default to the default light theme outside MycorrhizalTheme`() {
+        lateinit var seen: ThemeExtras
+        composeTestRule.setContent { seen = LocalThemeExtras.current }
+        composeTestRule.waitForIdle()
+        assertEquals(DefaultTheme.light.actionSelected, seen.selected)
+        assertEquals(DefaultTheme.light.actionHover, seen.hover)
     }
 }

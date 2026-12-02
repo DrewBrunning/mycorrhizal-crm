@@ -1,6 +1,7 @@
 {
   "id": "fail-hc-widths",
   "label": "Fixture HC",
+  "description": "Test fixture fail-hc-widths.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "high-contrast",

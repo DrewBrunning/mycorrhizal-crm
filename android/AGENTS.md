@@ -120,6 +120,6 @@ hover-label and border floors without rendering; `ThemeTest` pins the M3 mapping
 
 `core/ui/src/debug/` holds `ThemeGalleryScreen`/`ThemeGalleryActivity` and a debug manifest (#3055), so release
 builds contain neither. View a theme: `adb shell am start -n <appId>/com.mycorrhizal.crm.ui.gallery.ThemeGalleryActivity
---es theme professional --ez dark true`. `ThemeGalleryScreenTest` (`src/testDebug`, because the screen is debug-only and
+--es theme cornflower --ez dark true`. `ThemeGalleryScreenTest` (`src/testDebug`, because the screen is debug-only and
 `testReleaseUnitTest` also compiles `src/test`) renders it under every `GeneratedThemes` key x light/dark and fails on an
 unlabelled interactive element; `ThemeGalleryDebugOnlyTest` pins that nothing in `src/main` references it.

@@ -5,9 +5,12 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.view.WindowCompat
+import com.mycorrhizal.crm.ui.theme.DEFAULT_THEME_ID
+import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -30,6 +33,9 @@ class SystemBarsEffectTest {
     private var onPrimaryBar by mutableStateOf(true)
     private lateinit var activity: Activity
 
+    // #3114: the status bar over the brand bar is the light palette's primary in both modes.
+    private val brandBar = GeneratedThemes.getValue(DEFAULT_THEME_ID).light.primaryMain.toArgb()
+
     private fun setContent() {
         composeTestRule.setContent {
             activity = LocalContext.current as Activity
@@ -37,7 +43,7 @@ class SystemBarsEffectTest {
                 window = activity.window,
                 darkTheme = darkTheme,
                 onPrimaryBar = onPrimaryBar,
-                statusBarColor = 0,
+                statusBarColor = if (onPrimaryBar) brandBar else 0,
                 navigationBarColor = 0
             )
         }
@@ -48,16 +54,17 @@ class SystemBarsEffectTest {
         get() = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
 
     @Test
-    fun `status and navigation icons flip with a live light to dark switch`() {
+    fun `status and navigation icons follow a live light to dark switch`() {
         setContent()
-        // Light theme over the dark-toned primary bar: light icons; bone nav bar: dark icons.
+        // Light theme over the dark-toned brand bar: light icons; bone nav bar: dark icons.
         assertEquals(false, controller.isAppearanceLightStatusBars)
         assertEquals(true, controller.isAppearanceLightNavigationBars)
 
         darkTheme = true
         composeTestRule.waitForIdle()
-        // Dark theme: light-toned primary bar -> dark icons; boneDark nav bar -> light icons.
-        assertEquals(true, controller.isAppearanceLightStatusBars)
+        // #3114: the brand bar stays the light palette's dark-toned primary in dark mode, so the
+        // status icons stay light; the boneDark nav bar flips to light icons.
+        assertEquals(false, controller.isAppearanceLightStatusBars)
         assertEquals(false, controller.isAppearanceLightNavigationBars)
 
         darkTheme = false
@@ -79,12 +86,13 @@ class SystemBarsEffectTest {
 
     @Test
     fun `opening the drawer over a primary bar re-derives the status icons`() {
-        darkTheme = true
+        // #3114: light theme, so the flip is visible (the brand bar has light icons in both
+        // modes; the drawer's light surface needs dark ones).
         setContent()
-        assertEquals(true, controller.isAppearanceLightStatusBars)
+        assertEquals(false, controller.isAppearanceLightStatusBars)
 
         onPrimaryBar = false
         composeTestRule.waitForIdle()
-        assertEquals(false, controller.isAppearanceLightStatusBars)
+        assertEquals(true, controller.isAppearanceLightStatusBars)
     }
 }

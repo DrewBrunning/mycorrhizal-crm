@@ -1,6 +1,7 @@
 {
   "id": "fail-focus-ring",
   "label": "Fixture Standard",
+  "description": "Test fixture fail-focus-ring.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

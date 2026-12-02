@@ -1,1 +1,1 @@
-- **Tritanopia theme** ([#3064](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3064)): a blue-yellow accessible colour theme that keeps status and brand colours apart after tritanopia simulation, leaning on red/green separation and lightness.
+- **Wild Orchid theme** ([#3064](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3064)): a blue-yellow safe colour theme for tritanopia that keeps status and brand colours apart after tritanopia simulation, leaning on red/green separation and lightness.

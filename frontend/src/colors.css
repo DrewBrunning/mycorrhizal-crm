@@ -77,7 +77,7 @@
   --color-text-on-brand-muted: #3E4134;
 }
 
-[data-theme="professional"][data-color-mode="light"] {
+[data-theme="cornflower"][data-color-mode="light"] {
   --color-primary-main: #2D68DD;
   --color-primary-contrast-text: #FFFFFF;
   --color-secondary-main: #00798E;
@@ -113,7 +113,7 @@
   --color-text-on-brand-muted: #F5F7FD;
 }
 
-[data-theme="professional"][data-color-mode="dark"] {
+[data-theme="cornflower"][data-color-mode="dark"] {
   --color-primary-main: #5688E4;
   --color-primary-contrast-text: #141414;
   --color-secondary-main: #0C97AF;
@@ -149,7 +149,7 @@
   --color-text-on-brand-muted: #1B2029;
 }
 
-[data-theme="graphite"][data-color-mode="light"] {
+[data-theme="inkcap"][data-color-mode="light"] {
   --color-primary-main: #6D6D6D;
   --color-primary-contrast-text: #FFFFFF;
   --color-secondary-main: #707070;
@@ -185,7 +185,7 @@
   --color-text-on-brand-muted: #F0F0F0;
 }
 
-[data-theme="graphite"][data-color-mode="dark"] {
+[data-theme="inkcap"][data-color-mode="dark"] {
   --color-primary-main: #888888;
   --color-primary-contrast-text: #141414;
   --color-secondary-main: #8E8E8E;

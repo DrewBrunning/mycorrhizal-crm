@@ -5,6 +5,11 @@
 // MUI's focus ring, outlined surfaces and text-field outline.
 import type { Theme } from '@mui/material/styles';
 import { expect, test } from 'vitest';
+import de from '../i18n/locales/de.json';
+import en from '../i18n/locales/en.json';
+import es from '../i18n/locales/es.json';
+import fr from '../i18n/locales/fr.json';
+import it from '../i18n/locales/it.json';
 import { THEME_TOKENS } from './generated/tokens';
 import { buildThemeFor, getThemeDefinition, highContrastThemeId, THEMES } from './index';
 
@@ -60,4 +65,26 @@ test('the default theme keeps the 1px text-field outline', () => {
     | { borderWidth?: number }
     | undefined;
   expect(notchedOutline?.borderWidth).toBe(1);
+});
+
+type Palette = { names: Record<string, string>; descriptions: Record<string, string> };
+const palette = (locale: unknown): Palette =>
+  (locale as { settings: { theme: { palette: Palette } } }).settings.theme.palette;
+
+test('every shipped theme has a name and description in every locale', () => {
+  for (const [code, locale] of Object.entries({ en, de, es, fr, it })) {
+    const p = palette(locale);
+    for (const id of Object.keys(THEME_TOKENS)) {
+      expect(p.names[id], `${code} names.${id}`).toBeTruthy();
+      expect(p.descriptions?.[id], `${code} descriptions.${id}`).toBeTruthy();
+    }
+  }
+});
+
+test('the English strings equal the theme files (one source of truth)', () => {
+  const p = palette(en);
+  for (const t of Object.values(THEME_TOKENS)) {
+    expect(p.names[t.id]).toBe(t.label);
+    expect(p.descriptions?.[t.id]).toBe((t as { description?: string }).description);
+  }
 });

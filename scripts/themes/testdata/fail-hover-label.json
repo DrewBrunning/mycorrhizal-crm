@@ -1,6 +1,7 @@
 {
   "id": "fail-hover-label",
   "label": "Fixture Hover Label Too Close",
+  "description": "Test fixture fail-hover-label.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

@@ -30,15 +30,18 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.selectionIndicator
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.ThemeGroup
 import com.mycorrhizal.crm.ui.theme.ThemeTier
 import com.mycorrhizal.crm.ui.theme.resolveThemeId
 import com.mycorrhizal.crm.ui.theme.themeColors
+import com.mycorrhizal.crm.ui.theme.themeDescription
 import com.mycorrhizal.crm.ui.theme.themeDisplayName
 import com.mycorrhizal.crm.ui.theme.themeSwatches
 import com.mycorrhizal.crm.ui.theme.themesByGroup
@@ -114,13 +117,21 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
                             text = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     ThemeSwatches(id, darkTheme)
-                                    Text(
-                                        text = themeDisplayName(id),
-                                        modifier = Modifier.padding(start = 12.dp)
-                                    )
+                                    Column(modifier = Modifier.padding(start = 12.dp)) {
+                                        Text(text = themeDisplayName(id))
+                                        themeDescription(id)?.let {
+                                            Text(
+                                                text = it,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                 }
                             },
-                            modifier = Modifier.testTag(themeOptionTag(id)),
+                            modifier = Modifier.testTag(themeOptionTag(id))
+                                .selectionIndicator(id == activeId)
+                                .semantics { selected = id == activeId },
                             onClick = {
                                 expanded = false
                                 onSelect(id)

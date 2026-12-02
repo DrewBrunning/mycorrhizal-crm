@@ -19,6 +19,7 @@ export { DEFAULT_THEME_ID };
 export interface ThemeDefinition {
   id: string;
   label: string;
+  description: string;
   group: ThemeGroup;
   sortOrder: number;
   tier: ThemeTier;
@@ -32,6 +33,7 @@ export const THEME_GROUP_ORDER: readonly ThemeGroup[] = ['everyday', 'seasonal',
 const toDefinition = (t: ThemeTokens): ThemeDefinition => ({
   id: t.id,
   label: t.label,
+  description: t.description,
   group: t.group,
   sortOrder: t.sortOrder,
   tier: t.tier,

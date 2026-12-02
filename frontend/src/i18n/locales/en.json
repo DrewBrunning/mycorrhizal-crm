@@ -1586,7 +1586,7 @@
       "palette": {
         "label": "Color theme",
         "description": "Choose the color scheme. It works together with light and dark mode above.",
-        "lowContrastNote": "Low contrast is an opt-in comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.",
+        "lowContrastNote": "Lichen is an opt-in low-contrast comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.",
         "groups": {
           "everyday": "Everyday",
           "seasonal": "Seasonal",
@@ -1594,13 +1594,23 @@
         },
         "names": {
           "mycorrhizal": "Mycorrhizal",
-          "professional": "Professional",
-          "graphite": "Graphite",
-          "high-contrast": "High contrast",
-          "low-contrast": "Low contrast",
-          "protanopia": "Protanopia",
-          "deuteranopia": "Deuteranopia",
-          "tritanopia": "Tritanopia"
+          "cornflower": "Cornflower",
+          "inkcap": "Inkcap",
+          "high-contrast": "Gentian",
+          "low-contrast": "Lichen",
+          "protanopia": "Violet Cort",
+          "deuteranopia": "Indigo Milkcap",
+          "tritanopia": "Wild Orchid"
+        },
+        "descriptions": {
+          "mycorrhizal": "Moss green on warm cream.",
+          "cornflower": "Crisp blue on cool white.",
+          "inkcap": "Greyscale, with no colour.",
+          "high-contrast": "Maximum contrast, with thicker borders and focus rings.",
+          "low-contrast": "Reduced glare, with softer contrast for light sensitivity.",
+          "protanopia": "Red-green safe, for protanopia and protanomaly.",
+          "deuteranopia": "Red-green safe, for deuteranopia and deuteranomaly.",
+          "tritanopia": "Blue-yellow safe, for tritanopia."
         }
       }
     },

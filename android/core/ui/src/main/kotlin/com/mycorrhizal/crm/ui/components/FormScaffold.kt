@@ -24,7 +24,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +38,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 
 /**
  * Issue #1404: the primary Save/Create action of a full-screen create/edit form,
@@ -175,8 +176,8 @@ fun FormScaffold(
                                 onClick = onSave,
                                 enabled = saveEnabled && !isSaving,
                                 colors = ButtonDefaults.textButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(
+                                    contentColor = LocalBrandBarColors.current.content,
+                                    disabledContentColor = LocalBrandBarColors.current.content.copy(
                                         alpha = 0.38f
                                     )
                                 ),
@@ -195,6 +196,7 @@ fun FormScaffold(
                                         modifier = Modifier
                                             .padding(end = 8.dp)
                                             .size(16.dp),
+                                        color = LocalBrandBarColors.current.content,
                                         strokeWidth = 2.dp
                                     )
                                 }
@@ -202,12 +204,7 @@ fun FormScaffold(
                             }
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                        navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                        actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                    )
+                    colors = brandTopAppBarColors()
                 )
                 if (topBarHint != null) {
                     Text(

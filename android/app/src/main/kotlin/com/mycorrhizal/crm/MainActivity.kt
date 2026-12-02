@@ -12,7 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.luminance
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
@@ -31,8 +30,10 @@ import com.mycorrhizal.crm.feature.tracking.NotificationBuilder
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import com.mycorrhizal.crm.ui.theme.brandBarColorsFor
 import com.mycorrhizal.crm.ui.theme.themeColors
 import com.mycorrhizal.crm.ui.util.LocaleContextWrapper
+import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -68,11 +69,8 @@ private fun systemBarStyle(color: androidx.compose.ui.graphics.Color): SystemBar
         SystemBarStyle.dark(color.toArgbCompat())
     }
 
-/** True when [color] is light enough that the bar needs dark icons. */
-internal fun systemBarNeedsDarkIcons(color: androidx.compose.ui.graphics.Color): Boolean =
-    color.luminance() >= SYSTEM_BAR_LIGHT_LUMINANCE
-
-private const val SYSTEM_BAR_LIGHT_LUMINANCE = 0.5f
+internal fun launchStatusBarColor(themeId: String?): androidx.compose.ui.graphics.Color =
+    brandBarColorsFor(themeId).container
 
 // Issue #722: FragmentActivity (still a ComponentActivity, so the Compose
 // setContent/edge-to-edge extensions are unchanged) is the host type
@@ -270,11 +268,12 @@ class MainActivity : FragmentActivity() {
         }
 
         // #3041: system-bar colours come from the active theme's palette
-        // (brand bar = primary.main, page bar = background.default); the icon
+        // (brand bar = the light palette's primary in both modes (#3114), page bar =
+        // background.default); the icon
         // tone follows each colour's luminance, so a theme needs no code here.
         val launchColors = themeColors(appSettings.currentThemeId(), darkThemeAtLaunch)
         enableEdgeToEdge(
-            statusBarStyle = systemBarStyle(launchColors.primaryMain),
+            statusBarStyle = systemBarStyle(launchStatusBarColor(appSettings.currentThemeId())),
             navigationBarStyle = when {
                 darkThemeAtLaunch -> systemBarStyle(launchColors.backgroundDefault)
 

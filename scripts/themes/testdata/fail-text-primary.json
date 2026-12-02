@@ -1,6 +1,7 @@
 {
   "id": "fail-text-primary",
   "label": "Fixture Standard",
+  "description": "Test fixture fail-text-primary.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",
