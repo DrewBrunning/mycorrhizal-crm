@@ -323,7 +323,7 @@ func toString(v any) string {
 // root, every test still passes and no .exec file is written -- coverage only
 // collapses later in Codecov. Require all three class-tree sites (offline
 // instrumentation, per-module report, aggregated report) to use the new root,
-// and the instrumenter to find the class root by its `/classes/` marker.
+// (the instrumenter's tree is rooted per variant, issue #3171).
 func TestAndroidCoverageReadsBuiltInKotlinClasses(t *testing.T) {
 	config := readRepoFile(t, androidConfigKtRel)
 
@@ -333,13 +333,18 @@ func TestAndroidCoverageReadsBuiltInKotlinClasses(t *testing.T) {
 			"coverage data (issue #1858)", androidConfigKtRel)
 	}
 	const builtInRoot = `layout.buildDirectory.dir("intermediates/built_in_kotlinc")`
-	if got := strings.Count(config, builtInRoot); got < 3 {
-		t.Errorf("%s references %s only %d time(s); the offline-instrumentation task and both "+
-			"JaCoCo reports each need it (issue #1858)", androidConfigKtRel, builtInRoot, got)
+	// The two JaCoCo reports read the shared root; the offline-instrumentation
+	// task must NOT (issue #3171): a root shared across variants makes Gradle
+	// treat the release compile's output as an undeclared input.
+	if got := strings.Count(config, builtInRoot); got != 2 {
+		t.Errorf("%s references %s %d time(s); want exactly 2 (the per-module and aggregated "+
+			"reports). The offline-instrumentation task must use per-variant roots (issue #3171)",
+			androidConfigKtRel, builtInRoot, got)
 	}
-	if !strings.Contains(config, `val classesMarker = "/classes/"`) {
-		t.Errorf("%s no longer strips the built-in Kotlin compiler directory at its /classes/ "+
-			"marker; instrumented classes would be written under the wrong package path "+
-			"(issue #1858)", androidConfigKtRel)
+	const variantRoot = `intermediates/built_in_kotlinc/$variant/compile${cap}Kotlin/classes`
+	if !strings.Contains(config, variantRoot) {
+		t.Errorf("%s no longer roots the offline-instrumentation Kotlin tree at %s; a shared "+
+			"root fails implicit-dependency validation when combined with a release compile "+
+			"(issues #1858, #3171)", androidConfigKtRel, variantRoot)
 	}
 }

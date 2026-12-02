@@ -95,6 +95,11 @@ var Areas = []Area{
 			// these are up-to-date by the time it runs.
 			{Label: "android: unit tests", Dir: "android", Argv: []string{"./gradlew", "--warning-mode=fail", "testDebugUnitTest", ":app:testObtainiumDebugUnitTest", ":app:testFossDebugUnitTest"}},
 			{Label: "android: aggregated jacoco report", Dir: "android", Argv: []string{"./gradlew", "--warning-mode=fail", "jacocoTestReportAggregated"}},
+			// Issue #3171: unit tests and buildHealth in ONE invocation. buildHealth
+			// pulls in the release compile, which tripped Gradle's implicit-
+			// dependency validation on jacocoInstrumentDebug. CI runs them
+			// separately, so only this combined step catches that regression.
+			{Label: "android: unit tests + buildHealth (one invocation)", Dir: "android", Argv: []string{"./gradlew", "--warning-mode=fail", "testDebugUnitTest", "buildHealth"}},
 			{Label: "android: coverage ratchet", Dir: "backend", Argv: []string{"go", "run", "./cmd/androidcoverageratchet"}},
 		}},
 

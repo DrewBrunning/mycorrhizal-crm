@@ -351,7 +351,7 @@ func TestBuildFocusedClientSuitesWithoutStress(t *testing.T) {
 		}
 	}
 	labels = labelsFor(plan, "android")
-	for _, want := range []string{"android: unit tests", "android: aggregated jacoco report", "android: coverage ratchet"} {
+	for _, want := range []string{"android: unit tests", "android: aggregated jacoco report", "android: unit tests + buildHealth (one invocation)", "android: coverage ratchet"} {
 		if !contains(labels, want) {
 			t.Errorf("focused android plan missing %q; got %v", want, labels)
 		}

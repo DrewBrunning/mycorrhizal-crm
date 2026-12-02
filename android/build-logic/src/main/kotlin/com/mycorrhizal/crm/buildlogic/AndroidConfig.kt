@@ -289,6 +289,8 @@ private const val JACOCO_TOOL_VERSION = "0.8.14"
  * `performEnroll$app_obtainiumDebug`, so only a variant's own instrumented
  * class tree is a valid classpath entry for its tests.)
  */
+/** Variants coverage is collected from: flavored `:app` and the unflavored libraries. */
+private val COVERAGE_VARIANTS = listOf("obtainiumDebug", "debug")
 private val COVERAGE_VARIANT_GLOBS = arrayOf("**/obtainiumDebug/**", "**/debug/**")
 private val COVERAGE_EXEC_GLOBS = arrayOf(
     "jacoco/testObtainiumDebugUnitTest.exec",
@@ -385,60 +387,60 @@ internal fun Project.configureJacoco() {
         // mangles `internal` members with the variant-specific module name
         // (`performEnroll$app_fossDebug`), so the flavor trees are NOT
         // interchangeable and must not be flattened together.
-        val javaClasses = fileTree(layout.buildDirectory.dir("intermediates/javac")) {
-            include(*COVERAGE_VARIANT_GLOBS)
-        }
+        //
+        // One `fileTree` per coverage variant, rooted at that variant's own
+        // output directory (issue #3171). A tree shared across variants makes
+        // Gradle treat every variant's compile output under the root (e.g.
+        // `compileReleaseKotlin`) as an undeclared input, which fails
+        // implicit-dependency validation whenever a release compile is in the
+        // same build (`testDebugUnitTest buildHealth`).
+        //
         // AGP 9's built-in Kotlin writes compiled classes under
         // `intermediates/built_in_kotlinc/<variant>/compile<Variant>Kotlin/classes`
-        // instead of the old `tmp/kotlin-classes` root. Both roots are listed
-        // through the same variant globs so the flavor split is unchanged.
-        val kotlinClasses = fileTree(layout.buildDirectory.dir("intermediates/built_in_kotlinc")) {
-            include(*COVERAGE_VARIANT_GLOBS)
+        // instead of the old `tmp/kotlin-classes` root.
+        val variantClasses = COVERAGE_VARIANTS.associateWith { variant ->
+            val cap = variant.replaceFirstChar { it.uppercase() }
+            val javaClasses = fileTree(
+                layout.buildDirectory.dir("intermediates/javac/$variant/compile${cap}JavaWithJavac/classes"),
+            )
+            val kotlinClasses = fileTree(
+                layout.buildDirectory.dir("intermediates/built_in_kotlinc/$variant/compile${cap}Kotlin/classes"),
+            )
+            javaClasses + kotlinClasses
         }
-        // Depend on every debug variant's compiler: the tree roots are shared,
-        // so even though the includes select only obtainiumDebug/debug, Gradle
-        // requires the producer edge for every flavor it can see under that root.
-        dependsOn(tasks.matching { it.name.matches(Regex("compile.*Debug.*(Kotlin|JavaWithJavac)")) })
-        inputs.files(javaClasses, kotlinClasses)
+        // Declare the producer edge for exactly the coverage variants' compilers.
+        val coverageCompileTasks = COVERAGE_VARIANTS.flatMap { variant ->
+            val cap = variant.replaceFirstChar { it.uppercase() }
+            listOf("compile${cap}Kotlin", "compile${cap}JavaWithJavac")
+        }.toSet()
+        dependsOn(tasks.matching { it.name in coverageCompileTasks })
+        inputs.files(variantClasses.values)
         outputs.dir(instrumentedDir)
         doLast {
             val dest = instrumentedDir.get().asFile
             val instrumenter = Instrumenter(OfflineInstrumentationAccessGenerator())
-            val classTree = (javaClasses + kotlinClasses).matching {
-                exclude(JACOCO_EXCLUDES)
-            }
-            classTree.visit(object : FileVisitor {
-                override fun visitDir(dirDetails: FileVisitDetails) {}
-                override fun visitFile(fileDetails: FileVisitDetails) {
-                    // Keep the leading `<variant>` segment as a subtree and
-                    // write only the package path inside it:
-                    //   `obtainiumDebug/compile…Kotlin/classes/com/...` ->
-                    //   `instrumented/obtainiumDebug/com/...`
-                    // (the old `tmp/kotlin-classes` layout had no intermediate
-                    // compiler directory, so the class root is located by its
-                    // `/classes/` marker rather than by stripping one segment).
-                    // Each variant's test task prepends its own subtree, so the
-                    // mangled internal names never cross flavors. Requiring a
-                    // non-empty variant + marker skips a class sitting directly
-                    // at the tree root (no real one is, but writing to the dest
-                    // dir itself would fail loudly).
-                    val rel = fileDetails.relativePath.pathString
-                    val classesMarker = "/classes/"
-                    val marker = rel.indexOf(classesMarker)
-                    val variant = rel.substringBefore('/')
-                    if (fileDetails.name.endsWith(".class") && marker > 0 && variant.isNotEmpty()) {
-                        val inner = rel.substring(marker + classesMarker.length)
-                        val target = File(File(dest, variant), inner)
-                        target.parentFile.mkdirs()
-                        target.writeBytes(
-                            instrumenter.instrument(
-                                fileDetails.file.readBytes(),
-                                inner,
-                            ),
-                        )
+            // Each variant is written to its own `instrumented/<variant>/`
+            // subtree; each variant's test task prepends only its own subtree,
+            // so mangled internal names never cross flavors.
+            variantClasses.forEach { (variant, classes) ->
+                val variantDest = File(dest, variant)
+                classes.matching { exclude(JACOCO_EXCLUDES) }.visit(object : FileVisitor {
+                    override fun visitDir(dirDetails: FileVisitDetails) {}
+                    override fun visitFile(fileDetails: FileVisitDetails) {
+                        if (fileDetails.name.endsWith(".class")) {
+                            val inner = fileDetails.relativePath.pathString
+                            val target = File(variantDest, inner)
+                            target.parentFile.mkdirs()
+                            target.writeBytes(
+                                instrumenter.instrument(
+                                    fileDetails.file.readBytes(),
+                                    inner,
+                                ),
+                            )
+                        }
                     }
-                }
-            })
+                })
+            }
         }
     }
 
