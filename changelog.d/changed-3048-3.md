@@ -1,0 +1,1 @@
+- **Search sits at the top of the sidebar on wide screens** ([#3048](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3048)): Ctrl+K (⌘K on a Mac) jumps to it from anywhere outside a text field, the top bar keeps only Logout, and the Contacts page's Add, Import and Review duplicates buttons sit beside its title.

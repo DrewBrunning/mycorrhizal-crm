@@ -13,6 +13,8 @@ export interface ThemeVariant {
   /** `themeId` to store; undefined keeps the app default. */
   themeId?: string;
   mode: 'light' | 'dark';
+  /** The theme file's tier; `text.primary` floors are tier-specific. */
+  tier: string;
   /** The theme file's narrow AppBar-pair AAA claim. */
   aaaBrandSurface: boolean;
   /** low-contrast tier knowingly fails AA, so axe `color-contrast` is skipped for it only. */
@@ -26,11 +28,13 @@ export function themeVariants(allThemes: boolean, themesDir?: string): ThemeVari
   const dir = themesDir ?? resolve(process.cwd(), '../assets/themes');
   if (!allThemes) {
     const def = JSON.parse(readFileSync(join(dir, `${DEFAULT_THEME_ID}.json`), 'utf8')) as {
+      tier?: string;
       aaaBrandSurface?: boolean;
     };
     return MODES.map((mode) => ({
       name: mode,
       mode,
+      tier: def.tier ?? 'standard',
       skipColorContrast: false,
       aaaBrandSurface: def.aaaBrandSurface === true,
     }));
@@ -51,6 +55,7 @@ export function themeVariants(allThemes: boolean, themesDir?: string): ThemeVari
       name: `${t.id} ${mode}`,
       themeId: t.id,
       mode,
+      tier: t.tier,
       skipColorContrast: t.tier === 'low-contrast',
       aaaBrandSurface: t.aaaBrandSurface === true,
     })),
@@ -77,6 +82,12 @@ export const variantFor = (name: string): ThemeVariant => {
   // Specs that pin a plain mode ("light" / "dark") keep working under
   // A11Y_ALL_THEMES: they run against the app's default theme.
   if (name === 'light' || name === 'dark')
-    return { name, mode: name, skipColorContrast: false, aaaBrandSurface: false };
+    return {
+      name,
+      mode: name,
+      tier: 'standard',
+      skipColorContrast: false,
+      aaaBrandSurface: false,
+    };
   throw new Error(`unknown theme variant ${name}`);
 };
