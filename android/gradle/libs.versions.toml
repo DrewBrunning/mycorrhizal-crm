@@ -28,7 +28,7 @@ turbine = "1.2.1"
 # Java 25 class files). Test-only, so no release lockfile is affected.
 mockk = "1.14.12"
 junit = "4.13.2"
-robolectric = "4.16.1"
+robolectric = "4.18.1"
 # Issue #2534: Compose screenshot regression on the Robolectric stack this repo
 # already uses (Paparazzi would add a second layoutlib renderer and Compose
 # harness). 1.79.0 is the current stable; it needs Kotlin >= 2.3, which this
