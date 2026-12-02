@@ -254,14 +254,23 @@ function PanelCard({
   );
 }
 
+// Issue #3165: a jump-nav entry may carry the number of items in its section.
+// Only sections whose complete list the page already holds pass one (no
+// request is made for a count); 0 and undefined both show the bare label, so a
+// count is accurate or absent.
+type JumpNavSection = { id: string; label: string; count?: number };
+
 function ContactJumpNav({
   ariaLabel,
   sections,
 }: {
   ariaLabel: string;
-  sections: Array<{ id: string; label: string }>;
+  sections: JumpNavSection[];
 }) {
+  const { t } = useTranslation();
   const theme = useTheme();
+  const labelOf = (s: JumpNavSection) =>
+    s.count ? t('contactDetail.section.withCount', { label: s.label, count: s.count }) : s.label;
   const isNarrow = useMediaQuery(theme.breakpoints.down('md'));
   const pendingFocusRef = useRef<HTMLElement | null>(null);
 
@@ -319,7 +328,7 @@ function ContactJumpNav({
         >
           {sections.map((s) => (
             <MenuItem key={s.id} value={s.id}>
-              {s.label}
+              {labelOf(s)}
             </MenuItem>
           ))}
         </Select>
@@ -354,7 +363,7 @@ function ContactJumpNav({
           // nowrap labels into each other instead of scrolling the strip.
           sx={{ whiteSpace: 'nowrap', textTransform: 'none', flexShrink: 0 }}
         >
-          {s.label}
+          {labelOf(s)}
         </Button>
       ))}
     </Surface>
@@ -550,6 +559,7 @@ export default function ContactDetailPage() {
   const {
     confirmedEdges,
     suggestedEdges,
+    hasMore: relationshipEdgesHasMore,
     contactsByUid,
     relationshipDialogOpen,
     editingEdge,
@@ -695,6 +705,7 @@ export default function ContactDetailPage() {
   // one-click mark-given, and a full edit dialog for the details.
   const {
     items: gifts,
+    hasMore: giftsHasMore,
     refresh: refreshGifts,
     handleCreate: handleCreateGift,
     handleUpdate: handleUpdateGift,
@@ -743,6 +754,7 @@ export default function ContactDetailPage() {
   // OccasionObligationList, so its delete is a direct passthrough.
   const {
     obligations: occasionObligations,
+    hasMore: occasionObligationsHasMore,
     handleSave: handleSaveOccasionObligation,
     handleDelete: handleDeleteOccasionObligation,
   } = useOccasionObligations(record?.uid, { showError });
@@ -760,6 +772,7 @@ export default function ContactDetailPage() {
   // ExternalActivities (enrichment events that land on the timeline).
   const {
     identities: externalIdentities,
+    identitiesHasMore: externalIdentitiesHasMore,
     activities: externalActivities,
     loading: externalLinksLoading,
     refresh: refreshExternalLinks,
@@ -793,6 +806,11 @@ export default function ContactDetailPage() {
   // Issue #2301 (ADR 0043): this contact's entity links. A write to one can
   // change what the record projects (ORG/ADR), so the record is reloaded after.
   const entityLinks = useContactEntityLinks(record?.id, { onRecordChanged: reloadRecord });
+
+  // Issue #3165: the photo gallery and attachments list own their fetches; they
+  // report their (unpaginated) item counts up for the jump nav.
+  const [photoCount, setPhotoCount] = useState<number | undefined>();
+  const [attachmentCount, setAttachmentCount] = useState<number | undefined>();
 
   // Custom field definitions (user-wide) + this contact's values (T7). Only
   // contact-targeted definitions belong on a contact: organisation/place/pet
@@ -1412,16 +1430,36 @@ export default function ContactDetailPage() {
           ...(showAnniversaries
             ? [{ id: 'anniversaries', label: t('contactDetail.section.anniversaries') }]
             : []),
-          { id: 'entities', label: t('contactDetail.section.entities') },
-          { id: 'people', label: t('contactDetail.section.people') },
+          // Issue #3165: counts only where the page already holds the whole
+          // list. A limit-bounded page (gifts, occasions, external identities,
+          // relationship edges) counts only when the server said there is no
+          // next page; the others are unpaginated endpoints.
+          {
+            id: 'entities',
+            label: t('contactDetail.section.entities'),
+            count: entityLinks.error ? undefined : entityLinks.links.length,
+          },
+          {
+            id: 'people',
+            label: t('contactDetail.section.people'),
+            count: relationshipEdgesHasMore ? undefined : confirmedEdges.length,
+          },
           { id: 'timeline', label: t('contactDetail.timeline') },
           { id: 'cadence', label: t('contactDetail.section.cadence') },
           { id: 'data-decay', label: t('contactDetail.section.dataDecay') },
-          { id: 'gifts', label: t('gifts.title') },
-          { id: 'occasions', label: t('occasions.obligation.title') },
-          { id: 'external-links', label: t('externalLinks.title') },
-          { id: 'photos', label: t('contactImages.title') },
-          { id: 'attachments', label: t('attachments.title') },
+          { id: 'gifts', label: t('gifts.title'), count: giftsHasMore ? undefined : gifts.length },
+          {
+            id: 'occasions',
+            label: t('occasions.obligation.title'),
+            count: occasionObligationsHasMore ? undefined : occasionObligations.length,
+          },
+          {
+            id: 'external-links',
+            label: t('externalLinks.title'),
+            count: externalIdentitiesHasMore ? undefined : externalIdentities.length,
+          },
+          { id: 'photos', label: t('contactImages.title'), count: photoCount },
+          { id: 'attachments', label: t('attachments.title'), count: attachmentCount },
         ]}
       />
 
@@ -1903,6 +1941,7 @@ export default function ContactDetailPage() {
             mainImageId={record.main_image_id}
             revision={record.revision}
             onContactChanged={() => void reloadRecordAndPhoto()}
+            onCountChange={setPhotoCount}
           />
         </PanelCard>
       </SectionGroup>
@@ -1910,7 +1949,7 @@ export default function ContactDetailPage() {
       {/* Attachments (N7) — files/documents attached to the contact */}
       <SectionGroup id="attachments">
         <PanelCard title={t('attachments.title')}>
-          <AttachmentsSection contactId={id ?? ''} />
+          <AttachmentsSection contactId={id ?? ''} onCountChange={setAttachmentCount} />
         </PanelCard>
       </SectionGroup>
 
