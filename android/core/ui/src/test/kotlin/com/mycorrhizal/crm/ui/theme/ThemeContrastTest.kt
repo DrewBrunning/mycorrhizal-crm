@@ -119,39 +119,9 @@ class ThemeContrastTest {
 
     // --- #3076: the same floors over every generated palette -----------------
 
-    private data class Floors(
-        val textPrimary: Double,
-        val text: Double,
-        val nonText: Double,
-        val border: Double,
-        val subtle: Double
-    )
-
-    private fun floorsFor(tier: ThemeTier) = when (tier) {
-        ThemeTier.STANDARD -> Floors(
-            textPrimary = 7.0,
-            text = 4.5,
-            nonText = 3.0,
-            border = 3.0,
-            subtle = 1.2
-        )
-
-        ThemeTier.HIGH_CONTRAST -> Floors(
-            textPrimary = 10.0,
-            text = 7.0,
-            nonText = 4.5,
-            border = 4.5,
-            subtle = 4.5
-        )
-
-        ThemeTier.LOW_CONTRAST -> Floors(
-            textPrimary = 3.0,
-            text = 3.0,
-            nonText = 3.0,
-            border = 3.0,
-            subtle = 1.2
-        )
-    }
+    // The tier floors live in ThemeContrastFloors (#3169) so the on-device rendered-text pass
+    // reads the same numbers.
+    private fun floorsFor(tier: ThemeTier) = ThemeContrastFloors.forTier(tier)
 
     private fun roleFills(c: ThemeColors) = mapOf(
         "primary" to (c.primaryMain to c.primaryContrastText),
@@ -171,7 +141,12 @@ class ThemeContrastTest {
         "info" to c.infoDark
     )
 
-    private fun assertGroundPairs(id: String, mode: String, c: ThemeColors, f: Floors) {
+    private fun assertGroundPairs(
+        id: String,
+        mode: String,
+        c: ThemeColors,
+        f: ThemeContrastFloors
+    ) {
         val grounds = listOf(
             "background.default" to c.backgroundDefault,
             "background.paper" to c.backgroundPaper,
@@ -231,7 +206,7 @@ class ThemeContrastTest {
         }
     }
 
-    private fun assertRoleLabels(id: String, mode: String, c: ThemeColors, f: Floors) {
+    private fun assertRoleLabels(id: String, mode: String, c: ThemeColors, f: ThemeContrastFloors) {
         val darks = roleDarks(c)
         for ((role, colors) in roleFills(c)) {
             val (main, label) = colors

@@ -375,13 +375,17 @@ dependencies {
     androidTestImplementation(libs.room.runtime)
     androidTestImplementation(libs.androidx.work.runtime)
     androidTestImplementation(libs.sqlcipher.android)
-    // Explicit override of compose ui-test's transitive espresso 3.5.0: the
-    // compose Android test environment syncs through Espresso.onIdle() on
-    // device, and espresso < 3.7.0 uses InputManager.getInstance(), which was
-    // removed on API 36+ — no CI emulator reaches that level today
-    // (android-tests.yml pins API 24/26/35), but a real device/emulator at
-    // 36+ does, hence the explicit override.
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    // Issue #3170: compose ui-test pulls espresso-core 3.5.0 transitively, and
+    // the compose test environment syncs through Espresso.onIdle(). Espresso
+    // < 3.7.0 looks up InputManager.getInstance() by reflection, which API 36+
+    // removed, so every instrumented test failed on an API 37 emulator. A
+    // direct espresso dependency was dropped in #2114 as unused (no test calls
+    // Espresso itself), so the floor is a constraint: it raises the transitive
+    // version without declaring a dependency buildHealth would flag.
+    constraints {
+        androidTestImplementation(libs.androidx.test.espresso.core)
+    }
     // Issue #914: ServerTooOldGateE2ETest stubs a below-baseline /health
     // response — no real server is below this app's own migration floor to
     // boot for that case (see the test's doc comment).
