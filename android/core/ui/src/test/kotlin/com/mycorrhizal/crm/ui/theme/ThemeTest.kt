@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -269,9 +270,65 @@ class ThemeTest {
     @Test
     fun `every generated theme maps onto the Material colour scheme as documented`() {
         GeneratedThemes.forEach { (id, palette) ->
-            assertMapping(palette.light, colorSchemeFor(palette.light, darkTheme = false))
-            assertMapping(palette.dark, colorSchemeFor(palette.dark, darkTheme = true))
+            assertMapping(
+                palette.light,
+                colorSchemeFor(palette.light, darkTheme = false, palette.dark)
+            )
+            assertMapping(
+                palette.dark,
+                colorSchemeFor(palette.dark, darkTheme = true, palette.light)
+            )
             assertEquals(id, resolveThemeId(id))
+        }
+    }
+
+    /**
+     * #3112: a Snackbar draws inverseSurface / inverseOnSurface / inversePrimary. They were never
+     * mapped, so every theme's snackbars rendered Material's baseline grey with a purple action
+     * (a purple "Undo" in the greyscale theme). They come from the palette: the text colour as the
+     * container, the page colour as the message, and the other mode's primary (lightened to AAA) as the action,
+     * because that is the primary tuned for the opposite ground.
+     */
+    @Test
+    fun `snackbar inverse roles come from the theme palette in every theme and mode`() {
+        GeneratedThemes.forEach { (id, palette) ->
+            listOf(
+                Triple("light", palette.light, palette.dark),
+                Triple("dark", palette.dark, palette.light)
+            ).forEach { (mode, c, other) ->
+                val s = colorSchemeFor(c, darkTheme = mode == "dark", other)
+                assertEquals("$id/$mode inverseSurface", c.textPrimary, s.inverseSurface)
+                assertEquals("$id/$mode inverseOnSurface", c.backgroundDefault, s.inverseOnSurface)
+                assertEquals(
+                    "$id/$mode inversePrimary",
+                    readableAccent(other.primaryMain, c.textPrimary, c.backgroundDefault),
+                    s.inversePrimary
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `the snackbar action is the other mode's primary, lightened only as far as AAA needs`() {
+        val readable = Color(0xFFFFFFFF)
+        val dark = Color(0xFF000000)
+        // Already readable: untouched.
+        assertEquals(readable, readableAccent(readable, on = dark, toward = readable))
+        // Not readable: moved toward the readable colour, and no further than needed.
+        val mid = Color(0xFF3355AA)
+        val moved = readableAccent(mid, on = dark, toward = readable)
+        assertTrue(moved != mid)
+        assertTrue(moved.luminance() > mid.luminance())
+    }
+
+    @Test
+    fun `the greyscale theme's snackbar action has no hue`() {
+        listOf(false, true).forEach { dark ->
+            val c = themeColors("inkcap", dark)
+            val s = colorSchemeFor(c, dark, themeColors("inkcap", !dark))
+            val a = s.inversePrimary
+            assertEquals(a.red, a.green, 0.01f)
+            assertEquals(a.green, a.blue, 0.01f)
         }
     }
 

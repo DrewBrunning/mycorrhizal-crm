@@ -342,7 +342,7 @@ private fun FeedbackSection() {
         }
         Snackbar(
             action = {
-                // The same action colour SnackbarHost gives a real snackbar (inversePrimary); a bare
+                // The same action colour SnackbarHost gives a real snackbar (the themed inversePrimary); a bare
                 // TextButton would use primary, which is unreadable on the inverse surface.
                 TextButton(
                     onClick = {},

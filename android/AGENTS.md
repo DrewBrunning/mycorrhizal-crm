@@ -63,10 +63,12 @@ delete a golden to turn a build green.
 
 Issue #3112: `:core:ui` records one golden per `GeneratedThemes` key x light/dark of the debug
 `ThemeGalleryScreen` (`ThemeGalleryScreenshotTest`, `src/testDebug`, goldens
-`src/test/screenshots/theme_gallery_<id>_<mode>.png`, Pixel 7, font scale 1.0). A new
-`assets/themes/*.json` fails it, and `ThemeGalleryGoldensMatchThemesTest` fails on a missing or
-orphaned golden, until you run `./gradlew :core:ui:recordRoborazziDebug` and commit the PNGs.
-Look at a recorded golden before committing it: the point is rendered contrast, not a diff.
+`src/test/screenshots/theme_gallery_<id>_<mode>.png`). They use Pixel 7's width and density at font
+scale 1.0 in a 2100dp-tall window (`GALLERY_HEIGHT_DP`), so the whole gallery is in each golden; the
+test fails when the gallery outgrows that height, which then has to be raised and the goldens
+re-recorded. A new `assets/themes/*.json` fails it, and `ThemeGalleryGoldensMatchThemesTest` fails on a
+missing or orphaned golden, until you run `./gradlew :core:ui:recordRoborazziDebug` and commit the
+PNGs. Look at a recorded golden before committing it: the point is rendered contrast, not a diff.
 
 UI code never shows a raw exception message or an English literal fallback:
 `RawErrorTextGuardTest` (`core/ui`, issue #2920) fails on it; render a translated string, or list a
@@ -130,6 +132,12 @@ builds contain neither. View a theme: `adb shell am start -n <appId>/com.mycorrh
 --es theme cornflower --ez dark true`. `ThemeGalleryScreenTest` (`src/testDebug`, because the screen is debug-only and
 `testReleaseUnitTest` also compiles `src/test`) renders it under every `GeneratedThemes` key x light/dark and fails on an
 unlabelled interactive element; `ThemeGalleryDebugOnlyTest` pins that nothing in `src/main` references it.
-The rendered per-theme goldens are in "Screenshot goldens". `ComposeA11yChecksTest` (on-demand, API 34+; Espresso 3.7.0
-breaks on API 37 emulators, use API 35 as CI does) runs its ATF contrast scan once each for `mycorrhizal`, `high-contrast` and
-`inkcap` (the greyscale theme), writing `theme_id` to the DataStore first.
+The rendered per-theme goldens are in "Screenshot goldens". Snackbars use the theme's `inverseSurface`,
+`inverseOnSurface` and `inversePrimary` (mapped in `colorSchemeFor`; the action is the other mode's primary, lightened to
+7:1 by `readableAccent`), pinned by `ThemeTest` and `ThemeContrastTest`.
+
+`ComposeA11yChecksTest` (on-demand, API 34+; Espresso 3.7.0 breaks on API 37 emulators, use API 35 as CI does) runs once each
+for `mycorrhizal`, `high-contrast` and `inkcap` (greyscale), writing `theme_id` to the DataStore first. **It does not check any
+Compose node**: ATF 4.1.1 evaluates only the `DecorView` (every check `NOT_RUN`), and removing the dashboard FAB's label does not
+fail it, so a green run proves nothing about labels or contrast. The goldens and `ThemeContrastTest` are the rendered
+verification until ATF can see Compose nodes.
