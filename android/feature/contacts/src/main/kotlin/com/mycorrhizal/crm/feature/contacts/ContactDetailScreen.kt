@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -484,7 +485,7 @@ fun ContactDetailScreen(
     // status bar, so this screen stays out of the way and re-applies its own
     // state when the drawer closes.
     val drawerOpen = LocalDrawerOpen.current
-    val window = (LocalContext.current as android.app.Activity).window
+    val window = checkNotNull(LocalActivity.current) { "not hosted in an Activity" }.window
     LaunchedEffect(drawerOpen, pageSurface, brandBar.container) {
         if (drawerOpen) return@LaunchedEffect
         snapshotFlow { collapseProgress <= 0.5f }
