@@ -49,7 +49,7 @@ light/dark x font scale 1.0/2.0 on a Pixel 7, plus one
 `RobolectricDeviceQualifiers.MediumTablet` run where the screen has a layout
 branch worth pinning; never feed a golden a ViewModel, Hilt, network, clock or
 generated ID. Verify with
-`./gradlew :feature:contacts:verifyRoborazziDebug
+`./gradlew :core:ui:verifyRoborazziDebug :feature:contacts:verifyRoborazziDebug
 :feature:auth:verifyRoborazziDebug :feature:settings:verifyRoborazziDebug
 :app:verifyRoborazziObtainiumDebug`
 locally; CI does not run a separate screenshot step — the `android-unit` job's
@@ -60,6 +60,13 @@ second module run). After an intentional visual change regenerate with
 and commit the PNG diff (the diff is the review). Diffs land in
 `build/outputs/roborazzi/`. Record on Linux, CI's platform — never hand-edit or
 delete a golden to turn a build green.
+
+Issue #3112: `:core:ui` records one golden per `GeneratedThemes` key x light/dark of the debug
+`ThemeGalleryScreen` (`ThemeGalleryScreenshotTest`, `src/testDebug`, goldens
+`src/test/screenshots/theme_gallery_<id>_<mode>.png`, Pixel 7, font scale 1.0). A new
+`assets/themes/*.json` fails it, and `ThemeGalleryGoldensMatchThemesTest` fails on a missing or
+orphaned golden, until you run `./gradlew :core:ui:recordRoborazziDebug` and commit the PNGs.
+Look at a recorded golden before committing it: the point is rendered contrast, not a diff.
 
 UI code never shows a raw exception message or an English literal fallback:
 `RawErrorTextGuardTest` (`core/ui`, issue #2920) fails on it; render a translated string, or list a
@@ -123,3 +130,6 @@ builds contain neither. View a theme: `adb shell am start -n <appId>/com.mycorrh
 --es theme cornflower --ez dark true`. `ThemeGalleryScreenTest` (`src/testDebug`, because the screen is debug-only and
 `testReleaseUnitTest` also compiles `src/test`) renders it under every `GeneratedThemes` key x light/dark and fails on an
 unlabelled interactive element; `ThemeGalleryDebugOnlyTest` pins that nothing in `src/main` references it.
+The rendered per-theme goldens are in "Screenshot goldens". `ComposeA11yChecksTest` (on-demand, API 34+; Espresso 3.7.0
+breaks on API 37 emulators, use API 35 as CI does) runs its ATF contrast scan once each for `mycorrhizal`, `high-contrast` and
+`inkcap` (the greyscale theme), writing `theme_id` to the DataStore first.

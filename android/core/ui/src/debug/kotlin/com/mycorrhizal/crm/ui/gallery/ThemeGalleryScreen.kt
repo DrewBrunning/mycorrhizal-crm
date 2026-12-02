@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedButton
@@ -37,6 +38,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
@@ -339,7 +341,17 @@ private fun FeedbackSection() {
             }
         }
         Snackbar(
-            action = { TextButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Undo") } }
+            action = {
+                // The same action colour SnackbarHost gives a real snackbar (inversePrimary); a bare
+                // TextButton would use primary, which is unreadable on the inverse surface.
+                TextButton(
+                    onClick = {},
+                    modifier = Modifier.focusRing(),
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = SnackbarDefaults.actionColor
+                    )
+                ) { Text("Undo") }
+            }
         ) { Text("Contact saved") }
         LinearProgressIndicator(progress = { 0.6f }, modifier = Modifier.fillMaxWidth())
         CircularProgressIndicator()
