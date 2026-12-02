@@ -23,7 +23,9 @@ import org.junit.runners.Parameterized
  * window's `DecorView`, and every check on it is `NOT_RUN`; with the earlier ATF 3.1.2 it saw only
  * host Views. Removing the dashboard quick-capture FAB's `contentDescription` does not fail the scan
  * under either version, so a green run says nothing about label or contrast findings on Compose
- * content. The themed rendering is verified by the `ThemeGallery` goldens and `ThemeContrastTest`
+ * content. The explicit `onRoot().tryPerformAccessibilityChecks()`, a validator that is not
+ * rooted at the window, and a direct `AccessibilityValidator.check` on the `AndroidComposeView`
+ * all return the same single `DecorView` result. The themed rendering is verified by the `ThemeGallery` goldens and `ThemeContrastTest`
  * instead; making ATF see Compose nodes is tracked as a follow-up.
  *
  * This is still an on-demand probe, not a PR gate. It is annotated with

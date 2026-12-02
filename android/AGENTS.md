@@ -138,6 +138,6 @@ The rendered per-theme goldens are in "Screenshot goldens". Snackbars use the th
 
 `ComposeA11yChecksTest` (on-demand, API 34+; Espresso 3.7.0 breaks on API 37 emulators, use API 35 as CI does) runs once each
 for `mycorrhizal`, `high-contrast` and `inkcap` (greyscale), writing `theme_id` to the DataStore first. **It does not check any
-Compose node**: ATF 4.1.1 evaluates only the `DecorView` (every check `NOT_RUN`), and removing the dashboard FAB's label does not
+Compose node**: ATF 4.1.1 evaluates only the `DecorView` (every check `NOT_RUN`), also through `onRoot().tryPerformAccessibilityChecks()` and a direct check on the Compose view, and removing the dashboard FAB's label does not
 fail it, so a green run proves nothing about labels or contrast. The goldens and `ThemeContrastTest` are the rendered
 verification until ATF can see Compose nodes.
