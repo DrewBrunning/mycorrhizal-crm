@@ -321,9 +321,11 @@ func toString(v any) string {
 // `intermediates/built_in_kotlinc/<variant>/compile<Variant>Kotlin/classes`
 // instead of the old `tmp/kotlin-classes` root. If JaCoCo keeps reading the old
 // root, every test still passes and no .exec file is written -- coverage only
-// collapses later in Codecov. Require all three class-tree sites (offline
-// instrumentation, per-module report, aggregated report) to use the new root,
-// and the instrumenter to find the class root by its `/classes/` marker.
+// collapses later in Codecov. Require all three class-tree sites to use the new
+// root: the offline instrumenter roots one tree per coverage variant at that
+// variant's own `classes` directory (issue #3171, so the tree's root is the
+// class root and no `/classes/` marker is needed), and the per-module and
+// aggregated reports glob the shared built_in_kotlinc root.
 func TestAndroidCoverageReadsBuiltInKotlinClasses(t *testing.T) {
 	config := readRepoFile(t, androidConfigKtRel)
 
@@ -332,14 +334,15 @@ func TestAndroidCoverageReadsBuiltInKotlinClasses(t *testing.T) {
 			"Kotlin writes to intermediates/built_in_kotlinc and the old root produces no "+
 			"coverage data (issue #1858)", androidConfigKtRel)
 	}
-	const builtInRoot = `layout.buildDirectory.dir("intermediates/built_in_kotlinc")`
-	if got := strings.Count(config, builtInRoot); got < 3 {
-		t.Errorf("%s references %s only %d time(s); the offline-instrumentation task and both "+
-			"JaCoCo reports each need it (issue #1858)", androidConfigKtRel, builtInRoot, got)
+	const variantRoot = `layout.buildDirectory.dir("intermediates/built_in_kotlinc/$variant/compile${cap}Kotlin/classes")`
+	if !strings.Contains(config, variantRoot) {
+		t.Errorf("%s no longer roots the offline-instrumentation tree at %s; instrumented "+
+			"classes would be written under the wrong package path (issues #1858, #3171)",
+			androidConfigKtRel, variantRoot)
 	}
-	if !strings.Contains(config, `val classesMarker = "/classes/"`) {
-		t.Errorf("%s no longer strips the built-in Kotlin compiler directory at its /classes/ "+
-			"marker; instrumented classes would be written under the wrong package path "+
-			"(issue #1858)", androidConfigKtRel)
+	const builtInRoot = `layout.buildDirectory.dir("intermediates/built_in_kotlinc")`
+	if got := strings.Count(config, builtInRoot); got < 2 {
+		t.Errorf("%s references %s only %d time(s); both JaCoCo reports need it (issue #1858)",
+			androidConfigKtRel, builtInRoot, got)
 	}
 }
