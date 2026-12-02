@@ -39,6 +39,7 @@
     },
     "placeholder": "Kontakte, Notizen, Aktivitäten, Orte suchen…",
     "label": "Alles durchsuchen",
+    "shortcutHint": "Strg K",
     "open": "Suchen",
     "resultCount_one": "{{count}} Ergebnis",
     "resultCount_other": "{{count}} Ergebnisse",

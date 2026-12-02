@@ -40,6 +40,7 @@
     },
     "placeholder": "Buscar contactos, notas, actividades, lugares…",
     "label": "Buscar en todo",
+    "shortcutHint": "Ctrl K",
     "open": "Buscar",
     "resultCount_one": "{{count}} resultado",
     "resultCount_other": "{{count}} resultados",

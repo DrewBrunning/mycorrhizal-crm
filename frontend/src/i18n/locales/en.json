@@ -39,6 +39,7 @@
     },
     "placeholder": "Search contacts, notes, activities, places…",
     "label": "Search everything",
+    "shortcutHint": "Ctrl K",
     "open": "Search",
     "resultCount_one": "{{count}} result",
     "resultCount_other": "{{count}} results",

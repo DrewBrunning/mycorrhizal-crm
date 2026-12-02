@@ -40,6 +40,7 @@
     },
     "placeholder": "Rechercher contacts, notes, activités, lieux…",
     "label": "Tout rechercher",
+    "shortcutHint": "Ctrl K",
     "open": "Rechercher",
     "resultCount_one": "{{count}} résultat",
     "resultCount_other": "{{count}} résultats",
