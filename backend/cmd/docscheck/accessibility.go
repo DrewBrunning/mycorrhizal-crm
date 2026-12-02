@@ -34,6 +34,13 @@ var accessibilityHeadings = []string{
 	"Known limitations",
 }
 
+// accessibilityRequiredEntries are the per-platform system-setting entries the
+// statement must keep (issue #3184): the web and Android contrast behaviours.
+var accessibilityRequiredEntries = []string{
+	"Increased contrast (web)",
+	"Increased contrast (Android)",
+}
+
 // shippedTheme is the subset of assets/themes/<id>.json the statement must state.
 type shippedTheme struct {
 	ID     string `json:"id"`
@@ -99,6 +106,12 @@ func checkAccessibilityStatement(root string) []string {
 					findings = append(findings, fmt.Sprintf("accessibility: %s row for theme `%s` does not state %q from assets/themes/%s.json in a cell of its own (issue #3106)", accessibilityStatement, th.ID, want, th.ID))
 				}
 			}
+		}
+	}
+
+	for _, entry := range accessibilityRequiredEntries {
+		if !strings.Contains(text, entry) {
+			findings = append(findings, fmt.Sprintf("accessibility: %s has no %q entry (issue #3184)", accessibilityStatement, entry))
 		}
 	}
 

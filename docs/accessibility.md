@@ -10,7 +10,15 @@ This page says what accessibility standard Mycorrhizal aims for, what each colou
 
 ## Conformance target
 
-The web app targets **WCAG 2.1 level AA**. The one declared exception is the opt-in **Lichen** (low-contrast) colour theme, described below. How this is checked automatically (axe scans of every theme, reflow at 320px, text spacing and forced-colors tests) is described in [Testing](development/testing.html).
+**Web.** The web app targets **WCAG 2.1 level AA**. The one declared exception is the opt-in **Lichen** (low-contrast) colour theme, described below. How this is checked automatically (axe scans of every theme, reflow at 320px, text spacing and forced-colors tests) is described in [Testing](development/testing.html).
+
+**Android.** The Android app uses the same colour themes and contrast tiers as the web app, and each theme's palette is checked against its tier's contrast floors. It does not declare a separate formal WCAG conformance level. What is checked automatically:
+
+- An on-demand accessibility probe (`ComposeA11yChecksTest`, Android 14+) runs the Accessibility Test Framework's checks over the dashboard, a contact's detail and Settings in the Mycorrhizal, Gentian and Inkcap themes, and fails on a missing label. It also measures the contrast of the text it can see on screen against the theme tier's text floor.
+- Every theme has a rendered screenshot in light and dark mode, so contrast is looked at, not only computed.
+- Layouts are screenshot-tested at font scales 1.0 and 2.0.
+
+These checks do not replace testing with TalkBack: that is done by hand, not by an automated test. Icon (non-text) contrast is covered by the palette checks and screenshots rather than by the probe.
 
 ## Colour themes
 
@@ -40,9 +48,16 @@ It is never selected automatically: the high-contrast preference below picks Gen
 - **Light, dark or system default.** Under Appearance → Theme you can choose "Use system default", "Light mode" or "Dark mode". System default follows your device's light/dark preference (`prefers-color-scheme`) and updates live when it changes.
 - **Mode and colour theme are separate choices.** The colour theme works together with light or dark mode. On the web, both are stored in that browser only and are not synced to your account.
 - **Increased contrast (web).** If you have never chosen a colour theme in that browser and your system asks for more contrast (`prefers-contrast: more`), the Gentian (high-contrast) theme is used. Choosing a theme yourself always wins, and only an explicit choice is saved.
+- **Increased contrast (Android).** If you have never chosen a colour theme on that device and the system contrast level is high (Android 14 or later, Settings → Accessibility → Contrast → High), the Gentian (high-contrast) theme is used, and it follows the setting if you change it while the app is open. On Android 13 and earlier, and at the standard or medium level, nothing changes. Choosing a theme yourself, including the default, always wins.
 - **Reduced motion.** When your system asks for reduced motion (`prefers-reduced-motion: reduce`), animations and transitions are effectively turned off and smooth scrolling is disabled, across the whole app.
 - **Browser zoom and text spacing (web).** The layout reflows down to a 320px-wide viewport (equivalent to 400% zoom) and tolerates user-increased text spacing. Pinch-zoom is not blocked. Forced-colors mode is also tested.
 
+## Android behaviour
+
+- **TalkBack and the colour-theme picker (Android).** The picker is announced as one control, "Colour theme: *name*, drop-down list", rather than as separate swatches, name and arrow. In the open list each option announces its name and whether it is selected, and the selected option also shows a check mark. Lichen's low-contrast warning appears next to its option in the list, so it is read before you choose it, and it stays under the picker while Lichen is active.
+- **Keyboard and D-pad focus (Android).** The element with focus gets a visible ring in the active theme's focus colour. It is drawn only when you navigate with a keyboard or D-pad, not on touch.
+- **Stronger borders in high contrast (Android).** Gentian draws borders 2dp wide and the focus ring 3dp wide; every other theme uses 1dp borders and a 2dp focus ring, as on the web.
+
 ## Known limitations
 
-Open accessibility problems are tracked on GitHub: [open issues labelled accessibility](https://github.com/DrewBrunning/mycorrhizal-crm/issues?q=is%3Aissue+is%3Aopen+label%3Aaccessibility). If you hit a barrier, please open an issue there.
+Open accessibility problems are tracked on GitHub: [open issues labelled accessibility](https://github.com/DrewBrunning/mycorrhizal-crm/issues?q=is%3Aissue+is%3Aopen+label%3Aaccessibility). On Android, TalkBack behaviour is checked by hand rather than by an automated test, and the automated probe covers three screens in three themes (text contrast on screen was added in [#3169](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3169)). If you hit a barrier, please open an issue there.
