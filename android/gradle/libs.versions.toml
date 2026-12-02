@@ -42,8 +42,8 @@ mockwebserver = "4.12.0"
 # web's maplibre-gl).
 maplibre = "13.6.1"
 espresso = "3.7.0"
-# ATF 4.1.1 is the version the Compose ui-test accessibility validator is compiled against
-# (#3112); the hierarchy probe (AccessibilitySweepTest) uses the same artifact.
+# ATF 4.1.1 (#3112): the hierarchy probes (ComposeA11yChecksTest, AccessibilitySweepTest) read
+# Compose nodes from UiAutomation's accessibility tree.
 accessibilityTestFramework = "4.1.1"
 # ATF's public hierarchy-check API returns Guava's ImmutableSet, so Guava is a
 # compile-time requirement even though ATF declares it implementation-scoped.
@@ -152,7 +152,6 @@ androidx-compose-material-icons-extended = { group = "androidx.compose.material"
 androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
-androidx-compose-ui-test-junit4-accessibility = { group = "androidx.compose.ui", name = "ui-test-junit4-accessibility" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

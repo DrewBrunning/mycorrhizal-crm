@@ -133,11 +133,13 @@ builds contain neither. View a theme: `adb shell am start -n <appId>/com.mycorrh
 `testReleaseUnitTest` also compiles `src/test`) renders it under every `GeneratedThemes` key x light/dark and fails on an
 unlabelled interactive element; `ThemeGalleryDebugOnlyTest` pins that nothing in `src/main` references it.
 The rendered per-theme goldens are in "Screenshot goldens". Snackbars use the theme's `inverseSurface`,
-`inverseOnSurface` and `inversePrimary` (mapped in `colorSchemeFor`; the action is the other mode's primary, lightened to
-7:1 by `readableAccent`), pinned by `ThemeTest` and `ThemeContrastTest`.
+`inverseOnSurface` and `inversePrimary` (mapped in `colorSchemeFor`; the action is the other mode's primary, adjusted toward the message colour by `readableAccent` only as far as
+`accentTarget` needs: 80% of the best contrast that pair reaches, capped at 7:1), pinned by `ThemeTest` and `ThemeContrastTest`.
 
 `ComposeA11yChecksTest` (on-demand, API 34+; Espresso 3.7.0 breaks on API 37 emulators, use API 35 as CI does) runs once each
-for `mycorrhizal`, `high-contrast` and `inkcap` (greyscale), writing `theme_id` to the DataStore first. **It does not check any
-Compose node**: ATF 4.1.1 evaluates only the `DecorView` (every check `NOT_RUN`), also through `onRoot().tryPerformAccessibilityChecks()` and a direct check on the Compose view, and removing the dashboard FAB's label does not
-fail it, so a green run proves nothing about labels or contrast. The goldens and `ThemeContrastTest` are the rendered
-verification until ATF can see Compose nodes.
+for `mycorrhizal`, `high-contrast` and `inkcap` (greyscale), writing `theme_id` to the DataStore first, and scans the
+dashboard, a contact's detail and Settings with ATF's hierarchy checks over `UiAutomation`'s accessibility tree (ATF 4.1.1),
+which includes the Compose nodes. A missing label fails the run and names the node; it asserts the tree has Compose-sized
+content so it cannot go blind again. **It does not evaluate contrast** (`TextContrastCheck`, `ImageContrastCheck` and
+`TextSizeCheck` are `NOT_RUN` for node-info trees), so the goldens and `ThemeContrastTest` remain the contrast verification.
+The Espresso `AccessibilityValidator` and `enableAccessibilityChecks()` paths see only the `DecorView`; do not use them.

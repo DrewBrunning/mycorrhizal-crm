@@ -7,12 +7,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import kotlin.math.pow
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
@@ -286,7 +290,7 @@ class ThemeTest {
      * #3112: a Snackbar draws inverseSurface / inverseOnSurface / inversePrimary. They were never
      * mapped, so every theme's snackbars rendered Material's baseline grey with a purple action
      * (a purple "Undo" in the greyscale theme). They come from the palette: the text colour as the
-     * container, the page colour as the message, and the other mode's primary (lightened to AAA) as the action,
+     * container, the page colour as the message, and the other mode's primary (adjusted toward the message colour only as far as its contrast target needs) as the action,
      * because that is the primary tuned for the opposite ground.
      */
     @Test
@@ -309,7 +313,7 @@ class ThemeTest {
     }
 
     @Test
-    fun `the snackbar action is the other mode's primary, lightened only as far as AAA needs`() {
+    fun `the snackbar action is the other mode's primary, moved only as far as its target needs`() {
         val readable = Color(0xFFFFFFFF)
         val dark = Color(0xFF000000)
         // Already readable: untouched.
@@ -319,6 +323,76 @@ class ThemeTest {
         val moved = readableAccent(mid, on = dark, toward = readable)
         assertTrue(moved != mid)
         assertTrue(moved.luminance() > mid.luminance())
+    }
+
+    private fun snackbarCases() = GeneratedThemes.flatMap { (id, palette) ->
+        listOf(
+            Triple("$id/light", palette.light, palette.dark),
+            Triple("$id/dark", palette.dark, palette.light)
+        )
+    }
+
+    private fun contrast(a: Color, b: Color): Double {
+        val x = a.luminance() + 0.05
+        val y = b.luminance() + 0.05
+        return maxOf(x, y) / minOf(x, y)
+    }
+
+    @Test
+    fun `the snackbar action reaches its target contrast in every theme and mode`() {
+        snackbarCases().forEach { (name, c, other) ->
+            val s = colorSchemeFor(c, name.endsWith("dark"), other)
+            val target = accentTarget(c.textPrimary, c.backgroundDefault)
+            assertTrue(
+                "$name action ${contrast(s.inversePrimary, c.textPrimary)}:1 is below $target:1",
+                contrast(s.inversePrimary, c.textPrimary) >= target
+            )
+        }
+    }
+
+    @Test
+    fun `the snackbar action is adjusted no further than its target needs`() {
+        snackbarCases().forEach { (name, c, other) ->
+            val s = colorSchemeFor(c, name.endsWith("dark"), other)
+            val target = accentTarget(c.textPrimary, c.backgroundDefault)
+            val step = (0..ACCENT_STEPS).firstOrNull {
+                lerp(
+                    other.primaryMain,
+                    c.backgroundDefault,
+                    it / ACCENT_STEPS.toFloat()
+                ) == s.inversePrimary
+            }
+            assertTrue("$name: the action is not a step toward the message colour", step != null)
+            if (step!! > 0) {
+                val previous = lerp(
+                    other.primaryMain,
+                    c.backgroundDefault,
+                    (step - 1) / ACCENT_STEPS.toFloat()
+                )
+                assertTrue(
+                    "$name: one step less ($step - 1) would already reach $target:1",
+                    contrast(previous, c.textPrimary) < target
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `the snackbar action stays distinguishable from the message in every theme and mode`() {
+        snackbarCases().forEach { (name, c, other) ->
+            val s = colorSchemeFor(c, name.endsWith("dark"), other)
+            val a = s.inversePrimary.convert(ColorSpaces.Oklab)
+            val m = s.inverseOnSurface.convert(ColorSpaces.Oklab)
+            val distance = sqrt(
+                (a.component1() - m.component1()).pow(2) +
+                    (a.component2() - m.component2()).pow(2) +
+                    (a.component3() - m.component3()).pow(2)
+            )
+            assertTrue(
+                "$name: action is indistinguishable from the message (OKLab distance $distance)",
+                distance >= 0.03
+            )
+        }
     }
 
     @Test

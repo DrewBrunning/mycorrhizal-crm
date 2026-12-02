@@ -66,32 +66,48 @@ fun themeColors(themeId: String?, darkTheme: Boolean): ThemeColors {
     return if (darkTheme) palette.dark else palette.light
 }
 
-/** The Snackbar action must clear AAA on its container in every tier, so it is one rule, not per tier. */
-internal const val SNACKBAR_ACTION_MIN_CONTRAST = 7.0
-
 private fun Color.wcagContrastOn(other: Color): Double {
     val a = luminance() + 0.05
     val b = other.luminance() + 0.05
     return maxOf(a, b) / minOf(a, b)
 }
 
+/** The most the Snackbar action asks for on its container: AAA for normal text. */
+internal const val SNACKBAR_ACTION_MAX_CONTRAST = 7.0
+
+/** Share of the best reachable contrast the action takes, so it can keep a hue (see [accentTarget]). */
+internal const val ACCENT_REACH = 0.8
+
 /**
- * [accent] itself when it already reads on [on]; otherwise the smallest step of it toward
- * [toward] (the colour that is readable on [on]) that does. The hue is kept as far as the contrast
- * allows, and a greyscale accent stays grey. The other mode's primary is tuned for the opposite
- * ground and falls short of the floor on some themes, which is why it cannot be used as is.
+ * The contrast the Snackbar action aims for on [on]: 80% of the best that pair can reach
+ * ([toward] on [on], the message colour), capped at 7:1. Every tier's text pair reaches well past
+ * its own floor, so a theme with a strong pair (standard, high contrast) gets a full 7:1 or close
+ * to it, and the low-contrast tier, whose pair only reaches about 5.5:1, gets about 4.4:1, still
+ * above its 3:1 floor. Aiming for the whole 7:1 there would push the action all the way onto the
+ * message colour and lose its accent, which is the failure this rule exists to avoid.
+ */
+internal fun accentTarget(on: Color, toward: Color): Double =
+    minOf(SNACKBAR_ACTION_MAX_CONTRAST, ACCENT_REACH * toward.wcagContrastOn(on))
+
+/**
+ * [accent] itself when it already reaches [accentTarget] on [on]; otherwise the smallest step of
+ * it toward [toward] (the colour that is readable on [on]) that does. That moves it lighter on a
+ * dark container and darker on a light one. The hue is kept as far as the contrast allows, and a
+ * greyscale accent stays grey. The other mode's primary is tuned for the opposite ground and
+ * falls short on some themes, which is why it cannot be used as is.
  */
 internal fun readableAccent(accent: Color, on: Color, toward: Color): Color {
+    val target = accentTarget(on, toward)
     var step = 0
     while (step <= ACCENT_STEPS) {
         val candidate = lerp(accent, toward, step / ACCENT_STEPS.toFloat())
-        if (candidate.wcagContrastOn(on) >= SNACKBAR_ACTION_MIN_CONTRAST) return candidate
+        if (candidate.wcagContrastOn(on) >= target) return candidate
         step++
     }
     return toward
 }
 
-private const val ACCENT_STEPS = 20
+internal const val ACCENT_STEPS = 20
 
 internal fun colorSchemeFor(
     c: ThemeColors,

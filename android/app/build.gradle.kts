@@ -382,12 +382,6 @@ dependencies {
     // (android-tests.yml pins API 24/26/35), but a real device/emulator at
     // 36+ does, hence the explicit override.
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    // The Compose accessibility validator is compiled against ATF 4.1.1, the version
-    // the catalog pins. Keep the project's pinned Guava/annotation graph (the same one
-    // the hierarchy probe uses) by taking only the artifact's own classes.
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility) {
-        isTransitive = false
-    }
     // Issue #914: ServerTooOldGateE2ETest stubs a below-baseline /health
     // response — no real server is below this app's own migration floor to
     // boot for that case (see the test's doc comment).

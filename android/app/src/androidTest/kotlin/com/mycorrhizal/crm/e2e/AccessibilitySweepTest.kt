@@ -1,7 +1,5 @@
 package com.mycorrhizal.crm.e2e
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.util.Log
 import android.view.View
 import androidx.compose.ui.test.onNodeWithText
@@ -51,6 +49,13 @@ import org.junit.runner.RunWith
  * `UiAutomation`, since a node from `View.createAccessibilityNodeInfo()` cannot
  * be traversed (unsealed). It runs the full `AccessibilityCheckPreset.LATEST`
  * with no suppressions on purpose.
+ *
+ * Known result (#3112, ATF 4.1.1, API 35): it runs to the end and reports one `TextContrastCheck`
+ * WARNING on the login screen, 3.15:1 for `#8E8065` on `#EFE7D9`. `#8E8065` is the default theme's
+ * `border.strong` (the outlined-field border, a 3:1 non-text colour that `ThemeContrastTest`
+ * checks), sampled from the screenshot next to the field label, so it is an estimate and not a
+ * text colour. Every other contrast and label check is `NOT_RUN` for the node-info tree here;
+ * `ComposeA11yChecksTest` is the probe that evaluates labels.
  *
  * Run it with:
  *
@@ -125,18 +130,31 @@ class AccessibilitySweepTest : E2eBaseTest() {
         // virtual (per-semantics-node) children. A node obtained directly from
         // View.createAccessibilityNodeInfo() is unsealed and cannot be traversed.
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val rootNode = instrumentation.uiAutomation.rootInActiveWindow
+        // The active window can be absent for a moment after a screen change (the login screen
+        // after clearSession), so poll before falling back.
+        var rootNode = instrumentation.uiAutomation.rootInActiveWindow
+        var attempts = 0
+        while (rootNode == null && attempts++ < ROOT_NODE_ATTEMPTS) {
+            Thread.sleep(ROOT_NODE_POLL_MS)
+            rootNode = instrumentation.uiAutomation.rootInActiveWindow
+        }
         val hierarchy = if (rootNode != null) {
             AccessibilityHierarchyAndroid
                 .newBuilder(rootNode, instrumentation.targetContext)
                 .build()
         } else {
-            AccessibilityHierarchyAndroid.newBuilder(root).build()
+            // The View-based builder creates Compose's node info lazily and must run on the
+            // main thread; from the instrumentation thread it throws CalledFromWrongThread.
+            var built: AccessibilityHierarchyAndroid? = null
+            instrumentation.runOnMainSync {
+                built = AccessibilityHierarchyAndroid.newBuilder(root).build()
+            }
+            built!!
         }
         val parameters = Parameters().apply {
             // TextContrastCheck samples this capture; without it the check has
             // no pixels to evaluate.
-            putScreenCapture(BitmapImage(capture(root)))
+            putScreenCapture(BitmapImage(instrumentation.uiAutomation.takeScreenshot()))
         }
         val checks = AccessibilityCheckPreset.getAccessibilityHierarchyChecksForPreset(
             AccessibilityCheckPreset.LATEST
@@ -165,12 +183,6 @@ class AccessibilitySweepTest : E2eBaseTest() {
             }
         }
         Log.i(TAG, "[$label] $found ATF finding(s) across ${checks.size} checks")
-    }
-
-    private fun capture(root: View): Bitmap {
-        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
-        root.draw(Canvas(bitmap))
-        return bitmap
     }
 
     /**
@@ -218,5 +230,7 @@ class AccessibilitySweepTest : E2eBaseTest() {
 
     private companion object {
         const val TAG = "AtfScan"
+        const val ROOT_NODE_ATTEMPTS = 20
+        const val ROOT_NODE_POLL_MS = 250L
     }
 }
