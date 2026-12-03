@@ -169,6 +169,7 @@ shipped broken at least once. Test against the real migrated schema, never `Auto
 | `.gremlins/*.yaml` | `go run ./cmd/genmutationscope` | `internal/mutationscope` drift |
 | Third-party notices | `go run ./cmd/gennotices` | notices drift |
 | Config reference | `go run ./cmd/genconfigreference` | config-reference drift |
+| `shared/address-formats.json` (per-country address layout for web + Android; tool-only dep `bojanz/address` in `tools.mod`, `//go:build ignore` generator) | `go run -modfile=tools.mod ./cmd/addressformats/main.go` | `internal/addressformats` `TestArtifactIsCurrent` |
 
 A backend response-shape change is: edit the schema/example in `backend/openapi.yaml` → regenerate
 contract fixtures + TS types → fix whatever `tsc` flags. The API baseline diff is the review; a
