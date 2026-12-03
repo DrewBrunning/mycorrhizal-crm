@@ -87,6 +87,34 @@ class AddressEditorTest {
     }
 
     @Test
+    fun `editing only the city echoes a stored countryCode unchanged`() {
+        var addresses by mutableStateOf(
+            listOf(
+                Address(
+                    id = "addr-gb",
+                    countryCode = "GB",
+                    components = listOf(
+                        AddressComponent(kind = "locality", value = "London"),
+                        AddressComponent(kind = "country", value = "United Kingdom")
+                    )
+                )
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                AddressEditor(addresses = addresses, onChange = { addresses = it })
+            }
+        }
+        composeTestRule.onNodeWithText("City").performTextInput("Manchester")
+        val addr = addresses.firstOrNull()
+        assertEquals("GB", addr?.countryCode)
+        assertEquals(
+            "United Kingdom",
+            addr?.components?.firstOrNull { it.kind == "country" }?.value
+        )
+    }
+
+    @Test
     fun `loaded additional fields auto-reveal without a toggle tap`() {
         composeTestRule.setContent {
             MycorrhizalTheme {
