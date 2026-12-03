@@ -55,6 +55,7 @@ import {
 import { getOtherPartyId, type RelationshipEdgeInput } from './api/relationshipEdges';
 import { deleteCompletion } from './api/reminders';
 import { getSeafileDir, getSeafileLibraries } from './api/seafile';
+import { APP_BAR_HEIGHT, APP_BAR_HEIGHT_VAR } from './appBarHeight';
 import AddActivityDialog from './components/AddActivityDialog';
 import AddNoteDialog from './components/AddNoteDialog';
 import AmbientToggle from './components/AmbientToggle';
@@ -154,6 +155,9 @@ import {
 import { buildTimelineItems } from './utils/contactTimeline';
 import { getErrorMessage, handleFetchError } from './utils/errorHandler';
 
+/** Height of the sticky ContactJumpNav, added to the app bar's own scroll padding. */
+const JUMP_NAV_HEIGHT_PX = 48;
+
 // T31: the contact detail page is one scrollable page grouped into a handful
 // of anchor sections instead of a growing tab strip. PanelCard is the visual
 // unit (a titled, bordered card); SectionGroup is the anchor a jump-nav link
@@ -162,7 +166,7 @@ import { getErrorMessage, handleFetchError } from './utils/errorHandler';
 // T74 Level 2: twoColumn lays a section's PanelCards out 2-up at lg+ (the
 // "people", "timeline" and "cadence" sections opt in below) via a grid
 // inside the section, not masonry across the page -- so every section stays
-// a full-width block and T31's anchor targets / scrollMarginTop keep working
+// a full-width block and T31's anchor targets / scroll padding keep working
 // unchanged. Sections that omit it (overview, gifts, external-links,
 // attachments) stay exactly as they render today.
 function SectionGroup({
@@ -187,13 +191,13 @@ function SectionGroup({
   children: ReactNode;
 }) {
   return (
-    // scrollMarginTop must clear the AppBar (64) plus the sticky jump nav (~40)
-    // so an anchor click lands a section's title below the nav, not under it.
+    // No scrollMarginTop here: the page-wide scroll-padding-top (set below,
+    // on top of the app bar's global one) already clears the AppBar plus the
+    // sticky jump nav for an anchor click and for focus/scrollIntoView alike.
     <Box
       component="section"
       id={id}
       sx={{
-        scrollMarginTop: 112,
         mb,
         ...(twoColumn && {
           display: 'grid',
@@ -305,7 +309,7 @@ function ContactJumpNav({
         aria-label={ariaLabel}
         sx={{
           position: 'sticky',
-          top: { xs: 56, sm: 64 },
+          top: APP_BAR_HEIGHT,
           zIndex: 10,
           px: 1,
           py: 0.5,
@@ -343,7 +347,7 @@ function ContactJumpNav({
       aria-label={ariaLabel}
       sx={{
         position: 'sticky',
-        top: { xs: 56, sm: 64 },
+        top: APP_BAR_HEIGHT,
         zIndex: 10,
         display: 'flex',
         gap: 0.5,
@@ -784,21 +788,16 @@ export default function ContactDetailPage() {
   const fileLinks = useContactFileLinks(record?.uid, refreshExternalLinks);
 
   // T31's sticky ContactJumpNav sits above every SectionGroup at zIndex 10.
-  // SectionGroup's own scrollMarginTop only compensates when the *section*
-  // itself is the scroll target (an anchor-nav click) — it does nothing when
-  // something scrolls a *descendant* into view instead, e.g. a button deep
-  // inside a PanelCard. That's exactly what a generic "scroll element into
-  // view" call does (Playwright's auto-scroll before clicking is one; a
-  // future keyboard-focus scroll would be another), so the target could land
-  // right under the sticky nav and swallow the click. scroll-padding-top on
-  // the scrolling root applies to every scrollIntoView() call for any
-  // descendant, not just elements that opt in individually, so it covers
-  // both cases with one offset. Scoped to this page only (via mount/unmount)
-  // since no other page has a sticky in-page nav.
+  // The theme's global scroll-padding-top already clears the fixed AppBar
+  // (#3210); this page adds the jump nav's own height on top of it. A single
+  // scroll-padding-top on the scrolling root applies to every scroll-into-view
+  // of any descendant -- an anchor click, keyboard focus, or Playwright's
+  // auto-scroll before a click -- so none lands under the nav. Scoped to this
+  // page via mount/unmount since no other page has a sticky in-page nav.
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.style.scrollPaddingTop;
-    root.style.scrollPaddingTop = '112px';
+    root.style.scrollPaddingTop = `calc(var(${APP_BAR_HEIGHT_VAR}) + ${JUMP_NAV_HEIGHT_PX}px)`;
     return () => {
       root.style.scrollPaddingTop = previous;
     };
@@ -1792,17 +1791,6 @@ export default function ContactDetailPage() {
               variant="contained"
               color="primary"
               size="small"
-              // scrollMarginTop: 112 (AppBar 64 + sticky ContactJumpNav
-              // ~40 -- same constant as SectionGroup's own anchor-jump
-              // clearance above) so `stableClick`'s scrollIntoViewIfNeeded
-              // always leaves this button clear of the nav, regardless of
-              // how tall the sections above it happen to be. Without it,
-              // whatever content lands at the resulting scroll offset's
-              // upper edge is at the mercy of the nav's footprint -- e2e/
-              // reminders.spec.ts caught Timeline's "View all" button
-              // landing there once enough content shifted above it
-              // (target-size, T45's a11y test class).
-              sx={{ scrollMarginTop: 112 }}
             >
               {t('reminders.add')}
             </Button>

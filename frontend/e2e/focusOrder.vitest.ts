@@ -26,6 +26,7 @@ function stop(over: Partial<FocusStop> = {}): FocusStop {
     focusVisible: true,
     rendered: true,
     exposed: true,
+    obscured: false,
     followsPrevious: true,
     ...over,
   };
@@ -77,6 +78,24 @@ describe('keyboardFocusViolations', () => {
     );
     expect(violations.join('\n')).toContain('button "Ghost"');
     expect(violations.join('\n')).toMatch(/no rendered box|not rendered/i);
+  });
+
+  it('names a focused control that is entirely covered by other content (WCAG 2.4.11)', () => {
+    const violations = keyboardFocusViolations(
+      walk({
+        stops: [
+          stop({ followsPrevious: null }),
+          stop({ label: 'button "Save connection"', obscured: true }),
+        ],
+      }),
+    );
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain('button "Save connection"');
+    expect(violations[0]).toMatch(/obscured|covered/);
+  });
+
+  it('accepts a walk in which every focused control is hit-testable', () => {
+    expect(keyboardFocusViolations(walk())).toEqual([]);
   });
 
   it('names an element that received keyboard focus without :focus-visible', () => {

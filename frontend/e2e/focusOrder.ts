@@ -25,6 +25,14 @@ export interface FocusStop {
   /** Whether the element is reachable by assistive tech (not aria-hidden/inert). */
   exposed: boolean;
   /**
+   * Whether the control is entirely covered by other content (WCAG 2.2 SC
+   * 2.4.11 Focus Not Obscured): no point of its on-screen box hits it or a
+   * descendant under `document.elementFromPoint`, e.g. it sits under the
+   * fixed app bar or a sticky filter block. A control that is only partly
+   * covered is fine at AA.
+   */
+  obscured: boolean;
+  /**
    * Whether the browser places this stop after the previous one in document
    * order. `null` for the first stop, and when the marker on the previous
    * element was lost to a re-render (inconclusive, not a violation).
@@ -60,6 +68,8 @@ export interface TabWalk {
  * Every keyboard-violation message for a walk, or an empty array.
  *
  * Deliberately narrow so a correct page never fails:
+ * - an obscured control is only flagged when *no* point of it is hit-testable
+ *   (partial cover is allowed by 2.4.11 at AA);
  * - the wrap-around only counts as closed when focus returns to the *first*
  *   stop after at least one stop was recorded;
  * - the document-order rule compares consecutive stops only when both are
@@ -99,6 +109,12 @@ export function keyboardFocusViolations(walk: TabWalk): string[] {
   for (const stop of walk.stops) {
     if (!stop.exposed) {
       violations.push(`${stop.label} received focus but is inside an aria-hidden/inert subtree`);
+    }
+    if (stop.obscured) {
+      violations.push(
+        `${stop.label} received focus but is entirely obscured by other content ` +
+          '(fixed app bar or sticky block; WCAG 2.4.11)',
+      );
     }
     if (!stop.rendered) {
       violations.push(`${stop.label} received focus with no rendered box (not rendered)`);
