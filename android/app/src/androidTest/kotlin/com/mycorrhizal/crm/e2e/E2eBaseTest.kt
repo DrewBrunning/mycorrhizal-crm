@@ -90,8 +90,24 @@ abstract class E2eBaseTest {
 
     // --- UI wait/click helpers -----------------------------------------------
 
+    /**
+     * Polls until a node matches [matcher].
+     *
+     * Not `compose.waitUntilAtLeastOneExists`: after [deliverToRunningActivity] (or any
+     * relaunch) there can be a frame with no compose root, and that helper lets the
+     * "No compose hierarchies found in the app" `IllegalStateException` escape on its
+     * first evaluation instead of retrying (nightly 47028902610, ShareToCrmE2eTest;
+     * same class as #1438 in CrossTaskIntentE2eTest). Report `false` and keep polling;
+     * a hierarchy that never returns still times out with the real wait error.
+     */
     protected fun waitFor(matcher: SemanticsMatcher, timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
-        compose.waitUntilAtLeastOneExists(matcher, timeoutMs)
+        compose.waitUntil(timeoutMs) {
+            try {
+                compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+            } catch (_: IllegalStateException) {
+                false
+            }
+        }
     }
 
     protected fun waitForText(text: String, timeoutMs: Long = DEFAULT_TIMEOUT_MS) =
