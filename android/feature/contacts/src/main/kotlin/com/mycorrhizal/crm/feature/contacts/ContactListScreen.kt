@@ -111,6 +111,7 @@ import com.mycorrhizal.crm.ui.components.SurfaceVariant
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.keepClearOfFabOnFocus
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.selectionIndicator
 import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
@@ -1265,7 +1266,7 @@ fun ContactListItem(
         // announces who it acts on (web's aria-label does the same).
         AccessibleIconButton(
             onClick = onToggleFavorite,
-            modifier = Modifier.testTag("favorite-${contact.id}")
+            modifier = Modifier.testTag("favorite-${contact.id}").keepClearOfFabOnFocus()
         ) {
             Icon(
                 imageVector = if (contact.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
