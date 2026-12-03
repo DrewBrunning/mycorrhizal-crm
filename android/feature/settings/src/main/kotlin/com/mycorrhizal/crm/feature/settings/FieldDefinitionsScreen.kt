@@ -14,9 +14,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -65,8 +68,8 @@ import kotlin.math.roundToInt
  * arrow like [ImmichSettingsScreen].
  *
  * Issue #1775: a row is now tap-to-edit with one visible action (a drag handle). Reordering is
- * by drag, with move up/down exposed as TalkBack custom actions; delete moved into the edit
- * screen. The metadata is plain readable text, not disabled chips, and the raw vCard property
+ * by drag, with move up/down as visible buttons (WCAG 2.5.7, #3213) and TalkBack custom
+ * actions; delete moved into the edit screen. The metadata is plain readable text, not disabled chips, and the raw vCard property
  * name is no longer shown here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -222,6 +225,21 @@ private fun FieldDefinitionListItem(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+        // WCAG 2.5.7: visible single-tap alternatives to the drag below (issue #3213).
+        IconButton(
+            onClick = onMoveUp,
+            enabled = canMoveUp && !reordering,
+            modifier = Modifier.size(48.dp)
+        ) {
+            Icon(Icons.Outlined.ArrowUpward, contentDescription = moveUpLabel)
+        }
+        IconButton(
+            onClick = onMoveDown,
+            enabled = canMoveDown && !reordering,
+            modifier = Modifier.size(48.dp)
+        ) {
+            Icon(Icons.Outlined.ArrowDownward, contentDescription = moveDownLabel)
         }
         Box(
             modifier = Modifier
