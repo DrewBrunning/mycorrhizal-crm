@@ -64,4 +64,6 @@ This does not weaken the conformance claim. Lichen is a conforming alternate ver
 
 The [WCAG 2.2 conformance report](accessibility-vpat-wcag-2.2.html) lists, criterion by criterion, how the app meets WCAG 2.2 A and AA, and links an issue for any gap. It is a self-assessment; criteria that existed in WCAG 2.1 are kept from regressing by the automated suite and were last checked by hand in earlier audits, as the report explains. Text you enter yourself (notes, custom field values) is outside the claim.
 
+An [exploratory report against the WCAG 3.0 Working Draft](accessibility-vpat-wcag-3.0-draft.html) is also published. It is not a conformance claim and does not change the WCAG 2.2 AA target above; it is a self-assessment of where the project stands against a draft that W3C says will change.
+
 Open accessibility problems are tracked on GitHub: [open issues labelled accessibility](https://github.com/DrewBrunning/mycorrhizal-crm/issues?q=is%3Aissue+is%3Aopen+label%3Aaccessibility). On Android, TalkBack behaviour is checked by hand rather than by an automated test, and the automated probe covers three screens in three themes (text contrast on screen was added in [#3169](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3169)). If you hit a barrier, please open an issue there.
