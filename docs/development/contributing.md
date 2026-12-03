@@ -93,3 +93,5 @@ documented in [`GOVERNANCE.md`](https://github.com/DrewBrunning/mycorrhizal-crm/
 ## Reporting Issues
 
 Open an issue on [GitHub](https://github.com/DrewBrunning/mycorrhizal-crm/issues/new/choose). Try to include steps to reproduce for bugs. Use the feature request template for new ideas.
+
+Pick the template that matches the work (`.github/ISSUE_TEMPLATE/`): **Bug report**; **Feature request** (with acceptance scenarios and an out-of-scope boundary); **Architecture decision** when there are competing designs and the output is an ADR, not code; **Spike / exploration** for a timeboxed question that must end in a decision or a recorded rejection; **Milestone / release gate** is maintainer-only. Priority (`p0`–`p3`) is set by triage, not the author.
