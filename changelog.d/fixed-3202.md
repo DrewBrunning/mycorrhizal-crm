@@ -1,0 +1,1 @@
+- **Editing an address no longer drops its country code** ([#3202](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3202)): an address imported with a country code (for example `GB`) used to lose that code the next time you edited and saved the address in the web app. The code is now kept.

@@ -38,6 +38,9 @@ export interface ContactAddress {
   region: string;
   postal: string;
   country: string;
+  // Opaque ISO 3166-1 alpha-2 code (vCard CC). The editor has no field for it;
+  // it is echoed back unchanged so an edit-and-save does not drop it (#3202).
+  countryCode?: string;
   // Sub-street parts (T79, backend ticket 123): vCard ADR slots 1-2 (PO box /
   // extended address) plus RFC 9554's floor, the ones a person actually
   // types. The remaining kinds (room, building, block, district, number,
@@ -726,6 +729,7 @@ export function cardAddressesToValues(
       region: find('region'),
       postal: find('postcode'),
       country: find('country') || a.countryCode || '',
+      countryCode: a.countryCode,
       pobox: find('postOfficeBox') || undefined,
       apartment: find('apartment') || undefined,
       floor: find('floor') || undefined,
@@ -833,6 +837,7 @@ function cardAddressFromFlat(a: ContactAddress): CardAddress {
   return {
     components,
     contexts: a.type ? [a.type] : undefined,
+    countryCode: a.countryCode,
     coordinates: a.coordinates,
     sensitivity: a.sensitivity,
     timeZone: a.timeZone,
