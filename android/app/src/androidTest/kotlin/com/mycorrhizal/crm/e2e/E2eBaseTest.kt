@@ -304,7 +304,9 @@ abstract class E2eBaseTest {
         // field needs the SetText disambiguation (LoginScreenTest's idiom).
         waitForText("Password")
         compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput(password)
-        compose.onNodeWithText("Sign in").performClick()
+        // #3229: LoginScreen now has imePadding (#3219); with the soft keyboard up the
+        // button can sit below the visible area, so scroll to it before tapping.
+        compose.onNodeWithText("Sign in").performScrollTo().performClick()
         waitForText("Dashboard")
     }
 

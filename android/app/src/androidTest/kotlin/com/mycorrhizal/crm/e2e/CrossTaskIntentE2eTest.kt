@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -332,7 +333,9 @@ class CrossTaskIntentE2eTest {
         compose.onNode(
             hasText("Password") and hasSetTextAction()
         ).performTextInput(E2eConfig.SEED_PASSWORD)
-        compose.onNodeWithText("Sign in").performClick()
+        // #3229: LoginScreen now has imePadding (#3219); with the soft keyboard up the
+        // button can sit below the visible area, so scroll to it before tapping.
+        compose.onNodeWithText("Sign in").performScrollTo().performClick()
         waitForText("Dashboard")
     }
 
