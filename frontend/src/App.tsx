@@ -107,6 +107,7 @@ import {
 import ActivitiesPage from './ActivitiesPage';
 import AuditPage from './AuditPage';
 import { getShareGrantNotifications } from './api/shareGrants';
+import { APP_BAR_HEIGHT } from './appBarHeight';
 import {
   fetchAndCacheUserInfo,
   getToken,
@@ -680,7 +681,13 @@ function AppContent({
         slotProps={{ paper: { id: 'mobile-nav-drawer' } }}
         sx={{
           display: { xs: 'block', md: 'none' },
-          '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth },
+          // The paper scrolls inside the viewport; without scroll padding a
+          // nav link focused from below comes to rest under the fixed app bar.
+          '& .MuiDrawer-paper': {
+            boxSizing: 'border-box',
+            width: drawerWidth,
+            scrollPaddingTop: APP_BAR_HEIGHT,
+          },
         }}
       >
         {renderDrawerContent(false)}
@@ -707,6 +714,7 @@ function AppContent({
             '& .MuiDrawer-paper': {
               width: drawerWidth,
               boxSizing: 'border-box',
+              scrollPaddingTop: APP_BAR_HEIGHT,
             },
           }}
         >

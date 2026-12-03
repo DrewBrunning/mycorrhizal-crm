@@ -1235,7 +1235,7 @@ jobs:
         # RUN_A11Y_SWEEP=1 is the spec's own nightly gate: the normal PR/push
         # suite runs the same file but self-skips it, so PR CI runtime is
         # unchanged. --workers=1 keeps the sweep's navigation/scans serial.
-        run: npx playwright test e2e/a11ySweepPopulated.spec.ts --workers=1 --project=chromium
+        run: npx playwright test e2e/a11ySweepPopulated.spec.ts e2e/focusObscuredSweep.spec.ts --workers=1 --project=chromium
         env:
           CI: true
           RUN_A11Y_SWEEP: '1'
