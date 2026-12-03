@@ -824,20 +824,22 @@ test.describe('keyboard focus', {
     }
   }
 
-  test('contacts at 320x256: no focused control is hidden under the app bar or the filter block', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 320, height: 256 });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await gotoWithTheme(page, '/contacts', 'light');
-    // A real list: at least one row plus the pagination controls below it.
-    await expect(page.getByText('Alice Johnson').first()).toBeVisible();
-    await expect(page.getByRole('combobox', { name: /per page/i })).toBeAttached();
-    for (const direction of ['forward', 'backward'] as const) {
-      const walk = await walkTabOrder(page, MAX_TAB_STEPS, { direction });
-      expect(obscuredStops(walk.stops), direction).toEqual([]);
-    }
-  });
+  for (const viewport of OBSCURED_VIEWPORTS) {
+    test(`contacts at ${viewport.width}x${viewport.height}: no focused control is hidden under the app bar or the filter block`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await gotoWithTheme(page, '/contacts', 'light');
+      // A real list: at least one row plus the pagination controls below it.
+      await expect(page.getByText('Alice Johnson').first()).toBeVisible();
+      await expect(page.getByRole('combobox', { name: /per page/i })).toBeAttached();
+      for (const direction of ['forward', 'backward'] as const) {
+        const walk = await walkTabOrder(page, MAX_TAB_STEPS, { direction });
+        expect(obscuredStops(walk.stops), direction).toEqual([]);
+      }
+    });
+  }
 
   test('contacts: the filter block stays sticky at 1280x720 and 375x800', async ({ page }) => {
     for (const viewport of [

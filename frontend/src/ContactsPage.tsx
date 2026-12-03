@@ -44,7 +44,7 @@ import { getCurrentUser } from './api/admin';
 import { type BulkAction, runBulkOperation } from './api/bulkOperations';
 import { type Contact, favoriteContact, unfavoriteContact } from './api/contacts';
 import { type FieldDefinition, getFieldDefinitions } from './api/fieldDefinitions';
-import { APP_BAR_HEIGHT } from './appBarHeight';
+import { APP_BAR_HEIGHT, APP_BAR_HEIGHT_VAR } from './appBarHeight';
 import { getCachedSelfContactVCardUID } from './auth';
 import AddContactDialog from './components/AddContactDialog';
 import BulkActionsBar from './components/BulkActionsBar';
@@ -107,6 +107,33 @@ export default function ContactsPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
   const ownWriteRef = useRef(searchQuery);
+  const [filterBlock, setFilterBlock] = useState<HTMLElement | null>(null);
+
+  // WCAG 2.4.11 (#3210 follow-up): while the filter block is pinned under the
+  // app bar, a row control focused from below (Shift+Tab) would rest under it,
+  // because the global scroll-padding-top only clears the app bar. Add the
+  // block's live height (it grows with the filter panel and the bulk-action
+  // bar) to the scroll padding; a static block (short viewports) adds nothing.
+  useEffect(() => {
+    if (!filterBlock) return;
+    const root = document.documentElement;
+    const previous = root.style.scrollPaddingTop;
+    const apply = () => {
+      const pinned = getComputedStyle(filterBlock).position === 'sticky';
+      root.style.scrollPaddingTop = pinned
+        ? `calc(var(${APP_BAR_HEIGHT_VAR}) + ${Math.ceil(filterBlock.getBoundingClientRect().height)}px)`
+        : previous;
+    };
+    apply();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(apply);
+    observer?.observe(filterBlock);
+    window.addEventListener('resize', apply);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', apply);
+      root.style.scrollPaddingTop = previous;
+    };
+  }, [filterBlock]);
 
   useEffect(() => {
     if (searchQuery !== ownWriteRef.current) {
@@ -739,6 +766,8 @@ export default function ContactsPage() {
           leave a focused control entirely behind it (WCAG 2.4.11, #3211), so
           below SHORT_VIEWPORT_MAX_HEIGHT it scrolls with the page instead. */}
       <Surface
+        ref={setFilterBlock}
+        data-testid="contacts-filter-block"
         sx={{
           position: 'sticky',
           top: APP_BAR_HEIGHT,

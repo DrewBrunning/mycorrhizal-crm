@@ -231,6 +231,26 @@ test('shows the total count and requests page one at the default size of 50', as
   expect(screen.getByTestId('location-search')).toHaveTextContent('');
 });
 
+test('a pinned filter block adds its height to the scroll padding, and cleans up on unmount (WCAG 2.4.11)', async () => {
+  mockTwoPages();
+  const { unmount } = renderPage();
+  await screen.findByLabelText('Select Alice');
+  const block = screen.getByTestId('contacts-filter-block');
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(
+    () => ({ position: 'sticky' }) as CSSStyleDeclaration,
+  );
+  vi.spyOn(block, 'getBoundingClientRect').mockReturnValue({ height: 120 } as DOMRect);
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  expect(document.documentElement.style.scrollPaddingTop).toBe(
+    'calc(var(--app-bar-height) + 120px)',
+  );
+  unmount();
+  expect(document.documentElement.style.scrollPaddingTop).toBe('');
+  vi.restoreAllMocks();
+});
+
 test('the next-page button writes ?page= to the URL and fetches that offset', async () => {
   mockTwoPages();
   renderPage();

@@ -1,0 +1,1 @@
+- **Keyboard focus no longer hides under the contacts filter bar or the side menu** ([#3227](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3227)): tabbing backwards through the contacts list, or through a long side navigation, now keeps the focused control in view instead of leaving it behind the pinned bar.

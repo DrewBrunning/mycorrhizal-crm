@@ -907,6 +907,15 @@ cd frontend
 RUN_A11Y_SWEEP=1 npx playwright test a11ySweepPopulated.spec.ts --workers=1
 ```
 
+`frontend/e2e/focusObscuredSweep.spec.ts` is the keyboard counterpart (WCAG 2.2
+SC 2.4.11 Focus Not Obscured): it walks every `loadRoutes()` route (and the admin
+pages as the admin) with Tab and Shift+Tab at 1280x720, 375x800 and 320x256 with
+reduced motion on, plus the add-contact, import, review-duplicates and filters
+dialogs and the account and more-actions menus, and fails any focused control
+that `document.elementFromPoint` cannot hit. It shares the sweep's
+`RUN_A11Y_SWEEP=1` gate and nightly job; a shorter walk of the busiest routes
+stays in `accessibility.spec.ts` on every PR.
+
 
 ### Service-worker upgrade suite (issue #476)
 
