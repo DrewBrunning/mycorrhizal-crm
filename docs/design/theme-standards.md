@@ -102,7 +102,7 @@ icon, mark or control, because the gallery's graph and switches use all six.
 3:1. The checker still holds `text.onBrand` to the `contrastText` row and `text.onBrandMuted` to the
 tier's muted floor, both on `primary.main`.
 
-`low-contrast` knowingly fails WCAG AA. It is an opt-in accommodation, never auto-selected; its
+The app-wide conformance claim is WCAG 2.2 AA. `low-contrast` knowingly fails WCAG AA contrast, but it is a conforming alternate version, not an exception to that claim: every other theme meets 1.4.3 and 1.4.11, and Lichen is reachable only from the settings UI. It is an opt-in accommodation, never auto-selected; its
 picker description states the trade-off; axe `color-contrast` is skipped for this tier only; the
 [accessibility statement](../accessibility.html) says so. The upper bounds in its column are part of the rule, so the tier
 cannot drift into a high-contrast palette.

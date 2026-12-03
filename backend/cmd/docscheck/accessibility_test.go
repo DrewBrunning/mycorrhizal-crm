@@ -18,13 +18,14 @@ func writeAccessibilityFixture(t *testing.T, root string) {
 	write(t, root, "assets/themes/protanopia.json", `{"id":"protanopia","label":"Protanopia","group":"accessibility","tier":"standard","vision":"protanopia"}`)
 	write(t, root, "frontend/src/i18n/locales/en.json", `{"settings":{"theme":{"palette":{"lowContrastNote":"`+fixtureLowContrastNote+`"}}}}`)
 	write(t, root, "docs/accessibility.md", "---\ntitle: Accessibility\n---\n\n# Accessibility\n\n"+
-		"## Conformance target\n\nAA.\n\n"+
+		"## Conformance target\n\nThe web app targets **WCAG 2.2 level AA**. See the [report](accessibility-vpat-wcag-2.2.html).\n\n"+
 		"## Colour themes\n\n| Theme | Id | Group | Tier | Colour vision |\n|---|---|---|---|---|\n"+
 		"| Mycorrhizal | `mycorrhizal` | Everyday | standard | — |\n"+
 		"| Protanopia | `protanopia` | Accessibility | standard | protanopia |\n\n"+
 		"## Low contrast\n\n> "+fixtureLowContrastNote+"\n\n"+
 		"## System settings the app follows\n\n- **Increased contrast (web).** A.\n- **Increased contrast (Android).** B.\n\n"+
 		"## Known limitations\n\nIssues.\n")
+	write(t, root, "docs/accessibility-vpat-wcag-2.2.md", "---\ntitle: Report\nparent: Using\nnav_order: 2\n---\n\n# Report\n\n| | |\n|---|---|\n| **Standard** | WCAG 2.2, levels A and AA. |\n")
 }
 
 func replaceIn(t *testing.T, root, rel, old, new string) {
@@ -70,7 +71,7 @@ func TestAccessibilityStatementFindings(t *testing.T) {
 		}, "row for theme `mycorrhizal` does not state \"Mycorrhizal\""},
 		{"theme id only in prose, not a table", func(t *testing.T, root string) {
 			replaceIn(t, root, "docs/accessibility.md", "| Mycorrhizal | `mycorrhizal` | Everyday | standard | — |\n", "")
-			replaceIn(t, root, "docs/accessibility.md", "AA.", "`mycorrhizal` Mycorrhizal everyday standard")
+			replaceIn(t, root, "docs/accessibility.md", "The web app targets **WCAG 2.2 level AA**.", "`mycorrhizal` Mycorrhizal everyday standard")
 		}, "no table row for theme `mycorrhizal`"},
 		{"android contrast entry missing", func(t *testing.T, root string) {
 			replaceIn(t, root, "docs/accessibility.md", "Increased contrast (Android)", "Contrast")
@@ -78,6 +79,24 @@ func TestAccessibilityStatementFindings(t *testing.T) {
 		{"web contrast entry missing", func(t *testing.T, root string) {
 			replaceIn(t, root, "docs/accessibility.md", "Increased contrast (web)", "Contrast")
 		}, `no "Increased contrast (web)" entry`},
+		{"statement still claims 2.1", func(t *testing.T, root string) {
+			replaceIn(t, root, "docs/accessibility.md", "WCAG 2.2 level AA", "WCAG 2.1 level AA")
+		}, "states WCAG 2.1 level AA, expected WCAG 2.2"},
+		{"statement names no level", func(t *testing.T, root string) {
+			replaceIn(t, root, "docs/accessibility.md", "**WCAG 2.2 level AA**", "AA")
+		}, "names no WCAG level"},
+		{"vpat evaluates a different level", func(t *testing.T, root string) {
+			replaceIn(t, root, "docs/accessibility-vpat-wcag-2.2.md", "WCAG 2.2,", "WCAG 2.1,")
+		}, "report states WCAG 2.1 but the statement states WCAG 2.2"},
+		{"vpat names no standard", func(t *testing.T, root string) {
+			replaceIn(t, root, "docs/accessibility-vpat-wcag-2.2.md", "**Standard**", "**Norm**")
+		}, "has no Standard row naming a WCAG level"},
+		{"vpat missing", func(t *testing.T, root string) {
+			os.Remove(filepath.Join(root, "docs", "accessibility-vpat-wcag-2.2.md"))
+		}, "docs/accessibility-vpat-wcag-2.2.md is missing"},
+		{"statement does not link the vpat", func(t *testing.T, root string) {
+			replaceIn(t, root, "docs/accessibility.md", "accessibility-vpat-wcag-2.2.html", "elsewhere.html")
+		}, "does not link the conformance report"},
 		{"note reworded in the catalogue", func(t *testing.T, root string) {
 			replaceIn(t, root, "frontend/src/i18n/locales/en.json", "knowingly", "deliberately")
 		}, "does not quote the picker's lowContrastNote verbatim"},

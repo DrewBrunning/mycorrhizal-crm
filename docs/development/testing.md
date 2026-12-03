@@ -868,6 +868,12 @@ populated-state scan, and the seeded pending-share badge would otherwise fail
 populated seed: about 1.5 minutes with `--workers=1` for the whole file (69
 tests).
 
+The app-wide accessibility gate is WCAG 2.2 AA: the axe sweeps run with the
+`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa` tags
+(`WCAG_A11Y_TAGS` in `frontend/e2e/a11yChecks.ts`), and the published statement
+and the [conformance report](../accessibility-vpat-wcag-2.2.html) must name the
+same level (`cmd/docscheck`, check 9).
+
 ### Populated phone-width axe sweep (issue #2920 item 6)
 
 `frontend/e2e/a11ySweepPopulated.spec.ts` reuses the pseudo-locale pass's
