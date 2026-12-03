@@ -71,6 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -900,7 +901,11 @@ internal fun MainNavScaffold(
                 onDestinationClick = onDestinationClick,
                 username = username,
                 serverHost = serverHost,
-                onHeaderClick = onHeaderClick
+                onHeaderClick = onHeaderClick,
+                // #3223: a closed drawer is off-screen; keep its entries out of the keyboard
+                // focus order so Tab never lands on a control the user cannot see.
+                focusable = drawerState.currentValue != DrawerValue.Closed ||
+                    drawerState.targetValue != DrawerValue.Closed
             )
         }
     ) {
@@ -1065,13 +1070,19 @@ internal fun DrawerContent(
     onDestinationClick: (String) -> Unit,
     username: String? = null,
     serverHost: String? = null,
-    onHeaderClick: () -> Unit = {}
+    onHeaderClick: () -> Unit = {},
+    focusable: Boolean = true
 ) {
     // Issue #1263: hide entries the connected deployment does not offer.
     val capabilities = LocalServerCapabilities.current
     val serverVersion = LocalServerVersion.current
     ModalDrawerSheet {
-        DrawerHeader(username = username, serverHost = serverHost, onClick = onHeaderClick)
+        DrawerHeader(
+            username = username,
+            serverHost = serverHost,
+            onClick = onHeaderClick,
+            focusable = focusable
+        )
         HorizontalDivider()
         Column(
             modifier = Modifier
@@ -1100,7 +1111,9 @@ internal fun DrawerContent(
                             .semantics { heading() }
                     )
                 }
-                items.forEach { item -> DrawerItem(item, currentRoute, onDestinationClick) }
+                items.forEach { item ->
+                    DrawerItem(item, currentRoute, onDestinationClick, focusable)
+                }
             }
         }
         // Settings (and any future footer entry) stays reachable without scrolling.
@@ -1109,7 +1122,7 @@ internal fun DrawerContent(
         ).filter { isDestinationAvailable(it, capabilities, serverVersion) }
         if (footer.isNotEmpty()) {
             HorizontalDivider()
-            footer.forEach { item -> DrawerItem(item, currentRoute, onDestinationClick) }
+            footer.forEach { item -> DrawerItem(item, currentRoute, onDestinationClick, focusable) }
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -1140,7 +1153,8 @@ private fun NavIcon(item: TopLevelDestination) {
 private fun DrawerItem(
     item: TopLevelDestination,
     currentRoute: String?,
-    onDestinationClick: (String) -> Unit
+    onDestinationClick: (String) -> Unit,
+    focusable: Boolean = true
 ) {
     NavigationDrawerItem(
         // T100: labelLarge is 14sp -- Material's chip/button size, too small for the
@@ -1164,7 +1178,8 @@ private fun DrawerItem(
         colors = NavigationDrawerItemDefaults.colors(
             selectedContainerColor = LocalThemeExtras.current.selected
         ),
-        modifier = Modifier.padding(horizontal = 8.dp).testTag("drawer-${item.route}").focusRing()
+        modifier = Modifier.padding(horizontal = 8.dp).testTag("drawer-${item.route}")
+            .focusProperties { canFocus = focusable }.focusRing()
             .selectionIndicator(isSelected(currentRoute, item), MaterialTheme.shapes.small)
     )
 }
@@ -1175,7 +1190,12 @@ private fun DrawerItem(
  * the app name when no session details are known.
  */
 @Composable
-private fun DrawerHeader(username: String?, serverHost: String?, onClick: () -> Unit) {
+private fun DrawerHeader(
+    username: String?,
+    serverHost: String?,
+    onClick: () -> Unit,
+    focusable: Boolean = true
+) {
     val hasIdentity = !username.isNullOrBlank() || !serverHost.isNullOrBlank()
     if (!hasIdentity) {
         // #208: the sheet title carries heading semantics.
@@ -1198,6 +1218,7 @@ private fun DrawerHeader(username: String?, serverHost: String?, onClick: () -> 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .focusProperties { canFocus = focusable }
             .clickable(onClickLabel = stringResource(R.string.nav_header_action), onClick = onClick)
             .padding(16.dp)
             .testTag("drawer-header")
