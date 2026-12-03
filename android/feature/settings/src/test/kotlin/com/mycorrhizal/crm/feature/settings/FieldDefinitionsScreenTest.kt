@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -217,10 +219,10 @@ class FieldDefinitionsScreenTest {
     }
 
     @Test
-    fun `a row exposes only the drag handle as a visible action`() {
-        setScreen()
+    fun `a row exposes visible move buttons and the drag handle but no edit or delete buttons`() {
+        setScreen(twoDefinitions())
 
-        // The old per-row edit/delete/move icon buttons are gone.
+        // The old per-row edit/delete icon buttons stay gone (#1775).
         composeTestRule.onNodeWithContentDescription(
             str(R.string.settings_custom_fields_edit_named, "Coffee order")
         )
@@ -229,19 +231,69 @@ class FieldDefinitionsScreenTest {
             str(R.string.settings_custom_fields_delete_named, "Coffee order")
         )
             .assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription(
-            str(R.string.settings_custom_fields_move_up_named, "Coffee order")
-        )
-            .assertDoesNotExist()
+
+        // WCAG 2.5.7: a pointer user who cannot drag still has a visible control (#3213).
         composeTestRule.onNodeWithContentDescription(
             str(R.string.settings_custom_fields_move_down_named, "Coffee order")
         )
-            .assertDoesNotExist()
-
+            .assertIsDisplayed()
+            .assertIsEnabled()
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.settings_custom_fields_move_up_named, "Tea order")
+        )
+            .assertIsDisplayed()
+            .assertIsEnabled()
         composeTestRule.onNodeWithContentDescription(
             str(R.string.settings_custom_fields_reorder_named, "Coffee order")
         )
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun `the first row's move up and the last row's move down are disabled`() {
+        setScreen(twoDefinitions())
+
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.settings_custom_fields_move_up_named, "Coffee order")
+        )
+            .assertIsNotEnabled()
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.settings_custom_fields_move_down_named, "Tea order")
+        )
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun `clicking the visible move down button persists the swapped order without a drag`() {
+        val repository = setScreen(twoDefinitions())
+
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.settings_custom_fields_move_down_named, "Coffee order")
+        )
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        coVerify { repository.reorder(listOf("d2", "d1")) }
+    }
+
+    @Test
+    fun `clicking the visible move up button persists the swapped order without a drag`() {
+        val repository = setScreen(twoDefinitions())
+
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.settings_custom_fields_move_up_named, "Tea order")
+        )
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        coVerify { repository.reorder(listOf("d2", "d1")) }
+    }
+
+    @Test
+    fun `field definitions screen with several rows has no accessibility violations`() {
+        setScreen(twoDefinitions())
+
+        composeTestRule.assertAccessibleSemantics()
     }
 
     @Test
