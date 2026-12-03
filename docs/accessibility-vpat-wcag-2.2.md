@@ -103,8 +103,6 @@ Terms: **Supports** means the criterion is met. **Partially Supports** means som
 
 | Issue | Criterion | Platform |
 |---|---|---|
-| [#3218](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3218) Android contacts list: the New contact button covers a focused favourite star | 2.4.11 | Android |
-| [#3219](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3219) Android sign-in: the focused Password field is hidden behind the keyboard | 2.4.11 | Android |
 | [#3215](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3215) Update the accessibility statement to WCAG 2.2 AA once the blockers close | all | Docs |
 
 Report accessibility problems by opening an issue labelled `accessibility`, as described on the [Accessibility](accessibility.html) page.
