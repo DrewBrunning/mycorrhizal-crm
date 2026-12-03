@@ -135,6 +135,11 @@ async function gotoWithTheme(
   await waitForLoading(page);
 }
 
+// Labels of the stops a walk found entirely covered by other content (2.4.11).
+function obscuredStops(stops: Array<{ label: string; obscured: boolean }>): string[] {
+  return stops.filter((stop) => stop.obscured).map((stop) => stop.label);
+}
+
 // Resolve a contact id for the /contacts/:contactId routes. The seeded
 // "Alice Johnson" contact is upserted by global-setup every run and never
 // deleted by other specs; fall back to creating one if it is somehow absent.
@@ -784,6 +789,74 @@ test.describe('keyboard focus', {
       expect(positiveTabindexViolations(await collectTabindexEntries(page))).toEqual([]);
     });
   }
+
+  // WCAG 2.2 SC 2.4.11 Focus Not Obscured (#3210, #3211): the fixed app bar and
+  // the sticky /contacts filter block must never leave a focused control
+  // entirely behind them. Shift+Tab is where the app bar bites (focus moves to a
+  // control already inside the viewport, so the browser does not scroll it
+  // clear), and 320x256 is a 400% zoom of a 1280x1024 window. Reduced motion is
+  // on so the scroll settles before the probe instead of animating under it.
+  const OBSCURED_VIEWPORTS = [
+    { width: 1280, height: 720 },
+    { width: 375, height: 800 },
+    { width: 320, height: 256 },
+  ];
+  const OBSCURED_ROUTES: Array<[string, string]> = [
+    ['dashboard', '/'],
+    ['settings', '/settings'],
+    ['activities', '/activities'],
+    ['occasions', '/occasions'],
+  ];
+
+  for (const viewport of OBSCURED_VIEWPORTS) {
+    for (const [name, route] of OBSCURED_ROUTES) {
+      for (const direction of ['forward', 'backward'] as const) {
+        test(`${name} at ${viewport.width}x${viewport.height}: no focused control is hidden under the app bar (${direction})`, async ({
+          page,
+        }) => {
+          await page.setViewportSize(viewport);
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+          await gotoWithTheme(page, route, 'light');
+          const walk = await walkTabOrder(page, MAX_TAB_STEPS, { direction });
+          expect(obscuredStops(walk.stops)).toEqual([]);
+        });
+      }
+    }
+  }
+
+  test('contacts at 320x256: no focused control is hidden under the app bar or the filter block', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await gotoWithTheme(page, '/contacts', 'light');
+    // A real list: at least one row plus the pagination controls below it.
+    await expect(page.getByText('Alice Johnson').first()).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /per page/i })).toBeAttached();
+    for (const direction of ['forward', 'backward'] as const) {
+      const walk = await walkTabOrder(page, MAX_TAB_STEPS, { direction });
+      expect(obscuredStops(walk.stops), direction).toEqual([]);
+    }
+  });
+
+  test('contacts: the filter block stays sticky at 1280x720 and 375x800', async ({ page }) => {
+    for (const viewport of [
+      { width: 1280, height: 720 },
+      { width: 375, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await gotoWithTheme(page, '/contacts', 'light');
+      const search = page.getByLabel('Search contacts…');
+      const position = await search.evaluate((el) => {
+        for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+          const value = getComputedStyle(node).position;
+          if (value === 'sticky') return value;
+        }
+        return 'not-sticky';
+      });
+      expect(position, `${viewport.width}x${viewport.height}`).toBe('sticky');
+    }
+  });
 
   test('the add-contact dialog traps Tab and returns focus to its trigger on Escape', async ({
     page,

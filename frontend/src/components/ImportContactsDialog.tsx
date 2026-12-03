@@ -160,6 +160,13 @@ export default function ImportContactsDialog({
   // Result state
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
 
+  // Issue #3212 (WCAG 3.3.7 Redundant Entry): the file the user already chose,
+  // and the step Back left, so the upload step can offer "Continue with this
+  // file" instead of asking for the same file again. Both are null until a file
+  // has been uploaded / Back has been pressed.
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [resumeTo, setResumeTo] = useState<{ step: ImportStep; activeStep: number } | null>(null);
+
   // UI state
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -181,6 +188,8 @@ export default function ImportContactsDialog({
     setRowEdits(new Map());
     setPreviewPage(0);
     setPreviewFilter(null);
+    setUploadedFileName(null);
+    setResumeTo(null);
     setImportResult(null);
     setLoading(false);
     setError(null);
@@ -220,13 +229,21 @@ export default function ImportContactsDialog({
   );
   const requestClose = () => guardedClose(handleClose);
 
-  // Back to the upload step abandons the uploaded file, so its session goes too.
+  // Back to the upload step is non-destructive (#3212): the upload session,
+  // the column mapping and the row decisions stay while the dialog is open, so
+  // the user is not asked for the same file again. They are only discarded by
+  // Cancel/Close or by choosing a different file (handleFileUpload).
   const backToUpload = () => {
-    releaseSession();
-    setUploadResponse(null);
-    setPreviewResponse(null);
+    setResumeTo({ step, activeStep });
     setStep('upload');
     setActiveStep(0);
+  };
+
+  const continueWithChosenFile = () => {
+    if (!resumeTo) return;
+    setStep(resumeTo.step);
+    setActiveStep(resumeTo.activeStep);
+    setResumeTo(null);
   };
 
   // Handle file upload
@@ -252,6 +269,21 @@ export default function ImportContactsDialog({
       return;
     }
 
+    // A different file replaces the one kept by Back: release its session and
+    // drop everything derived from it before the new upload starts.
+    releaseSession();
+    setUploadResponse(null);
+    setPreviewResponse(null);
+    setMappings([]);
+    setCustomFieldCandidates([]);
+    setFieldMappings([]);
+    setRowActions(new Map());
+    setRowEdits(new Map());
+    setPreviewPage(0);
+    setPreviewFilter(null);
+    setUploadedFileName(null);
+    setResumeTo(null);
+
     setLoading(true);
     setError(null);
 
@@ -261,6 +293,7 @@ export default function ImportContactsDialog({
         // carries unknown X-* properties, otherwise directly to preview.
         setImportType('vcf');
         const response = await uploadVCFForImport(file);
+        setUploadedFileName(file.name);
         setPreviewResponse(response);
         setPreviewPage(0);
         setPreviewFilter(null);
@@ -291,6 +324,7 @@ export default function ImportContactsDialog({
         // CSV import - needs column mapping
         setImportType('csv');
         const response = await uploadCSVForImport(file);
+        setUploadedFileName(file.name);
         setUploadResponse(response);
         setMappings(response.suggested_mappings);
         setStep('mapping');
@@ -518,6 +552,39 @@ export default function ImportContactsDialog({
   // Render upload step
   const renderUploadStep = () => (
     <Box sx={{ py: 4 }}>
+      {resumeTo && uploadedFileName && (
+        <Box
+          sx={{
+            mb: 2,
+            p: 2,
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: 2,
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 1.5,
+          }}
+        >
+          <Box sx={{ flex: '1 1 12rem', minWidth: 0 }}>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              {t('contacts.import.upload.selectedFile', 'Selected file')}
+            </Typography>
+            <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+              {uploadedFileName}
+            </Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              {t(
+                'contacts.import.upload.selectedFileHint',
+                'Your column choices and decisions are kept. Choose a different file below to start over.',
+              )}
+            </Typography>
+          </Box>
+          <Button variant="contained" onClick={continueWithChosenFile}>
+            {t('contacts.import.upload.continueWithFile', 'Continue with this file')}
+          </Button>
+        </Box>
+      )}
       <Box
         sx={{
           border: '2px dashed',
@@ -1211,16 +1278,7 @@ export default function ImportContactsDialog({
       case 'customFields':
         return (
           <>
-            <Button
-              onClick={() => {
-                backToUpload();
-                setRowActions(new Map());
-                setPreviewPage(0);
-                setPreviewFilter(null);
-              }}
-            >
-              {t('common.back', 'Back')}
-            </Button>
+            <Button onClick={backToUpload}>{t('common.back', 'Back')}</Button>
             <Button
               variant="contained"
               onClick={() => {

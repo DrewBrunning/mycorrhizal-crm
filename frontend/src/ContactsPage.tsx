@@ -44,6 +44,7 @@ import { getCurrentUser } from './api/admin';
 import { type BulkAction, runBulkOperation } from './api/bulkOperations';
 import { type Contact, favoriteContact, unfavoriteContact } from './api/contacts';
 import { type FieldDefinition, getFieldDefinitions } from './api/fieldDefinitions';
+import { APP_BAR_HEIGHT } from './appBarHeight';
 import { getCachedSelfContactVCardUID } from './auth';
 import AddContactDialog from './components/AddContactDialog';
 import BulkActionsBar from './components/BulkActionsBar';
@@ -69,6 +70,9 @@ import { useTags } from './hooks/useTags';
 // #2188: supported ?size= values; 50 is the default (was 10 with Load more).
 const PAGE_SIZE_OPTIONS = [25, 50, 100];
 const DEFAULT_PAGE_SIZE = 50;
+
+/** Viewports at most this tall (>= a 400% zoom of a 1280x1024 window) do not pin the filter block. */
+const SHORT_VIEWPORT_MAX_HEIGHT_PX = 480;
 
 export default function ContactsPage() {
   const { t } = useTranslation();
@@ -728,13 +732,17 @@ export default function ContactsPage() {
         }
       />
       {/* T111: search, filters and bulk actions are pinned above the scrolling
-          list. The sticky offset clears the fixed AppBar (the same
-          { xs: 56, sm: 64 } top ContactDetailPage's jump-nav uses), and the
-          opaque background keeps scrolling cards from showing through. */}
+          list. The sticky offset clears the fixed AppBar (the shared
+          APP_BAR_HEIGHT), and the opaque background keeps scrolling cards from
+          showing through. On a short viewport (a 400% zoom is a 320x256 CSS
+          viewport) the bar plus this block would cover most of the screen and
+          leave a focused control entirely behind it (WCAG 2.4.11, #3211), so
+          below SHORT_VIEWPORT_MAX_HEIGHT it scrolls with the page instead. */}
       <Surface
         sx={{
           position: 'sticky',
-          top: { xs: 56, sm: 64 },
+          top: APP_BAR_HEIGHT,
+          [`@media (max-height: ${SHORT_VIEWPORT_MAX_HEIGHT_PX}px)`]: { position: 'static' },
           zIndex: 10,
           mb: 1.5,
         }}

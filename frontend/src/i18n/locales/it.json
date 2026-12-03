@@ -443,6 +443,9 @@
       "upload": {
         "dragDrop": "Trascina qui un file CSV o VCF o clicca per selezionare",
         "chooseFile": "Scegli file",
+        "selectedFile": "File selezionato",
+        "continueWithFile": "Continua con questo file",
+        "selectedFileHint": "Le scelte sulle colonne e le decisioni sono conservate. Scegli un altro file qui sotto per ricominciare.",
         "maxSize": "Dimensione massima file: 50MB (VCF) / 20MB (CSV)",
         "supportedFormats": "Formati supportati: CSV (foglio di calcolo), VCF (vCard)",
         "pickFromDevice": "Scegli dai contatti di questo dispositivo",

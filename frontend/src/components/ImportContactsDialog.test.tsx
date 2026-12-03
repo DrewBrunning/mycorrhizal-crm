@@ -1431,12 +1431,62 @@ test('Cancel on the mapping step releases the upload session', async () => {
   expect(cancelImportSession).toHaveBeenCalledWith('sess-1');
 });
 
-test('Back from the mapping step to upload releases the session, and Close then does not repeat it', async () => {
+// --- Issue #3212 (WCAG 3.3.7 Redundant Entry): Back keeps the file ----------
+
+test('Back from the mapping step keeps the file and mapping; Continue returns without re-selecting', async () => {
+  await loadMapping();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Map column Email to' }));
+  fireEvent.click(await screen.findByRole('option', { name: '-- Ignore --' }));
+  fireEvent.click(screen.getByRole('button', { name: /^back$/i }));
+
+  // The upload step names the file already chosen and offers to carry on.
+  expect(screen.getByText('c.csv')).toBeInTheDocument();
+  expect(cancelImportSession).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /continue with this file/i }));
+
+  // Back on the mapping step with the user's choice intact and no new upload.
+  expect(screen.getByText('Sample')).toBeInTheDocument();
+  expect(uploadCSVForImport).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('combobox', { name: 'Map column Email to' })).toHaveTextContent(
+    '-- Ignore --',
+  );
+});
+
+test('Back from the VCF preview keeps the file and the row decisions', async () => {
+  await loadPreview([row({ parsed_contact: { firstname: 'Ada' } })]);
+  fireEvent.click(screen.getByRole('button', { name: /^back$/i }));
+
+  expect(screen.getByText('contact.vcf')).toBeInTheDocument();
+  expect(cancelImportSession).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /continue with this file/i }));
+
+  expect(screen.getByText('Resolve all as merged')).toBeInTheDocument();
+  expect(uploadVCFForImport).toHaveBeenCalledTimes(1);
+});
+
+test('Back keeps the session until Cancel releases it exactly once', async () => {
   await loadMapping();
   fireEvent.click(screen.getByRole('button', { name: /^back$/i }));
-  expect(cancelImportSession).toHaveBeenCalledWith('sess-1');
-  expect(screen.getByRole('button', { name: /choose file/i })).toBeInTheDocument();
+  expect(cancelImportSession).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
+  expect(cancelImportSession).toHaveBeenCalledTimes(1);
+  expect(cancelImportSession).toHaveBeenCalledWith('sess-1');
+});
+
+test('choosing a different file after Back releases the previous session', async () => {
+  await loadMapping();
+  fireEvent.click(screen.getByRole('button', { name: /^back$/i }));
+  expect(cancelImportSession).not.toHaveBeenCalled();
+  vi.mocked(uploadCSVForImport).mockResolvedValue({
+    session_id: 'sess-2',
+    headers: ['Name'],
+    suggested_mappings: [{ csv_column: 'Name', contact_field: 'firstname', group: 0 }],
+    row_count: 1,
+    sample_data: [['Grace']],
+  });
+  selectFile(new File(['Name\nGrace'], 'other.csv', { type: 'text/csv' }));
+  await waitFor(() => expect(cancelImportSession).toHaveBeenCalledWith('sess-1'));
+  await waitFor(() => expect(screen.getByText('Grace')).toBeInTheDocument());
   expect(cancelImportSession).toHaveBeenCalledTimes(1);
 });
 

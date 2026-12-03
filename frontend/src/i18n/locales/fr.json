@@ -443,6 +443,9 @@
       "upload": {
         "dragDrop": "Glissez-déposez un fichier CSV ou VCF ici, ou cliquez pour le sélectionner",
         "chooseFile": "Choisir un fichier",
+        "selectedFile": "Fichier sélectionné",
+        "continueWithFile": "Continuer avec ce fichier",
+        "selectedFileHint": "Vos choix de colonnes et vos décisions sont conservés. Choisissez un autre fichier ci-dessous pour recommencer.",
         "maxSize": "Taille maximale du fichier : 50 Mo (VCF) / 20 Mo (CSV)",
         "supportedFormats": "Formats supportés : CSV (tableur), VCF (vCard)",
         "pickFromDevice": "Choisir parmi les contacts de cet appareil",

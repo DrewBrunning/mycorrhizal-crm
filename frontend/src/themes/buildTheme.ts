@@ -3,6 +3,7 @@
 // plus the theme's optional borderWidth / focusRingWidth -- no colour literals.
 // Standard: docs/design/theme-standards.md.
 import { createTheme, type Theme } from '@mui/material/styles';
+import { APP_BAR_SCROLL_PADDING_CSS } from '../appBarHeight';
 import type { ThemeRoles } from './generated/tokens';
 
 export type ThemeMode = 'light' | 'dark';
@@ -362,7 +363,7 @@ export function buildTheme(
       },
 
       // #194: honour prefers-reduced-motion (WCAG 2.3.3) globally.
-      MuiCssBaseline: { styleOverrides: REDUCED_MOTION },
+      MuiCssBaseline: { styleOverrides: REDUCED_MOTION + APP_BAR_SCROLL_PADDING_CSS },
     },
   });
 }

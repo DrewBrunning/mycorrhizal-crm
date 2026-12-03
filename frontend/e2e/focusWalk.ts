@@ -19,6 +19,27 @@ const PREV_MARKER = 'data-tabwalk-prev';
  */
 export async function describeActiveStop(page: Page): Promise<FocusStop & { tag: string }> {
   return page.evaluate(() => {
+    const isObscured = (node: HTMLElement) => {
+      const r = node.getBoundingClientRect();
+      const x0 = Math.max(r.left, 0);
+      const x1 = Math.min(r.right, window.innerWidth);
+      const y0 = Math.max(r.top, 0);
+      const y1 = Math.min(r.bottom, window.innerHeight);
+      // Wholly outside the viewport is not "covered by content" (e.g. the
+      // skip link parked at left:-9999px); `rendered` and focus-visible rules own that.
+      if (x1 <= x0 || y1 <= y0) return false;
+      const label = node.closest('label');
+      for (let i = 0; i < 5; i++) {
+        for (let j = 0; j < 5; j++) {
+          const hit = document.elementFromPoint(
+            x0 + ((x1 - x0) * (i + 0.5)) / 5,
+            y0 + ((y1 - y0) * (j + 0.5)) / 5,
+          );
+          if (hit && (node.contains(hit) || (label !== null && label.contains(hit)))) return false;
+        }
+      }
+      return true;
+    };
     const describe = (node: HTMLElement) => {
       const tag = node.tagName.toLowerCase();
       const id = node.id ? `#${node.id}` : '';
@@ -37,6 +58,7 @@ export async function describeActiveStop(page: Page): Promise<FocusStop & { tag:
         focusVisible: node.matches(':focus-visible'),
         rendered: rect.width > 0 && rect.height > 0,
         exposed: node.closest('[aria-hidden="true"]') === null && node.closest('[inert]') === null,
+        obscured: isObscured(node),
       };
     };
 
@@ -50,6 +72,7 @@ export async function describeActiveStop(page: Page): Promise<FocusStop & { tag:
         focusVisible: false,
         rendered: false,
         exposed: false,
+        obscured: false,
         followsPrevious: null,
       };
     }
@@ -73,7 +96,12 @@ export async function describeActiveStop(page: Page): Promise<FocusStop & { tag:
  * absolute index: a list that re-renders or a toast that disappears elsewhere
  * on the page shifts every index but leaves relative order intact.
  */
-export async function walkTabOrder(page: Page, maxSteps = 120): Promise<TabWalk> {
+export async function walkTabOrder(
+  page: Page,
+  maxSteps = 120,
+  options: { direction?: 'forward' | 'backward' } = {},
+): Promise<TabWalk> {
+  const backward = options.direction === 'backward';
   const stops: FocusStop[] = [];
   let sawFirst = false;
   let pendingBody = 0;
@@ -81,10 +109,41 @@ export async function walkTabOrder(page: Page, maxSteps = 120): Promise<TabWalk>
   let stalled = 0;
 
   try {
+    if (backward) {
+      // Start from the bottom of the page with nothing focused, so the first
+      // Shift+Tab lands on the last stop and the walk climbs back toward the
+      // fixed app bar (WCAG 2.4.11: the failures only show on the way up).
+      await page.evaluate(() => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+    }
     for (let step = 1; step <= maxSteps; step++) {
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(backward ? 'Shift+Tab' : 'Tab');
       const active = await page.evaluate(
-        ({ elMarker, firstMarker, prevMarker }) => {
+        ({ elMarker, firstMarker, prevMarker, backward }) => {
+          const isObscured = (node: HTMLElement) => {
+            const r = node.getBoundingClientRect();
+            const x0 = Math.max(r.left, 0);
+            const x1 = Math.min(r.right, window.innerWidth);
+            const y0 = Math.max(r.top, 0);
+            const y1 = Math.min(r.bottom, window.innerHeight);
+            // Wholly outside the viewport is not "covered by content" (e.g. the
+            // skip link parked at left:-9999px); `rendered` and focus-visible rules own that.
+            if (x1 <= x0 || y1 <= y0) return false;
+            const label = node.closest('label');
+            for (let i = 0; i < 5; i++) {
+              for (let j = 0; j < 5; j++) {
+                const hit = document.elementFromPoint(
+                  x0 + ((x1 - x0) * (i + 0.5)) / 5,
+                  y0 + ((y1 - y0) * (j + 0.5)) / 5,
+                );
+                if (hit && (node.contains(hit) || (label !== null && label.contains(hit))))
+                  return false;
+              }
+            }
+            return true;
+          };
           const describe = (node: HTMLElement) => {
             const tag = node.tagName.toLowerCase();
             const id = node.id ? `#${node.id}` : '';
@@ -106,6 +165,7 @@ export async function walkTabOrder(page: Page, maxSteps = 120): Promise<TabWalk>
               rendered: rect.width > 0 && rect.height > 0,
               exposed:
                 node.closest('[aria-hidden="true"]') === null && node.closest('[inert]') === null,
+              obscured: isObscured(node),
             };
           };
 
@@ -119,6 +179,7 @@ export async function walkTabOrder(page: Page, maxSteps = 120): Promise<TabWalk>
               focusVisible: false,
               rendered: false,
               exposed: false,
+              obscured: false,
               followsPrevious: null,
               sameAsFirst: false,
               stalledNow: false,
@@ -135,10 +196,13 @@ export async function walkTabOrder(page: Page, maxSteps = 120): Promise<TabWalk>
           const prev = document.querySelector<HTMLElement>(`[${prevMarker}]`);
           const sameAsFirst = first === el;
           const stalledNow = prev === el;
+          // "Next" is the direction of travel: after the previous stop going
+          // forward, before it going backward.
+          const ahead = backward
+            ? Node.DOCUMENT_POSITION_PRECEDING
+            : Node.DOCUMENT_POSITION_FOLLOWING;
           const followsPrevious =
-            prev && prev !== el
-              ? (prev.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-              : null;
+            prev && prev !== el ? (prev.compareDocumentPosition(el) & ahead) !== 0 : null;
 
           if (!first) el.setAttribute(firstMarker, '');
           if (prev && prev !== el) prev.removeAttribute(prevMarker);
@@ -164,7 +228,7 @@ export async function walkTabOrder(page: Page, maxSteps = 120): Promise<TabWalk>
           if (stalledNow) {
             for (const node of document.querySelectorAll<HTMLElement>(tabbable)) {
               if (node === el) continue;
-              if ((el.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) === 0) {
+              if ((el.compareDocumentPosition(node) & ahead) === 0) {
                 continue;
               }
               if (isTabbable(node)) {
@@ -183,7 +247,7 @@ export async function walkTabOrder(page: Page, maxSteps = 120): Promise<TabWalk>
             atEnd,
           };
         },
-        { elMarker: EL_MARKER, firstMarker: FIRST_MARKER, prevMarker: PREV_MARKER },
+        { elMarker: EL_MARKER, firstMarker: FIRST_MARKER, prevMarker: PREV_MARKER, backward },
       );
 
       if (active.tag === 'body') {
