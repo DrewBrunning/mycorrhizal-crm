@@ -77,7 +77,7 @@ Checked with the standard WCAG relative-luminance formula, not assumed:
 
 These four rows are the palette's **whole** AAA claim — 7:1 for those specific token pairs, not for
 every string the app renders. Secondary text on the *card* surfaces (`parchment`) is deliberately
-AA-only at 6.35:1 (light) / 6.78:1 (dark), so the app-wide accessibility gate is WCAG 2.1 **AA**, and
+AA-only at 6.35:1 (light) / 6.78:1 (dark), so the app-wide accessibility gate is WCAG 2.2 **AA**, and
 AAA is claimed only where listed here. The claim is pinned two ways so it cannot silently regress:
 `frontend/src/themeAccessibility.test.ts` recomputes these ratios from the live theme and fails if a
 pair drops below its grade, and `frontend/e2e/accessibility.spec.ts` runs axe's

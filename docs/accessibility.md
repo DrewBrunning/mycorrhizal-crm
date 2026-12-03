@@ -10,9 +10,9 @@ This page says what accessibility standard Mycorrhizal aims for, what each colou
 
 ## Conformance target
 
-**Web.** The web app targets **WCAG 2.1 level AA**. The one declared exception is the opt-in **Lichen** (low-contrast) colour theme, described below. How this is checked automatically (axe scans of every theme, reflow at 320px, text spacing and forced-colors tests) is described in [Testing](development/testing.html).
+**Web.** The web app conforms to **WCAG 2.2 level AA**. The evidence is the [WCAG 2.2 conformance report](accessibility-vpat-wcag-2.2.html), a self-assessment (not a third-party audit) that goes criterion by criterion. The optional **Lichen** (low-contrast) colour theme is not an exception to this claim: it is a conforming alternate version, because the default and every other theme meet contrast criteria 1.4.3 and 1.4.11 and Lichen is reachable only from the settings UI (see [Low contrast](#low-contrast)). How this is checked automatically (axe scans of every theme, reflow at 320px, text spacing and forced-colors tests) is described in [Testing](development/testing.html).
 
-**Android.** The Android app uses the same colour themes and contrast tiers as the web app, and each theme's palette is checked against its tier's contrast floors. It does not declare a separate formal WCAG conformance level. What is checked automatically:
+**Android.** The Android app conforms to **WCAG 2.2 level AA**, applied through [WCAG2ICT](https://www.w3.org/TR/wcag2ict-22/), which adapts the criteria to non-web software; the same report covers it. The app uses the same colour themes and contrast tiers as the web app, and each theme's palette is checked against its tier's contrast floors. What is checked automatically:
 
 - An on-demand accessibility probe (`ComposeA11yChecksTest`, Android 14+) runs the Accessibility Test Framework's checks over the dashboard, a contact's detail and Settings in the Mycorrhizal, Gentian and Inkcap themes, and fails on a missing label. It also measures the contrast of the text it can see on screen against the theme tier's text floor.
 - Every theme has a rendered screenshot in light and dark mode, so contrast is looked at, not only computed.
@@ -43,6 +43,8 @@ Pick a colour theme under **Settings → Appearance → Color theme** (see [User
 
 It is never selected automatically: the high-contrast preference below picks Gentian (the high-contrast theme), never Lichen. It is also the only theme for which the automated `color-contrast` check is skipped.
 
+This does not weaken the conformance claim. Lichen is a conforming alternate version in WCAG's sense: the default theme and every other theme meet 1.4.3 and 1.4.11, Lichen is reachable only from the settings UI (which itself conforms), and you can always choose one of the others.
+
 ## System settings the app follows
 
 - **Light, dark or system default.** Under Appearance → Theme you can choose "Use system default", "Light mode" or "Dark mode". System default follows your device's light/dark preference (`prefers-color-scheme`) and updates live when it changes.
@@ -60,6 +62,6 @@ It is never selected automatically: the high-contrast preference below picks Gen
 
 ## Known limitations
 
-The [WCAG 2.2 conformance report](accessibility-vpat-wcag-2.2.html) lists, criterion by criterion, what meets WCAG 2.2 A and AA today and links an issue for each gap.
+The [WCAG 2.2 conformance report](accessibility-vpat-wcag-2.2.html) lists, criterion by criterion, how the app meets WCAG 2.2 A and AA, and links an issue for any gap. It is a self-assessment; criteria that existed in WCAG 2.1 are kept from regressing by the automated suite and were last checked by hand in earlier audits, as the report explains. Text you enter yourself (notes, custom field values) is outside the claim.
 
 Open accessibility problems are tracked on GitHub: [open issues labelled accessibility](https://github.com/DrewBrunning/mycorrhizal-crm/issues?q=is%3Aissue+is%3Aopen+label%3Aaccessibility). On Android, TalkBack behaviour is checked by hand rather than by an automated test, and the automated probe covers three screens in three themes (text contrast on screen was added in [#3169](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3169)). If you hit a barrier, please open an issue there.

@@ -1,0 +1,1 @@
+- **Accessibility statement** ([#3215](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3215)): the app now claims WCAG 2.2 level AA (was 2.1 AA), with a criterion-by-criterion conformance report to back it.

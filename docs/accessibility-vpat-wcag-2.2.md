@@ -6,13 +6,13 @@ nav_order: 11
 
 # Accessibility conformance report (WCAG 2.2)
 
-This is an Accessibility Conformance Report in the structure of the ITI VPAT 2.5 (WCAG edition) for Mycorrhizal CRM against **WCAG 2.2 levels A and AA**. It is a self-assessment, not a third-party audit. The published conformance claim is still on the [Accessibility](accessibility.html) page, which says WCAG 2.1 AA; this report is the evidence for moving it to 2.2 AA once the open issues below close.
+This is an Accessibility Conformance Report in the structure of the ITI VPAT 2.5 (WCAG edition) for Mycorrhizal CRM against **WCAG 2.2 levels A and AA**. It is a self-assessment, not a third-party audit. The published conformance claim is on the [Accessibility](accessibility.html) page: **WCAG 2.2 level AA** for the web app, and for the Android app as WCAG2ICT. This report is the evidence for it.
 
 | | |
 |---|---|
 | **Name of product** | Mycorrhizal CRM: the web app and the Android app |
-| **Report date** | 2026-12-02 |
-| **Version evaluated** | Source at commit `3154cd241` (after release v1.7.0, in the v1.8.0 milestone) |
+| **Report date** | 2026-12-03 |
+| **Version evaluated** | Source at commit `72a894f79` (after release v1.7.0, in the v1.8.0 milestone) |
 | **Standard** | WCAG 2.2, levels A and AA. For the Android app, WCAG 2.2 is applied through [WCAG2ICT](https://www.w3.org/TR/wcag2ict-22/) |
 | **Tracking issue** | [#3208](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3208) |
 | **Not covered** | Text that users enter themselves (notes, activity text, custom field values), which the author does not control and is outside this claim as WCAG's partial-conformance provision allows. Level AAA criteria (including 2.4.13 Focus Appearance), the CardDAV/CalDAV endpoints (protocol, no UI), and documentation pages |
@@ -22,7 +22,7 @@ This is an Accessibility Conformance Report in the structure of the ITI VPAT 2.5
 
 - **Web:** meets every A and AA criterion. The two failures the spike found are fixed: 2.4.11 *Focus Not Obscured* ([#3210](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3210), [#3211](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3211)) and 3.3.7 *Redundant Entry* in the contacts import dialog ([#3212](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3212)), and a later walk of every route found and fixed two more 2.4.11 failures ([#3227](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3227)).
 - **Android:** meets every A and AA criterion. 2.4.11 *Focus Not Obscured* now passes: a full hardware-keyboard walk on a Pixel 8a and an emulator found three failures, the New contact button covering the focused favourite star, the keyboard hiding the focused Password field, and the closed navigation drawer's invisible items taking keyboard focus, and all three are fixed ([#3218](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3218), [#3219](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3219), [#3223](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3223), [#3214](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3214)). 2.5.7 *Dragging Movements* passes: custom fields have visible Move up and Move down buttons ([#3213](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3213)).
-- **What the move from 2.1 AA to 2.2 AA needs:** nothing in the product: all six criteria WCAG 2.2 adds at A and AA pass on web and Android. The follow-up that changes the published statements is [#3215](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3215).
+- **The move from 2.1 AA to 2.2 AA:** all six criteria WCAG 2.2 adds at A and AA pass on web and Android, so the published statement now claims 2.2 AA ([#3215](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3215)).
 - WCAG 2.2 removes 4.1.1 *Parsing* as obsolete, so it is not listed.
 
 ## How this was evaluated
@@ -101,8 +101,4 @@ Terms: **Supports** means the criterion is met. **Partially Supports** means som
 
 ## Open issues linked from this report
 
-| Issue | Criterion | Platform |
-|---|---|---|
-| [#3215](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3215) Update the accessibility statement to WCAG 2.2 AA once the blockers close | all | Docs |
-
-Report accessibility problems by opening an issue labelled `accessibility`, as described on the [Accessibility](accessibility.html) page.
+None. Report accessibility problems by opening an issue labelled `accessibility`, as described on the [Accessibility](accessibility.html) page.
