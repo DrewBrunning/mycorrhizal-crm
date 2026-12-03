@@ -1,0 +1,114 @@
+---
+title: Accessibility conformance report (WCAG 2.2)
+parent: Using Mycorrhizal
+nav_order: 11
+---
+
+# Accessibility conformance report (WCAG 2.2)
+
+This is an Accessibility Conformance Report in the structure of the ITI VPAT 2.5 (WCAG edition) for Mycorrhizal CRM against **WCAG 2.2 levels A and AA**. It is a self-assessment, not a third-party audit. The published conformance claim is still on the [Accessibility](accessibility.html) page, which says WCAG 2.1 AA; this report is the evidence for moving it to 2.2 AA once the open issues below close.
+
+| | |
+|---|---|
+| **Name of product** | Mycorrhizal CRM: the web app and the Android app |
+| **Report date** | 2026-12-02 |
+| **Version evaluated** | Source at commit `3154cd241` (after release v1.7.0, in the v1.8.0 milestone) |
+| **Standard** | WCAG 2.2, levels A and AA. For the Android app, WCAG 2.2 is applied through [WCAG2ICT](https://www.w3.org/TR/wcag2ict-22/) |
+| **Tracking issue** | [#3208](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3208) |
+| **Not covered** | Level AAA criteria (including 2.4.13 Focus Appearance), the CardDAV/CalDAV endpoints (protocol, no UI), and documentation pages |
+| **Declared exception** | The opt-in **Lichen** low-contrast colour theme knowingly falls below 1.4.3 and 1.4.11. It is never selected automatically; see the [Accessibility](accessibility.html#low-contrast) page |
+
+## Summary
+
+- **Web:** meets every A and AA criterion except three. 2.4.11 *Focus Not Obscured* fails in two situations ([#3210](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3210), [#3211](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3211)), 3.3.7 *Redundant Entry* fails in the contacts import dialog ([#3212](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3212)), and 3.1.2 *Language of Parts* is partial ([#3216](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3216)). 1.4.3 and 1.4.11 are partial only because of the Lichen theme.
+- **Android:** two criteria are partial (2.5.7 in [#3213](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3213), 3.1.2 in [#3216](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3216)) and one has not been evaluated (2.4.11, [#3214](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3214)).
+- **What the move from 2.1 AA to 2.2 AA needs:** close #3210, #3211 and #3212 for web, plus #3213, #3214 and #3216 to extend the claim to Android. Of the six criteria WCAG 2.2 adds at A and AA, 2.5.8, 3.3.8, 2.5.7 (web) and 3.2.6 already pass. The follow-up that changes the published statements is [#3215](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3215).
+- WCAG 2.2 removes 4.1.1 *Parsing* as obsolete, so it is not listed.
+
+## How this was evaluated
+
+Rows are marked in one of two ways:
+
+- **Tested in this spike (2026-12-02).** The criteria new in 2.2 were checked directly. For web, Playwright (Chromium) drove the app with a seeded account over the dashboard, contact list, contact detail, contact edit, settings, circles, activities, households, search, occasions, trash and data routes at 1280×720, 375×800 and 320×256 (400% zoom of 1280×1024), with reduced motion on. For 2.4.11 it pressed Tab and Shift+Tab and, after each press, hit-tested the focused element's area with `document.elementFromPoint`; an element no point of which hits it is entirely obscured. For 2.5.8 it ran axe-core 4.14.0 `target-size` on the same routes and sizes (no violations, no incomplete results). 3.3.7, 3.3.8, 2.5.7 and 3.2.6 were checked by reading the code for every multi-step flow, sign-in path and drag interaction. Android was checked by code review only, not on a device.
+- **† Carried from existing evidence.** The criteria that already existed in 2.1 were not re-tested by hand. They rest on the project's existing automated and manual evidence: the axe sweep over every route (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` tags) in light and dark, the keyboard walk, 320px reflow, text spacing and forced-colors tests, the per-theme palette checks, the Android accessibility probe and screen sweep, and earlier audits ([#148](https://github.com/DrewBrunning/mycorrhizal-crm/issues/148), [#1717](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1717), [#2920](https://github.com/DrewBrunning/mycorrhizal-crm/issues/2920)). The suite is described in [Testing](development/testing.html). Automated checks find only part of the defects, and the screen reader checks (Orca on the web, TalkBack on Android) are manual.
+
+Terms: **Supports** means the criterion is met. **Partially Supports** means some content does not meet it. **Does Not Support** means most content does not. **Not Applicable** means the criterion does not apply. **Not Evaluated** means it has not been checked.
+
+## Table 1: Level A
+
+| Criterion | Web | Android | Remarks and explanations |
+|---|---|---|---|
+| 1.1.1 Non-text Content | Supports † | Supports † | axe name rules on every route; `accessibleNames.spec.ts`; Android `assertAccessibleSemantics` requires a name on every icon-only control. |
+| 1.2.1 Audio-only and Video-only (Prerecorded) | Not Applicable | Not Applicable | The app embeds no audio or video; attachments are downloaded files. |
+| 1.2.2 Captions (Prerecorded) | Not Applicable | Not Applicable | As 1.2.1. |
+| 1.2.3 Audio Description or Media Alternative (Prerecorded) | Not Applicable | Not Applicable | As 1.2.1. |
+| 1.3.1 Info and Relationships | Supports † | Supports † | axe structure rules, the `heading-order` gate and ARIA reference-integrity checks. |
+| 1.3.2 Meaningful Sequence | Supports † | Supports † | Document order is asserted against focus order; Android uses the Compose semantics tree order. |
+| 1.3.3 Sensory Characteristics | Supports † | Supports † | Instructions use visible labels. The Inkcap theme carries meaning without hue. |
+| 1.4.1 Use of Color | Supports † | Supports † | Selection and state use a non-colour indicator (see [#3100](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3100)); axe `link-in-text-block`. |
+| 1.4.2 Audio Control | Not Applicable | Not Applicable | The app plays no audio. |
+| 2.1.1 Keyboard | Supports † | Supports † | Keyboard walk and widget matrix e2e tests; Android D-pad and keyboard focus ring ([#3108](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3108)). |
+| 2.1.2 No Keyboard Trap | Supports † | Supports † | The keyboard walk fails on a trap; dialogs trap Tab intentionally and release on Escape. |
+| 2.1.4 Character Key Shortcuts | Supports † | Not Applicable | The only shortcut is Ctrl+K (a modifier). No single-key shortcuts exist in `frontend/src`. |
+| 2.2.1 Timing Adjustable | Supports † | Supports † | The session-expired gate re-authenticates in place without losing the page's state. Android's quick-capture auto-dismiss stops on first interaction ([#201](https://github.com/DrewBrunning/mycorrhizal-crm/issues/201)). |
+| 2.2.2 Pause, Stop, Hide | Supports † | Supports † | No auto-updating or moving content; the network graph settles instantly under reduced motion. |
+| 2.3.1 Three Flashes or Below Threshold | Supports † | Supports † | No flashing content. |
+| 2.4.1 Bypass Blocks | Supports † | Not Applicable | Skip link is the first tab stop and moves focus into `#main-content` (tested). Android: WCAG2ICT scopes this to sets of documents. |
+| 2.4.2 Page Titled | Supports † | Supports † | Route changes are announced and screen titles take focus ([#1917](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1917), [#1922](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1922)). |
+| 2.4.3 Focus Order | Supports † | Supports † | Focus-order rules in the keyboard walk; Android focuses the screen title on entry. |
+| 2.4.4 Link Purpose (In Context) | Supports † | Supports † | axe `link-name` and the repeated-accessible-name check ([#2911](https://github.com/DrewBrunning/mycorrhizal-crm/issues/2911)). |
+| 2.5.1 Pointer Gestures | Supports † | Supports † | No path-based or multipoint gesture is required. The network graph's pan and zoom have button alternatives ([#190](https://github.com/DrewBrunning/mycorrhizal-crm/issues/190)). |
+| 2.5.2 Pointer Cancellation | Supports † | Supports † | Standard MUI and Compose controls act on release. |
+| 2.5.3 Label in Name | Supports † | Supports † | `label-content-name-mismatch` is a blocking rule ([#2906](https://github.com/DrewBrunning/mycorrhizal-crm/issues/2906)); Android `SettingsScreenTest` checks it. |
+| 2.5.4 Motion Actuation | Not Applicable | Not Applicable | No function is triggered by device motion. |
+| 3.1.1 Language of Page | Supports † | Supports † | `<html lang>` follows the UI language; Android uses the system locale. |
+| 3.2.1 On Focus | Supports † | Supports † | No context change on focus. |
+| 3.2.2 On Input | Supports † | Supports † | No context change on input without a submit control. |
+| **3.2.6 Consistent Help** (new in 2.2) | Not Applicable | Not Applicable | *Tested.* This is a self-hosted app with no operator support channel, and no human contact details, contact mechanism or chat repeat across pages. The per-section "About …" info buttons describe what a section is for and are not a repeated help mechanism; if a help link is ever added to the app shell, re-check. |
+| 3.3.1 Error Identification | Supports † | Supports † | Field errors are text and announced; the 503 spec asserts the assertive region. |
+| 3.3.2 Labels or Instructions | Supports † | Supports † | axe `label`; MUI labels and helper text. |
+| **3.3.7 Redundant Entry** (new in 2.2) | **Partially Supports** | Supports | *Tested (code).* Web: in the contacts import dialog, Back from the mapping or preview step discards the uploaded file, mapping and row choices, so the user must select the same file again ([#3212](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3212)). The source-import wizard has no Back button, and the circle/tag triage stepper keeps its state. Confirming a new password twice in the reset dialog is an allowed exception. Android: login, two-factor, the contact form and merge ask for nothing twice; the Android import flow was not walked. |
+| 4.1.2 Name, Role, Value | Supports † | Supports † | axe ARIA rules and `accessibleNames.spec.ts`; Android ATF probe. |
+| 4.1.3 Status Messages | Supports † | Supports † | Save, restore, delete and failure announcements are asserted (`expectLiveAnnouncement`); bulk-selection count ([#1918](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1918)). |
+
+## Table 2: Level AA
+
+| Criterion | Web | Android | Remarks and explanations |
+|---|---|---|---|
+| 1.2.4 Captions (Live) | Not Applicable | Not Applicable | No live media. |
+| 1.2.5 Audio Description (Prerecorded) | Not Applicable | Not Applicable | No media. |
+| 1.3.4 Orientation | Supports † | Supports † | No orientation lock on the web or in the Android manifest. |
+| 1.3.5 Identify Input Purpose | Supports † | Supports † | Sign-in, registration, password change and reset fields carry `autocomplete` tokens (`username`, `email`, `current-password`, `new-password`, `one-time-code`); Android tags username and password with autofill content types. |
+| 1.4.3 Contrast (Minimum) | **Partially Supports** | **Partially Supports** | Every theme except Lichen meets 4.5:1 text and 3:1 large text, checked by the palette tests, axe in every theme and the Android ATF text-contrast probe. Lichen is opt-in and knowingly below the minimum (declared exception). |
+| 1.4.4 Resize Text | Supports † | Supports † | Reflow at 200% and 400%; Android layouts are screenshot-tested at font scales 1.0 and 2.0. |
+| 1.4.5 Images of Text | Supports † | Supports † | Text is real text. |
+| 1.4.10 Reflow | Supports † | Supports † | No horizontal page scroll at 320 CSS px on the dashboard, contacts list and settings (`a11yViewport.spec.ts`); all routes are also swept at 375px. |
+| 1.4.11 Non-text Contrast | **Partially Supports** | **Partially Supports** | Control outlines, focus rings and state indicators use the `border.strong` token and meet 3:1 in every theme except Lichen (see [#3096](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3096)). Lichen is the declared exception. |
+| 1.4.12 Text Spacing | Supports † | Not Applicable | Tested by injecting the spacing overrides. WCAG2ICT limits this to markup content. |
+| 1.4.13 Content on Hover or Focus | Supports † | Not Applicable | MUI tooltips are dismissible (Escape), hoverable and persistent. Android has no hover content. |
+| 2.4.5 Multiple Ways | Supports † | Not Applicable | Navigation drawer, global search (Ctrl+K) and contact filters. Android: WCAG2ICT scopes this to sets of documents. |
+| 2.4.6 Headings and Labels | Supports † | Supports † | `heading-order` gate; accessible names are descriptive. |
+| 2.4.7 Focus Visible | Supports † | Supports † | `:focus-visible` outline on `MuiButtonBase` in every theme; Android focus ring in the theme's focus colour ([#3108](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3108)). |
+| **2.4.11 Focus Not Obscured (Minimum)** (new in 2.2) | **Partially Supports** | **Not Evaluated** | *Tested.* Web: the app bar is `position: fixed` and nothing sets `scroll-padding-top` globally. When focus moves up (Shift+Tab) to a control already in the viewport near its top edge, the page does not scroll and the control stays entirely under the app bar. Seen on settings (all three viewport sizes), the dashboard at 375px, activities and occasions at 320px ([#3210](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3210)). At 320×256 the sticky contacts filter block also covers focused controls going forward ([#3211](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3211)). Forward Tab at 1280×720 and 375×800 was clean. Android has no automated check and was not tried with a hardware keyboard ([#3214](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3214)). |
+| **2.5.7 Dragging Movements** (new in 2.2) | Supports | **Partially Supports** | *Tested (code).* Web: the import drop zone has a file picker; custom-field reordering has move up/down buttons; the network graph has pan/zoom buttons. Android: the custom-field list reorders by long-press drag, and move up/down exist only as TalkBack custom actions, with no on-screen alternative ([#3213](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3213)). No other drag-only interaction was found on Android. |
+| **2.5.8 Target Size (Minimum)** (new in 2.2) | Supports | Supports † | *Tested.* Web: axe `target-size` reported no violations or incomplete results on 12 routes at 3 viewport sizes, and the populated sweep (`a11ySweepPopulated.spec.ts`) enforces it nightly. Android: icon-only controls are asserted at 48dp by `assertAccessibleSemantics`, and the ATF probe checks touch target size. |
+| 3.1.2 Language of Parts | **Partially Supports** | **Partially Supports** | Interface text is in one language and `<html lang>` is right. Free text a user types (notes, activity text, custom values) is not tagged when it is in another language, so a screen reader reads it with the interface voice. Proper names are exempt. Tracked in [#3216](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3216), which uses the contact's preferred language. |
+| 3.2.3 Consistent Navigation | Supports † | Not Applicable | One shell and drawer on every route. Android: WCAG2ICT scopes this to sets of documents. |
+| 3.2.4 Consistent Identification | Supports † | Not Applicable | Shared components and icons carry the same names. Android: as 3.2.3. |
+| 3.3.3 Error Suggestion | Supports † | Supports † | Validation messages say what to fix. |
+| 3.3.4 Error Prevention (Legal, Financial, Data) | Supports † | Supports † | Deletes go to Trash first and are restorable; account deletion and permanent delete require confirmation; imports show a review step. |
+| **3.3.8 Accessible Authentication (Minimum)** (new in 2.2) | Supports | Supports | *Tested (code).* Password fields allow paste and password managers (`autocomplete="current-password"` / `"new-password"`, no `onPaste` handler, no `autocomplete="off"` on sign-in). A passkey is offered as an alternative (sign-in and as a second factor), and the one-time code field carries `autocomplete="one-time-code"`. No step asks the user to solve a puzzle, recall, or transcribe without an assist. Android: username and password use autofill content types and the two-factor code field accepts paste, with the passkey as an alternative. |
+
+## Open issues linked from this report
+
+| Issue | Criterion | Platform |
+|---|---|---|
+| [#3210](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3210) Fixed app bar hides focused controls on Shift+Tab | 2.4.11 | Web |
+| [#3211](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3211) Sticky contacts filter bar hides focused controls at 400% zoom | 2.4.11 | Web |
+| [#3212](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3212) Import dialog Back discards the uploaded file | 3.3.7 | Web |
+| [#3213](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3213) Custom-field reorder has no on-screen alternative to dragging | 2.5.7 | Android |
+| [#3214](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3214) Verify focus not obscured with a hardware keyboard | 2.4.11 | Android |
+| [#3216](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3216) Language of a contact's free text | 3.1.2 | Web and Android |
+| [#3215](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3215) Update the accessibility statement to WCAG 2.2 AA once the blockers close | all | Docs |
+
+Report accessibility problems by opening an issue labelled `accessibility`, as described on the [Accessibility](accessibility.html) page.

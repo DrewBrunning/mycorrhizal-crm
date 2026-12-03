@@ -60,4 +60,6 @@ It is never selected automatically: the high-contrast preference below picks Gen
 
 ## Known limitations
 
+The [WCAG 2.2 conformance report](accessibility-vpat-wcag-2.2.html) lists, criterion by criterion, what meets WCAG 2.2 A and AA today and links an issue for each gap.
+
 Open accessibility problems are tracked on GitHub: [open issues labelled accessibility](https://github.com/DrewBrunning/mycorrhizal-crm/issues?q=is%3Aissue+is%3Aopen+label%3Aaccessibility). On Android, TalkBack behaviour is checked by hand rather than by an automated test, and the automated probe covers three screens in three themes (text contrast on screen was added in [#3169](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3169)). If you hit a barrier, please open an issue there.
