@@ -19,7 +19,6 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -227,17 +226,15 @@ private fun FieldDefinitionListItem(
             )
         }
         // WCAG 2.5.7: visible single-tap alternatives to the drag below (issue #3213).
-        IconButton(
+        AccessibleIconButton(
             onClick = onMoveUp,
-            enabled = canMoveUp && !reordering,
-            modifier = Modifier.size(48.dp)
+            enabled = canMoveUp && !reordering
         ) {
             Icon(Icons.Outlined.ArrowUpward, contentDescription = moveUpLabel)
         }
-        IconButton(
+        AccessibleIconButton(
             onClick = onMoveDown,
-            enabled = canMoveDown && !reordering,
-            modifier = Modifier.size(48.dp)
+            enabled = canMoveDown && !reordering
         ) {
             Icon(Icons.Outlined.ArrowDownward, contentDescription = moveDownLabel)
         }
