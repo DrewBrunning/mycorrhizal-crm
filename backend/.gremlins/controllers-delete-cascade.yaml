@@ -46,6 +46,7 @@ unleash:
         - ^export_loss\.go$
         - ^external_activity_controller\.go$
         - ^external_identity_controller\.go$
+        - ^favorite_countries_controller\.go$
         - ^feed_controller\.go$
         - ^field_definition_controller\.go$
         - ^geopulse_controller\.go$

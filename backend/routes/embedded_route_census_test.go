@@ -239,6 +239,8 @@ var embeddedRouteRows = []embeddedRouteRow{
 		"PATCH /api/v1/relationship-edges/:id/accept",
 		"PATCH /api/v1/users/date-format",
 		"PATCH /api/v1/users/enabled-contact-fields",
+		"GET /api/v1/users/favorite-countries",
+		"PATCH /api/v1/users/favorite-countries",
 		"PATCH /api/v1/users/hide-empty-fields",
 		"PATCH /api/v1/users/language",
 		"PATCH /api/v1/users/me/self-contact",

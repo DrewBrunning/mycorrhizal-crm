@@ -316,6 +316,8 @@ func buildTable(s seeded) map[string]authzRow {
 		"PATCH /api/v1/users/dav-password-policy":          {class: classProtected},
 		"GET /api/v1/users/enabled-contact-fields":         {class: classProtected},
 		"PATCH /api/v1/users/enabled-contact-fields":       {class: classProtected},
+		"GET /api/v1/users/favorite-countries":             {class: classProtected},
+		"PATCH /api/v1/users/favorite-countries":           {class: classProtected},
 		"PATCH /api/v1/users/hide-empty-fields":            {class: classProtected},
 		"GET /api/v1/users/me":                             {class: classProtected},
 		"DELETE /api/v1/account":                           {class: classProtected},
