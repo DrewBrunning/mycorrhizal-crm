@@ -121,7 +121,7 @@ export async function walkTabOrder(
     for (let step = 1; step <= maxSteps; step++) {
       await page.keyboard.press(backward ? 'Shift+Tab' : 'Tab');
       const active = await page.evaluate(
-        ({ elMarker, firstMarker, prevMarker, backward }) => {
+        async ({ elMarker, firstMarker, prevMarker, backward }) => {
           const isObscured = (node: HTMLElement) => {
             const r = node.getBoundingClientRect();
             const x0 = Math.max(r.left, 0);
@@ -238,9 +238,27 @@ export async function walkTabOrder(
             }
           }
 
+          const described = describe(el);
+          // The skip link covers the app bar's left controls only while it holds
+          // focus, and main (#3225) saw the hit test land on it for a control
+          // focused one Tab later. Real obscuring (a fixed bar over the control)
+          // persists, so re-sample after two frames before reporting it.
+          if (described.obscured) {
+            await new Promise<void>((resolve) => {
+              const timer = setTimeout(resolve, 150);
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  clearTimeout(timer);
+                  resolve();
+                }),
+              );
+            });
+            described.obscured = document.activeElement === el && isObscured(el);
+          }
+
           return {
             tag: el.tagName.toLowerCase(),
-            ...describe(el),
+            ...described,
             followsPrevious,
             sameAsFirst,
             stalledNow,
