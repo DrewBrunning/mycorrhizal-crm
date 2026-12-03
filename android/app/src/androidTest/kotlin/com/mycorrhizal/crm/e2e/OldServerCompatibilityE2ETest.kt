@@ -94,7 +94,9 @@ class OldServerCompatibilityE2ETest {
         compose.onNode(
             hasText("Password") and hasSetTextAction()
         ).performTextInput(E2eConfig.SEED_PASSWORD)
-        compose.onNodeWithText("Sign in").performClick()
+        // #3229: LoginScreen now has imePadding (#3219); with the soft keyboard up the
+        // button can sit below the visible area, so scroll to it before tapping.
+        compose.onNodeWithText("Sign in").performScrollTo().performClick()
 
         // The real v1.0.0 baseline server is AT the floor, not below it: the
         // "server too old" gate must not fire, and the app must reach the
