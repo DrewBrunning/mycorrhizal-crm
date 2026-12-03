@@ -2020,6 +2020,8 @@ export type ImportResult = {
 };
 
 export type ImportRowEdit = {
+  anniversary?: string;
+  birthday?: string;
   email?: string;
   firstname?: string;
   lastname?: string;

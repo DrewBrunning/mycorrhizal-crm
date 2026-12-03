@@ -548,6 +548,10 @@
         "fixLastName": "Cognome",
         "fixEmail": "E-mail",
         "fixPhone": "Telefono",
+        "fixDate": "Correggi la data",
+        "fixBirthday": "Compleanno",
+        "fixAnniversary": "Anniversario",
+        "dateFixSaved": "Correzione della data salvata",
         "saveFix": "Salva correzione",
         "willRecheck": "Verrà ricontrollato durante l’importazione",
         "cannotFixHere": "Questo errore non si può correggere qui: salti la riga o modifichi il contatto dopo l’importazione"
@@ -4403,6 +4407,7 @@
       "import_field_mapping_target_invalid": "Un valore importato può essere inserito solo in un campo personalizzato valido per i contatti",
       "import_field_mapping_unknown_field": "Scegli un campo esistente per «{{property}}» o scegli un'altra azione.",
       "import_field_mappings_invalid": "{{reason}}",
+      "import_row_date_invalid": "La riga {{row}} contiene una data non valida. Usa AAAA-MM-GG, oppure --MM-GG senza anno",
       "import_file_unreadable": "{{reason}}",
       "integration_request_body_invalid": "{{reason}}",
       "integration_save_failed": "{{reason}}",

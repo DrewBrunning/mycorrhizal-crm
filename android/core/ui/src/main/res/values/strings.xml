@@ -2174,6 +2174,7 @@
     <string name="import_row_fix_saved">Fix saved — checked again on import</string>
     <string name="import_row_unfixable">This error can\'t be fixed here — skip the row or edit the contact after import</string>
     <string name="import_row_fix_save">Save fix</string>
+    <string name="import_row_fix_date">Fix date</string>
     <string name="import_report_title">Rows not imported</string>
     <string name="import_report_row">Row %1$d · %2$s</string>
     <!-- #2950: import history never stores an email or phone (#2563), so a nameless row has no stored name. -->
@@ -3524,6 +3525,7 @@
     <string name="error_reason_import_field_mapping_target_invalid">An imported value can only go into a custom field that applies to contacts</string>
     <string name="error_reason_import_field_mapping_unknown_field">Choose an existing field for “%1$s”, or pick another action.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
+    <string name="error_reason_import_row_date_invalid">Row %1$d has a date that is not valid. Use YYYY-MM-DD, or --MM-DD without a year</string>
     <string name="error_reason_import_file_unreadable">%1$s</string>
     <string name="error_reason_integration_request_body_invalid">%1$s</string>
     <string name="error_reason_integration_save_failed">%1$s</string>

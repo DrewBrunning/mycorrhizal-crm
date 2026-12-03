@@ -2218,6 +2218,7 @@
     <string name="import_row_fix_saved">Correction enregistrée — revérifiée à l’import</string>
     <string name="import_row_unfixable">Cette erreur ne peut pas être corrigée ici : ignorez la ligne ou modifiez le contact après l’import</string>
     <string name="import_row_fix_save">Enregistrer la correction</string>
+    <string name="import_row_fix_date">Corriger la date</string>
     <string name="import_report_title">Lignes non importées</string>
     <string name="import_report_row">Ligne %1$d · %2$s</string>
     <string name="import_report_no_name">Nom non conservé</string>
@@ -3613,6 +3614,7 @@
     <string name="error_reason_import_field_mapping_target_invalid">Une valeur importée ne peut aller que dans un champ personnalisé qui s\'applique aux contacts</string>
     <string name="error_reason_import_field_mapping_unknown_field">Choisissez un champ existant pour « %1$s » ou choisissez une autre action.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
+    <string name="error_reason_import_row_date_invalid">La ligne %1$d contient une date non valide. Utilisez AAAA-MM-JJ, ou --MM-JJ sans année</string>
     <string name="error_reason_import_file_unreadable">%1$s</string>
     <string name="error_reason_integration_request_body_invalid">%1$s</string>
     <string name="error_reason_integration_save_failed">%1$s</string>

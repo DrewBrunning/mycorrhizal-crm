@@ -187,7 +187,11 @@ data class ImportRowEdit(
     val firstname: String? = null,
     val lastname: String? = null,
     val email: String? = null,
-    val phone: String? = null
+    val phone: String? = null,
+    /** Issue #2720: repairs (`YYYY-MM-DD` / `--MM-DD`) or, when empty, clears the row's birthday. */
+    val birthday: String? = null,
+    /** Issue #2720: as [birthday], for the anniversary. */
+    val anniversary: String? = null
 )
 
 /**

@@ -36,7 +36,9 @@ import com.mycorrhizal.crm.model.network.ImportDiagnostic
 import com.mycorrhizal.crm.model.network.ImportMergeDiff
 import com.mycorrhizal.crm.model.network.ImportRowEdit
 import com.mycorrhizal.crm.model.network.ImportRowPreview
+import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
@@ -75,6 +77,9 @@ fun ImportReviewStep(
     // forced to skip.
     val rowEditsSupported = isServerFeatureSupported(ServerFeature.IMPORT_ROW_EDITS)
     val rowEditSave = onRowEditSave.takeIf { rowEditsSupported }
+    // Issue #2720: a server older than v1.8.0 ignores the `birthday`/`anniversary` fields of a
+    // row edit, so the date rows are offered only when it understands them.
+    val dateEditsSupported = isServerFeatureSupported(ServerFeature.IMPORT_ROW_DATE_EDITS)
 
     Column(modifier = modifier.fillMaxSize()) {
         Text(
@@ -113,7 +118,8 @@ fun ImportReviewStep(
                     action = rowActions[row.rowIndex] ?: row.suggestedAction,
                     onActionChange = { action -> onRowActionChange(row.rowIndex, action) },
                     edit = rowEdits[row.rowIndex],
-                    onEditSave = rowEditSave
+                    onEditSave = rowEditSave,
+                    dateEditsSupported = dateEditsSupported
                 )
             }
         }
@@ -189,8 +195,11 @@ private fun ImportRowCard(
     action: String,
     onActionChange: (String) -> Unit,
     edit: ImportRowEdit?,
-    onEditSave: ((ImportRowEdit) -> Unit)?
+    onEditSave: ((ImportRowEdit) -> Unit)?,
+    dateEditsSupported: Boolean
 ) {
+    // Issue #2720: the dates this row's warnings say were dropped, repairable in the fix form.
+    val dateConcepts = if (dateEditsSupported) row.dateWarningConcepts() else emptyList()
     val hasErrors = row.validationErrors.isNotEmpty()
     // Issue #2186: a saved fix re-enables the decision chips for an errored row.
     val fixed = hasErrors && edit != null
@@ -263,7 +272,7 @@ private fun ImportRowCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        row.diagnostics?.forEach { diagnostic ->
+        row.diagnostics?.filterNot { it.isRepairedBy(edit) }?.forEach { diagnostic ->
             // Issue #2641: adapter notes (e.g. "name taken from email"). A warning (issue #2653:
             // an invalid birthday was dropped, the row still imports) is localized by concept and
             // is not an error, so it gets the tertiary colour; info is a plain note. Not live:
@@ -285,8 +294,14 @@ private fun ImportRowCard(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        } else if (hasErrors && onEditSave != null) {
-            RowFixSection(row = row, edit = edit, onSave = onEditSave)
+        } else if (onEditSave != null && (hasErrors || dateConcepts.isNotEmpty())) {
+            RowFixSection(
+                row = row,
+                edit = edit,
+                dateConcepts = dateConcepts,
+                nameFixable = hasErrors,
+                onSave = onEditSave
+            )
         }
         row.mergeDiff?.let { MergeDiffSummary(it) }
         // #2948: the decision chips wrap onto another line as whole words at large font sizes.
@@ -318,6 +333,8 @@ private fun ImportRowCard(
 private fun RowFixSection(
     row: ImportRowPreview,
     edit: ImportRowEdit?,
+    dateConcepts: List<String>,
+    nameFixable: Boolean,
     onSave: (ImportRowEdit) -> Unit
 ) {
     var fixing by rememberSaveable(row.rowIndex) { mutableStateOf(false) }
@@ -329,7 +346,11 @@ private fun RowFixSection(
             TextButton(onClick = { fixing = true }, modifier = Modifier.focusRing()) {
                 Text(
                     stringResource(
-                        if (edit != null) R.string.import_row_fix_edit else R.string.import_row_fix
+                        when {
+                            edit != null -> R.string.import_row_fix_edit
+                            nameFixable -> R.string.import_row_fix
+                            else -> R.string.import_row_fix_date
+                        }
                     )
                 )
             }
@@ -356,14 +377,43 @@ private fun RowFixSection(
             }
         )
     }
+    // The warned date was dropped by the importer, so the field starts empty and only a typed
+    // value is sent.
+    val dateDraft = remember(row.rowIndex) {
+        mutableStateOf(
+            dateConcepts.associateWith { concept ->
+                (if (concept == DATE_BIRTHDAY) edit?.birthday else edit?.anniversary).orEmpty()
+            }
+        )
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FIX_FIELDS.forEach { key ->
-            ThemedOutlinedTextField(
-                value = draft.value.getValue(key),
-                onValueChange = { draft.value = draft.value + (key to it) },
-                label = { Text(stringResource(fixLabelRes(key))) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("import-fix-$key")
+        if (nameFixable) {
+            FIX_FIELDS.forEach { key ->
+                ThemedOutlinedTextField(
+                    value = draft.value.getValue(key),
+                    onValueChange = { draft.value = draft.value + (key to it) },
+                    label = { Text(stringResource(fixLabelRes(key))) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("import-fix-$key")
+                )
+            }
+        }
+        dateConcepts.forEach { concept ->
+            DateField(
+                value = dateDraft.value.getValue(concept),
+                onValueChange = { dateDraft.value = dateDraft.value + (concept to it) },
+                label = stringResource(
+                    if (concept ==
+                        DATE_BIRTHDAY
+                    ) {
+                        R.string.import_field_birthday
+                    } else {
+                        R.string.import_field_anniversary
+                    }
+                ),
+                mode = DateFieldMode.PARTIAL,
+                testTag = "import-fix-$concept",
+                modifier = Modifier.fillMaxWidth()
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -371,9 +421,10 @@ private fun RowFixSection(
                 onClick = {
                     // Only the fields the user actually changed are sent; "" removes an entry.
                     val changed = FIX_FIELDS.filter {
-                        draft.value.getValue(
-                            it
-                        ) != original.getValue(it)
+                        nameFixable &&
+                            draft.value.getValue(
+                                it
+                            ) != original.getValue(it)
                     }
                         .associateWith { draft.value.getValue(it) }
                     onSave(
@@ -382,7 +433,9 @@ private fun RowFixSection(
                             firstname = changed["firstname"],
                             lastname = changed["lastname"],
                             email = changed["email"],
-                            phone = changed["phone"]
+                            phone = changed["phone"],
+                            birthday = dateDraft.value[DATE_BIRTHDAY]?.takeIf { it.isNotBlank() },
+                            anniversary = dateDraft.value[DATE_ANNIVERSARY]?.takeIf { it.isNotBlank() }
                         )
                     )
                     fixing = false
@@ -396,6 +449,9 @@ private fun RowFixSection(
         }
     }
 }
+
+private const val DATE_BIRTHDAY = "birthday"
+private const val DATE_ANNIVERSARY = "anniversary"
 
 private val FIX_FIELDS = listOf("firstname", "lastname", "email", "phone")
 

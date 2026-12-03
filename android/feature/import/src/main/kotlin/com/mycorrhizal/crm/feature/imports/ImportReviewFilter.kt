@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.imports
 
+import com.mycorrhizal.crm.model.network.ImportDiagnostic
 import com.mycorrhizal.crm.model.network.ImportRowEdit
 import com.mycorrhizal.crm.model.network.ImportRowIssue
 import com.mycorrhizal.crm.model.network.ImportRowPreview
@@ -106,4 +107,17 @@ fun importIssuesToCsv(issues: List<ImportRowIssue>): String {
         ).joinToString(",")
     }
     return lines.joinToString("\r\n") + "\r\n"
+}
+
+/** Issue #2720: the date concepts a row's warn diagnostics name, birthday first. */
+internal fun ImportRowPreview.dateWarningConcepts(): List<String> =
+    listOf("birthday", "anniversary").filter { concept ->
+        diagnostics.orEmpty().any { it.concept == concept && it.severity == "warn" }
+    }
+
+/** Issue #2720: a saved date edit replaces that concept's "not imported" warning. */
+internal fun ImportDiagnostic.isRepairedBy(edit: ImportRowEdit?): Boolean = when (concept) {
+    "birthday" -> edit?.birthday != null
+    "anniversary" -> edit?.anniversary != null
+    else -> false
 }

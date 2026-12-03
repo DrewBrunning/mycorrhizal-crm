@@ -20014,6 +20014,16 @@
       "name": "ImportRowEdit",
       "properties": [
         {
+          "name": "anniversary",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "birthday",
+          "type": "string",
+          "required": false
+        },
+        {
           "name": "email",
           "type": "string",
           "required": false
