@@ -1202,6 +1202,35 @@
     <string name="reminder_delete_confirm">Delete this reminder? \"%1$s\"</string>
     <string name="cd_delete_reminder">Delete reminder</string>
     <string name="reminder_overdue">Overdue</string>
+    <string name="reminders_group_overdue">Overdue</string>
+    <string name="reminders_group_upcoming">Upcoming</string>
+    <string name="reminder_relative_today">today</string>
+    <string name="reminder_relative_yesterday">yesterday</string>
+    <string name="reminder_relative_tomorrow">tomorrow</string>
+    <plurals name="reminder_relative_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="reminder_relative_days_in">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_ago">
+        <item quantity="one">%1$d week ago</item>
+        <item quantity="other">%1$d weeks ago</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_in">
+        <item quantity="one">in %1$d week</item>
+        <item quantity="other">in %1$d weeks</item>
+    </plurals>
+    <plurals name="reminder_relative_months_ago">
+        <item quantity="one">%1$d month ago</item>
+        <item quantity="other">%1$d months ago</item>
+    </plurals>
+    <plurals name="reminder_relative_months_in">
+        <item quantity="one">in %1$d month</item>
+        <item quantity="other">in %1$d months</item>
+    </plurals>
     <string name="reminder_flexible">Flexible</string>
     <string name="date_field_pick_date">Pick a date</string>
     <string name="date_field_type_date">Type a date</string>
@@ -2187,6 +2216,7 @@
     <string name="import_row_fix_saved">Fix saved — checked again on import</string>
     <string name="import_row_unfixable">This error can\'t be fixed here — skip the row or edit the contact after import</string>
     <string name="import_row_fix_save">Save fix</string>
+    <string name="import_row_fix_date">Fix date</string>
     <string name="import_report_title">Rows not imported</string>
     <string name="import_report_row">Row %1$d · %2$s</string>
     <!-- #2950: import history never stores an email or phone (#2563), so a nameless row has no stored name. -->
@@ -3537,6 +3567,7 @@
     <string name="error_reason_import_field_mapping_target_invalid">An imported value can only go into a custom field that applies to contacts</string>
     <string name="error_reason_import_field_mapping_unknown_field">Choose an existing field for “%1$s”, or pick another action.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
+    <string name="error_reason_import_row_date_invalid">A date is not valid (row %1$d). Use YYYY-MM-DD, or \u002D\u002DMM-DD without a year</string>
     <string name="error_reason_import_file_unreadable">%1$s</string>
     <string name="error_reason_integration_request_body_invalid">%1$s</string>
     <string name="error_reason_integration_save_failed">%1$s</string>

@@ -114,6 +114,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -172,6 +173,9 @@ import com.mycorrhizal.crm.model.util.DateFormat.display
 import com.mycorrhizal.crm.ui.LocalDrawerOpen
 import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.address.AddressFormats
+import com.mycorrhizal.crm.ui.address.PhoneDisplay
+import com.mycorrhizal.crm.ui.address.displayText
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AmbientExplanation
 import com.mycorrhizal.crm.ui.components.AppCard
@@ -2900,8 +2904,9 @@ private fun PhoneRow(phone: Phone) {
     ) {
         // M7: the type is `features[0] ?: contexts[0]` (web parity), matching what
         // the form's type dropdown reads. `label` is X-ABLabel, not the type.
+        // #3205: '+' numbers show formatted; the dial/SMS/copy actions keep the stored value.
         ValueWithType(
-            value = number,
+            value = PhoneDisplay.format(number),
             typeToken = phone.features?.firstOrNull() ?: phone.contexts?.firstOrNull(),
             modifier = Modifier.weight(1f)
         )
@@ -2958,9 +2963,9 @@ private fun Phone.isMobile(): Boolean {
 @Composable
 private fun AddressRow(address: Address, projectedEntityName: String?) {
     val context = LocalContext.current
-    val text = address.full
-        ?: address.components?.joinToString(", ") { it.value.orEmpty() }
-        ?: ""
+    // #3205: laid out by the country's shared format; `full` and unknown kinds still win/show.
+    val locale = LocalConfiguration.current.locales[0]
+    val text = address.displayText(AddressFormats.load(context), locale)
     // ADR 0043: a projected `ent-` address is the linked place's value, shown with its source chip.
     val projected = isProjectedElementId(address.id)
     Row(

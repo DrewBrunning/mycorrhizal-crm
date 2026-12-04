@@ -557,6 +557,10 @@
         "fixLastName": "Nom",
         "fixEmail": "E-mail",
         "fixPhone": "Téléphone",
+        "fixDate": "Corriger la date",
+        "fixBirthday": "Anniversaire",
+        "fixAnniversary": "Anniversaire de mariage",
+        "dateFixSaved": "Correction de la date enregistrée",
         "saveFix": "Enregistrer la correction",
         "willRecheck": "Sera revérifié à l’import",
         "cannotFixHere": "Cette erreur ne peut pas être corrigée ici : ignorez la ligne ou modifiez le contact après l’import"
@@ -1182,6 +1186,8 @@
     }
   },
   "reminders": {
+    "groupOverdue": "En retard",
+    "groupUpcoming": "À venir",
     "title": "Rappels",
     "occasionTitle": "Occasion — {{title}}",
     "add": "Ajouter un rappel",
@@ -4412,6 +4418,7 @@
       "import_field_mapping_target_invalid": "Une valeur importée ne peut aller que dans un champ personnalisé qui s'applique aux contacts",
       "import_field_mapping_unknown_field": "Choisissez un champ existant pour « {{property}} » ou choisissez une autre action.",
       "import_field_mappings_invalid": "{{reason}}",
+      "import_row_date_invalid": "La ligne {{row}} contient une date non valide. Utilisez AAAA-MM-JJ, ou --MM-JJ sans année",
       "import_file_unreadable": "{{reason}}",
       "integration_request_body_invalid": "{{reason}}",
       "integration_save_failed": "{{reason}}",

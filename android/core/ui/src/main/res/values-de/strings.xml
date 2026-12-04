@@ -1175,6 +1175,35 @@
     <string name="reminder_delete_confirm">Diese Erinnerung löschen? „%1$s“</string>
     <string name="cd_delete_reminder">Erinnerung löschen</string>
     <string name="reminder_overdue">Überfällig</string>
+    <string name="reminders_group_overdue">Überfällig</string>
+    <string name="reminders_group_upcoming">Anstehend</string>
+    <string name="reminder_relative_today">heute</string>
+    <string name="reminder_relative_yesterday">gestern</string>
+    <string name="reminder_relative_tomorrow">morgen</string>
+    <plurals name="reminder_relative_days_ago">
+        <item quantity="one">vor %1$d Tag</item>
+        <item quantity="other">vor %1$d Tagen</item>
+    </plurals>
+    <plurals name="reminder_relative_days_in">
+        <item quantity="one">in %1$d Tag</item>
+        <item quantity="other">in %1$d Tagen</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_ago">
+        <item quantity="one">vor %1$d Woche</item>
+        <item quantity="other">vor %1$d Wochen</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_in">
+        <item quantity="one">in %1$d Woche</item>
+        <item quantity="other">in %1$d Wochen</item>
+    </plurals>
+    <plurals name="reminder_relative_months_ago">
+        <item quantity="one">vor %1$d Monat</item>
+        <item quantity="other">vor %1$d Monaten</item>
+    </plurals>
+    <plurals name="reminder_relative_months_in">
+        <item quantity="one">in %1$d Monat</item>
+        <item quantity="other">in %1$d Monaten</item>
+    </plurals>
     <string name="reminder_flexible">Flexibel</string>
     <string name="date_field_pick_date">Datum auswählen</string>
     <string name="date_field_type_date">Datum eingeben</string>
@@ -2162,6 +2191,7 @@
     <string name="import_row_fix_saved">Korrektur gespeichert – wird beim Import erneut geprüft</string>
     <string name="import_row_unfixable">Dieser Fehler lässt sich hier nicht beheben – überspringen Sie die Zeile oder bearbeiten Sie den Kontakt nach dem Import</string>
     <string name="import_row_fix_save">Korrektur speichern</string>
+    <string name="import_row_fix_date">Datum korrigieren</string>
     <string name="import_report_title">Nicht importierte Zeilen</string>
     <string name="import_report_row">Zeile %1$d · %2$s</string>
     <string name="import_report_no_name">Name nicht gespeichert</string>
@@ -3510,6 +3540,7 @@
     <string name="error_reason_import_field_mapping_target_invalid">Ein importierter Wert kann nur in ein benutzerdefiniertes Feld für Kontakte übernommen werden</string>
     <string name="error_reason_import_field_mapping_unknown_field">Wählen Sie für „%1$s“ ein vorhandenes Feld oder eine andere Aktion.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
+    <string name="error_reason_import_row_date_invalid">Ungültiges Datum (Zeile %1$d). Verwenden Sie JJJJ-MM-TT oder \u002D\u002DMM-TT ohne Jahr</string>
     <string name="error_reason_import_file_unreadable">%1$s</string>
     <string name="error_reason_integration_request_body_invalid">%1$s</string>
     <string name="error_reason_integration_save_failed">%1$s</string>

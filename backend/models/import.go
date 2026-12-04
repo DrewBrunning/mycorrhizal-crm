@@ -259,6 +259,14 @@ type ImportRowEdit struct {
 	Lastname  *string `json:"lastname,omitempty" validate:"omitempty,max=100"`
 	Email     *string `json:"email,omitempty" validate:"omitempty,max=254"`
 	Phone     *string `json:"phone,omitempty" validate:"omitempty,max=50"`
+	// Birthday / Anniversary (issue #2720) repair or clear the row's date.
+	// They are parsed like the importer's own (YYYY-MM-DD, --MM-DD, or the
+	// legacy DD.MM.YYYY / DD.MM.) and an impossible date is a 400 field error
+	// before anything is written. A present empty string clears the date; nil
+	// leaves it unchanged. They apply to any row the user imports, not only to
+	// rows with validation errors.
+	Birthday    *string `json:"birthday,omitempty" validate:"omitempty,max=32"`
+	Anniversary *string `json:"anniversary,omitempty" validate:"omitempty,max=32"`
 }
 
 // ImportFieldMapping is one decision from the issue #514 wizard step: what to

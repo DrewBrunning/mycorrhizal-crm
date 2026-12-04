@@ -2792,7 +2792,8 @@ class ContactDetailScreenTest {
         }
 
         // No scrolling: the profile data is on the first screen, not buried under 100 timeline rows.
-        composeTestRule.onNodeWithText("+1-555-0100").assertIsDisplayed()
+        // #3205: a +-prefixed number is shown as the platform formats it (the stored value is unchanged).
+        composeTestRule.onNodeWithText("+1 5550100").assertIsDisplayed()
         composeTestRule.onNodeWithText("dana@example.com", substring = true).assertIsDisplayed()
         // And the management rows below the timeline are one short scroll away, not 100 rows away.
         composeTestRule.onNodeWithTag(

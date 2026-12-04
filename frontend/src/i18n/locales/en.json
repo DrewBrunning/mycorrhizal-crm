@@ -536,6 +536,10 @@
         "fixLastName": "Last name",
         "fixEmail": "Email",
         "fixPhone": "Phone",
+        "fixDate": "Fix date",
+        "fixBirthday": "Birthday",
+        "fixAnniversary": "Anniversary",
+        "dateFixSaved": "Date fix saved",
         "saveFix": "Save fix",
         "willRecheck": "Will be re-checked on import",
         "cannotFixHere": "This error can't be fixed here — skip the row or edit the contact after import"
@@ -1194,6 +1198,8 @@
     "countsPartial_other": "Couldn't load the contact count for {{count}} circles; they show 0 until you retry."
   },
   "reminders": {
+    "groupOverdue": "Overdue",
+    "groupUpcoming": "Upcoming",
     "title": "Reminders",
     "occasionTitle": "Occasion — {{title}}",
     "add": "Add Reminder",
@@ -4294,6 +4300,7 @@
       "import_field_mapping_target_invalid": "An imported value can only go into a custom field that applies to contacts",
       "import_field_mapping_unknown_field": "Choose an existing field for “{{property}}”, or pick another action.",
       "import_field_mappings_invalid": "{{reason}}",
+      "import_row_date_invalid": "Row {{row}} has a date that is not valid. Use YYYY-MM-DD, or --MM-DD without a year",
       "import_file_unreadable": "{{reason}}",
       "integration_request_body_invalid": "{{reason}}",
       "integration_save_failed": "{{reason}}",

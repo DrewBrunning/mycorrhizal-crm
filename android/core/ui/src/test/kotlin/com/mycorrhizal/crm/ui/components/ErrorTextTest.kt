@@ -316,7 +316,8 @@ class ErrorTextTest {
             "used" to "x",
             "resource" to "x",
             "env_var" to "x",
-            "property" to "x"
+            "property" to "x",
+            "row" to 1.0
         )
         val rendered = mutableMapOf<String, String>()
         composeTestRule.setContent {

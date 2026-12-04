@@ -9,6 +9,7 @@ import { completeReminder, getUpcomingReminders, skipReminder } from './api/remi
 import DashboardPage from './DashboardPage';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
+import { localISODate } from './utils/localDate';
 import { UserFacingError } from './utils/userFacingError';
 
 // M3: the page
@@ -282,6 +283,43 @@ test('an occasion reminder on the dashboard uses the localized title (#2915)', a
   renderPage();
 
   expect(await screen.findByText('Occasion — Card for Cory: Cory Noaddr')).toBeInTheDocument();
+});
+
+test('dashboard reminders split into Overdue and Upcoming groups with relative dates (#3253)', async () => {
+  const day = (offset: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return `${localISODate(d)}T00:00:00Z`;
+  };
+  const base = {
+    by_mail: false,
+    recurrence: 'once' as const,
+    reoccur_from_completion: false,
+    completed: false,
+    email_sent: false,
+    contact_id: 3,
+    contact_name: 'Nicky Name',
+  };
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    upcoming_reminders: [
+      { ...base, ID: 1, message: 'Late call', remind_at: day(-2) },
+      { ...base, ID: 2, message: 'Later call', remind_at: day(21) },
+    ],
+    upcoming_reminders_total: 2,
+  });
+
+  renderPage();
+
+  const overdue = await screen.findByRole('region', { name: 'Overdue' });
+  const upcoming = screen.getByRole('region', { name: 'Upcoming' });
+  expect(within(overdue).getByText('Late call')).toBeInTheDocument();
+  expect(within(overdue).getByText('2 days ago')).toBeInTheDocument();
+  expect(within(upcoming).getByText('Later call')).toBeInTheDocument();
+  expect(within(upcoming).getByText('in 3 weeks')).toBeInTheDocument();
+  // skip + complete stay inline on every row
+  expect(within(overdue).getByRole('button', { name: /Skip/ })).toBeInTheDocument();
+  expect(within(upcoming).getByRole('button', { name: /Complete/ })).toBeInTheDocument();
 });
 
 test('renders a CardDAV sync conflict and can restore or dismiss it (issue #395)', async () => {

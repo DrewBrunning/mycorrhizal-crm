@@ -4078,6 +4078,22 @@ class ApiClientTest {
         assertEquals(404, (error as ApiError.Client).code)
     }
 
+    // --- #3206 / #3205: favourite countries ---
+
+    @Test
+    fun `get favorite countries parses the ordered list`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody("""{"favorite_countries": ["NZ","JP"]}""")
+        )
+
+        val result = client.getFavoriteCountries()
+
+        assertEquals(listOf("NZ", "JP"), result.getOrThrow().favoriteCountries)
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/api/v1/users/favorite-countries", request.path)
+    }
+
     // --- Issue #832: Contact field settings (Android parity) ---
 
     @Test

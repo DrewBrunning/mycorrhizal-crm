@@ -47,6 +47,7 @@ import DataDecayOverdueList from './components/DataDecayOverdueList';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import OverdueCadenceList from './components/OverdueCadenceList';
 import ReachOutSuggestionsList from './components/ReachOutSuggestionsList';
+import { ReminderDueChip, ReminderGroups } from './components/ReminderGroups';
 import SyncConflictList from './components/SyncConflictList';
 import UpcomingOccasionsWidget from './components/UpcomingOccasionsWidget';
 import { useDateFormat } from './DateFormatProvider';
@@ -56,7 +57,7 @@ import { upcomingBirthdayAge } from './utils/birthdayAge';
 import { dashboardGridSx } from './utils/dashboardGrid';
 import { handleError, handleFetchError } from './utils/errorHandler';
 import { itemLabel } from './utils/itemLabel';
-import { calendarDateOnly, isBeforeLocalToday } from './utils/localDate';
+import { isBeforeLocalToday } from './utils/localDate';
 import { reminderTitle } from './utils/reminderTitle';
 
 // Mirrors backend controllers.DashboardSectionLimit (issue #1791) -- keep in
@@ -116,7 +117,7 @@ function DashboardPage() {
   const { t } = useTranslation();
   useDocumentTitle(t('nav.dashboard'));
   const navigate = useNavigate();
-  const { formatBirthday: formatBirthdayDate, formatDate } = useDateFormat();
+  const { formatBirthday: formatBirthdayDate } = useDateFormat();
   const [birthdays, setBirthdays] = useState<Birthday[]>([]);
   const [randomContacts, setRandomContacts] = useState<DashboardRandomContact[]>([]);
   // Issue #173: the favorites quick-access block.
@@ -750,8 +751,10 @@ function DashboardPage() {
               </CardContent>
             </Card>
           ) : (
-            <Stack spacing={1.5}>
-              {upcomingReminders.map((reminder) => {
+            <ReminderGroups
+              reminders={upcomingReminders}
+              footer={<TruncationNote shown={upcomingReminders.length} total={totals.reminders} />}
+              renderItem={(reminder) => {
                 const overdue = isOverdue(reminder.remind_at);
                 const title = reminderTitle(t, reminder);
 
@@ -796,11 +799,9 @@ function DashboardPage() {
                               alignItems: 'center',
                             }}
                           >
-                            <Chip
+                            <ReminderDueChip
+                              remindAt={reminder.remind_at}
                               icon={overdue ? <WarningIcon fontSize="small" /> : undefined}
-                              label={formatDate(calendarDateOnly(reminder.remind_at))}
-                              size="small"
-                              color={overdue ? 'warning' : 'default'}
                               sx={{ height: 20, fontSize: '0.7rem' }}
                             />
                             {reminder.recurrence !== 'once' && (
@@ -874,9 +875,8 @@ function DashboardPage() {
                     </CardContent>
                   </Card>
                 );
-              })}
-              <TruncationNote shown={upcomingReminders.length} total={totals.reminders} />
-            </Stack>
+              }}
+            />
           )}
         </Box>
 

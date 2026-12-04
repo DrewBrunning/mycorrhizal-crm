@@ -536,6 +536,10 @@
         "fixLastName": "Nachname",
         "fixEmail": "E-Mail",
         "fixPhone": "Telefon",
+        "fixDate": "Datum korrigieren",
+        "fixBirthday": "Geburtstag",
+        "fixAnniversary": "Jahrestag",
+        "dateFixSaved": "Datumskorrektur gespeichert",
         "saveFix": "Korrektur speichern",
         "willRecheck": "Wird beim Import erneut geprüft",
         "cannotFixHere": "Dieser Fehler lässt sich hier nicht beheben – überspringen Sie die Zeile oder bearbeiten Sie den Kontakt nach dem Import"
@@ -1154,6 +1158,8 @@
     }
   },
   "reminders": {
+    "groupOverdue": "Überfällig",
+    "groupUpcoming": "Anstehend",
     "title": "Erinnerungen",
     "occasionTitle": "Anlass — {{title}}",
     "add": "Erinnerung hinzufügen",
@@ -4294,6 +4300,7 @@
       "import_field_mapping_target_invalid": "Ein importierter Wert kann nur in ein benutzerdefiniertes Feld für Kontakte übernommen werden",
       "import_field_mapping_unknown_field": "Wählen Sie für „{{property}}“ ein vorhandenes Feld oder eine andere Aktion.",
       "import_field_mappings_invalid": "{{reason}}",
+      "import_row_date_invalid": "Zeile {{row}} enthält ein ungültiges Datum. Verwenden Sie JJJJ-MM-TT oder --MM-TT ohne Jahr",
       "import_file_unreadable": "{{reason}}",
       "integration_request_body_invalid": "{{reason}}",
       "integration_save_failed": "{{reason}}",

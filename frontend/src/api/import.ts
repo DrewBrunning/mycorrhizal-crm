@@ -166,6 +166,9 @@ export interface ImportRowEdit {
   lastname?: string;
   email?: string;
   phone?: string;
+  // Issue #2720: repair (YYYY-MM-DD) or clear ('') a date the importer dropped.
+  birthday?: string;
+  anniversary?: string;
 }
 
 // Issue #2187: one row that was not (fully) imported. `row` is 1-based.

@@ -239,17 +239,33 @@ const INTL_INSTANT = new RegExp(
     '|\\d+\\s(?:second|minute|hour|day|week|month|quarter|year)s?\\sago)\\))?$',
 );
 
+// A bare `Intl.RelativeTimeFormat` value ("in 4 months", "3 days ago",
+// "today") optionally preceded by an absolute date (the reminder due chip's
+// accessible name: `13.12.2026, in 4 months`). Like the timestamp hint above,
+// this is machine-produced locale data — `qps` has no ICU data, so the value
+// falls back to the runner's default locale and can never carry the ⟦…⟧
+// markers. Requiring the *whole* value keeps a hardcoded sentence that merely
+// starts with a date or ends in "ago" reportable. The issue that introduced
+// the reminder chips (#3253) explicitly specifies
+// `Intl.RelativeTimeFormat`, so this is the legal form for that surface.
+const RELATIVE_TIME =
+  '(?:now|today|yesterday|tomorrow|in\\s\\d+\\s' +
+  '(?:second|minute|hour|day|week|month|quarter|year)s?' +
+  '|\\d+\\s(?:second|minute|hour|day|week|month|quarter|year)s?\\sago)';
+const INTL_RELATIVE = new RegExp(`^(?:${DATE_TOKENS},\\s)?${RELATIVE_TIME}$`);
+
 /**
  * Runs every scan in the page. Everything is computed in one evaluate so React
  * cannot re-render between the text scan and the overflow scan.
  */
 async function scanPage(page: Page, options: ScanOptions = {}): Promise<Offence[]> {
   return page.evaluate(
-    ({ forceScan, serverProse, pseudoMonths, intlYearlessMonthDay, intlInstant }) => {
+    ({ forceScan, serverProse, pseudoMonths, intlYearlessMonthDay, intlInstant, intlRelative }) => {
       const offences: Offence[] = [];
       const ASCII_RUN = /[A-Za-z]{3,}/;
       const INTL_YEARLESS = new RegExp(intlYearlessMonthDay);
       const INTL_TIMESTAMP = new RegExp(intlInstant);
+      const INTL_REL = new RegExp(intlRelative);
       const MONTH_DAY = pseudoMonths.map(
         (month) => new RegExp(`${month.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+\\d{1,2}(?!\\d)`),
       );
@@ -346,6 +362,11 @@ async function scanPage(page: Page, options: ScanOptions = {}): Promise<Offence[
         if (INTL_TIMESTAMP.test(value.trim())) {
           return;
         }
+        // A relative date rendered by Intl carries no translatable copy — see
+        // INTL_RELATIVE above.
+        if (INTL_REL.test(value.trim())) {
+          return;
+        }
         const prose = serverProseHit(value);
         if (prose) {
           offences.push({ kind: 'server-prose', where, detail: prose.slice(0, 160) });
@@ -429,6 +450,7 @@ async function scanPage(page: Page, options: ScanOptions = {}): Promise<Offence[
       pseudoMonths: PSEUDO_MONTHS,
       intlYearlessMonthDay: INTL_YEARLESS_MONTH_DAY.source,
       intlInstant: INTL_INSTANT.source,
+      intlRelative: INTL_RELATIVE.source,
     },
   );
 }
