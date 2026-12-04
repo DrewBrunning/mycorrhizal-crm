@@ -1341,3 +1341,19 @@ func TestShareGrantIncoming_CarriesFromUserIDForBlocking(t *testing.T) {
 	// The id the row carries is exactly what the block endpoint accepts.
 	assert.Equal(t, 200, e.blockSender(e.B, out.ShareGrants[0].FromUserID).Code)
 }
+
+// Without the validation middleware the handler has nothing validated to read:
+// it must refuse, never block user 0 or panic.
+func TestCreateShareBlock_MissingValidatedBodyIsRefused(t *testing.T) {
+	e := newSGEnv(t)
+	r := gin.New()
+	r.Use(func(c *gin.Context) { c.Set("db", e.db); c.Set("userID", e.B.ID); c.Next() })
+	r.POST("/blocks", CreateShareBlock)
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodPost, "/blocks", bytes.NewBufferString(`{"user_id":1}`))
+	r.ServeHTTP(w, req)
+	assert.GreaterOrEqual(t, w.Code, 400)
+	var cnt int64
+	e.db.Model(&models.ShareBlock{}).Count(&cnt)
+	assert.Zero(t, cnt)
+}
