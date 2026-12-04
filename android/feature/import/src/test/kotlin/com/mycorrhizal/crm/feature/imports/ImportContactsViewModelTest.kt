@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.model.network.ImportConfirmRequest
+import com.mycorrhizal.crm.model.network.ImportDiagnostic
 import com.mycorrhizal.crm.model.network.ImportPreviewResponse
 import com.mycorrhizal.crm.model.network.ImportResult
 import com.mycorrhizal.crm.model.network.ImportRowEdit
@@ -385,6 +386,43 @@ class ImportContactsViewModelTest {
             vm.saveRowEdit(edit)
             assertEquals("add", vm.uiState.value.rowActions[1])
             assertEquals(edit, vm.uiState.value.rowEdits[1])
+            vm.confirmImport()
+            advanceUntilIdle()
+
+            assertEquals(listOf(edit), sent.captured.rowEdits)
+        }
+
+    // Issue #3268: a warning-only row (dropped birthday) can still receive a
+    // date repair, which must be kept and sent.
+    @Test
+    fun `a date fix on a warning-only device row is kept and sent with the confirm`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { apiClient.uploadImportRecords(any()) } returns
+                Result.success(
+                    preview(
+                        ImportRowPreview(
+                            rowIndex = 0,
+                            suggestedAction = "add",
+                            diagnostics = listOf(
+                                ImportDiagnostic(
+                                    severity = "warn",
+                                    concept = "birthday",
+                                    message = "birthday not imported: invalid value"
+                                )
+                            )
+                        ),
+                        ImportRowPreview(rowIndex = 1, suggestedAction = "add")
+                    )
+                )
+            val sent = slot<ImportConfirmRequest>()
+            coEvery { apiClient.confirmVcfImport(capture(sent)) } returns
+                Result.success(ImportResult())
+            val vm = vm(twoDevices)
+            toReview(vm)
+
+            val edit = ImportRowEdit(rowIndex = 0, birthday = "1991-02-28")
+            vm.saveRowEdit(edit)
+            assertEquals(edit, vm.uiState.value.rowEdits[0])
             vm.confirmImport()
             advanceUntilIdle()
 

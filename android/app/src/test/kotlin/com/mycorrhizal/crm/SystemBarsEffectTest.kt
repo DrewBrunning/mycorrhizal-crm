@@ -29,12 +29,14 @@ class SystemBarsEffectTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private var darkTheme by mutableStateOf(false)
-    private var onPrimaryBar by mutableStateOf(true)
-    private lateinit var activity: Activity
-
     // #3114: the status bar over the brand bar is the light palette's primary in both modes.
     private val brandBar = GeneratedThemes.getValue(DEFAULT_THEME_ID).light.primaryMain.toArgb()
+
+    private var darkTheme by mutableStateOf(false)
+    private var onPrimaryBar by mutableStateOf(true)
+    private var barColor = brandBar
+    private var navigationBarColor = 0xFFFAF5EA.toInt()
+    private lateinit var activity: Activity
 
     private fun setContent() {
         composeTestRule.setContent {
@@ -43,8 +45,8 @@ class SystemBarsEffectTest {
                 window = activity.window,
                 darkTheme = darkTheme,
                 onPrimaryBar = onPrimaryBar,
-                statusBarColor = if (onPrimaryBar) brandBar else 0,
-                navigationBarColor = 0
+                statusBarColor = if (onPrimaryBar) barColor else 0,
+                navigationBarColor = navigationBarColor
             )
         }
         composeTestRule.waitForIdle()
@@ -71,6 +73,18 @@ class SystemBarsEffectTest {
         composeTestRule.waitForIdle()
         assertEquals(false, controller.isAppearanceLightStatusBars)
         assertEquals(true, controller.isAppearanceLightNavigationBars)
+    }
+
+    // Issue #3270: API 35+ is edge-to-edge, so the window colour setters are
+    // no-ops. The system's launch-time contrast scrim over the transparent
+    // bars is what kept the 3-button navigation bar white in dark mode; the
+    // effect must keep it off so the app's own live backdrop shows through.
+    @Suppress("DEPRECATION") // the pre-35 setter Robolectric still models
+    @Test
+    fun `a live theme switch keeps the system contrast scrims off`() {
+        setContent()
+        assertEquals(false, activity.window.isStatusBarContrastEnforced)
+        assertEquals(false, activity.window.isNavigationBarContrastEnforced)
     }
 
     @Test

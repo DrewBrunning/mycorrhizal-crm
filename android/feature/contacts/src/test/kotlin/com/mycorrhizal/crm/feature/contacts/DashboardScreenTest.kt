@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -555,6 +556,72 @@ class DashboardScreenTest {
         composeTestRule.onNodeWithText("Call Dana").performClick()
 
         assertEquals(3, opened)
+    }
+
+    // --- Issue #3269: Overdue / Upcoming groups and relative dates ----------
+
+    private fun reminder(id: Int, message: String, days: Long) = DashboardReminder(
+        id = id,
+        message = message,
+        remindAt = "${TODAY.plusDays(days)}T00:00:00Z"
+    )
+
+    @Test
+    fun `reminders are grouped overdue then upcoming with relative dates`() {
+        setContent(
+            DashboardUiState(
+                upcomingReminders = listOf(
+                    reminder(1, "Late", -3),
+                    reminder(2, "Soon", 28)
+                )
+            )
+        )
+
+        scrollTo("Overdue")
+        composeTestRule.onNodeWithText("Overdue").assertIsDisplayed()
+        composeTestRule.onNodeWithText("3 days ago").assertIsDisplayed()
+
+        scrollTo("Soon")
+        composeTestRule.onNodeWithText("Upcoming").assertIsDisplayed()
+        composeTestRule.onNodeWithText("in 4 weeks").assertIsDisplayed()
+    }
+
+    @Test
+    fun `only overdue reminders render one group and omit the empty upcoming heading`() {
+        setContent(DashboardUiState(upcomingReminders = listOf(reminder(1, "Late", -1))))
+
+        scrollTo("yesterday")
+        composeTestRule.onNodeWithText("Overdue").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Upcoming").assertCountEquals(0)
+    }
+
+    @Test
+    fun `only upcoming reminders render one group and omit the empty overdue heading`() {
+        setContent(DashboardUiState(upcomingReminders = listOf(reminder(1, "Soon", 5))))
+
+        scrollTo("in 5 days")
+        composeTestRule.onNodeWithText("Upcoming").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Overdue").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a reminder due today is upcoming`() {
+        setContent(DashboardUiState(upcomingReminders = listOf(reminder(1, "Today", 0))))
+
+        scrollTo("today")
+        composeTestRule.onNodeWithText("today").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Upcoming").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Overdue").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a relative reminder keeps the absolute date in its accessible name`() {
+        val due = TODAY.plusDays(28)
+        setContent(DashboardUiState(upcomingReminders = listOf(reminder(1, "Soon", 28))))
+
+        scrollTo("Soon")
+        val absolute = DateFormat.formatTimestamp("${due}T00:00:00Z", DateFormat.EU)
+        composeTestRule.onNodeWithContentDescription("$absolute, in 4 weeks").assertIsDisplayed()
     }
 
     @Test

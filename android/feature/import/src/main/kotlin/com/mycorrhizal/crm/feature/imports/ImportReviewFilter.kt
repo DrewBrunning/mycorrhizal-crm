@@ -121,3 +121,10 @@ internal fun ImportDiagnostic.isRepairedBy(edit: ImportRowEdit?): Boolean = when
     "anniversary" -> edit?.anniversary != null
     else -> false
 }
+
+/**
+ * Issue #3268: an invalid birthday is only a warning, so its row has no
+ * validation errors. A date repair must still be kept and sent, unlike the
+ * name/email/phone fixes, which only apply to an errored row.
+ */
+internal fun ImportRowEdit.repairsDroppedDate(): Boolean = birthday != null || anniversary != null

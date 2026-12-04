@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,7 +37,9 @@ import com.mycorrhizal.crm.model.network.ImportDiagnostic
 import com.mycorrhizal.crm.model.network.ImportMergeDiff
 import com.mycorrhizal.crm.model.network.ImportRowEdit
 import com.mycorrhizal.crm.model.network.ImportRowPreview
+import com.mycorrhizal.crm.model.util.DateFieldInput
 import com.mycorrhizal.crm.model.util.DateFieldMode
+import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
@@ -386,6 +389,12 @@ private fun RowFixSection(
             }
         )
     }
+    // Issue #3268: the date field reports a complete valid value as it is typed.
+    // Saving from this form must not accept a half-typed/invalid date, and the
+    // error must stay visible instead of closing the form over it.
+    val dateFormat = LocalDateFormat.current
+    val dateValidity = remember(row.rowIndex) { mutableStateMapOf<String, Boolean>() }
+    var attemptedSave by remember(row.rowIndex) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (nameFixable) {
             FIX_FIELDS.forEach { key ->
@@ -399,6 +408,7 @@ private fun RowFixSection(
             }
         }
         dateConcepts.forEach { concept ->
+            val valid = dateValidity[concept] != false
             DateField(
                 value = dateDraft.value.getValue(concept),
                 onValueChange = { dateDraft.value = dateDraft.value + (concept to it) },
@@ -413,12 +423,25 @@ private fun RowFixSection(
                 ),
                 mode = DateFieldMode.PARTIAL,
                 testTag = "import-fix-$concept",
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                errorText = if (attemptedSave && !valid) {
+                    stringResource(
+                        R.string.date_field_error_invalid,
+                        DateFieldInput.pattern(dateFormat, allowYearless = true)
+                    )
+                } else {
+                    null
+                },
+                onValidityChange = { dateValidity[concept] = it }
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
+                    attemptedSave = true
+                    // Issue #3268: an invalid or half-typed date is rejected in
+                    // place; the field shows why and the form stays open.
+                    if (dateConcepts.any { dateValidity[it] == false }) return@Button
                     // Only the fields the user actually changed are sent; "" removes an entry.
                     val changed = FIX_FIELDS.filter {
                         nameFixable &&

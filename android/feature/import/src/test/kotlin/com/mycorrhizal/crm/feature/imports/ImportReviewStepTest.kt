@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.DuplicateMatch
 import com.mycorrhizal.crm.model.network.ImportDiagnostic
@@ -430,6 +431,28 @@ class ImportReviewStepTest {
         composeTestRule.onNodeWithText("Save fix").performClick()
 
         assertEquals(ImportRowEdit(rowIndex = 3, birthday = "1815-12-10"), saved)
+    }
+
+    // Issue #3268: an invalid typed date must be rejected in place, not saved
+    // as an empty edit while the form closes over the error.
+    @Test
+    fun `an invalid typed date shows a validation error and is not saved`() {
+        var saved: ImportRowEdit? = null
+        show(rows = listOf(dateRow), onRowEditSave = { saved = it })
+
+        composeTestRule.onNodeWithText("Fix date").performClick()
+        composeTestRule.onNodeWithTag("import-fix-birthday").performTextReplacement("30.02.1991")
+        composeTestRule.onNodeWithText("Save fix").performClick()
+
+        composeTestRule.onNodeWithText("Enter a valid date as DD.MM.YYYY or DD.MM..")
+            .assertIsDisplayed()
+        assertEquals(null, saved)
+
+        // Correcting the text clears the error and the same Save fix applies it.
+        composeTestRule.onNodeWithTag("import-fix-birthday").performTextReplacement("28.02.1991")
+        composeTestRule.onNodeWithText("Save fix").performClick()
+
+        assertEquals(ImportRowEdit(rowIndex = 3, birthday = "1991-02-28"), saved)
     }
 
     @Test

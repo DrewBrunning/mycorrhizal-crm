@@ -44,7 +44,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -292,26 +291,6 @@ private fun LazyListScope.reminderGroup(
     items(reminders, key = { it.id }) { row(it) }
 }
 
-/** Localized "3 days ago" / "in 4 weeks"; today, yesterday and tomorrow have their own words. */
-@Composable
-private fun RelativeReminderDate.localized(): String {
-    if (unit == RelativeUnit.DAY) {
-        when (amount) {
-            0 -> return stringResource(R.string.reminder_relative_today)
-            -1 -> return stringResource(R.string.reminder_relative_yesterday)
-            1 -> return stringResource(R.string.reminder_relative_tomorrow)
-        }
-    }
-    val count = kotlin.math.abs(amount)
-    val past = amount < 0
-    val res = when (unit) {
-        RelativeUnit.DAY -> if (past) R.plurals.reminder_relative_days_ago else R.plurals.reminder_relative_days_in
-        RelativeUnit.WEEK -> if (past) R.plurals.reminder_relative_weeks_ago else R.plurals.reminder_relative_weeks_in
-        RelativeUnit.MONTH -> if (past) R.plurals.reminder_relative_months_ago else R.plurals.reminder_relative_months_in
-    }
-    return pluralStringResource(res, count, count)
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReminderListItem(
@@ -449,12 +428,8 @@ fun ReminderListItem(
  * off-by-one the M20 test cases pin. The backend normalizes `remind_at` to
  * midnight UTC, so a date-only comparison against today's date is exact.
  */
-fun Reminder.isOverdue(now: java.time.LocalDate = java.time.LocalDate.now()): Boolean {
-    val raw = remindAt?.takeIf { it.isNotBlank() } ?: return false
-    // Calendar digits, deliberately not zone-shifted (web isBeforeLocalToday parity).
-    val due = runCatching { java.time.LocalDate.parse(raw.take(10)) }.getOrNull() ?: return false
-    return due.isBefore(now)
-}
+fun Reminder.isOverdue(now: java.time.LocalDate = java.time.LocalDate.now()): Boolean =
+    isReminderOverdue(remindAt, now)
 
 private fun Reminder.recurrenceLabel(): Int = when (recurrence) {
     ReminderRecurrence.ONCE -> R.string.reminder_recurrence_once

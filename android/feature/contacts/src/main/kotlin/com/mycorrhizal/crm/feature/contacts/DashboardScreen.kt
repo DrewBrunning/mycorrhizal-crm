@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.contacts
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +71,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +79,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.feature.timeline.groupRemindersBy
+import com.mycorrhizal.crm.feature.timeline.isReminderOverdue
+import com.mycorrhizal.crm.feature.timeline.localized
+import com.mycorrhizal.crm.feature.timeline.relativeReminderDate
 import com.mycorrhizal.crm.feature.tracking.QuickCaptureSheet
 import com.mycorrhizal.crm.model.network.Birthday
 import com.mycorrhizal.crm.model.network.DashboardContactRelationship
@@ -108,7 +114,6 @@ import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.targetTierLabel
 import com.mycorrhizal.crm.ui.currentToday
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
-import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -315,6 +320,8 @@ internal fun DashboardContent(
 ) {
     var pendingSkip by remember { mutableStateOf<DashboardReminder?>(null) }
     val onSkipRequested: (DashboardReminder) -> Unit = { pendingSkip = it }
+    // Issue #3269: grouping and relative labels share the same "today" the tests pin.
+    val today = currentToday
 
     // The top block is column one at Expanded and the first half of the single
     // column otherwise. Extracted so both layouts render the identical widgets.
@@ -489,16 +496,35 @@ internal fun DashboardContent(
                 )
             }
         } else {
-            items(state.upcomingReminders, key = { dashboardKey("reminder", it.id) }) { reminder ->
-                ReminderRow(
-                    reminder = reminder,
-                    dateFormat = dateFormat,
-                    isCompleting = state.completingId == reminder.id,
-                    onComplete = { onCompleteReminder(reminder.id, false) },
-                    onSkip = { onSkipRequested(reminder) },
-                    onClick = { reminder.contactId?.takeIf { it > 0 }?.let(onOpenContact) }
-                )
-            }
+            // Issue #3269: split the same list web and the contact reminders
+            // screen split; an empty group emits no heading.
+            val groups = groupRemindersBy(
+                state.upcomingReminders,
+                today,
+                remindAt = { it.remindAt }
+            )
+            dashboardReminderGroup(
+                headerKey = dashboardKey("reminder-group", "overdue"),
+                heading = R.string.reminders_group_overdue,
+                reminders = groups.overdue,
+                today = today,
+                dateFormat = dateFormat,
+                state = state,
+                onCompleteReminder = onCompleteReminder,
+                onSkipRequested = onSkipRequested,
+                onOpenContact = onOpenContact
+            )
+            dashboardReminderGroup(
+                headerKey = dashboardKey("reminder-group", "upcoming"),
+                heading = R.string.reminders_group_upcoming,
+                reminders = groups.upcoming,
+                today = today,
+                dateFormat = dateFormat,
+                state = state,
+                onCompleteReminder = onCompleteReminder,
+                onSkipRequested = onSkipRequested,
+                onOpenContact = onOpenContact
+            )
             dashboardTruncationCaption(
                 "reminder",
                 state.upcomingReminders.size,
@@ -1024,17 +1050,61 @@ private fun BirthdayRow(birthday: Birthday, dateFormat: String, onClick: () -> U
     }
 }
 
+/** One headed reminder group (#3269); an empty group emits nothing, not even its heading. */
+private fun LazyListScope.dashboardReminderGroup(
+    headerKey: String,
+    @StringRes heading: Int,
+    reminders: List<DashboardReminder>,
+    today: LocalDate,
+    dateFormat: String,
+    state: DashboardUiState,
+    onCompleteReminder: (id: Int, skip: Boolean) -> Unit,
+    onSkipRequested: (DashboardReminder) -> Unit,
+    onOpenContact: (Int) -> Unit
+) {
+    if (reminders.isEmpty()) return
+    item(key = headerKey) {
+        DashboardReminderGroupHeader(stringResource(heading))
+    }
+    items(reminders, key = { dashboardKey("reminder", it.id) }) { reminder ->
+        ReminderRow(
+            reminder = reminder,
+            dateFormat = dateFormat,
+            today = today,
+            isCompleting = state.completingId == reminder.id,
+            onComplete = { onCompleteReminder(reminder.id, false) },
+            onSkip = { onSkipRequested(reminder) },
+            onClick = { reminder.contactId?.takeIf { it > 0 }?.let(onOpenContact) }
+        )
+    }
+}
+
+@Composable
+private fun DashboardReminderGroupHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { heading() }.testTag("dashboard-reminder-group")
+    )
+}
+
 @Composable
 private fun ReminderRow(
     reminder: DashboardReminder,
     dateFormat: String,
+    today: LocalDate,
     isCompleting: Boolean,
     onComplete: () -> Unit,
     onSkip: () -> Unit,
     onClick: () -> Unit
 ) {
-    val overdue = isOverdue(reminder.remindAt)
+    val overdue = isReminderOverdue(reminder.remindAt, today)
+    val relative = relativeReminderDate(reminder.remindAt, today)?.localized()
     val dateText = DateFormat.formatTimestamp(reminder.remindAt, dateFormat)
+    // Relative text on screen; the absolute date stays in the accessible name,
+    // as on web and the contact reminders list (#3253, #3269).
+    val dateDescription = relative?.let { "$dateText, $it" }
     AppCard(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
         borderColor = if (overdue) {
@@ -1063,7 +1133,8 @@ private fun ReminderRow(
                 ) {
                     if (dateText.isNotBlank()) {
                         DashboardChip(
-                            text = dateText,
+                            text = relative ?: dateText,
+                            contentDescription = dateDescription,
                             leadingIcon = if (overdue) Icons.Outlined.Warning else null,
                             containerColor = if (overdue) LocalWarningColors.current.container else MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = if (overdue) LocalWarningColors.current.onContainer else MaterialTheme.colorScheme.onSurfaceVariant
@@ -1210,9 +1281,20 @@ private fun DashboardChip(
     text: String,
     containerColor: Color,
     contentColor: Color,
-    leadingIcon: ImageVector? = null
+    leadingIcon: ImageVector? = null,
+    contentDescription: String? = null
 ) {
-    Surface(shape = RoundedCornerShape(8.dp), color = containerColor, contentColor = contentColor) {
+    val semanticsModifier = if (contentDescription != null) {
+        Modifier.semantics(mergeDescendants = true) { this.contentDescription = contentDescription }
+    } else {
+        Modifier
+    }
+    Surface(
+        modifier = semanticsModifier,
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+        contentColor = contentColor
+    ) {
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1277,12 +1359,6 @@ private fun isBirthdayToday(birthday: String?): Boolean {
     val day = parts[parts.size - 1].toIntOrNull() ?: return false
     val today = LocalDate.now()
     return today.monthValue == month && today.dayOfMonth == day
-}
-
-/** Matches web's `isOverdue`: the reminder's `remind_at` is in the past. */
-private fun isOverdue(remindAt: String?): Boolean {
-    if (remindAt.isNullOrBlank()) return false
-    return runCatching { Instant.parse(remindAt).isBefore(Instant.now()) }.getOrDefault(false)
 }
 
 /**

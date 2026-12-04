@@ -396,31 +396,37 @@ fun MycorrhizalApp(
     val surfaceArgb = MaterialTheme.colorScheme.surface.toArgbCompat()
     val surfaceContainerLowArgb = MaterialTheme.colorScheme.surfaceContainerLow.toArgbCompat()
     val onPrimaryBar = session.isLoggedIn && !drawerOpen
+    val statusBarArgb = when {
+        onPrimaryBar -> brandBarArgb
+        session.isLoggedIn -> surfaceContainerLowArgb
+        else -> surfaceArgb
+    }
+    val navigationBarArgb = navigationBarBackground(
+        darkTheme = darkTheme,
+        sdkInt = Build.VERSION.SDK_INT,
+        surface = surfaceArgb,
+        primary = primaryArgb
+    )
     // Issue #1771: both bars follow the resolved `darkTheme` on a live Settings theme
-    // switch. Before, only the status bar was re-applied; the navigation bar kept its
-    // onCreate (enableEdgeToEdge) appearance until the next cold start (see SystemBars.kt).
+    // switch. Issue #3270: on API 35+ the window colour setters are no-ops, so the
+    // backdrop below is what actually paints the bars and must follow the same values.
     SystemBarsEffect(
         window = activity.window,
         darkTheme = darkTheme,
         onPrimaryBar = onPrimaryBar,
-        statusBarColor = when {
-            onPrimaryBar -> brandBarArgb
-            session.isLoggedIn -> surfaceContainerLowArgb
-            else -> surfaceArgb
-        },
-        navigationBarColor = navigationBarBackground(
-            darkTheme = darkTheme,
-            sdkInt = Build.VERSION.SDK_INT,
-            surface = surfaceArgb,
-            primary = primaryArgb
-        )
+        statusBarColor = statusBarArgb,
+        navigationBarColor = navigationBarArgb
     )
 
     // Issue #722: the root branches on where the user is in the session +
     // local-auth flow. While the app-lock controller is still deciding
     // (GateResolving) nothing is rendered — never a frame of the session's
     // data in front of the gate it may be about to require.
-    Box(modifier = modifier.fillMaxSize()) {
+    SystemBarBackdrop(
+        statusBarColor = statusBarArgb,
+        navigationBarColor = navigationBarArgb,
+        modifier = modifier.fillMaxSize()
+    ) {
         when (rootSurface(session.isLoggedIn, compatibilityGate, appLockState)) {
             RootSurface.Auth -> {
                 // M26: the unauthenticated tree is a tiny router over the auth

@@ -102,7 +102,14 @@ fun DateField(
     selectableFrom: LocalDate? = null,
     testTag: String? = null,
     /** Issue #2006: an inline validation message under the field (also marks it as an error). */
-    errorText: String? = null
+    errorText: String? = null,
+    /**
+     * Issue #3268: reports whether the text currently typed is a complete valid
+     * value. A half-typed or invalid entry is false until it is corrected; an
+     * empty field is true. Callers that save on another control's click need
+     * this to reject a date the field itself has not settled yet.
+     */
+    onValidityChange: ((Boolean) -> Unit)? = null
 ) {
     val dateFormat = LocalDateFormat.current
     val is24Hour = LocalIs24Hour.current
@@ -147,7 +154,9 @@ fun DateField(
     fun handleTyping(text: String) {
         draft = text
         error = null
-        when (val typed = parseTyped(text)) {
+        val typed = parseTyped(text)
+        onValidityChange?.invoke(typed is TypedDate.Empty || typed is TypedDate.Day)
+        when (typed) {
             TypedDate.Empty -> if (hasValue) {
                 heldTime = stored.time ?: heldTime
                 clear()
@@ -164,7 +173,9 @@ fun DateField(
     fun settle() {
         val text = draft ?: return
         heldTime = null
-        when (val typed = parseTyped(text)) {
+        val typed = parseTyped(text)
+        onValidityChange?.invoke(typed is TypedDate.Empty || typed is TypedDate.Day)
+        when (typed) {
             TypedDate.Empty -> draft = null
 
             is TypedDate.Day -> {
@@ -216,6 +227,7 @@ fun DateField(
                     onClear = {
                         draft = null
                         error = null
+                        onValidityChange?.invoke(true)
                         clear()
                     },
                     onOpenPicker = openPicker,
@@ -255,6 +267,7 @@ fun DateField(
                 // A picker choice replaces whatever was half-typed.
                 draft = null
                 error = null
+                onValidityChange?.invoke(true)
                 onValueChange(it)
             },
             onDismiss = { showPicker = false }
