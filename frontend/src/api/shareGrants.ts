@@ -61,6 +61,7 @@ export interface ShareGrantOwnerView {
 // entity id; a pending grant exposes only sender, type and label.
 export interface ShareGrantRecipientView {
   id: string;
+  from_user_id: number;
   from_username: string;
   entity_type: ShareGrantEntityType;
   label: string;
@@ -257,6 +258,18 @@ export async function listShareBlocks(): Promise<ShareBlock[]> {
     headers: getAuthHeaders(),
   });
   return (await readJSON<{ blocks?: ShareBlock[] }>(response)).blocks ?? [];
+}
+
+// Blocks a sender by user id without a pending grant to decline, so an accepted
+// sender can be blocked (issue #2745). Idempotent; ends every pending/active
+// grant from them.
+export async function createShareBlock(userId: number): Promise<ShareBlock> {
+  const response = await apiFetch(`${API_BASE_URL}/share-grants/blocks`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ user_id: userId }),
+  });
+  return (await readJSON<{ block: ShareBlock }>(response)).block;
 }
 
 export async function deleteShareBlock(userId: number): Promise<void> {

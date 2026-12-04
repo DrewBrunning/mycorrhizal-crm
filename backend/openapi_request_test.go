@@ -122,6 +122,7 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	"POST /contact-shares":                     bindingFor(models.ContactShareInput{}),
 	"POST /contact-shares/{id}/confirm":        bindingFor(models.ImportConfirmRequest{}),
 	"POST /share-grants":                       bindingFor(models.ShareGrantInput{}),
+	"POST /share-grants/blocks":                bindingFor(models.ShareBlockInput{}),
 	"PATCH /share-grants/{id}":                 bindingFor(models.ShareGrantPatchInput{}),
 	// Optional body bound by the handler's own ShouldBindJSON (no validate pass).
 	"POST /share-grants/{id}/decline":          {structType: reflect.TypeOf(models.ShareGrantDeclineInput{})},

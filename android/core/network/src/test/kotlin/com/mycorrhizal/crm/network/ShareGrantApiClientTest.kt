@@ -252,6 +252,19 @@ class ShareGrantApiClientTest {
     }
 
     @Test
+    fun `block sender posts the user id and parses the block`() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody("""{"block":{"user_id":9,"username":"dana","created_at":"2026-01-01T00:00:00Z"}}""")
+        )
+        val block = client.blockShareSender(9).getOrThrow()
+        assertEquals(9L, block.userId)
+        val req = server.takeRequest()
+        assertEquals("POST", req.method)
+        assertEquals("/api/v1/share-grants/blocks", req.path)
+        assertEquals("""{"user_id":9}""", req.body.readUtf8())
+    }
+
+    @Test
     fun `blocks list and unblock`() = runBlocking {
         server.enqueue(MockResponse().setBody("""{"blocks":[{"user_id":7,"username":"dana"}]}"""))
         server.enqueue(MockResponse().setResponseCode(204))

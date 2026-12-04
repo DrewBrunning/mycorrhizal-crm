@@ -263,7 +263,12 @@ private fun IncomingGrantRow(
     val actions = if (pending) {
         listOf(RowAction(blockLabel, onBlock, destructive = true))
     } else {
-        listOf(RowAction(leaveLabel, onLeave, destructive = true))
+        buildList {
+            add(RowAction(leaveLabel, onLeave, destructive = true))
+            // Issue #2745: an accepted sender can be blocked too. A server that predates it sends
+            // no from_user_id, so there is nothing to block by and the action is not offered.
+            if (grant.fromUserId > 0) add(RowAction(blockLabel, onBlock, destructive = true))
+        }
     }
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),

@@ -26,6 +26,7 @@ const contentMock = vi.mocked(getShareGrantContent);
 function recipientGrant(overrides: Partial<ShareGrantRecipientView> = {}): ShareGrantRecipientView {
   return {
     id: 'g1',
+    from_user_id: 1,
     from_username: 'alice',
     entity_type: 'note',
     label: 'Trip notes',

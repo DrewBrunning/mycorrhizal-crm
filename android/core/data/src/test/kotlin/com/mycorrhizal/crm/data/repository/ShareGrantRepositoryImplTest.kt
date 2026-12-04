@@ -95,6 +95,7 @@ class ShareGrantRepositoryImplTest {
             listOf(ShareBlock(7, "dana"))
         )
         coEvery { apiClient.deleteShareBlock(7) } returns Result.success(Unit)
+        coEvery { apiClient.blockShareSender(9) } returns Result.success(ShareBlock(9, "dana"))
         coEvery { apiClient.getShareGrantNotifications() } returns
             Result.failure(ApiError.Client(404, "x"))
         coEvery { apiClient.markShareGrantNotificationsRead() } returns Result.success(Unit)
@@ -102,6 +103,7 @@ class ShareGrantRepositoryImplTest {
         assertEquals("g", repository.content("g").getOrThrow().grantId)
         assertEquals("dana", repository.blocks().getOrThrow().single().username)
         assertTrue(repository.unblock(7).isSuccess)
+        assertEquals(9L, repository.blockSender(9).getOrThrow().userId)
         assertTrue(repository.notifications().isFailure)
         assertTrue(repository.markNotificationsRead().isSuccess)
         assertEquals(0, ShareGrantNotifications().pendingCount)

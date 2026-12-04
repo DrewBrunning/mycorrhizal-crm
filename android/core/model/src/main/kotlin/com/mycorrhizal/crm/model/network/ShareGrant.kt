@@ -64,6 +64,8 @@ data class OutgoingShareGrant(
 @JsonClass(generateAdapter = true)
 data class IncomingShareGrant(
     val id: String = "",
+    /** 0 when the server predates issue #2745 (no block-sender endpoint to use it with). */
+    @Json(name = "from_user_id") val fromUserId: Long = 0,
     @Json(name = "from_username") val fromUsername: String = "",
     @Json(name = "entity_type") val entityType: String = "",
     val label: String = "",
@@ -133,6 +135,14 @@ data class ShareBlock(
     val username: String = "",
     @Json(name = "created_at") val createdAt: String? = null
 )
+
+/** POST /share-grants/blocks body (issue #2745). */
+@JsonClass(generateAdapter = true)
+data class ShareBlockInput(@Json(name = "user_id") val userId: Long)
+
+/** POST /share-grants/blocks response. */
+@JsonClass(generateAdapter = true)
+data class ShareBlockResponse(val block: ShareBlock)
 
 /** GET /share-grants/blocks response. */
 @JsonClass(generateAdapter = true)

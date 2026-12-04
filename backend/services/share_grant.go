@@ -668,6 +668,64 @@ func containsStr(list []string, s string) bool {
 	return false
 }
 
+// BlockShareSender (issue #2745, ADR 0042 decision 8) blocks senderID for the
+// caller without needing a pending grant to decline: it records the block
+// (idempotent) and ends every pending/active grant and pending one-time share
+// from that sender, exactly as a blocking decline does. Authority is the
+// caller's own user id as blocker; every write is keyed on it.
+//
+// To stay no oracle for user existence or "has this user shared with me", the
+// block is only allowed when the caller can already see something from that
+// sender (a non-blocked grant or one-time share addressed to the caller) or
+// already holds the block; every other case, including an unknown id and the
+// caller's own id, is the identical share_grant_not_found 404 with no write.
+func BlockShareSender(db *gorm.DB, userID, senderID uint, now time.Time) (*ShareBlockView, *apperrors.AppError) {
+	now = now.UTC()
+	if senderID == 0 || senderID == userID {
+		return nil, ErrShareGrantNotFound()
+	}
+	var ended []models.ShareGrant
+	var block models.ShareBlock
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var n int64
+		if err := tx.Model(&models.ShareBlock{}).
+			Where("blocker_user_id = ? AND blocked_user_id = ?", userID, senderID).Count(&n).Error; err != nil {
+			return dbErr("Failed to check the block", err)
+		}
+		if n == 0 {
+			if err := tx.Model(&models.ShareGrant{}).
+				Where("from_user_id = ? AND to_user_id = ? AND status <> ?", senderID, userID, models.ShareGrantStatusBlocked).
+				Count(&n).Error; err != nil {
+				return dbErr("Failed to check the sender", err)
+			}
+		}
+		if n == 0 {
+			if err := tx.Model(&models.ContactShare{}).
+				Where("from_user_id = ? AND to_user_id = ? AND status <> ?", senderID, userID, models.ContactShareStatusBlocked).
+				Count(&n).Error; err != nil {
+				return dbErr("Failed to check the sender", err)
+			}
+		}
+		if n == 0 {
+			return ErrShareGrantNotFound()
+		}
+		var err error
+		if ended, err = applyBlock(tx, userID, senderID, now); err != nil {
+			return err
+		}
+		return tx.Where("blocker_user_id = ? AND blocked_user_id = ?", userID, senderID).First(&block).Error
+	})
+	if err != nil {
+		return nil, asAppError(err)
+	}
+	for i := range ended {
+		auditShareGrant(db, &ended[i], models.AuditOpDecline, false)
+	}
+	var name string
+	_ = db.Model(&models.User{}).Select("username").Where("id = ?", senderID).Limit(1).Scan(&name).Error
+	return &ShareBlockView{UserID: senderID, Username: name, CreatedAt: block.CreatedAt}, nil
+}
+
 // ListShareBlocks returns the users the caller has blocked, with usernames.
 func ListShareBlocks(db *gorm.DB, userID uint) ([]ShareBlockView, *apperrors.AppError) {
 	var rows []models.ShareBlock
@@ -729,6 +787,7 @@ type ShareGrantOwnerView struct {
 // sections.
 type ShareGrantRecipientView struct {
 	ID           string     `json:"id"`
+	FromUserID   uint       `json:"from_user_id"`
 	FromUsername string     `json:"from_username"`
 	EntityType   string     `json:"entity_type"`
 	Label        string     `json:"label"`
@@ -925,7 +984,7 @@ func recipientNoteLabels(db *gorm.DB, grants []models.ShareGrant, now time.Time)
 
 func recipientView(db *gorm.DB, g *models.ShareGrant, now time.Time, noteLabels map[string]string) ShareGrantRecipientView {
 	return ShareGrantRecipientView{
-		ID: g.ID, FromUsername: usernameOf(db, g.FromUserID), EntityType: g.EntityType,
+		ID: g.ID, FromUserID: g.FromUserID, FromUsername: usernameOf(db, g.FromUserID), EntityType: g.EntityType,
 		Label: entityLabel(db, g, noteLabels), Sections: nz(g.Sections),
 		Status: EffectiveStatus(g, now, false), ExpiresAt: g.ExpiresAt,
 		RespondedAt: g.RespondedAt, CreatedAt: g.CreatedAt,

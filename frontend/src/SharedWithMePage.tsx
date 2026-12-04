@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   acceptShareGrant,
+  createShareBlock,
   declineShareGrant,
   deleteShareBlock,
   leaveShareGrant,
@@ -36,8 +37,8 @@ type Confirm = { kind: 'leave' | 'block'; grant: ShareGrantRecipientView };
 // "Shared with me": the recipient side of standing shares (ADR 0042 decisions 7,
 // 8 and 12; issue #2292). A pending grant shows ONLY the sender, the entity type
 // and the per-request label -- no sections, no content -- until it is accepted.
-// Blocking is offered on a pending grant only because the API's block is a
-// decline with {block: true}; an active grant can be left but not blocked.
+// A pending grant is blocked through the decline route ({block: true}); an
+// accepted one through POST /share-grants/blocks by sender id (issue #2745).
 export default function SharedWithMePage() {
   const { t } = useTranslation();
   useDocumentTitle(t('standingShares.withMe.title'));
@@ -107,7 +108,8 @@ export default function SharedWithMePage() {
         refreshPendingShares();
         announce(t('standingShares.withMe.left', params(grant)));
       } else {
-        await declineShareGrant(grant.id, { block: true });
+        if (grant.status === 'active') await createShareBlock(grant.from_user_id);
+        else await declineShareGrant(grant.id, { block: true });
         // The block ended every pending/active grant from this sender.
         await Promise.all([refresh(), refreshBlocks()]);
         refreshPendingShares();
@@ -224,6 +226,15 @@ export default function SharedWithMePage() {
                 onClick={() => setConfirm({ kind: 'leave', grant: g })}
               >
                 {t('standingShares.withMe.leave')}
+              </Button>
+              <Button
+                size="small"
+                color="error"
+                disabled={busy}
+                aria-label={t('standingShares.withMe.blockLabel', { username: g.from_username })}
+                onClick={() => setConfirm({ kind: 'block', grant: g })}
+              >
+                {t('standingShares.withMe.block')}
               </Button>
             </>
           )}
