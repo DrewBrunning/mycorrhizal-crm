@@ -198,7 +198,7 @@ class ImportContactsViewModel @Inject constructor(
      */
     fun saveRowEdit(edit: ImportRowEdit) {
         val row = _uiState.value.preview?.rows?.find { it.rowIndex == edit.rowIndex } ?: return
-        if (row.validationErrors.isEmpty()) return
+        if (row.validationErrors.isEmpty() && !edit.repairsDroppedDate()) return
         _uiState.update {
             it.copy(
                 rowEdits = it.rowEdits + (edit.rowIndex to edit),
