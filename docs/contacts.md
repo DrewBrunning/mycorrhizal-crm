@@ -9,7 +9,7 @@ description: Find, add and organise the people in your Mycorrhizal CRM.
 
 Contacts are the people you keep track of. Everything else (notes, activities, relationships, occasions) hangs off a contact.
 
-![The Contacts page with search, filters and the contact list](assets/screenshots/contacts-list.png)
+![The Contacts page with search, count-bearing filter pills and the contact list](assets/screenshots/contacts-list.png)
 
 ## Find a contact
 
@@ -17,6 +17,7 @@ Open **Contacts** in the sidebar. Type in **Search contacts** to narrow the list
 
 - pick **Filter by Circle** to show one group of people,
 - change **Sort**,
+- use the **All**, **Favorites** and **Has contact info** pills above the list (shortcuts for the same two filters); each shows how many contacts match, and **All** clears both,
 - turn on **Show favorites** to see only starred contacts,
 - turn on **Only with contact info** to hide contacts with no email, phone or address,
 - turn on **Show archived** to see contacts you have archived.
@@ -41,6 +42,7 @@ Choose a contact in the list to open it.
 - The buttons at the top right are **Stay in touch**, **Prep view**, **Share contact** and **More**.
 - The tabs organise the rest: **Overview**, **Skills & interests**, **Work**, **Organisations, places & pets**, **People**, **Timeline**, **Cadence & follow-up**, **Data verification**, **Gifts** and **Occasions**.
 - **Overview** holds the basic details (birthday, phone, email, address and more). Use **Customize fields** to choose which fields appear; fields you hide keep their data. [Settings](settings.html#contact-fields-and-hide-empty-fields) explains the same choice for all contacts.
+- Phone numbers that start with **+** are shown in international format, and addresses use their country's line order. The country field is a searchable list that still accepts any text.
 
 ## Organise contacts
 
