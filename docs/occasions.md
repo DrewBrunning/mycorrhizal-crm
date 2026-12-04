@@ -19,7 +19,7 @@ description: Remember birthdays, cards, gifts and events, and get nudged in time
 
 ## Reminders
 
-Active occasions create reminders for you automatically. A reminder is the nudge, not a second occasion.
+Active occasions create reminders for you automatically. A reminder is the nudge, not a second occasion. On the dashboard, reminders are grouped into **Overdue** and **Upcoming**, with a relative date such as "in 4 weeks"; hover or focus the date for the exact day.
 
 Reminders reach you by email, ntfy, Gotify or browser push. Set your channels up in [Notifications](notifications.html), and test each one before you rely on it.
 

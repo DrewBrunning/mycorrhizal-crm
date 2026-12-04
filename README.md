@@ -37,7 +37,7 @@ next time, and when their birthday is sneaking up.
 Planned and in-progress work lives in [GitHub Issues](https://github.com/DrewBrunning/mycorrhizal-crm/issues).
 
 <p align="center">
-<img src="assets/screenshots/dashboard.png" alt="Mycorrhizal dashboard showing overdue relationships, reasons to reach out, favorites, upcoming birthdays, reminders and a stay-in-touch list" width="850" />
+<img src="assets/screenshots/dashboard.png" alt="Mycorrhizal dashboard showing a one-line summary of contacts, favorites and reminders due this week, overdue relationships, reasons to reach out, upcoming birthdays, grouped reminders and a stay-in-touch list" width="850" />
 </p>
 
 ## Features
@@ -160,6 +160,12 @@ sign-in method, with no username or password to type ([ADR 0044](docs/adrs/0044-
 bound to the hostname in `FRONTEND_URL`, so moving the instance to a new hostname invalidates them
 (see [Deployment](https://drewbrunning.github.io/mycorrhizal-crm/deployment.html#moving-to-a-new-hostname-passkeys)).
 SSO via OIDC remains available as an alternative, and CardDAV/API-token auth is unaffected either way.
+
+### Colour themes & accessibility
+
+The web app and the Android app share one set of colour themes. Under **Settings → Appearance**, choose an everyday palette or an accessibility theme: **Gentian** (high contrast), **Lichen** (low contrast, opt-in), or one of the three colourblind-safe themes (**Violet Cort** for protanopia, **Indigo Milkcap** for deuteranopia, **Wild Orchid** for tritanopia). Both apps follow the system high-contrast setting until you choose a theme yourself.
+
+The web app conforms to **WCAG 2.2 level AA**, and the Android app is assessed against the same criteria through WCAG2ICT. The criterion-by-criterion conformance report, the automated checks and the theme contrast rules are in [Accessibility](https://drewbrunning.github.io/mycorrhizal-crm/accessibility.html).
 
 ### Native Android app
 
