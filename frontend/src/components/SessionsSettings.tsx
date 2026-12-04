@@ -86,6 +86,27 @@ export default function SessionsSettings() {
 
   const otherCount = (sessions ?? []).filter((s) => !s.current).length;
 
+  // #3271: two sessions can share a device description and a last-seen minute
+  // (several logins from the same browser). Number only the colliding names so
+  // every Revoke button still has a distinct accessible name.
+  const revokeLabels = new Map<string, string>();
+  const seenLabels = new Map<string, number>();
+  for (const session of sessions ?? []) {
+    if (session.current) continue;
+    const device = describeUserAgent(session.user_agent);
+    const deviceLabel = device.label || t('sessions.unknownDevice');
+    const lastSeen = formatWhen(session.last_seen_at);
+    const base = t('sessions.revokeNamed', { device: deviceLabel, lastSeen });
+    const occurrence = (seenLabels.get(base) ?? 0) + 1;
+    seenLabels.set(base, occurrence);
+    revokeLabels.set(
+      session.id,
+      occurrence === 1
+        ? base
+        : t('sessions.revokeNamedDuplicate', { device: deviceLabel, lastSeen, number: occurrence }),
+    );
+  }
+
   return (
     <Card sx={{ mt: 3 }}>
       <CardContent>
@@ -125,6 +146,12 @@ export default function SessionsSettings() {
                   {sessions.map((session) => {
                     const device = describeUserAgent(session.user_agent);
                     const deviceLabel = device.label || t('sessions.unknownDevice');
+                    // #3271: every row's action was named just "Revoke", so a
+                    // screen-reader/voice user could not tell the sessions
+                    // apart. Name each non-current action with its device and
+                    // last-seen time (the current session already says "Sign
+                    // out").
+                    const revokeLabel = session.current ? undefined : revokeLabels.get(session.id);
                     return (
                       <TableRow key={session.id}>
                         <TableCell>
@@ -162,6 +189,7 @@ export default function SessionsSettings() {
                             size="small"
                             color="error"
                             disabled={busyId === session.id}
+                            aria-label={revokeLabel}
                             onClick={() => void handleRevoke(session)}
                           >
                             {session.current ? t('sessions.revokeCurrent') : t('sessions.revoke')}

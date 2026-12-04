@@ -2631,6 +2631,8 @@
     "thisDevice": "Dieses Gerät",
     "revoke": "Widerrufen",
     "revokeCurrent": "Abmelden",
+    "revokeNamed": "{{device}} widerrufen, zuletzt aktiv {{lastSeen}}",
+    "revokeNamedDuplicate": "{{device}} widerrufen, zuletzt aktiv {{lastSeen}} (Sitzung {{number}})",
     "revokeOthersButton": "Von allen anderen Geräten abmelden",
     "empty": "Keine aktiven Sitzungen"
   },
