@@ -1909,6 +1909,11 @@ private fun localizedReason(reason: ErrorReason?): String? {
             "reason"
         )?.let { stringResource(R.string.error_reason_import_field_mappings_invalid, it) }
 
+        ErrorReasonCode.IMPORT_ROW_DATE_INVALID ->
+            reason.int(
+                "row"
+            )?.let { stringResource(R.string.error_reason_import_row_date_invalid, it) }
+
         ErrorReasonCode.IMPORT_FILE_UNREADABLE -> reason.str(
             "reason"
         )?.let { stringResource(R.string.error_reason_import_file_unreadable, it) }

@@ -2178,6 +2178,7 @@
     <string name="import_row_fix_saved">Korrektur gespeichert – wird beim Import erneut geprüft</string>
     <string name="import_row_unfixable">Dieser Fehler lässt sich hier nicht beheben – überspringen Sie die Zeile oder bearbeiten Sie den Kontakt nach dem Import</string>
     <string name="import_row_fix_save">Korrektur speichern</string>
+    <string name="import_row_fix_date">Datum korrigieren</string>
     <string name="import_report_title">Nicht importierte Zeilen</string>
     <string name="import_report_row">Zeile %1$d · %2$s</string>
     <string name="import_report_no_name">Name nicht gespeichert</string>
@@ -3526,6 +3527,7 @@
     <string name="error_reason_import_field_mapping_target_invalid">Ein importierter Wert kann nur in ein benutzerdefiniertes Feld für Kontakte übernommen werden</string>
     <string name="error_reason_import_field_mapping_unknown_field">Wählen Sie für „%1$s“ ein vorhandenes Feld oder eine andere Aktion.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
+    <string name="error_reason_import_row_date_invalid">Ungültiges Datum (Zeile %1$d). Verwenden Sie JJJJ-MM-TT oder \u002D\u002DMM-TT ohne Jahr</string>
     <string name="error_reason_import_file_unreadable">%1$s</string>
     <string name="error_reason_integration_request_body_invalid">%1$s</string>
     <string name="error_reason_integration_save_failed">%1$s</string>

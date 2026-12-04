@@ -548,6 +548,10 @@
         "fixLastName": "Apellido",
         "fixEmail": "Correo electrónico",
         "fixPhone": "Teléfono",
+        "fixDate": "Corregir fecha",
+        "fixBirthday": "Cumpleaños",
+        "fixAnniversary": "Aniversario",
+        "dateFixSaved": "Corrección de fecha guardada",
         "saveFix": "Guardar corrección",
         "willRecheck": "Se comprobará de nuevo al importar",
         "cannotFixHere": "Este error no se puede corregir aquí: omita la fila o edite el contacto después de importar"
@@ -4405,6 +4409,7 @@
       "import_field_mapping_target_invalid": "Un valor importado solo puede ir a un campo personalizado que se aplique a los contactos",
       "import_field_mapping_unknown_field": "Elige un campo existente para «{{property}}» o elige otra acción.",
       "import_field_mappings_invalid": "{{reason}}",
+      "import_row_date_invalid": "La fila {{row}} tiene una fecha no válida. Use AAAA-MM-DD, o --MM-DD sin año",
       "import_file_unreadable": "{{reason}}",
       "integration_request_body_invalid": "{{reason}}",
       "integration_save_failed": "{{reason}}",

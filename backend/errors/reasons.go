@@ -514,6 +514,7 @@ const (
 	ReasonImportDiskSpaceLow                    ReasonCode = "import_disk_space_low"
 	ReasonImportFieldMappingTargetInvalid       ReasonCode = "import_field_mapping_target_invalid"
 	ReasonImportFieldMappingsInvalid            ReasonCode = "import_field_mappings_invalid"
+	ReasonImportRowDateInvalid                  ReasonCode = "import_row_date_invalid"
 	ReasonImportFileUnreadable                  ReasonCode = "import_file_unreadable"
 	ReasonIntegrationRequestBodyInvalid         ReasonCode = "integration_request_body_invalid"
 	ReasonIntegrationSaveFailed                 ReasonCode = "integration_save_failed"
@@ -1008,6 +1009,7 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonImportDiskSpaceLow:                    {Template: "not enough disk space to import {total} contacts: {reason}", Params: []string{"total", "reason"}},
 	ReasonImportFieldMappingTargetInvalid:       {Template: "An imported value can only go into a custom field that applies to contacts", Params: nil},
 	ReasonImportFieldMappingsInvalid:            {Template: "{reason}", Params: []string{"reason"}},
+	ReasonImportRowDateInvalid:                  {Template: "Row {row} has a date that is not valid. Use YYYY-MM-DD, or --MM-DD without a year", Params: []string{"row"}},
 	ReasonImportFileUnreadable:                  {Template: "{reason}", Params: []string{"reason"}},
 	ReasonIntegrationRequestBodyInvalid:         {Template: "{reason}", Params: []string{"reason"}},
 	ReasonIntegrationSaveFailed:                 {Template: "{reason}", Params: []string{"reason"}},

@@ -13,6 +13,7 @@ import {
   uploadVCFForImport,
 } from '../api/import';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import { DateFormatProvider } from '../DateFormatProvider';
 import i18n from '../i18n/config';
 import { expectValidAriaReferences } from '../testSupport/a11y';
 import { expectNoA11yViolations } from '../testSupport/axe';
@@ -83,9 +84,11 @@ function renderDialog(props: Partial<React.ComponentProps<typeof ImportContactsD
     ...props,
   };
   return render(
-    <SnackbarProvider>
-      <ImportContactsDialog {...defaults} />
-    </SnackbarProvider>,
+    <DateFormatProvider>
+      <SnackbarProvider>
+        <ImportContactsDialog {...defaults} />
+      </SnackbarProvider>
+    </DateFormatProvider>,
   );
 }
 
@@ -1969,4 +1972,61 @@ test('has no structural axe violations and valid ARIA references on the upload s
   renderDialog();
   expectValidAriaReferences(document.body);
   await expectNoA11yViolations();
+});
+
+// --- #2720: date rows in the fix form ------------------------------------------
+
+test('a birthday warning offers a Fix date form and the typed date travels as a row edit', async () => {
+  await loadPreview([
+    row({ parsed_contact: { firstname: 'Ada', lastname: 'Lovelace' }, diagnostics: [BDAY_DIAG] }),
+  ]);
+  vi.mocked(confirmVCFImport).mockResolvedValue({
+    total_processed: 1,
+    created: 1,
+    updated: 0,
+    skipped: 0,
+    errors: [],
+    issues: [],
+  });
+  const card = screen.getByRole('group', { name: 'Ada Lovelace' });
+  fireEvent.click(within(card).getByRole('button', { name: 'Fix date' }));
+  // Only the warned date is offered, not the name/email/phone fields.
+  expect(within(card).queryByLabelText('First name')).not.toBeInTheDocument();
+  expect(within(card).queryByLabelText('Anniversary')).not.toBeInTheDocument();
+  fireEvent.change(within(card).getByRole('textbox', { name: 'Birthday' }), {
+    target: { value: '10.12.1815' },
+  });
+  fireEvent.click(within(card).getByRole('button', { name: 'Save fix' }));
+
+  // The repaired concept's warning is replaced by the saved-fix note.
+  expect(within(card).queryByText('Birthday not imported: invalid value')).not.toBeInTheDocument();
+  expect(within(card).getByText('Date fix saved')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: /apply decision/i }));
+  await waitFor(() => expect(confirmVCFImport).toHaveBeenCalled());
+  expect(confirmVCFImport).toHaveBeenCalledWith(
+    'sess-test',
+    [{ row_index: 0, action: 'add' }],
+    [],
+    [{ row_index: 0, birthday: '1815-12-10' }],
+  );
+});
+
+test('a row without a date warning has no Fix date button', async () => {
+  await loadPreview([row({ parsed_contact: { firstname: 'Ada', lastname: 'Lovelace' } })]);
+  expect(screen.queryByRole('button', { name: 'Fix date' })).not.toBeInTheDocument();
+});
+
+test('an error row with a date warning shows name and date fields in one form', async () => {
+  await loadPreview([
+    row({
+      parsed_contact: { firstname: '', lastname: '', organization: 'Acme' },
+      validation_errors: ['First name is required'],
+      diagnostics: [{ ...BDAY_DIAG, concept: 'anniversary' }],
+    }),
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Fix this row' }));
+  expect(screen.getByLabelText('First name')).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Anniversary' })).toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'Birthday' })).not.toBeInTheDocument();
 });

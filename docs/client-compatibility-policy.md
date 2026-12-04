@@ -129,7 +129,11 @@ not attempted at all:
   (`IMPORT_ROW_EDITS`, issue #2551: a `v1.6.x` confirm step ignores `row_edits`
   and would import the original invalid row) and the card-list summary line
   (`CARD_LIST_SUMMARY`, issue #2786). Each has a `v1.7.0` floor, and the
-  Android app hides their entry points against a `v1.6.x` server. The web client
+  Android app hides their entry points against a `v1.6.x` server. Date repairs
+  in the import review (`IMPORT_ROW_DATE_EDITS`, issue #2720: a `v1.7.x` server
+  ignores the `birthday`/`anniversary` fields of a row edit) first ship in
+  `v1.8.0`, so their floor is `v1.8.0` and the date rows are hidden against a
+  `v1.7.x` server. The web client
   needs no such gate: it is served by the same release as the API.
 
 ## Server-side floor enforcement

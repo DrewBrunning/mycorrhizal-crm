@@ -448,6 +448,7 @@ object ErrorReasonCode {
     const val IMPORT_FIELD_MAPPING_TARGET_INVALID = "import_field_mapping_target_invalid"
     const val IMPORT_FIELD_MAPPING_UNKNOWN_FIELD = "import_field_mapping_unknown_field"
     const val IMPORT_FIELD_MAPPINGS_INVALID = "import_field_mappings_invalid"
+    const val IMPORT_ROW_DATE_INVALID = "import_row_date_invalid"
     const val IMPORT_FILE_UNREADABLE = "import_file_unreadable"
     const val INTEGRATION_REQUEST_BODY_INVALID = "integration_request_body_invalid"
     const val INTEGRATION_SAVE_FAILED = "integration_save_failed"
