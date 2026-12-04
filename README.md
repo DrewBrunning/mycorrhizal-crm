@@ -37,7 +37,7 @@ next time, and when their birthday is sneaking up.
 Planned and in-progress work lives in [GitHub Issues](https://github.com/DrewBrunning/mycorrhizal-crm/issues).
 
 <p align="center">
-<img src="assets/screenshots/dashboard.png" alt="Mycorrhizal dashboard showing favorites, upcoming birthdays, reminders and a stay-in-touch list" width="850" />
+<img src="assets/screenshots/dashboard.png" alt="Mycorrhizal dashboard showing overdue relationships, reasons to reach out, favorites, upcoming birthdays, reminders and a stay-in-touch list" width="850" />
 </p>
 
 ## Features
@@ -57,7 +57,7 @@ Duplicate contacts merge cleanly, bulk operations apply across contacts, and SQL
 covers contacts, notes and addresses with relationship-aware synonyms.
 
 <p align="center">
-<img src="assets/screenshots/contact-detail.png" alt="A contact's detail page showing circles, tags, personal info, contact methods and quick actions" width="850" />
+<img src="assets/screenshots/contact-detail.png" alt="A contact's detail page showing circles, tags, a tab bar with item counts, personal info, contact methods and quick actions" width="850" />
 </p>
 
 ### Relationships, households & pets
