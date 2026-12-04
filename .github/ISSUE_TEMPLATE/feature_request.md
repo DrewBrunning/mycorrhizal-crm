@@ -7,14 +7,31 @@ assignees: ''
 
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+<!-- Several viable designs? Open an "Architecture decision" issue. Open-ended question? Open a "Spike". -->
 
-**Describe the solution you'd like**
-A description of what you want to happen.
+**Problem**
+What is the problem? Ex. I'm always frustrated when [...]
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+**Proposed solution**
+What you want to happen.
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+**Alternatives considered**
+
+**Acceptance scenarios**
+One Given/When/Then per behaviour.
+- Given … When … Then …
+
+**Clarifications**
+Decisions made during design, and by whom.
+
+**Out of scope**
+What this issue deliberately does not do.
+
+**Verification**
+Lowest test layer, plus any manual / Android / a11y / i18n checks.
+
+**Platforms**
+Web / Android / API / MCP / CardDAV — and which are deliberately deferred.
+
+**Data and compatibility**
+Migration, sensitivity, account bundle, breaking-change policy (`docs/breaking-change-policy.md`).

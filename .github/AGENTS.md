@@ -147,6 +147,13 @@ its own PR run and never a push/schedule/release run. Preserve that shape; never
 `cancel-in-progress: true` to release/deploy/publish/promote workflows. `reap-branch-runs.yml` is
 the exception (it is the cleanup job that cancels a closed branch's leftover runs, not a check).
 
+## Issue templates
+
+`.github/ISSUE_TEMPLATE/` holds `bug_report.md`, `feature_request.md`, `adr.md` (decision record, no
+code), `spike.md` (timeboxed; must end in a decision or recorded rejection) and `milestone_gate.md`
+(maintainer-only; leave it alone). Keep each short. No `priority` field and no auto-applied `p*`
+labels: triage owns priority.
+
 ## Workflow-specific notes
 
 - **Mutation testing** is nightly (`workflow_dispatch` too) and threshold-gated, never per-PR or
