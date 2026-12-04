@@ -222,6 +222,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `json-stringify-pretty-compact` | `4.0.0` | MIT | https://github.com/lydell/json-stringify-pretty-compact |
 | `kapsule` | `1.16.3` | MIT | https://github.com/vasturiano/kapsule |
 | `kdbush` | `4.1.0` | ISC | https://github.com/mourner/kdbush |
+| `libphonenumber-js` | `1.13.18` | MIT | git+https://gitlab.com/catamphetamine/libphonenumber-js |
 | `lines-and-columns` | `1.2.4` | MIT | https://github.com/eventualbuddha/lines-and-columns |
 | `lodash-es` | `4.18.1` | MIT | https://github.com/lodash/lodash |
 | `loose-envify` | `1.4.0` | MIT | https://github.com/zertosh/loose-envify |
@@ -5270,6 +5271,37 @@ THIS SOFTWARE.
 
 ### 117. MIT
 
+Applies to: `libphonenumber-js`
+
+```text
+(The MIT License)
+
+Copyright (c) 2016 @catamphetamine <purecatamphetamine@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+'Software'), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+---
+
+### 118. MIT
+
 Applies to: `lines-and-columns`
 
 ```text
@@ -5298,7 +5330,7 @@ THE SOFTWARE.
 
 ---
 
-### 118. MIT
+### 119. MIT
 
 Applies to: `lodash-es`
 
@@ -5354,7 +5386,7 @@ terms above.
 
 ---
 
-### 119. MIT
+### 120. MIT
 
 Applies to: `loose-envify`
 
@@ -5384,7 +5416,7 @@ THE SOFTWARE.
 
 ---
 
-### 120. BSD-3-Clause
+### 121. BSD-3-Clause
 
 Applies to: `maplibre-gl`
 
@@ -5509,7 +5541,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 121. MIT
+### 122. MIT
 
 Applies to: `minimist`
 
@@ -5536,7 +5568,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 122. MIT, BSD-3-Clause
+### 123. MIT, BSD-3-Clause
 
 Applies to: `modernc.org/libc`
 
@@ -5882,7 +5914,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 123. BSD-2-Clause
+### 124. BSD-2-Clause
 
 Applies to: `modernc.org/mathutil`
 
@@ -5920,7 +5952,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 124. BSD-3-Clause
+### 125. BSD-3-Clause
 
 Applies to: `modernc.org/memory`
 
@@ -6019,7 +6051,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 125. Apache-2.0, MIT, BSD-3-Clause, GPL-2.0-or-later, GPL-3.0-or-later
+### 126. Apache-2.0, MIT, BSD-3-Clause, GPL-2.0-or-later, GPL-3.0-or-later
 
 Applies to: `modernc.org/sqlite`
 
@@ -7725,7 +7757,7 @@ SOFTWARE.
 
 ---
 
-### 126. MIT
+### 127. MIT
 
 Applies to: `ms`
 
@@ -7755,7 +7787,7 @@ SOFTWARE.
 
 ---
 
-### 127. MIT
+### 128. MIT
 
 Applies to: `murmurhash-js`
 
@@ -7804,7 +7836,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-### 128. BSD-3-Clause
+### 129. BSD-3-Clause
 
 Applies to: `normalize-wheel`
 
@@ -7843,7 +7875,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 129. MIT
+### 130. MIT
 
 Applies to: `object-assign`
 
@@ -7873,7 +7905,7 @@ THE SOFTWARE.
 
 ---
 
-### 130. MIT
+### 131. MIT
 
 Applies to: `path-parse`
 
@@ -7903,7 +7935,7 @@ SOFTWARE.
 
 ---
 
-### 131. BSD-3-Clause
+### 132. BSD-3-Clause
 
 Applies to: `pbf`
 
@@ -7939,7 +7971,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 132. ISC
+### 133. ISC
 
 Applies to: `picocolors`
 
@@ -7963,7 +7995,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ---
 
-### 133. ISC
+### 134. ISC
 
 Applies to: `potpack`
 
@@ -7987,7 +8019,7 @@ THIS SOFTWARE.
 
 ---
 
-### 134. MIT
+### 135. MIT
 
 Applies to: `preact`
 
@@ -8017,7 +8049,7 @@ SOFTWARE.
 
 ---
 
-### 135. MIT
+### 136. MIT
 
 Applies to: `prop-types`
 
@@ -8047,7 +8079,7 @@ SOFTWARE.
 
 ---
 
-### 136. MIT
+### 137. MIT
 
 Applies to: `protocol-buffers-schema`, `resolve-protobuf-schema`
 
@@ -8077,7 +8109,7 @@ THE SOFTWARE.
 
 ---
 
-### 137. ISC
+### 138. ISC
 
 Applies to: `qrcode.react`
 
@@ -8104,7 +8136,7 @@ This product bundles QR Code Generator, which is available under a
 
 ---
 
-### 138. ISC
+### 139. ISC
 
 Applies to: `quickselect`
 
@@ -8128,7 +8160,7 @@ THIS SOFTWARE.
 
 ---
 
-### 139. MIT
+### 140. MIT
 
 Applies to: `react`, `react-dom`, `react-is`, `scheduler`
 
@@ -8158,7 +8190,7 @@ SOFTWARE.
 
 ---
 
-### 140. MIT
+### 141. MIT
 
 Applies to: `react-easy-crop`
 
@@ -8188,7 +8220,7 @@ SOFTWARE.
 
 ---
 
-### 141. MIT
+### 142. MIT
 
 Applies to: `react-force-graph-2d`
 
@@ -8215,7 +8247,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 142. MIT
+### 143. MIT
 
 Applies to: `react-is`
 
@@ -8245,7 +8277,7 @@ SOFTWARE.
 
 ---
 
-### 143. MIT
+### 144. MIT
 
 Applies to: `react-router`
 
@@ -8277,7 +8309,7 @@ SOFTWARE.
 
 ---
 
-### 144. BSD-3-Clause
+### 145. BSD-3-Clause
 
 Applies to: `react-transition-group`
 
@@ -8316,7 +8348,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 145. MIT
+### 146. MIT
 
 Applies to: `require-from-string`
 
@@ -8346,7 +8378,7 @@ THE SOFTWARE.
 
 ---
 
-### 146. MIT
+### 147. MIT
 
 Applies to: `resolve`
 
@@ -8376,7 +8408,7 @@ SOFTWARE.
 
 ---
 
-### 147. BSD-3-Clause
+### 148. BSD-3-Clause
 
 Applies to: `source-map`
 
@@ -8412,7 +8444,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### 148. MIT
+### 149. MIT
 
 Applies to: `stylis`
 
@@ -8442,7 +8474,7 @@ SOFTWARE.
 
 ---
 
-### 149. MIT
+### 150. MIT
 
 Applies to: `supports-preserve-symlinks-flag`
 
@@ -8472,7 +8504,7 @@ SOFTWARE.
 
 ---
 
-### 150. MIT
+### 151. MIT
 
 Applies to: `tinycolor2`
 
@@ -8501,7 +8533,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### 151. ISC
+### 152. ISC
 
 Applies to: `tinyqueue`
 
@@ -8525,7 +8557,7 @@ THIS SOFTWARE.
 
 ---
 
-### 152. Apache-2.0
+### 153. Apache-2.0
 
 Applies to: `typescript`
 
@@ -8589,7 +8621,7 @@ END OF TERMS AND CONDITIONS
 
 ---
 
-### 153. Apache-2.0
+### 154. Apache-2.0
 
 Applies to: `web-vitals`
 
@@ -8799,7 +8831,7 @@ Apache License
 
 ---
 
-### 154. MIT
+### 155. MIT
 
 Applies to: `workbox-core`, `workbox-expiration`, `workbox-precaching`, `workbox-routing`, `workbox-strategies`
 
@@ -8827,7 +8859,7 @@ THE SOFTWARE.
 
 ---
 
-### 155. ISC
+### 156. ISC
 
 Applies to: `yaml`
 
@@ -8849,7 +8881,7 @@ THIS SOFTWARE.
 
 ---
 
-### 156. MIT
+### 157. MIT
 
 Applies to: `zustand`
 

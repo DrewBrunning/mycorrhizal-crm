@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   confirmTwoFactor,
   disableTwoFactor,
+  getFavoriteCountries,
   getTwoFactorStatus,
   regenerateRecoveryCodes,
   setupTwoFactor,
@@ -172,5 +173,22 @@ describe('two-factor API', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(confirmTwoFactor('000000')).rejects.toThrow('Invalid code. Please try again.');
+  });
+});
+
+describe('getFavoriteCountries', () => {
+  test('GETs /users/favorite-countries and returns the ordered codes', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(responseBody({ favorite_countries: ['NZ', 'JP'] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getFavoriteCountries()).resolves.toEqual(['NZ', 'JP']);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/users/favorite-countries');
+  });
+
+  test('a response without the field is an empty list', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(responseBody({})));
+    await expect(getFavoriteCountries()).resolves.toEqual([]);
   });
 });

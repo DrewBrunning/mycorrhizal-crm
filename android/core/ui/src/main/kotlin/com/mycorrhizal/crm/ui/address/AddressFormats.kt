@@ -72,8 +72,8 @@ class AddressFormats private constructor(
         val kept = parts.indices.filter {
             (parts[it] as? Part.Ph)?.let { p ->
                 fields.field(
-            p.name
-        ).isNotEmpty()
+                    p.name
+                ).isNotEmpty()
             } == true
         }
         if (kept.isEmpty()) return ""
@@ -97,7 +97,8 @@ class AddressFormats private constructor(
 
     companion object {
         private val FIELD_RE = Regex(
-            "\\{(street|pobox|apartment|floor|city|region|postal|country)}"
+            // Both braces escaped: Android's ICU regex rejects a bare `}` that the JVM accepts.
+            "\\{(street|pobox|apartment|floor|city|region|postal|country)\\}"
         )
         const val ASSET_NAME = "address-formats.json"
 

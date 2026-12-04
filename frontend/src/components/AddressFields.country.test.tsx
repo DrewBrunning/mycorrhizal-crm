@@ -132,3 +132,14 @@ test('emptying the field empties country and code', () => {
   expect(last()[0].country).toBe('');
   expect(last()[0].countryCode).toBeUndefined();
 });
+
+test('Enter on free text keeps it as typed and picking an option by click writes both', async () => {
+  const { last } = setup([addr({ country: 'Narnia' })]);
+  const box = screen.getByRole('combobox', { name: 'Country' });
+  key(box, 'Enter');
+  expect(last()).toBeUndefined();
+  fireEvent.change(box, { target: { value: 'Japan' } });
+  const option = await screen.findByRole('option', { name: /Japan/ });
+  fireEvent.click(option);
+  expect(last()[0]).toMatchObject({ country: 'Japan', countryCode: 'JP' });
+});

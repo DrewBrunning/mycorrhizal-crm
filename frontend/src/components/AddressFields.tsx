@@ -27,7 +27,6 @@ import {
   type CountryOption,
   countryCodeForName,
   countryFilter,
-  countryLabel,
   listCountryOptions,
 } from '../utils/countries';
 import { getErrorMessage } from '../utils/errorHandler';
@@ -86,21 +85,15 @@ function omitKey<T>(record: Record<number, T>, key: number): Record<number, T> {
 }
 
 // Typing keeps the code in step with the text: a full country name resolves to
-// its code; text that no longer names the stored code's country drops it so a
-// stale code never rides along with different text.
-function codeForTyped(addr: ContactAddress, text: string, lang: string): string | undefined {
-  const resolved = countryCodeForName(text, lang);
-  if (resolved) return resolved;
-  const existing = addr.countryCode;
-  if (!existing) return undefined;
-  const t = text.trim().toLowerCase();
-  const names = [countryLabel(existing, lang), countryLabel(existing, 'en')];
-  return names.some((n) => n.toLowerCase() === t) ? existing : undefined;
+// its code; any other text carries no code, so a stale code never rides along
+// with different text.
+function codeForTyped(text: string, lang: string): string | undefined {
+  return countryCodeForName(text, lang) || undefined;
 }
 
 export default function AddressFields({ label, value, onChange, contactId }: AddressFieldsProps) {
   const { t, i18n } = useTranslation();
-  const lang = i18n.language || 'en';
+  const lang = i18n.language;
   const favourites = useFavoriteCountries();
   const countryOptions = useMemo(() => listCountryOptions(lang, favourites), [lang, favourites]);
   const rowKeys = useRowKeys(value.length);
@@ -319,17 +312,12 @@ export default function AddressFields({ label, value, onChange, contactId }: Add
                     inputValue={addr.country}
                     filterOptions={(opts, state) => countryFilter(opts, state.inputValue)}
                     getOptionLabel={(opt) => (typeof opt === 'string' ? opt : opt.label)}
-                    isOptionEqualToValue={(a, b) =>
-                      typeof a === 'string' || typeof b === 'string' ? a === b : a.code === b.code
-                    }
                     onInputChange={(_, text, reason) => {
                       if (reason === 'input') {
                         updateAddr(index, {
                           country: text,
-                          countryCode: codeForTyped(addr, text, lang),
+                          countryCode: codeForTyped(text, lang),
                         });
-                      } else if (reason === 'clear') {
-                        updateAddr(index, { country: '', countryCode: undefined });
                       }
                     }}
                     onChange={(_, picked) => {

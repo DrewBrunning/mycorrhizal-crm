@@ -25,17 +25,14 @@ import java.util.Locale
 private const val MAX_VISIBLE_OPTIONS = 40
 
 /**
- * Typing keeps the code in step with the text: a full country name resolves to its code; text
- * that no longer names the stored code's country drops it, so a stale code never rides along
- * with different text. Mirrors the web `codeForTyped`.
+ * Typing keeps the code in step with the text: a full country name resolves to its code; any
+ * other text carries no code, so a stale code never rides along with different text. Mirrors the
+ * web `codeForTyped`.
  */
-internal fun codeForTyped(text: String, existingCode: String?, locale: Locale): String? {
-    Countries.codeForName(text, locale)?.let { return it }
-    val existing = existingCode?.takeIf { it.isNotBlank() } ?: return null
-    val typed = Countries.fold(text)
-    val names = listOf(Countries.label(existing, locale), Countries.label(existing, Locale.ENGLISH))
-    return existing.takeIf { names.any { Countries.fold(it) == typed } }
-}
+internal fun codeForTyped(text: String, locale: Locale): String? = Countries.codeForName(
+    text,
+    locale
+)
 
 /**
  * #3205: localized, searchable country picker. Free text stays valid (any typed text is kept as
@@ -45,7 +42,6 @@ internal fun codeForTyped(text: String, existingCode: String?, locale: Locale): 
 @Composable
 fun CountryField(
     country: String,
-    countryCode: String?,
     favourites: List<String>,
     label: String,
     onChange: (country: String, countryCode: String?) -> Unit,
@@ -65,7 +61,7 @@ fun CountryField(
             value = country,
             onValueChange = {
                 expanded = true
-                onChange(it, codeForTyped(it, countryCode, locale))
+                onChange(it, codeForTyped(it, locale))
             },
             label = { Text(label) },
             singleLine = true,

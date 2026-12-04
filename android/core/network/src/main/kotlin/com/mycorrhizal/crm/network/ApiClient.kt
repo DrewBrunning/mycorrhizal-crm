@@ -140,6 +140,7 @@ import com.mycorrhizal.crm.model.network.ExportLossPreflightResponse
 import com.mycorrhizal.crm.model.network.ExternalActivitiesPage
 import com.mycorrhizal.crm.model.network.ExternalActivity
 import com.mycorrhizal.crm.model.network.ExternalIdentitiesPage
+import com.mycorrhizal.crm.model.network.FavoriteCountriesResponse
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldDefinitionInput
 import com.mycorrhizal.crm.model.network.FieldDefinitionReorderInput
@@ -934,6 +935,12 @@ class ApiClient(
     ) { _, body ->
         moshi.adapter(EnabledContactFieldsResponse::class.java).fromJson(body)
     }
+
+    /** GET /api/v1/users/favorite-countries (#3206) — ordered favourites for the country picker. */
+    suspend fun getFavoriteCountries(): Result<FavoriteCountriesResponse> =
+        executeGet("$PLACEHOLDER_ORIGIN$USERS_PATH/favorite-countries") { _, body ->
+            moshi.adapter(FavoriteCountriesResponse::class.java).fromJson(body)
+        }
 
     /**
      * PATCH /api/v1/users/hide-empty-fields (issue #1997) — the account-wide

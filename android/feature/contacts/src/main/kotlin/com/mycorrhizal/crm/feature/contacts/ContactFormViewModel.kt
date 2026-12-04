@@ -118,6 +118,8 @@ data class ContactFormState(
     /** The active profile is on-device: the embedded backend has no geocode routes. */
     val localProfile: Boolean = false,
     val geocodeErrors: Map<String, ApiError> = emptyMap(),
+    /** #3205: ISO codes the address country picker lists first (display only, not form data). */
+    val favouriteCountries: List<String> = emptyList(),
     val organizationName: String = "",
     val department: String = "",
     val titles: List<Title> = emptyList(),
@@ -185,6 +187,7 @@ data class ContactFormState(
         conflict = false,
         geocodeInFlight = emptySet(),
         geocodeErrors = emptyMap(),
+        favouriteCountries = emptyList(),
         allCircles = emptyList(),
         allTags = emptyList(),
         enabledFields = emptySet(),
@@ -599,6 +602,13 @@ class ContactFormViewModel @Inject constructor(
         viewModelScope.launch {
             tagRepository.list().foldApiError(
                 onSuccess = { tags -> _uiState.update { it.copy(allTags = tags) } },
+                onError = {}
+            )
+        }
+        // #3205: a failed load only means an unordered country list.
+        viewModelScope.launch {
+            authRepository.getFavoriteCountries().foldApiError(
+                onSuccess = { codes -> _uiState.update { it.copy(favouriteCountries = codes) } },
                 onError = {}
             )
         }

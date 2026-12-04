@@ -391,7 +391,6 @@ private fun AddressRow(
             )
             CountryField(
                 country = draft.country,
-                countryCode = draft.countryCode,
                 favourites = favouriteCountries,
                 label = stringResource(R.string.contact_address_country),
                 onChange = { country, code ->

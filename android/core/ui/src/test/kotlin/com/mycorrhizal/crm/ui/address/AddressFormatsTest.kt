@@ -92,10 +92,10 @@ class AddressFormatsTest {
         )
         for ((fields, expected) in cases) {
             assertEquals(
-            fields.countryCode,
-            expected,
-            formats.lines(fields, en)
-        )
+                fields.countryCode,
+                expected,
+                formats.lines(fields, en)
+            )
         }
     }
 

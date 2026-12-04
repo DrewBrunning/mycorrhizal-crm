@@ -28,17 +28,17 @@ fun Address.displayText(formats: AddressFormats, locale: Locale): String {
         country = find("country").ifBlank {
             countryCode?.takeIf { it.isNotBlank() }?.let {
                 Countries.label(
-                it.uppercase(),
-                locale
-            )
+                    it.uppercase(),
+                    locale
+                )
             }.orEmpty()
         },
         countryCode = countryCode
     )
     val extra = comps.filter { it.kind !in LAID_OUT_KINDS }.mapNotNull {
         it.value?.takeIf(
-        String::isNotBlank
-    )
+            String::isNotBlank
+        )
     }
     return (formats.lines(fields, locale) + extra).joinToString(", ")
 }

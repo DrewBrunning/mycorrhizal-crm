@@ -412,7 +412,8 @@ fun ContactFormContent(
                     inFlight = state.geocodeInFlight,
                     errors = state.geocodeErrors
                 ),
-                onFindCoordinates = onFindCoordinates
+                onFindCoordinates = onFindCoordinates,
+                favouriteCountries = state.favouriteCountries
             )
         }
 
