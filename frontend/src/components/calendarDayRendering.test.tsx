@@ -69,13 +69,16 @@ function renderReminders(reminders: Reminder[]) {
 
 test('a reminder due today shows today and is not overdue west of UTC', () => {
   renderReminders([reminder()]);
-  const chip = screen.getByText('11.03.2026');
+  // The chip reads relative ("today"); the absolute day is its accessible name.
+  const chip = screen.getByLabelText('11.03.2026, today');
   expect(chip.closest('.MuiChip-colorWarning')).toBeNull();
 });
 
 test('a reminder due yesterday is overdue', () => {
   renderReminders([reminder({ remind_at: '2026-03-10T00:00:00Z' })]);
-  expect(screen.getByText('10.03.2026').closest('.MuiChip-colorWarning')).not.toBeNull();
+  expect(
+    screen.getByLabelText('10.03.2026, yesterday').closest('.MuiChip-colorWarning'),
+  ).not.toBeNull();
 });
 
 test('timeline note/activity dates render their calendar day; a real instant stays local', () => {
