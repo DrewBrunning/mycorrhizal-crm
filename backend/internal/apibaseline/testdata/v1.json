@@ -16657,6 +16657,11 @@
           "required": true
         },
         {
+          "name": "contacts_total",
+          "type": "integer",
+          "required": true
+        },
+        {
           "name": "data_decay_overdue",
           "type": "array\u003cobject\u003e",
           "required": true
@@ -16669,6 +16674,11 @@
         {
           "name": "favorites",
           "type": "array\u003ccomposed[object,object]\u003e",
+          "required": true
+        },
+        {
+          "name": "favorites_total",
+          "type": "integer",
           "required": true
         },
         {
@@ -16693,6 +16703,11 @@
         },
         {
           "name": "reach_out_suggestions_total",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "reminders_due_week_total",
           "type": "integer",
           "required": true
         },

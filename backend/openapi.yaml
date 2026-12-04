@@ -2316,6 +2316,9 @@ paths:
                 reach_out_suggestions_total: 0
                 contact_sync_conflicts_total: 0
                 data_decay_overdue_total: 0
+                contacts_total: 1
+                favorites_total: 0
+                reminders_due_week_total: 1
 
   # --- Contacts ---
   /contacts:
@@ -18043,7 +18046,7 @@ components:
         Read-only M3 dashboard composite (GET /dashboard). Pure aggregation
         of existing per-user queries; every block is always present and
         serializes as `[]` when empty, never `null`/absent.
-      required: [birthdays, random_contacts, upcoming_reminders, overdue, favorites, reach_out_suggestions, contact_sync_conflicts, data_decay_overdue, birthdays_total, upcoming_reminders_total, overdue_total, reach_out_suggestions_total, contact_sync_conflicts_total, data_decay_overdue_total]
+      required: [birthdays, random_contacts, upcoming_reminders, overdue, favorites, reach_out_suggestions, contact_sync_conflicts, data_decay_overdue, birthdays_total, upcoming_reminders_total, overdue_total, reach_out_suggestions_total, contact_sync_conflicts_total, data_decay_overdue_total, contacts_total, favorites_total, reminders_due_week_total]
       properties:
         birthdays_total: { type: integer, description: "Issue #1791: size of `birthdays` before the server-side cap (25). Equals its length when not truncated." }
         upcoming_reminders_total: { type: integer, description: "Issue #1791: size of `upcoming_reminders` before the server-side cap (25)." }
@@ -18051,6 +18054,9 @@ components:
         reach_out_suggestions_total: { type: integer, description: "Issue #1791: size of `reach_out_suggestions` before the server-side cap (25)." }
         contact_sync_conflicts_total: { type: integer, description: "Issue #1791: size of `contact_sync_conflicts` before the server-side cap (25)." }
         data_decay_overdue_total: { type: integer, description: "Issue #1791: size of `data_decay_overdue` before the server-side cap (25)." }
+        contacts_total: { type: integer, description: "Issue #3254: the caller's non-archived contacts (the contacts list's default total)." }
+        favorites_total: { type: integer, description: "Issue #3254: the caller's non-archived favorite contacts; the true count behind the capped `favorites` block." }
+        reminders_due_week_total: { type: integer, description: "Issue #3254: open reminders due from the start of the viewer's today through the end of day 7 (viewer time zone). Excludes overdue reminders, unlike `upcoming_reminders_total`." }
         birthdays:
           type: array
           items: { $ref: "#/components/schemas/Birthday" }

@@ -29,6 +29,22 @@
         <item quantity="many">Mostrando %1$d de %2$d</item>
         <item quantity="other">Mostrando %1$d de %2$d</item>
     </plurals>
+    <!-- Issue #3257: dashboard summary line parts; joined with " · " in code. -->
+    <plurals name="dashboard_summary_people">
+        <item quantity="one">%1$d persona</item>
+        <item quantity="many">%1$d personas</item>
+        <item quantity="other">%1$d personas</item>
+    </plurals>
+    <plurals name="dashboard_summary_favorites">
+        <item quantity="one">%1$d favorito</item>
+        <item quantity="many">%1$d favoritos</item>
+        <item quantity="other">%1$d favoritos</item>
+    </plurals>
+    <plurals name="dashboard_summary_due_week">
+        <item quantity="one">%1$d recordatorio esta semana</item>
+        <item quantity="many">%1$d recordatorios esta semana</item>
+        <item quantity="other">%1$d recordatorios esta semana</item>
+    </plurals>
     <plurals name="dashboard_years_old">
         <item quantity="one">(%1$d año)</item>
         <item quantity="many">(%1$d años)</item>

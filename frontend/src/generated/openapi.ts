@@ -1154,14 +1154,17 @@ export type DashboardResponse = {
   birthdays_total: number;
   contact_sync_conflicts: ContactSyncConflict[];
   contact_sync_conflicts_total: number;
+  contacts_total: number;
   data_decay_overdue: OverdueDataDecayPolicy[];
   data_decay_overdue_total: number;
   favorites: ContactResponse[];
+  favorites_total: number;
   overdue: OverdueCadence[];
   overdue_total: number;
   random_contacts: DashboardRandomContact[];
   reach_out_suggestions: ReachOutSuggestion[];
   reach_out_suggestions_total: number;
+  reminders_due_week_total: number;
   upcoming_reminders: DashboardReminder[];
   upcoming_reminders_total: number;
 };

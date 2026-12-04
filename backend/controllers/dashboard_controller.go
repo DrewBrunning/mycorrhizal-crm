@@ -100,6 +100,12 @@ func GetDashboard(c *gin.Context) {
 	birthdaysTotal := len(birthdays)
 	birthdays = capDashboardSection(birthdays)
 
+	summary, err := fetchDashboardSummaryCounts(db, userID, now)
+	if err != nil {
+		abortQueryFailure(c, "Failed to count dashboard summary", err)
+		return
+	}
+
 	resp := models.DashboardResponse{
 		Birthdays:                 birthdays,
 		RandomContacts:            randomContacts,
@@ -115,10 +121,44 @@ func GetDashboard(c *gin.Context) {
 		ReachOutSuggestionsTotal:  reachOutTotal,
 		ContactSyncConflictsTotal: syncConflictsTotal,
 		DataDecayOverdueTotal:     dataDecayTotal,
+		ContactsTotal:             summary.contacts,
+		FavoritesTotal:            summary.favorites,
+		RemindersDueWeekTotal:     summary.remindersDueWeek,
 	}
 	normalizeDashboardSlices(&resp)
 
 	c.JSON(http.StatusOK, resp)
+}
+
+type dashboardSummaryCounts struct {
+	contacts, favorites, remindersDueWeek int
+}
+
+// fetchDashboardSummaryCounts backs the summary strip (issue #3254). All three
+// counts are scoped by user_id. Contacts carry no row-level sensitivity (it is
+// per address/field), so "non-archived" is exactly the contacts list's default
+// total. The reminder window runs from the start of the viewer's today through
+// the end of day 7 (exclusive start of day 8), in the zone of `now`.
+func fetchDashboardSummaryCounts(db *gorm.DB, userID uint, now time.Time) (dashboardSummaryCounts, error) {
+	var out dashboardSummaryCounts
+	var due int64
+	// One aggregate query for both contact counts keeps the composite inside
+	// its query budget (TestGetDashboard_QueryCountIsBounded).
+	var counts struct{ Contacts, Favorites int64 }
+	if err := db.Model(&models.Contact{}).
+		Select("COUNT(*) AS contacts, COALESCE(SUM(CASE WHEN is_favorite THEN 1 ELSE 0 END), 0) AS favorites").
+		Where("user_id = ? AND archived = ?", userID, false).
+		Scan(&counts).Error; err != nil {
+		return out, err
+	}
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	end := start.AddDate(0, 0, 8)
+	if err := db.Model(&models.Reminder{}).
+		Where("user_id = ? AND completed = ? AND remind_at >= ? AND remind_at < ?", userID, false, start, end).
+		Count(&due).Error; err != nil {
+		return out, err
+	}
+	return dashboardSummaryCounts{int(counts.Contacts), int(counts.Favorites), int(due)}, nil
 }
 
 // DashboardSectionLimit caps every list block of the dashboard composite

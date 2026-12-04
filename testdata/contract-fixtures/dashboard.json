@@ -3,9 +3,11 @@
   "birthdays_total": 0,
   "contact_sync_conflicts": [],
   "contact_sync_conflicts_total": 0,
+  "contacts_total": 1,
   "data_decay_overdue": [],
   "data_decay_overdue_total": 0,
   "favorites": [],
+  "favorites_total": 0,
   "overdue": [],
   "overdue_total": 0,
   "random_contacts": [
@@ -91,6 +93,7 @@
   ],
   "reach_out_suggestions": [],
   "reach_out_suggestions_total": 0,
+  "reminders_due_week_total": 1,
   "upcoming_reminders": [
     {
       "CreatedAt": "2026-08-21T00:08:44Z",

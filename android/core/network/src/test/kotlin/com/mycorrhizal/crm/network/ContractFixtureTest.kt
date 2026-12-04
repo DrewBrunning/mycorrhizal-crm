@@ -85,6 +85,10 @@ class ContractFixtureTest {
         assertEquals(0, dashboard.overdueTotal)
         assertEquals(0, dashboard.reachOutSuggestionsTotal)
         assertEquals(0, dashboard.dataDecayOverdueTotal)
+        // Issue #3257: the summary-strip counts must land in the nullable DTO fields.
+        assertEquals(1, dashboard.contactsTotal)
+        assertEquals(0, dashboard.favoritesTotal)
+        assertEquals(1, dashboard.remindersDueWeekTotal)
     }
 
     @Test
