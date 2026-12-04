@@ -23,11 +23,11 @@ class ServerCapabilitiesTest {
 
     @Test
     fun `a server at or above a feature floor supports it`() {
-        // 1.7.0 is the newest floor in the registry, so a 1.7.0 server supports everything.
-        val newest = v(1, 7, 0)
+        // 1.8.0 is the newest floor in the registry, so a 1.8.0 server supports everything.
+        val newest = v(1, 8, 0)
         ServerFeature.entries.forEach { feature ->
             assertTrue(
-                "server 1.7.0 must support ${feature.name}",
+                "server 1.8.0 must support ${feature.name}",
                 ServerCapabilities.isSupported(newest, feature)
             )
         }
@@ -115,6 +115,18 @@ class ServerCapabilitiesTest {
     }
 
     @Test
+    fun `import row date edits are floored at 1_8_0 and hidden from a 1_7_x server`() {
+        // Issue #2720: a v1.7.x server ignores the birthday/anniversary fields of a row edit.
+        val feature = ServerFeature.IMPORT_ROW_DATE_EDITS
+        assertEquals(v(1, 8, 0), feature.minServerVersion)
+        assertFalse(ServerCapabilities.isSupported(v(1, 6, 0), feature))
+        assertFalse(ServerCapabilities.isSupported(v(1, 7, 0), feature))
+        assertFalse(ServerCapabilities.isSupported(v(1, 7, 99), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 8, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(null, feature))
+    }
+
+    @Test
     fun `a post-baseline floor does not hide a baseline capability from a 1_6_0 server`() {
         // The 1.7.0 floors must not leak onto capabilities that shipped by the baseline.
         ServerFeature.entries
@@ -127,7 +139,7 @@ class ServerCapabilitiesTest {
     @Test
     fun `no feature floor is above the newest released server tag`() {
         // The registry may only name versions that ship (or will ship) as released tags; the
-        // highest floor is the unreleased v1.7.0, which this test pins so a typo (1.70.0) fails.
-        assertEquals(v(1, 7, 0), ServerFeature.entries.maxOf { it.minServerVersion })
+        // highest floor is the unreleased v1.8.0, which this test pins so a typo (1.80.0) fails.
+        assertEquals(v(1, 8, 0), ServerFeature.entries.maxOf { it.minServerVersion })
     }
 }

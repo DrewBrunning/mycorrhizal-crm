@@ -22311,6 +22311,22 @@ components:
         lastname: { type: string, maxLength: 100 }
         email: { type: string, maxLength: 254 }
         phone: { type: string, maxLength: 50 }
+        birthday:
+          type: string
+          maxLength: 32
+          description: >
+            Issue #2720 — repairs or clears the row's birthday. Parsed like the
+            importer's own (YYYY-MM-DD, --MM-DD without a year, or the legacy
+            DD.MM.YYYY / DD.MM.). An empty string clears it; absent leaves it
+            unchanged. Unlike the other fields it applies to any row that is
+            imported, not only rows with validation errors, and a repaired date
+            drops that row's date warning. An impossible date is a 400 on
+            `row_edits[i].birthday` with reason code `import_row_date_invalid`
+            and nothing is imported.
+        anniversary:
+          type: string
+          maxLength: 32
+          description: Issue #2720 — as birthday, for the anniversary.
     ImportFieldMapping:
       type: object
       required: [property_name, action]

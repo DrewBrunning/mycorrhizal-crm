@@ -2218,6 +2218,7 @@
     <string name="import_row_fix_saved">Corrección guardada: se volverá a comprobar al importar</string>
     <string name="import_row_unfixable">Este error no se puede corregir aquí: omite la fila o edita el contacto después de importar</string>
     <string name="import_row_fix_save">Guardar corrección</string>
+    <string name="import_row_fix_date">Corregir fecha</string>
     <string name="import_report_title">Filas no importadas</string>
     <string name="import_report_row">Fila %1$d · %2$s</string>
     <string name="import_report_no_name">Nombre no guardado</string>
@@ -3611,6 +3612,7 @@
     <string name="error_reason_import_field_mapping_target_invalid">Un valor importado solo puede ir a un campo personalizado que se aplique a los contactos</string>
     <string name="error_reason_import_field_mapping_unknown_field">Elige un campo existente para «%1$s» o elige otra acción.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
+    <string name="error_reason_import_row_date_invalid">Fecha no válida (fila %1$d). Use AAAA-MM-DD, o \u002D\u002DMM-DD sin año</string>
     <string name="error_reason_import_file_unreadable">%1$s</string>
     <string name="error_reason_integration_request_body_invalid">%1$s</string>
     <string name="error_reason_integration_save_failed">%1$s</string>
