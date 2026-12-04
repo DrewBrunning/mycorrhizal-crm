@@ -183,3 +183,14 @@ export async function regenerateRecoveryCodes(
   const data = await handleResponse(response, 'Unable to regenerate recovery codes.');
   return { recovery_codes: data.recovery_codes || [] };
 }
+
+// Issue #3206: the account's ordered favourite countries (ISO 3166-1 alpha-2).
+// Display-only: the country picker lists them first.
+export async function getFavoriteCountries(): Promise<string[]> {
+  const response = await apiFetch(`${API_BASE_URL}/users/favorite-countries`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+  const data = await handleResponse(response, 'Unable to get favourite countries.');
+  return Array.isArray(data?.favorite_countries) ? data.favorite_countries : [];
+}

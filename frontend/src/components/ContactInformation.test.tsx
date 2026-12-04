@@ -791,3 +791,48 @@ test('an online service context is shown as its label, not the raw token', () =>
   expect(within(row).getByText(/\(Private\)/)).toBeInTheDocument();
   expect(within(row).queryByText(/\(private\)/)).toBeNull();
 });
+
+// #3204: address layout by countryCode, phone display via the lazy formatter.
+test('an address is laid out by its countryCode, with the copy value matching', () => {
+  renderInformation({
+    addresses: [
+      {
+        components: [
+          { kind: 'name', value: '5 Rue de Rivoli' },
+          { kind: 'locality', value: 'Paris' },
+          { kind: 'postcode', value: '75001' },
+          { kind: 'country', value: 'France' },
+        ],
+        countryCode: 'FR',
+      },
+    ],
+  });
+  const row = fieldRow('Address');
+  expect(within(row).getByText('5 Rue de Rivoli, 75001 Paris, France')).toBeInTheDocument();
+});
+
+test("an address with no known country keeps today's order", () => {
+  renderInformation({
+    addresses: [
+      {
+        components: [
+          { kind: 'name', value: 'S' },
+          { kind: 'locality', value: 'C' },
+          { kind: 'postcode', value: 'P' },
+        ],
+      },
+    ],
+  });
+  expect(within(fieldRow('Address')).getByText('S, C, P')).toBeInTheDocument();
+});
+
+test('a +-prefixed phone is formatted after the chunk loads; tel: keeps the stored value', async () => {
+  renderInformation({ phones: [{ number: '+14155552671' }, { number: '555-1234' }] });
+  const row = fieldRow('Phone');
+  expect(await within(row).findByText('+1 415 555 2671')).toBeInTheDocument();
+  expect(within(row).getByText('+1 415 555 2671').closest('a')).toHaveAttribute(
+    'href',
+    'tel:+14155552671',
+  );
+  expect(within(row).getByText('555-1234')).toBeInTheDocument();
+});

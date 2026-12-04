@@ -16,12 +16,20 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AddressSensitivity, ContactAddress } from '../api/contacts';
 import { formatGeoUri, geocodeDraft, parseCoordinateInput, parseGeoUri } from '../api/map';
 import { CONTACT_TYPE_OPTIONS } from '../contactFields';
+import { useFavoriteCountries } from '../hooks/useFavoriteCountries';
 import { useRowKeys } from '../hooks/useRowKeys';
+import {
+  type CountryOption,
+  countryCodeForName,
+  countryFilter,
+  countryLabel,
+  listCountryOptions,
+} from '../utils/countries';
 import { getErrorMessage } from '../utils/errorHandler';
 
 interface AddressFieldsProps {
@@ -77,8 +85,24 @@ function omitKey<T>(record: Record<number, T>, key: number): Record<number, T> {
   return next;
 }
 
+// Typing keeps the code in step with the text: a full country name resolves to
+// its code; text that no longer names the stored code's country drops it so a
+// stale code never rides along with different text.
+function codeForTyped(addr: ContactAddress, text: string, lang: string): string | undefined {
+  const resolved = countryCodeForName(text, lang);
+  if (resolved) return resolved;
+  const existing = addr.countryCode;
+  if (!existing) return undefined;
+  const t = text.trim().toLowerCase();
+  const names = [countryLabel(existing, lang), countryLabel(existing, 'en')];
+  return names.some((n) => n.toLowerCase() === t) ? existing : undefined;
+}
+
 export default function AddressFields({ label, value, onChange, contactId }: AddressFieldsProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language || 'en';
+  const favourites = useFavoriteCountries();
+  const countryOptions = useMemo(() => listCountryOptions(lang, favourites), [lang, favourites]);
   const rowKeys = useRowKeys(value.length);
   // Per-address, not per-form (T80) -- keyed by the stable row key from
   // useRowKeys rather than array index, so removing an earlier address
@@ -285,12 +309,56 @@ export default function AddressFields({ label, value, onChange, contactId }: Add
                     value={addr.postal}
                     onChange={(e) => updateAddr(index, { postal: e.target.value })}
                   />
-                  <TextField
-                    label={t('contacts.addressFields.country')}
-                    size="small"
+                  {/* #3204: localized, searchable ISO picker. Free text stays valid
+                      (freeSolo); a pick writes the localized name and countryCode. */}
+                  <Autocomplete<CountryOption, false, false, true>
+                    freeSolo
                     fullWidth
-                    value={addr.country}
-                    onChange={(e) => updateAddr(index, { country: e.target.value })}
+                    options={countryOptions}
+                    value={addr.country || null}
+                    inputValue={addr.country}
+                    filterOptions={(opts, state) => countryFilter(opts, state.inputValue)}
+                    getOptionLabel={(opt) => (typeof opt === 'string' ? opt : opt.label)}
+                    isOptionEqualToValue={(a, b) =>
+                      typeof a === 'string' || typeof b === 'string' ? a === b : a.code === b.code
+                    }
+                    onInputChange={(_, text, reason) => {
+                      if (reason === 'input') {
+                        updateAddr(index, {
+                          country: text,
+                          countryCode: codeForTyped(addr, text, lang),
+                        });
+                      } else if (reason === 'clear') {
+                        updateAddr(index, { country: '', countryCode: undefined });
+                      }
+                    }}
+                    onChange={(_, picked) => {
+                      if (picked && typeof picked !== 'string') {
+                        updateAddr(index, { country: picked.label, countryCode: picked.code });
+                      }
+                    }}
+                    renderOption={(props, opt) => {
+                      const { key, ...rest } = props as typeof props & { key: string };
+                      return (
+                        <li key={key} {...rest}>
+                          {opt.label}
+                          <Typography
+                            component="span"
+                            variant="caption"
+                            sx={{ ml: 1, color: 'text.secondary' }}
+                          >
+                            {opt.code}
+                          </Typography>
+                        </li>
+                      );
+                    }}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        label={t('contacts.addressFields.country')}
+                        size="small"
+                      />
+                    )}
                   />
                 </Stack>
                 {/* ADR 0025: the period this address was lived at — an
