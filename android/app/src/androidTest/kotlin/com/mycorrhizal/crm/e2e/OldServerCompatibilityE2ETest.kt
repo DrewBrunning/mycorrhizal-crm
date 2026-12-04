@@ -2,7 +2,6 @@ package com.mycorrhizal.crm.e2e
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,8 +9,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mycorrhizal.crm.MainActivity
 import com.mycorrhizal.crm.testing.assumeOrFailInCi
@@ -87,16 +84,9 @@ class OldServerCompatibilityE2ETest {
 
     @Test
     fun realV100Server_authenticatesAndServesBaselineSurface() {
-        waitForText("Sign in")
-        replaceTextInField("Server URL", OLD_SERVER_URL)
-        replaceTextInField("Username or email", E2eConfig.SEED_USERNAME)
-        waitForText("Password")
-        compose.onNode(
-            hasText("Password") and hasSetTextAction()
-        ).performTextInput(E2eConfig.SEED_PASSWORD)
-        // #3229: LoginScreen now has imePadding (#3219); with the soft keyboard up the
-        // button can sit below the visible area, so scroll to it before tapping.
-        compose.onNodeWithText("Sign in").performScrollTo().performClick()
+        // Shared with E2eBaseTest so a stalled submit is re-entered
+        // (nightly #3248/#3263) rather than burning the whole wait budget.
+        compose.loginViaUi(serverUrl = OLD_SERVER_URL)
 
         // The real v1.0.0 baseline server is AT the floor, not below it: the
         // "server too old" gate must not fire, and the app must reach the
@@ -129,13 +119,6 @@ class OldServerCompatibilityE2ETest {
 
     private fun waitForText(text: String, timeoutMs: Long = 30_000) {
         compose.waitUntilAtLeastOneExists(hasText(text), timeoutMs)
-    }
-
-    private fun replaceTextInField(label: String, text: String) {
-        waitForText(label)
-        val field = compose.onNodeWithText(label)
-        field.performTextClearance()
-        field.performTextInput(text)
     }
 
     private fun clickContentDescription(cd: String, timeoutMs: Long = 30_000) {
