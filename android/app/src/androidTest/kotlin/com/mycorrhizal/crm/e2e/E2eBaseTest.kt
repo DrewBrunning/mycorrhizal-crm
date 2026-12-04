@@ -291,24 +291,53 @@ abstract class E2eBaseTest {
 
     /** Drives the real login screen. [serverUrl] defaults to the suite's
      *  configured backend; a targeted test (e.g. the issue #528 force-update
-     *  suite) can point a login at a different backend instance. */
+     *  suite) can point a login at a different backend instance.
+     *
+     *  The submit is re-entered when the dashboard does not appear within
+     *  [LOGIN_ATTEMPT_MS]. Every test starts with a UI login after
+     *  [clearSession], and on a loaded emulator that submit sometimes never
+     *  leaves the form (nightly #3248: no `/login` request, the wait then times
+     *  out with the whole 30s budget). Re-entering the credentials is safe — a
+     *  successful login is idempotent — and still fails if the app cannot log
+     *  in at all, so it de-flakes the harness without weakening the assertion. */
     protected fun loginViaUi(
         serverUrl: String = E2eConfig.serverUrl,
         username: String = E2eConfig.SEED_USERNAME,
-        password: String = E2eConfig.SEED_PASSWORD
+        password: String = E2eConfig.SEED_PASSWORD,
+        timeoutMs: Long = DEFAULT_TIMEOUT_MS
     ) {
-        waitForText("Sign in")
-        replaceTextInField("Server URL", serverUrl)
-        replaceTextInField("Username or email", username)
-        // "Password" also labels the mode-segmented button, so the editable
-        // field needs the SetText disambiguation (LoginScreenTest's idiom).
-        waitForText("Password")
-        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput(password)
-        // #3229: LoginScreen now has imePadding (#3219); with the soft keyboard up the
-        // button can sit below the visible area, so scroll to it before tapping.
-        compose.onNodeWithText("Sign in").performScrollTo().performClick()
-        waitForText("Dashboard")
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var firstAttempt = true
+        while (true) {
+            // A slow submit from the previous attempt may still complete; accept
+            // a late success instead of typing into a screen that is going away.
+            if (!firstAttempt && runCatching { waitForText("Dashboard", 2_000L) }.isSuccess) return
+            firstAttempt = false
+
+            waitForText("Sign in", remaining(deadline))
+            replaceTextInField("Server URL", serverUrl)
+            replaceTextInField("Username or email", username)
+            // "Password" also labels the mode-segmented button, so the editable
+            // field needs the SetText disambiguation (LoginScreenTest's idiom).
+            waitForText("Password", remaining(deadline))
+            // Clear first: a retry must not append a second password to the one
+            // the field kept from the previous attempt.
+            val passwordField = compose.onNode(hasText("Password") and hasSetTextAction())
+            passwordField.performTextClearance()
+            passwordField.performTextInput(password)
+            // #3229: LoginScreen now has imePadding (#3219); with the soft keyboard up the
+            // button can sit below the visible area, so scroll to it before tapping.
+            compose.onNodeWithText("Sign in").performScrollTo().performClick()
+
+            val attemptMs = minOf(LOGIN_ATTEMPT_MS, remaining(deadline))
+            if (runCatching { waitForText("Dashboard", attemptMs) }.isSuccess) return
+            if (System.currentTimeMillis() >= deadline) waitForText("Dashboard", 1_000L)
+        }
     }
+
+    /** The time left before [deadline], never zero (waitUntil rejects it). */
+    private fun remaining(deadline: Long): Long =
+        (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
 
     /** Opens the app drawer from the current screen and navigates to a
      *  destination by its drawer label.
@@ -370,5 +399,12 @@ abstract class E2eBaseTest {
     private companion object {
         /** Generous default: a full login + first-load against the docker stack. */
         const val DEFAULT_TIMEOUT_MS = 30_000L
+
+        /**
+         * How long a submitted login gets before the form is re-entered. A
+         * local round-trip is milliseconds; a loaded CI emulator needs a few
+         * seconds, so five keeps several attempts inside [DEFAULT_TIMEOUT_MS].
+         */
+        const val LOGIN_ATTEMPT_MS = 5_000L
     }
 }
