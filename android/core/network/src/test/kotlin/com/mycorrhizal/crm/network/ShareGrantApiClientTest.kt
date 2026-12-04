@@ -254,7 +254,9 @@ class ShareGrantApiClientTest {
     @Test
     fun `block sender posts the user id and parses the block`() = runBlocking {
         server.enqueue(
-            MockResponse().setBody("""{"block":{"user_id":9,"username":"dana","created_at":"2026-01-01T00:00:00Z"}}""")
+            MockResponse().setBody(
+                """{"block":{"user_id":9,"username":"dana","created_at":"2026-01-01T00:00:00Z"}}"""
+            )
         )
         val block = client.blockShareSender(9).getOrThrow()
         assertEquals(9L, block.userId)
