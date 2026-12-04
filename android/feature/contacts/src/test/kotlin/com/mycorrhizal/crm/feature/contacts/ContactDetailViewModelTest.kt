@@ -6,6 +6,7 @@ import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.CadencePolicyRepository
 import com.mycorrhizal.crm.domain.repository.CircleRepository
 import com.mycorrhizal.crm.domain.repository.ContactFieldVisibilityRepository
+import com.mycorrhizal.crm.domain.repository.ContactImageRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.domain.repository.ContactScoreRepository
 import com.mycorrhizal.crm.domain.repository.ConversationAgendaRepository
@@ -19,6 +20,7 @@ import com.mycorrhizal.crm.domain.repository.ImmichRepository
 import com.mycorrhizal.crm.domain.repository.LifeEventRepository
 import com.mycorrhizal.crm.domain.repository.MemberHousehold
 import com.mycorrhizal.crm.domain.repository.NextcloudRepository
+import com.mycorrhizal.crm.domain.repository.OccasionObligationRepository
 import com.mycorrhizal.crm.domain.repository.PaperlessRepository
 import com.mycorrhizal.crm.domain.repository.PreferenceRepository
 import com.mycorrhizal.crm.domain.repository.RelationshipEdgeRepository
@@ -36,6 +38,7 @@ import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.model.network.ContactFieldValuesInput
 import com.mycorrhizal.crm.model.network.ContactFieldVisibility
 import com.mycorrhizal.crm.model.network.ContactFieldVisibilityInput
+import com.mycorrhizal.crm.model.network.ContactPhoto
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
 import com.mycorrhizal.crm.model.network.ContactScoreResponse
 import com.mycorrhizal.crm.model.network.ContactTargetClosenessResponse
@@ -48,6 +51,7 @@ import com.mycorrhizal.crm.model.network.Gift
 import com.mycorrhizal.crm.model.network.ImmichPerson
 import com.mycorrhizal.crm.model.network.LifeEvent
 import com.mycorrhizal.crm.model.network.Name
+import com.mycorrhizal.crm.model.network.OccasionObligation
 import com.mycorrhizal.crm.model.network.PaperlessDocument
 import com.mycorrhizal.crm.model.network.Preference
 import com.mycorrhizal.crm.model.network.RelationshipEdge
@@ -103,6 +107,8 @@ class ContactDetailViewModelTest {
     private val cadencePolicyRepository = mockk<CadencePolicyRepository>()
     private val entityRepository = mockk<EntityRepository>()
     private val householdRepository = mockk<HouseholdRepository>()
+    private val occasionObligationRepository = mockk<OccasionObligationRepository>()
+    private val contactImageRepository = mockk<ContactImageRepository>()
 
     // Issue #3172: what the contact-page household lookup returns; empty = in no household.
     private var memberHouseholds: List<MemberHousehold> = emptyList()
@@ -161,6 +167,8 @@ class ContactDetailViewModelTest {
             cadencePolicyRepository,
             entityRepository,
             householdRepository,
+            occasionObligationRepository,
+            contactImageRepository,
             SavedStateHandle(mapOf("contactId" to id))
         )
     }
@@ -217,6 +225,9 @@ class ContactDetailViewModelTest {
         coEvery { householdRepository.listForMember(any()) } answers {
             Result.success(memberHouseholds)
         }
+        coEvery { occasionObligationRepository.listForContact(any()) } returns
+            Result.success(emptyList())
+        coEvery { contactImageRepository.photos(any()) } returns Result.success(emptyList())
         coEvery { lifeEventRepository.listForContact(any()) } returns Result.success(emptyList())
         coEvery { giftRepository.listForContact(any()) } returns Result.success(emptyList())
         coEvery { preferenceRepository.listForContact(any()) } returns Result.success(emptyList())
@@ -309,6 +320,120 @@ class ContactDetailViewModelTest {
         assertEquals(1, state.cadenceCount)
         assertEquals(6, state.attachmentCount)
     }
+
+    @Test
+    fun `entity occasion and photo counts are set from successful fetches`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val record = ContactRecordResponse(
+                id = 5,
+                uid = "u5",
+                card = Card(name = Name(full = "Dana"))
+            )
+            coEvery { contactRepository.getContact(5) } returns Result.success(record)
+            val vm = viewModel(5)
+            vm.setEntitiesSupported(true)
+            coEvery { entityRepository.linksForContact(5) } returns
+                Result.success(listOf(ContactEntityLink(), ContactEntityLink()))
+            coEvery { occasionObligationRepository.listForContact("u5") } returns
+                Result.success(
+                    listOf(OccasionObligation(), OccasionObligation(), OccasionObligation())
+                )
+            coEvery { contactImageRepository.photos(5) } returns
+                Result.success(List(5) { ContactPhoto(id = it) })
+            vm.load()
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(2, state.entityCount)
+            assertEquals(3, state.occasionCount)
+            assertEquals(5, state.photoCount)
+        }
+
+    @Test
+    fun `failed entity occasion and photo fetches leave the counts null`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val record = ContactRecordResponse(
+                id = 5,
+                uid = "u5",
+                card = Card(name = Name(full = "Dana"))
+            )
+            coEvery { contactRepository.getContact(5) } returns Result.success(record)
+            val vm = viewModel(5)
+            vm.setEntitiesSupported(true)
+            val boom = Result.failure<Nothing>(RuntimeException("x"))
+            coEvery { entityRepository.linksForContact(5) } returns boom
+            coEvery { occasionObligationRepository.listForContact("u5") } returns boom
+            coEvery { contactImageRepository.photos(5) } returns boom
+            vm.load()
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertNull(state.entityCount)
+            assertNull(state.occasionCount)
+            assertNull(state.photoCount)
+        }
+
+    @Test
+    fun `photo count stays null when the server returns the 200 cap`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val record = ContactRecordResponse(
+                id = 5,
+                uid = "u5",
+                card = Card(name = Name(full = "Dana"))
+            )
+            coEvery { contactRepository.getContact(5) } returns Result.success(record)
+            val vm = viewModel(5)
+            coEvery { contactImageRepository.photos(5) } returns
+                Result.success(List(200) { ContactPhoto(id = it) })
+            vm.load()
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.photoCount)
+
+            coEvery { contactImageRepository.photos(5) } returns
+                Result.success(List(199) { ContactPhoto(id = it) })
+            vm.load()
+            advanceUntilIdle()
+            assertEquals(199, vm.uiState.value.photoCount)
+        }
+
+    @Test
+    fun `entity count is not loaded without the entities server feature`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val record = ContactRecordResponse(
+                id = 5,
+                uid = "u5",
+                card = Card(name = Name(full = "Dana"))
+            )
+            coEvery { contactRepository.getContact(5) } returns Result.success(record)
+            coEvery { entityRepository.linksForContact(5) } returns
+                Result.success(listOf(ContactEntityLink()))
+            val vm = viewModel(5)
+            vm.setEntitiesSupported(false)
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.entityCount)
+            coVerify(exactly = 0) { entityRepository.linksForContact(any()) }
+        }
+
+    @Test
+    fun `entity count loads when the feature flag arrives after the contact`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val record = ContactRecordResponse(
+                id = 5,
+                uid = "u5",
+                card = Card(name = Name(full = "Dana"))
+            )
+            coEvery { contactRepository.getContact(5) } returns Result.success(record)
+            coEvery { entityRepository.linksForContact(5) } returns
+                Result.success(listOf(ContactEntityLink()))
+            val vm = viewModel(5)
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.entityCount)
+
+            vm.setEntitiesSupported(true)
+            advanceUntilIdle()
+            assertEquals(1, vm.uiState.value.entityCount)
+        }
 
     @Test
     fun `preference count excludes gift-tab preferences and the gifts row counts them`() =
@@ -604,6 +729,8 @@ class ContactDetailViewModelTest {
             cadencePolicyRepository,
             entityRepository,
             householdRepository,
+            occasionObligationRepository,
+            contactImageRepository,
             SavedStateHandle(mapOf("contactId" to "9"))
         )
         advanceUntilIdle()
@@ -725,6 +852,8 @@ class ContactDetailViewModelTest {
         val vm =
             ContactDetailViewModel(
                 contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                occasionObligationRepository,
+                contactImageRepository,
                 SavedStateHandle(
                     mapOf("contactId" to 5)
                 )
@@ -772,6 +901,8 @@ class ContactDetailViewModelTest {
         val vm =
             ContactDetailViewModel(
                 contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                occasionObligationRepository,
+                contactImageRepository,
                 SavedStateHandle(mapOf("contactId" to 5))
             )
         advanceUntilIdle()
@@ -800,6 +931,8 @@ class ContactDetailViewModelTest {
         val vm =
             ContactDetailViewModel(
                 contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                occasionObligationRepository,
+                contactImageRepository,
                 SavedStateHandle(
                     mapOf("contactId" to 5)
                 )
@@ -837,6 +970,8 @@ class ContactDetailViewModelTest {
         val vm =
             ContactDetailViewModel(
                 contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                occasionObligationRepository,
+                contactImageRepository,
                 SavedStateHandle(
                     mapOf("contactId" to 5)
                 )
@@ -882,6 +1017,8 @@ class ContactDetailViewModelTest {
             val vm =
                 ContactDetailViewModel(
                     contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                    occasionObligationRepository,
+                    contactImageRepository,
                     SavedStateHandle(
                         mapOf("contactId" to 5)
                     )
