@@ -2721,6 +2721,8 @@
     "thisDevice": "Cet appareil",
     "revoke": "Révoquer",
     "revokeCurrent": "Se déconnecter",
+    "revokeNamed": "Révoquer {{device}}, dernière activité {{lastSeen}}",
+    "revokeNamedDuplicate": "Révoquer {{device}}, dernière activité {{lastSeen}} (session {{number}})",
     "revokeOthersButton": "Déconnecter tous les autres appareils",
     "empty": "Aucune session active"
   },

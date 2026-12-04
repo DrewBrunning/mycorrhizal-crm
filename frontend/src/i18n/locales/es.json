@@ -2721,6 +2721,8 @@
     "thisDevice": "Este dispositivo",
     "revoke": "Revocar",
     "revokeCurrent": "Cerrar sesión",
+    "revokeNamed": "Revocar {{device}}, última actividad {{lastSeen}}",
+    "revokeNamedDuplicate": "Revocar {{device}}, última actividad {{lastSeen}} (sesión {{number}})",
     "revokeOthersButton": "Cerrar sesión en los demás dispositivos",
     "empty": "No hay sesiones activas"
   },
