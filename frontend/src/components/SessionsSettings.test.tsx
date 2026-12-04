@@ -161,6 +161,27 @@ test('revoking a session calls the API and refetches', async () => {
   await waitFor(() => expect(getHandler).toHaveBeenCalledTimes(2));
 });
 
+test('revoking the current session signs this device out', async () => {
+  const delHandler = vi.fn(() => ({ message: 'Session revoked' }));
+  mockFetchByUrl({
+    'GET /sessions': () => twoSessions,
+    'DELETE /sessions/sid-current': delHandler,
+  });
+
+  render(
+    <SnackbarProvider>
+      <SessionsSettings />
+    </SnackbarProvider>,
+  );
+
+  await waitFor(() => expect(screen.getByText('Chrome 153 on Linux')).toBeInTheDocument());
+  const currentRow = screen.getByText('Chrome 153 on Linux').closest('tr') as HTMLElement;
+  fireEvent.click(within(currentRow).getByRole('button', { name: 'Sign out' }));
+
+  await waitFor(() => expect(delHandler).toHaveBeenCalledTimes(1));
+  expect(await screen.findByText('Signed out on this device')).toBeInTheDocument();
+});
+
 // #3271: with more than one non-current session every action was named
 // "Revoke", so a screen-reader/voice user could not tell them apart. Each
 // button must expose the device and last-seen time in its accessible name.
@@ -194,6 +215,35 @@ test('every non-current session has a distinct Revoke name naming its device and
   expect(names[0]).toContain(formatDateTime(new Date('2026-09-08T20:00:00Z')));
   expect(names[1]).toContain('Firefox');
   expect(names[1]).toContain(formatDateTime(new Date('2026-09-07T12:34:00Z')));
+});
+
+test('sessions sharing a device and last-seen minute still get distinct Revoke names', async () => {
+  // Repeated logins from the same browser produce identical device and
+  // last-seen text. The second row gets a session number so its name is unique.
+  const sessions = {
+    sessions: [
+      twoSessions.sessions[0],
+      twoSessions.sessions[1],
+      {
+        ...twoSessions.sessions[1],
+        id: 'sid-phone-2',
+      },
+    ],
+  };
+  mockFetchByUrl({ 'GET /sessions': () => sessions });
+
+  render(
+    <SnackbarProvider>
+      <SessionsSettings />
+    </SnackbarProvider>,
+  );
+
+  const revokeButtons = await screen.findAllByRole('button', { name: /^Revoke / });
+  expect(revokeButtons).toHaveLength(2);
+  const names = revokeButtons.map((button) => button.getAttribute('aria-label') ?? '');
+  expect(new Set(names).size).toBe(2);
+  expect(names[1]).toContain('Safari 17 on iPhone');
+  expect(names[1]).toContain('(session 2)');
 });
 
 test('"log out all other devices" revokes the rest and refetches', async () => {
