@@ -147,6 +147,24 @@ func TestShareGrantService_SingleStatementFailures(t *testing.T) {
 			require.NoError(t, w.db.Create(&models.ShareBlock{BlockerUserID: w.rcpt.ID, BlockedUserID: w.owner.ID}).Error)
 			return func() *apperrors.AppError { _, e := ListShareBlocks(w.db, w.rcpt.ID); return e }
 		},
+		"block-sender-from-grant": func(t *testing.T, w *faultWorld) func() *apperrors.AppError {
+			return func() *apperrors.AppError { _, e := BlockShareSender(w.db, w.rcpt.ID, w.owner.ID, w.now); return e }
+		},
+		"block-sender-existing-block": func(t *testing.T, w *faultWorld) func() *apperrors.AppError {
+			require.NoError(t, w.db.Create(&models.ShareBlock{BlockerUserID: w.rcpt.ID, BlockedUserID: w.owner.ID}).Error)
+			return func() *apperrors.AppError { _, e := BlockShareSender(w.db, w.rcpt.ID, w.owner.ID, w.now); return e }
+		},
+		"block-sender-from-one-time-share": func(t *testing.T, w *faultWorld) func() *apperrors.AppError {
+			other := models.User{Username: "fault-other", Email: "fault-other@example.com", Password: "x"}
+			require.NoError(t, w.db.Create(&other).Error)
+			cs := models.ContactShare{ID: "22222222-2222-4222-8222-222222222222", FromUserID: other.ID, ToUserID: w.rcpt.ID,
+				Status: models.ContactShareStatusPending, Payload: "[]"}
+			require.NoError(t, w.db.Create(&cs).Error)
+			return func() *apperrors.AppError { _, e := BlockShareSender(w.db, w.rcpt.ID, other.ID, w.now); return e }
+		},
+		"block-sender-nothing-to-block": func(t *testing.T, w *faultWorld) func() *apperrors.AppError {
+			return func() *apperrors.AppError { _, e := BlockShareSender(w.db, w.owner.ID, w.rcpt.ID, w.now); return e }
+		},
 		"unblock": func(t *testing.T, w *faultWorld) func() *apperrors.AppError {
 			return func() *apperrors.AppError { return DeleteShareBlock(w.db, w.rcpt.ID, w.owner.ID) }
 		},
@@ -187,4 +205,23 @@ func TestShareGrantService_SingleStatementFailures(t *testing.T) {
 			t.Fatalf("%s: operation still issuing statements after 59", name)
 		})
 	}
+}
+
+// A failed statement inside BlockShareSender must never read as success, and
+// the guard rails (self, id 0) are the same 404 as any other non-entitled id.
+func TestBlockShareSender_FailuresAndGuards(t *testing.T) {
+	w := newFaultWorld(t)
+	_, e := BlockShareSender(w.db, w.rcpt.ID, w.rcpt.ID, w.now)
+	require.NotNil(t, e)
+	assert.Equal(t, "NOT_FOUND", e.Code)
+	_, e = BlockShareSender(w.db, w.rcpt.ID, 0, w.now)
+	require.NotNil(t, e)
+	assert.Equal(t, "NOT_FOUND", e.Code)
+
+	// First statement (the existing-block lookup) failing is a database error.
+	inj := &injector{target: 1}
+	inj.install(w.db)
+	_, e = BlockShareSender(w.db, w.rcpt.ID, w.owner.ID, w.now)
+	require.NotNil(t, e)
+	assert.NotEqual(t, "NOT_FOUND", e.Code)
 }

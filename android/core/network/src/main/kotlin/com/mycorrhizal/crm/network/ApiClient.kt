@@ -275,6 +275,8 @@ import com.mycorrhizal.crm.model.network.SessionInfo
 import com.mycorrhizal.crm.model.network.SessionsResponse
 import com.mycorrhizal.crm.model.network.SetMainImageRequest
 import com.mycorrhizal.crm.model.network.ShareBlock
+import com.mycorrhizal.crm.model.network.ShareBlockInput
+import com.mycorrhizal.crm.model.network.ShareBlockResponse
 import com.mycorrhizal.crm.model.network.ShareBlocksResponse
 import com.mycorrhizal.crm.model.network.ShareGrantContent
 import com.mycorrhizal.crm.model.network.ShareGrantContentResponse
@@ -3668,6 +3670,12 @@ class ApiClient(
     suspend fun listShareBlocks(): Result<List<ShareBlock>> =
         executeGet("$PLACEHOLDER_ORIGIN$SHARE_GRANTS_PATH/blocks") { _, body ->
             moshi.adapter(ShareBlocksResponse::class.java).fromJson(body)?.blocks
+        }
+
+    /** POST /api/v1/share-grants/blocks — block a sender after accepting; idempotent (issue #2745). */
+    suspend fun blockShareSender(userId: Long): Result<ShareBlock> =
+        executePost("$SHARE_GRANTS_PATH/blocks", ShareBlockInput(userId)) { _, body ->
+            moshi.adapter(ShareBlockResponse::class.java).fromJson(body)?.block
         }
 
     /** DELETE /api/v1/share-grants/blocks/{user_id} — unblock a sender. */

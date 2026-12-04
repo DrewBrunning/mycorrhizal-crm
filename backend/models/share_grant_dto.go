@@ -60,3 +60,9 @@ type ShareGrantPatchInput struct {
 type ShareGrantDeclineInput struct {
 	Block bool `json:"block"`
 }
+
+// ShareBlockInput is the POST /share-grants/blocks body (issue #2745): block a
+// sender after accepting, by user id.
+type ShareBlockInput struct {
+	UserID uint `json:"user_id" validate:"required"`
+}

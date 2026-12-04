@@ -3092,6 +3092,10 @@ export type ShareBlock = {
   username?: string;
 };
 
+export type ShareBlockInput = {
+  user_id: number;
+};
+
 export type ShareGrantContent = {
   activity?: {
     date?: string;
@@ -3170,6 +3174,7 @@ export type ShareGrantRecipientView = {
   created_at?: string;
   entity_type?: 'contact' | 'note' | 'activity' | 'circle';
   expires_at?: string | null;
+  from_user_id?: number;
   from_username?: string;
   id?: string;
   label?: string;

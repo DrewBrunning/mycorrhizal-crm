@@ -41,6 +41,7 @@ class SharedWithMeViewModelTest {
     )
     private val active = IncomingShareGrant(
         id = "g2",
+        fromUserId = 9,
         fromUsername = "dana",
         entityType = "note",
         label = "Note",
@@ -341,6 +342,24 @@ class SharedWithMeViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { repository.decline("g1", true) }
+    }
+
+    @Test
+    fun `confirming a block on an active grant blocks the sender by user id`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        stubLoad()
+        coEvery { repository.blockSender(9) } returns Result.success(ShareBlock(9, "dana"))
+        val vm = SharedWithMeViewModel(repository)
+        advanceUntilIdle()
+
+        vm.requestBlock(active)
+        vm.confirmPrompt()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.blockSender(9) }
+        coVerify(exactly = 0) { repository.decline(any(), any()) }
+        assertNull(vm.uiState.value.prompt)
     }
 
     @Test

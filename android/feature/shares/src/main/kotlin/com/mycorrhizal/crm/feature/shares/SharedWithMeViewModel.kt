@@ -151,11 +151,19 @@ class SharedWithMeViewModel @Inject constructor(
         runAction {
             when (prompt) {
                 is SharedWithMePrompt.Decline -> repository.decline(prompt.grant.id, block = false)
-                is SharedWithMePrompt.Block -> repository.decline(prompt.grant.id, block = true)
+                is SharedWithMePrompt.Block -> block(prompt.grant)
                 is SharedWithMePrompt.Leave -> repository.leave(prompt.grant.id)
             }
         }
     }
+
+    // An accepted grant has nothing to decline; block by sender id (issue #2745).
+    private suspend fun block(grant: IncomingShareGrant): Result<Any> =
+        if (grant.status == ShareGrantStatuses.PENDING) {
+            repository.decline(grant.id, block = true)
+        } else {
+            repository.blockSender(grant.fromUserId)
+        }
 
     fun unblock(block: ShareBlock) = runAction { repository.unblock(block.userId) }
 

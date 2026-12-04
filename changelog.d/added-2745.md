@@ -1,0 +1,1 @@
+- **Block a sender after accepting a share** ([#2745](https://github.com/DrewBrunning/mycorrhizal-crm/issues/2745)): on "Shared with me" you can now block someone whose share you already accepted. It ends everything they share with you, and they are not told you blocked them.

@@ -5406,6 +5406,40 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/ShareBlock"
+    post:
+      summary: Block a sender, ending every share from them (recipient)
+      operationId: createShareBlock
+      tags:
+        - Share Grants
+      description: >-
+        Blocks the user for you without needing a pending grant to decline, so a
+        sender can be blocked after you accepted. Ends every pending or active
+        grant and pending one-time share from them as declined, exactly like a
+        declining block. Idempotent: blocking again returns the same block. The
+        sender is not told. `404 share_grant_not_found`, identical for an unknown
+        user, yourself, or a user who has not shared anything with you.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareBlockInput"
+      responses:
+        "200":
+          description: The block (new or existing).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  block:
+                    $ref: "#/components/schemas/ShareBlock"
+        "404":
+          description: "The identical 404 share_grant_not_found for an unknown user, yourself, or a user who has shared nothing with you."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /share-grants/blocks/{user_id}:
     parameters:
       - name: user_id
@@ -19014,6 +19048,7 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
+        from_user_id: { type: integer, description: "The sender's user id, the value POST /share-grants/blocks takes (issue #2745)." }
         from_username: { type: string }
         entity_type: { type: string, enum: [contact, note, activity, circle] }
         label:
@@ -19048,6 +19083,11 @@ components:
           items: { type: string }
         expires_at: { type: string, format: date-time, nullable: true }
         revoked_at: { type: string, format: date-time, nullable: true }
+    ShareBlockInput:
+      type: object
+      required: [user_id]
+      properties:
+        user_id: { type: integer, minimum: 1 }
     ShareBlock:
       type: object
       properties:
