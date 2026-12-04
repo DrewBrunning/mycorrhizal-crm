@@ -1191,6 +1191,8 @@
     }
   },
   "reminders": {
+    "groupOverdue": "En retard",
+    "groupUpcoming": "À venir",
     "title": "Rappels",
     "occasionTitle": "Occasion — {{title}}",
     "add": "Ajouter un rappel",

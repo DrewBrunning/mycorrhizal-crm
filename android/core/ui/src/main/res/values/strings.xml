@@ -1207,6 +1207,35 @@
     <string name="reminder_delete_confirm">Delete this reminder? \"%1$s\"</string>
     <string name="cd_delete_reminder">Delete reminder</string>
     <string name="reminder_overdue">Overdue</string>
+    <string name="reminders_group_overdue">Overdue</string>
+    <string name="reminders_group_upcoming">Upcoming</string>
+    <string name="reminder_relative_today">today</string>
+    <string name="reminder_relative_yesterday">yesterday</string>
+    <string name="reminder_relative_tomorrow">tomorrow</string>
+    <plurals name="reminder_relative_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="reminder_relative_days_in">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_ago">
+        <item quantity="one">%1$d week ago</item>
+        <item quantity="other">%1$d weeks ago</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_in">
+        <item quantity="one">in %1$d week</item>
+        <item quantity="other">in %1$d weeks</item>
+    </plurals>
+    <plurals name="reminder_relative_months_ago">
+        <item quantity="one">%1$d month ago</item>
+        <item quantity="other">%1$d months ago</item>
+    </plurals>
+    <plurals name="reminder_relative_months_in">
+        <item quantity="one">in %1$d month</item>
+        <item quantity="other">in %1$d months</item>
+    </plurals>
     <string name="reminder_flexible">Flexible</string>
     <string name="date_field_pick_date">Pick a date</string>
     <string name="date_field_type_date">Type a date</string>

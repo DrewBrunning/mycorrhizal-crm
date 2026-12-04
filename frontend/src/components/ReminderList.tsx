@@ -16,7 +16,6 @@ import {
   DialogContentText,
   DialogTitle,
   IconButton,
-  Stack,
   Tooltip,
   Typography,
 } from '@mui/material';
@@ -24,11 +23,11 @@ import { alpha } from '@mui/material/styles';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Reminder } from '../api/reminders';
-import { useDateFormat } from '../DateFormatProvider';
 import { useFocusAfterRemoval } from '../hooks/useFocusAfterRemoval';
 import { itemLabel } from '../utils/itemLabel';
-import { calendarDateOnly, isBeforeLocalToday } from '../utils/localDate';
+import { isBeforeLocalToday } from '../utils/localDate';
 import { reminderTitle } from '../utils/reminderTitle';
+import { ReminderDueChip, ReminderGroups } from './ReminderGroups';
 
 interface ReminderListProps {
   reminders: Reminder[];
@@ -44,7 +43,6 @@ export default function ReminderList({
   onDelete,
 }: ReminderListProps) {
   const { t } = useTranslation();
-  const { formatDate } = useDateFormat();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [reminderToDelete, setReminderToDelete] = useState<number | null>(null);
   const [loading, setLoading] = useState<number | null>(null);
@@ -112,8 +110,10 @@ export default function ReminderList({
 
   return (
     <>
-      <Stack spacing={2}>
-        {reminders.map((reminder) => {
+      <ReminderGroups
+        reminders={reminders}
+        spacing={2}
+        renderItem={(reminder) => {
           const title = reminderTitle(t, reminder);
           return (
             <Card
@@ -142,11 +142,7 @@ export default function ReminderList({
                     </Typography>
 
                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1 }}>
-                      <Chip
-                        label={formatDate(calendarDateOnly(reminder.remind_at))}
-                        size="small"
-                        color={isOverdue(reminder.remind_at) ? 'warning' : 'default'}
-                      />
+                      <ReminderDueChip remindAt={reminder.remind_at} />
 
                       {reminder.recurrence !== 'once' && (
                         <Chip
@@ -235,8 +231,8 @@ export default function ReminderList({
               </CardContent>
             </Card>
           );
-        })}
-      </Stack>
+        }}
+      />
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)}>
