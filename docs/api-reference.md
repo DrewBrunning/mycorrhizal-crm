@@ -6,7 +6,7 @@ nav_order: 3
 
 # API Reference
 
-This page is a guide to the main endpoints, not the full list. [`backend/openapi.yaml`](https://github.com/DrewBrunning/mycorrhizal-crm/blob/main/backend/openapi.yaml) is the complete, tested contract (every route, parameter, response and reason code), including the groups not tabulated here: circles, occasions, standing shares (`/share-grants`, `/share-blocks`), reusable entities (`/entities`, with links, merge and suggestions), `GET /search`, and the import history and report routes.
+This page is a guide to the main endpoints, not the full list. [`backend/openapi.yaml`](https://github.com/DrewBrunning/mycorrhizal-crm/blob/main/backend/openapi.yaml) is the complete, tested contract (every route, parameter, response and reason code), including the groups not tabulated here: circles, occasions, standing shares (`/share-grants`, `/share-grants/blocks`), reusable entities (`/entities`, with links, merge and suggestions), `GET /search`, and the import history and report routes.
 
 ## Base URL
 
@@ -102,6 +102,8 @@ These routes, and everything else under `/webauthn/*`, are absent from an embedd
 | `PATCH` | `/users/language` | Update UI language preference |
 | `PATCH` | `/users/date-format` | Update date format preference |
 | `PATCH` | `/users/time-format` | Update time format (auto/12h/24h) preference |
+| `GET` | `/users/favorite-countries` | Get the account's ordered favourite countries (ISO 3166-1 alpha-2 codes; empty until chosen) |
+| `PATCH` | `/users/favorite-countries` | Replace the account's favourite countries (up to 20 upper-case ISO codes, no duplicates; order preserved). Display-only: it changes no stored address |
 | `GET` | `/field-definitions` | List custom field definitions |
 | `POST` | `/field-definitions` | Create a custom field definition |
 | `GET` | `/field-definitions/:id` | Get one custom field definition |
@@ -114,6 +116,7 @@ These routes, and everything else under `/webauthn/*`, are absent from an embedd
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/contacts` | List contacts (supports search and circle filter). Pages by `offset` + `limit` with an exact `total` when `include_total=true` (the web list's page controls); an opaque `cursor` is still accepted |
+| `GET` | `/contacts/counts` | Count contacts for the list's quick filters (All / Favorites / Has contact info), using the same `q`/`search`, `circle` and archive parameters as `GET /contacts` |
 | `POST` | `/contacts` | Create a contact |
 | `GET` | `/contacts/:id` | Get a contact (supports filtering the returned fields) |
 | `PUT` | `/contacts/:id` | Update a contact |
@@ -259,7 +262,7 @@ Private Atom feeds ([ADR 0030](adrs/0030-feeds-atom-emission.md)). Feed manageme
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/dashboard` | The dashboard composite. Each list block (`birthdays`, `upcoming_reminders`, `overdue`, `reach_out_suggestions`, `contact_sync_conflicts`, `data_decay_overdue`) holds at most 25 rows, most urgent first; the matching `*_total` field carries the uncapped count |
+| `GET` | `/dashboard` | The dashboard composite. Each list block (`birthdays`, `upcoming_reminders`, `overdue`, `reach_out_suggestions`, `contact_sync_conflicts`, `data_decay_overdue`) holds at most 25 rows, most urgent first; the matching `*_total` field carries the uncapped count. `contacts_total`, `favorites_total` and `reminders_due_week_total` supply the one-line summary |
 
 ### App passwords / API tokens
 
