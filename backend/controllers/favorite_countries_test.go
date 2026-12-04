@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"mycorrhizal/internal/dbtest"
+	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
 
 	"github.com/gin-gonic/gin"
@@ -164,5 +166,33 @@ func TestFavoriteCountries_NoSignedInUser(t *testing.T) {
 	router.GET("/anon", GetFavoriteCountries)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, rawRequest("GET", "/anon", "", ""))
+	assert.Equal(t, http.StatusUnauthorized, w.Code)
+}
+
+// Error paths: a failing database is a 500 on both verbs (and a rejected
+// write is not reported as success); an unvalidated body never reaches the
+// handler's logic.
+func TestFavoriteCountries_DatabaseFailureIs500(t *testing.T) {
+	e := newFavCountriesEnv(t)
+	logtest.AllowWarnings(t, "the path under test legitimately logs a database error")
+	dbtest.HideTable(t, e.db, "users")
+	assert.Equal(t, http.StatusInternalServerError, e.do(t, e.a, "GET", "").Code)
+	assert.Equal(t, http.StatusInternalServerError, e.do(t, e.a, "PATCH", `{"favorite_countries":["US"]}`).Code)
+}
+
+func TestFavoriteCountries_PatchWithoutValidatedBodyIsRejected(t *testing.T) {
+	_, router := setupRouter(t)
+	router.PATCH("/raw", UpdateFavoriteCountries) // validation middleware not installed
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, rawRequest("PATCH", "/raw", `{"favorite_countries":["US"]}`, ""))
+	assert.GreaterOrEqual(t, w.Code, 400)
+}
+
+func TestFavoriteCountries_PatchWithoutSignedInUser(t *testing.T) {
+	_, router := setupRouter(t)
+	router.Use(func(c *gin.Context) { c.Set("userID", "not-a-number"); c.Next() })
+	router.PATCH("/anon", withValidated(func() any { return &models.FavoriteCountriesInput{} }), UpdateFavoriteCountries)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, rawRequest("PATCH", "/anon", `{"favorite_countries":[]}`, ""))
 	assert.Equal(t, http.StatusUnauthorized, w.Code)
 }
