@@ -1,8 +1,8 @@
-import { beforeAll, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { formatPhoneDisplay, loadPhoneFormatter } from './phoneFormat';
 
 // Same phone table as the Android PhoneDisplayTest (#3204 / #3205).
-beforeAll(async () => {
+beforeEach(async () => {
   await loadPhoneFormatter();
 });
 
