@@ -53,6 +53,7 @@ import type {
   CardAddress,
   CardAnniversary,
   CardName,
+  ContactCounts,
   ContactRecordResponse,
   ContactSummaryDTO,
   CRMEnvelope,
@@ -305,6 +306,7 @@ export type Conformance = [
       S.DashboardResponse
     >
   >,
+  NoDrift<ResponseDrift<ContactCounts, S.ContactCounts>>,
   NoDrift<ResponseDrift<ContactSummaryDTO, S.ContactSummary>>,
   NoDrift<ResponseDrift<ContactRecordResponse, S.ContactRecordResponse>>,
   NoDrift<ResponseDrift<CRMEnvelope, S.CRMEnvelope>>,

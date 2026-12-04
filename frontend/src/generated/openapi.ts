@@ -615,6 +615,12 @@ export type ContactBriefing = {
   upcoming_reminders?: Reminder[];
 };
 
+export type ContactCounts = {
+  all: number;
+  favorites: number;
+  has_contact_info: number;
+};
+
 export type ContactDetailImmich = {
   summary: ImmichPersonSummary | null;
 };

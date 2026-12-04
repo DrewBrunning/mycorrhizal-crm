@@ -53,6 +53,7 @@ import com.mycorrhizal.crm.model.network.ContactActivitiesRequest
 import com.mycorrhizal.crm.model.network.ContactActivitiesResponse
 import com.mycorrhizal.crm.model.network.ContactAddressSuggestionsResponse
 import com.mycorrhizal.crm.model.network.ContactBriefing
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactEntityLink
 import com.mycorrhizal.crm.model.network.ContactEntityLinkAdoptResponse
 import com.mycorrhizal.crm.model.network.ContactEntityLinkFromExistingInput
@@ -1216,6 +1217,9 @@ class ApiClient(
         // Issue #212: `?favorites=true` narrows to the caller's favorite
         // contacts only — the wire contract web #173 shipped.
         favorites: Boolean? = null,
+        // T103/#3258: `?has_contact_info=true` narrows to contacts with at
+        // least one non-empty email, phone or URL (web #1788 parity).
+        hasContactInfo: Boolean? = null,
         // Issue #1762: the contact list's sort key ("updated_at" default,
         // "name", or "created_at") and direction. Omitted leaves the server
         // default.
@@ -1257,11 +1261,36 @@ class ApiClient(
                 )
             }
             favorites?.let { urlBuilder.addQueryParameter("favorites", it.toString()) }
+            hasContactInfo?.let { urlBuilder.addQueryParameter("has_contact_info", it.toString()) }
             sort?.let { urlBuilder.addQueryParameter("sort", it) }
             order?.let { urlBuilder.addQueryParameter("order", it) }
         }
         return executeGet(urlBuilder.build().toString()) { _, body ->
             moshi.adapter(ContactsPage::class.java).fromJson(body)
+        }
+    }
+
+    /**
+     * Issue #3258 (web #3255): GET /api/v1/contacts/counts — the All /
+     * Favorites / Has contact info totals for the current search/circle/
+     * archive scope. Online-only: the caller treats failure as "no numbers".
+     * Deliberately sends no include_sensitive flag, exactly like listContacts:
+     * contact rows have no sensitivity tier, and the server applies the same
+     * owner-view filter builder either way.
+     */
+    suspend fun getContactCounts(
+        search: String? = null,
+        circle: String? = null,
+        includeArchived: Boolean? = null,
+        archived: Boolean? = null
+    ): Result<ContactCounts> {
+        val urlBuilder = "$PLACEHOLDER_ORIGIN$CONTACTS_PATH/counts".toHttpUrl().newBuilder()
+        search?.takeIf { it.isNotBlank() }?.let { urlBuilder.addQueryParameter("search", it) }
+        circle?.takeIf { it.isNotBlank() }?.let { urlBuilder.addQueryParameter("circle", it) }
+        includeArchived?.let { urlBuilder.addQueryParameter("include_archived", it.toString()) }
+        archived?.let { urlBuilder.addQueryParameter("archived", it.toString()) }
+        return executeGet(urlBuilder.build().toString()) { _, body ->
+            moshi.adapter(ContactCounts::class.java).fromJson(body)
         }
     }
 

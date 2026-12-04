@@ -6,7 +6,13 @@ import { getCurrentUser } from './api/admin';
 import { type BulkOperationResult, runBulkOperation } from './api/bulkOperations';
 import { listCircles } from './api/circles';
 import { commitContactMerge, previewContactMerge } from './api/contactMerge';
-import { type Contact, favoriteContact, getContacts, unfavoriteContact } from './api/contacts';
+import {
+  type Contact,
+  favoriteContact,
+  getContactCounts,
+  getContacts,
+  unfavoriteContact,
+} from './api/contacts';
 import { getFieldDefinitions } from './api/fieldDefinitions';
 import { searchAll } from './api/search';
 import { listTags } from './api/tags';
@@ -24,6 +30,7 @@ vi.mock('./api/contacts', async (importOriginal) => {
   return {
     ...actual,
     getContacts: vi.fn(),
+    getContactCounts: vi.fn(),
     favoriteContact: vi.fn(),
     unfavoriteContact: vi.fn(),
   };
@@ -76,6 +83,7 @@ vi.mock('./auth', async (importOriginal) => {
 
 beforeEach(() => {
   vi.mocked(getContacts).mockReset();
+  vi.mocked(getContactCounts).mockReset();
   vi.mocked(favoriteContact).mockReset();
   vi.mocked(unfavoriteContact).mockReset();
   vi.mocked(listCircles).mockReset();
@@ -90,6 +98,11 @@ beforeEach(() => {
   vi.mocked(getCurrentUser).mockResolvedValue({
     enabled_contact_fields: null,
   } as never);
+  vi.mocked(getContactCounts).mockResolvedValue({
+    all: 0,
+    favorites: 0,
+    has_contact_info: 0,
+  });
   vi.mocked(listCircles).mockResolvedValue({
     circles: [],
     members: [],
@@ -1588,6 +1601,113 @@ test('wider screens: Add/Import/Review render in the page header, filters stay w
   const sticky = closestSticky(screen.getByLabelText(/search contacts/i));
   expect(sticky).not.toBeNull();
   expect(closestSticky(screen.getByLabelText('Only with contact info'))).toBe(sticky);
+});
+
+// --- Issue #3255: count-bearing quick-filter pills -------------------------
+
+test('count pills show the three totals and toggle the existing filter state', async () => {
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(1, 'uid-1', 'Alice'), contact(2, 'uid-2', 'Bob')],
+    next_cursor: '',
+    limit: 50,
+    total: 2,
+  });
+  vi.mocked(getContactCounts).mockResolvedValue({
+    all: 2,
+    favorites: 1,
+    has_contact_info: 1,
+  });
+
+  renderPage();
+  await screen.findByText('Alice');
+
+  const all = await screen.findByRole('button', { name: 'All 2' });
+  expect(all).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Favorites 1' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  expect(screen.getByRole('button', { name: 'Has contact info 1' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Favorites 1' }));
+  await waitFor(() =>
+    expect(screen.getByTestId('location-search').textContent).toContain('favorites=true'),
+  );
+  expect(getContacts).toHaveBeenLastCalledWith(
+    expect.objectContaining({ favorites: true, offset: 0 }),
+  );
+  expect(screen.getByRole('button', { name: 'Favorites 1' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Has contact info 1' }));
+  await waitFor(() =>
+    expect(screen.getByTestId('location-search').textContent).toContain('has_contact_info=true'),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'All 2' }));
+  await waitFor(() => {
+    const search = screen.getByTestId('location-search').textContent ?? '';
+    expect(search).not.toContain('favorites=true');
+    expect(search).not.toContain('has_contact_info=true');
+  });
+  expect(getContacts).toHaveBeenLastCalledWith(
+    expect.objectContaining({ favorites: false, hasContactInfo: false, offset: 0 }),
+  );
+});
+
+test('a zero-count pill is disabled and still shows 0', async () => {
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(1, 'uid-1', 'Alice')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  });
+  vi.mocked(getContactCounts).mockResolvedValue({ all: 1, favorites: 0, has_contact_info: 1 });
+
+  renderPage();
+  await screen.findByText('Alice');
+  const favorites = await screen.findByRole('button', { name: 'Favorites 0' });
+  expect(favorites).toBeDisabled();
+});
+
+test('counts without numbers while loading or after an error', async () => {
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(1, 'uid-1', 'Alice')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  });
+  vi.mocked(getContactCounts).mockRejectedValue(new UserFacingError('Counts unavailable'));
+
+  renderPage();
+  await screen.findByText('Alice');
+  expect(await screen.findByRole('button', { name: 'All' })).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: /^(All|Favorites|Has contact info) \d+$/ }),
+  ).toBeNull();
+});
+
+test('favoriting a row refetches the counts', async () => {
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(1, 'uid-1', 'Alice')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  });
+  vi.mocked(getContactCounts).mockResolvedValue({ all: 1, favorites: 0, has_contact_info: 1 });
+  vi.mocked(favoriteContact).mockResolvedValue(contact(1, 'uid-1', 'Alice', true) as never);
+
+  renderPage();
+  await screen.findByText('Alice');
+  await waitFor(() => expect(getContactCounts).toHaveBeenCalledTimes(1));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favorite' }));
+  await waitFor(() => expect(getContactCounts).toHaveBeenCalledTimes(2));
 });
 
 test('phones: the page header carries no actions (FAB + overflow menu instead)', async () => {

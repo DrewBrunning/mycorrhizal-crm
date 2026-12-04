@@ -53,6 +53,7 @@ func faultReadRoutes(s seeded) []string {
 		v1 + "/dashboard",
 		v1 + "/contacts",
 		v1 + "/contacts?q=matrix",
+		v1 + "/contacts/counts",
 		v1 + "/contacts/circles",
 		v1 + "/contacts/random",
 		v1 + "/contacts/birthdays",

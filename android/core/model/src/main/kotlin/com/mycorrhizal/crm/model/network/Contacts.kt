@@ -60,6 +60,18 @@ fun contactDisplayName(
     return fn?.takeIf { it.isNotBlank() } ?: fallbackId.orEmpty()
 }
 
+/**
+ * GET /contacts/counts (issue #3258, web #3255): the three quick-filter totals
+ * for the current search/circle/archive scope. Each value equals what the
+ * list's include_total would report with that pill's predicate applied.
+ */
+@JsonClass(generateAdapter = true)
+data class ContactCounts(
+    val all: Int = 0,
+    val favorites: Int = 0,
+    @Json(name = "has_contact_info") val hasContactInfo: Int = 0
+)
+
 /** GET /contacts response envelope (T17 cursor pagination). */
 @JsonClass(generateAdapter = true)
 data class ContactsPage(

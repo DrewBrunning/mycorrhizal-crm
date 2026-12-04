@@ -13,6 +13,7 @@ import com.mycorrhizal.crm.domain.repository.TagRepository
 import com.mycorrhizal.crm.model.network.BulkActions
 import com.mycorrhizal.crm.model.network.BulkContactOperationInput
 import com.mycorrhizal.crm.model.network.BulkOperationResult
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.SearchNoteHit
 import com.mycorrhizal.crm.model.network.SearchResult
@@ -24,6 +25,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
@@ -75,6 +77,8 @@ class ContactListViewModelTest {
         coEvery { repo.observeContacts() } returns emptyFlow()
         coEvery { repo.searchLocal(any()) } returns emptyList()
         coEvery { repo.syncContacts() } returns Result.success(Unit)
+        coEvery { repo.getContactCounts(any(), any(), any(), any()) } returns
+            Result.success(ContactCounts())
         coEvery { apiClient.search(any(), any(), any()) } returns Result.success(SearchResult())
         coEvery { circleRepository.list() } returns Result.success(emptyList())
         coEvery { tagRepository.list() } returns Result.success(emptyList())
@@ -142,6 +146,8 @@ class ContactListViewModelTest {
             coEvery { contactRepository.observeContacts() } returns emptyFlow()
             coEvery { contactRepository.searchLocal(any()) } returns emptyList()
             coEvery { contactRepository.syncContacts() } returns Result.success(Unit)
+            coEvery { contactRepository.getContactCounts(any(), any(), any(), any()) } returns
+                Result.success(ContactCounts())
             coEvery { apiClient.search(any(), any(), any()) } returns Result.success(SearchResult())
             coEvery { circleRepository.list() } returns Result.success(emptyList())
             coEvery { tagRepository.list() } returns Result.success(emptyList())
@@ -772,7 +778,7 @@ class ContactListViewModelTest {
     ) {
         val (viewModel, contactRepository, _) = newViewModel()
         coEvery {
-            contactRepository.listContacts(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            contactRepository.listContacts(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns
             Result.failure(ApiError.Network(java.io.IOException("offline")))
         coEvery { contactRepository.searchLocal("") } returns listOf(
@@ -812,7 +818,7 @@ class ContactListViewModelTest {
         val (viewModel, contactRepository, _) = newViewModel()
         var calls = 0
         coEvery {
-            contactRepository.listContacts(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            contactRepository.listContacts(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } coAnswers {
             if (calls++ == 0) {
                 Result.failure(ApiError.Network(java.io.IOException("offline")))
@@ -1557,6 +1563,162 @@ class ContactListViewModelTest {
         assertTrue(viewModel.uiState.value.selected.isEmpty())
     }
 
+    // --- Issue #3258: count-bearing quick filters (web #3255) -----------------
+
+    @Test
+    fun `counts are loaded for the current list scope`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (viewModel, contactRepository) = newViewModel()
+        coEvery {
+            contactRepository.listContacts(
+                cursor = null,
+                limit = 50,
+                search = null,
+                sort = "name",
+                order = "asc"
+            )
+        } returns Result.success(page(ContactSummary(id = 1, fn = "Alice")))
+        val counts = ContactCounts(all = 12, favorites = 3, hasContactInfo = 5)
+        coEvery {
+            contactRepository.getContactCounts(
+                search = null,
+                circle = null,
+                includeArchived = null,
+                archived = null
+            )
+        } returns Result.success(counts)
+
+        advanceUntilIdle()
+
+        assertEquals(counts, viewModel.uiState.value.counts)
+    }
+
+    @Test
+    fun `an offline counts failure hides the numbers`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (viewModel, contactRepository) = newViewModel()
+        coEvery {
+            contactRepository.listContacts(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        } returns Result.success(page(ContactSummary(id = 1, fn = "Alice")))
+        coEvery { contactRepository.getContactCounts(any(), any(), any(), any()) } returns
+            Result.failure(ApiError.Network(java.io.IOException("offline")))
+
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.counts)
+    }
+
+    @Test
+    fun `counts refetch when search circle or archived changes and forward that scope`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, contactRepository) = newViewModel()
+            coEvery {
+                contactRepository.listContacts(
+                    any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+                )
+            } returns Result.success(page(ContactSummary(id = 1, fn = "Alice")))
+            coEvery { contactRepository.getContactCounts(any(), any(), any(), any()) } returns
+                Result.success(ContactCounts())
+
+            advanceUntilIdle()
+
+            viewModel.onCircleFilterChange("Friends")
+            advanceUntilIdle()
+            coVerify(exactly = 1) {
+                contactRepository.getContactCounts(
+                    search = null,
+                    circle = "Friends",
+                    includeArchived = null,
+                    archived = null
+                )
+            }
+
+            viewModel.onIncludeArchivedChange(true)
+            advanceUntilIdle()
+            coVerify(exactly = 1) {
+                contactRepository.getContactCounts(
+                    search = null,
+                    circle = "Friends",
+                    includeArchived = true,
+                    archived = null
+                )
+            }
+
+            viewModel.onSearchQueryChange("ann")
+            advanceUntilIdle()
+            coVerify(exactly = 1) {
+                contactRepository.getContactCounts(
+                    search = "ann",
+                    circle = "Friends",
+                    includeArchived = true,
+                    archived = null
+                )
+            }
+        }
+
+    @Test
+    fun `a stale counts response cannot overwrite a newer scope`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (viewModel, contactRepository) = newViewModel()
+        coEvery {
+            contactRepository.listContacts(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns Result.success(page(ContactSummary(id = 1, fn = "Alice")))
+        val stale = CompletableDeferred<Result<ContactCounts>>()
+        val current = CompletableDeferred<Result<ContactCounts>>()
+        var calls = 0
+        coEvery { contactRepository.getContactCounts(any(), any(), any(), any()) } coAnswers {
+            if (calls++ == 0) stale.await() else current.await()
+        }
+
+        runCurrent()
+        viewModel.onCircleFilterChange("Friends")
+        runCurrent()
+        current.complete(Result.success(ContactCounts(all = 2)))
+        advanceUntilIdle()
+
+        stale.complete(Result.success(ContactCounts(all = 99)))
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.counts?.all)
+    }
+
+    @Test
+    fun `the has-contact-info filter is forwarded and forwarded to counts`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val (viewModel, contactRepository) = newViewModel()
+        coEvery {
+            contactRepository.listContacts(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns Result.success(page(ContactSummary(id = 1, fn = "Alice")))
+        coEvery { contactRepository.getContactCounts(any(), any(), any(), any()) } returns
+            Result.success(ContactCounts())
+
+        advanceUntilIdle()
+        viewModel.onHasContactInfoChange(true)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.hasContactInfo)
+        coVerify(exactly = 1) {
+            contactRepository.listContacts(
+                cursor = null,
+                limit = 50,
+                search = null,
+                circle = null,
+                circleLegacy = null,
+                includeArchived = null,
+                favorites = null,
+                hasContactInfo = true,
+                sort = "name",
+                order = "asc"
+            )
+        }
+    }
+
     // --- M23: inline bulk selection --------------------------------------------
 
     @Test
@@ -1815,6 +1977,8 @@ class ContactListViewModelTest {
         contactRepository: ContactRepository,
         bulkRepository: BulkOperationRepository
     ): ContactListViewModel {
+        coEvery { contactRepository.getContactCounts(any(), any(), any(), any()) } returns
+            Result.success(ContactCounts())
         val apiClient = mockk<ApiClient>()
         coEvery { apiClient.search(any(), any(), any()) } returns Result.success(SearchResult())
         val circleRepository = mockk<CircleRepository>()

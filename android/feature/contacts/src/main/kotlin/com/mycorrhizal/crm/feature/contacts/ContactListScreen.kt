@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -89,6 +90,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.feature.contacts.entities.entityKindOneRes
 import com.mycorrhizal.crm.model.network.BulkActions
 import com.mycorrhizal.crm.model.network.Circle
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.SearchActivityHit
 import com.mycorrhizal.crm.model.network.SearchEntityHit
@@ -174,6 +176,7 @@ fun ContactListScreen(
         onCircleFilterChange = viewModel::onCircleFilterChange,
         onIncludeArchivedChange = viewModel::onIncludeArchivedChange,
         onIncludeFavoritesChange = viewModel::onIncludeFavoritesChange,
+        onHasContactInfoChange = viewModel::onHasContactInfoChange,
         onSortChange = viewModel::onSortChange,
         onToggleFavorite = viewModel::toggleFavorite,
         onToggleSelection = viewModel::toggleSelection,
@@ -210,6 +213,8 @@ fun ContactListScreenContent(
     onIncludeArchivedChange: (Boolean) -> Unit = {},
     // Issue #212: the favorites-only lens + per-row star toggle (web #173).
     onIncludeFavoritesChange: (Boolean) -> Unit = {},
+    // T103/#3258: the "Has contact info" lens (web #1788 parity).
+    onHasContactInfoChange: (Boolean) -> Unit = {},
     // Issue #1762: name / recently contacted / recently added.
     onSortChange: (ContactSort) -> Unit = {},
     onToggleFavorite: (ContactSummary) -> Unit = {},
@@ -499,10 +504,13 @@ fun ContactListScreenContent(
                             circleFilter = uiState.circleFilter,
                             includeArchived = uiState.includeArchived,
                             includeFavorites = uiState.includeFavorites,
+                            hasContactInfo = uiState.hasContactInfo,
+                            counts = uiState.counts,
                             sort = uiState.sort,
                             onCircleFilterChange = onCircleFilterChange,
                             onIncludeArchivedChange = onIncludeArchivedChange,
                             onIncludeFavoritesChange = onIncludeFavoritesChange,
+                            onHasContactInfoChange = onHasContactInfoChange,
                             onSortChange = onSortChange
                         )
                     }
@@ -831,14 +839,73 @@ private fun ContactListFilterChips(
     circleFilter: String?,
     includeArchived: Boolean,
     includeFavorites: Boolean,
+    hasContactInfo: Boolean,
+    counts: ContactCounts?,
     sort: ContactSort,
     onCircleFilterChange: (String?) -> Unit,
     onIncludeArchivedChange: (Boolean) -> Unit,
     onIncludeFavoritesChange: (Boolean) -> Unit,
+    onHasContactInfoChange: (Boolean) -> Unit,
     onSortChange: (ContactSort) -> Unit
 ) {
     var circleExpanded by remember { mutableStateOf(false) }
     var sortExpanded by remember { mutableStateOf(false) }
+    val allSelected = !includeFavorites && !hasContactInfo
+
+    val allLabel = if (counts == null) {
+        stringResource(R.string.contacts_filter_all)
+    } else {
+        pluralStringResource(R.plurals.contacts_count_all, counts.all, counts.all)
+    }
+    val favoritesLabel = if (counts == null) {
+        stringResource(R.string.contacts_show_favorites)
+    } else {
+        pluralStringResource(R.plurals.contacts_count_favorites, counts.favorites, counts.favorites)
+    }
+    val contactInfoLabel = if (counts == null) {
+        stringResource(R.string.contacts_filter_has_contact_info)
+    } else {
+        pluralStringResource(
+            R.plurals.contacts_count_has_contact_info,
+            counts.hasContactInfo,
+            counts.hasContactInfo
+        )
+    }
+
+    val allDescription = stringResource(
+        R.string.contacts_filter_chip_description,
+        allLabel,
+        stringResource(
+            if (allSelected) {
+                R.string.contacts_filter_selected
+            } else {
+                R.string.contacts_filter_not_selected
+            }
+        )
+    )
+    val favoritesDescription = stringResource(
+        R.string.contacts_filter_chip_description,
+        favoritesLabel,
+        stringResource(
+            if (includeFavorites) {
+                R.string.contacts_filter_selected
+            } else {
+                R.string.contacts_filter_not_selected
+            }
+        )
+    )
+    val contactInfoDescription = stringResource(
+        R.string.contacts_filter_chip_description,
+        contactInfoLabel,
+        stringResource(
+            if (hasContactInfo) {
+                R.string.contacts_filter_selected
+            } else {
+                R.string.contacts_filter_not_selected
+            }
+        )
+    )
+
     AppSurface(
         // 8dp, not the 16dp card margin: AppSurface adds 12dp inside, and on a narrow screen
         // anything more pushes the circle chip fully off the visible edge of the scroll row.
@@ -849,13 +916,46 @@ private fun ContactListFilterChips(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Issue #3258: All clears both quick filters. A zero count is
+            // disabled but keeps its 0 so an empty result is legible.
+            FilterChip(
+                selected = allSelected,
+                onClick = {
+                    onIncludeFavoritesChange(false)
+                    onHasContactInfoChange(false)
+                },
+                enabled = counts?.all != 0,
+                label = { Text(allLabel) },
+                modifier = Modifier
+                    .testTag("all-toggle")
+                    .semantics {
+                        contentDescription = allDescription
+                        toggleableState = ToggleableState(allSelected)
+                    }.focusRing()
+            )
             FilterChip(
                 selected = includeFavorites,
                 onClick = { onIncludeFavoritesChange(!includeFavorites) },
-                label = { Text(stringResource(R.string.contacts_show_favorites)) },
+                enabled = counts?.favorites != 0,
+                label = { Text(favoritesLabel) },
                 modifier = Modifier
                     .testTag("favorites-toggle")
-                    .semantics { toggleableState = ToggleableState(includeFavorites) }.focusRing()
+                    .semantics {
+                        contentDescription = favoritesDescription
+                        toggleableState = ToggleableState(includeFavorites)
+                    }.focusRing()
+            )
+            FilterChip(
+                selected = hasContactInfo,
+                onClick = { onHasContactInfoChange(!hasContactInfo) },
+                enabled = counts?.hasContactInfo != 0,
+                label = { Text(contactInfoLabel) },
+                modifier = Modifier
+                    .testTag("has-contact-info-toggle")
+                    .semantics {
+                        contentDescription = contactInfoDescription
+                        toggleableState = ToggleableState(hasContactInfo)
+                    }.focusRing()
             )
             FilterChip(
                 selected = includeArchived,

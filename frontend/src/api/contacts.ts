@@ -1171,6 +1171,42 @@ export async function getContacts(params: GetContactsParams): Promise<ContactsRe
   };
 }
 
+// Issue #3255: the Contacts page's quick-filter totals for the current
+// search/circle/archive scope. Each value is what GET /contacts would report
+// as `total` with that pill's predicate applied.
+export interface ContactCounts {
+  all: number;
+  favorites: number;
+  has_contact_info: number;
+}
+
+export interface ContactCountsParams {
+  search?: string;
+  circle?: string;
+  includeArchived?: boolean;
+  archived?: boolean;
+  includeSensitive?: boolean;
+}
+
+export async function getContactCounts(params: ContactCountsParams = {}): Promise<ContactCounts> {
+  const { search = '', circle = '', includeArchived, archived, includeSensitive } = params;
+  const queryParams = new URLSearchParams();
+  if (search) queryParams.append('search', search);
+  if (circle) queryParams.append('circle', circle);
+  if (includeArchived) queryParams.append('include_archived', 'true');
+  if (archived !== undefined) queryParams.append('archived', archived.toString());
+  if (includeSensitive) queryParams.append('include_sensitive', 'true');
+
+  const query = queryParams.toString();
+  const response = await apiFetch(`${API_BASE_URL}/contacts/counts${query ? `?${query}` : ''}`, {
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+  return (await response.json()) as ContactCounts;
+}
+
 // getAllContacts follows next_cursor until the list is exhausted — the
 // "pull everything" affordance callers like the activity/network pages and
 // timeline editor need now that there is no page=1000 shortcut and no total

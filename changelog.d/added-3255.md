@@ -1,0 +1,1 @@
+- **Contact lists show filter counts** ([#3255](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3255), [#3258](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3258)): the All, Favorites and Has contact info filters now show how many contacts each matches.

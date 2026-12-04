@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.domain.repository
 
 import com.mycorrhizal.crm.model.network.ApplyContactAddressSuggestionInput
 import com.mycorrhizal.crm.model.network.ContactAddressSuggestion
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactRecordInput
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
 import com.mycorrhizal.crm.model.network.ContactSummary
@@ -40,9 +41,22 @@ interface ContactRepository {
         circleLegacy: String? = null,
         includeArchived: Boolean? = null,
         favorites: Boolean? = null,
+        hasContactInfo: Boolean? = null,
         sort: String? = null,
         order: String? = null
     ): Result<ContactsPage>
+
+    /**
+     * Issue #3258 (web #3255): the quick-filter totals for the list's current
+     * search/circle/archive scope. Online-only — callers render no numbers on
+     * failure rather than falling back to a stale or local approximation.
+     */
+    suspend fun getContactCounts(
+        search: String? = null,
+        circle: String? = null,
+        includeArchived: Boolean? = null,
+        archived: Boolean? = null
+    ): Result<ContactCounts>
 
     /**
      * T17 change-feed reconciliation (issue #959). Applies every server-side

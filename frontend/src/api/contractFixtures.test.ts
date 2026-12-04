@@ -34,6 +34,7 @@
 
 import activitiesListRaw from '@testdata/contract-fixtures/activities-list.json';
 import circlesListRaw from '@testdata/contract-fixtures/circles-list.json';
+import contactCountsRaw from '@testdata/contract-fixtures/contact-counts.json';
 import contactDetailRaw from '@testdata/contract-fixtures/contact-detail.json';
 import contactNotesRaw from '@testdata/contract-fixtures/contact-notes.json';
 import contactRemindersRaw from '@testdata/contract-fixtures/contact-reminders.json';
@@ -47,7 +48,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { getActivities } from './activities';
 import { listCircles } from './circles';
 import { getContactDetail } from './contactDetail';
-import { getContacts } from './contacts';
+import { getContactCounts, getContacts } from './contacts';
 import { getDashboard } from './dashboard';
 import { getLifeEvents } from './lifeEvents';
 import { getContactNotes } from './notes';
@@ -84,6 +85,19 @@ describe('contract fixtures: GET /contacts', () => {
       expect(typeof contact.archived).toBe('boolean');
       expect(typeof contact.is_favorite).toBe('boolean');
     }
+  });
+});
+
+describe('contract fixtures: GET /contacts/counts', () => {
+  test('getContactCounts parses the three quick-filter totals', async () => {
+    stubFetchOnce(contactCountsRaw);
+
+    const result = await getContactCounts({ search: 'fixture' });
+
+    expect(result).toEqual(contactCountsRaw);
+    expect(typeof result.all).toBe('number');
+    expect(typeof result.favorites).toBe('number');
+    expect(typeof result.has_contact_info).toBe('number');
   });
 });
 
