@@ -239,6 +239,8 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 
 			// Contact routes
 			protected.GET("/contacts", controllers.GetContacts)
+			// Literal path, registered before /contacts/:id (issue #3255).
+			protected.GET("/contacts/counts", controllers.GetContactCounts)
 			protected.GET("/contacts/circles", controllers.GetCircles)
 			protected.GET("/contacts/random", controllers.GetContactsRandom)
 			protected.GET("/contacts/birthdays", controllers.GetUpcomingBirthdays)

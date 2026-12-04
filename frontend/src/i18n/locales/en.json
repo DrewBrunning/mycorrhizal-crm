@@ -414,6 +414,17 @@
     "unfavoriteContact": "Unmark {{name}} as favorite",
     "favoriteError": "Failed to update favorite",
     "onlyWithContactInfo": "Only with contact info",
+    "countPill": {
+      "all": "All",
+      "all_one": "All {{count}}",
+      "all_other": "All {{count}}",
+      "favorites": "Favorites",
+      "favorites_one": "Favorites {{count}}",
+      "favorites_other": "Favorites {{count}}",
+      "hasContactInfo": "Has contact info",
+      "hasContactInfo_one": "Has contact info {{count}}",
+      "hasContactInfo_other": "Has contact info {{count}}"
+    },
     "filters": {
       "button": "Filters",
       "buttonActive_one": "Filters ({{count}})",

@@ -2621,6 +2621,75 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /contacts/counts:
+    get:
+      summary: Count contacts for the list's quick filters
+      operationId: getContactCounts
+      tags:
+        - Contacts
+      description: >
+        Issue #3255: the three quick-filter totals for the same row set
+        GET /contacts is browsing. Accepts the list's search (with `q` as an
+        alias), circle and archived/include_archived params with identical
+        semantics, and reuses the list handler's filter builder, so each count
+        equals the list's include_total with that pill's predicate applied on
+        top of the current filters. Ownership is scoped by user_id. Contact
+        rows carry no sensitivity tier, so include_sensitive is accepted for
+        query-surface parity and cannot change a count; the list is an
+        owner-view, not a sensitivity-filtered export. A missing or invalid
+        filter is the same 400 the list returns.
+      parameters:
+        - name: search
+          in: query
+          description: Free-text filter, exactly as GET /contacts' search.
+          schema: { type: string }
+        - name: q
+          in: query
+          description: Alias for search (used when search is absent).
+          schema: { type: string }
+        - name: circle
+          in: query
+          description: Circle NAME, exactly as GET /contacts' circle filter.
+          schema: { type: string }
+        - name: archived
+          in: query
+          description: When true (and include_archived is not set), count only archived contacts.
+          schema: { type: boolean, default: false }
+        - name: include_archived
+          in: query
+          description: When true, include archived contacts in every count.
+          schema: { type: boolean, default: false }
+        - name: include_sensitive
+          in: query
+          description: >
+            Accepted for parity with the other owner-view query surfaces.
+            Contact counts have no sensitivity dimension, so this flag cannot
+            change the result.
+          schema: { type: boolean, default: false }
+      responses:
+        "401":
+          description: Not authenticated (missing or invalid session cookie or full-scope bearer token).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "400":
+          description: An invalid filter value (the same validation and error shape GET /contacts returns).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "200":
+          description: The three quick-filter totals.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactCounts"
+              example:
+                all: 42
+                favorites: 7
+                has_contact_info: 31
+
   /contacts/circles:
     get:
       summary: List the user's circle names
@@ -17861,6 +17930,26 @@ components:
             returned by ?since= as a soft-deleted contact. Never set on a
             plain list request.
           default: false
+    ContactCounts:
+      type: object
+      description: >
+        Issue #3255: counts for the Contacts page's All / Favorites /
+        Has contact info pills over the list's current search/circle/archive
+        filters.
+      required: [all, favorites, has_contact_info]
+      properties:
+        all:
+          type: integer
+          minimum: 0
+          description: Contacts matching the current base filters.
+        favorites:
+          type: integer
+          minimum: 0
+          description: Base-filtered contacts with is_favorite=true.
+        has_contact_info:
+          type: integer
+          minimum: 0
+          description: Base-filtered contacts with at least one non-empty email, phone or URL.
     ContactSummaryWithRelations:
       description: >
         ContactSummary extended with the sub-resource arrays requested via

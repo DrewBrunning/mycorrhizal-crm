@@ -135,6 +135,26 @@ class ContractFixtureTest {
         )
     }
 
+    @Test
+    fun `getContactCounts parses the spec-derived counts fixture`() = runBlocking {
+        val raw = readFixture("contact-counts.json")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+        val root = rawRoot(raw)
+
+        val result = client.getContactCounts()
+
+        assertTrue("expected success, got $result", result.isSuccess)
+        val counts = result.getOrThrow()
+        assertEquals((root["all"] as Double).toInt(), counts.all)
+        assertEquals((root["favorites"] as Double).toInt(), counts.favorites)
+        assertEquals((root["has_contact_info"] as Double).toInt(), counts.hasContactInfo)
+        // Issue #3258: counts are online-only and use the same owner-view
+        // filter as listContacts -- no include_sensitive is sent.
+        val request = server.takeRequest()
+        assertEquals("/api/v1/contacts/counts", request.requestUrl?.encodedPath)
+        assertNull(request.requestUrl?.queryParameter("include_sensitive"))
+    }
+
     // MAINT-02 (issue #491): the Android client must tolerate unknown response
     // fields. Adding a response field is the canonical additive (non-breaking)
     // change, and a client that rejects unknown fields silently converts every

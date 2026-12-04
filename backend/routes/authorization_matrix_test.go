@@ -341,6 +341,7 @@ func buildTable(s seeded) map[string]authzRow {
 
 		// --- contacts (collections + actions) ------------------------------
 		"GET /api/v1/contacts":                            {class: classProtected},
+		"GET /api/v1/contacts/counts":                     {class: classProtected},
 		"GET /api/v1/contacts/circles":                    {class: classProtected},
 		"GET /api/v1/contacts/random":                     {class: classProtected},
 		"GET /api/v1/contacts/map":                        {class: classProtected},

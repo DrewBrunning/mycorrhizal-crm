@@ -8,6 +8,7 @@ import com.mycorrhizal.crm.data.local.CacheSessionGuard
 import com.mycorrhizal.crm.domain.repository.ContactsPage
 import com.mycorrhizal.crm.model.network.CRMEnvelope
 import com.mycorrhizal.crm.model.network.Card
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactRecordInput
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
 import com.mycorrhizal.crm.model.network.ContactSummary
@@ -238,6 +239,48 @@ class ContactRepositoryImplTest {
                 favorites = null
             )
         }
+    }
+
+    // --- Issue #3258: quick-filter counts (web #3255) -----------------------
+
+    @Test
+    fun `getContactCounts forwards the list scope and returns the totals`() = runTest {
+        val counts = ContactCounts(all = 12, favorites = 3, hasContactInfo = 5)
+        coEvery {
+            apiClient.getContactCounts(
+                search = "ann",
+                circle = "Friends",
+                includeArchived = true,
+                archived = false
+            )
+        } returns Result.success(counts)
+
+        val result = repository.getContactCounts(
+            search = "ann",
+            circle = "Friends",
+            includeArchived = true,
+            archived = false
+        )
+
+        assertEquals(counts, result.getOrThrow())
+        io.mockk.coVerify(exactly = 1) {
+            apiClient.getContactCounts(
+                search = "ann",
+                circle = "Friends",
+                includeArchived = true,
+                archived = false
+            )
+        }
+    }
+
+    @Test
+    fun `getContactCounts surfaces offline failure so the UI can hide numbers`() = runTest {
+        coEvery { apiClient.getContactCounts(any(), any(), any(), any()) } returns
+            Result.failure(ApiError.Network(java.io.IOException("offline")))
+
+        val result = repository.getContactCounts()
+
+        assertTrue(result.isFailure)
     }
 
     @Test
