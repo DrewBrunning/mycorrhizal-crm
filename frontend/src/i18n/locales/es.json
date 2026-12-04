@@ -1173,6 +1173,8 @@
     }
   },
   "reminders": {
+    "groupOverdue": "Vencidos",
+    "groupUpcoming": "Próximos",
     "title": "Recordatorios",
     "occasionTitle": "Ocasión — {{title}}",
     "add": "Agregar Recordatorio",

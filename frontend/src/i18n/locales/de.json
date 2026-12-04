@@ -1148,6 +1148,8 @@
     }
   },
   "reminders": {
+    "groupOverdue": "Überfällig",
+    "groupUpcoming": "Anstehend",
     "title": "Erinnerungen",
     "occasionTitle": "Anlass — {{title}}",
     "add": "Erinnerung hinzufügen",

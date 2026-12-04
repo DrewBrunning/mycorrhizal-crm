@@ -1,0 +1,1 @@
+- **Reminders are grouped as Overdue and Upcoming, with relative dates** ([#3253](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3253), [#3256](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3256)): each reminder now reads "3 days ago" or "in 4 weeks", with the exact date on hover and for screen readers. Complete and skip stay on each row.

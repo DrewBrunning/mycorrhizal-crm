@@ -1,15 +1,19 @@
 package com.mycorrhizal.crm.feature.timeline
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -40,7 +44,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -60,6 +68,7 @@ import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
+import java.time.LocalDate
 
 /**
  * M20: per-contact reminders list. The hilt-backed wrapper; the stateful UI
@@ -105,6 +114,7 @@ fun RemindersScreenContent(
 ) {
     val state = uiState
     val snackbarHostState = remember { SnackbarHostState() }
+    val today = remember { LocalDate.now() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
     var pendingDelete by remember { mutableStateOf<Reminder?>(null) }
 
@@ -172,21 +182,35 @@ fun RemindersScreenContent(
                         )
 
                     else -> {
+                        val groups = groupReminders(state.reminders, today)
+                        val row: @Composable (Reminder) -> Unit = { reminder ->
+                            ReminderListItem(
+                                reminder = reminder,
+                                dateFormat = state.dateFormat,
+                                onClick = { onEditReminder(reminder.id) },
+                                onComplete = { onComplete(reminder.id) },
+                                onDelete = { pendingDelete = reminder },
+                                isCompleting = state.completingId == reminder.id,
+                                isDeleting = state.deletingId == reminder.id,
+                                today = today
+                            )
+                        }
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = FabListContentPadding
                         ) {
-                            items(state.reminders, key = { it.id }) { reminder ->
-                                ReminderListItem(
-                                    reminder = reminder,
-                                    dateFormat = state.dateFormat,
-                                    onClick = { onEditReminder(reminder.id) },
-                                    onComplete = { onComplete(reminder.id) },
-                                    onDelete = { pendingDelete = reminder },
-                                    isCompleting = state.completingId == reminder.id,
-                                    isDeleting = state.deletingId == reminder.id
-                                )
-                            }
+                            reminderGroup(
+                                headerKey = "header-overdue",
+                                heading = R.string.reminders_group_overdue,
+                                reminders = groups.overdue,
+                                row = row
+                            )
+                            reminderGroup(
+                                headerKey = "header-upcoming",
+                                heading = R.string.reminders_group_upcoming,
+                                reminders = groups.upcoming,
+                                row = row
+                            )
                         }
                     }
                 }
@@ -246,6 +270,49 @@ fun RemindersScreenContent(
     }
 }
 
+/** One headed section (#3256); an empty group emits nothing, not even its heading. */
+private fun LazyListScope.reminderGroup(
+    headerKey: String,
+    @StringRes heading: Int,
+    reminders: List<Reminder>,
+    row: @Composable (Reminder) -> Unit
+) {
+    if (reminders.isEmpty()) return
+    item(key = headerKey) {
+        Text(
+            text = stringResource(heading),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+                .semantics { heading() }
+        )
+    }
+    items(reminders, key = { it.id }) { row(it) }
+}
+
+/** Localized "3 days ago" / "in 4 weeks"; today, yesterday and tomorrow have their own words. */
+@Composable
+private fun RelativeReminderDate.localized(): String {
+    if (unit == RelativeUnit.DAY) {
+        when (amount) {
+            0 -> return stringResource(R.string.reminder_relative_today)
+            -1 -> return stringResource(R.string.reminder_relative_yesterday)
+            1 -> return stringResource(R.string.reminder_relative_tomorrow)
+        }
+    }
+    val count = kotlin.math.abs(amount)
+    val past = amount < 0
+    val res = when (unit) {
+        RelativeUnit.DAY -> if (past) R.plurals.reminder_relative_days_ago else R.plurals.reminder_relative_days_in
+        RelativeUnit.WEEK -> if (past) R.plurals.reminder_relative_weeks_ago else R.plurals.reminder_relative_weeks_in
+        RelativeUnit.MONTH -> if (past) R.plurals.reminder_relative_months_ago else R.plurals.reminder_relative_months_in
+    }
+    return pluralStringResource(res, count, count)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReminderListItem(
     reminder: Reminder,
@@ -255,10 +322,13 @@ fun ReminderListItem(
     isCompleting: Boolean,
     modifier: Modifier = Modifier,
     isDeleting: Boolean = false,
-    dateFormat: String? = null
+    dateFormat: String? = null,
+    today: LocalDate = LocalDate.now()
 ) {
-    val overdue = reminder.isOverdue()
+    val overdue = reminder.isOverdue(today)
+    val relative = relativeReminderDate(reminder.remindAt, today)?.localized()
     val dateText = DateFormat.formatTimestamp(reminder.remindAt, dateFormat ?: DateFormat.EU)
+    val dateDescription = relative?.let { "$dateText, $it" }
 
     AppCard(
         modifier = modifier
@@ -301,12 +371,19 @@ fun ReminderListItem(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // FlowRow: at 200% font scale the badges wrap instead of overflowing.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     // Web's date chip is the overdue indicator: it is colored warning
                     // (chanterelle here) when the reminder is overdue.
                     if (dateText.isNotBlank()) {
                         ReminderBadge(
-                            text = dateText,
+                            text = relative ?: dateText,
+                            // Relative text on screen; the absolute date stays in the
+                            // accessible name, as on web (#3253).
+                            contentDescription = dateDescription,
                             leadingIcon = if (overdue) Icons.Outlined.Warning else null,
                             // #200: white on the amber was 2.25:1; bark on the
                             // amber container is 6.5:1 (theme-independent).
@@ -394,9 +471,17 @@ private fun ReminderBadge(
     text: String,
     containerColor: androidx.compose.ui.graphics.Color,
     contentColor: androidx.compose.ui.graphics.Color,
-    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    contentDescription: String? = null
 ) {
     androidx.compose.material3.Surface(
+        modifier = if (contentDescription != null) {
+            Modifier.semantics(
+                mergeDescendants = true
+            ) { this.contentDescription = contentDescription }
+        } else {
+            Modifier
+        },
         shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
         color = containerColor,
         contentColor = contentColor

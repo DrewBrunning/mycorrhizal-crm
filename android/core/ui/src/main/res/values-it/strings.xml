@@ -1186,6 +1186,41 @@
     <string name="reminder_delete_confirm">Eliminare questo promemoria? \"%1$s\"</string>
     <string name="cd_delete_reminder">Elimina promemoria</string>
     <string name="reminder_overdue">Scaduto</string>
+    <string name="reminders_group_overdue">Scaduti</string>
+    <string name="reminders_group_upcoming">In arrivo</string>
+    <string name="reminder_relative_today">oggi</string>
+    <string name="reminder_relative_yesterday">ieri</string>
+    <string name="reminder_relative_tomorrow">domani</string>
+    <plurals name="reminder_relative_days_ago">
+        <item quantity="one">%1$d giorno fa</item>
+        <item quantity="many">%1$d giorni fa</item>
+        <item quantity="other">%1$d giorni fa</item>
+    </plurals>
+    <plurals name="reminder_relative_days_in">
+        <item quantity="one">tra %1$d giorno</item>
+        <item quantity="many">tra %1$d giorni</item>
+        <item quantity="other">tra %1$d giorni</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_ago">
+        <item quantity="one">%1$d settimana fa</item>
+        <item quantity="many">%1$d settimane fa</item>
+        <item quantity="other">%1$d settimane fa</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_in">
+        <item quantity="one">tra %1$d settimana</item>
+        <item quantity="many">tra %1$d settimane</item>
+        <item quantity="other">tra %1$d settimane</item>
+    </plurals>
+    <plurals name="reminder_relative_months_ago">
+        <item quantity="one">%1$d mese fa</item>
+        <item quantity="many">%1$d mesi fa</item>
+        <item quantity="other">%1$d mesi fa</item>
+    </plurals>
+    <plurals name="reminder_relative_months_in">
+        <item quantity="one">tra %1$d mese</item>
+        <item quantity="many">tra %1$d mesi</item>
+        <item quantity="other">tra %1$d mesi</item>
+    </plurals>
     <string name="reminder_flexible">Flessibile</string>
     <string name="date_field_pick_date">Scegli una data</string>
     <string name="date_field_type_date">Digita una data</string>
