@@ -58,6 +58,10 @@ export interface DashboardResponse {
   reach_out_suggestions_total: number;
   contact_sync_conflicts_total: number;
   data_decay_overdue_total: number;
+  // Issue #3254: summary-strip counts (always present, 0 when empty).
+  contacts_total: number;
+  favorites_total: number;
+  reminders_due_week_total: number;
 }
 
 export async function getDashboard(): Promise<DashboardResponse> {

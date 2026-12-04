@@ -503,6 +503,48 @@ class DashboardViewModelTest {
             )
         }
 
+    // Issue #3257: the summary-strip counts ride the one composite call.
+    @Test
+    fun `summary counts are carried into the ui state from the single dashboard call`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, apiClient, _) = newViewModel()
+            coEvery { apiClient.getDashboard() } returns Result.success(
+                DashboardResponse(contactsTotal = 25, favoritesTotal = 3, remindersDueWeekTotal = 1)
+            )
+
+            advanceUntilIdle()
+
+            val summary = viewModel.uiState.value.summary
+            assertEquals(DashboardSummary(25, 3, 1), summary)
+            assertTrue(summary.showContacts)
+            assertTrue(summary.showFavorites)
+            assertTrue(summary.showRemindersDueWeek)
+            assertFalse(summary.isEmpty)
+            coVerify(exactly = 1) { apiClient.getDashboard() }
+        }
+
+    @Test
+    fun `summary omits zero and null parts and is empty when nothing is left`() {
+        val partial = DashboardSummary(contacts = 25, favorites = 0, remindersDueWeek = null)
+        assertTrue(partial.showContacts)
+        assertFalse(partial.showFavorites)
+        assertFalse(partial.showRemindersDueWeek)
+        assertFalse(partial.isEmpty)
+        assertTrue(DashboardSummary().isEmpty)
+        assertTrue(DashboardSummary(0, 0, 0).isEmpty)
+    }
+
+    @Test
+    fun `an older server without summary counts leaves the summary empty`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val (viewModel, apiClient, _) = newViewModel()
+            coEvery { apiClient.getDashboard() } returns Result.success(fullDashboard())
+
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.summary.isEmpty)
+        }
+
     @Test
     fun `an older server without totals leaves every total null`() =
         runTest(mainDispatcherRule.testDispatcher) {

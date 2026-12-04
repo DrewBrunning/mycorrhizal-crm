@@ -28,6 +28,19 @@
         <item quantity="one">Showing %1$d of %2$d</item>
         <item quantity="other">Showing %1$d of %2$d</item>
     </plurals>
+    <!-- Issue #3257: dashboard summary line parts, joined with " · " in code. -->
+    <plurals name="dashboard_summary_people">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <plurals name="dashboard_summary_favorites">
+        <item quantity="one">%1$d favorite</item>
+        <item quantity="other">%1$d favorites</item>
+    </plurals>
+    <plurals name="dashboard_summary_due_week">
+        <item quantity="one">%1$d reminder this week</item>
+        <item quantity="other">%1$d reminders this week</item>
+    </plurals>
     <plurals name="dashboard_years_old">
         <item quantity="one">(%1$d year old)</item>
         <item quantity="other">(%1$d years old)</item>

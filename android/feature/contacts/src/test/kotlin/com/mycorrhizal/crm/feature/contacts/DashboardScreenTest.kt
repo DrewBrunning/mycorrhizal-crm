@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -715,6 +717,37 @@ class DashboardScreenTest {
 
         assertEquals(1, backedUp)
         assertEquals(1, dismissed)
+    }
+
+    // Issue #3257: the one-line summary under the title.
+    @Test
+    fun `summary line joins non-zero parts into one non-interactive node`() {
+        setContent(
+            populatedState().copy(summary = DashboardSummary(25, 0, 1))
+        )
+
+        composeTestRule.onNodeWithTag("dashboard-summary")
+            .assertIsDisplayed()
+            .assert(hasText("25 people · 1 reminder this week"))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+    }
+
+    @Test
+    fun `summary line uses singular forms and wraps at 200 percent font scale`() {
+        setContent(
+            populatedState().copy(summary = DashboardSummary(1, 3, 2)),
+            fontScale = 2f
+        )
+
+        composeTestRule.onNodeWithTag("dashboard-summary")
+            .assertIsDisplayed()
+            .assert(hasText("1 person · 3 favorites · 2 reminders this week"))
+    }
+
+    @Test
+    fun `summary line renders nothing when every count is zero or absent`() {
+        setContent(populatedState().copy(summary = DashboardSummary(0, 0, 0)))
+        composeTestRule.onAllNodesWithTag("dashboard-summary").assertCountEquals(0)
     }
 
     // Issue #1824: "Showing N of M" under a block the server capped.

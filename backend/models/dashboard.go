@@ -109,4 +109,14 @@ type DashboardResponse struct {
 	ReachOutSuggestionsTotal  int `json:"reach_out_suggestions_total"`
 	ContactSyncConflictsTotal int `json:"contact_sync_conflicts_total"`
 	DataDecayOverdueTotal     int `json:"data_decay_overdue_total"`
+
+	// Issue #3254: one-line summary strip counts. ContactsTotal is the
+	// caller's non-archived contacts (the contacts list's default total);
+	// FavoritesTotal is the true count behind the capped Favorites block;
+	// RemindersDueWeekTotal counts open reminders due from the start of the
+	// viewer's today through the end of day 7 (not UpcomingRemindersTotal,
+	// which includes overdue ones). Always present, 0 when empty.
+	ContactsTotal         int `json:"contacts_total"`
+	FavoritesTotal        int `json:"favorites_total"`
+	RemindersDueWeekTotal int `json:"reminders_due_week_total"`
 }
