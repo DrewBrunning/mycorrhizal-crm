@@ -433,6 +433,20 @@
     "unfavoriteContact": "Retirer {{name}} des favoris",
     "favoriteError": "Impossible de mettre à jour le favori",
     "onlyWithContactInfo": "Uniquement avec coordonnées",
+    "countPill": {
+      "all": "Tous",
+      "all_one": "Tous {{count}}",
+      "all_other": "Tous {{count}}",
+      "all_many": "Tous {{count}}",
+      "favorites": "Favoris",
+      "favorites_one": "Favoris {{count}}",
+      "favorites_other": "Favoris {{count}}",
+      "favorites_many": "Favoris {{count}}",
+      "hasContactInfo": "Avec coordonnées",
+      "hasContactInfo_one": "Avec coordonnées {{count}}",
+      "hasContactInfo_other": "Avec coordonnées {{count}}",
+      "hasContactInfo_many": "Avec coordonnées {{count}}"
+    },
     "filters": {
       "button": "Filtres",
       "buttonActive_one": "Filtres ({{count}})",

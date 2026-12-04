@@ -2471,6 +2471,56 @@
     },
     {
       "method": "GET",
+      "path": "/contacts/counts",
+      "parameters": [
+        {
+          "name": "archived",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "circle",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "include_archived",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "include_sensitive",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "q",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:ContactCounts"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "401",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/contacts/duplicates",
       "parameters": [
         {
@@ -13672,6 +13722,26 @@
           "name": "upcoming_reminders",
           "type": "array\u003cobject\u003e",
           "required": false
+        }
+      ]
+    },
+    {
+      "name": "ContactCounts",
+      "properties": [
+        {
+          "name": "all",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "favorites",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "has_contact_info",
+          "type": "integer",
+          "required": true
         }
       ]
     },

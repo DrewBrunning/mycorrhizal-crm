@@ -8,6 +8,7 @@ import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.domain.repository.ContactsPage
 import com.mycorrhizal.crm.model.network.ApplyContactAddressSuggestionInput
 import com.mycorrhizal.crm.model.network.ContactAddressSuggestion
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactRecordInput
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
 import com.mycorrhizal.crm.model.network.ContactSummary
@@ -65,6 +66,7 @@ class ContactRepositoryImpl @Inject constructor(
         circleLegacy: String?,
         includeArchived: Boolean?,
         favorites: Boolean?,
+        hasContactInfo: Boolean?,
         sort: String?,
         order: String?
     ): Result<ContactsPage> {
@@ -77,6 +79,7 @@ class ContactRepositoryImpl @Inject constructor(
             circle = circle,
             circleLegacy = circleLegacy,
             favorites = favorites,
+            hasContactInfo = hasContactInfo,
             sort = sort,
             order = order
         )
@@ -100,6 +103,18 @@ class ContactRepositoryImpl @Inject constructor(
             )
         )
     }
+
+    override suspend fun getContactCounts(
+        search: String?,
+        circle: String?,
+        includeArchived: Boolean?,
+        archived: Boolean?
+    ): Result<ContactCounts> = apiClient.getContactCounts(
+        search = search,
+        circle = circle,
+        includeArchived = includeArchived,
+        archived = archived
+    )
 
     override suspend fun listLegacyCircles(): Result<List<String>> = apiClient.listLegacyCircles()
 

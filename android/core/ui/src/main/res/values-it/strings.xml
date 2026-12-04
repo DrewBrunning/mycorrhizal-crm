@@ -195,6 +195,27 @@
     <string name="contacts_show_archived">Mostra archiviati</string>
     <!-- Issue #212: the favorites-only lens, mirroring the archived switch (web #173). -->
     <string name="contacts_show_favorites">Mostra preferiti</string>
+    <!-- Issue #3258 (web #3255): count-bearing quick-filter chips. -->
+    <string name="contacts_filter_all">Tutti</string>
+    <string name="contacts_filter_has_contact_info">Con dati di contatto</string>
+    <string name="contacts_filter_selected">selezionato</string>
+    <string name="contacts_filter_not_selected">non selezionato</string>
+    <string name="contacts_filter_chip_description">%1$s, %2$s</string>
+    <plurals name="contacts_count_all">
+        <item quantity="one">Tutti %1$d</item>
+        <item quantity="other">Tutti %1$d</item>
+        <item quantity="many">Tutti %1$d</item>
+    </plurals>
+    <plurals name="contacts_count_favorites">
+        <item quantity="one">Preferiti %1$d</item>
+        <item quantity="other">Preferiti %1$d</item>
+        <item quantity="many">Preferiti %1$d</item>
+    </plurals>
+    <plurals name="contacts_count_has_contact_info">
+        <item quantity="one">Con dati di contatto %1$d</item>
+        <item quantity="other">Con dati di contatto %1$d</item>
+        <item quantity="many">Con dati di contatto %1$d</item>
+    </plurals>
     <string name="contacts_select_mode">Seleziona contatti</string>
     <string name="contacts_exit_select_mode">Esci dalla selezione</string>
     <plurals name="contacts_selected_count">

@@ -167,6 +167,7 @@ var embeddedRouteRows = []embeddedRouteRow{
 		"GET /api/v1/contacts/:id/timeline",
 		"GET /api/v1/contacts/birthdays",
 		"GET /api/v1/contacts/circles",
+		"GET /api/v1/contacts/counts",
 		"GET /api/v1/contacts/duplicates",
 		"GET /api/v1/contacts/import/history",
 		"GET /api/v1/contacts/import/history/:id",

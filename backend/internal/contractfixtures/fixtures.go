@@ -53,6 +53,7 @@ type Pin struct {
 // client suites.
 var Pinned = []Pin{
 	{Filename: "contacts-list.json", Method: "GET", Path: "/contacts", Status: "200"},
+	{Filename: "contact-counts.json", Method: "GET", Path: "/contacts/counts", Status: "200"},
 	{Filename: "contact-detail.json", Method: "GET", Path: "/contacts/{id}/detail", Status: "200"},
 	{Filename: "dashboard.json", Method: "GET", Path: "/dashboard", Status: "200"},
 	// Web-only (Android's ContractFixtureTest reads fixtures by name and

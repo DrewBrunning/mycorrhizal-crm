@@ -420,6 +420,17 @@
     "unfavoriteContact": "Favoritenmarkierung für {{name}} entfernen",
     "favoriteError": "Favorit konnte nicht aktualisiert werden",
     "onlyWithContactInfo": "Nur mit Kontaktdaten",
+    "countPill": {
+      "all": "Alle",
+      "all_one": "Alle {{count}}",
+      "all_other": "Alle {{count}}",
+      "favorites": "Favoriten",
+      "favorites_one": "Favoriten {{count}}",
+      "favorites_other": "Favoriten {{count}}",
+      "hasContactInfo": "Mit Kontaktdaten",
+      "hasContactInfo_one": "Mit Kontaktdaten {{count}}",
+      "hasContactInfo_other": "Mit Kontaktdaten {{count}}"
+    },
     "filters": {
       "button": "Filter",
       "buttonActive_one": "Filter ({{count}})",
