@@ -313,6 +313,9 @@ fun ContactDetailScreen(
     // only; the server copy is the source of truth across screens.
     var showFieldVisibilityDialog by remember { mutableStateOf(false) }
     var revealedFields by remember { mutableStateOf(emptySet<ContactFieldKey>()) }
+    // Issue #3201: the entities row count needs a v1.7.0 server; report the capability.
+    val entitiesSupported = isServerFeatureSupported(ServerFeature.ENTITIES)
+    LaunchedEffect(entitiesSupported) { viewModel.setEntitiesSupported(entitiesSupported) }
     LaunchedEffect(event) {
         when (event) {
             is ContactDetailEvent.ContactDeleted -> {
@@ -953,6 +956,9 @@ fun ContactDetailScreen(
                             nextcloudConfigured = state.nextcloudConfigured,
                             lifeEventCount = state.lifeEventCount,
                             giftCount = state.giftRowCount,
+                            entityCount = state.entityCount,
+                            occasionCount = state.occasionCount,
+                            photoCount = state.photoCount,
                             preferenceCount = state.preferenceCount,
                             agendaCount = state.agendaCount,
                             relationshipCount = state.relationshipCount,
@@ -1506,6 +1512,9 @@ fun ContactDetailContent(
     // Issue #1763: drill-down trailing counts (null until loaded / on fetch failure).
     lifeEventCount: Int? = null,
     giftCount: Int? = null,
+    entityCount: Int? = null,
+    occasionCount: Int? = null,
+    photoCount: Int? = null,
     preferenceCount: Int? = null,
     agendaCount: Int? = null,
     relationshipCount: Int? = null,
@@ -2155,7 +2164,7 @@ fun ContactDetailContent(
                 DrillDownRow(
                     label = stringResource(R.string.contact_entities),
                     icon = Icons.Outlined.Business,
-                    count = null,
+                    count = entityCount,
                     onClick = { onViewEntities(contact.id) },
                     tag = "drill-down-entities"
                 )
@@ -2185,7 +2194,7 @@ fun ContactDetailContent(
             DrillDownRow(
                 label = stringResource(R.string.contact_occasions),
                 icon = Icons.Outlined.Event,
-                count = null,
+                count = occasionCount,
                 onClick = { onViewOccasions(contact.id) },
                 tag = "drill-down-occasions"
             )
@@ -2202,7 +2211,7 @@ fun ContactDetailContent(
             DrillDownRow(
                 label = stringResource(R.string.contact_images_title),
                 icon = Icons.Outlined.PhotoLibrary,
-                count = null,
+                count = photoCount,
                 onClick = { onViewPhotos(contact.id) }
             )
         }

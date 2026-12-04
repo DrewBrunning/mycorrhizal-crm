@@ -9,6 +9,7 @@ import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.CadencePolicyRepository
 import com.mycorrhizal.crm.domain.repository.CircleRepository
 import com.mycorrhizal.crm.domain.repository.ContactFieldVisibilityRepository
+import com.mycorrhizal.crm.domain.repository.ContactImageRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.domain.repository.ContactScoreRepository
 import com.mycorrhizal.crm.domain.repository.ConversationAgendaRepository
@@ -21,6 +22,7 @@ import com.mycorrhizal.crm.domain.repository.HouseholdRepository
 import com.mycorrhizal.crm.domain.repository.ImmichRepository
 import com.mycorrhizal.crm.domain.repository.LifeEventRepository
 import com.mycorrhizal.crm.domain.repository.NextcloudRepository
+import com.mycorrhizal.crm.domain.repository.OccasionObligationRepository
 import com.mycorrhizal.crm.domain.repository.PaperlessRepository
 import com.mycorrhizal.crm.domain.repository.PreferenceRepository
 import com.mycorrhizal.crm.domain.repository.RelationshipEdgeRepository
@@ -211,6 +213,15 @@ data class ContactDetailUiState(
     val lifeEventCount: Int? = null,
     val giftCount: Int? = null,
     /**
+     * Issue #3201 (web #3165 parity): counts for the Organisations/places/pets, Occasions and
+     * Photos rows, each from the call the row's own screen makes and shown only when that list
+     * is complete. [photoCount] stays null at the server's 200-photo cap (the list is truncated
+     * there, so a count would be wrong); [entityCount] needs a v1.7.0 server.
+     */
+    val entityCount: Int? = null,
+    val occasionCount: Int? = null,
+    val photoCount: Int? = null,
+    /**
      * Issue #2607: clothing sizes plus the gift-tab preferences (jewelry, flowers, ...,
      * gift-avoid). The Preferences screen hides these and the Gifts screen shows them,
      * so the Gifts row counts them and [preferenceCount] does not.
@@ -305,6 +316,9 @@ class ContactDetailViewModel @Inject constructor(
     private val entityRepository: EntityRepository,
     // Issue #3172 (#3163 parity): the "Lives at" household block.
     private val householdRepository: HouseholdRepository,
+    // Issue #3201: counts for the Occasions and Photos drill-down rows.
+    private val occasionObligationRepository: OccasionObligationRepository,
+    private val contactImageRepository: ContactImageRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -315,6 +329,18 @@ class ContactDetailViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ContactDetailUiState())
     val uiState: StateFlow<ContactDetailUiState> = _uiState.asStateFlow()
+
+    /**
+     * Issue #3201: whether the server serves `/entities` (ServerFeature.ENTITIES, #2527). The
+     * capability lives in a Compose local, so the screen reports it; null until it has.
+     */
+    private var entitiesSupported: Boolean? = null
+
+    fun setEntitiesSupported(supported: Boolean) {
+        if (entitiesSupported == supported) return
+        entitiesSupported = supported
+        _uiState.value.contact?.let { loadEntityCount(it) }
+    }
 
     private val _events = MutableStateFlow<ContactDetailEvent?>(null)
     val events: StateFlow<ContactDetailEvent?> = _events
@@ -766,9 +792,28 @@ class ContactDetailViewModel @Inject constructor(
      * surfacing an error. Activities/notes/reminders are already on [contact].
      */
 
+    private fun loadEntityCount(contact: ContactRecordResponse) {
+        if (entitiesSupported != true || contact.id == 0) return
+        viewModelScope.launch {
+            entityRepository.linksForContact(contact.id).foldApiError(
+                onSuccess = { links -> _uiState.update { it.copy(entityCount = links.size) } },
+                onError = {}
+            )
+        }
+    }
+
     private fun loadCounts(contact: ContactRecordResponse) {
         val uid = contact.vcardUid
+        loadEntityCount(contact)
         if (!uid.isNullOrBlank()) {
+            viewModelScope.launch {
+                occasionObligationRepository.listForContact(uid).foldApiError(
+                    onSuccess = { items ->
+                        _uiState.update { it.copy(occasionCount = items.size) }
+                    },
+                    onError = {}
+                )
+            }
             viewModelScope.launch {
                 lifeEventRepository.listForContact(uid).foldApiError(
                     onSuccess = { items ->
@@ -831,6 +876,18 @@ class ContactDetailViewModel @Inject constructor(
             }
         }
         if (contact.id != 0) {
+            viewModelScope.launch {
+                contactImageRepository.photos(contact.id).foldApiError(
+                    onSuccess = { photos ->
+                        // The server caps the list at 200 with no has_more flag.
+                        val complete = photos.size < PHOTO_LIST_CAP
+                        _uiState.update {
+                            it.copy(photoCount = if (complete) photos.size else null)
+                        }
+                    },
+                    onError = {}
+                )
+            }
             viewModelScope.launch {
                 attachmentRepository.list(contact.id).foldApiError(
                     onSuccess = { page ->
@@ -1572,3 +1629,6 @@ class ContactDetailViewModel @Inject constructor(
         const val MAX_PHOTO_SIZE_BYTES = 10 * 1024 * 1024
     }
 }
+
+/** `GET /contacts/:id/photos` returns at most this many photos (issue #3201). */
+private const val PHOTO_LIST_CAP = 200
