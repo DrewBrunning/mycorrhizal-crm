@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -52,6 +53,7 @@ class ContactFormDirtyStateTest {
         coEvery { circleRepository.circlesForContact(any()) } returns Result.success(emptyList())
         coEvery { tagRepository.tagsForContact(any()) } returns Result.success(emptyList())
         every { authRepository.observeSession() } returns flowOf(SessionState())
+        coEvery { authRepository.getFavoriteCountries() } returns Result.success(listOf("NZ", "JP"))
         return ContactFormViewModel(
             contactRepository,
             circleRepository,
@@ -62,6 +64,16 @@ class ContactFormDirtyStateTest {
             if (id == null) SavedStateHandle() else SavedStateHandle(mapOf("contactId" to id))
         )
     }
+
+    @Test
+    fun `loading the favourite countries does not dirty the form`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = createViewModel()
+            advanceUntilIdle()
+
+            assertEquals(listOf("NZ", "JP"), vm.uiState.value.favouriteCountries)
+            assertFalse(vm.uiState.value.isDirty)
+        }
 
     @Test
     fun `a new form starts clean`() = runTest(mainDispatcherRule.testDispatcher) {

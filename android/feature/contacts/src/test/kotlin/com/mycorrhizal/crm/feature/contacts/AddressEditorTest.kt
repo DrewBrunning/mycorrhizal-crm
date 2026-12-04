@@ -446,4 +446,58 @@ class AddressEditorTest {
         assertEquals("secret", current().single().sensitivity)
         assertEquals("geo:1,2", current().single().coordinates)
     }
+
+    // #3205: the country field is a localized picker that still accepts free text.
+    @Test
+    fun `typing a country name writes the name and resolves its code`() {
+        var addresses by mutableStateOf(listOf(Address()))
+        composeTestRule.setContent {
+            MycorrhizalTheme { AddressEditor(addresses = addresses, onChange = { addresses = it }) }
+        }
+        composeTestRule.onNodeWithText("Country").performTextInput("France")
+        val a = addresses.first()
+        assertEquals("France", a.components?.firstOrNull { it.kind == "country" }?.value)
+        assertEquals("FR", a.countryCode)
+    }
+
+    @Test
+    fun `free text keeps no stale code`() {
+        var addresses by mutableStateOf(
+            listOf(
+                Address(
+                    components = listOf(AddressComponent(kind = "country", value = "France")),
+                    countryCode = "FR"
+                )
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme { AddressEditor(addresses = addresses, onChange = { addresses = it }) }
+        }
+        composeTestRule.onNodeWithText("Country").performTextInput(" Narnia")
+        val a = addresses.first()
+        // Compose inserts at the cursor (the start of an unfocused field); the text is kept as typed.
+        assertEquals(" NarniaFrance", a.components?.firstOrNull { it.kind == "country" }?.value)
+        assertEquals(null, a.countryCode)
+    }
+
+    @Test
+    fun `an unrelated edit keeps country and countryCode`() {
+        var addresses by mutableStateOf(
+            listOf(
+                Address(
+                    components = listOf(
+                        AddressComponent(kind = "country", value = "United Kingdom")
+                    ),
+                    countryCode = "GB"
+                )
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme { AddressEditor(addresses = addresses, onChange = { addresses = it }) }
+        }
+        composeTestRule.onNodeWithText("City").performTextInput("London")
+        val a = addresses.first()
+        assertEquals("GB", a.countryCode)
+        assertEquals("United Kingdom", a.components?.firstOrNull { it.kind == "country" }?.value)
+    }
 }

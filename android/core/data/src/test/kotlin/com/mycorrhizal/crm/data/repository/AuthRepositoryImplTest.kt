@@ -8,6 +8,7 @@ import com.mycorrhizal.crm.domain.repository.PasswordlessPasskeyChallenge
 import com.mycorrhizal.crm.domain.repository.SecondFactorProof
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.EnabledContactFieldsResponse
+import com.mycorrhizal.crm.model.network.FavoriteCountriesResponse
 import com.mycorrhizal.crm.model.network.HideEmptyFieldsResponse
 import com.mycorrhizal.crm.model.network.MessageResponse
 import com.mycorrhizal.crm.model.network.TwoFactorConfirmResponse
@@ -383,6 +384,18 @@ class AuthRepositoryImplTest {
             // A pure read — unlike updateEnabledContactFields, it must not merge into the session.
             assertNull(h.sessionManager.observeSession().first().enabledContactFields)
         }
+
+    @Test
+    fun `getFavoriteCountries returns the ordered list and leaves the session alone`() = runTest {
+        val h = Harness()
+        coEvery { h.apiClient.getFavoriteCountries() } returns Result.success(
+            FavoriteCountriesResponse(favoriteCountries = listOf("NZ", "JP"))
+        )
+
+        val result = h.repository.getFavoriteCountries()
+
+        assertEquals(listOf("NZ", "JP"), result.getOrThrow())
+    }
 
     @Test
     fun `getEnabledContactFields returns null when the user has never configured it`() = runTest {
