@@ -150,6 +150,18 @@ grants apply regardless (decision 11). The maintainer settled that a block also 
 - **Existing pending one-time shares are declined on block**, in the same transaction that ends pending/active grants. The sender then sees `declined`, exactly as if the recipient had declined by hand: they can tell it was declined, not that a block exists. Accepted/declined shares are untouched; the block is directional (the blocker can still share to the blocked user).
 - **Audit.** Each pending share ended by a block gets one `contact_share` `update` event on the blocker's trail with `{id, status}` only (no payload, no contact name). A blocked create writes no audit row on either trail, since both parties can read their own trail and a row would disclose the block or the attempt.
 
+**Amended 2026-12-03 (issue #2745):** an **active** grant can now be answered with a block too. Leaving still ends one
+grant; blocking ends the whole relationship. A new `POST /share-grants/blocks {"user_id": n}` (idempotent, `200
+{"block": {...}}`) records the block and ends every pending/active grant and pending one-time share from that sender
+as `declined`, in one transaction, exactly as a blocking decline does (same audit rows, sender sees `declined`, never
+the block). The decline route itself is unchanged: it still answers `409` for a grant that is not pending. The route
+is not an oracle: it succeeds only when the caller already holds that block or has a non-`blocked` grant or one-time
+share from that user addressed to them; an unknown user, the caller's own id and a user who has shared nothing with
+the caller all return the identical `404 share_grant_not_found`, with no write. Ownership is the caller's own id as
+`blocker_user_id`, so no one can end another recipient's grants. The block is directional and `DELETE
+/share-grants/blocks/{user_id}` unblocks as before. Clients offer "Block sender" on active rows and in the More menu
+with the existing "they are not told you blocked them" copy.
+
 ### 9. Circle grants are live membership
 
 A circle grant exposes the circle's **current** live (non-archived, non-deleted) members' display names, resolved on

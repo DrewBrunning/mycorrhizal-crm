@@ -69,6 +69,9 @@ interface ShareGrantRepository {
 
     suspend fun blocks(): Result<List<ShareBlock>>
 
+    /** Block a sender by id, e.g. after accepting; ends all their grants (issue #2745). */
+    suspend fun blockSender(userId: Long): Result<ShareBlock>
+
     suspend fun unblock(userId: Long): Result<Unit>
 
     /** The in-app pending badge and unread notices. */

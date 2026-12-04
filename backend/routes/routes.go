@@ -461,6 +461,7 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 				shareGrants.GET("/notifications", controllers.ListShareGrantNotifications)
 				shareGrants.POST("/notifications/read", controllers.MarkShareGrantNotificationsRead)
 				shareGrants.GET("/blocks", controllers.ListShareBlocks)
+				shareGrants.POST("/blocks", middleware.ValidateJSONMiddleware(&models.ShareBlockInput{}), controllers.CreateShareBlock)
 				shareGrants.DELETE("/blocks/:user_id", controllers.DeleteShareBlock)
 				shareGrants.DELETE("/:id", controllers.DeleteShareGrant)
 				shareGrants.PATCH("/:id", middleware.ValidateJSONMiddleware(&models.ShareGrantPatchInput{}), controllers.UpdateShareGrant)

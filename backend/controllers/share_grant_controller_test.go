@@ -73,6 +73,7 @@ func newSGEnv(t *testing.T) *sgEnv {
 	sg.GET("/notifications", ListShareGrantNotifications)
 	sg.POST("/notifications/read", MarkShareGrantNotificationsRead)
 	sg.GET("/blocks", ListShareBlocks)
+	sg.POST("/blocks", middleware.ValidateJSONMiddleware(&models.ShareBlockInput{}), CreateShareBlock)
 	sg.DELETE("/blocks/:user_id", DeleteShareBlock)
 	sg.DELETE("/:id", DeleteShareGrant)
 	sg.PATCH("/:id", middleware.ValidateJSONMiddleware(&models.ShareGrantPatchInput{}), UpdateShareGrant)
@@ -1200,4 +1201,159 @@ func TestShareGrantContent_EntityTablesMissingFailClosed(t *testing.T) {
 			assert.GreaterOrEqual(t, e.do(e.B, http.MethodGet, "/share-grants/"+id+"/content", nil).Code, 500)
 		})
 	}
+}
+
+// ---------------------------------------------------------------- block sender (issue #2745)
+
+func (e *sgEnv) blockSender(who models.User, userID uint) *httptest.ResponseRecorder {
+	e.t.Helper()
+	return e.do(who, http.MethodPost, "/share-grants/blocks", map[string]any{"user_id": userID})
+}
+
+func TestBlockSender_EndsActiveAndPendingGrantsAndBlocks(t *testing.T) {
+	e := newSGEnv(t)
+	n1, n2, n3 := e.note(e.A, "1"), e.note(e.A, "2"), e.note(e.A, "3")
+	active := e.grant(e.A, e.B, "note", n1.UUID, nil)
+	pending := e.grant(e.A, e.B, "note", n2.UUID, nil)
+	other := e.grant(e.A, e.B, "note", n3.UUID, nil)
+	require.Equal(t, 200, e.do(e.B, http.MethodPost, "/share-grants/"+active+"/accept", nil).Code)
+	// A grant from someone else must be untouched.
+	nc := e.note(e.C, "c")
+	cGrant := e.grant(e.C, e.B, "note", nc.UUID, nil)
+	require.Equal(t, 200, e.do(e.B, http.MethodPost, "/share-grants/"+cGrant+"/accept", nil).Code)
+
+	w := e.blockSender(e.B, e.A.ID)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "sg_owner")
+	assert.Equal(t, "declined", e.status(active))
+	assert.Equal(t, "declined", e.status(pending))
+	assert.Equal(t, "declined", e.status(other))
+	assert.Equal(t, "active", e.status(cGrant), "a block never touches another sender's grants")
+
+	// Content is gone immediately.
+	assert.Equal(t, 404, e.do(e.B, http.MethodGet, "/share-grants/"+active+"/content", nil).Code)
+
+	// The sender can tell nothing new: a fresh grant is accepted and reads pending.
+	n4 := e.note(e.A, "4")
+	w = e.do(e.A, http.MethodPost, "/share-grants", map[string]any{"to_user_id": e.B.ID, "entity_type": "note", "entity_id": n4.UUID})
+	require.Equal(t, 201, w.Code)
+	assert.Contains(t, w.Body.String(), `"status":"pending"`)
+
+	var cnt int64
+	e.db.Model(&models.ShareBlock{}).Where("blocker_user_id = ? AND blocked_user_id = ?", e.B.ID, e.A.ID).Count(&cnt)
+	assert.Equal(t, int64(1), cnt)
+}
+
+func TestBlockSender_IdempotentAndStableCreatedAt(t *testing.T) {
+	e := newSGEnv(t)
+	n := e.note(e.A, "1")
+	g := e.grant(e.A, e.B, "note", n.UUID, nil)
+	require.Equal(t, 200, e.do(e.B, http.MethodPost, "/share-grants/"+g+"/accept", nil).Code)
+	first := e.blockSender(e.B, e.A.ID)
+	require.Equal(t, 200, first.Code)
+	e.clock.Advance(time.Hour)
+	second := e.blockSender(e.B, e.A.ID)
+	require.Equal(t, 200, second.Code, "re-blocking is idempotent")
+	assert.Equal(t, noTimestamp(first.Body.String()), noTimestamp(second.Body.String()))
+	var cnt int64
+	e.db.Model(&models.ShareBlock{}).Count(&cnt)
+	assert.Equal(t, int64(1), cnt)
+	// Still idempotent after the sender's rows are gone: the block is the proof.
+	e.db.Exec("DELETE FROM share_grants")
+	assert.Equal(t, 200, e.blockSender(e.B, e.A.ID).Code)
+}
+
+func TestBlockSender_AlsoDeclinesPendingOneTimeShares(t *testing.T) {
+	e := newSGEnv(t)
+	cs := models.ContactShare{ID: "11111111-1111-4111-8111-111111111111", FromUserID: e.A.ID, ToUserID: e.B.ID,
+		Status: models.ContactShareStatusPending, ContactDisplayName: "X", Payload: "[]"}
+	require.NoError(t, e.db.Create(&cs).Error)
+	require.Equal(t, 200, e.blockSender(e.B, e.A.ID).Code, "a one-time share alone is enough to be blockable")
+	var got models.ContactShare
+	require.NoError(t, e.db.First(&got, "id = ?", cs.ID).Error)
+	assert.Equal(t, models.ContactShareStatusDeclined, got.Status)
+}
+
+// The 404 is identical for every case where the caller cannot block: unknown
+// user, themselves, a user who never shared with them, a sender whose only rows
+// are in the internal blocked status. No side effect, so the endpoint is not a
+// user-existence or has-shared-with-me oracle.
+func TestBlockSender_IdenticalNotFound(t *testing.T) {
+	e := newSGEnv(t)
+	n := e.note(e.A, "1")
+	_ = e.grant(e.A, e.B, "note", n.UUID, nil) // A -> B exists; irrelevant to C and Admin
+
+	absent := e.blockSender(e.B, 99999)
+	require.Equal(t, http.StatusNotFound, absent.Code)
+	want := noTimestamp(absent.Body.String())
+	assert.Contains(t, want, "share_grant_not_found")
+
+	for name, w := range map[string]*httptest.ResponseRecorder{
+		"self":                  e.blockSender(e.B, e.B.ID),
+		"existing never shared": e.blockSender(e.B, e.C.ID),
+		"admin never shared":    e.blockSender(e.B, e.Admin.ID),
+		"A blocks B (wrong direction: B shared nothing with A)": e.blockSender(e.A, e.B.ID),
+		"C blocks A (A shared nothing with C)":                  e.blockSender(e.C, e.A.ID),
+	} {
+		assert.Equal(t, http.StatusNotFound, w.Code, name)
+		assert.Equal(t, want, noTimestamp(w.Body.String()), name)
+		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"), name)
+	}
+	var cnt int64
+	e.db.Model(&models.ShareBlock{}).Count(&cnt)
+	assert.Zero(t, cnt, "a refused block writes nothing")
+
+	// Unauthenticated.
+	assert.Equal(t, http.StatusUnauthorized, e.blockSender(models.User{}, e.A.ID).Code)
+}
+
+func TestBlockSender_RejectsBadBody(t *testing.T) {
+	e := newSGEnv(t)
+	for _, body := range []any{map[string]any{}, map[string]any{"user_id": 0}, map[string]any{"user_id": -1}, map[string]any{"user_id": "x"}} {
+		assert.Equal(t, 400, e.do(e.B, http.MethodPost, "/share-grants/blocks", body).Code, "%v", body)
+	}
+}
+
+func TestBlockSender_BlockerScopedNoCrossUserEffect(t *testing.T) {
+	e := newSGEnv(t)
+	n := e.note(e.A, "1")
+	g := e.grant(e.A, e.B, "note", n.UUID, nil)
+	// C is not the recipient: C cannot end B's grant by "blocking" A.
+	assert.Equal(t, 404, e.blockSender(e.C, e.A.ID).Code)
+	assert.Equal(t, "pending", e.status(g))
+}
+
+func TestShareGrantIncoming_CarriesFromUserIDForBlocking(t *testing.T) {
+	e := newSGEnv(t)
+	n := e.note(e.A, "1")
+	g := e.grant(e.A, e.B, "note", n.UUID, nil)
+	require.Equal(t, 200, e.do(e.B, http.MethodPost, "/share-grants/"+g+"/accept", nil).Code)
+	w := e.do(e.B, http.MethodGet, "/share-grants/incoming", nil)
+	require.Equal(t, 200, w.Code)
+	var out struct {
+		ShareGrants []struct {
+			FromUserID uint `json:"from_user_id"`
+		} `json:"share_grants"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out))
+	require.Len(t, out.ShareGrants, 1)
+	assert.Equal(t, e.A.ID, out.ShareGrants[0].FromUserID)
+	// The id the row carries is exactly what the block endpoint accepts.
+	assert.Equal(t, 200, e.blockSender(e.B, out.ShareGrants[0].FromUserID).Code)
+}
+
+// Without the validation middleware the handler has nothing validated to read:
+// it must refuse, never block user 0 or panic.
+func TestCreateShareBlock_MissingValidatedBodyIsRefused(t *testing.T) {
+	e := newSGEnv(t)
+	r := gin.New()
+	r.Use(func(c *gin.Context) { c.Set("db", e.db); c.Set("userID", e.B.ID); c.Next() })
+	r.POST("/blocks", CreateShareBlock)
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodPost, "/blocks", bytes.NewBufferString(`{"user_id":1}`))
+	r.ServeHTTP(w, req)
+	assert.GreaterOrEqual(t, w.Code, 400)
+	var cnt int64
+	e.db.Model(&models.ShareBlock{}).Count(&cnt)
+	assert.Zero(t, cnt)
 }

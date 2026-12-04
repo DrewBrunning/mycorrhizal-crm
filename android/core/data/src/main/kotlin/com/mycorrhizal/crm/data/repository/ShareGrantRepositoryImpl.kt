@@ -63,6 +63,9 @@ class ShareGrantRepositoryImpl @Inject constructor(private val apiClient: ApiCli
 
     override suspend fun blocks(): Result<List<ShareBlock>> = apiClient.listShareBlocks()
 
+    override suspend fun blockSender(userId: Long): Result<ShareBlock> =
+        apiClient.blockShareSender(userId)
+
     override suspend fun unblock(userId: Long): Result<Unit> = apiClient.deleteShareBlock(userId)
 
     override suspend fun notifications(): Result<ShareGrantNotifications> =
