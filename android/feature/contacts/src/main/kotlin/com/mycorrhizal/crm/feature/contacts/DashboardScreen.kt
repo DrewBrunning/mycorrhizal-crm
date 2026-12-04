@@ -319,6 +319,13 @@ internal fun DashboardContent(
     // The top block is column one at Expanded and the first half of the single
     // column otherwise. Extracted so both layouts render the identical widgets.
     fun LazyListScope.topSections() {
+        // Issue #3257: non-interactive one-line summary under the title; it wraps
+        // rather than truncates and is a single node so TalkBack reads one sentence.
+        if (!state.summary.isEmpty) {
+            item(key = dashboardKey("summary", "line")) {
+                DashboardSummaryLine(state.summary)
+            }
+        }
         if (state.showBackupReminder) {
             item(key = dashboardKey("backup", "reminder")) {
                 BackupReminderBanner(onBackUpNow = onBackUpNow, onDismiss = onDismissBackupReminder)
@@ -716,6 +723,30 @@ private fun DashboardErrorState(message: String, onRetry: () -> Unit) {
             Text(stringResource(R.string.action_retry))
         }
     }
+}
+
+@Composable
+private fun DashboardSummaryLine(summary: DashboardSummary) {
+    val contacts = summary.contacts ?: 0
+    val favorites = summary.favorites ?: 0
+    val dueWeek = summary.remindersDueWeek ?: 0
+    val parts = buildList {
+        if (summary.showContacts) {
+            add(pluralStringResource(R.plurals.dashboard_summary_people, contacts, contacts))
+        }
+        if (summary.showFavorites) {
+            add(pluralStringResource(R.plurals.dashboard_summary_favorites, favorites, favorites))
+        }
+        if (summary.showRemindersDueWeek) {
+            add(pluralStringResource(R.plurals.dashboard_summary_due_week, dueWeek, dueWeek))
+        }
+    }
+    Text(
+        text = parts.joinToString(" · "),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().testTag("dashboard-summary")
+    )
 }
 
 @Composable

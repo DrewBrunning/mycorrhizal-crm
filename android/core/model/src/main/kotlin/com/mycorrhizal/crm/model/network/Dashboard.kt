@@ -47,7 +47,12 @@ data class DashboardResponse(
     @Json(name = "upcoming_reminders_total") val upcomingRemindersTotal: Int? = null,
     @Json(name = "overdue_total") val overdueTotal: Int? = null,
     @Json(name = "reach_out_suggestions_total") val reachOutSuggestionsTotal: Int? = null,
-    @Json(name = "data_decay_overdue_total") val dataDecayOverdueTotal: Int? = null
+    @Json(name = "data_decay_overdue_total") val dataDecayOverdueTotal: Int? = null,
+    // Issue #3257 (server #3254): summary-strip counts. Nullable for the same reason:
+    // an older server omits them, and absent means "omit that part of the line".
+    @Json(name = "contacts_total") val contactsTotal: Int? = null,
+    @Json(name = "favorites_total") val favoritesTotal: Int? = null,
+    @Json(name = "reminders_due_week_total") val remindersDueWeekTotal: Int? = null
 )
 
 /**

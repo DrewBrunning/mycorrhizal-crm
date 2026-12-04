@@ -74,6 +74,9 @@ function emptyDashboard(): DashboardResponse {
     reach_out_suggestions_total: 0,
     contact_sync_conflicts_total: 0,
     data_decay_overdue_total: 0,
+    contacts_total: 0,
+    favorites_total: 0,
+    reminders_due_week_total: 0,
   };
 }
 
@@ -153,6 +156,9 @@ test('fetches the dashboard composite once and renders all four blocks', async (
     reach_out_suggestions_total: 0,
     contact_sync_conflicts_total: 0,
     data_decay_overdue_total: 0,
+    contacts_total: 0,
+    favorites_total: 0,
+    reminders_due_week_total: 0,
   });
 
   renderPage();
@@ -658,4 +664,59 @@ test('an upcoming birthday says it turns the new age, not "years old"', async ()
   await screen.findByText('Ahead Person');
   expect(screen.getByText(/\(turns 41\)/)).toBeInTheDocument();
   expect(screen.getByText(/\(41 years old\)/)).toBeInTheDocument();
+});
+
+// Issue #3254: the one-line summary strip.
+test('summary line joins non-zero parts and omits zeros', async () => {
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    contacts_total: 25,
+    favorites_total: 0,
+    reminders_due_week_total: 1,
+  });
+  renderPage();
+  const line = await screen.findByTestId('dashboard-summary');
+  expect(line).toHaveTextContent('25 people · 1 reminder this week');
+  expect(line.textContent).not.toMatch(/favorite/);
+  expect(within(line).queryByRole('button')).toBeNull();
+  expect(within(line).queryByRole('link')).toBeNull();
+});
+
+test('summary line renders nothing when every count is zero', async () => {
+  getDashboardMock.mockResolvedValue(emptyDashboard());
+  renderPage();
+  await waitFor(() => expect(screen.getByText(NO_BIRTHDAYS)).toBeInTheDocument());
+  expect(screen.queryByTestId('dashboard-summary')).toBeNull();
+});
+
+test('summary line is singular for 1 and plural otherwise, with no extra request', async () => {
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    contacts_total: 1,
+    favorites_total: 3,
+    reminders_due_week_total: 2,
+  });
+  renderPage();
+  expect(await screen.findByTestId('dashboard-summary')).toHaveTextContent(
+    '1 person · 3 favorites · 2 reminders this week',
+  );
+  expect(getDashboardMock).toHaveBeenCalledTimes(1);
+});
+
+test('summary line uses the active locale plural forms', async () => {
+  await i18n.changeLanguage('de');
+  try {
+    getDashboardMock.mockResolvedValue({
+      ...emptyDashboard(),
+      contacts_total: 1,
+      favorites_total: 2,
+      reminders_due_week_total: 1,
+    });
+    renderPage();
+    expect(await screen.findByTestId('dashboard-summary')).toHaveTextContent(
+      '1 Person · 2 Favoriten · 1 Erinnerung diese Woche',
+    );
+  } finally {
+    await i18n.changeLanguage('en');
+  }
 });

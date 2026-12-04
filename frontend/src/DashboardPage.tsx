@@ -137,6 +137,8 @@ function DashboardPage() {
     syncConflicts: 0,
     dataDecay: 0,
   });
+  // Issue #3254: summary-strip counts from the same composite call.
+  const [summary, setSummary] = useState({ contacts: 0, favorites: 0, dueWeek: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [birthdaysInfoAnchor, setBirthdaysInfoAnchor] = useState<HTMLElement | null>(null);
@@ -181,6 +183,11 @@ function DashboardPage() {
         reachOut: dashboard.reach_out_suggestions_total,
         syncConflicts: dashboard.contact_sync_conflicts_total,
         dataDecay: dashboard.data_decay_overdue_total,
+      });
+      setSummary({
+        contacts: dashboard.contacts_total ?? 0,
+        favorites: dashboard.favorites_total ?? 0,
+        dueWeek: dashboard.reminders_due_week_total ?? 0,
       });
     } catch (err) {
       const message = handleFetchError(err, 'loading dashboard data');
@@ -391,11 +398,33 @@ function DashboardPage() {
     );
   }
 
+  // Issue #3254: non-interactive one-line summary; zero parts are omitted and
+  // an all-zero dashboard renders nothing.
+  const summaryParts = [
+    summary.contacts > 0 && t('dashboard.summaryPeople', { count: summary.contacts }),
+    summary.favorites > 0 && t('dashboard.summaryFavorites', { count: summary.favorites }),
+    summary.dueWeek > 0 && t('dashboard.summaryDueWeek', { count: summary.dueWeek }),
+  ].filter(Boolean);
+
   return (
     <Box sx={{ maxWidth: 1400, mx: 'auto', mt: 2, p: 2 }}>
-      <Typography variant="h5" component="h1" gutterBottom sx={{ mb: 2 }}>
+      <Typography
+        variant="h5"
+        component="h1"
+        gutterBottom
+        sx={{ mb: summaryParts.length > 0 ? 0.5 : 2 }}
+      >
         {t('dashboard.title')}
       </Typography>
+      {summaryParts.length > 0 && (
+        <Typography
+          variant="body2"
+          data-testid="dashboard-summary"
+          sx={{ mb: 2, color: 'text.secondary', overflowWrap: 'anywhere' }}
+        >
+          {summaryParts.join(' · ')}
+        </Typography>
+      )}
 
       {/* Overdue cadences (T19) — the screen people actually live in. Only
           rendered when there is something to show; an all-clear dashboard
