@@ -132,6 +132,7 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	"POST /contacts/{id}/images/adopt":         {boundFieldsOverride: []string{"source_kind", "source_id", "image_id"}},
 	"PUT /contacts/{id}/main-image":            {boundFieldsOverride: []string{"image_id"}},
 	"PUT /contacts/{id}/field-visibility":      bindingFor(models.ContactFieldVisibilityInput{}),
+	"PATCH /users/favorite-countries":          bindingFor(models.FavoriteCountriesInput{}),
 	"PATCH /users/hide-empty-fields":           bindingFor(models.HideEmptyFieldsInput{}),
 	"POST /contacts/{id}/addresses/geocode":    bindingFor(models.GeocodeDraftInput{}),
 

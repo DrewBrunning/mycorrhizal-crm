@@ -11,6 +11,8 @@ tool (
 	gotest.tools/gotestsum
 )
 
+require github.com/bojanz/address v1.4.2
+
 require (
 	4d63.com/gocheckcompilerdirectives v1.4.0 // indirect
 	4d63.com/gochecknoglobals v0.2.2 // indirect

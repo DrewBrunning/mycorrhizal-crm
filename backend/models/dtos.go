@@ -440,6 +440,16 @@ type HideEmptyFieldsInput struct {
 	HideEmptyFields *bool `json:"hide_empty_fields" validate:"required"`
 }
 
+// FavoriteCountriesInput is the PATCH /users/favorite-countries body (issue
+// #3206). The pointer makes an absent or null list a 400 instead of silently
+// clearing the favourites; an explicit [] clears them.
+type FavoriteCountriesInput struct {
+	FavoriteCountries *[]string `json:"favorite_countries"`
+}
+
+// MaxFavoriteCountries caps the favourite-countries list.
+const MaxFavoriteCountries = 20
+
 // UserRegistrationInput represents the DTO for user registration
 // This DTO intentionally excludes IsAdmin to prevent mass assignment attacks
 type UserRegistrationInput struct {
@@ -672,6 +682,8 @@ type CurrentUserResponse struct {
 	EnabledContactFields []string `json:"enabled_contact_fields"`
 	SelfContactVCardUID  *string  `json:"self_contact_vcard_uid,omitempty"`
 	AllowDAVPassword     bool     `json:"allow_dav_password"`
+	// FavoriteCountries is never null: an account that never chose gets [].
+	FavoriteCountries []string `json:"favorite_countries"`
 }
 
 // AdminUserCreateInput - DTO for admin creating a new user. Unlike
