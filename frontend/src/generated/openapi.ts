@@ -1121,6 +1121,7 @@ export type ConversationAgendaInput = {
 export type CurrentUserResponse = AdminUserResponse & {
   allow_dav_password?: boolean;
   enabled_contact_fields?: string[] | null;
+  favorite_countries?: string[];
   self_contact_vcard_uid?: string | null;
 };
 
@@ -1579,6 +1580,14 @@ export type ExternalIdentityInput = {
   sync_status?: 'idle' | 'syncing' | 'synced' | 'error';
   system: string;
   url?: string;
+};
+
+export type FavoriteCountriesInput = {
+  favorite_countries: string[];
+};
+
+export type FavoriteCountriesResponse = {
+  favorite_countries: string[];
 };
 
 export type Feed = {

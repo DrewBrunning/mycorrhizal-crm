@@ -7,25 +7,25 @@ assignees: ''
 
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**Affected surface(s) and version**
+Web / Android / API / MCP / CardDAV; release version or commit.
 
-**To Reproduce**
-Steps to reproduce the behavior:
+**Expected vs actual**
+What you expected, and what happened.
+
+**Minimal reproduction**
 1. Go to '...'
 2. Click on '....'
-3. Scroll down to '....'
-4. See error
+3. See error
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**Regression test**
+The test that should fail before the fix, or why one cannot be written.
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+**Data loss / security**
+Does this destroy or expose data? (yes / no — and what)
 
-**Desktop/Mobile (please complete the following information):**
- - OS: [e.g. iOS]
- - Browser [e.g. chrome, safari] inc. Version
+**Logs / request id**
+Where available. Redact secrets and personal data.
 
-**Additional context**
-Add any other context about the problem here.
+**Environment**
+OS, browser/device and version. Screenshots if helpful.

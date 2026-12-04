@@ -1797,6 +1797,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /users/favorite-countries:
+    get:
+      summary: Get the account's favourite countries
+      operationId: getFavoriteCountries
+      tags:
+        - Users
+      description: |
+        The ordered list of ISO 3166-1 alpha-2 codes the country pickers float to
+        the top (issue #3206). Empty until the user chooses; never null.
+        Display-only: it changes no stored address.
+      responses:
+        "401":
+          description: Not authenticated (missing or invalid session cookie or full-scope bearer token).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "200":
+          description: The favourite countries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoriteCountriesResponse"
+    patch:
+      summary: Replace the account's favourite countries
+      operationId: updateFavoriteCountries
+      tags:
+        - Users
+      description: |
+        Replaces the whole list. At most 20 upper-case ISO 3166-1 alpha-2 codes,
+        no duplicates; the order is kept. An explicit empty array clears the
+        list; an absent or null field is a 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FavoriteCountriesInput"
+      responses:
+        "200":
+          description: List replaced.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/FavoriteCountriesResponse"
+                  - type: object
+                    properties:
+                      message: { type: string }
+        "400":
+          description: Missing field, more than 20 entries, an unknown or non-upper-case code, or a duplicate.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /users/hide-empty-fields:
     patch:
       summary: Set the account-wide hide-empty display default
@@ -17372,6 +17427,23 @@ components:
           type: array
           items: { type: string, maxLength: 50 }
           description: "Nil/absent resets to the client default set."
+    FavoriteCountriesInput:
+      type: object
+      required: [favorite_countries]
+      properties:
+        favorite_countries:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          example: ["JP", "US"]
+          items: { type: string, pattern: "^[A-Z]{2}$", description: "ISO 3166-1 alpha-2 country code." }
+    FavoriteCountriesResponse:
+      type: object
+      required: [favorite_countries]
+      properties:
+        favorite_countries:
+          type: array
+          items: { type: string, pattern: "^[A-Z]{2}$" }
     HideEmptyFieldsInput:
       type: object
       required: [hide_empty_fields]
@@ -17538,6 +17610,10 @@ components:
             allow_dav_password:
               type: boolean
               description: Whether the account password may authenticate CardDAV/CalDAV when no second factor is enrolled (issue #2010).
+            favorite_countries:
+              type: array
+              items: { type: string }
+              description: Ordered favourite ISO 3166-1 alpha-2 country codes for the pickers (issue #3206); empty, never null.
     CardDAVSyncScopeInput:
       type: object
       required: [mode]

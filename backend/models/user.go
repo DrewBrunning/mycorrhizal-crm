@@ -36,6 +36,12 @@ type User struct {
 	PasswordResetExpiresAt   *time.Time `gorm:"column:password_reset_expires_at"`
 	PasswordResetRequestedAt *time.Time `gorm:"column:password_reset_requested_at"`
 	EnabledContactFields     []string   `gorm:"type:text;serializer:json" json:"enabled_contact_fields"`
+	// FavoriteCountries is the account's ordered favourite-countries list
+	// (migration 000097, issue #3206): ISO 3166-1 alpha-2 codes the country
+	// pickers float to the top. Display-only; NULL (never chosen) reads as
+	// empty. Surfaced through /users/favorite-countries and /users/me, never
+	// in the default user JSON.
+	FavoriteCountries []string `gorm:"column:favorite_countries;type:text;serializer:json" json:"-"`
 	// AllowDAVPassword lets this user authenticate CardDAV/CalDAV with the
 	// account password when no second factor is enrolled. It is always
 	// ignored once TOTP or a passkey is enrolled (issue #2010).

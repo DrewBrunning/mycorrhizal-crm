@@ -38,6 +38,14 @@ fi
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 cp go.mod tools.mod tools.sum "$scratch/"
+# Issue #3203: github.com/bojanz/address is a tool-only dependency imported by
+# the generator (it has no `tool` directive: it is a library, not a main
+# package). The generator is `//go:build ignore` so tidy in the main module
+# never sees the import. Tidy keeps a requirement only while something imports
+# it, so a copy of the generator without that constraint joins the scratch
+# roots, where tools.mod is tidied.
+mkdir -p "$scratch/cmd/addressformats"
+sed '/^\/\/go:build ignore$/d' cmd/addressformats/main.go > "$scratch/cmd/addressformats/main.go"
 if [ "$write" = true ]; then
   (cd "$scratch" && go mod tidy -modfile=tools.mod)
   cp "$scratch/tools.mod" tools.mod

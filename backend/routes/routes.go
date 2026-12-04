@@ -185,6 +185,8 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.GET("/users/enabled-contact-fields", controllers.GetEnabledContactFields)
 			protected.PATCH("/users/enabled-contact-fields", middleware.ValidateJSONMiddleware(&models.EnabledContactFieldsInput{}), controllers.UpdateEnabledContactFields)
 			// Issue #1997: account default for hide-empty display mode.
+			protected.GET("/users/favorite-countries", controllers.GetFavoriteCountries)
+			protected.PATCH("/users/favorite-countries", middleware.ValidateJSONMiddleware(&models.FavoriteCountriesInput{}), controllers.UpdateFavoriteCountries)
 			protected.PATCH("/users/hide-empty-fields", middleware.ValidateJSONMiddleware(&models.HideEmptyFieldsInput{}), controllers.UpdateHideEmptyFields)
 			protected.GET("/users/me", controllers.GetCurrentUser)
 			// Issue #972: self-service erasure. The admin-only DELETE

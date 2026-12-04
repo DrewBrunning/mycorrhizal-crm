@@ -10412,6 +10412,37 @@
       ]
     },
     {
+      "method": "GET",
+      "path": "/users/favorite-countries",
+      "parameters": null,
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:FavoriteCountriesResponse"
+        },
+        {
+          "status": "401",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/users/favorite-countries",
+      "parameters": null,
+      "request_body": "ref:FavoriteCountriesInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "composed[object,object]"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
       "method": "PATCH",
       "path": "/users/hide-empty-fields",
       "parameters": null,
@@ -16147,6 +16178,11 @@
           "required": false
         },
         {
+          "name": "favorite_countries",
+          "type": "array\u003cstring\u003e",
+          "required": false
+        },
+        {
           "name": "id",
           "type": "integer",
           "required": false
@@ -18230,6 +18266,26 @@
           "name": "url",
           "type": "string",
           "required": false
+        }
+      ]
+    },
+    {
+      "name": "FavoriteCountriesInput",
+      "properties": [
+        {
+          "name": "favorite_countries",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "FavoriteCountriesResponse",
+      "properties": [
+        {
+          "name": "favorite_countries",
+          "type": "array\u003cstring\u003e",
+          "required": true
         }
       ]
     },
