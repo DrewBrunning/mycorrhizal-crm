@@ -239,20 +239,23 @@ export async function walkTabOrder(
           }
 
           const described = describe(el);
-          // The skip link covers the app bar's left controls only while it holds
-          // focus, and main (#3225) saw the hit test land on it for a control
-          // focused one Tab later. Real obscuring (a fixed bar over the control)
-          // persists, so re-sample after two frames before reporting it.
+          // A stop can look covered for a moment while the page settles after
+          // the Tab press: the skip link's focus ring is still leaving, a MUI
+          // popup/ripple is mid-transition, or the browser's scroll-into-view
+          // has not finished on a slow runner (#3225, #3247). Real obscuring
+          // (a fixed bar, a pinned block) persists, so poll briefly and report
+          // only if the control is still covered once the page is quiet.
           if (described.obscured) {
-            await new Promise<void>((resolve) => {
-              const timer = setTimeout(resolve, 150);
-              requestAnimationFrame(() =>
-                requestAnimationFrame(() => {
-                  clearTimeout(timer);
-                  resolve();
-                }),
-              );
-            });
+            const settleDeadline = performance.now() + 1_000;
+            while (
+              document.activeElement === el &&
+              isObscured(el) &&
+              performance.now() < settleDeadline
+            ) {
+              await new Promise<void>((resolve) => {
+                requestAnimationFrame(() => setTimeout(resolve, 50));
+              });
+            }
             described.obscured = document.activeElement === el && isObscured(el);
           }
 

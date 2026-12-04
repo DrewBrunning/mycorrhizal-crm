@@ -335,6 +335,7 @@ func buildCWTable(s seeded) map[string]cwRow {
 		"POST /api/v1/contact-shares/:id/decline":         exempt(reasonAction),
 		"POST /api/v1/share-grants/:id/accept":            exempt(reasonAction),
 		"POST /api/v1/share-grants/notifications/read":    exempt(reasonAction),
+		"POST /api/v1/share-grants/blocks":                exempt("upserts an edge row scoped by blocker (no revision) and ends the sender's grants through the same CAS transitions as a declining block; a repeat is a no-op"),
 		"POST /api/v1/share-grants/:id/decline":           exempt(reasonAction),
 		"POST /api/v1/share-grants/:id/leave":             exempt(reasonAction),
 		"POST /api/v1/share-grants/:id/revoke":            exempt(reasonAction),

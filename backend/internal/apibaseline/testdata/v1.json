@@ -9580,6 +9580,22 @@
       ]
     },
     {
+      "method": "POST",
+      "path": "/share-grants/blocks",
+      "parameters": null,
+      "request_body": "ref:ShareBlockInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "object"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
       "method": "DELETE",
       "path": "/share-grants/blocks/{user_id}",
       "parameters": [
@@ -24630,6 +24646,16 @@
       ]
     },
     {
+      "name": "ShareBlockInput",
+      "properties": [
+        {
+          "name": "user_id",
+          "type": "integer",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "ShareGrantContent",
       "properties": [
         {
@@ -24906,6 +24932,11 @@
         {
           "name": "expires_at",
           "type": "string",
+          "required": false
+        },
+        {
+          "name": "from_user_id",
+          "type": "integer",
           "required": false
         },
         {

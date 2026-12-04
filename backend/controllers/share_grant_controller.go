@@ -254,6 +254,27 @@ func ListShareBlocks(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"blocks": blocks})
 }
 
+// CreateShareBlock — POST /share-grants/blocks {user_id} (recipient): block a
+// sender without a pending grant to decline, e.g. after accepting (issue #2745).
+func CreateShareBlock(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+	in, err := middleware.GetValidated[models.ShareBlockInput](c)
+	if err != nil {
+		apperrors.AbortWithError(c, err)
+		return
+	}
+	view, appErr := services.BlockShareSender(db, userID, in.UserID, shareGrantNow(c))
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"block": view})
+}
+
 // DeleteShareBlock — DELETE /share-grants/blocks/{user_id} (unblock).
 func DeleteShareBlock(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)

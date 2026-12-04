@@ -22,7 +22,7 @@ A relationship describes the contact you are on relative to the other person: "p
 
 Open **Network** in the sidebar.
 
-![The Network page showing contacts and their connections](assets/screenshots/network.png)
+![The Network page showing the whole network of contacts, relationships and shared activities](assets/screenshots/network.png)
 
 - By default it shows your own contact and everyone within two connections of it. Turn on **Show entire network** to load every contact.
 - **Center on Contact** re-centres the graph on someone else, and **Filter by Circle** limits it to one group.
