@@ -185,3 +185,55 @@ func TestConfirmRecords_DateEditRepairsBirthday(t *testing.T) {
 	assert.Equal(t, "--02-29", got.Birthday)
 	assert.Empty(t, c.Birthday, "the session's stored contact is not mutated")
 }
+
+// An "update" (merge) of a duplicate also carries the repaired date.
+func TestConfirm_DateEditAppliesToMergeIntoExisting(t *testing.T) {
+	db := dbtest.New(t)
+	user := newImportHistoryUser(t, db, "date-merge")
+	existing := models.Contact{UserID: user.ID, Firstname: "Ada", Lastname: "Lovelace", Email: "ada@example.com"}
+	require.NoError(t, db.Create(&existing).Error)
+
+	m := NewImportSessionManager()
+	headers := []string{"First", "Last", "Email", "Birthday"}
+	id := m.CreateCSVSession(user.ID, headers, [][]string{{"Ada", "Lovelace", "ada@example.com", "notadate"}})
+	prev, appErr := m.PreviewCSV(db, user.ID, models.ImportPreviewRequest{SessionID: id, Mappings: []models.ColumnMapping{
+		{CSVColumn: "First", ContactField: "firstname"}, {CSVColumn: "Last", ContactField: "lastname"},
+		{CSVColumn: "Email", ContactField: "email"}, {CSVColumn: "Birthday", ContactField: "birthday"},
+	}})
+	require.Nil(t, appErr)
+	require.NotNil(t, prev.Rows[0].DuplicateMatch)
+
+	res, appErr := m.Confirm(db, user.ID, models.ImportConfirmRequest{
+		SessionID: id, Actions: []models.RowImportAction{{RowIndex: 0, Action: "update"}},
+		RowEdits: []models.ImportRowEdit{{RowIndex: 0, Birthday: strp("1815-12-10")}},
+	}, testImportLogger())
+	require.Nil(t, appErr)
+	assert.Equal(t, 1, res.Updated)
+	assert.Empty(t, res.Issues)
+	var got models.Contact
+	require.NoError(t, db.First(&got, existing.ID).Error)
+	assert.Equal(t, "1815-12-10", got.Birthday)
+}
+
+func TestConfirmVCF_DateEditAppliesToMergeIntoExisting(t *testing.T) {
+	db := dbtest.New(t)
+	user := newImportHistoryUser(t, db, "vcf-date-merge")
+	existing := models.Contact{UserID: user.ID, Firstname: "Ada", Lastname: "Lovelace", Email: "ada@example.com"}
+	require.NoError(t, db.Create(&existing).Error)
+	vcf := "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Ada Lovelace\r\nN:Lovelace;Ada;;;\r\nEMAIL:ada@example.com\r\nBDAY:notadate\r\nEND:VCARD\r\n"
+	contacts, previews, _, err := ParseVCF(strings.NewReader(vcf), db, user.ID)
+	require.NoError(t, err)
+	require.NotNil(t, previews[0].DuplicateMatch)
+	m := NewImportSessionManager()
+	id := m.CreateVCFSession(user.ID, contacts, previews)
+	res, appErr := m.ConfirmVCF(context.Background(), db, user.ID, models.ImportConfirmRequest{
+		SessionID: id, Actions: []models.RowImportAction{{RowIndex: 0, Action: "update"}},
+		RowEdits: []models.ImportRowEdit{{RowIndex: 0, Birthday: strp("1815-12-10")}},
+	}, testImportConfig(t), testImportLogger())
+	require.Nil(t, appErr)
+	assert.Equal(t, 1, res.Updated)
+	assert.Empty(t, res.Issues)
+	var got models.Contact
+	require.NoError(t, db.First(&got, existing.ID).Error)
+	assert.Equal(t, "1815-12-10", got.Birthday)
+}

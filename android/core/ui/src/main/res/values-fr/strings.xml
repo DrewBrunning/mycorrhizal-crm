@@ -3614,7 +3614,7 @@
     <string name="error_reason_import_field_mapping_target_invalid">Une valeur importée ne peut aller que dans un champ personnalisé qui s\'applique aux contacts</string>
     <string name="error_reason_import_field_mapping_unknown_field">Choisissez un champ existant pour « %1$s » ou choisissez une autre action.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
-    <string name="error_reason_import_row_date_invalid">La ligne %1$d contient une date non valide. Utilisez AAAA-MM-JJ, ou --MM-JJ sans année</string>
+    <string name="error_reason_import_row_date_invalid">Date non valide (ligne %1$d). Utilisez AAAA-MM-JJ, ou \u002D\u002DMM-JJ sans année</string>
     <string name="error_reason_import_file_unreadable">%1$s</string>
     <string name="error_reason_integration_request_body_invalid">%1$s</string>
     <string name="error_reason_integration_save_failed">%1$s</string>

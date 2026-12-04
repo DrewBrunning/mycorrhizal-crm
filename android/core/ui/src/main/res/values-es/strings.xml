@@ -3612,7 +3612,7 @@
     <string name="error_reason_import_field_mapping_target_invalid">Un valor importado solo puede ir a un campo personalizado que se aplique a los contactos</string>
     <string name="error_reason_import_field_mapping_unknown_field">Elige un campo existente para «%1$s» o elige otra acción.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
-    <string name="error_reason_import_row_date_invalid">La fila %1$d tiene una fecha no válida. Use AAAA-MM-DD, o --MM-DD sin año</string>
+    <string name="error_reason_import_row_date_invalid">Fecha no válida (fila %1$d). Use AAAA-MM-DD, o \u002D\u002DMM-DD sin año</string>
     <string name="error_reason_import_file_unreadable">%1$s</string>
     <string name="error_reason_integration_request_body_invalid">%1$s</string>
     <string name="error_reason_integration_save_failed">%1$s</string>
