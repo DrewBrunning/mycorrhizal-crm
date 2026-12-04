@@ -192,6 +192,12 @@ interface AuthRepository {
     suspend fun getEnabledContactFields(): Result<List<String>?>
 
     /**
+     * GET /users/favorite-countries (#3206, #3205) — the ordered ISO 3166-1 alpha-2 favourites the
+     * address country picker lists first. A pure read; an account that never set any gets an empty list.
+     */
+    suspend fun getFavoriteCountries(): Result<List<String>>
+
+    /**
      * PATCH /users/enabled-contact-fields (issue #832 Android parity) — the
      * same route web's ContactFieldSettings uses. Updates the in-session
      * profile so `observeSession()` re-emits for the contact detail/form

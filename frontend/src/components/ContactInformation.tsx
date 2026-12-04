@@ -53,6 +53,7 @@ import { hasVisibleFields } from '../contactSectionVisibility';
 import { useDateFormat } from '../DateFormatProvider';
 import { useLinkFieldTypes } from '../hooks/useLinkFieldTypes';
 import { resolveLinkFieldTypeIcon } from '../linkFieldTypeIcons';
+import { formatAddressDisplay } from '../utils/addressLayout';
 import { looksLikeEmail } from '../utils/emailFormat';
 import { humanizeToken } from '../utils/humanizeToken';
 import {
@@ -60,11 +61,11 @@ import {
   buildMailtoLink,
   buildSmsLink,
   buildTelLink,
-  formatAddressLine,
   isSafeUrlString,
   looksLikeAbsoluteUri,
   resolveOnlineServiceLink,
 } from '../utils/linkResolution';
+import { usePhoneFormatter } from '../utils/phoneFormat';
 import AddressFields from './AddressFields';
 import CardNotesEditor from './CardNotesEditor';
 import ContactFieldToolbar from './ContactFieldToolbar';
@@ -179,7 +180,11 @@ export default function ContactInformation({
   onSaveFieldValue,
   entityLinks,
 }: ContactInformationProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // #3204: phones with a '+' prefix are shown in international format once the
+  // lazy libphonenumber chunk has loaded; tel:/sms: links and copy keep the
+  // stored value.
+  const formatPhone = usePhoneFormatter((card.phones ?? []).map((p) => p.number));
   // A value's type token: the flat home/work/cell vocabulary first, then the
   // neutral contexts (private, school, ...) a vCard import stores, and only
   // then the token as typed (#2681: "private" used to show raw).
@@ -311,12 +316,12 @@ export default function ContactInformation({
                       data-user-content
                       sx={{ color: 'inherit' }}
                     >
-                      {r.value}
+                      {formatPhone(r.value)}
                       {r.type ? ` (${typeLabel(r.type)})` : ''}
                     </Typography>
                   ) : (
                     <Typography variant="body2" data-user-content>
-                      {r.value}
+                      {formatPhone(r.value)}
                       {r.type ? ` (${typeLabel(r.type)})` : ''}
                     </Typography>
                   )}
@@ -491,7 +496,7 @@ export default function ContactInformation({
     return (
       <Stack spacing={0.25}>
         {rows.map((a, i) => {
-          const formatted = formatAddressLine(a);
+          const formatted = formatAddressDisplay(a, i18n.language);
           const href = buildAddressLink(a);
           const suffix = a.type ? ` (${t(`contacts.types.${a.type}`, a.type)})` : '';
           return (
@@ -901,7 +906,7 @@ export default function ContactInformation({
                       sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
                     >
                       <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                        {formatAddressLine(a)}
+                        {formatAddressDisplay(a, i18n.language)}
                       </Typography>
                       <ProjectedFromChip
                         elementId={projectedAddresses[i].id}

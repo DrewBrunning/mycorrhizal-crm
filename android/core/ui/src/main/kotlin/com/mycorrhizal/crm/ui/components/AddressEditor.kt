@@ -73,7 +73,9 @@ fun AddressEditor(
     // ADR 0031: coordinates + the explicit geocode lookup, keyed by `addressRowKey`
     // (a new row has no id). `null` onFindCoordinates shows the action disabled.
     geocode: AddressGeocodeState = AddressGeocodeState(),
-    onFindCoordinates: ((rowKey: String) -> Unit)? = null
+    onFindCoordinates: ((rowKey: String) -> Unit)? = null,
+    // #3205: ISO 3166-1 alpha-2 codes listed first in the country picker (#3206 setting).
+    favouriteCountries: List<String> = emptyList()
 ) {
     // Per-row reveal keys for the hidden additional fields. Only ever grows
     // (web's useRowKeys semantics); loaded rows key off their stable `id`,
@@ -121,6 +123,7 @@ fun AddressEditor(
                     )
                 },
                 onRevealAdditional = { revealedKeys = revealedKeys + key },
+                favouriteCountries = favouriteCountries,
                 findReason = findCoordinatesReason(address, geocode, onFindCoordinates != null),
                 finding = key in geocode.inFlight,
                 findError = geocode.errors[key],
@@ -186,6 +189,7 @@ private data class AddressDraft(
     val region: String,
     val postal: String,
     val country: String,
+    val countryCode: String?,
     val pobox: String,
     val apartment: String,
     val floor: String,
@@ -216,6 +220,7 @@ private fun Address.toDraft(): AddressDraft {
         region = find("region"),
         postal = find("postcode"),
         country = find("country").ifBlank { countryCode.orEmpty() },
+        countryCode = countryCode,
         pobox = find("postOfficeBox"),
         apartment = find("apartment"),
         floor = find("floor"),
@@ -265,6 +270,7 @@ private fun Address.withDraft(draft: AddressDraft): Address {
     return copy(
         components = components.ifEmpty { null },
         contexts = contexts,
+        countryCode = draft.countryCode?.ifBlank { null },
         coordinates = draft.coordinates?.ifBlank { null },
         sensitivity = draft.sensitivity?.ifBlank { null }
     )
@@ -282,6 +288,7 @@ private fun AddressRow(
     onRemove: () -> Unit,
     onPeriodChange: (String, String) -> Unit,
     onRevealAdditional: () -> Unit,
+    favouriteCountries: List<String>,
     findReason: String?,
     finding: Boolean,
     findError: ApiError?,
@@ -382,11 +389,13 @@ private fun AddressRow(
                 contentType = ContentType.PostalCode,
                 modifier = Modifier.weight(1f)
             )
-            AutofillOutlinedTextField(
-                value = draft.country,
-                onValueChange = { onDraftChange(draft.copy(country = it)) },
+            CountryField(
+                country = draft.country,
+                favourites = favouriteCountries,
                 label = stringResource(R.string.contact_address_country),
-                contentType = ContentType.AddressCountry,
+                onChange = { country, code ->
+                    onDraftChange(draft.copy(country = country, countryCode = code))
+                },
                 modifier = Modifier.weight(1f)
             )
         }

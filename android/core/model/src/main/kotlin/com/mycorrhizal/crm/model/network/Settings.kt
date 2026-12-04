@@ -80,6 +80,15 @@ data class EnabledContactFieldsResponse(
     @Json(name = "hide_empty_fields") val hideEmptyFields: Boolean = false
 )
 
+/**
+ * GET /users/favorite-countries response (#3206): the account's ordered ISO 3166-1 alpha-2
+ * favourite countries, listed first in the address country picker (#3205). Display only.
+ */
+@JsonClass(generateAdapter = true)
+data class FavoriteCountriesResponse(
+    @Json(name = "favorite_countries") val favoriteCountries: List<String> = emptyList()
+)
+
 /** PATCH /users/hide-empty-fields request body (issue #1997). */
 @JsonClass(generateAdapter = true)
 data class HideEmptyFieldsInput(@Json(name = "hide_empty_fields") val hideEmptyFields: Boolean)

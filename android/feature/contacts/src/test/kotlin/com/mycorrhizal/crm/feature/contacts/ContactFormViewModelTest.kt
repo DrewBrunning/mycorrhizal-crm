@@ -84,6 +84,7 @@ class ContactFormViewModelTest {
         io.mockk.every { authRepository.observeSession() } returns kotlinx.coroutines.flow.flowOf(
             com.mycorrhizal.crm.domain.repository.SessionState()
         )
+        coEvery { authRepository.getFavoriteCountries() } returns Result.success(listOf("NZ", "JP"))
         return ContactFormViewModel(
             contactRepository,
             circleRepository,
@@ -93,6 +94,15 @@ class ContactFormViewModelTest {
             sessionManager,
             if (id == null) SavedStateHandle() else SavedStateHandle(mapOf("contactId" to id))
         )
+    }
+
+    @Test
+    fun `the favourite countries load into state for the picker`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val vm = createViewModel()
+        advanceUntilIdle()
+        assertEquals(listOf("NZ", "JP"), vm.uiState.value.favouriteCountries)
     }
 
     @Test
