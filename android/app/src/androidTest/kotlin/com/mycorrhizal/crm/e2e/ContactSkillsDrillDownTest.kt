@@ -52,7 +52,10 @@ class ContactSkillsDrillDownTest : E2eBaseTest() {
         compose.onNodeWithTag("personal-info-level").performClick()
         waitForText("Expert")
         compose.onNodeWithText("Expert").performClick()
-        compose.onNodeWithText("Create").performClick()
+        // `performClick` injects a touch, so a save tap that lands while the
+        // pinned bar is still moving above the IME can miss and still report
+        // success (#3278). Re-tap until the form has actually closed.
+        clickTextUntil("Create", hasTestTag("contact-skills-list"))
 
         // The drill-down saves through the full-record PUT and reloads the row.
         waitForText(skillValue)

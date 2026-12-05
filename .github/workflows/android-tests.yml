@@ -784,7 +784,13 @@ jobs:
         working-directory: android
         run: |
           mkdir -p app/build/flaky-attempt-1
-          cp app/build/outputs/androidTest-results/connected/*.xml app/build/flaky-attempt-1/ 2>/dev/null || true
+          # The connected results are nested per device/flavor
+          # (connected/debug/flavors/<flavor>/TEST-*.xml), so a flat *.xml
+          # glob matched nothing and the attempt-1 flake signal was lost (#3278).
+          if [ -d app/build/outputs/androidTest-results/connected ]; then
+            find app/build/outputs/androidTest-results/connected -name '*.xml' \
+              -exec cp {} app/build/flaky-attempt-1/ \;
+          fi
 
       - name: Run instrumented E2E tests (retry, fresh emulator)
         id: android-e2e-attempt-2
@@ -846,7 +852,7 @@ jobs:
         with:
           name: flake-android-api35
           path: |
-            android/app/build/outputs/androidTest-results/connected/*.xml
+            android/app/build/outputs/androidTest-results/connected/**/*.xml
             android/app/build/flaky-attempt-*/*.xml
           retention-days: 14
           if-no-files-found: ignore
@@ -976,7 +982,11 @@ jobs:
         working-directory: android
         run: |
           mkdir -p app/build/flaky-attempt-1
-          cp app/build/outputs/androidTest-results/connected/*.xml app/build/flaky-attempt-1/ 2>/dev/null || true
+          # Nested per device/flavor; see the API 35 step above (#3278).
+          if [ -d app/build/outputs/androidTest-results/connected ]; then
+            find app/build/outputs/androidTest-results/connected -name '*.xml' \
+              -exec cp {} app/build/flaky-attempt-1/ \;
+          fi
 
       - name: Run instrumented E2E tests (API 26, retry, fresh emulator)
         id: android-e2e-min-sdk-attempt-2
@@ -1025,7 +1035,7 @@ jobs:
         with:
           name: flake-android-api26
           path: |
-            android/app/build/outputs/androidTest-results/connected/*.xml
+            android/app/build/outputs/androidTest-results/connected/**/*.xml
             android/app/build/flaky-attempt-*/*.xml
           retention-days: 14
           if-no-files-found: ignore
@@ -1212,7 +1222,11 @@ jobs:
           import xml.etree.ElementTree as ET
 
           sections = []
-          for path in sorted(glob.glob("app/build/outputs/androidTest-results/connected/*.xml")):
+          # Connected results are nested per device/flavor (#3278), so the flat
+          # glob matched nothing and this summary always claimed a clean scan.
+          for path in sorted(
+              glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+          ):
               for case in ET.parse(path).getroot().iter("testcase"):
                   failure = case.find("failure")
                   if failure is None:
