@@ -55,6 +55,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * Issue #835 (T9 selective-export Android parity, web's ExportFieldPickerDialog):
@@ -299,7 +300,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
     state.error?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }

@@ -66,6 +66,8 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.importStepSemantics
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,6 +140,8 @@ fun ImportContactsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val needsPermission = !granted || state.permissionRequired
+    val stepOrder = ImportStep.entries
+    val stepIndex = stepOrder.indexOf(state.step).coerceAtLeast(0)
 
     Scaffold(
         modifier = modifier,
@@ -173,7 +177,13 @@ fun ImportContactsScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .importStepSemantics(stepIndex, stepOrder.size)
+                .testTag("import-step-progress")
+        ) {
             val preview = state.preview
             val result = state.result
             val showFileEntries = state.step == ImportStep.LIST && preview == null
@@ -322,7 +332,7 @@ fun ImportContactsScreen(
     state.error?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }

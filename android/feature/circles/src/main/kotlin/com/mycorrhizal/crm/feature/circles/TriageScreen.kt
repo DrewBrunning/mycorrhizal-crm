@@ -43,6 +43,7 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * M26: the circle/tag-triage screen (web's CircleTagTriagePage). One-time
@@ -122,7 +123,7 @@ fun TriageScreen(
         state.error?.let { error ->
             val message = error.localizedMessage()
             LaunchedEffect(message) {
-                snackbarHostState.showSnackbar(message)
+                snackbarHostState.showErrorSnackbar(message)
                 viewModel.onErrorShown()
             }
         }

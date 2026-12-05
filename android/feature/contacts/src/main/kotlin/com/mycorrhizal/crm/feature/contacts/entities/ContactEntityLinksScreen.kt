@@ -54,6 +54,7 @@ import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * Issue #2302: the contact page's "Organisations, places & pets" section - links with role, period
@@ -128,12 +129,19 @@ internal fun ContactEntityLinksContent(
         stringResource(R.string.contact_entity_links_from_own_linked, it)
     }
     val errorText = state.error?.localizedMessage()
-    val message = adopted ?: linkedOwn ?: errorText
+    val successText = adopted ?: linkedOwn
     val currentOnErrorShown by rememberUpdatedState(onErrorShown)
-    LaunchedEffect(message) {
-        if (message != null) {
-            snackbar.showSnackbar(message)
-            currentOnErrorShown()
+    LaunchedEffect(successText, errorText) {
+        when {
+            successText != null -> {
+                snackbar.showSnackbar(successText)
+                currentOnErrorShown()
+            }
+
+            errorText != null -> {
+                snackbar.showErrorSnackbar(errorText)
+                currentOnErrorShown()
+            }
         }
     }
 

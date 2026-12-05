@@ -44,6 +44,7 @@ import { dismissReachOutSuggestion, type ReachOutSuggestion } from './api/reachO
 import { completeReminder, getUpcomingReminders, skipReminder } from './api/reminders';
 import ContactAvatar from './components/ContactAvatar';
 import DataDecayOverdueList from './components/DataDecayOverdueList';
+import FormattedDate from './components/FormattedDate';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import OverdueCadenceList from './components/OverdueCadenceList';
 import ReachOutSuggestionsList from './components/ReachOutSuggestionsList';
@@ -692,7 +693,9 @@ function DashboardPage() {
                               color: 'text.secondary',
                             }}
                           >
-                            {formatBirthday(birthday.birthday)}
+                            <FormattedDate value={birthday.birthday}>
+                              {formatBirthday(birthday.birthday)}
+                            </FormattedDate>
                           </Typography>
                         </Box>
                       </Box>

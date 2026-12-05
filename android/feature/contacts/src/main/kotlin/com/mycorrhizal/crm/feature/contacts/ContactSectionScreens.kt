@@ -77,6 +77,7 @@ import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.components.typeOptionLabel
 
 private val SkillsKinds = listOf("expertise", "hobby", "interest")
@@ -146,7 +147,7 @@ private fun SectionListScaffold(
     if (state.record != null) {
         message?.let {
             LaunchedEffect(it) {
-                snackbarHostState.showSnackbar(it)
+                snackbarHostState.showErrorSnackbar(it)
                 currentOnErrorShown.value()
             }
         }

@@ -57,6 +57,7 @@ import com.mycorrhizal.crm.ui.components.activityTypeLabel
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * M9 item 1: the "Activities" drawer entry — every activity across every contact (matching web's
@@ -256,7 +257,7 @@ fun ActivitiesInboxScreenContent(
     val listError = state.error?.localizedMessage()
     if (listError != null && state.activities.isNotEmpty()) {
         LaunchedEffect(listError) {
-            snackbarHostState.showSnackbar(listError)
+            snackbarHostState.showErrorSnackbar(listError)
             currentOnErrorShown.value()
         }
     }

@@ -1,0 +1,1 @@
+- **Dates carry a machine-readable value** ([#3235](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3235)): every date and time the web app shows is wrapped in `<time dateTime>` with an ISO 8601 value, without changing the visible text.

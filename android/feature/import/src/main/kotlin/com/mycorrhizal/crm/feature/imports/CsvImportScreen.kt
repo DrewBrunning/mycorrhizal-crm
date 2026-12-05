@@ -56,6 +56,8 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.importStepSemantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -121,6 +123,8 @@ fun CsvImportScreenContent(
             it
         )
     } ?: uiState.error?.localizedMessage()
+    val stepOrder = CsvImportStep.entries
+    val stepIndex = stepOrder.indexOf(uiState.step).coerceAtLeast(0)
     val inlinePickError = uiState.step == CsvImportStep.PICK
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -171,7 +175,13 @@ fun CsvImportScreenContent(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .importStepSemantics(stepIndex, stepOrder.size)
+                .testTag("import-step-progress")
+        ) {
             when {
                 uiState.isLoading -> LoadingSkeleton(
                     modifier = Modifier.testTag("csv-import-loading")
@@ -233,7 +243,7 @@ fun CsvImportScreenContent(
     // picked, which clears it) instead of a 4-second snackbar; elsewhere it stays a snackbar.
     if (errorMessage != null && !inlinePickError) {
         LaunchedEffect(errorMessage) {
-            snackbarHostState.showSnackbar(errorMessage)
+            snackbarHostState.showErrorSnackbar(errorMessage)
             currentOnErrorShown.value()
         }
     }

@@ -66,6 +66,7 @@ import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
 import java.time.LocalDate
 
@@ -263,7 +264,7 @@ fun RemindersScreenContent(
     val listError = state.error?.localizedMessage()
     if (listError != null && state.reminders.isNotEmpty()) {
         LaunchedEffect(listError) {
-            snackbarHostState.showSnackbar(listError)
+            snackbarHostState.showErrorSnackbar(listError)
             currentOnErrorShown.value()
         }
     }
@@ -307,7 +308,10 @@ fun ReminderListItem(
     val overdue = reminder.isOverdue(today)
     val relative = relativeReminderDate(reminder.remindAt, today)?.localized()
     val dateText = DateFormat.formatTimestamp(reminder.remindAt, dateFormat ?: DateFormat.EU)
-    val dateDescription = relative?.let { "$dateText, $it" }
+    // Relative text on screen; the absolute date and its ISO value stay in the
+    // accessible name, as on web (#3253, #3235).
+    val dateDescription = listOfNotNull(dateText, relative, reminder.remindAt)
+        .joinToString(", ")
 
     AppCard(
         modifier = modifier

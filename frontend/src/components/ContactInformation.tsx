@@ -73,6 +73,7 @@ import CopyButton from './CopyButton';
 import CustomFieldGroups from './CustomFieldGroups';
 import EditableArrayField from './EditableArrayField';
 import EditableField from './EditableField';
+import FormattedDate from './FormattedDate';
 import ImportedResourcesSection, { hasImportedResources } from './ImportedResourcesSection';
 import KeywordsEditor from './KeywordsEditor';
 import MultiValueField from './MultiValueField';
@@ -803,7 +804,11 @@ export default function ContactInformation({
               label={t('contactDetail.birthday')}
               field="birthday"
               value={birthday}
-              formattedDisplayValue={birthday ? formatBirthday(birthday) : undefined}
+              formattedDisplayValue={
+                birthday ? (
+                  <FormattedDate value={birthday}>{formatBirthday(birthday)}</FormattedDate>
+                ) : undefined
+              }
               placeholder={getBirthdayPlaceholder()}
               helperText={t('contacts.birthdayFormat')}
               displaySuffix={birthdayAgeSuffix}

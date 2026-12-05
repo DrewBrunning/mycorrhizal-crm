@@ -75,6 +75,7 @@ import AppDialog from './AppDialog';
 import ConfirmDiscardDialog from './ConfirmDiscardDialog';
 import ContactAvatar from './ContactAvatar';
 import DateField from './DateField';
+import GlossaryText from './GlossaryText';
 import ImportFixedAssignmentPicker from './ImportFixedAssignmentPicker';
 import ImportIssuesReport from './ImportIssuesReport';
 import Surface from './Surface';
@@ -614,10 +615,13 @@ export default function ImportContactsDialog({
         />
         <CloudUploadIcon aria-hidden sx={{ fontSize: 48, color: 'grey.500', mb: 2 }} />
         <Typography variant="h6" component="h3" gutterBottom>
-          {t(
-            'contacts.import.upload.dragDrop',
-            'Drag and drop a CSV or VCF file here, or click to select',
-          )}
+          <GlossaryText
+            text={t(
+              'contacts.import.upload.dragDrop',
+              'Drag and drop a CSV or VCF file here, or click to select',
+            )}
+            terms={['csv', 'vcf']}
+          />
         </Typography>
         <Button
           variant="contained"
@@ -640,10 +644,13 @@ export default function ImportContactsDialog({
             color: 'text.secondary',
           }}
         >
-          {t(
-            'contacts.import.upload.supportedFormats',
-            'Supported formats: CSV (spreadsheet), VCF (vCard)',
-          )}
+          <GlossaryText
+            text={t(
+              'contacts.import.upload.supportedFormats',
+              'Supported formats: CSV (spreadsheet), VCF (vCard)',
+            )}
+            terms={['vcard']}
+          />
         </Typography>
         <Typography
           variant="body2"
@@ -1364,14 +1371,24 @@ export default function ImportContactsDialog({
       <DialogContent dividers>
         {/* Stepper - different steps for CSV vs VCF; VCF gains a custom-fields
             step only when the file carried X-* properties (issue #514). */}
-        <Stepper activeStep={activeStep} alternativeLabel={phone} sx={{ mb: 3 }}>
+        <Stepper
+          activeStep={activeStep}
+          alternativeLabel={phone}
+          sx={{ mb: 3 }}
+          role="list"
+          aria-label={t('contacts.import.title', 'Import Contacts')}
+        >
           {(importType === 'vcf'
             ? customFieldCandidates.length > 0
               ? VCF_WITH_CUSTOM_FIELDS_STEP_KEYS
               : VCF_STEP_KEYS
             : CSV_STEP_KEYS
-          ).map((key) => (
-            <Step key={key}>
+          ).map((key, index) => (
+            <Step
+              key={key}
+              role="listitem"
+              aria-current={index === activeStep ? 'step' : undefined}
+            >
               <StepLabel>{t(`contacts.import.steps.${key}`)}</StepLabel>
             </Step>
           ))}

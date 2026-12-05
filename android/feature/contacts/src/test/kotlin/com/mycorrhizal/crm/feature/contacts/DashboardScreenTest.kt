@@ -621,7 +621,9 @@ class DashboardScreenTest {
 
         scrollTo("Soon")
         val absolute = DateFormat.formatTimestamp("${due}T00:00:00Z", DateFormat.EU)
-        composeTestRule.onNodeWithContentDescription("$absolute, in 4 weeks").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(
+            "$absolute, in 4 weeks, ${due}T00:00:00Z"
+        ).assertIsDisplayed()
     }
 
     @Test

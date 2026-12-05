@@ -1,0 +1,1 @@
+- **Technical abbreviations are explained** ([#3236](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3236)): the first use of CardDAV, CalDAV, API, CSV, VCF, vCard, JSON and OIDC is an `<abbr>` with a translated expansion.

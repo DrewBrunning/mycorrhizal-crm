@@ -110,6 +110,12 @@ const DYNAMIC_KEY_SOURCES: readonly DynamicKeySource[] = [
     reason: 'the selected app-password preset is a closed set',
   },
   {
+    prefix: 'glossary.',
+    file: 'components/Abbr.tsx',
+    values: ['carddav', 'caldav', 'api', 'csv', 'vcf', 'vcard', 'json', 'oidc'],
+    reason: 'the closed abbreviation glossary (issue #3236)',
+  },
+  {
     prefix: 'audit.entityTypes.',
     file: 'AuditPage.tsx',
     reason: 'entity type comes from the event payload',

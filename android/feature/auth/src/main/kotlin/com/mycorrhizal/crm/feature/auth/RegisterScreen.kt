@@ -39,6 +39,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * M26: new-account creation. Reached from the login screen; on success the
@@ -203,7 +204,7 @@ fun RegisterScreenContent(
             } ?: uiState.error?.localizedMessage() ?: uiState.feedback
             errorMessage?.let { message ->
                 LaunchedEffect(message) {
-                    snackbarHostState.showSnackbar(message)
+                    snackbarHostState.showErrorSnackbar(message)
                     currentOnErrorShown.value()
                 }
             }

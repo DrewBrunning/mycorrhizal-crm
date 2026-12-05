@@ -65,6 +65,7 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessageOrServerText
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -171,7 +172,7 @@ fun UsersScreen(onBack: () -> Unit, viewModel: UsersViewModel = hiltViewModel())
         val message = error.localizedMessageOrServerText()
         if (!editorOpen && deletingUser == null && resettingTwoFactorUser == null) {
             LaunchedEffect(message) {
-                snackbarHostState.showSnackbar(message)
+                snackbarHostState.showErrorSnackbar(message)
                 viewModel.onErrorShown()
             }
         }

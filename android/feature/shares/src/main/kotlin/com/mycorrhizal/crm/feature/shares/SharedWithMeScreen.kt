@@ -48,6 +48,7 @@ import com.mycorrhizal.crm.ui.components.RowOverflowMenu
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * ADR 0042 decisions 7-8: the "Shared with me" surface. A pending row shows who is sharing, the
@@ -182,7 +183,7 @@ fun SharedWithMeScreen(
     state.actionError?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onActionErrorShown()
         }
     }

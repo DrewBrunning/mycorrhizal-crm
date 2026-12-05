@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Feed } from '../api/feeds';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
+import FormattedDate from './FormattedDate';
 
 interface FeedListProps {
   feeds: Feed[];
@@ -62,6 +63,11 @@ export default function FeedList({
 
   const formatDate = (value: string | null) =>
     value ? formatLocalDateTime(new Date(value)) : t('feeds.never');
+
+  // The visible text stays the local date + time; the machine value is the
+  // original instant on a <time> element (#3235).
+  const renderDate = (value: string | null) =>
+    value ? <FormattedDate value={value}>{formatDate(value)}</FormattedDate> : formatDate(value);
 
   const confirm = async () => {
     if (!pending) return;
@@ -126,8 +132,8 @@ export default function FeedList({
                   <TableCell>{feed.name}</TableCell>
                   <TableCell>{kindLabel(feed)}</TableCell>
                   <TableCell>{t(`feeds.detail.${feed.detail}`)}</TableCell>
-                  <TableCell>{formatDate(feed.created_at)}</TableCell>
-                  <TableCell>{formatDate(feed.last_accessed_at)}</TableCell>
+                  <TableCell>{renderDate(feed.created_at)}</TableCell>
+                  <TableCell>{renderDate(feed.last_accessed_at)}</TableCell>
                   <TableCell>
                     <Stack direction="row" spacing={0.5}>
                       <Tooltip title={t('feeds.rotateDialog.title')}>

@@ -57,6 +57,8 @@ import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.machineReadableDate
 import com.mycorrhizal.crm.ui.markdown.MarkdownText
 
 /**
@@ -236,7 +238,7 @@ fun NotesInboxScreenContent(
     val listError = state.error?.localizedMessage()
     if (listError != null && state.notes.isNotEmpty()) {
         LaunchedEffect(listError) {
-            snackbarHostState.showSnackbar(listError)
+            snackbarHostState.showErrorSnackbar(listError)
             currentOnErrorShown.value()
         }
     }
@@ -289,7 +291,13 @@ private fun InboxNoteRow(
         supportingContent = if (date != null || note.contact != null || images.isNotEmpty()) {
             {
                 Column {
-                    date?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    date?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.machineReadableDate(note.date, it)
+                        )
+                    }
                     // Issue #2224: the contact each filed note belongs to; unfiled notes have none.
                     note.contact?.let { contact ->
                         AssistChip(

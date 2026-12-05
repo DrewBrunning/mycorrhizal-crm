@@ -353,7 +353,8 @@ class RemindersScreenTest {
         val due = LocalDate.now().plusDays(28)
         setContent(mixed(28))
         val absolute = DateFormat.formatTimestamp("${due}T00:00:00Z", DateFormat.EU)
-        composeTestRule.onNode(hasContentDescription("$absolute, in 4 weeks")).assertIsDisplayed()
+        composeTestRule.onNode(hasContentDescription("$absolute, in 4 weeks, ${due}T00:00:00Z"))
+            .assertIsDisplayed()
     }
 
     @Test

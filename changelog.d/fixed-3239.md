@@ -1,0 +1,1 @@
+- **Multi-step flows expose their steps** ([#3239](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3239)): the contacts-import dialog, source-import wizard and circle/tag triage mark their step lists and current step for assistive technology.

@@ -49,6 +49,8 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.importStepSemantics
 import kotlin.math.roundToInt
 
 /**
@@ -104,6 +106,9 @@ fun MonicaImportScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
 
+    val stepOrder = MonicaImportStep.entries
+    val stepIndex = stepOrder.indexOf(uiState.step).coerceAtLeast(0)
+
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -130,7 +135,13 @@ fun MonicaImportScreenContent(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .importStepSemantics(stepIndex, stepOrder.size)
+                .testTag("import-step-progress")
+        ) {
             when (uiState.step) {
                 MonicaImportStep.WORKING -> Column(modifier = Modifier.fillMaxSize()) {
                     Text(
@@ -201,7 +212,7 @@ fun MonicaImportScreenContent(
         ?: uiState.error?.localizedMessage() ?: uiState.errorText
     if (errorMessage != null) {
         LaunchedEffect(errorMessage) {
-            snackbarHostState.showSnackbar(errorMessage)
+            snackbarHostState.showErrorSnackbar(errorMessage)
             currentOnErrorShown.value()
         }
     }
