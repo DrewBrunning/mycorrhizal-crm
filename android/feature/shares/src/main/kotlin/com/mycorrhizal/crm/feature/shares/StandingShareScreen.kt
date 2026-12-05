@@ -40,6 +40,7 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * Issue #2518 (ADR 0042 decision 12): start a standing share of a note, an activity or a circle
@@ -153,7 +154,7 @@ fun StandingShareScreen(
     val errorMessage = state.error?.localizedMessage() ?: state.errorRes?.let { stringResource(it) }
     errorMessage?.let { message ->
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }

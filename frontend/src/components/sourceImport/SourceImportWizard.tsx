@@ -127,9 +127,19 @@ export default function SourceImportWizard({
     <AppDialog open={open} onClose={handleDialogClose} maxWidth="md" fullWidth fullScreen={phone}>
       <DialogTitle>{t(titleKey)}</DialogTitle>
       <DialogContent dividers>
-        <Stepper activeStep={activeStep} alternativeLabel={phone} sx={{ mb: 3 }}>
-          {stepOrder.map((key) => (
-            <Step key={key}>
+        <Stepper
+          activeStep={activeStep}
+          alternativeLabel={phone}
+          sx={{ mb: 3 }}
+          role="list"
+          aria-label={t(titleKey)}
+        >
+          {stepOrder.map((key, index) => (
+            <Step
+              key={key}
+              role="listitem"
+              aria-current={index === activeStep ? 'step' : undefined}
+            >
               <StepLabel>
                 {t(
                   key === 'connect' && fileUpload

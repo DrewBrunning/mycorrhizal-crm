@@ -105,6 +105,7 @@ import com.mycorrhizal.crm.ui.components.humanizeToken
 import com.mycorrhizal.crm.ui.components.lifeEventTypeLabel
 import com.mycorrhizal.crm.ui.components.lifeEventTypeLabelText
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import java.math.BigDecimal
 
 // M18 (100-M18-android-entity-field-richness.md): each entity's dialog gains
@@ -380,7 +381,7 @@ internal fun EntityListScaffold(
 
     errorMessage?.let { message ->
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             currentOnErrorShown.value()
         }
     }
@@ -413,7 +414,7 @@ internal fun EntityFormScreen(
     // so the list's snackbar is not composed: the form shows the error itself.
     errorMessage?.let { message ->
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             currentOnErrorShown.value()
         }
     }

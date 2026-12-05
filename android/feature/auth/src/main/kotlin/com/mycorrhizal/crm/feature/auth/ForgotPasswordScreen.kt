@@ -36,6 +36,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * M26: the two-step forgot-password flow (request -> confirm), mirroring web's
@@ -201,7 +202,7 @@ fun ForgotPasswordScreenContent(
             } ?: uiState.error?.localizedMessage()
             errorMessage?.let { message ->
                 LaunchedEffect(message) {
-                    snackbarHostState.showSnackbar(message)
+                    snackbarHostState.showErrorSnackbar(message)
                     currentOnErrorShown.value()
                 }
             }

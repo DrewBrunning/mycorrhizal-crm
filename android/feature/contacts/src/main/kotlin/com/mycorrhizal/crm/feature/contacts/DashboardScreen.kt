@@ -111,6 +111,7 @@ import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.components.targetTierLabel
 import com.mycorrhizal.crm.ui.currentToday
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
@@ -155,7 +156,7 @@ fun DashboardScreen(
     if (actionError != null) {
         val actionMessage = actionError.localizedMessage()
         LaunchedEffect(actionMessage) {
-            snackbarHostState.showSnackbar(actionMessage)
+            snackbarHostState.showErrorSnackbar(actionMessage)
             viewModel.onActionErrorShown()
         }
     }
@@ -1102,9 +1103,11 @@ private fun ReminderRow(
     val overdue = isReminderOverdue(reminder.remindAt, today)
     val relative = relativeReminderDate(reminder.remindAt, today)?.localized()
     val dateText = DateFormat.formatTimestamp(reminder.remindAt, dateFormat)
-    // Relative text on screen; the absolute date stays in the accessible name,
-    // as on web and the contact reminders list (#3253, #3269).
-    val dateDescription = relative?.let { "$dateText, $it" }
+    // Relative text on screen; the absolute date and its ISO value stay in the
+    // accessible name, as on web and the contact reminders list (#3253, #3269,
+    // #3235).
+    val dateDescription = listOfNotNull(dateText, relative, reminder.remindAt)
+        .joinToString(", ")
     AppCard(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
         borderColor = if (overdue) {

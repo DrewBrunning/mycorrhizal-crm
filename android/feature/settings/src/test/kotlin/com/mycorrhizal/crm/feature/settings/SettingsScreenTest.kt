@@ -1108,6 +1108,44 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `About offers Send feedback as the in-app barrier route`() {
+        var opened = false
+        show {
+            AboutSettingsContent(
+                state = SettingsUiState(buildInfo = release),
+                onSendFeedback = { opened = true }
+            )
+        }
+        composeTestRule.onNodeWithText("Send feedback").performScrollTo().performClick()
+        assertTrue(opened)
+    }
+
+    @Test
+    fun `About opens the abbreviation glossary`() {
+        var opened = false
+        show {
+            AboutSettingsContent(
+                state = SettingsUiState(buildInfo = release),
+                onGlossary = { opened = true }
+            )
+        }
+        composeTestRule.onNodeWithText("Glossary").performScrollTo().performClick()
+        assertTrue(opened)
+    }
+
+    @Test
+    fun `the glossary explains the technical abbreviations`() {
+        show { GlossaryContent() }
+        composeTestRule
+            .onNodeWithText("CardDAV — vCard Extensions to WebDAV, a contact sync protocol")
+            .assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText("OIDC — OpenID Connect")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun `third-party licenses lists a dependency and expands its license text`() {
         show { ThirdPartyLicensesContent(libs = sampleLibs()) }
         composeTestRule.onNodeWithText("Example Lib 1.2.3").assertIsDisplayed()

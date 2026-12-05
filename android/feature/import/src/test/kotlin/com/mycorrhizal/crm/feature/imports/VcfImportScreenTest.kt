@@ -1,6 +1,9 @@
 package com.mycorrhizal.crm.feature.imports
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -90,6 +93,18 @@ class VcfImportScreenTest {
     fun `pick step renders the picker button, not a placeholder`() {
         setContent(VcfImportUiState(step = VcfImportStep.PICK))
         composeTestRule.onNodeWithText("Select a .vcf file").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the pick step exposes the first of three steps to assistive technology`() {
+        setContent(VcfImportUiState(step = VcfImportStep.PICK))
+        composeTestRule.onNodeWithTag("import-step-progress")
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.StateDescription,
+                    "Step 1 of 3"
+                )
+            )
     }
 
     @Test

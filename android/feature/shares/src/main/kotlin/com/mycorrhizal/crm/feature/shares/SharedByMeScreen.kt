@@ -57,6 +57,7 @@ import com.mycorrhizal.crm.ui.components.RowOverflowMenu
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * ADR 0042 decision 12 (owner side): every standing share I have issued with its status, expiry
@@ -155,7 +156,7 @@ fun SharedByMeScreen(
     state.actionError?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onActionErrorShown()
         }
     }

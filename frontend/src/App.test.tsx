@@ -492,6 +492,25 @@ test('a phone-width AppBar offers a search button that opens the search page (#2
   expect(await screen.findByRole('searchbox', { name: 'Search everything' })).toBeInTheDocument();
 });
 
+// #3237: the account menu is the in-app route for reporting an accessibility
+// barrier. It opens the project's new-issue form in a new tab, and its
+// accessible name says so.
+test('the account menu offers Send feedback as a new-tab link (#3237)', async () => {
+  setPhoneViewport(true);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
+  const item = await screen.findByRole('menuitem', { name: /Send feedback/ });
+  expect(item).toHaveAttribute(
+    'href',
+    'https://github.com/DrewBrunning/mycorrhizal-crm/issues/new',
+  );
+  expect(item).toHaveAttribute('target', '_blank');
+  expect(item).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(item).toHaveAccessibleName(/opens in a new tab/);
+});
+
 function visibleBadges(name: string): HTMLElement[] {
   return screen.queryAllByRole('img', { name, hidden: true }).filter((el) => {
     try {

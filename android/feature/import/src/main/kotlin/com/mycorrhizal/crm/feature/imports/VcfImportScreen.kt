@@ -46,6 +46,8 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.importStepSemantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -107,6 +109,12 @@ fun VcfImportScreenContent(
             it
         )
     } ?: uiState.error?.localizedMessage()
+    val stepOrder = if (uiState.customFieldCandidates.isEmpty()) {
+        listOf(VcfImportStep.PICK, VcfImportStep.PREVIEW, VcfImportStep.RESULT)
+    } else {
+        VcfImportStep.entries
+    }
+    val stepIndex = stepOrder.indexOf(uiState.step).coerceAtLeast(0)
     val inlinePickError = uiState.step == VcfImportStep.PICK && uiState.preview == null
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -161,7 +169,13 @@ fun VcfImportScreenContent(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .importStepSemantics(stepIndex, stepOrder.size)
+                .testTag("import-step-progress")
+        ) {
             when {
                 uiState.isLoading -> LoadingSkeleton(
                     modifier = Modifier.testTag("vcf-import-loading")
@@ -204,7 +218,7 @@ fun VcfImportScreenContent(
     // picked, which clears it) instead of a 4-second snackbar; elsewhere it stays a snackbar.
     if (errorMessage != null && !inlinePickError) {
         LaunchedEffect(errorMessage) {
-            snackbarHostState.showSnackbar(errorMessage)
+            snackbarHostState.showErrorSnackbar(errorMessage)
             currentOnErrorShown.value()
         }
     }

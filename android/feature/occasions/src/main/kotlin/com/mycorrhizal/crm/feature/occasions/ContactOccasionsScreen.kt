@@ -81,6 +81,7 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import java.time.LocalDate
 import java.time.Month
 import java.time.format.DateTimeFormatter
@@ -124,7 +125,7 @@ fun ContactOccasionsScreen(
     if (!showForm) {
         errorMessage?.let { message ->
             LaunchedEffect(message) {
-                snackbarHostState.showSnackbar(message)
+                snackbarHostState.showErrorSnackbar(message)
                 currentOnErrorShown.value()
             }
         }

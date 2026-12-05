@@ -82,6 +82,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -161,6 +162,7 @@ import com.mycorrhizal.crm.feature.settings.DataScreen
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionFormScreen
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionsScreen
 import com.mycorrhizal.crm.feature.settings.GeoPulseSettingsScreen
+import com.mycorrhizal.crm.feature.settings.GlossaryScreen
 import com.mycorrhizal.crm.feature.settings.ImmichSettingsScreen
 import com.mycorrhizal.crm.feature.settings.IntegrationsSettingsScreen
 import com.mycorrhizal.crm.feature.settings.NextcloudSettingsScreen
@@ -1369,6 +1371,7 @@ private fun AppNavGraph(
     val menu: (() -> Unit)? = if (isTwoPane) null else onMenuClick
     // Issue #160 / #1367: outbound integrations (GeoPulse, ...) are absent on an embedded local server.
     val integrationsAvailable = !LocalServerCapabilities.current.isEmbedded
+    val context = LocalContext.current
 
     NavHost(
         navController = navController,
@@ -2167,11 +2170,23 @@ private fun AppNavGraph(
                 onBack = { navController.popBackStack() },
                 // Issue #1880: the attribution surface required by the licenses
                 // of the dependencies the APK/AAB distributes.
-                onLicenses = { navController.navigate(SettingsRoutes.ABOUT_LICENSES) }
+                onLicenses = { navController.navigate(SettingsRoutes.ABOUT_LICENSES) },
+                onGlossary = { navController.navigate(SettingsRoutes.ABOUT_GLOSSARY) },
+                // Issue #3237: report a barrier or give feedback in the app.
+                onSendFeedback = {
+                    val intent = android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        "https://github.com/DrewBrunning/mycorrhizal-crm/issues/new".toUri()
+                    )
+                    runCatching { context.startActivity(intent) }
+                }
             )
         }
         composable(SettingsRoutes.ABOUT_LICENSES) {
             ThirdPartyLicensesScreen(onBack = { navController.popBackStack() })
+        }
+        composable(SettingsRoutes.ABOUT_GLOSSARY) {
+            GlossaryScreen(onBack = { navController.popBackStack() })
         }
         // ADR 0028 Decision 1: the server-profile list/add/rename/switch/remove
         // screen. The "Use on this device only" entry is behind the

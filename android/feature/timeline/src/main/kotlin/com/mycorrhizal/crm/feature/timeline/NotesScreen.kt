@@ -58,6 +58,8 @@ import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.machineReadableDate
 import com.mycorrhizal.crm.ui.markdown.MarkdownText
 
 /**
@@ -285,7 +287,7 @@ fun NotesScreenContent(
     val listError = state.error?.localizedMessage()
     if (listError != null && state.notes.isNotEmpty()) {
         LaunchedEffect(listError) {
-            snackbarHostState.showSnackbar(listError)
+            snackbarHostState.showErrorSnackbar(listError)
             currentOnErrorShown.value()
         }
     }
@@ -362,7 +364,11 @@ fun NoteListItem(
                         dateFormat
                     )
                 }?.takeIf { it.isNotBlank() }?.let { date ->
-                    Text(date, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = date,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.machineReadableDate(note.date, date)
+                    )
                 }
                 NoteImageRow(images, modifier = Modifier.padding(top = 6.dp))
             }

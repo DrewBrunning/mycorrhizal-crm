@@ -30,6 +30,7 @@ import { type Circle, listCircles } from '../api/circles';
 import { getHealth } from '../api/health';
 import { useSnackbar } from '../context/SnackbarContext';
 import { getErrorMessageOr } from '../utils/errorHandler';
+import GlossaryText from './GlossaryText';
 
 async function loadAllCircles(): Promise<Circle[]> {
   const circles: Circle[] = [];
@@ -210,12 +211,12 @@ export default function CardDAVSyncScopeSettings() {
         <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: 'center' }}>
           <ContactsIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
           <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500 }}>
-            {t('carddavSyncScope.title')}
+            <GlossaryText text={t('carddavSyncScope.title')} terms={['carddav']} />
           </Typography>
         </Stack>
         <Divider sx={{ mb: 1.5 }} />
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          {t('carddavSyncScope.description')}
+          <GlossaryText text={t('carddavSyncScope.description')} terms={['api']} />
         </Typography>
 
         {loading && <CircularProgress size={24} />}

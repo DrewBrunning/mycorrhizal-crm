@@ -76,6 +76,7 @@ import DeleteAccountSettings from './components/DeleteAccountSettings';
 import EntitiesFromContactsSettings from './components/EntitiesFromContactsSettings';
 import FeedsSettings from './components/FeedsSettings';
 import GeoPulseSettings from './components/GeoPulseSettings';
+import GlossaryText from './components/GlossaryText';
 import ImmichSettings from './components/ImmichSettings';
 import LinkFieldTypesSettings from './components/LinkFieldTypesSettings';
 import NextcloudSettings from './components/NextcloudSettings';
@@ -762,7 +763,7 @@ export default function SettingsPage() {
                 component="h2"
                 sx={{ fontWeight: 500 }}
               >
-                {t('apiTokens.title')}
+                <GlossaryText text={t('apiTokens.title')} terms={['api']} />
               </Typography>
             </Box>
             <Stack direction="row" spacing={1}>
@@ -973,7 +974,10 @@ export default function SettingsPage() {
             label={t('apiTokens.createDialog.neverExpires')}
           />
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-            {t('apiTokens.createDialog.neverExpiresHelp')}
+            <GlossaryText
+              text={t('apiTokens.createDialog.neverExpiresHelp')}
+              terms={['carddav', 'caldav']}
+            />
           </Typography>
           <TextField
             select

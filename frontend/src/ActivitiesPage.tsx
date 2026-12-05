@@ -31,6 +31,7 @@ import { type Contact, getAllContacts } from './api/contacts';
 import AddActivityDialog from './components/AddActivityDialog';
 import DateField from './components/DateField';
 import EditTimelineItemDialog from './components/EditTimelineItemDialog';
+import FormattedDate from './components/FormattedDate';
 import GeoPulseSuggestionsDialog from './components/GeoPulseSuggestionsDialog';
 import ImageGallery, { activityImageGalleryApi } from './components/ImageGallery';
 import LoadError from './components/LoadError';
@@ -397,7 +398,12 @@ const ActivitiesPage: React.FC = () => {
                 }}
               >
                 <Typography variant="body2" id={`${rowIdPrefix}-${activity.ID}-date`}>
-                  {activityDateLabel(activity)}
+                  <FormattedDate
+                    value={activityDay(activity.date)}
+                    endValue={activity.end_date ? activityDay(activity.end_date) : null}
+                  >
+                    {activityDateLabel(activity)}
+                  </FormattedDate>
                 </Typography>
               </TimelineOppositeContent>
               <TimelineSeparator>
@@ -408,7 +414,12 @@ const ActivitiesPage: React.FC = () => {
               </TimelineSeparator>
               <TimelineContent sx={{ flex: { sm: 0.8 } }}>
                 <Typography variant="caption" sx={timelineMobileDateSx}>
-                  {activityDateLabel(activity)}
+                  <FormattedDate
+                    value={activityDay(activity.date)}
+                    endValue={activity.end_date ? activityDay(activity.end_date) : null}
+                  >
+                    {activityDateLabel(activity)}
+                  </FormattedDate>
                 </Typography>
                 <Paper
                   sx={{

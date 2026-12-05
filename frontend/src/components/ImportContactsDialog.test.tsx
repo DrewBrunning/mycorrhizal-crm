@@ -92,6 +92,17 @@ function renderDialog(props: Partial<React.ComponentProps<typeof ImportContactsD
   );
 }
 
+// Issue #3239: the stepper must expose the full list and exactly one current
+// step to assistive technology, not just the visual label.
+function expectStepperStep(total: number, currentIndex: number) {
+  const list = screen.getByRole('list', { name: 'Import Contacts' });
+  const items = within(list).getAllByRole('listitem');
+  expect(items).toHaveLength(total);
+  const current = items.filter((item) => item.getAttribute('aria-current') === 'step');
+  expect(current).toHaveLength(1);
+  expect(current[0]).toBe(items[currentIndex]);
+}
+
 // Simulates picking a file through the hidden <input type="file"> — this
 // codebase doesn't have @testing-library/user-event, so the file list is
 // set directly the way RTL's own file-input recipe does.
@@ -99,6 +110,12 @@ function selectFile(file: File) {
   const input = document.getElementById('import-file-input') as HTMLInputElement;
   Object.defineProperty(input, 'files', { value: [file], configurable: true });
   fireEvent.change(input);
+}
+
+// The heading's text is split across an <abbr> for CSV/VCF (#3236), so RTL's
+// getByText cannot match it; the accessible name joins the fragments again.
+function uploadHeading() {
+  return screen.getByRole('heading', { level: 3, name: /drag and drop a csv or vcf/i });
 }
 
 // T96: the backend always emits merge_diff/batch_duplicate_of on preview rows
@@ -147,7 +164,7 @@ async function loadPreview(rows: ImportRowPreview[]) {
 
 test('shows the upload dropzone by default', () => {
   renderDialog();
-  expect(screen.getByText(/drag and drop a csv or vcf file/i)).toBeInTheDocument();
+  expect(uploadHeading()).toBeInTheDocument();
 });
 
 test('rejects an unsupported file extension before calling the API', async () => {
@@ -168,7 +185,7 @@ test('the upload heading is an h3 under the dialog title', () => {
   renderDialog();
 
   const title = screen.getByRole('heading', { level: 2, name: 'Import Contacts' });
-  const heading = screen.getByRole('heading', { level: 3, name: /drag and drop a csv or vcf/i });
+  const heading = uploadHeading();
   expect(title.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
@@ -203,6 +220,8 @@ test('CSV upload walks through mapping, preview, and confirm', async () => {
   const onImportComplete = vi.fn();
   renderDialog({ onImportComplete });
 
+  expectStepperStep(4, 0);
+
   selectFile(
     new File(['Name,Email\nAda Lovelace,ada@example.com'], 'contacts.csv', { type: 'text/csv' }),
   );
@@ -211,6 +230,7 @@ test('CSV upload walks through mapping, preview, and confirm', async () => {
   await waitFor(() => expect(screen.getByText('Name')).toBeInTheDocument());
   expect(screen.getAllByText('Email').length).toBeGreaterThanOrEqual(1);
   expect(uploadCSVForImport).toHaveBeenCalledTimes(1);
+  expectStepperStep(4, 1);
 
   fireEvent.click(screen.getByRole('button', { name: /continue/i }));
 
@@ -220,6 +240,7 @@ test('CSV upload walks through mapping, preview, and confirm', async () => {
     { csv_column: 'Name', contact_field: 'firstname', group: 0 },
     { csv_column: 'Email', contact_field: 'email', group: 0 },
   ]);
+  expectStepperStep(4, 2);
 
   fireEvent.click(screen.getByRole('button', { name: /apply decision/i }));
 
@@ -227,6 +248,7 @@ test('CSV upload walks through mapping, preview, and confirm', async () => {
   await waitFor(() => expect(screen.getByText('1 contact created')).toBeInTheDocument());
   expect(confirmImport).toHaveBeenCalledWith('sess-1', [{ row_index: 0, action: 'add' }]);
   expect(onImportComplete).toHaveBeenCalled();
+  expectStepperStep(4, 3);
 });
 
 test('mapping step blocks Continue until at least one column is mapped', async () => {
@@ -609,7 +631,7 @@ test('an upload failure surfaces the error without advancing the step', async ()
 
   await waitFor(() => expect(screen.getByText('server exploded')).toBeInTheDocument());
   // Still on the upload step — the dropzone is still showing.
-  expect(screen.getByText(/drag and drop a csv or vcf file/i)).toBeInTheDocument();
+  expect(uploadHeading()).toBeInTheDocument();
 });
 
 // #2688 / backend #2814: a binary file renamed .csv is refused with the reason
@@ -636,7 +658,7 @@ test('a non-text file renamed .csv shows the localized import_csv_not_text messa
   ).toBeInTheDocument();
   expect(screen.queryByText('file is not a text CSV')).not.toBeInTheDocument();
   // Still on the upload step.
-  expect(screen.getByText(/drag and drop a csv or vcf file/i)).toBeInTheDocument();
+  expect(uploadHeading()).toBeInTheDocument();
 });
 
 test('a preview-generation failure surfaces the error and leaves the mapping step in place', async () => {
@@ -1303,7 +1325,7 @@ test('dropping a CSV on the dropzone uploads it; dragging highlights and leaving
   });
   renderDialog();
   // The drag events bubble from the label up to the dropzone's handlers.
-  const target = screen.getByText(/drag and drop a csv or vcf file/i);
+  const target = uploadHeading();
 
   fireEvent.dragOver(target);
   fireEvent.dragLeave(target);
@@ -1316,7 +1338,7 @@ test('dropping a CSV on the dropzone uploads it; dragging highlights and leaving
 
 test('dropping something that is not a file does nothing', () => {
   renderDialog();
-  fireEvent.drop(screen.getByText(/drag and drop a csv or vcf file/i), {
+  fireEvent.drop(uploadHeading(), {
     dataTransfer: { files: [] },
   });
   expect(uploadCSVForImport).not.toHaveBeenCalled();
@@ -1394,7 +1416,7 @@ test('drag and drop onto the zone still uploads', async () => {
     error_count: 0,
   });
   renderDialog();
-  const zone = screen.getByText(/drag and drop a csv or vcf file/i).parentElement as HTMLElement;
+  const zone = uploadHeading().parentElement as HTMLElement;
   const file = new File(['BEGIN:VCARD\nEND:VCARD'], 'a.vcf', { type: 'text/vcard' });
   fireEvent.drop(zone, { dataTransfer: { files: [file] } });
   await waitFor(() => expect(uploadVCFForImport).toHaveBeenCalledWith(file));

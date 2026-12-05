@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../DateFormatProvider';
 import { calendarDateOnly, isBeforeLocalToday } from '../utils/localDate';
 import { groupReminders, relativeReminderDate } from '../utils/reminderGrouping';
+import FormattedDate from './FormattedDate';
 
 interface ReminderGroupsProps<T extends { ID: number; remind_at: string }> {
   reminders: T[];
@@ -74,7 +75,7 @@ export function ReminderDueChip({ remindAt, icon, sx }: ReminderDueChipProps) {
     <Tooltip title={absolute}>
       <Chip
         icon={icon}
-        label={relative}
+        label={<FormattedDate value={calendarDateOnly(remindAt)}>{relative}</FormattedDate>}
         aria-label={`${absolute}, ${relative}`}
         size="small"
         color={overdue ? 'warning' : 'default'}
