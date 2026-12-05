@@ -1,0 +1,1 @@
+- **Malformed API requests no longer expose internal names** ([#3279](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3279)): a JSON body with the wrong shape now gets a plain "request body is invalid" message instead of a Go type and field name.
