@@ -1,1 +1,0 @@
-- **Contacts screen exposes a heading to TalkBack** ([#3078](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3078)): heading navigation now lands on the top-bar search field, and the accessibility suite checks ARIA wiring, skip links and dialog structure.

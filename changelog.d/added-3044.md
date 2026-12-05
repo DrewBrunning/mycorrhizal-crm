@@ -1,1 +1,0 @@
-- **Cornflower theme** ([#3044](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3044)): a new blue-and-gray colour theme, selectable in Settings, with a cool slate dark mode.

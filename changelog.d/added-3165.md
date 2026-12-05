@@ -1,1 +1,0 @@
-- **Contact pages show item counts on their sections** ([#3165](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3165), [#3201](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3201)): Gifts, Photos, Occasions, Attachments and other list sections read like "Gifts (3)" and update as you add or remove items; empty sections show just their name.

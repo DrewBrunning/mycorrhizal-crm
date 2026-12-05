@@ -1,1 +1,0 @@
-- **Photo-less avatars match across platforms** ([#3183](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3183)): the Android app now shows two initials on the theme's avatar palette for contacts without a photo, the same colour and letters as the web.

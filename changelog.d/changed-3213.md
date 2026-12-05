@@ -1,1 +1,0 @@
-- **Custom-field reordering without dragging** ([#3213](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3213)): each custom field now has visible Move up and Move down buttons next to the drag handle, so you can reorder with taps alone.

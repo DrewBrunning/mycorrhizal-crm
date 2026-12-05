@@ -1,1 +1,0 @@
-- **Lichen theme** ([#3061](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3061)): an opt-in, low-contrast theme for people who find high contrast fatiguing; it is never selected automatically and its picker option explains the trade-off.

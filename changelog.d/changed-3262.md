@@ -1,1 +1,0 @@
-- **Source builds now need Go 1.27.4** ([#3262](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3262)): a tooling update raised the minimum Go version for anyone building the server from source. The published Docker image is unaffected.
