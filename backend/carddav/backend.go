@@ -136,6 +136,63 @@ func (b *Backend) getPhotoDir(ctx context.Context) string {
 	return b.photoDir
 }
 
+// addressBookPrefix returns the URL prefix shared by every address-book path
+// belonging to the authenticated principal.
+func (b *Backend) addressBookPrefix(ctx context.Context) (string, error) {
+	username := b.getUsername(ctx)
+	if username == "" {
+		return "", errUnauthenticated()
+	}
+	return "/carddav/addressbooks/" + username, nil
+}
+
+// requireOwnContactPath validates that urlPath names a resource in the
+// authenticated principal's own (single) contacts collection and returns the
+// cleaned path. The principal segment is an authorization boundary: before
+// issue #3280 the backend resolved the target purely from the authenticated
+// user and ignored the path, so a PUT/DELETE naming another principal answered
+// 201/204 while writing to the caller's own address book.
+//
+// A path naming a different principal, or any collection other than the
+// caller's contacts collection, is reported as 404 — the same answer a missing
+// card gets — so a probe cannot distinguish "someone else's collection" from
+// "no such collection". The collection root itself is a valid scope for a PUT
+// that mints its UID from the body; callers that need an object segment check
+// the extracted UID themselves.
+func (b *Backend) requireOwnContactPath(ctx context.Context, urlPath string) (string, error) {
+	prefix, err := b.addressBookPrefix(ctx)
+	if err != nil {
+		return "", err
+	}
+	collection := prefix + "/contacts"
+	cleaned := path.Clean(urlPath)
+	if cleaned == collection {
+		return cleaned, nil
+	}
+	if !strings.HasPrefix(cleaned, collection+"/") {
+		return "", webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("address book not found"))
+	}
+	rest := strings.TrimPrefix(cleaned, collection+"/")
+	if rest == "" || strings.Contains(rest, "/") {
+		return "", webdav.NewHTTPError(http.StatusBadRequest, fmt.Errorf("invalid path"))
+	}
+	return cleaned, nil
+}
+
+// requireOwnContactCollection is requireOwnContactPath narrowed to the
+// collection itself: listing and querying only make sense on the collection
+// URL, not on a card below it.
+func (b *Backend) requireOwnContactCollection(ctx context.Context, urlPath string) error {
+	prefix, err := b.addressBookPrefix(ctx)
+	if err != nil {
+		return err
+	}
+	if path.Clean(urlPath) != prefix+"/contacts" {
+		return webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("address book not found"))
+	}
+	return nil
+}
+
 // requestedVCardVersion picks the vCard version to serve for this request:
 // an explicit version=3(.0) in the Accept header wins (e.g.
 // "text/vcard;version=3.0", the form RFC 6352 §10.4.1 examples use for
@@ -229,9 +286,9 @@ func (b *Backend) ListAddressBooks(ctx context.Context) ([]carddav.AddressBook, 
 
 // GetAddressBook returns a specific address book
 func (b *Backend) GetAddressBook(ctx context.Context, urlPath string) (*carddav.AddressBook, error) {
-	username := b.getUsername(ctx)
-	if username == "" {
-		return nil, errUnauthenticated()
+	prefix, err := b.addressBookPrefix(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	// A path that isn't this authenticated principal's own collection — a
@@ -243,11 +300,11 @@ func (b *Backend) GetAddressBook(ctx context.Context, urlPath string) (*carddav.
 	// layer's structured errors. Isolation is unaffected either way — every
 	// path resolves to the authenticated principal — this is purely the
 	// error-handling contract.
-	expectedPath := "/carddav/addressbooks/" + username + "/contacts/"
-	if urlPath != expectedPath && urlPath+"/" != expectedPath {
-		return nil, webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("address book not found"))
+	if err := b.requireOwnContactCollection(ctx, urlPath); err != nil {
+		return nil, err
 	}
 
+	expectedPath := prefix + "/contacts/"
 	return &carddav.AddressBook{
 		Path:        expectedPath,
 		Name:        "Contacts",
@@ -276,8 +333,16 @@ func (b *Backend) GetAddressObject(ctx context.Context, urlPath string, req *car
 		return nil, err
 	}
 
+	// Validate the path principal before any lookup: a path naming another
+	// principal must not resolve to the caller's own same-UID card (issue
+	// #3280).
+	cleanedPath, err := b.requireOwnContactPath(ctx, urlPath)
+	if err != nil {
+		return nil, err
+	}
+
 	// Extract UID from path (e.g., /carddav/addressbooks/user/contacts/uid.vcf)
-	uid := extractUIDFromPath(urlPath)
+	uid := extractUIDFromPath(cleanedPath)
 	if uid == "" {
 		return nil, webdav.NewHTTPError(http.StatusBadRequest, fmt.Errorf("invalid path"))
 	}
@@ -316,6 +381,13 @@ func (b *Backend) GetAddressObject(ctx context.Context, urlPath string, req *car
 func (b *Backend) ListAddressObjects(ctx context.Context, urlPath string, req *carddav.AddressDataRequest) ([]carddav.AddressObject, error) {
 	userID, err := b.getUserID(ctx)
 	if err != nil {
+		return nil, err
+	}
+
+	// A REPORT/PROPFIND naming another principal (or an unknown collection)
+	// is a 404, never a listing of the caller's own contacts under a foreign
+	// path (issue #3280).
+	if err := b.requireOwnContactCollection(ctx, urlPath); err != nil {
 		return nil, err
 	}
 
@@ -368,8 +440,15 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 		return nil, err
 	}
 
+	// A PUT whose URL names another principal must not write to the caller's
+	// own address book (issue #3280): validate the path before the UID lookup.
+	cleanedPath, err := b.requireOwnContactPath(ctx, urlPath)
+	if err != nil {
+		return nil, err
+	}
+
 	db := b.getDB(ctx)
-	uid := extractUIDFromPath(urlPath)
+	uid := extractUIDFromPath(cleanedPath)
 
 	// Check for UID from card if not in path
 	if uid == "" {
@@ -541,7 +620,14 @@ func (b *Backend) DeleteAddressObject(ctx context.Context, urlPath string) error
 		return err
 	}
 
-	uid := extractUIDFromPath(urlPath)
+	// A DELETE naming another principal must not resolve to the caller's own
+	// same-UID card (issue #3280); reject the path before the lookup.
+	cleanedPath, err := b.requireOwnContactPath(ctx, urlPath)
+	if err != nil {
+		return err
+	}
+
+	uid := extractUIDFromPath(cleanedPath)
 	if uid == "" {
 		return webdav.NewHTTPError(http.StatusBadRequest, fmt.Errorf("invalid path"))
 	}
