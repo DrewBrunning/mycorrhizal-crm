@@ -8,7 +8,7 @@ longer than we need?* — and records the answer.
 
 | | |
 |---|---|
-| **Last updated** | 2026-10-04 (issues [#510](https://github.com/DrewBrunning/mycorrhizal-crm/issues/510), [#621](https://github.com/DrewBrunning/mycorrhizal-crm/issues/621), [#978](https://github.com/DrewBrunning/mycorrhizal-crm/issues/978), [#1316](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1316); v1.4.0 contact-map coordinates and geocoding, issue [#1118](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1118)) |
+| **Last updated** | 2026-12-05 (v1.8.0 favourite countries, issue [#3206](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3206); previous: 2026-10-04 issues [#510](https://github.com/DrewBrunning/mycorrhizal-crm/issues/510), [#621](https://github.com/DrewBrunning/mycorrhizal-crm/issues/621), [#978](https://github.com/DrewBrunning/mycorrhizal-crm/issues/978), [#1316](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1316); v1.4.0 contact-map coordinates and geocoding, issue [#1118](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1118)) |
 | **Scope** | Backend (Go/Gin + SQLite), CardDAV/CalDAV server role, structured + access logs, operator backups, Android offline mirror, browser storage. |
 | **Companion docs** | `data-retention-lifecycle.md` (retention/deletion, cited here rather than repeated), `asvs-l2.md` V7 (logging) / V8 (data protection), `deployment-baseline.md` (operator boundary), `../privacy.md` (the plain-language operator/adopter summary), `../supported-versions.md` "The deployment shape" (the multi-user isolation guarantee and admin-capability statement, issue [#558](https://github.com/DrewBrunning/mycorrhizal-crm/issues/558)). |
 | **Method** | Schema walked table-by-table from `backend/database/migrations/*.up.sql`; logs checked against **real captured output**, not by reading the logging code (see [How this was verified](#how-this-was-verified)). |
@@ -126,7 +126,7 @@ known gap owned by #380, out of scope here.
 
 | Store | Personal data | Scope | Necessity | Notes |
 |---|---|---|---|---|
-| `users` | `username`, `email` (both unique), `language`, `date_format`, `is_admin` | per-user row, but see §4 | `necessary` | `email` is the reset/notification address and the login identifier |
+| `users` | `username`, `email` (both unique), `language`, `date_format`, `is_admin`, `favorite_countries` | per-user row, but see §4 | `necessary` | `email` is the reset/notification address and the login identifier. `favorite_countries` is a display-only ordered list of ISO 3166-1 alpha-2 codes for the country picker (v1.8.0, issue #3206); it never contains an address and is removed with the account |
 | `users.password` | bcrypt hash (cost 10) | per-user | `necessary` | never logged, never exported, deny-listed from audit snapshots (`models/audit.go`) |
 | `users.password_reset_token_hash` / `*_expires_at` / `*_requested_at` | SHA-256 of a reset token + timing | per-user | `necessary` | single-use; consumed in the same `WHERE` that reads it |
 | `users.totp_secret_encrypted` / `totp_enabled` / `totp_confirmed_at`, `recovery_codes.code_hash` | 2FA secret (encrypted) and recovery-code hashes | per-user | `necessary` | recovery codes deleted in the `WHERE` that consumes them (`services/twofactor.go`) |
