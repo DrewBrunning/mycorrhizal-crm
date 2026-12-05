@@ -567,7 +567,8 @@ jobs:
 
       # Issue #1133: obtainium (gold-standard) + foss (proves the
       # Firebase-free flavor builds end to end, the F-Droid precondition).
-      # Issue #1200: play too, for its restricted-permission carve-out below.
+      # Issue #1200/#1201: play too, for its restricted-permission and unused-
+      # location carve-outs below.
       - name: Assemble debug APKs (obtainium + foss + play)
         working-directory: android
         run: bash "$GITHUB_WORKSPACE/.github/scripts/gradle-retry-transient.sh" --warning-mode=fail :app:assembleObtainiumDebug :app:assembleFossDebug :app:assemblePlayDebug
@@ -630,6 +631,36 @@ jobs:
             fi
           done
           echo "OK: play omits the restricted permissions; obtainium keeps them."
+
+      # Issue #1201: MapLibre's library manifest declares location permissions,
+      # but the app never reads the device's location -- the contact map plots
+      # addresses geocoded on the server. The play flavor removes them so the
+      # Play listing does not request an unused sensitive permission (and does
+      # not have to answer Play's location/Data safety questions for data the
+      # app never collects). Keep the removal pinned: a dependency update that
+      # reintroduces them should fail here, not at Play review.
+      - name: Play APK omits unused location permissions
+        working-directory: android
+        run: |
+          aapt2="$(find "${ANDROID_HOME}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$aapt2" ]; then
+            echo "::error::aapt2 not found under ${ANDROID_HOME}/build-tools"
+            exit 1
+          fi
+          perms() {
+            "$aapt2" dump badging "$1" \
+              | grep -oE "uses-permission: name='[^']+'" \
+              | sed "s/.*name='//;s/'//" | sort -u
+          }
+          play="app/build/outputs/apk/play/debug/app-play-debug.apk"
+          for p in android.permission.ACCESS_COARSE_LOCATION android.permission.ACCESS_FINE_LOCATION; do
+            if perms "$play" | grep -qx "$p"; then
+              echo "::error::play APK requests unused location permission $p; the app never reads device location."
+              echo "::error::Remove it with tools:node=\"remove\" in app/src/play/AndroidManifest.xml."
+              exit 1
+            fi
+          done
+          echo "OK: play omits unused location permissions."
 
   # The required `Android (Gradle)` status context (main-protection ruleset,
   # release-gates.json) keeps its name and job id; it passes only when every

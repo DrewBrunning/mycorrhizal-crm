@@ -85,6 +85,26 @@ entry. To submit:
    checkout, not the recipe).
 5. Push the branch and open a merge request against `fdroid/fdroiddata`.
 
+### Recipe shape (why these fields)
+
+- `gradle: [foss]` — the `gradle` field is a list of **flavors**, not task
+  names. fdroidserver runs `assemble<Flavor>Release`, so `foss` becomes
+  `assembleFossRelease`. Writing `assembleFossRelease` here would build the
+  nonexistent `assembleAssembleFossReleaseRelease`; `yes` would assemble every
+  flavor, including the Firebase-carrying ones.
+- `output: app/build/outputs/apk/foss/release/*.apk` — this is a multi-module
+  Gradle project with `subdir: android`, so the APK lands under
+  `app/build/outputs/apk/foss/release/`. fdroidserver's default search is
+  `android/build/outputs/apk/`; without the explicit glob the build succeeds
+  but the APK is not found.
+- `UpdateCheckMode: Static` — the release versionCode is
+  `1000 + docker-publish.yml`'s run number, which is not derivable from the
+  tag or any committed build file. `Tags` would read the convention plugin's
+  static fallback (`versionCode = 1`). Update `Builds`/`CurrentVersion` by
+  hand for each release. `release-metadata.json` now carries the same
+  `version_code` (issue #1206), so a future MR can switch to an HTTP check
+  against that asset.
+
 ### Versioning is not optional
 
 `versionCode`/`versionName` come from a Gradle property override
@@ -133,5 +153,8 @@ permissions (and the capture components) from its merged manifest,
 `app/src/play/res/values/bools.xml` sets `call_sms_tracking_available` false so
 Settings hides the toggles and the capture workers are never enqueued, and CI
 asserts the built play APK omits the restricted permissions while `obtainium`
-keeps them. This affects only `play`; `obtainium` and `foss` are unchanged.
-The Google Play submission itself is tracked separately. See ADR 0022.
+keeps them. The same manifest also removes the location permissions that
+MapLibre's library manifest declares (issue #1201): the app never reads the
+device's location, and CI asserts the play APK omits them too. This affects only
+`play`; `obtainium` and `foss` are unchanged. The Google Play submission itself
+is tracked separately; its operator runbook is [play.md](play.md). See ADR 0022.
