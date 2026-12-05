@@ -1,0 +1,1 @@
+- **Android: a late 401 from the previous session no longer signs you out of the new one** ([#3285](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3285)): requests still in flight when you log out and back in can no longer revoke the fresh session, so the next screen stops bouncing straight back to the sign-in form.

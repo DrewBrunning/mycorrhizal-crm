@@ -64,11 +64,27 @@ class SessionExpiryWiring(
             if (sessionManager.isClearingSession()) return@register
             // No session to renew: a late 401 from a request that outlived
             // logout (or a pre-hydration request) must not mint a new one.
-            if (sessionManager.bearerToken() == null) return@register
+            val currentBearer = sessionManager.bearerToken() ?: return@register
             if (!refreshInFlight.compareAndSet(false, true)) return@register
             scope.launch {
                 try {
-                    val refreshed = localRemint(generation, rejectedBearer) ?: refresher(generation)
+                    val reminted = localRemint(generation, rejectedBearer)
+                    // Issue #3285: a 401 naming a bearer this session no
+                    // longer holds is a late response from the previous
+                    // session — its dashboard fetches can outlive the logout
+                    // and land after the next login. It says nothing about the
+                    // current token: a grant exchange would pay for a dead
+                    // 401, and clearing would revoke the fresh session
+                    // server-side, 401ing every request the new screen makes.
+                    // A Local profile has already handled staleness in
+                    // [localRemint], so this only skips the Remote fallback.
+                    if (reminted == null &&
+                        rejectedBearer != null &&
+                        rejectedBearer != currentBearer
+                    ) {
+                        return@launch
+                    }
+                    val refreshed = reminted ?: refresher(generation)
                     // Only clear if this is still the session the 401 belonged
                     // to. If a login/switch/logout replaced it meanwhile, the
                     // ended session is already gone and clearing would log out

@@ -33,32 +33,63 @@ internal fun ComposeTestRule.loginViaUi(
     password: String = E2eConfig.SEED_PASSWORD,
     timeoutMs: Long = LOGIN_TIMEOUT_MS
 ) {
+    submitLoginUntil(
+        expected = hasText("Dashboard"),
+        labels = ENGLISH_LOGIN_FORM,
+        serverUrl = serverUrl,
+        username = username,
+        password = password,
+        timeoutMs = timeoutMs
+    )
+}
+
+/**
+ * Re-enters the login form until [expected] appears, for suites whose login
+ * does not end on the dashboard (issue #3285: LocalizedErrorE2eTest submits a
+ * wrong password in German and waits for the translated error instead).
+ *
+ * The submit is re-entered when [expected] does not appear within
+ * [LOGIN_ATTEMPT_MS]; on a loaded emulator a tap sometimes never leaves the
+ * form (nightly #3248/#3263 — LocalizedErrorE2eTest had no `/login` request at
+ * all, so the whole wait burned with no error to see). Re-entering is safe and
+ * still fails if the screen never reaches [expected].
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeTestRule.submitLoginUntil(
+    expected: SemanticsMatcher,
+    labels: LoginFormLabels,
+    serverUrl: String,
+    username: String,
+    password: String,
+    timeoutMs: Long = LOGIN_TIMEOUT_MS
+) {
     val deadline = System.currentTimeMillis() + timeoutMs
     var firstAttempt = true
     while (true) {
         // A slow submit from the previous attempt may still complete; accept
-        // a late success instead of typing into a screen that is going away.
-        if (!firstAttempt && runCatching { awaitText("Dashboard", LATE_LOGIN_MS) }.isSuccess) return
+        // a late result instead of typing into a screen that is going away.
+        if (!firstAttempt && runCatching { awaitNode(expected, LATE_LOGIN_MS) }.isSuccess) return
         firstAttempt = false
 
-        awaitText("Sign in", remaining(deadline))
-        replaceField("Server URL", serverUrl, remaining(deadline))
-        replaceField("Username or email", username, remaining(deadline))
-        // "Password" also labels the mode-segmented button, so the editable
-        // field needs the SetText disambiguation (LoginScreenTest's idiom).
-        awaitText("Password", remaining(deadline))
+        awaitText(labels.signIn, remaining(deadline))
+        replaceField(labels.serverUrl, serverUrl, remaining(deadline))
+        replaceField(labels.username, username, remaining(deadline))
+        // The password label also names the mode-segmented button, so the
+        // editable field needs the SetText disambiguation (LoginScreenTest's
+        // idiom).
+        awaitText(labels.password, remaining(deadline))
         // Clear first: a retry must not append a second password to the one
         // the field kept from the previous attempt.
-        val passwordField = onNode(hasText("Password") and hasSetTextAction())
+        val passwordField = onNode(hasText(labels.password) and hasSetTextAction())
         passwordField.performTextClearance()
         passwordField.performTextInput(password)
         // #3229: LoginScreen now has imePadding (#3219); with the soft keyboard up the
         // button can sit below the visible area, so scroll to it before tapping.
-        onNodeWithText("Sign in").performScrollTo().performClick()
+        onNodeWithText(labels.submit).performScrollTo().performClick()
 
         val attemptMs = minOf(LOGIN_ATTEMPT_MS, remaining(deadline))
-        if (runCatching { awaitText("Dashboard", attemptMs) }.isSuccess) return
-        if (System.currentTimeMillis() >= deadline) awaitText("Dashboard", 1_000L)
+        if (runCatching { awaitNode(expected, attemptMs) }.isSuccess) return
+        if (System.currentTimeMillis() >= deadline) awaitNode(expected, 1_000L)
     }
 }
 
