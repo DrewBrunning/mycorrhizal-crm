@@ -54,6 +54,7 @@ import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
 /**
@@ -202,7 +203,7 @@ fun ContactSharesScreen(
     state.error?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }

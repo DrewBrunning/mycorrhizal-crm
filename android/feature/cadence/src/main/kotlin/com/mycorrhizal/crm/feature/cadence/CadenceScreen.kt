@@ -72,6 +72,7 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
 
 /**
@@ -214,7 +215,7 @@ fun CadenceScreen(
     // body state; the fatal `errorRes` case is the persistent EmptyState above.
     if (transientError != null) {
         LaunchedEffect(transientError) {
-            snackbarHostState.showSnackbar(transientError)
+            snackbarHostState.showErrorSnackbar(transientError)
             viewModel.onErrorShown()
         }
     }

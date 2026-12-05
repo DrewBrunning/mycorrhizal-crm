@@ -53,6 +53,8 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.importStepSemantics
 
 /**
  * Issue #2013: "Import from Meerkat" — connect to a running Meerkat over its
@@ -117,6 +119,8 @@ fun MeerkatImportScreenContent(
     } ?: uiState.error?.localizedMessage() ?: uiState.errorText
     // Issue #2652: a connect failure stays on the form until the next attempt instead of
     // vanishing in a 4 s snackbar; the other steps keep the transient snackbar.
+    val stepOrder = MeerkatImportStep.entries
+    val stepIndex = stepOrder.indexOf(uiState.step).coerceAtLeast(0)
     val inlineError = uiState.step == MeerkatImportStep.CONNECT
 
     Scaffold(
@@ -145,7 +149,13 @@ fun MeerkatImportScreenContent(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .importStepSemantics(stepIndex, stepOrder.size)
+                .testTag("import-step-progress")
+        ) {
             when (uiState.step) {
                 MeerkatImportStep.WORKING -> Column(modifier = Modifier.fillMaxSize()) {
                     Text(
@@ -215,7 +225,7 @@ fun MeerkatImportScreenContent(
 
     if (errorMessage != null && !inlineError) {
         LaunchedEffect(errorMessage) {
-            snackbarHostState.showSnackbar(errorMessage)
+            snackbarHostState.showErrorSnackbar(errorMessage)
             currentOnErrorShown.value()
         }
     }

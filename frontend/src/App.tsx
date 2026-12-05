@@ -55,6 +55,7 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import MapIcon from '@mui/icons-material/Map';
 import MenuIcon from '@mui/icons-material/Menu';
 import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PeopleIcon from '@mui/icons-material/People';
 import SearchIcon from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
@@ -645,6 +646,35 @@ function AppContent({
                     <ListItemText>{item.text}</ListItemText>
                   </MenuItem>
                 ))}
+                <Divider sx={{ my: 0.5 }} />
+                <MenuItem
+                  component="a"
+                  href="https://github.com/DrewBrunning/mycorrhizal-crm/issues/new"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setAccountMenuAnchor(null)}
+                >
+                  <ListItemIcon>
+                    <OpenInNewIcon />
+                  </ListItemIcon>
+                  <ListItemText>{t('app.sendFeedback')}</ListItemText>
+                  {/* The repo's external-link convention: the visible icon plus
+                      visually hidden text, so the accessible name says the
+                      link opens in a new tab (#3237). */}
+                  <Box
+                    component="span"
+                    sx={{
+                      position: 'absolute',
+                      width: 1,
+                      height: 1,
+                      overflow: 'hidden',
+                      clipPath: 'inset(50%)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {` ${t('markdown.opensInNewTab')}`}
+                  </Box>
+                </MenuItem>
                 <Divider sx={{ my: 0.5 }} />
                 <MenuItem onClick={() => void handleLogout()}>
                   <ListItemIcon>

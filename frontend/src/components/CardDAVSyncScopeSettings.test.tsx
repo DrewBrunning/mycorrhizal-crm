@@ -105,7 +105,7 @@ test('hidden when the deployment does not advertise CardDAV', async () => {
 
 test('shows the all-contacts default and live counts', async () => {
   renderCard();
-  expect(await screen.findByText('CardDAV sync scope')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'CardDAV sync scope' })).toBeInTheDocument();
   expect(screen.getByText('3 of 3 contacts will sync.')).toBeInTheDocument();
 });
 
@@ -129,7 +129,7 @@ test('switching to included circles saves the normalized scope', async () => {
   });
 
   renderCard();
-  await screen.findByText('CardDAV sync scope');
+  await screen.findByRole('heading', { name: 'CardDAV sync scope' });
 
   fireEvent.mouseDown(screen.getByLabelText('Which contacts to sync'));
   fireEvent.click(await screen.findByRole('option', { name: 'Only selected circles' }));
@@ -165,7 +165,7 @@ test('declining the removal confirmation does not save', async () => {
   });
 
   renderCard();
-  await screen.findByText('CardDAV sync scope');
+  await screen.findByRole('heading', { name: 'CardDAV sync scope' });
   fireEvent.mouseDown(screen.getByLabelText('Which contacts to sync'));
   fireEvent.click(await screen.findByRole('option', { name: 'Only selected circles' }));
   const circlesInput = await screen.findByLabelText('Included circles');

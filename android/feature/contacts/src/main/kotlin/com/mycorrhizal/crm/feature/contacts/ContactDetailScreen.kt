@@ -193,6 +193,7 @@ import com.mycorrhizal.crm.ui.components.healthBandColor
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.looksLikeEmail
 import com.mycorrhizal.crm.ui.components.scoreReasonText
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.components.targetStatusBand
 import com.mycorrhizal.crm.ui.components.targetStatusLabel
 import com.mycorrhizal.crm.ui.components.targetTierLabel
@@ -380,7 +381,7 @@ fun ContactDetailScreen(
                 }
             } else if (data != null && UCrop.getError(data) != null) {
                 scope.launch {
-                    snackbarHostState.showSnackbar(cropFailedMessage)
+                    snackbarHostState.showErrorSnackbar(cropFailedMessage)
                 }
             }
         }
@@ -441,7 +442,7 @@ fun ContactDetailScreen(
     LaunchedEffect(errorMessage) {
         val message = errorMessage
         if (message != null && state.contact != null) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }

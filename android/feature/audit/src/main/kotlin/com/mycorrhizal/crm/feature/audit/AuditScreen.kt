@@ -66,6 +66,7 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -121,7 +122,7 @@ fun AuditScreen(
     undoFailure?.let { failure ->
         val message = if (failure.isRetentionGone) undoRetentionText else failure.error.localizedMessage()
         LaunchedEffect(failure) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             undoFailure = null
         }
     }
@@ -228,7 +229,7 @@ fun AuditScreen(
     // shows when there's nothing else to render (loading/empty).
     if (loadError != null && state.events.isNotEmpty()) {
         LaunchedEffect(loadError) {
-            snackbarHostState.showSnackbar(loadError)
+            snackbarHostState.showErrorSnackbar(loadError)
             viewModel.onErrorShown()
         }
     }

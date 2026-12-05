@@ -60,6 +60,7 @@ import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.formatInstant
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
@@ -144,7 +145,7 @@ fun TrashScreen(
     actionFailure?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(error) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             actionFailure = null
         }
     }
@@ -225,7 +226,7 @@ fun TrashScreen(
     }
 
     if (loadError != null && !state.isEmpty) {
-        LaunchedEffect(loadError) { snackbarHostState.showSnackbar(loadError) }
+        LaunchedEffect(loadError) { snackbarHostState.showErrorSnackbar(loadError) }
     }
 
     pendingPurge?.let { item ->

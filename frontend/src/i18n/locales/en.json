@@ -1,8 +1,19 @@
 {
+  "glossary": {
+    "carddav": "vCard Extensions to WebDAV, a contact sync protocol",
+    "caldav": "Calendaring Extensions to WebDAV, a calendar sync protocol",
+    "api": "Application Programming Interface",
+    "csv": "Comma-Separated Values",
+    "vcf": "vCard file",
+    "vcard": "virtual contact card",
+    "json": "JavaScript Object Notation",
+    "oidc": "OpenID Connect"
+  },
   "app": {
     "title": "Mycorrhizal CRM",
     "logout": "Logout",
     "accountMenu": "Account",
+    "sendFeedback": "Send feedback",
     "openNavigation": "Open navigation",
     "openNavigationWithPending_one": "Open navigation, {{count}} share waiting for your answer",
     "openNavigationWithPending_other": "Open navigation, {{count}} shares waiting for your answer",

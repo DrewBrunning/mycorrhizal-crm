@@ -62,6 +62,7 @@ import com.mycorrhizal.crm.ui.components.BrandLogo
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 @Composable
 fun LoginScreen(
@@ -433,7 +434,7 @@ fun LoginScreenContent(
             } ?: uiState.error?.localizedMessage()
             errorMessage?.let { message ->
                 LaunchedEffect(message) {
-                    snackbarHostState.showSnackbar(message)
+                    snackbarHostState.showErrorSnackbar(message)
                     currentOnErrorShown.value()
                 }
             }
@@ -442,7 +443,7 @@ fun LoginScreenContent(
             // — was a Toast, now shares this screen's own SnackbarHostState.
             oidcError?.let { message ->
                 LaunchedEffect(message) {
-                    snackbarHostState.showSnackbar(message)
+                    snackbarHostState.showErrorSnackbar(message)
                     currentOnOidcErrorShown.value()
                 }
             }

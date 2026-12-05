@@ -116,6 +116,7 @@ import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.keepClearOfFabOnFocus
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.selectionIndicator
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -802,7 +803,7 @@ fun ContactListScreenContent(
     uiState.error?.takeIf { uiState.contacts.isNotEmpty() }?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             currentOnErrorShown.value()
         }
     }

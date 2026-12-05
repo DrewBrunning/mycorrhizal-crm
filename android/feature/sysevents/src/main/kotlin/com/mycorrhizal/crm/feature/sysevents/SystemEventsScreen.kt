@@ -74,6 +74,7 @@ import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -259,7 +260,7 @@ fun SystemEventsScreen(onBack: () -> Unit, viewModel: SystemEventsViewModel = hi
 
     if (loadError != null && state.events.isNotEmpty()) {
         LaunchedEffect(loadError) {
-            snackbarHostState.showSnackbar(loadError)
+            snackbarHostState.showErrorSnackbar(loadError)
             viewModel.onErrorShown()
         }
     }

@@ -31,6 +31,7 @@ import { createUnassignedNote, deleteNote, type Note, updateNote } from './api/n
 import AddNoteDialog from './components/AddNoteDialog';
 import DateField from './components/DateField';
 import EditTimelineItemDialog from './components/EditTimelineItemDialog';
+import FormattedDate from './components/FormattedDate';
 import ImageGallery, { noteImageGalleryApi } from './components/ImageGallery';
 import LoadError from './components/LoadError';
 import { ListSkeleton } from './components/LoadingSkeletons';
@@ -38,7 +39,6 @@ import MarkdownText from './components/MarkdownText';
 import PageHeader from './components/PageHeader';
 import StandingShareDialog from './components/StandingShareDialog';
 import { useAnnouncer } from './context/AnnouncerContext';
-import { useDateFormat } from './DateFormatProvider';
 import { useDebouncedValue } from './hooks/useDebounce';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useNotes } from './hooks/useNotes';
@@ -53,7 +53,6 @@ const NotesPage: React.FC = () => {
   const rowIdPrefix = useId();
   useDocumentTitle(t('nav.notes'));
   const { announce } = useAnnouncer();
-  const { formatDate } = useDateFormat();
   // #2174: the global search deep-links here with ?search=<query>.
   const [initialParams] = useSearchParams();
   const [searchInput, setSearchInput] = useState(initialParams.get('search') ?? '');
@@ -396,7 +395,7 @@ const NotesPage: React.FC = () => {
                 }}
               >
                 <Typography variant="body2" id={`${rowIdPrefix}-${note.ID}-date`}>
-                  {formatDate(calendarDateOnly(note.date))}
+                  <FormattedDate value={calendarDateOnly(note.date)} />
                 </Typography>
               </TimelineOppositeContent>
               <TimelineSeparator>

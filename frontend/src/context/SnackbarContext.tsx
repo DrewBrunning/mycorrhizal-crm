@@ -1,14 +1,16 @@
 import { Alert, type AlertColor, Snackbar } from '@mui/material';
 import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface SnackbarMessage {
   message: string;
   severity: AlertColor;
-  duration?: number;
+  /** `null` keeps an error visible until the user dismisses it (#3238). */
+  duration: number | null;
 }
 
 interface SnackbarContextType {
-  showSnackbar: (message: string, severity?: AlertColor, duration?: number) => void;
+  showSnackbar: (message: string, severity?: AlertColor, duration?: number | null) => void;
   showError: (message: string) => void;
   showSuccess: (message: string) => void;
   showWarning: (message: string) => void;
@@ -22,6 +24,7 @@ interface SnackbarProviderProps {
 }
 
 export function SnackbarProvider({ children }: SnackbarProviderProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState<SnackbarMessage>({
     message: '',
@@ -30,16 +33,19 @@ export function SnackbarProvider({ children }: SnackbarProviderProps) {
   });
 
   const showSnackbar = useCallback(
-    (message: string, severity: AlertColor = 'info', duration: number = 6000) => {
+    (message: string, severity: AlertColor = 'info', duration: number | null = 6000) => {
       setSnackbarMessage({ message, severity, duration });
       setOpen(true);
     },
     [],
   );
 
+  // #3238: an error can arrive faster than a screen-reader or low-vision user
+  // can read it, so it stays until dismissed (close button or Escape) or
+  // replaced by a newer snackbar. Success/warning/info keep their durations.
   const showError = useCallback(
     (message: string) => {
-      showSnackbar(message, 'error', 8000);
+      showSnackbar(message, 'error', null);
     },
     [showSnackbar],
   );
@@ -81,10 +87,17 @@ export function SnackbarProvider({ children }: SnackbarProviderProps) {
         open={open}
         autoHideDuration={snackbarMessage.duration}
         onClose={handleClose}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation();
+            setOpen(false);
+          }
+        }}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
         <Alert
           onClose={handleClose}
+          closeText={t('common.close')}
           severity={snackbarMessage.severity}
           variant="filled"
           // #211: MUI's Alert defaults to role="alert" (assertive) for every
