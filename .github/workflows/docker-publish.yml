@@ -376,8 +376,13 @@ jobs:
           (cd backend && go run ./cmd/residualrisk -out "$residual")
           rc=false
           case "$RELEASE_TAG" in *-rc.*) rc=true ;; esac
+          # version_code is the same 1000 + GITHUB_RUN_NUMBER value the Android
+          # job stamps into the APK/AAB. It lets external consumers (the F-Droid
+          # recipe, release dashboards) track the exact build without unpacking
+          # the APK; F-Droid's UpdateCheckMode can point at this asset.
           jq -n \
             --arg version "$RELEASE_TAG" \
+            --argjson version_code "$((1000 + GITHUB_RUN_NUMBER))" \
             --argjson migration_version "${migver:-0}" \
             --arg source_revision "$(git rev-parse HEAD)" \
             --arg workflow_run "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
@@ -386,6 +391,7 @@ jobs:
             --slurpfile residual "$residual" \
             '{
               version: $version,
+              version_code: $version_code,
               rc: $rc,
               migration_version: $migration_version,
               source_revision: $source_revision,
@@ -757,10 +763,95 @@ jobs:
             ${{ runner.temp }}/mycorrhizal-apk.sigstore.json
           retention-days: 30
 
+      # Issue #1206: build the Play AAB from the same tagged commit with the
+      # same -PMYCORRHIZAL_VERSION_* values as the APK, so Play's versionCode is
+      # the release version (1000 + run number) and cannot drift from the
+      # GitHub Release. It is signed with the same upload key; Play App Signing
+      # re-signs the delivered APK with Google's key (ADR 0022).
+      #
+      # This lives in the already-mandatory Android job rather than a separate
+      # best-effort job: a release without its Play artifact is not a complete
+      # artifact set, and the AAB shares the APK's toolchain and keystore.
+      - name: Bundle Play release AAB
+        working-directory: android
+        env:
+          SIGNING_STORE_FILE: ${{ steps.keystore.outputs.store_file }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          MYCORRHIZAL_VERSION_NAME: ${{ steps.version.outputs.name }}
+          MYCORRHIZAL_VERSION_CODE: ${{ steps.version.outputs.code }}
+          MYCORRHIZAL_GIT_COMMIT: ${{ steps.version.outputs.commit }}
+          MYCORRHIZAL_BUILD_DATE: ${{ steps.version.outputs.date }}
+        run: |
+          ./gradlew :app:bundlePlayRelease \
+            -PMYCORRHIZAL_BUILD_EMBEDDED_SERVER=true \
+            -PMYCORRHIZAL_VERSION_NAME="$MYCORRHIZAL_VERSION_NAME" \
+            -PMYCORRHIZAL_VERSION_CODE="$MYCORRHIZAL_VERSION_CODE" \
+            -PMYCORRHIZAL_GIT_COMMIT="$MYCORRHIZAL_GIT_COMMIT" \
+            -PMYCORRHIZAL_BUILD_DATE="$MYCORRHIZAL_BUILD_DATE"
+
+      # Locate rather than hardcode AGP's nested bundle output path (it has
+      # moved before, issue #1133) and fail if the bundle is absent.
+      - name: Locate Play AAB
+        id: play-aab
+        run: |
+          set -eu
+          aab="$(find android/app/build/outputs/bundle -name '*.aab' -print -quit)"
+          if [ -z "$aab" ]; then
+            echo "::error::No .aab found under android/app/build/outputs/bundle."
+            exit 1
+          fi
+          echo "Play AAB: $aab"
+          echo "path=$aab" >> "$GITHUB_OUTPUT"
+
+      # Same check as android-aab-build.yml: an AAB is a JAR, so jarsigner (not
+      # apksigner) is the verifier. `jarsigner -verify` exits 0 for both a
+      # signed and an unsigned bundle, so the verdict is the "jar verified."
+      # line, not the exit code.
+      - name: Verify Play AAB signature
+        env:
+          AAB: ${{ steps.play-aab.outputs.path }}
+        run: |
+          set -eu
+          out="$(jarsigner -verify "$AAB" 2>&1 || true)"
+          printf '%s\n' "$out"
+          if ! printf '%s' "$out" | grep -q "jar verified"; then
+            echo "::error::$AAB is not validly signed -- Play Console would reject the upload."
+            echo "::error::Common cause: for this PKCS12 keystore, SIGNING_KEY_PASSWORD must EQUAL SIGNING_STORE_PASSWORD."
+            exit 1
+          fi
+          echo "$AAB is validly signed (upload key)."
+
+      # Issue #1390: bundletool puts the base module's native libs under
+      # base/lib/<abi>/. A Play bundle without the server binary hides local
+      # mode on every device, so fail before upload.
+      - name: Assert the Play AAB embeds the local server binary
+        env:
+          AAB: ${{ steps.play-aab.outputs.path }}
+        run: |
+          set -eu
+          unzip -Z1 "$AAB" | grep -qx 'base/lib/arm64-v8a/libmycorrhizal.so' \
+            || { echo "::error::$AAB does not contain base/lib/arm64-v8a/libmycorrhizal.so (issue #1390)."; exit 1; }
+          echo "ok: $AAB contains base/lib/arm64-v8a/libmycorrhizal.so"
+
+      # The AAB is uploaded by the manual Play Console flow, but it belongs on
+      # the Release so the artifact for a tag is complete and auditable.
+      - name: Attach Play AAB to GitHub Release # zizmor: ignore[superfluous-actions]
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          files: ${{ steps.play-aab.outputs.path }}
+
+      - name: Attest the Play AAB (build provenance)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.play-aab.outputs.path }}
+
       # REL-03 / issue #527: asset upload is a separate operation that can fail
       # independently of the build (the upload can fail while the build is
-      # green). Assert the two APK assets are actually on the Release.
-      - name: Assert APK assets landed on the Release
+      # green). Assert the Android assets are actually on the Release.
+      - name: Assert Android assets landed on the Release
         env:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -768,7 +859,7 @@ jobs:
           set -eu
           assets="$(gh release view "$RELEASE_TAG" --json assets --jq '[.assets[].name] | join(" ")')"
           echo "Release assets: $assets"
-          for want in app-obtainium-release.apk mycorrhizal-apk.sigstore.json; do
+          for want in app-obtainium-release.apk app-play-release.aab mycorrhizal-apk.sigstore.json; do
             case " $assets " in
               *" $want "*) echo "  ok: $want" ;;
               *) echo "::error::Expected release asset '$want' is missing from $RELEASE_TAG."; exit 1 ;;
@@ -1325,7 +1416,7 @@ jobs:
 
           assets="$(gh release view "$RELEASE_TAG" --json assets --jq '[.assets[].name] | join(" ")')"
           echo "Release assets: $assets"
-          for want in app-obtainium-release.apk mycorrhizal-apk.sigstore.json mycorrhizal-apk.intoto.jsonl release-metadata.json SHA256SUMS; do
+          for want in app-obtainium-release.apk app-play-release.aab mycorrhizal-apk.sigstore.json mycorrhizal-apk.intoto.jsonl release-metadata.json SHA256SUMS; do
             case " $assets " in
               *" $want "*) echo "  ok: $want" ;;
               *) echo "::error::Release $RELEASE_TAG is missing asset '$want'."; fail=1 ;;

@@ -1,9 +1,9 @@
 # Verifying Release Artifacts
 
-Every tagged release (`docker-publish.yml`) publishes three Docker images and a signed Android
-APK. This page is the operator-facing "how do I check this is genuine" guide: exact commands to
-verify a downloaded binary/container actually came from this repository's CI, unmodified. No
-supply-chain background is assumed.
+Every tagged release (`docker-publish.yml`) publishes three Docker images, a signed Android APK, and
+a signed Play AAB. This page is the operator-facing "how do I check this is genuine" guide: exact
+commands to verify a downloaded binary/container actually came from this repository's CI,
+unmodified. No supply-chain background is assumed.
 
 It documents what's already in place (issues #272, #328) — it introduces no new signing. See
 `docs/security/asvs-l2.md` (rows 1.14.2, 10.3.1, 14.2.5) for how this fits the ASVS checklist.
@@ -134,8 +134,10 @@ are a deliberate, reviewed tag change.
 | Android release APK | GitHub-native SLSA build provenance | Which commit/workflow run built this exact APK; shows a "Verified" badge on the Release page | No — permanent |
 | Android release APK | cosign keyless co-signature (additive, does not replace keystore signing) | Independent Sigstore-backed verifier on top of the GitHub attestation; what Scorecard's `Signed-Releases` check counts for the 8/10 tier | No — attached to the Release as `mycorrhizal-apk.sigstore.json` (a copy is also kept as a 30-day workflow artifact) |
 | Android release APK | SLSA build provenance from the `slsa-github-generator` reusable workflow (`apk-provenance` job) | A verifiable in-toto SLSA statement over the APK's sha256, signed keyless; what Scorecard's `Signed-Releases` check counts for the **10/10** tier | No — attached to the Release as `mycorrhizal-apk.intoto.jsonl` |
+| Android Play AAB | Upload-key JAR signature (`SIGNING_*` secrets) | The AAB was signed by this project's Play upload key; Play re-signs the delivered APK with its app signing key | No — attached to the Release as `app-play-release.aab` |
+| Android Play AAB | GitHub-native SLSA build provenance | Which commit/workflow run built this exact AAB; shows a "Verified" badge on the Release page | No — permanent |
 | All release assets | `SHA256SUMS` — a plain `sha256sum` manifest over every asset on the Release, generated last by `verify-release-assets` | One file to check the integrity of everything you downloaded from the Release | No — attached to the Release as `SHA256SUMS` |
-| The release run itself | `release-metadata.json` — version, migration version, source revision, dry-run/resumed flags, gate results, and the residual-risk statement (open accept items, dependency-exception expiry, ASVS/MASVS exception counts) | Which commit `release.yml` cut the release from, which gates it verified, and what was accepted on the way (issue #953) | No — attached to the Release (also a 90-day workflow artifact) |
+| The release run itself | `release-metadata.json` — version, versionCode, migration version, source revision, dry-run/resumed flags, gate results, and the residual-risk statement (open accept items, dependency-exception expiry, ASVS/MASVS exception counts) | Which commit `release.yml` cut the release from, which gates it verified, and what was accepted on the way (issue #953); `version_code` is the same value stamped into the APK/AAB | No — attached to the Release (also a 90-day workflow artifact) |
 | The candidate decision | `release-readiness.json` — version, source commit/ref, migration version, per-gate results, `gate_ledger` (the per-gate `{sha, gate, conclusion, run_id}` record the tag-time battery reuses, issue #1487), `validated_candidate` (the digest of the one candidate image the pre-tag battery's image-running gates tested, issue #1484), `fixture_registered`, the two ASVS/adversarial acknowledgement reasons, and the residual-risk statement (issue #1164) | What `release.yml`'s composed `validate` battery recorded before it tagged; the durable state a re-dispatch resumes from. `docker-publish.yml` adds `tag_time_battery` when it attaches it: whether the tag-time battery was reused from this record or re-run in full, and why | No — attached to the Release by `docker-publish.yml` (also a 90-day workflow artifact) |
 
 The one "expires" row is a workflow *run* artifact (`actions/upload-artifact`), not a GitHub
@@ -269,29 +271,59 @@ verify app-obtainium-release.apk` if you want to confirm it yourself); it's what
 built with the same signing key as every prior release, so an update can't be substituted by
 someone without that key.
 
+## Verifying the Play AAB
+
+`app-play-release.aab` is the Play Console upload artifact, not a directly installable APK. It is
+built and signed in the same release job as the APK, with the same `-PMYCORRHIZAL_VERSION_*` values,
+so its versionCode matches the release. It is signed with the project **upload key** (the `SIGNING_*`
+keystore); Play App Signing re-signs the delivered APK with Google's app signing key, so this
+signature proves upload authenticity, not the certificate a Play-installed APK carries.
+
+**1. GitHub-native build provenance** (works for every release, indefinitely):
+
+```sh
+gh attestation verify app-play-release.aab -R DrewBrunning/mycorrhizal-crm
+```
+
+**2. JAR signature** — an AAB is a JAR, so `jarsigner`, not `apksigner`:
+
+```sh
+jarsigner -verify app-play-release.aab
+```
+
+The output must contain `jar verified.`. (A bare `jarsigner -verify` also exits 0 for an unsigned
+bundle, so do not rely on the exit code alone.)
+
+**3. Integrity manifest** — `SHA256SUMS` covers the AAB like every other release asset:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
 ## Android distribution channels and signing keys
 
-The GitHub Release carries **one** Android artifact: the `obtainium` APK (the gold-standard
-self-hosted build). The same source tree also builds two other distribution variants (ADR 0022), and
+The GitHub Release carries **two** Android artifacts: the `obtainium` APK (the gold-standard
+self-hosted build, directly installable) and the `play` AAB (the Play Console upload, not directly
+installable). The same source tree also builds the `foss` variant for F-Droid (ADR 0022), and
 **each channel signs with a different key**:
 
 | Channel | Artifact | Who signs it | Update path |
 |---|---|---|---|
 | GitHub Releases / [Obtainium](https://obtainium.imranr.dev/) | `app-obtainium-release.apk` | the project's release keystore (the `SIGNING_*` secrets) | Obtainium, in place |
 | [F-Droid](https://f-droid.org/) | the `foss` APK, built on F-Droid's own build server | F-Droid's key | the official F-Droid client |
-| Google Play | the `play` AAB (`:app:bundlePlayRelease`) | the project upload key, then **Google Play App Signing** | the Play client |
+| Google Play | `app-play-release.aab` (from `:app:bundlePlayRelease`) | the project upload key, then **Google Play App Signing** | the Play client |
 
 Android refuses to update an installed app with an artifact signed by a different key, so **switching
 channels requires an uninstall/reinstall** — all three variants deliberately keep `applicationId =
 com.mycorrhizal.crm`. This is covered for users on the [Android app page](../android-app.md).
 
-The Play AAB is **not** a GitHub Release asset or a release gate. `android-aab-build.yml` (manual
-dispatch) builds and signs it with the same `SIGNING_*` upload key, so it can be uploaded to Play
-Console for internal/closed testing. It is deliberately separate from `docker-publish.yml`, so a
-Play-specific signing or upload problem cannot block the Docker release; wiring the AAB into the
-release pipeline with provenance is tracked as issue #1206. Because Play App Signing re-signs the
-published APK with Google's own app-signing key, the upload key's fingerprint is *not* the one a
-user's install carries — verify Play installs through the Play client, not against
+The Play AAB is built by the same `build-android-apk` release job (issue #1206), with the same
+release version and `SIGNING_*` upload key as the APK, and is attached to the GitHub Release as
+`app-play-release.aab` with a GitHub-native build provenance attestation. `android-aab-build.yml`
+(manual dispatch) still exists for an arbitrary ref or a pre-release Play upload; it deliberately
+stamps a tester version below a real release. Because Play App Signing re-signs the published APK
+with Google's own app-signing key, the upload key's fingerprint is *not* the one a user's install
+carries — verify Play installs through the Play client, not against
 `ANDROID_SIGNING_CERT_SHA256`.
 
 ### Signing-certificate fingerprints (native passkeys)

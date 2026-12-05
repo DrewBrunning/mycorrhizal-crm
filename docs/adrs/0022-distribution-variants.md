@@ -101,7 +101,13 @@ Play listing target the canonical package.
   (`app/src/play/AndroidManifest.xml`), hides the capture toggles in Settings, and never enqueues the
   capture workers — all driven by the `call_sms_tracking_available` resource it overrides to false.
   `obtainium` and `foss` keep the full feature. The Google Play *submission* itself is tracked
-  separately (AAB, Play App Signing, listing, policy review).
+  separately (AAB, Play App Signing, listing, policy review); the operator runbook is
+  [play.md](../development/play.md).
+- **The `play` flavor also omits the location permissions (issue #1201).** MapLibre's library
+  manifest declares `ACCESS_COARSE_LOCATION`/`ACCESS_FINE_LOCATION`, but the app never reads the
+  device's location — the contact map plots addresses geocoded on the server. `play` removes both
+  permissions so the Play listing does not request an unused sensitive permission; CI asserts the
+  built Play APK omits them (`android-tests.yml`).
 
 ## Alternatives considered
 

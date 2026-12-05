@@ -54,6 +54,18 @@
         tools:node="remove"
         tools:ignore="PermissionImpliesUnsupportedChromeOsHardware" />
 
+    <!-- The app never reads the device's location: the contact map plots
+         addresses geocoded on the server. MapLibre's library manifest declares
+         these, so remove them for Play. Otherwise the listing asks for a
+         permission the app never requests and Play's Data safety/location
+         review has to account for data that is never collected. -->
+    <uses-permission
+        android:name="android.permission.ACCESS_COARSE_LOCATION"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        tools:node="remove" />
+
     <application android:allowBackup="false">
         <!-- The foreground service that watches phone state for the overlay. -->
         <service
