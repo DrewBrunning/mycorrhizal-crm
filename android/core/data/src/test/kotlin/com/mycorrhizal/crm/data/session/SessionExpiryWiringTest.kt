@@ -556,6 +556,32 @@ class SessionExpiryWiringTest {
             assertEquals("t2", manager.bearerToken())
         }
 
+    // Issue #3285: a 401 for a token the session no longer holds is a late
+    // response from the previous session (a dashboard fetch still in flight
+    // while the app logs out and back in). It is not evidence about the
+    // current session: clearing here revokes the fresh session server-side,
+    // which then 401s every request the new screen makes.
+    @Test
+    fun `a 401 for a superseded token leaves the current session alone`() = runTest {
+        val notifier = SessionExpiryNotifier()
+        val tokenStorage = FakeTokenStorage()
+        val manager = DefaultSessionManager(tokenStorage, FakeSessionPrefsStorage())
+        manager.setSession("https://crm.example.com", "jwt-new", SessionState(userId = 7))
+        var refreshes = 0
+
+        SessionExpiryWiring(notifier, manager, refresher = {
+            refreshes++
+            false
+        }).start(this)
+        notifier.onSessionExpired("jwt-old")
+        advanceUntilIdle()
+
+        assertEquals("a stale 401 must not start a grant exchange", 0, refreshes)
+        assertEquals("the current token must survive", "jwt-new", manager.bearerToken())
+        assertEquals("the persisted token must survive", "jwt-new", tokenStorage.stored)
+        assertTrue("the session must stay logged in", manager.observeSession().first().isLoggedIn)
+    }
+
     // Remote profile: the bearer plumbing changes nothing -- the grant refresh
     // still runs and a failed refresh still clears.
     @Test
