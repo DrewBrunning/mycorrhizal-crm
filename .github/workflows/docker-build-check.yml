@@ -85,15 +85,17 @@ jobs:
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
 
-  # Keeps the shipped container's Go version in lockstep with the toolchain
-  # CI actually tests against. backend/go.mod pins `toolchain go1.27.4`, and
-  # the Dockerfiles hardcode `golang:1.27.4-alpine` independently -- when
-  # Dependabot bumps the gomod toolchain it does not touch the Dockerfile
-  # FROM line, so the two can drift silently and ship a container built with
-  # an older Go than CI tested. The Go toolchain here is pinned deliberately
-  # (see /backend/AGENTS.md); this enforces the pin in the one place it can still
-  # drift out from under it. Pure text parsing, no Docker needed, so it runs
-  # fast and independently of the two build jobs below.
+  # Keeps the shipped container's Go version in lockstep with the version
+  # backend/go.mod declares. go.mod pins `go 1.27.4` (the module floor, which
+  # go 1.21+ also uses as the default toolchain; a future `toolchain` line, if
+  # re-added, takes precedence), and the Dockerfiles hardcode
+  # `golang:1.27.4-alpine` independently -- when Dependabot bumps the gomod
+  # version it does not touch the Dockerfile FROM line, so the two can drift
+  # silently and ship a container built with an older Go than CI tested. The Go
+  # version here is pinned deliberately (see /backend/AGENTS.md); this enforces
+  # the pin in the one place it can still drift out from under it. Pure text
+  # parsing, no Docker needed, so it runs fast and independently of the two
+  # build jobs below.
   toolchain-consistency:
     runs-on: ubuntu-latest
     permissions:
@@ -107,12 +109,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Assert Dockerfiles match backend/go.mod's pinned toolchain
+      - name: Assert Dockerfiles match backend/go.mod's pinned Go version
         run: |
           set -euo pipefail
-          toolchain_version=$(grep -oP '^toolchain go\K[0-9.]+' backend/go.mod)
-          if [ -z "$toolchain_version" ]; then
-            echo "::error file=backend/go.mod::No 'toolchain' directive found to check against."
+          # A `toolchain` directive, when present, overrides the `go` directive
+          # as the default toolchain; otherwise the go directive is the version
+          # the build actually uses.
+          go_version=$(grep -oP '^toolchain go\K[0-9.]+' backend/go.mod || true)
+          if [ -z "$go_version" ]; then
+            go_version=$(grep -oP '^go \K[0-9.]+' backend/go.mod || true)
+          fi
+          if [ -z "$go_version" ]; then
+            echo "::error file=backend/go.mod::No 'go' or 'toolchain' directive found to check against."
             exit 1
           fi
 
@@ -125,8 +133,8 @@ jobs:
               continue
             fi
             while IFS= read -r v; do
-              if [ "$v" != "$toolchain_version" ]; then
-                echo "::error file=$f::golang base image is $v but backend/go.mod pins toolchain go$toolchain_version"
+              if [ "$v" != "$go_version" ]; then
+                echo "::error file=$f::golang base image is $v but backend/go.mod pins Go $go_version"
                 fail=1
               fi
             done <<< "$versions"
@@ -135,7 +143,7 @@ jobs:
           if [ "$fail" -ne 0 ]; then
             exit 1
           fi
-          echo "OK: Dockerfile golang images match backend/go.mod toolchain go$toolchain_version"
+          echo "OK: Dockerfile golang images match backend/go.mod Go $go_version"
 
   build-backend:
     runs-on: ubuntu-latest

@@ -3,7 +3,7 @@
 // TestMatrixRowsHaveCoverage (coverage_test.go) proves a matrix row's named
 // CI job still EXISTS. It never proves that job still tests the SAME version
 // the doc states as the floor -- min-version-tests.yml hardcodes each floor
-// as its own literal (`go-version: '1.26.10'`, `node-version: '24.15.0'`, the
+// as its own literal (`go-version: '1.27.4'`, `node-version: '24.15.0'`, the
 // `yarn-1.22.0` download, `api-level: 26` in android-tests.yml), entirely
 // independently of docs/development/supported-runtime-matrix.md's prose. A
 // PR that bumps one without the other passes both the doc's own claim ("this
@@ -21,6 +21,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"golang.org/x/mod/semver"
 )
 
 // minVersionsWorkflowRel is min-version-tests.yml (bare filename, as
@@ -136,6 +138,41 @@ func TestGoFloorMatchesGoModDirective(t *testing.T) {
 		t.Errorf("Go floor drift: backend/go.mod requires go %s, but %s states the floor as %q -- "+
 			"a dependency that raises the module's go directive must update the matrix row and "+
 			"min-version-tests.yml in the same change", m[1], matrixDocRel, docFloor)
+	}
+}
+
+// readGoDirective returns the `go X.Y.Z` directive from a module file. It is
+// separate from the inline read in TestGoFloorMatchesGoModDirective so the
+// same parser can check a second modfile (tools.mod).
+func readGoDirective(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading %s: %v", path, err)
+	}
+	m := goModDirectivePattern.FindSubmatch(data)
+	if m == nil {
+		t.Fatalf("%s has no full-semver `go X.Y.Z` directive", path)
+	}
+	return string(m[1])
+}
+
+// TestGoFloorCoversToolsMod closes the gap #3242 left: the address-format tests
+// run their generator through `go run -modfile=tools.mod`, and tools.mod's own
+// `go` directive is a hard lower bound on that command. tools.mod was raised to
+// 1.27.4 while the module floor stayed at 1.26.10, so only the release floor
+// job (GOTOOLCHAIN=local) caught it. This makes the coupling explicit: the
+// declared floor must be at least the tool module's directive.
+func TestGoFloorCoversToolsMod(t *testing.T) {
+	backend := filepath.Join(workflowsDirRel, "..", "..", "backend")
+	moduleFloor := readGoDirective(t, filepath.Join(backend, "go.mod"))
+	toolsFloor := readGoDirective(t, filepath.Join(backend, "tools.mod"))
+	if semver.Compare("v"+moduleFloor, "v"+toolsFloor) < 0 {
+		t.Errorf("backend/go.mod declares go %s but backend/tools.mod declares go %s; "+
+			"the address-format generator runs through tools.mod under `go test`, so the "+
+			"module floor must be at least tools.mod's directive -- raise backend/go.mod's "+
+			"go directive (and the matrix row and min-version job) or stop invoking tools.mod "+
+			"from the floor suite", moduleFloor, toolsFloor)
 	}
 }
 
