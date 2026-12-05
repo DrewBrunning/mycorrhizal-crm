@@ -73,6 +73,28 @@ private fun systemBarStyle(color: androidx.compose.ui.graphics.Color): SystemBar
         SystemBarStyle.dark(color.toArgbCompat())
     }
 
+/**
+ * Issue #3270: on API 35+ `enableEdgeToEdge` installs a static `ProtectionLayout`
+ * scrim over each system bar from the launch [color]; it is drawn above the app
+ * content and never recomposed, so a live colour-theme/mode switch left the old
+ * colour visible until a restart. Pass a transparent scrim there (keeping the
+ * icon tone derived from the real colour) so the bars show the app's own
+ * theme-aware surface instead. Below API 35 the window colour setter still works
+ * and [SystemBarsEffect] re-applies it live, so keep the launch colour.
+ */
+internal fun edgeToEdgeSystemBarStyle(
+    color: androidx.compose.ui.graphics.Color,
+    sdk: Int = Build.VERSION.SDK_INT
+): SystemBarStyle = if (sdk >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+    if (systemBarNeedsDarkIcons(color)) {
+        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+    } else {
+        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+    }
+} else {
+    systemBarStyle(color)
+}
+
 internal fun launchStatusBarColor(themeId: String?): androidx.compose.ui.graphics.Color =
     brandBarColorsFor(themeId).container
 
@@ -285,17 +307,17 @@ class MainActivity : FragmentActivity() {
         )
         val launchColors = themeColors(launchThemeId, darkThemeAtLaunch)
         enableEdgeToEdge(
-            statusBarStyle = systemBarStyle(launchStatusBarColor(launchThemeId)),
+            statusBarStyle = edgeToEdgeSystemBarStyle(launchStatusBarColor(launchThemeId)),
             navigationBarStyle = when {
-                darkThemeAtLaunch -> systemBarStyle(launchColors.backgroundDefault)
+                darkThemeAtLaunch -> edgeToEdgeSystemBarStyle(launchColors.backgroundDefault)
 
                 // Issue #1920: API 26 cannot render dark icons on a light bar
                 // (android:windowLightNavigationBar is API 27+), so the launch
                 // window paints the bar in the brand colour instead.
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 ->
-                    systemBarStyle(launchColors.primaryMain)
+                    edgeToEdgeSystemBarStyle(launchColors.primaryMain)
 
-                else -> systemBarStyle(launchColors.backgroundDefault)
+                else -> edgeToEdgeSystemBarStyle(launchColors.backgroundDefault)
             }
         )
 
