@@ -2671,6 +2671,8 @@
     "thisDevice": "This device",
     "revoke": "Revoke",
     "revokeCurrent": "Sign out",
+    "revokeNamed": "Revoke {{device}}, last active {{lastSeen}}",
+    "revokeNamedDuplicate": "Revoke {{device}}, last active {{lastSeen}} (session {{number}})",
     "revokeOthersButton": "Log out all other devices",
     "empty": "No active sessions"
   },

@@ -4,6 +4,7 @@ import com.mycorrhizal.crm.model.network.DiscoveredCustomProperty
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldDefinitionsResponse
 import com.mycorrhizal.crm.model.network.ImportConfirmRequest
+import com.mycorrhizal.crm.model.network.ImportDiagnostic
 import com.mycorrhizal.crm.model.network.ImportFieldMapping
 import com.mycorrhizal.crm.model.network.ImportPreviewResponse
 import com.mycorrhizal.crm.model.network.ImportResult
@@ -298,6 +299,47 @@ class VcfImportViewModelTest {
 
             vm.confirm()
             advanceUntilIdle()
+            assertEquals(listOf(edit), sent.captured.rowEdits)
+        }
+
+    // Issue #3268: a dropped-birthday warning leaves the row valid, but its
+    // repair must still reach the confirm.
+    @Test
+    fun `a date fix on a warning-only row is kept and sent with the vcf confirm`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { apiClient.uploadVcfImport(any(), any()) } returns
+                Result.success(
+                    ImportPreviewResponse(
+                        sessionId = "session-1",
+                        rows = listOf(
+                            ImportRowPreview(
+                                rowIndex = 0,
+                                suggestedAction = "add",
+                                diagnostics = listOf(
+                                    ImportDiagnostic(
+                                        severity = "warn",
+                                        concept = "birthday",
+                                        message = "birthday not imported: invalid value"
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            val sent = slot<ImportConfirmRequest>()
+            coEvery { apiClient.confirmVcfImport(capture(sent)) } returns
+                Result.success(ImportResult())
+            val vm = VcfImportViewModel(apiClient)
+            vm.onFilePicked("c.vcf", byteArrayOf(1))
+            advanceUntilIdle()
+
+            val edit = ImportRowEdit(rowIndex = 0, birthday = "1991-02-28")
+            vm.saveRowEdit(edit)
+            assertEquals(edit, vm.uiState.value.rowEdits[0])
+
+            vm.confirm()
+            advanceUntilIdle()
+
             assertEquals(listOf(edit), sent.captured.rowEdits)
         }
 

@@ -5,6 +5,7 @@ import com.mycorrhizal.crm.model.network.CircleInput
 import com.mycorrhizal.crm.model.network.CirclesPage
 import com.mycorrhizal.crm.model.network.ColumnMapping
 import com.mycorrhizal.crm.model.network.ImportConfirmRequest
+import com.mycorrhizal.crm.model.network.ImportDiagnostic
 import com.mycorrhizal.crm.model.network.ImportPreviewRequest
 import com.mycorrhizal.crm.model.network.ImportPreviewResponse
 import com.mycorrhizal.crm.model.network.ImportResult
@@ -639,6 +640,52 @@ class CsvImportViewModelTest {
             advanceUntilIdle()
 
             assertEquals("add", sent.captured.actions.single().action)
+            assertEquals(listOf(edit), sent.captured.rowEdits)
+        }
+
+    // Issue #3268: an invalid birthday is a warning on a valid row (no validation
+    // errors), so the Fix date edit used to be dropped by saveRowEdit and the
+    // confirm still imported without the birthday.
+    @Test
+    fun `a date fix on a warning-only row is kept and sent with the csv confirm`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubUploadAndPreview()
+            coEvery { apiClient.previewCsvImport(any<ImportPreviewRequest>()) } returns
+                Result.success(
+                    ImportPreviewResponse(
+                        sessionId = "session-1",
+                        rows = listOf(
+                            ImportRowPreview(
+                                rowIndex = 0,
+                                suggestedAction = "add",
+                                parsedContact = mapOf("firstname" to "Ada"),
+                                diagnostics = listOf(
+                                    ImportDiagnostic(
+                                        severity = "warn",
+                                        concept = "birthday",
+                                        message = "birthday not imported: invalid value"
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            val sent = slot<ImportConfirmRequest>()
+            coEvery { apiClient.confirmImport(capture(sent)) } returns
+                Result.success(ImportResult())
+            val vm = CsvImportViewModel(apiClient)
+            vm.onFilePicked("c.csv", byteArrayOf(1))
+            advanceUntilIdle()
+            vm.submitMapping()
+            advanceUntilIdle()
+
+            val edit = ImportRowEdit(rowIndex = 0, birthday = "1991-02-28")
+            vm.saveRowEdit(edit)
+            assertEquals(edit, vm.uiState.value.rowEdits[0])
+
+            vm.confirm()
+            advanceUntilIdle()
+
             assertEquals(listOf(edit), sent.captured.rowEdits)
         }
 
