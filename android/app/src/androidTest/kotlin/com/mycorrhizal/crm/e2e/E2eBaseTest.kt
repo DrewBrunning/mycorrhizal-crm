@@ -144,14 +144,18 @@ abstract class E2eBaseTest {
         }
     }
 
-    /** Clicks the list row with [text] and re-clicks until [expected] appears.
+    /** Clicks the control labelled [text] and re-clicks until [expected] appears.
      *
-     *  [clickTextWhenStable] only proves the click was *delivered*; on a cold
-     *  emulator (the first test of a nightly run) a click that lands while the
-     *  search results are still settling can be swallowed without navigating,
-     *  leaving the test waiting out its full timeout on the detail screen
-     *  (nightly #2515: "Contact actions" never appeared). Each attempt waits a
-     *  short window for the destination, then clicks again. */
+     *  [clickTextWhenStable] only proves the tap was *injected*: on Android
+     *  `performClick` is a touch gesture, so a tap that lands on stale bounds
+     *  is swallowed without throwing. On a cold emulator (the first test of a
+     *  nightly run) a click that lands while the search results are still
+     *  settling can be swallowed without navigating (nightly #2515: "Contact
+     *  actions" never appeared); a save tap that lands while the pinned bar is
+     *  still moving above the IME leaves the form open while its own typed
+     *  value still satisfies the test's next `waitForText` (nightly #3278).
+     *  Each attempt waits a short window for the destination, then clicks
+     *  again. */
     protected fun clickTextUntil(
         text: String,
         expected: SemanticsMatcher,
