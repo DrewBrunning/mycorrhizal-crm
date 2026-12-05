@@ -306,6 +306,12 @@ const (
 	ReasonMonicaTooManyRecords         ReasonCode = "monica_too_many_records"
 	ReasonMonicaFetchInProgress        ReasonCode = "monica_fetch_in_progress"
 	ReasonMonicaNotFetched             ReasonCode = "monica_not_fetched"
+	ReasonMonicaVersionChandler        ReasonCode = "monica_version_chandler_unsupported"
+	ReasonMonicaVersionNewer           ReasonCode = "monica_version_newer_than_tested"
+	ReasonMonicaVersionUnknown         ReasonCode = "monica_version_unknown"
+	ReasonMonicaV6ExportScope          ReasonCode = "monica_v6_export_scope"
+	ReasonMonicaV6ExportFailed         ReasonCode = "monica_v6_export_failed"
+	ReasonMonicaV6ExportFormat         ReasonCode = "monica_v6_export_format"
 	ReasonBundleSessionNotFound        ReasonCode = "bundle_session_not_found"
 	ReasonBundleSessionExpired         ReasonCode = "bundle_session_expired"
 	ReasonBundleUploadMissing          ReasonCode = "bundle_upload_missing"
@@ -799,6 +805,12 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonMonicaTooManyRecords:         {Template: "This Monica account has {total} records; the import supports at most {max}", Params: []string{"total", "max"}},
 	ReasonMonicaFetchInProgress:        {Template: "A fetch is already running for this session"},
 	ReasonMonicaNotFetched:             {Template: "The Monica data is not fetched yet"},
+	ReasonMonicaVersionChandler:        {Template: "Monica's v5 beta (Chandler) can't be imported directly. Export your contacts as vCards from Chandler, or connect to it over CardDAV, and import them with the vCard or CardDAV import."},
+	ReasonMonicaVersionNewer:           {Template: "This Monica looks newer than the v6 versions the importer was tested with."},
+	ReasonMonicaVersionUnknown:         {Template: "The server did not answer like any Monica version the importer knows."},
+	ReasonMonicaV6ExportScope:          {Template: "A Monica v6 import needs an API key with the sensitive-fields scope, because the account export contains every value."},
+	ReasonMonicaV6ExportFailed:         {Template: "The Monica account export did not finish: it failed, expired or was not ready in time. Try again, or check the server's queue and storage."},
+	ReasonMonicaV6ExportFormat:         {Template: "The Monica account export is not a v6 export this importer understands."},
 	ReasonBundleSessionNotFound:        {Template: "Import session expired or not found"},
 	ReasonBundleSessionExpired:         {Template: "Import session expired"},
 	ReasonBundleUploadMissing:          {Template: "No file uploaded"},

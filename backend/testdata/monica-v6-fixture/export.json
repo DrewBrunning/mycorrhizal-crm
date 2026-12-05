@@ -1,0 +1,251 @@
+{
+  "version": "2.0-preview.1",
+  "app_version": "6.0.0-preview.1",
+  "exported_at": "2026-08-01T00:00:00Z",
+  "account": {
+    "structures": [],
+    "life_event_types": [],
+    "relationship_types": [
+      {"uuid": "rt-parent", "key": "parent_child", "name": "Parent / Child", "role_a": "Parent", "role_b": "Child", "is_symmetric": false},
+      {"uuid": "rt-spouse", "key": "spouse", "name": "Spouse", "role_a": "Spouse", "role_b": "Spouse", "is_symmetric": true},
+      {"uuid": "rt-friend", "key": "friend", "name": "Friend", "role_a": "Friend", "role_b": "Friend", "is_symmetric": true},
+      {"uuid": "rt-custom", "key": null, "name": "Godparent / Godchild", "role_a": "Godparent", "role_b": "Godchild", "is_symmetric": false}
+    ],
+    "vaults": [
+      {
+        "uuid": "vault-1",
+        "name": "Dunder Mifflin",
+        "description": "Everybody at the Scranton branch.",
+        "colour": "#4f8a49",
+        "contacts": [
+          {
+            "uuid": "contact-me",
+            "created_at": "2025-01-01T00:00:00Z",
+            "is_me": true,
+            "is_partial": false,
+            "is_favourite": false,
+            "is_archived": false,
+            "nickname": null,
+            "maiden_name": null,
+            "name_representations": [
+              {"is_display": true, "kind": "written", "formatted_name": null, "prefix": null, "given_name": "Michael", "additional_name": null, "family_name": "Scott", "suffix": null, "name_order": "given_first"}
+            ],
+            "avatar_file": null,
+            "values": [
+              {"section": "ways_to_connect", "field": "email", "value": "michael@dundermifflin.test", "label": "Work"},
+              {"section": "general", "field": "birthday", "value": "1965-03-15"}
+            ]
+          },
+          {
+            "uuid": "contact-pam",
+            "created_at": "2025-01-02T00:00:00Z",
+            "is_me": false,
+            "is_partial": false,
+            "is_favourite": true,
+            "is_archived": false,
+            "nickname": "Pammy",
+            "maiden_name": "Morgan",
+            "name_representations": [
+              {"is_display": true, "kind": "written", "formatted_name": null, "prefix": null, "given_name": "Pam", "additional_name": null, "family_name": "Beesly", "suffix": null, "name_order": "given_first"}
+            ],
+            "avatar_file": "file-1",
+            "values": [
+              {"section": "ways_to_connect", "field": "email", "value": "pam@dundermifflin.test", "label": "Personal"},
+              {"section": "ways_to_connect", "field": "phone", "value": "+15705551212", "label": "Work"},
+              {"section": "ways_to_connect", "field": "address", "value": {"street": "1725 Slough Avenue", "extended": "Suite 2", "po_box": null, "city": "Scranton", "region": "PA", "postal_code": "18505", "country": "United States", "country_code": "US"}, "label": "Work"},
+              {"section": "ways_to_connect", "field": "website", "value": "https://pam.example.test"},
+              {"section": "general", "field": "birthday", "value": "1980-03-25"},
+              {"section": "general", "field": "description", "value": "Receptionist and artist."},
+              {"section": "general", "field": "gender", "value": null, "list_items": ["Woman"]},
+              {"section": "general", "field": "categories", "value": null, "list_items": ["Office"]},
+              {"section": "professional", "field": "job_role", "value": "Receptionist"},
+              {"section": "professional", "field": "organisation", "value": "Dunder Mifflin"},
+              {"section": "general", "field": "hobbies", "value": null, "list_items": ["Sketching"]},
+              {"section": "general", "field": "dietary_preferences", "value": "Vegetarian"},
+              {"section": "general", "field": "star_sign", "value": "Aries"}
+            ]
+          },
+          {
+            "uuid": "contact-dwight",
+            "created_at": "2025-01-03T00:00:00Z",
+            "is_me": false,
+            "is_partial": false,
+            "is_favourite": false,
+            "is_archived": true,
+            "nickname": null,
+            "maiden_name": null,
+            "name_representations": [
+              {"is_display": true, "kind": "written", "formatted_name": null, "prefix": null, "given_name": "Dwight", "additional_name": "Kurt", "family_name": "Schrute", "suffix": null, "name_order": "given_first"}
+            ],
+            "avatar_file": null,
+            "values": [
+              {"section": "ways_to_connect", "field": "email", "value": "dwight@dundermifflin.test", "label": "Work"},
+              {"section": "general", "field": "birthday", "value": "1970-01-20", "year_is_unknown": true},
+              {"section": "general", "field": "notes", "value": "Assistant to the regional manager."}
+            ]
+          },
+          {
+            "uuid": "contact-partial",
+            "created_at": "2025-01-04T00:00:00Z",
+            "is_me": false,
+            "is_partial": true,
+            "is_favourite": false,
+            "is_archived": false,
+            "nickname": null,
+            "maiden_name": null,
+            "name_representations": [
+              {"is_display": true, "kind": "written", "formatted_name": "Partial", "given_name": null, "family_name": null}
+            ],
+            "avatar_file": null,
+            "values": []
+          },
+          {
+            "uuid": "contact-cece",
+            "created_at": "2025-01-05T00:00:00Z",
+            "is_me": false,
+            "is_partial": false,
+            "is_favourite": false,
+            "is_archived": false,
+            "nickname": null,
+            "maiden_name": null,
+            "name_representations": [
+              {"is_display": true, "kind": "written", "formatted_name": null, "given_name": "Cece", "family_name": "Halpert"}
+            ],
+            "avatar_file": null,
+            "values": [
+              {"section": "general", "field": "birthday", "value": "2018-10-01"}
+            ]
+          }
+        ],
+        "entities": [
+          {
+            "uuid": "entity-goat",
+            "created_at": "2025-02-01T00:00:00Z",
+            "entity_type": "animals",
+            "name": "Partial's goat",
+            "is_archived": false,
+            "avatar_file": null,
+            "values": [
+              {"section": "animal_general", "field": "species", "value": "Goat"}
+            ]
+          }
+        ],
+        "relationships": [
+          {
+            "uuid": "rel-parent",
+            "created_at": "2025-03-01T00:00:00Z",
+            "type": "parent_child",
+            "contact": "contact-me",
+            "other_contact": "contact-cece",
+            "status": "current",
+            "started_on": "2018-10-01",
+            "ended_on": null,
+            "notes": null
+          },
+          {
+            "uuid": "rel-spouse",
+            "created_at": "2025-03-02T00:00:00Z",
+            "type": "spouse",
+            "contact": "contact-pam",
+            "other_contact": "contact-me",
+            "status": "current",
+            "started_on": "2009-10-08",
+            "ended_on": null,
+            "notes": null
+          },
+          {
+            "uuid": "rel-custom",
+            "created_at": "2025-03-03T00:00:00Z",
+            "type": "rt-custom",
+            "contact": "contact-pam",
+            "other_contact": "contact-dwight",
+            "status": "ended",
+            "started_on": null,
+            "ended_on": "2020-01-01",
+            "notes": "A user-defined type with no neutral token."
+          }
+        ],
+        "groups": [
+          {
+            "uuid": "group-party",
+            "created_at": "2025-04-01T00:00:00Z",
+            "name": "Party planning committee",
+            "description": "Plans every party.",
+            "started_on": "2005-01-01",
+            "started_precision": "year",
+            "ended_on": null,
+            "ended_precision": "unknown",
+            "members": [
+              {"contact": "contact-pam", "role": "Chair", "joined_on": "2005-03-01", "joined_precision": "month", "left_on": null, "left_precision": "unknown"},
+              {"contact": "contact-dwight", "role": "Member", "joined_on": "2005-03-01", "joined_precision": "month", "left_on": "2020-01-01", "left_precision": "day"}
+            ],
+            "notes": [
+              {"created_at": "2025-04-02T00:00:00Z", "body": "Booked the conference room."}
+            ],
+            "files": [],
+            "life_events": [],
+            "reminders": []
+          }
+        ],
+        "life_events": [
+          {
+            "uuid": "life-lunch",
+            "created_at": "2025-05-01T00:00:00Z",
+            "type": "meal",
+            "happened_on": "2025-04-30",
+            "ended_on": null,
+            "date_precision": "day",
+            "title": "Lunch at Cugino's",
+            "narrative": "Pam and Dwight argued about the beet salad.",
+            "location": "Scranton",
+            "participants": ["contact-pam", "contact-dwight", "entity-goat"],
+            "values": [
+              {"section": "meal", "field": "dish", "value": "Chicken parm"}
+            ]
+          }
+        ],
+        "reminders": [
+          {
+            "uuid": "reminder-manual",
+            "created_at": "2025-06-01T00:00:00Z",
+            "record": "contact-pam",
+            "name": "Ask about the art school application",
+            "source": "manual",
+            "value": null,
+            "starts_on": "2026-09-01",
+            "cadence": "yearly",
+            "frequency_interval": 1,
+            "time_of_day": "09:00:00",
+            "timezone": "America/New_York",
+            "is_active": true
+          },
+          {
+            "uuid": "reminder-birthday",
+            "created_at": "2025-06-02T00:00:00Z",
+            "record": "contact-pam",
+            "name": "Birthday",
+            "source": "field_value",
+            "value": {"section": "general", "field": "birthday", "row": null},
+            "starts_on": null,
+            "cadence": "yearly",
+            "frequency_interval": 1,
+            "time_of_day": "09:00:00",
+            "timezone": "America/New_York",
+            "is_active": true
+          }
+        ],
+        "files": [
+          {
+            "uuid": "file-1",
+            "created_at": "2025-01-02T00:00:00Z",
+            "original_name": "pam.png",
+            "mime_type": "image/png",
+            "size_in_bytes": 5,
+            "checksum": "unused",
+            "data": "aGVsbG8="
+          }
+        ]
+      }
+    ]
+  }
+}
