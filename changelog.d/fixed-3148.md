@@ -1,1 +1,0 @@
-- **Android keeps your servers when signed out** ([#3148](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3148)): the sign-in screen now lists the servers you have used, so you can pick one with a tap, add another, or forget one after confirming. Clearing the server field no longer erases the saved server.

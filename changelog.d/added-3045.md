@@ -1,1 +1,0 @@
-- **Gentian theme** ([#3045](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3045)): a high-contrast, subdued off-white/off-black theme with AAA text, stronger borders and a wider focus ring; it is selected automatically when the system asks for more contrast.

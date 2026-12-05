@@ -1,1 +1,0 @@
-- **Indigo Milkcap theme** ([#3063](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3063)): a red-green safe colour theme for deuteranopia (green-weak/green-blind vision) tuned against deuteranopia simulation rather than reusing the protanopia palette, in both light and dark mode.

@@ -1,1 +1,0 @@
-- **Empty pages that explain themselves** ([#3164](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3164)): an empty Contacts, Activities or Notes page, and the empty Favorites, Birthdays and Reminders cards on the dashboard, now say what they are for and how to add the first item, with an add button where the page already has one.
