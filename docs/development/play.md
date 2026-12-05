@@ -82,10 +82,10 @@ launches, connects to a test server, and asks for no restricted/unused permissio
 
 ## Store listing
 
-Reuse `fastlane/metadata/android/en-US/` for the title, short description, icon, and feature
-graphic, but **do not reuse `full_description.txt` verbatim**: it is written for the F-Droid build
-and lists call/SMS logging, which the Play build omits. Write a Play-specific full description or
-make the shared text channel-neutral.
+Reuse `fastlane/metadata/android/en-US/` for the title, short description, icon, feature graphic,
+and full description. `full_description.txt` is deliberately channel-neutral: it names the feature
+the Play build omits (call/SMS logging) and the Firebase/GMS-free F-Droid build, so one source is
+accurate for every listing. Update it if a channel's feature set changes.
 
 Play requires at least two phone screenshots (16:9 or 9:16, 320–3840 px). Capture them from the demo
 on a real device or emulator into

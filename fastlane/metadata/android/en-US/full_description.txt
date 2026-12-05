@@ -20,12 +20,15 @@ Features:
 * CardDAV and CalDAV sync, so your phone's built-in contacts and calendar
   apps can use the same data.
 * Optional, opt-in call and SMS activity logging (never the message body),
-  processed on your own server.
+  processed on your own server. Not available in the Google Play build, which
+  omits those permissions.
 * Two-factor authentication and per-device sessions, with recovery codes.
 
-This build is the F-Droid variant: it contains no Firebase or Google Play
-Services code. Reminder notifications are delivered by the app's own
-on-device scheduler.
+The Google Play build omits call and SMS activity logging because Google Play
+restricts those permissions. The F-Droid build contains no Firebase or Google
+Play Services code; reminder notifications are delivered by the app's own
+on-device scheduler. The GitHub Releases build includes the logging feature
+and Firebase Cloud Messaging as an optional latency fast path.
 
 Mycorrhizal is free and open source software (MIT). A backend is required;
 see the project's website for deployment instructions.
