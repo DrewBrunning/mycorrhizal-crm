@@ -1,1 +1,0 @@
-- **Fix dates while reviewing an import** ([#2720](https://github.com/DrewBrunning/mycorrhizal-crm/issues/2720)): when an imported birthday or anniversary can't be read, the review step offers "Fix date" so you can enter the right one. Unfixed rows still import without the date and list a warning. Android needs a v1.8.0+ server.

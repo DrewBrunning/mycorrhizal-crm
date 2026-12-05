@@ -1,1 +1,0 @@
-- **Dashboard summary line** ([#3254](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3254), [#3257](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3257)): the dashboard now shows a one-line summary under the title, such as "25 people · 3 favorites · 1 reminder this week". Parts that are zero are left out.

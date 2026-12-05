@@ -1,1 +1,0 @@
-- **Thicker borders and visible keyboard focus on Android** ([#3107](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3107), [#3108](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3108)): the Gentian (high-contrast) theme now draws thicker borders, and moving through the app with a keyboard or D-pad shows a clear focus ring.

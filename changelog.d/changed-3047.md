@@ -1,1 +1,0 @@
-- **Consistent bordered surfaces** ([#3047](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3047)): cards, panels and the Contacts search and filter block now share one look: a subtle border, one corner radius, and padding between the content and its edge. Floating menus and dialogs keep their shadow.
