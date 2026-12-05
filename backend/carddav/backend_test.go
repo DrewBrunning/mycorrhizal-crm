@@ -305,6 +305,9 @@ func TestGetAddressObject_MultiUserIsolation(t *testing.T) {
 	pathFor := func(username, uid string) string {
 		return "/carddav/addressbooks/" + username + "/contacts/" + uid + ".vcf"
 	}
+	collectionFor := func(username string) string {
+		return "/carddav/addressbooks/" + username + "/contacts/"
+	}
 
 	if _, err := backend.PutAddressObject(ctxA, pathFor("alice", "alice-uid"), mustParseVCard(t, simpleVCard4("alice-uid", "Alice A")), nil); err != nil {
 		t.Fatalf("PutAddressObject(alice) returned error: %v", err)
@@ -313,7 +316,7 @@ func TestGetAddressObject_MultiUserIsolation(t *testing.T) {
 		t.Fatalf("PutAddressObject(bob) returned error: %v", err)
 	}
 
-	listA, err := backend.ListAddressObjects(ctxA, pathFor("alice", ""), nil)
+	listA, err := backend.ListAddressObjects(ctxA, collectionFor("alice"), nil)
 	if err != nil {
 		t.Fatalf("ListAddressObjects(alice) returned error: %v", err)
 	}
@@ -321,7 +324,7 @@ func TestGetAddressObject_MultiUserIsolation(t *testing.T) {
 		t.Fatalf("ListAddressObjects(alice) = %+v, want exactly Alice's contact", listA)
 	}
 
-	listB, err := backend.ListAddressObjects(ctxB, pathFor("bob", ""), nil)
+	listB, err := backend.ListAddressObjects(ctxB, collectionFor("bob"), nil)
 	if err != nil {
 		t.Fatalf("ListAddressObjects(bob) returned error: %v", err)
 	}
