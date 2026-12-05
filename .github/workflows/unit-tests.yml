@@ -541,7 +541,7 @@ jobs:
       # (.github/scripts/run-fuzz-targets.sh), hardened against the
       # golang/go#75804 deadline-boundary race (a clean run can be
       # intermittently reported as "context deadline exceeded"; fixed
-      # upstream in go1.27, not backported to this repo's 1.26 toolchain).
+      # upstream in go1.27).
       # Retries a deadline-only failure once and soft-fails only if it
       # repeats; a real crash still fails the step. Pinned by
       # .github/scripts/tests/run-fuzz-targets.test.sh (run in actionlint.yml).
