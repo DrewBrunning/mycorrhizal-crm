@@ -1358,6 +1358,15 @@ jobs:
       # the retry just improves the trend signal.
       - name: Run macrobenchmark
         id: macrobenchmark-attempt-1
+        # Step-level continue-on-error, like the E2E legs: a failed attempt 1
+        # must leave the job status green so the retry step's
+        # `steps.…outcome == 'failure'` condition (which carries an implicit
+        # success()) can actually run. The JOB's continue-on-error only affects
+        # the final run conclusion; it does not stop attempt 1 from failing the
+        # job before the retry step is evaluated. The helper is advisory, but
+        # the nightly tier stays zero-retry so a red nightly remains the flake
+        # signal (docs/development/testing.md, "Nightly failure alerting").
+        continue-on-error: ${{ github.event_name != 'schedule' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -1372,7 +1381,7 @@ jobs:
 
       - name: Run macrobenchmark (retry, fresh emulator)
         id: macrobenchmark-attempt-2
-        if: ${{ steps.macrobenchmark-attempt-1.outcome == 'failure' }}
+        if: ${{ steps.macrobenchmark-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
