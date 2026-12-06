@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"mycorrhizal/contactmodel"
 	apperrors "mycorrhizal/errors"
 	"mycorrhizal/internal/logtest"
 	"mycorrhizal/middleware"
@@ -11,7 +12,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -818,6 +821,132 @@ func TestCreateRelationshipEdge_DuplicateNaturalKeyConflict(t *testing.T) {
 	assert.Equal(t, int64(1), count, "a duplicate create must not insert a second edge")
 }
 
+// relationshipYear builds a year-only PartialDate for period tests.
+func relationshipYear(y int) *contactmodel.PartialDate {
+	return &contactmodel.PartialDate{Year: &y}
+}
+
+func relationshipPost(router *gin.Engine, t *testing.T, payload models.RelationshipEdgeInput) *httptest.ResponseRecorder {
+	t.Helper()
+	body, err := json.Marshal(payload)
+	require.NoError(t, err)
+	req, err := http.NewRequest("POST", "/relationship-edges", bytes.NewBuffer(body))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	return w
+}
+
+// TestCreateRelationshipEdge_AfterEndedPeriodAllowed is issue #3308: a past
+// relationship does not block a new one between the same two people, which
+// Monica v6 allows too (monicahq/monica#8052, #8056).
+func TestCreateRelationshipEdge_AfterEndedPeriodAllowed(t *testing.T) {
+	db, router := setupRouter(t)
+	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
+
+	var user models.User
+	db.First(&user)
+	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
+	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
+
+	first := models.RelationshipEdgeInput{
+		SourceID: alice.VCardUID, TargetID: bob.VCardUID, Type: "spouse_of",
+		EndDate: relationshipYear(2000),
+	}
+	require.Equal(t, http.StatusCreated, relationshipPost(router, t, first).Code)
+
+	second := models.RelationshipEdgeInput{
+		SourceID: alice.VCardUID, TargetID: bob.VCardUID, Type: "spouse_of",
+	}
+	require.Equal(t, http.StatusCreated, relationshipPost(router, t, second).Code,
+		"a relationship after an ended period must be allowed")
+
+	var count int64
+	require.NoError(t, db.Model(&models.RelationshipEdge{}).Where("user_id = ?", user.ID).Count(&count).Error)
+	assert.Equal(t, int64(2), count, "both periods must be stored")
+}
+
+// TestCreateRelationshipEdge_FutureEndDateStillBlocksDuplicate: a period that
+// has an end date but has not ended yet is still current, so the duplicate
+// guard still bites.
+func TestCreateRelationshipEdge_FutureEndDateStillBlocksDuplicate(t *testing.T) {
+	db, router := setupRouter(t)
+	router.POST("/relationship-edges", withValidated(func() any { return &models.RelationshipEdgeInput{} }), CreateRelationshipEdge)
+
+	var user models.User
+	db.First(&user)
+	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
+	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
+
+	first := models.RelationshipEdgeInput{
+		SourceID: alice.VCardUID, TargetID: bob.VCardUID, Type: "spouse_of",
+		EndDate: relationshipYear(2999),
+	}
+	require.Equal(t, http.StatusCreated, relationshipPost(router, t, first).Code)
+
+	second := models.RelationshipEdgeInput{
+		SourceID: alice.VCardUID, TargetID: bob.VCardUID, Type: "spouse_of",
+	}
+	assert.Equal(t, http.StatusConflict, relationshipPost(router, t, second).Code,
+		"a still-current period must block a duplicate")
+}
+
+// TestUpdateRelationshipEdge_EndedPeriodDateChangeAllowed: correcting the
+// dates of an ended period is allowed while a later current period exists.
+// Reviving it (clearing the end date) would create a second current edge and
+// must still be refused.
+func TestUpdateRelationshipEdge_EndedPeriodDateChangeAllowed(t *testing.T) {
+	db, router := setupRouter(t)
+	router.PUT("/relationship-edges/:id", withValidated(func() any { return &models.RelationshipEdgeInput{} }), UpdateRelationshipEdge)
+
+	var user models.User
+	db.First(&user)
+	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
+	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
+
+	ended := models.RelationshipEdge{
+		UserID: user.ID, SourceID: alice.VCardUID, TargetID: bob.VCardUID, Type: "spouse_of",
+		Source: models.RelationshipSourceUserConfirmed, Confidence: 1, Status: models.RelationshipStatusConfirmed,
+		EndDate: relationshipYear(2000),
+	}
+	require.NoError(t, db.Create(&ended).Error)
+	current := models.RelationshipEdge{
+		UserID: user.ID, SourceID: alice.VCardUID, TargetID: bob.VCardUID, Type: "spouse_of",
+		Source: models.RelationshipSourceUserConfirmed, Confidence: 1, Status: models.RelationshipStatusConfirmed,
+	}
+	require.NoError(t, db.Create(&current).Error)
+
+	put := func(payload models.RelationshipEdgeInput) *httptest.ResponseRecorder {
+		body, err := json.Marshal(payload)
+		require.NoError(t, err)
+		req, err := http.NewRequest("PUT", "/relationship-edges/"+ended.ID, bytes.NewBuffer(body))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w
+	}
+
+	fixDates := models.RelationshipEdgeInput{
+		SourceID: alice.VCardUID, TargetID: bob.VCardUID, Type: "spouse_of",
+		EndDate: relationshipYear(2001),
+	}
+	require.Equal(t, http.StatusOK, put(fixDates).Code, "correcting an ended period's dates must be allowed")
+
+	revive := models.RelationshipEdgeInput{
+		SourceID: alice.VCardUID, TargetID: bob.VCardUID, Type: "spouse_of",
+	}
+	assert.Equal(t, http.StatusConflict, put(revive).Code,
+		"reviving an ended period alongside a current one must be refused")
+}
+
 // TestCreateRelationshipEdge_DifferentTypeSameEndpointsAllowed proves the
 // natural key includes the type: the same two contacts may hold two different
 // relationship facts.
@@ -936,7 +1065,7 @@ func TestRelationshipEdgeDuplicate_DatabaseError(t *testing.T) {
 
 	aerr := relationshipEdgeDuplicate(db, &models.RelationshipEdge{
 		UserID: 1, SourceID: "a", TargetID: "b", Type: "friend_of",
-	})
+	}, time.Now())
 	require.NotNil(t, aerr)
 	assert.Equal(t, http.StatusInternalServerError, aerr.HTTPStatus)
 }

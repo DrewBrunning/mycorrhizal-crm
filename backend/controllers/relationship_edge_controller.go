@@ -4,11 +4,13 @@ import (
 	"errors"
 	"mycorrhizal/contactmodel"
 	apperrors "mycorrhizal/errors"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/middleware"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -94,7 +96,7 @@ func resolveRelationshipEndpoint(tx *gorm.DB, userID uint, fieldName, id string,
 // UpdateRelationshipEdge. edge.UserID/Status/Source/Confidence must already
 // be set by the caller before calling this (create: fresh values; update:
 // the pre-loaded row's existing values, left untouched).
-func applyRelationshipEdgeInput(db *gorm.DB, userID uint, edge *models.RelationshipEdge, input *models.RelationshipEdgeInput, quota services.UserQuota) error {
+func applyRelationshipEdgeInput(db *gorm.DB, userID uint, edge *models.RelationshipEdge, input *models.RelationshipEdgeInput, quota services.UserQuota, now time.Time) error {
 	if aerr := validateRelationshipEdgeDates(input.StartDate, input.EndDate); aerr != nil {
 		return aerr
 	}
@@ -125,14 +127,16 @@ func applyRelationshipEdgeInput(db *gorm.DB, userID uint, edge *models.Relations
 		edge.EndDate = input.EndDate
 		edge.Sensitivity = sensitivity
 
-		// Natural-key duplicate gate (issue #928). An edge is identified by
-		// (user, source, target, type); a double-clicked or replayed create
-		// must not insert the fact twice. This check is the clear 409; the
-		// unique index added by migration 000055 is the race-proof backstop
-		// and its violation is mapped to the same 409 below. On update the
-		// edge is excluded from its own lookup, but re-pointing an edge onto
-		// an existing tuple is the same duplicate.
-		if aerr := relationshipEdgeDuplicate(tx, edge); aerr != nil {
+		// Natural-key duplicate gate (issue #928, refined by #3308). An edge is
+		// identified by (user, source, target, type), but only while it is
+		// current: a relationship that ended is its own period, so two people
+		// may be linked the same way again after a break (monicahq/monica#8052,
+		// #8056). This check is the clear 409; the partial unique index from
+		// migration 000098 is the race-proof backstop and its violation is
+		// mapped to the same 409 below. On update the edge is excluded from its
+		// own lookup, but re-pointing an edge onto an existing current tuple is
+		// the same duplicate.
+		if aerr := relationshipEdgeDuplicate(tx, edge, now); aerr != nil {
 			return aerr
 		}
 
@@ -177,10 +181,18 @@ func validateRelationshipEdgeDates(start, end *contactmodel.PartialDate) *apperr
 	return nil
 }
 
-// relationshipEdgeDuplicate returns a 409 AppError when an edge with the same
-// natural key (user, source, target, type) already exists. On update the edge
-// under edit is excluded from the lookup so re-saving it is not a duplicate.
-func relationshipEdgeDuplicate(tx *gorm.DB, edge *models.RelationshipEdge) *apperrors.AppError {
+// relationshipEdgeDuplicate returns a 409 AppError when another *current* edge
+// with the same natural key (user, source, target, type) already exists. A
+// current edge is one that has not ended (models.RelationshipEdge.Ended), so a
+// past period does not block a new one; a future end date is still current. On
+// update the edge under edit is excluded from the lookup so re-saving it is not
+// a duplicate.
+func relationshipEdgeDuplicate(tx *gorm.DB, edge *models.RelationshipEdge, now time.Time) *apperrors.AppError {
+	if edge.Ended(now) {
+		// The edge being written is itself a finished period; it cannot make
+		// the pair newly current, so there is nothing to refuse.
+		return nil
+	}
 	q := tx.Model(&models.RelationshipEdge{}).Where(
 		"user_id = ? AND source_id = ? AND target_id = ? AND type = ?",
 		edge.UserID, edge.SourceID, edge.TargetID, edge.Type,
@@ -188,12 +200,14 @@ func relationshipEdgeDuplicate(tx *gorm.DB, edge *models.RelationshipEdge) *appe
 	if edge.ID != "" {
 		q = q.Where("id != ?", edge.ID)
 	}
-	var count int64
-	if err := q.Count(&count).Error; err != nil {
+	var existing []models.RelationshipEdge
+	if err := q.Find(&existing).Error; err != nil {
 		return apperrors.ErrDatabase("Failed to check for an existing relationship edge").WithError(err)
 	}
-	if count > 0 {
-		return apperrors.ErrAlreadyExists("Relationship edge")
+	for i := range existing {
+		if !existing[i].Ended(now) {
+			return apperrors.ErrAlreadyExists("Relationship edge")
+		}
 	}
 	return nil
 }
@@ -260,7 +274,7 @@ func CreateRelationshipEdge(c *gin.Context) {
 		Confidence: 1.0,
 		Status:     models.RelationshipStatusConfirmed,
 	}
-	if err := applyRelationshipEdgeInput(db, userID, &edge, input, quota); err != nil {
+	if err := applyRelationshipEdgeInput(db, userID, &edge, input, quota, clock.FromContext(c).Now()); err != nil {
 		abortRelationshipEdgeError(c, err, "Failed to save relationship edge")
 		return
 	}
@@ -395,7 +409,7 @@ func UpdateRelationshipEdge(c *gin.Context) {
 		return
 	}
 
-	if err := applyRelationshipEdgeInput(db, userID, &edge, input, services.UserQuotaFromConfig(currentConfig(c))); err != nil {
+	if err := applyRelationshipEdgeInput(db, userID, &edge, input, services.UserQuotaFromConfig(currentConfig(c)), clock.FromContext(c).Now()); err != nil {
 		abortRelationshipEdgeError(c, err, "Failed to update relationship edge")
 		return
 	}

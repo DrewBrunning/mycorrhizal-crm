@@ -71,25 +71,30 @@ type RelationshipEdge struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
-	// UserID/SourceID/TargetID/Type together form the edge's natural key:
-	// migration 000055 (issue #928) puts a unique index on the tuple so a
-	// double-clicked or replayed create cannot silently duplicate the fact.
-	// The tags mirror that index for any AutoMigrate-based test; the app's
-	// schema comes from the hand-written migration (CLAUDE.md backend trap 1).
-	UserID uint `gorm:"not null;index;uniqueIndex:idx_relationship_edges_natural_key,priority:1" json:"-"`
+	// UserID/SourceID/TargetID/Type together form the edge's natural key.
+	// Migration 000098 (issue #3308) puts a *partial* unique index on the
+	// tuple, scoped to open-ended rows (`WHERE end_date IS NULL`), so a
+	// double-clicked or replayed create cannot duplicate a current fact while
+	// two people can still be linked the same way again after an earlier
+	// period ended (monicahq/monica#8052/#8056). The application gate
+	// (relationshipEdgeDuplicate) additionally treats a future EndDate as
+	// still current. The tags mirror the index for any AutoMigrate-based
+	// test; the app's schema comes from the hand-written migration
+	// (CLAUDE.md backend trap 1).
+	UserID uint `gorm:"not null;index;uniqueIndex:idx_relationship_edges_current_key,priority:1,where:end_date IS NULL" json:"-"`
 
 	// SourceID/TargetID are Contact.VCardUID values, not Contact.ID — the
 	// graph invariant that every relationship endpoint is an entity
 	// referenced by its stable UUID, never a bare string.
-	SourceID string `gorm:"not null;index;uniqueIndex:idx_relationship_edges_natural_key,priority:2" json:"source_id" validate:"required,uuid4"`
-	TargetID string `gorm:"not null;index;uniqueIndex:idx_relationship_edges_natural_key,priority:3" json:"target_id" validate:"required,uuid4"`
+	SourceID string `gorm:"not null;index;uniqueIndex:idx_relationship_edges_current_key,priority:2,where:end_date IS NULL" json:"source_id" validate:"required,uuid4"`
+	TargetID string `gorm:"not null;index;uniqueIndex:idx_relationship_edges_current_key,priority:3,where:end_date IS NULL" json:"target_id" validate:"required,uuid4"`
 
 	// Type is the social role (e.g. "parent_of", "spouse_of") — see
 	// relationship_type_registry.go for the full registered set. The real-
 	// world nuance (biological/adoptive/step, poly descriptors, custody...)
 	// belongs in Metadata, never in a new Type token ("type = role,
 	// metadata = nature" rule).
-	Type string `gorm:"not null;index;uniqueIndex:idx_relationship_edges_natural_key,priority:4" json:"type" validate:"required,relation_type"`
+	Type string `gorm:"not null;index;uniqueIndex:idx_relationship_edges_current_key,priority:4,where:end_date IS NULL" json:"type" validate:"required,relation_type"`
 
 	// Directional is per-edge, not derived from the registry: most relation
 	// types have one conventional default (spouse_of is normally symmetric,

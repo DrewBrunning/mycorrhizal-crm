@@ -1104,8 +1104,10 @@ func parseSourceTime(s string) (time.Time, error) {
 // -- graph entity importers --------------------------------------------------
 
 // isRelationshipEdgeNaturalKeyConflict reports whether err is the SQLite
-// unique-constraint violation of the relationship_edges natural key added by
-// migration 000055 (issue #928).
+// unique-constraint violation of relationship_edges' current-key index: the
+// partial index added by migration 000098 (issue #3308), replacing the
+// full-tuple index from 000055 (issue #928). Only open-ended duplicates
+// collide now.
 func isRelationshipEdgeNaturalKeyConflict(err error) bool {
 	return strings.Contains(err.Error(), "UNIQUE constraint failed: relationship_edges")
 }
@@ -1157,12 +1159,12 @@ func importRelationships(tx *gorm.DB, userID uint, plan *ImportSourcePlan, impor
 			EndDate:     rel.EndDate,
 		}
 		if err := tx.Create(&edge).Error; err != nil {
-			// A duplicate natural key (same source/target/type already stored,
-			// whether from an earlier import row or a user-created edge) is not
-			// an import failure — the fact is already present, so the extra
-			// source row is skipped. The unique index is migration 000055
-			// (issue #928); without the explicit branch this would surface as
-			// a spurious "invalid" import issue.
+			// A duplicate open-ended edge (same source/target/type already
+			// current, whether from an earlier import row or a user-created
+			// edge) is not an import failure — the fact is already present, so
+			// the extra source row is skipped. The partial unique index is
+			// migration 000098 (issue #3308); an ended period does not collide,
+			// so a later period imports as its own edge.
 			if isRelationshipEdgeNaturalKeyConflict(err) {
 				report.appendIssue(ImportIssue{
 					Record:   record,
