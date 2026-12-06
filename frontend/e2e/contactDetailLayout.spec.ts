@@ -124,6 +124,30 @@ test.describe('Contact detail at phone width (T31)', () => {
   });
 });
 
+// Issue #3290: a contact opened directly by URL (notification, share,
+// mycorrhizal://contacts/{id}) had no in-page route back -- only the sidebar,
+// the mobile drawer or browser history. The back control is a route link, so
+// it must land on the list even when there is no in-app history.
+test.describe('Contact detail back link (#3290)', () => {
+  test('a deep-linked contact can navigate back to the contacts list', async ({ page }) => {
+    const contact = await createTestContact(page.request);
+
+    try {
+      await page.goto(`/contacts/${contact.ID}`);
+      await waitForLoading(page);
+
+      const back = page.getByRole('link', { name: 'All contacts', exact: true });
+      await expect(back).toBeVisible();
+      await expect(back).toHaveAttribute('href', '/contacts');
+
+      await back.click();
+      await expect(page).toHaveURL(/\/contacts$/);
+    } finally {
+      await deleteTestContact(page.request, contact.ID);
+    }
+  });
+});
+
 // T45: the jump nav collapses to a Select dropdown below the md breakpoint.
 test.describe('Contact detail jump-nav at mobile width (T45)', () => {
   test.use({ viewport: { width: 390, height: 844 } });

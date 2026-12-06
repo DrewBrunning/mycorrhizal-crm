@@ -1,5 +1,6 @@
 import { mdiCalendarPlus, mdiNotePlusOutline } from '@mdi/js';
 import AddIcon from '@mui/icons-material/Add';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ListIcon from '@mui/icons-material/List';
 import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 import {
@@ -18,7 +19,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import type { CadencePolicy, CadencePolicyInput } from './api/cadencePolicies';
 import { ApiError } from './api/client';
 import {
@@ -1245,6 +1246,23 @@ export default function ContactDetailPage() {
     }
   };
 
+  // Issue #3290: a route Link (not navigate(-1)) so a deep-linked contact --
+  // notification, share, mycorrhizal://contacts/{id} -- always has an in-app
+  // way back to the list, including in a standalone PWA with no browser chrome.
+  // Matches the entity detail page's control. A flat 44px min-height keeps the
+  // phone touch target without depending on a media query, and is harmless at
+  // wider widths.
+  const back = (
+    <Button
+      component={Link}
+      to="/contacts"
+      startIcon={<ArrowBackIcon />}
+      sx={{ mb: 1, minHeight: 44 }}
+    >
+      {t('contactDetail.back')}
+    </Button>
+  );
+
   if (loading) {
     return (
       <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 1, px: 2, pb: 2 }}>
@@ -1262,6 +1280,7 @@ export default function ContactDetailPage() {
     // doesn't exist (issue #1478).
     return (
       <Box sx={{ maxWidth: 800, mx: 'auto', mt: 2, p: 2 }}>
+        {back}
         <Alert
           severity="error"
           action={
@@ -1304,6 +1323,7 @@ export default function ContactDetailPage() {
 
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 1, px: 2, pb: 2 }}>
+      {back}
       <ContactFieldVisibilityDialog
         open={fieldVisibilityOpen}
         onClose={() => setFieldVisibilityOpen(false)}

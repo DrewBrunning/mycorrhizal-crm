@@ -782,6 +782,51 @@ async function renderLoaded() {
   });
 }
 
+// jsdom has no layout; MUI decides which responsive layout props apply from
+// window.matchMedia. Stubbing it simulates the phone breakpoint the same way
+// the other phone-width component tests do.
+function setPhoneViewport(phone: boolean) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: phone && query.includes('max-width'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
+}
+
+// Issue #3290: the contact page had no in-page route back, so a deep link
+// (notification, share, mycorrhizal://contacts/{id}) depended on the sidebar,
+// the mobile drawer or browser history. It now mirrors entity detail.
+test('the contact page links back to the contacts list (#3290)', async () => {
+  mockFetch();
+  await renderLoaded();
+
+  const back = screen.getByRole('link', { name: 'All contacts' });
+  expect(back).toHaveAttribute('href', '/contacts');
+  // Navigation, not a heading: the contact name stays the only <h1>.
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  expect(back.tagName).toBe('A');
+});
+
+test('the back link is present and a 44px target at phone width (#3290)', async () => {
+  setPhoneViewport(true);
+  mockFetch();
+  await renderLoaded();
+
+  const back = screen.getByRole('link', { name: 'All contacts' });
+  expect(back).toBeVisible();
+  expect(back).toHaveAttribute('href', '/contacts');
+  expect(getComputedStyle(back).minHeight).toBe('44px');
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+});
+
 test('contact-targeted custom field definitions load on mount and render with their stored value (#2447)', async () => {
   const def = (over: Partial<FieldDefinition>): FieldDefinition => ({
     id: 'def-1',

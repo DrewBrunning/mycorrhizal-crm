@@ -821,6 +821,7 @@
     }
   },
   "contactDetail": {
+    "back": "Tutti i contatti",
     "notFound": "Contatto non trovato",
     "notFoundDescription": "Questo contatto potrebbe essere stato eliminato o il link è errato.",
     "loadError": "Impossibile caricare questo contatto.",

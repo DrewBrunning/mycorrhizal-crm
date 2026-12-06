@@ -317,6 +317,42 @@ test.describe
     });
   });
 
+// Issue #3290: the contact detail page now offers a route link back to the
+// contacts list. Check it at the desktop and phone widths: visible, a 44px
+// target, keyboard-focusable, no horizontal overflow, and no new axe finding.
+// (The route scans above already cover this page at 1280px in both themes.)
+test.describe('contact detail back link (#3290)', {
+  annotation: { type: SKIP_A11Y_SCAN, description: 'scans explicitly at each viewport' },
+}, () => {
+  for (const [width, height] of [
+    [1280, 720],
+    [375, 800],
+  ] as const) {
+    test(`back link is reachable and clear at ${width}px (#3290)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await gotoWithTheme(page, `/contacts/${contactId}`, 'light');
+
+      const back = page.getByRole('link', { name: 'All contacts', exact: true });
+      await expect(back).toBeVisible();
+      await expect(back).toHaveAttribute('href', '/contacts');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+
+      const box = await back.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      await back.focus();
+      await expect(back).toBeFocused();
+
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+      await assertNoBlockingViolations(page);
+    });
+  }
+});
+
 test.describe('accessibility dialog scans', {
   annotation: { type: SKIP_A11Y_SCAN, description: 'already scans explicitly per dialog/theme' },
 }, () => {
