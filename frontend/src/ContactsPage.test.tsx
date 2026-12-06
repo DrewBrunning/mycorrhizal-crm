@@ -6,7 +6,13 @@ import { getCurrentUser } from './api/admin';
 import { type BulkOperationResult, runBulkOperation } from './api/bulkOperations';
 import { listCircles } from './api/circles';
 import { commitContactMerge, previewContactMerge } from './api/contactMerge';
-import { type Contact, favoriteContact, getContacts, unfavoriteContact } from './api/contacts';
+import {
+  type Contact,
+  favoriteContact,
+  getContactCounts,
+  getContacts,
+  unfavoriteContact,
+} from './api/contacts';
 import { getFieldDefinitions } from './api/fieldDefinitions';
 import { searchAll } from './api/search';
 import { listTags } from './api/tags';
@@ -24,6 +30,7 @@ vi.mock('./api/contacts', async (importOriginal) => {
   return {
     ...actual,
     getContacts: vi.fn(),
+    getContactCounts: vi.fn(),
     favoriteContact: vi.fn(),
     unfavoriteContact: vi.fn(),
   };
@@ -76,6 +83,7 @@ vi.mock('./auth', async (importOriginal) => {
 
 beforeEach(() => {
   vi.mocked(getContacts).mockReset();
+  vi.mocked(getContactCounts).mockReset();
   vi.mocked(favoriteContact).mockReset();
   vi.mocked(unfavoriteContact).mockReset();
   vi.mocked(listCircles).mockReset();
@@ -90,6 +98,11 @@ beforeEach(() => {
   vi.mocked(getCurrentUser).mockResolvedValue({
     enabled_contact_fields: null,
   } as never);
+  vi.mocked(getContactCounts).mockResolvedValue({
+    all: 0,
+    favorites: 0,
+    has_contact_info: 0,
+  });
   vi.mocked(listCircles).mockResolvedValue({
     circles: [],
     members: [],
@@ -229,6 +242,26 @@ test('shows the total count and requests page one at the default size of 50', as
   );
   // Nothing about the URL needs to change on page one.
   expect(screen.getByTestId('location-search')).toHaveTextContent('');
+});
+
+test('a pinned filter block adds its height to the scroll padding, and cleans up on unmount (WCAG 2.4.11)', async () => {
+  mockTwoPages();
+  const { unmount } = renderPage();
+  await screen.findByLabelText('Select Alice');
+  const block = screen.getByTestId('contacts-filter-block');
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(
+    () => ({ position: 'sticky' }) as CSSStyleDeclaration,
+  );
+  vi.spyOn(block, 'getBoundingClientRect').mockReturnValue({ height: 120 } as DOMRect);
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  expect(document.documentElement.style.scrollPaddingTop).toBe(
+    'calc(var(--app-bar-height) + 120px)',
+  );
+  unmount();
+  expect(document.documentElement.style.scrollPaddingTop).toBe('');
+  vi.restoreAllMocks();
 });
 
 test('the next-page button writes ?page= to the URL and fetches that offset', async () => {
@@ -1439,4 +1472,251 @@ test('phones: the overflow menu items and the FAB open their dialogs', async () 
 
   fireEvent.click(screen.getByRole('button', { name: 'Add Contact' }));
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
+});
+
+// #3164: an account with no contacts and no filters used to render nothing at
+// all under the toolbar. It now explains the page and offers a first-contact
+// action. A new account is never literally empty: it holds the user's own "Me"
+// card, so that card alone counts as empty too.
+const NO_CONTACTS =
+  'No one else here yet. Contacts are the people you want to keep up with — add your first one, or import a vCard or CSV file.';
+
+function mockNoContacts() {
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [],
+    next_cursor: '',
+    limit: 50,
+    total: 0,
+  } as never);
+}
+
+test('an empty account explains the page and its button opens the add dialog', async () => {
+  mockNoContacts();
+  renderPage();
+
+  const empty = await screen.findByTestId('contacts-empty');
+  expect(within(empty).getByText(NO_CONTACTS)).toBeInTheDocument();
+  fireEvent.click(within(empty).getByRole('button', { name: 'Add your first contact' }));
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+});
+
+test('phones: the empty-state button is a 44px touch target', async () => {
+  setPhoneViewport(true);
+  mockNoContacts();
+  renderPage();
+
+  const empty = await screen.findByTestId('contacts-empty');
+  const button = within(empty).getByRole('button', { name: 'Add your first contact' });
+  expect(getComputedStyle(button).minHeight).toBe('44px');
+});
+
+test('a search with no matches shows the no-results line, not the empty state', async () => {
+  mockNoContacts();
+  vi.mocked(searchAll).mockImplementation(
+    async (q: string) =>
+      ({
+        query: q,
+        resolved_relation: '',
+        contacts: [],
+        notes: [],
+        activities: [],
+      }) as never,
+  );
+  renderPage('/contacts?search=zz');
+
+  await waitFor(() => expect(screen.getByText('No results for "zz".')).toBeInTheDocument());
+  expect(screen.queryByTestId('contacts-empty')).not.toBeInTheDocument();
+});
+
+test('an active filter with no matches does not show the empty state', async () => {
+  mockNoContacts();
+  renderPage('/contacts?has_contact_info=true');
+
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenCalledWith(expect.objectContaining({ hasContactInfo: true })),
+  );
+  await waitFor(() => expect(screen.queryByTestId('contact-card')).not.toBeInTheDocument());
+  expect(screen.queryByTestId('contacts-empty')).not.toBeInTheDocument();
+});
+
+test("an account holding only the user's own card still shows the empty state below it", async () => {
+  localStorage.setItem(
+    'user_info',
+    JSON.stringify({ user_id: 1, username: 'me', self_contact_vcard_uid: 'uid-me' }),
+  );
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(1, 'uid-me', 'Me')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  } as never);
+  renderPage();
+
+  const empty = await screen.findByTestId('contacts-empty');
+  expect(within(empty).getByText(NO_CONTACTS)).toBeInTheDocument();
+  expect(screen.getByLabelText('Select Me')).toBeInTheDocument();
+  localStorage.removeItem('user_info');
+});
+
+test('one contact that is not the own card shows no empty state', async () => {
+  localStorage.setItem(
+    'user_info',
+    JSON.stringify({ user_id: 1, username: 'me', self_contact_vcard_uid: 'uid-me' }),
+  );
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(2, 'uid-ada', 'Ada')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  } as never);
+  renderPage();
+
+  await screen.findByLabelText('Select Ada');
+  expect(screen.queryByTestId('contacts-empty')).not.toBeInTheDocument();
+  localStorage.removeItem('user_info');
+});
+
+// #3048: the page's primary actions live in the PageHeader beside the <h1>, not
+// in the sticky filter surface where they read as filter controls (T111 keeps
+// search + filters pinned with the list).
+test('wider screens: Add/Import/Review render in the page header, filters stay with the list', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+
+  const header = screen.getByTestId('page-header');
+  expect(within(header).getByRole('heading', { level: 1, name: 'Contacts' })).toBeInTheDocument();
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+  const actions = screen.getByTestId('page-header-actions');
+  const add = within(actions).getByRole('button', { name: 'Add Contact' });
+  const imp = within(actions).getByRole('button', { name: 'Import' });
+  const review = within(actions).getByRole('button', { name: 'Review duplicates' });
+  // Add is the primary (filled) action; Import and Review are secondary.
+  expect(add).toHaveClass('MuiButton-contained');
+  expect(imp).toHaveClass('MuiButton-outlined');
+  expect(review).toHaveClass('MuiButton-outlined');
+  for (const button of [add, imp, review]) expect(closestSticky(button)).toBeNull();
+
+  const sticky = closestSticky(screen.getByLabelText(/search contacts/i));
+  expect(sticky).not.toBeNull();
+  expect(closestSticky(screen.getByLabelText('Only with contact info'))).toBe(sticky);
+});
+
+// --- Issue #3255: count-bearing quick-filter pills -------------------------
+
+test('count pills show the three totals and toggle the existing filter state', async () => {
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(1, 'uid-1', 'Alice'), contact(2, 'uid-2', 'Bob')],
+    next_cursor: '',
+    limit: 50,
+    total: 2,
+  });
+  vi.mocked(getContactCounts).mockResolvedValue({
+    all: 2,
+    favorites: 1,
+    has_contact_info: 1,
+  });
+
+  renderPage();
+  await screen.findByText('Alice');
+
+  const all = await screen.findByRole('button', { name: 'All 2' });
+  expect(all).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Favorites 1' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  expect(screen.getByRole('button', { name: 'Has contact info 1' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Favorites 1' }));
+  await waitFor(() =>
+    expect(screen.getByTestId('location-search').textContent).toContain('favorites=true'),
+  );
+  expect(getContacts).toHaveBeenLastCalledWith(
+    expect.objectContaining({ favorites: true, offset: 0 }),
+  );
+  expect(screen.getByRole('button', { name: 'Favorites 1' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Has contact info 1' }));
+  await waitFor(() =>
+    expect(screen.getByTestId('location-search').textContent).toContain('has_contact_info=true'),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'All 2' }));
+  await waitFor(() => {
+    const search = screen.getByTestId('location-search').textContent ?? '';
+    expect(search).not.toContain('favorites=true');
+    expect(search).not.toContain('has_contact_info=true');
+  });
+  expect(getContacts).toHaveBeenLastCalledWith(
+    expect.objectContaining({ favorites: false, hasContactInfo: false, offset: 0 }),
+  );
+});
+
+test('a zero-count pill is disabled and still shows 0', async () => {
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(1, 'uid-1', 'Alice')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  });
+  vi.mocked(getContactCounts).mockResolvedValue({ all: 1, favorites: 0, has_contact_info: 1 });
+
+  renderPage();
+  await screen.findByText('Alice');
+  const favorites = await screen.findByRole('button', { name: 'Favorites 0' });
+  expect(favorites).toBeDisabled();
+});
+
+test('counts without numbers while loading or after an error', async () => {
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(1, 'uid-1', 'Alice')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  });
+  vi.mocked(getContactCounts).mockRejectedValue(new UserFacingError('Counts unavailable'));
+
+  renderPage();
+  await screen.findByText('Alice');
+  expect(await screen.findByRole('button', { name: 'All' })).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: /^(All|Favorites|Has contact info) \d+$/ }),
+  ).toBeNull();
+});
+
+test('favoriting a row refetches the counts', async () => {
+  vi.mocked(getContacts).mockResolvedValue({
+    contacts: [contact(1, 'uid-1', 'Alice')],
+    next_cursor: '',
+    limit: 50,
+    total: 1,
+  });
+  vi.mocked(getContactCounts).mockResolvedValue({ all: 1, favorites: 0, has_contact_info: 1 });
+  vi.mocked(favoriteContact).mockResolvedValue(contact(1, 'uid-1', 'Alice', true) as never);
+
+  renderPage();
+  await screen.findByText('Alice');
+  await waitFor(() => expect(getContactCounts).toHaveBeenCalledTimes(1));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favorite' }));
+  await waitFor(() => expect(getContactCounts).toHaveBeenCalledTimes(2));
+});
+
+test('phones: the page header carries no actions (FAB + overflow menu instead)', async () => {
+  setPhoneViewport(true);
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+  expect(
+    within(screen.getByTestId('page-header')).getByRole('heading', { level: 1 }),
+  ).toBeInTheDocument();
+  expect(screen.queryByTestId('page-header-actions')).toBeNull();
 });

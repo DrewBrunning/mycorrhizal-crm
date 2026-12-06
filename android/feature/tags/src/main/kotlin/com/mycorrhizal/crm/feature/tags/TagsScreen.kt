@@ -18,14 +18,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +38,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.Tag
 import com.mycorrhizal.crm.ui.R
@@ -54,7 +52,11 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.RowAction
 import com.mycorrhizal.crm.ui.components.RowOverflowMenu
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,12 +89,7 @@ fun TagsScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -174,7 +171,7 @@ fun TagsScreen(
     state.error?.takeIf { state.tags.isNotEmpty() }?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }
@@ -213,15 +210,18 @@ private fun TagListItem(
             },
             text = { Text(stringResource(R.string.tags_delete_confirm, tag.name)) },
             confirmButton = {
-                TextButton(onClick = {
-                    onDelete()
-                    deleting = false
-                }) {
+                TextButton(
+                    onClick = {
+                        onDelete()
+                        deleting = false
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleting = false }) {
+                TextButton(onClick = { deleting = false }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -281,7 +281,7 @@ fun TagNameDialog(
         onDismissRequest = requestDismiss,
         title = { Text(title, modifier = Modifier.semantics { heading() }) },
         text = {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.tags_name)) },
@@ -291,13 +291,14 @@ fun TagNameDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(name) },
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank(),
+                modifier = Modifier.focusRing()
             ) {
                 Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = requestDismiss) {
+            TextButton(onClick = requestDismiss, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

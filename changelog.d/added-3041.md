@@ -1,1 +1,0 @@
-- **Color theme setting** ([#3041](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3041)): Settings now has a "Color theme" picker next to light/dark mode. Mycorrhizal is the only theme so far; more are coming.

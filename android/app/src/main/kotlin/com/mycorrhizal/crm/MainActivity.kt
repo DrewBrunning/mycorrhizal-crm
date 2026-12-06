@@ -11,8 +11,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.runtime.remember
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
@@ -30,9 +31,13 @@ import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
 import com.mycorrhizal.crm.feature.tracking.NotificationBuilder
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.theme.LocalAutoThemeId
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import com.mycorrhizal.crm.ui.theme.brandBarColorsFor
+import com.mycorrhizal.crm.ui.theme.resolveEffectiveThemeId
 import com.mycorrhizal.crm.ui.theme.themeColors
 import com.mycorrhizal.crm.ui.util.LocaleContextWrapper
+import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -68,11 +73,30 @@ private fun systemBarStyle(color: androidx.compose.ui.graphics.Color): SystemBar
         SystemBarStyle.dark(color.toArgbCompat())
     }
 
-/** True when [color] is light enough that the bar needs dark icons. */
-internal fun systemBarNeedsDarkIcons(color: androidx.compose.ui.graphics.Color): Boolean =
-    color.luminance() >= SYSTEM_BAR_LIGHT_LUMINANCE
+/**
+ * Issue #3270: on API 35+ `enableEdgeToEdge` installs a static `ProtectionLayout`
+ * scrim over each system bar from the launch [color]; it is drawn above the app
+ * content and never recomposed, so a live colour-theme/mode switch left the old
+ * colour visible until a restart. Pass a transparent scrim there (keeping the
+ * icon tone derived from the real colour) so the bars show the app's own
+ * theme-aware surface instead. Below API 35 the window colour setter still works
+ * and [SystemBarsEffect] re-applies it live, so keep the launch colour.
+ */
+internal fun edgeToEdgeSystemBarStyle(
+    color: androidx.compose.ui.graphics.Color,
+    sdk: Int = Build.VERSION.SDK_INT
+): SystemBarStyle = if (sdk >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+    if (systemBarNeedsDarkIcons(color)) {
+        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+    } else {
+        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+    }
+} else {
+    systemBarStyle(color)
+}
 
-private const val SYSTEM_BAR_LIGHT_LUMINANCE = 0.5f
+internal fun launchStatusBarColor(themeId: String?): androidx.compose.ui.graphics.Color =
+    brandBarColorsFor(themeId).container
 
 // Issue #722: FragmentActivity (still a ComponentActivity, so the Compose
 // setContent/edge-to-edge extensions are unchanged) is the host type
@@ -270,21 +294,30 @@ class MainActivity : FragmentActivity() {
         }
 
         // #3041: system-bar colours come from the active theme's palette
-        // (brand bar = primary.main, page bar = background.default); the icon
+        // (brand bar = the light palette's primary in both modes (#3114), page bar =
+        // background.default); the icon
         // tone follows each colour's luminance, so a theme needs no code here.
-        val launchColors = themeColors(appSettings.currentThemeId(), darkThemeAtLaunch)
+        // #3111: with no stored choice, a high system contrast level (Android 14+) picks the
+        // high-contrast theme, so the launch bars match the first composed frame.
+        val launchThemeId = resolveEffectiveThemeId(
+            stored = appSettings.currentThemeId(),
+            chosen = appSettings.currentThemeIdChosen(),
+            sdk = Build.VERSION.SDK_INT,
+            contrast = systemContrast(this)
+        )
+        val launchColors = themeColors(launchThemeId, darkThemeAtLaunch)
         enableEdgeToEdge(
-            statusBarStyle = systemBarStyle(launchColors.primaryMain),
+            statusBarStyle = edgeToEdgeSystemBarStyle(launchStatusBarColor(launchThemeId)),
             navigationBarStyle = when {
-                darkThemeAtLaunch -> systemBarStyle(launchColors.backgroundDefault)
+                darkThemeAtLaunch -> edgeToEdgeSystemBarStyle(launchColors.backgroundDefault)
 
                 // Issue #1920: API 26 cannot render dark icons on a light bar
                 // (android:windowLightNavigationBar is API 27+), so the launch
                 // window paints the bar in the brand colour instead.
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 ->
-                    systemBarStyle(launchColors.primaryMain)
+                    edgeToEdgeSystemBarStyle(launchColors.primaryMain)
 
-                else -> systemBarStyle(launchColors.backgroundDefault)
+                else -> edgeToEdgeSystemBarStyle(launchColors.backgroundDefault)
             }
         )
 
@@ -301,17 +334,33 @@ class MainActivity : FragmentActivity() {
             }
             val themeId by appSettings.themeId()
                 .collectAsStateWithLifecycle(initialValue = appSettings.currentThemeId())
-            MycorrhizalTheme(themeId = themeId, darkTheme = darkTheme) {
-                MycorrhizalApp(
-                    darkTheme = darkTheme,
-                    deepLinks = pendingDeepLink,
-                    onDeepLinkHandled = { pendingDeepLink.value = null },
-                    shares = pendingShare,
-                    onShareHandled = { pendingShare.value = null },
-                    onStartOidc = ::startOidcLogin,
-                    oidcError = oidcError,
-                    onOidcErrorShown = { oidcError.value = null }
-                )
+            val themeIdChosen by appSettings.themeIdChosen()
+                .collectAsStateWithLifecycle(initialValue = appSettings.currentThemeIdChosen())
+            // Re-read on resume and unregistered on stop, so no listener outlives the activity.
+            val contrastFlow = remember { systemContrastFlow(this@MainActivity) }
+            val contrast by contrastFlow
+                .collectAsStateWithLifecycle(initialValue = systemContrast(this@MainActivity))
+            val effectiveThemeId = resolveEffectiveThemeId(
+                stored = themeId,
+                chosen = themeIdChosen,
+                sdk = Build.VERSION.SDK_INT,
+                contrast = contrast
+            )
+            MycorrhizalTheme(themeId = effectiveThemeId, darkTheme = darkTheme) {
+                // Settings shows the theme actually in force, not the stored default.
+                val autoThemeId = effectiveThemeId.takeIf { it != themeId }
+                CompositionLocalProvider(LocalAutoThemeId provides autoThemeId) {
+                    MycorrhizalApp(
+                        darkTheme = darkTheme,
+                        deepLinks = pendingDeepLink,
+                        onDeepLinkHandled = { pendingDeepLink.value = null },
+                        shares = pendingShare,
+                        onShareHandled = { pendingShare.value = null },
+                        onStartOidc = ::startOidcLogin,
+                        oidcError = oidcError,
+                        onOidcErrorShown = { oidcError.value = null }
+                    )
+                }
             }
         }
     }

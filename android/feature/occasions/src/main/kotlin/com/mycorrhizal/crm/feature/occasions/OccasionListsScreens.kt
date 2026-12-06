@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -20,7 +21,6 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -31,7 +31,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,7 +46,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.model.network.GiftShoppingItem
@@ -55,9 +54,12 @@ import com.mycorrhizal.crm.model.network.GiftShoppingStatuses
 import com.mycorrhizal.crm.model.network.OccasionCardListSummary
 import com.mycorrhizal.crm.model.network.daysUntilOn
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ScreenTitle
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.currentToday
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
@@ -95,7 +97,7 @@ fun OccasionListsActions(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Card(modifier = Modifier.fillMaxWidth()) {
+        AppCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -128,7 +130,7 @@ fun OccasionListsActions(
                     Button(
                         onClick = viewModel::download,
                         enabled = !state.isDownloading,
-                        modifier = Modifier.testTag("occasion-card-list-share")
+                        modifier = Modifier.testTag("occasion-card-list-share").focusRing()
                     ) { Text(stringResource(R.string.occasion_card_list_share)) }
                 }
                 state.error?.let { error ->
@@ -140,8 +142,8 @@ fun OccasionListsActions(
                 }
             }
         }
-        Card(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenShoppingList)
+        AppCard(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenShoppingList).focusRing()
         ) {
             Row(
                 modifier = Modifier.padding(16.dp),
@@ -195,7 +197,10 @@ private fun CardListSummaryLine(state: OccasionCardListUiState, onRetry: () -> U
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+            TextButton(
+                onClick = onRetry,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_retry)) }
         }
 
         state.isSummaryLoading -> Text(
@@ -273,7 +278,10 @@ fun GiftShoppingListScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -281,12 +289,7 @@ fun GiftShoppingListScreen(
                     }
                 },
                 title = { ScreenTitle(text = stringResource(R.string.occasion_gift_list_title)) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         }
     ) { padding ->
@@ -308,7 +311,7 @@ fun GiftShoppingListScreen(
                         state.error?.localizedMessage().orEmpty(),
                         color = MaterialTheme.colorScheme.error
                     )
-                    TextButton(onClick = viewModel::load) {
+                    TextButton(onClick = viewModel::load, modifier = Modifier.focusRing()) {
                         Text(stringResource(R.string.action_retry))
                     }
                 }
@@ -346,7 +349,8 @@ internal fun OccasionWindowChips(
             FilterChip(
                 selected = days == window,
                 onClick = { onDaysChange(window) },
-                label = { Text(occasionWindowLabel(window)) }
+                label = { Text(occasionWindowLabel(window)) },
+                modifier = Modifier.focusRing()
             )
         }
     }
@@ -360,7 +364,7 @@ private fun occasionWindowLabel(days: Int): String {
 
 @Composable
 private fun GiftShoppingRow(item: GiftShoppingItem, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    AppCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing()) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

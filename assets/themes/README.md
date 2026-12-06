@@ -19,6 +19,23 @@ node scripts/themes/generate.mjs --target web
 node scripts/themes/generate.mjs --target android
 ```
 
+## Naming
+
+Every theme has a `label` (its name) and a `description` (one line shown under the name in the picker).
+
+- **Names are proper names, in Title Case,** drawn from the forest floor: fungi, wildflowers, lichen.
+  They are evocative, not descriptive; the swatches and the description carry the meaning.
+- **Descriptions are one sentence-case sentence.** Everyday themes describe how they look ("Crisp blue
+  on cool white."). Accessibility themes say what they are for ("Red-green safe, for deuteranopia and
+  deuteranomaly."); the medical term belongs in the description, not the name.
+- **Keys (`id`, the file name):** everyday themes are keyed by their name (`cornflower`, `inkcap`).
+  Accessibility themes keep a key that says what they are for (`deuteranopia`, `high-contrast`), so
+  the file to edit is easy to find.
+- Translations use each language's own common name for the species (Latin names are noted beside the
+  English Android strings) and its own capitalisation rules.
+
+`scripts/themes/names.test.mjs` pins the shipped names and enforces the case rules.
+
 ## Provenance
 
 Base OKLCH values were supplied directly (not derived) — see the `light`/`dark` values in the pre-#3041 `tokens.json` (now `mycorrhizal.json`).
@@ -60,7 +77,7 @@ Checked with the standard WCAG relative-luminance formula, not assumed:
 
 These four rows are the palette's **whole** AAA claim — 7:1 for those specific token pairs, not for
 every string the app renders. Secondary text on the *card* surfaces (`parchment`) is deliberately
-AA-only at 6.35:1 (light) / 6.78:1 (dark), so the app-wide accessibility gate is WCAG 2.1 **AA**, and
+AA-only at 6.35:1 (light) / 6.78:1 (dark), so the app-wide accessibility gate is WCAG 2.2 **AA**, and
 AAA is claimed only where listed here. The claim is pinned two ways so it cannot silently regress:
 `frontend/src/themeAccessibility.test.ts` recomputes these ratios from the live theme and fails if a
 pair drops below its grade, and `frontend/e2e/accessibility.spec.ts` runs axe's

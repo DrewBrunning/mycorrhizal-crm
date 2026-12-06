@@ -33,6 +33,7 @@ export function scrambledRoles(seed = 0): ThemeRoles {
     text: { primary: next(), secondary: next(), onBrand: next(), onBrandMuted: next() },
     border: { strong: next(), subtle: next() },
     divider: next(),
+    action: { selected: next(), hover: next() },
     focus: { ring: next() },
     avatar: Array.from({ length: 8 }, () => fill()),
   };
@@ -48,6 +49,7 @@ function theme(
   return {
     id,
     label: id,
+    description: `${id} description.`,
     group,
     sortOrder,
     tier,

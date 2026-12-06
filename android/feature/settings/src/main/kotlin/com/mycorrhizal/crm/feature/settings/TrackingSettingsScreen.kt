@@ -19,13 +19,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.feature.tracking.TrackingPermissions
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /** The OS permissions a [TrackingPermissionRequest] needs (issue #721). */
 private fun permissionsFor(request: TrackingPermissionRequest): Array<String> = when (request) {
@@ -252,10 +253,13 @@ fun TrackingSettingsContent(
             title = { Text(title) },
             text = { Text(body) },
             confirmButton = {
-                TextButton(onClick = confirmAction) { Text(confirmLabel) }
+                TextButton(
+                    onClick = confirmAction,
+                    modifier = Modifier.focusRing()
+                ) { Text(confirmLabel) }
             },
             dismissButton = {
-                TextButton(onClick = onPermissionDialogDismiss) {
+                TextButton(onClick = onPermissionDialogDismiss, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.settings_permission_not_now))
                 }
             }

@@ -31,6 +31,7 @@ import { createUnassignedNote, deleteNote, type Note, updateNote } from './api/n
 import AddNoteDialog from './components/AddNoteDialog';
 import DateField from './components/DateField';
 import EditTimelineItemDialog from './components/EditTimelineItemDialog';
+import FormattedDate from './components/FormattedDate';
 import ImageGallery, { noteImageGalleryApi } from './components/ImageGallery';
 import LoadError from './components/LoadError';
 import { ListSkeleton } from './components/LoadingSkeletons';
@@ -38,7 +39,6 @@ import MarkdownText from './components/MarkdownText';
 import PageHeader from './components/PageHeader';
 import StandingShareDialog from './components/StandingShareDialog';
 import { useAnnouncer } from './context/AnnouncerContext';
-import { useDateFormat } from './DateFormatProvider';
 import { useDebouncedValue } from './hooks/useDebounce';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useNotes } from './hooks/useNotes';
@@ -53,7 +53,6 @@ const NotesPage: React.FC = () => {
   const rowIdPrefix = useId();
   useDocumentTitle(t('nav.notes'));
   const { announce } = useAnnouncer();
-  const { formatDate } = useDateFormat();
   // #2174: the global search deep-links here with ?search=<query>.
   const [initialParams] = useSearchParams();
   const [searchInput, setSearchInput] = useState(initialParams.get('search') ?? '');
@@ -299,6 +298,7 @@ const NotesPage: React.FC = () => {
           />
           <ToggleButtonGroup
             exclusive
+            color="primary"
             size="small"
             value={scope}
             aria-label={t('notes.filterLabel')}
@@ -306,13 +306,9 @@ const NotesPage: React.FC = () => {
               if (next) setScope(next);
             }}
           >
-            {/* Deliberately not color="primary": MUI tints a coloured selected
-                ToggleButton with action.selected but leaves its label on
-                primary.main, which the theme standard does not check. On the
-                dark Graphite, Professional and Tritanopia palettes that pair is
-                below AA (3.86-4.33:1, #3041). The default selected style pairs
-                text.primary with the same tint. The unselected colour matches
-                OccasionsPage.tsx's matching workaround. */}
+            {/* The unselected label is text.secondary (MUI's default action.active
+                fails AA on the surface); the selected state is the theme's opaque
+                action.selected plus a primary bottom border (#3100). */}
             <ToggleButton value="all" sx={{ color: 'text.secondary' }}>
               {t('notes.filterAll')}
             </ToggleButton>
@@ -340,7 +336,7 @@ const NotesPage: React.FC = () => {
       {isInitialLoading ? (
         <ListSkeleton count={8} />
       ) : notes.length === 0 && error ? null : notes.length === 0 ? (
-        <Paper sx={{ p: 3, textAlign: 'center' }}>
+        <Paper data-testid="notes-empty" sx={{ p: 3, textAlign: 'center' }}>
           <Typography
             variant="body1"
             sx={{
@@ -353,6 +349,22 @@ const NotesPage: React.FC = () => {
                 ? t('notes.noNotesAll')
                 : t('notes.noNotes')}
           </Typography>
+          {/* #3164: an empty notebook repeats the header's create action; an
+              empty Unfiled inbox or filtered result does not. */}
+          {!hasFilters && scope === 'all' && (
+            <Button
+              variant="contained"
+              startIcon={
+                <SvgIcon>
+                  <path d={mdiNotePlusOutline} />
+                </SvgIcon>
+              }
+              onClick={handleAddNote}
+              sx={{ mt: 2, minHeight: 44 }}
+            >
+              {t('notes.addFirstNote')}
+            </Button>
+          )}
         </Paper>
       ) : (
         <Timeline
@@ -383,7 +395,7 @@ const NotesPage: React.FC = () => {
                 }}
               >
                 <Typography variant="body2" id={`${rowIdPrefix}-${note.ID}-date`}>
-                  {formatDate(calendarDateOnly(note.date))}
+                  <FormattedDate value={calendarDateOnly(note.date)} />
                 </Typography>
               </TimelineOppositeContent>
               <TimelineSeparator>

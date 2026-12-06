@@ -1,8 +1,19 @@
 {
+  "glossary": {
+    "carddav": "extensiones vCard para WebDAV, un protocolo de sincronización de contactos",
+    "caldav": "extensiones de calendario para WebDAV, un protocolo de sincronización de calendarios",
+    "api": "interfaz de programación de aplicaciones",
+    "csv": "valores separados por comas",
+    "vcf": "archivo vCard",
+    "vcard": "tarjeta de contacto virtual",
+    "json": "JavaScript Object Notation",
+    "oidc": "OpenID Connect"
+  },
   "app": {
     "title": "Mycorrhizal CRM",
     "logout": "Cerrar sesión",
     "accountMenu": "Cuenta",
+    "sendFeedback": "Enviar comentarios",
     "openNavigation": "Abrir navegación",
     "openNavigationWithPending_one": "Abrir navegación, {{count}} recurso compartido espera tu respuesta",
     "openNavigationWithPending_other": "Abrir navegación, {{count}} recursos compartidos esperan tu respuesta",
@@ -40,6 +51,7 @@
     },
     "placeholder": "Buscar contactos, notas, actividades, lugares…",
     "label": "Buscar en todo",
+    "shortcutHint": "Ctrl K",
     "open": "Buscar",
     "resultCount_one": "{{count}} resultado",
     "resultCount_other": "{{count}} resultados",
@@ -160,7 +172,11 @@
     "dismissSuggestion": "Descartar",
     "suggestionAccepted": "Hogar creado a partir de la sugerencia",
     "suggestionDismissed": "Sugerencia descartada",
-    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revíselas en Ajustes → Datos."
+    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revíselas en Ajustes → Datos.",
+    "address": "Dirección",
+    "livesAt": "Vive en",
+    "yourRole": "Rol: {{role}}",
+    "alsoHere": "También aquí:"
   },
   "circlesTags": {
     "title": "Círculos y etiquetas",
@@ -223,17 +239,26 @@
     "randomContacts": "Mantente en Contacto",
     "favorites": "Favoritos",
     "favoritesInfo": "Tus contactos marcados como favoritos: una lista de acceso rápido junto a la sugerencia aleatoria.",
-    "noFavorites": "Aún no hay favoritos",
+    "noFavorites": "Aún no hay favoritos. Los favoritos dejan a un clic a las personas con las que más hablas: marca a alguien con una estrella en Contactos o en su página.",
     "upcomingReminders": "Próximos Recordatorios",
-    "noBirthdays": "No hay cumpleaños próximos",
+    "noBirthdays": "No hay cumpleaños en las próximas dos semanas. Los cumpleaños salen de tus contactos: agrega uno en la página de un contacto para verlo aquí cuando se acerque.",
     "noContacts": "No hay contactos disponibles",
-    "noReminders": "No hay recordatorios próximos",
+    "noReminders": "No hay nada pendiente ahora. Los recordatorios te devuelven un seguimiento el día que elijas: crea uno desde la página de un contacto.",
     "yearsOld": "({{age}} años)",
     "turnsAge": "(cumplirá {{age}})",
     "birthdaysInfo": "Muestra los cumpleaños de al menos las próximas dos semanas.",
     "remindersInfo": "Muestra todos los recordatorios pendientes hasta hoy incluido. Los recordatorios permanecerán visibles hasta que se marquen como completados.",
     "stayInTouchInfo": "Muestra cinco contactos aleatorios para ayudarte a mantenerte conectado. La lista se actualiza en cada recarga de página.",
     "showingOf": "Mostrando {{shown}} de {{total}}",
+    "summaryPeople_one": "{{count}} persona",
+    "summaryPeople_other": "{{count}} personas",
+    "summaryPeople_many": "{{count}} personas",
+    "summaryFavorites_one": "{{count}} favorito",
+    "summaryFavorites_other": "{{count}} favoritos",
+    "summaryFavorites_many": "{{count}} favoritos",
+    "summaryDueWeek_one": "{{count}} recordatorio esta semana",
+    "summaryDueWeek_other": "{{count}} recordatorios esta semana",
+    "summaryDueWeek_many": "{{count}} recordatorios esta semana",
     "dueToday": "Vence hoy",
     "dueIn_one": "Vence en {{count}} día",
     "dueIn_other": "Vence en {{count}} días",
@@ -342,6 +367,7 @@
     "searchClear": "Borrar",
     "searchMinLengthHint": "Escribe al menos dos caracteres para buscar.",
     "searchNoResults": "Sin resultados para \"{{query}}\".",
+    "empty": "Aún no hay nadie más. Los contactos son las personas con las que quieres mantener el trato: agrega el primero o importa un archivo vCard o CSV.",
     "searchNotesHeader_one": "{{count}} coincidencia en notas y actividades",
     "searchNotesHeader_other": "{{count}} coincidencias en notas y actividades",
     "searchNotesHeader_many": "{{count}} coincidencias en notas y actividades",
@@ -404,6 +430,7 @@
     "addTag": "Agregar etiqueta",
     "add": {
       "button": "Agregar Contacto",
+      "addFirstContact": "Agrega tu primer contacto",
       "title": "Agregar Nuevo Contacto",
       "create": "Crear",
       "addCircle": "Agregar",
@@ -417,6 +444,20 @@
     "unfavoriteContact": "Quitar a {{name}} de favoritos",
     "favoriteError": "No se pudo actualizar el favorito",
     "onlyWithContactInfo": "Solo con datos de contacto",
+    "countPill": {
+      "all": "Todos",
+      "all_one": "Todos {{count}}",
+      "all_other": "Todos {{count}}",
+      "all_many": "Todos {{count}}",
+      "favorites": "Favoritos",
+      "favorites_one": "Favoritos {{count}}",
+      "favorites_other": "Favoritos {{count}}",
+      "favorites_many": "Favoritos {{count}}",
+      "hasContactInfo": "Con datos de contacto",
+      "hasContactInfo_one": "Con datos de contacto {{count}}",
+      "hasContactInfo_other": "Con datos de contacto {{count}}",
+      "hasContactInfo_many": "Con datos de contacto {{count}}"
+    },
     "filters": {
       "button": "Filtros",
       "buttonActive_one": "Filtros ({{count}})",
@@ -436,6 +477,9 @@
       "upload": {
         "dragDrop": "Arrastra y suelta un archivo CSV o VCF aquí, o haz clic para seleccionar",
         "chooseFile": "Elegir archivo",
+        "selectedFile": "Archivo seleccionado",
+        "continueWithFile": "Continuar con este archivo",
+        "selectedFileHint": "Se conservan sus columnas y decisiones. Elija otro archivo abajo para empezar de nuevo.",
         "maxSize": "Tamaño máximo del archivo: 50MB (VCF) / 20MB (CSV)",
         "supportedFormats": "Formatos compatibles: CSV (hoja de cálculo), VCF (vCard)",
         "pickFromDevice": "Elegir de los contactos de este dispositivo",
@@ -538,6 +582,10 @@
         "fixLastName": "Apellido",
         "fixEmail": "Correo electrónico",
         "fixPhone": "Teléfono",
+        "fixDate": "Corregir fecha",
+        "fixBirthday": "Cumpleaños",
+        "fixAnniversary": "Aniversario",
+        "dateFixSaved": "Corrección de fecha guardada",
         "saveFix": "Guardar corrección",
         "willRecheck": "Se comprobará de nuevo al importar",
         "cannotFixHere": "Este error no se puede corregir aquí: omita la fila o edite el contacto después de importar"
@@ -794,7 +842,10 @@
       "skills": "Habilidades e intereses",
       "work": "Trabajo",
       "anniversaries": "Aniversarios",
-      "entities": "Organizaciones, lugares y mascotas"
+      "entities": "Organizaciones, lugares y mascotas",
+      "withCount_one": "{{label}} ({{count}})",
+      "withCount_many": "{{label}} ({{count}})",
+      "withCount_other": "{{label}} ({{count}})"
     },
     "email": "Email",
     "phone": "Teléfono",
@@ -1030,7 +1081,8 @@
     "title": "Actividades",
     "search": "Buscar actividades...",
     "addActivity": "Agregar Actividad",
-    "noActivities": "No se encontraron actividades",
+    "addFirstActivity": "Registra tu primera actividad",
+    "noActivities": "Aún no hay actividades. Las actividades registran el tiempo que pasas con la gente (una llamada, una visita, una comida) para que veas cuándo fue el último encuentro.",
     "noResults": "Ninguna actividad coincide con los filtros",
     "fromDate": "Desde",
     "toDate": "Hasta",
@@ -1044,9 +1096,10 @@
   "notes": {
     "title": "Notas",
     "addNote": "Agregar Nota",
+    "addFirstNote": "Escribe tu primera nota",
     "search": "Buscar…",
     "noNotes": "Sin notas sin archivar",
-    "noNotesAll": "Aún no hay notas",
+    "noNotesAll": "Aún no hay notas. Las notas guardan lo que quieres recordar de las personas: escribe una ahora y asígnala a un contacto cuando quieras.",
     "filterLabel": "Mostrar",
     "filterAll": "Todas las notas",
     "filterUnfiled": "Sin archivar",
@@ -1158,6 +1211,8 @@
     }
   },
   "reminders": {
+    "groupOverdue": "Vencidos",
+    "groupUpcoming": "Próximos",
     "title": "Recordatorios",
     "occasionTitle": "Ocasión — {{title}}",
     "add": "Agregar Recordatorio",
@@ -1581,7 +1636,7 @@
       "palette": {
         "label": "Tema de color",
         "description": "Elige el esquema de color. Funciona junto con el modo claro u oscuro de arriba.",
-        "lowContrastNote": "El contraste bajo es un tema de confort opcional. Su texto y sus bordes quedan a propósito por debajo del contraste mínimo WCAG AA, así que a algunas personas les costará más leer.",
+        "lowContrastNote": "Liquen es un tema de confort opcional de bajo contraste. Su texto y sus bordes quedan a propósito por debajo del contraste mínimo WCAG AA, así que a algunas personas les costará más leer.",
         "groups": {
           "everyday": "Cotidianos",
           "seasonal": "De temporada",
@@ -1589,13 +1644,23 @@
         },
         "names": {
           "mycorrhizal": "Micorriza",
-          "professional": "Profesional",
-          "graphite": "Grafito",
-          "high-contrast": "Alto contraste",
-          "low-contrast": "Bajo contraste",
-          "protanopia": "Protanopía",
-          "deuteranopia": "Deuteranopía",
-          "tritanopia": "Tritanopía"
+          "cornflower": "Aciano",
+          "inkcap": "Coprino",
+          "high-contrast": "Genciana",
+          "low-contrast": "Liquen",
+          "protanopia": "Cortinario violeta",
+          "deuteranopia": "Lactario índigo",
+          "tritanopia": "Orquídea silvestre"
+        },
+        "descriptions": {
+          "mycorrhizal": "Verde musgo sobre crema cálido.",
+          "cornflower": "Azul nítido sobre blanco frío.",
+          "inkcap": "Escala de grises, sin color.",
+          "high-contrast": "Contraste máximo, con bordes y anillos de foco más gruesos.",
+          "low-contrast": "Menos deslumbramiento, con un contraste más suave para la sensibilidad a la luz.",
+          "protanopia": "Seguro para rojo-verde, para protanopía y protanomalía.",
+          "deuteranopia": "Seguro para rojo-verde, para deuteranopía y deuteranomalía.",
+          "tritanopia": "Seguro para azul-amarillo, para tritanopía."
         }
       }
     },
@@ -1928,7 +1993,7 @@
       "moveDown": "Mover {{name}} hacia abajo",
       "deleteDialog": {
         "title": "Eliminar Campo Personalizado",
-        "message": "¿Estás seguro de que quieres eliminar el campo \"{{fieldName}}\"? Esto eliminará el campo de todos los contactos.",
+        "message": "¿Estás seguro de que quieres eliminar el campo \"{{fieldName}}\"? Esto elimina de forma permanente los valores guardados en este campo en todos los contactos y no se puede deshacer.",
         "cancel": "Cancelar",
         "confirm": "Eliminar"
       }
@@ -2667,6 +2732,8 @@
     "thisDevice": "Este dispositivo",
     "revoke": "Revocar",
     "revokeCurrent": "Cerrar sesión",
+    "revokeNamed": "Revocar {{device}}, última actividad {{lastSeen}}",
+    "revokeNamedDuplicate": "Revocar {{device}}, última actividad {{lastSeen}} (sesión {{number}})",
     "revokeOthersButton": "Cerrar sesión en los demás dispositivos",
     "empty": "No hay sesiones activas"
   },
@@ -4384,6 +4451,7 @@
       "import_field_mapping_target_invalid": "Un valor importado solo puede ir a un campo personalizado que se aplique a los contactos",
       "import_field_mapping_unknown_field": "Elige un campo existente para «{{property}}» o elige otra acción.",
       "import_field_mappings_invalid": "{{reason}}",
+      "import_row_date_invalid": "La fila {{row}} tiene una fecha no válida. Use AAAA-MM-DD, o --MM-DD sin año",
       "import_file_unreadable": "{{reason}}",
       "integration_request_body_invalid": "{{reason}}",
       "integration_save_failed": "{{reason}}",

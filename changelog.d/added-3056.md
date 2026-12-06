@@ -1,1 +1,0 @@
-- **Graphite theme** ([#3056](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3056)): a restrained near-grayscale theme for everyday use, doubling as the monochromacy accommodation — each status colour keeps its own lightness step and stays clear of the brand greys.

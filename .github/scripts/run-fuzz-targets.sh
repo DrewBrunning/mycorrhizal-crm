@@ -7,10 +7,9 @@
 # race: a target can be reported as `context deadline exceeded` exactly when
 # -fuzztime expires while a worker is mid-execution, even though it ran its
 # full budget and found no crash. That is a coordinator reporting bug (fixed
-# upstream in go1.27, CL 804900 — not backported to the 1.26 toolchain this
-# repo runs), not a test failure; issue #712 observed it in the nightly at the
-# 2m boundary. Softening it is safe only because the crash signature is
-# unambiguous:
+# upstream in go1.27, CL 804900), not a test failure; issue #712 observed it
+# in the nightly at the 2m boundary. Softening it is safe only because the
+# crash signature is unambiguous:
 #
 #   - "Failing input written to" in the output means a REAL crash or a
 #     genuinely hung worker (verified empirically, see

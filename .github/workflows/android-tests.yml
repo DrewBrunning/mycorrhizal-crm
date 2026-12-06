@@ -55,6 +55,7 @@ permissions:
 jobs:
   # Issue #264: path-gated checks — see unit-tests.yml for the pattern.
   changes:
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
       pull-requests: read
@@ -165,8 +166,8 @@ jobs:
       # same commit. This MUST precede Set up Gradle / the first `./gradlew`
       # call: the Gradle daemon captures PATH when it starts, and the
       # buildEmbeddedServer Exec task inherits that environment. With the
-      # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.26`
-      # requirement ("go.mod requires go >= 1.26.10 (running go 1.24.13)").
+      # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.27`
+      # requirement ("go.mod requires go >= 1.27.4 (running go 1.24.13)").
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -313,6 +314,7 @@ jobs:
 
       # Issue #294: informational only, see unit-tests.yml's backend job.
       - name: Upload coverage to Codecov (lcov, gating android flag)
+        if: github.repository == 'DrewBrunning/mycorrhizal-crm'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -328,6 +330,7 @@ jobs:
       # (docs/development/coverage.md). Remove this step when that
       # comparison is done.
       - name: Upload coverage to Codecov (JaCoCo, comparison-only flag)
+        if: github.repository == 'DrewBrunning/mycorrhizal-crm'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -392,8 +395,8 @@ jobs:
       # same commit. This MUST precede Set up Gradle / the first `./gradlew`
       # call: the Gradle daemon captures PATH when it starts, and the
       # buildEmbeddedServer Exec task inherits that environment. With the
-      # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.26`
-      # requirement ("go.mod requires go >= 1.26.10 (running go 1.24.13)").
+      # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.27`
+      # requirement ("go.mod requires go >= 1.27.4 (running go 1.24.13)").
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -439,8 +442,8 @@ jobs:
       # same commit. This MUST precede Set up Gradle / the first `./gradlew`
       # call: the Gradle daemon captures PATH when it starts, and the
       # buildEmbeddedServer Exec task inherits that environment. With the
-      # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.26`
-      # requirement ("go.mod requires go >= 1.26.10 (running go 1.24.13)").
+      # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.27`
+      # requirement ("go.mod requires go >= 1.27.4 (running go 1.24.13)").
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -511,8 +514,8 @@ jobs:
       # same commit. This MUST precede Set up Gradle / the first `./gradlew`
       # call: the Gradle daemon captures PATH when it starts, and the
       # buildEmbeddedServer Exec task inherits that environment. With the
-      # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.26`
-      # requirement ("go.mod requires go >= 1.26.10 (running go 1.24.13)").
+      # runner's preinstalled Go (1.24.x) the task fails go.mod's `go >= 1.27`
+      # requirement ("go.mod requires go >= 1.27.4 (running go 1.24.13)").
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -564,7 +567,8 @@ jobs:
 
       # Issue #1133: obtainium (gold-standard) + foss (proves the
       # Firebase-free flavor builds end to end, the F-Droid precondition).
-      # Issue #1200: play too, for its restricted-permission carve-out below.
+      # Issue #1200/#1201: play too, for its restricted-permission and unused-
+      # location carve-outs below.
       - name: Assemble debug APKs (obtainium + foss + play)
         working-directory: android
         run: bash "$GITHUB_WORKSPACE/.github/scripts/gradle-retry-transient.sh" --warning-mode=fail :app:assembleObtainiumDebug :app:assembleFossDebug :app:assemblePlayDebug
@@ -628,6 +632,36 @@ jobs:
           done
           echo "OK: play omits the restricted permissions; obtainium keeps them."
 
+      # Issue #1201: MapLibre's library manifest declares location permissions,
+      # but the app never reads the device's location -- the contact map plots
+      # addresses geocoded on the server. The play flavor removes them so the
+      # Play listing does not request an unused sensitive permission (and does
+      # not have to answer Play's location/Data safety questions for data the
+      # app never collects). Keep the removal pinned: a dependency update that
+      # reintroduces them should fail here, not at Play review.
+      - name: Play APK omits unused location permissions
+        working-directory: android
+        run: |
+          aapt2="$(find "${ANDROID_HOME}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$aapt2" ]; then
+            echo "::error::aapt2 not found under ${ANDROID_HOME}/build-tools"
+            exit 1
+          fi
+          perms() {
+            "$aapt2" dump badging "$1" \
+              | grep -oE "uses-permission: name='[^']+'" \
+              | sed "s/.*name='//;s/'//" | sort -u
+          }
+          play="app/build/outputs/apk/play/debug/app-play-debug.apk"
+          for p in android.permission.ACCESS_COARSE_LOCATION android.permission.ACCESS_FINE_LOCATION; do
+            if perms "$play" | grep -qx "$p"; then
+              echo "::error::play APK requests unused location permission $p; the app never reads device location."
+              echo "::error::Remove it with tools:node=\"remove\" in app/src/play/AndroidManifest.xml."
+              exit 1
+            fi
+          done
+          echo "OK: play omits unused location permissions."
+
   # The required `Android (Gradle)` status context (main-protection ruleset,
   # release-gates.json) keeps its name and job id; it passes only when every
   # parallel leg above passed or was skipped by the path gate, so splitting the
@@ -640,7 +674,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     needs: [changes, android-unit, android-lint, android-analysis, android-assemble]
-    if: always()
+    if: always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     steps:
       - name: Every Android leg passed or was path-skipped
         env:
@@ -781,7 +815,13 @@ jobs:
         working-directory: android
         run: |
           mkdir -p app/build/flaky-attempt-1
-          cp app/build/outputs/androidTest-results/connected/*.xml app/build/flaky-attempt-1/ 2>/dev/null || true
+          # The connected results are nested per device/flavor
+          # (connected/debug/flavors/<flavor>/TEST-*.xml), so a flat *.xml
+          # glob matched nothing and the attempt-1 flake signal was lost (#3278).
+          if [ -d app/build/outputs/androidTest-results/connected ]; then
+            find app/build/outputs/androidTest-results/connected -name '*.xml' \
+              -exec cp {} app/build/flaky-attempt-1/ \;
+          fi
 
       - name: Run instrumented E2E tests (retry, fresh emulator)
         id: android-e2e-attempt-2
@@ -843,7 +883,7 @@ jobs:
         with:
           name: flake-android-api35
           path: |
-            android/app/build/outputs/androidTest-results/connected/*.xml
+            android/app/build/outputs/androidTest-results/connected/**/*.xml
             android/app/build/flaky-attempt-*/*.xml
           retention-days: 14
           if-no-files-found: ignore
@@ -889,7 +929,7 @@ jobs:
     name: Android E2E (emulator, minSdk 26)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 60
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'))
 
     steps:
       - name: Checkout repository
@@ -973,7 +1013,11 @@ jobs:
         working-directory: android
         run: |
           mkdir -p app/build/flaky-attempt-1
-          cp app/build/outputs/androidTest-results/connected/*.xml app/build/flaky-attempt-1/ 2>/dev/null || true
+          # Nested per device/flavor; see the API 35 step above (#3278).
+          if [ -d app/build/outputs/androidTest-results/connected ]; then
+            find app/build/outputs/androidTest-results/connected -name '*.xml' \
+              -exec cp {} app/build/flaky-attempt-1/ \;
+          fi
 
       - name: Run instrumented E2E tests (API 26, retry, fresh emulator)
         id: android-e2e-min-sdk-attempt-2
@@ -1022,7 +1066,7 @@ jobs:
         with:
           name: flake-android-api26
           path: |
-            android/app/build/outputs/androidTest-results/connected/*.xml
+            android/app/build/outputs/androidTest-results/connected/**/*.xml
             android/app/build/flaky-attempt-*/*.xml
           retention-days: 14
           if-no-files-found: ignore
@@ -1058,7 +1102,7 @@ jobs:
     name: Android below minSdk fails clearly (API 24)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 30
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'))
 
     steps:
       - name: Checkout repository
@@ -1134,7 +1178,7 @@ jobs:
     name: Android a11y scan (ATF, on demand)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 40
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_a11y_scan }}
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && github.event_name == 'workflow_dispatch' && inputs.run_a11y_scan
 
     steps:
       - name: Checkout repository
@@ -1209,7 +1253,11 @@ jobs:
           import xml.etree.ElementTree as ET
 
           sections = []
-          for path in sorted(glob.glob("app/build/outputs/androidTest-results/connected/*.xml")):
+          # Connected results are nested per device/flavor (#3278), so the flat
+          # glob matched nothing and this summary always claimed a clean scan.
+          for path in sorted(
+              glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+          ):
               for case in ET.parse(path).getroot().iter("testcase"):
                   failure = case.find("failure")
                   if failure is None:
@@ -1310,6 +1358,15 @@ jobs:
       # the retry just improves the trend signal.
       - name: Run macrobenchmark
         id: macrobenchmark-attempt-1
+        # Step-level continue-on-error, like the E2E legs: a failed attempt 1
+        # must leave the job status green so the retry step's
+        # `steps.…outcome == 'failure'` condition (which carries an implicit
+        # success()) can actually run. The JOB's continue-on-error only affects
+        # the final run conclusion; it does not stop attempt 1 from failing the
+        # job before the retry step is evaluated. The helper is advisory, but
+        # the nightly tier stays zero-retry so a red nightly remains the flake
+        # signal (docs/development/testing.md, "Nightly failure alerting").
+        continue-on-error: ${{ github.event_name != 'schedule' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -1324,7 +1381,7 @@ jobs:
 
       - name: Run macrobenchmark (retry, fresh emulator)
         id: macrobenchmark-attempt-2
-        if: ${{ steps.macrobenchmark-attempt-1.outcome == 'failure' }}
+        if: ${{ steps.macrobenchmark-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35

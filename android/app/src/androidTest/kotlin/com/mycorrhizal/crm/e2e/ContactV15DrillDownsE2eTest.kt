@@ -117,7 +117,11 @@ class ContactV15DrillDownsE2eTest : E2eBaseTest() {
         waitForText("Hobby")
         compose.onNodeWithText("Hobby").performClick()
         compose.onNodeWithTag("personal-info-value").performTextInput(hobbyValue)
-        clickTextWhenStable("Create")
+        // A tap is a touch injection, not a semantics OnClick invocation, so a
+        // save tap that lands while the pinned bar is still moving above the
+        // IME is reported as delivered even though the form stayed open
+        // (#3278). Re-tap until the form has actually closed.
+        clickTextUntil("Create", hasTestTag("contact-skills-list"))
 
         // The drill-down saves through the full-record PUT and reloads its rows.
         waitForText(hobbyValue)

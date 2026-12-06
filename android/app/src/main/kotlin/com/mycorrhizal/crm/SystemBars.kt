@@ -2,9 +2,23 @@ package com.mycorrhizal.crm
 
 import android.os.Build
 import android.view.Window
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
+import com.mycorrhizal.crm.ui.util.systemBarNeedsDarkIcons
 
 /**
  * Issue #1771: the system-bar icon appearance must follow the *resolved* theme
@@ -13,13 +27,21 @@ import androidx.core.view.WindowCompat
  * `onCreate`, so after a Settings -> Theme switch (which does not recreate the
  * Activity) nothing but this code updates the bars.
  *
- * `primary` is the one color role that inverts between themes (mycelium is
- * dark-toned in light mode, myceliumDark light-toned in dark mode), so a bar
- * painted `primary` needs `darkTheme` as its "light appearance" value; every
- * other role (surface, surfaceContainerLow, bone) needs `!darkTheme`.
+ * The brand bar paints the light palette's primary in both modes (#3114), so its
+ * icon tone follows that colour's luminance, not the mode; every other role
+ * (surface, surfaceContainerLow, bone) needs `!darkTheme`.
  */
-internal fun statusBarLightAppearance(darkTheme: Boolean, onPrimaryBar: Boolean): Boolean =
-    if (onPrimaryBar) darkTheme else !darkTheme
+internal fun statusBarLightAppearance(
+    darkTheme: Boolean,
+    onPrimaryBar: Boolean,
+    statusBarColor: Int
+): Boolean = if (onPrimaryBar) {
+    systemBarNeedsDarkIcons(
+        androidx.compose.ui.graphics.Color(statusBarColor)
+    )
+} else {
+    !darkTheme
+}
 
 /**
  * The navigation bar sits on bone / boneDark from API 27+ (dark icons only in
@@ -55,8 +77,22 @@ internal fun applySystemBarAppearance(
         window.statusBarColor = statusBarColor
         window.navigationBarColor = navigationBarColor
     }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        // Issue #3270: under API 35+ edge-to-edge the system may paint a
+        // launch-time contrast scrim over a transparent bar (the 3-button
+        // navigation bar stayed white in dark mode). The app draws its own
+        // theme-aware backdrop instead, before and after a live theme switch.
+        @Suppress("DEPRECATION")
+        window.isStatusBarContrastEnforced = false
+        @Suppress("DEPRECATION")
+        window.isNavigationBarContrastEnforced = false
+    }
     val controller = WindowCompat.getInsetsController(window, window.decorView)
-    controller.isAppearanceLightStatusBars = statusBarLightAppearance(darkTheme, onPrimaryBar)
+    controller.isAppearanceLightStatusBars = statusBarLightAppearance(
+        darkTheme,
+        onPrimaryBar,
+        statusBarColor
+    )
     controller.isAppearanceLightNavigationBars =
         navigationBarLightAppearance(darkTheme, Build.VERSION.SDK_INT)
 }
@@ -84,5 +120,42 @@ internal fun SystemBarsEffect(
             navigationBarColor
         )
         onDispose { }
+    }
+}
+
+/**
+ * Issue #3270: API 35+ is edge-to-edge, so `Window.statusBarColor` and
+ * `Window.navigationBarColor` are no-ops and the bars show whatever is behind
+ * them. Every screen's own surface covers the middle of the window, but a
+ * screen that does not draw into an inset could otherwise expose the launch
+ * window background — which never changes on a live theme switch. Paint the
+ * resolved bar colours behind the whole app so both bars follow the active
+ * theme/mode immediately.
+ */
+@Composable
+internal fun SystemBarBackdrop(
+    statusBarColor: Int,
+    navigationBarColor: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(modifier.fillMaxSize()) {
+        val statusColor = Color(statusBarColor)
+        val navigationColor = Color(navigationBarColor)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(statusColor)
+                .align(Alignment.TopCenter)
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsBottomHeight(WindowInsets.navigationBars)
+                .background(navigationColor)
+                .align(Alignment.BottomCenter)
+        )
+        content()
     }
 }

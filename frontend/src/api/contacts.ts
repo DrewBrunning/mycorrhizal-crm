@@ -38,6 +38,9 @@ export interface ContactAddress {
   region: string;
   postal: string;
   country: string;
+  // Opaque ISO 3166-1 alpha-2 code (vCard CC). The editor has no field for it;
+  // it is echoed back unchanged so an edit-and-save does not drop it (#3202).
+  countryCode?: string;
   // Sub-street parts (T79, backend ticket 123): vCard ADR slots 1-2 (PO box /
   // extended address) plus RFC 9554's floor, the ones a person actually
   // types. The remaining kinds (room, building, block, district, number,
@@ -726,6 +729,7 @@ export function cardAddressesToValues(
       region: find('region'),
       postal: find('postcode'),
       country: find('country') || a.countryCode || '',
+      countryCode: a.countryCode,
       pobox: find('postOfficeBox') || undefined,
       apartment: find('apartment') || undefined,
       floor: find('floor') || undefined,
@@ -833,6 +837,7 @@ function cardAddressFromFlat(a: ContactAddress): CardAddress {
   return {
     components,
     contexts: a.type ? [a.type] : undefined,
+    countryCode: a.countryCode,
     coordinates: a.coordinates,
     sensitivity: a.sensitivity,
     timeZone: a.timeZone,
@@ -1164,6 +1169,42 @@ export async function getContacts(params: GetContactsParams): Promise<ContactsRe
     total: data.total,
     hidden_count: data.hidden_count,
   };
+}
+
+// Issue #3255: the Contacts page's quick-filter totals for the current
+// search/circle/archive scope. Each value is what GET /contacts would report
+// as `total` with that pill's predicate applied.
+export interface ContactCounts {
+  all: number;
+  favorites: number;
+  has_contact_info: number;
+}
+
+export interface ContactCountsParams {
+  search?: string;
+  circle?: string;
+  includeArchived?: boolean;
+  archived?: boolean;
+  includeSensitive?: boolean;
+}
+
+export async function getContactCounts(params: ContactCountsParams = {}): Promise<ContactCounts> {
+  const { search = '', circle = '', includeArchived, archived, includeSensitive } = params;
+  const queryParams = new URLSearchParams();
+  if (search) queryParams.append('search', search);
+  if (circle) queryParams.append('circle', circle);
+  if (includeArchived) queryParams.append('include_archived', 'true');
+  if (archived !== undefined) queryParams.append('archived', archived.toString());
+  if (includeSensitive) queryParams.append('include_sensitive', 'true');
+
+  const query = queryParams.toString();
+  const response = await apiFetch(`${API_BASE_URL}/contacts/counts${query ? `?${query}` : ''}`, {
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+  return (await response.json()) as ContactCounts;
 }
 
 // getAllContacts follows next_cursor until the list is exhausted — the

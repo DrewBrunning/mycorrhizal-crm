@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.domain.repository
 
 import com.mycorrhizal.crm.model.network.AcceptHouseholdSuggestionInput
+import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
 import com.mycorrhizal.crm.model.network.DismissHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.Household
@@ -19,11 +20,17 @@ interface HouseholdRepository {
     /** A household with its members. */
     suspend fun getWithMembers(id: String): Result<HouseholdDetail>
 
-    /** Create a household; returns the created household. */
-    suspend fun create(name: String, type: String): Result<Household>
+    /** Create a household (optionally with a shared [address]); returns the created household. */
+    suspend fun create(name: String, type: String, address: Address? = null): Result<Household>
 
-    /** Update a household (name/type); returns the updated household. */
-    suspend fun update(id: String, name: String, type: String): Result<Household>
+    /**
+     * Update a household; returns the updated household. The address is always stated (#3163:
+     * the server keeps it only when the key is absent): [address] replaces it, null clears it.
+     */
+    suspend fun update(id: String, name: String, type: String, address: Address?): Result<Household>
+
+    /** The caller's households that contain [vcardUid], each with its member rows. */
+    suspend fun listForMember(vcardUid: String): Result<List<MemberHousehold>>
 
     /** Delete a household (hard delete). */
     suspend fun delete(id: String): Result<Unit>
@@ -55,3 +62,6 @@ interface HouseholdRepository {
 }
 
 data class HouseholdDetail(val household: Household, val members: List<HouseholdMember>)
+
+/** A household that contains a given contact, with all of its member rows. */
+data class MemberHousehold(val household: Household, val members: List<HouseholdMember>)

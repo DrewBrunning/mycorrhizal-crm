@@ -46,6 +46,7 @@ import com.mycorrhizal.crm.domain.repository.ContactsPage
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TagRepository
 import com.mycorrhizal.crm.model.network.Circle
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
@@ -91,6 +92,7 @@ class ContactListScreenTest {
         onCircleFilterChange: (String?) -> Unit = {},
         onIncludeArchivedChange: (Boolean) -> Unit = {},
         onIncludeFavoritesChange: (Boolean) -> Unit = {},
+        onHasContactInfoChange: (Boolean) -> Unit = {},
         onSortChange: (ContactSort) -> Unit = {},
         onToggleFavorite: (ContactSummary) -> Unit = {},
         onToggleSelection: (Int) -> Unit = {},
@@ -113,6 +115,7 @@ class ContactListScreenTest {
                     onCircleFilterChange = onCircleFilterChange,
                     onIncludeArchivedChange = onIncludeArchivedChange,
                     onIncludeFavoritesChange = onIncludeFavoritesChange,
+                    onHasContactInfoChange = onHasContactInfoChange,
                     onSortChange = onSortChange,
                     onToggleFavorite = onToggleFavorite,
                     onToggleSelection = onToggleSelection,
@@ -704,7 +707,7 @@ class ContactListScreenTest {
             onCircleFilterChange = { filter = it }
         )
 
-        composeTestRule.onNodeWithTag("circle-filter").performClick()
+        composeTestRule.onNodeWithTag("circle-filter").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Book club").performClick()
 
         assertEquals("Book club", filter)
@@ -720,6 +723,7 @@ class ContactListScreenTest {
             )
         )
 
+        composeTestRule.onNodeWithTag("circle-filter").performScrollTo()
         composeTestRule.onNodeWithText("All circles").assertIsDisplayed()
     }
 
@@ -740,7 +744,7 @@ class ContactListScreenTest {
         composeTestRule.onNodeWithTag("circle-filter")
             .assertTextContains("Neighbourhood Watch Committee", substring = true)
 
-        composeTestRule.onNodeWithTag("circle-filter").performClick()
+        composeTestRule.onNodeWithTag("circle-filter").performScrollTo().performClick()
         composeTestRule.onNodeWithText("All circles").assertIsDisplayed()
     }
 
@@ -752,7 +756,7 @@ class ContactListScreenTest {
             onIncludeArchivedChange = { toggled = it }
         )
 
-        composeTestRule.onNodeWithTag("archived-toggle").performClick()
+        composeTestRule.onNodeWithTag("archived-toggle").performScrollTo().performClick()
 
         assertEquals(true, toggled)
     }
@@ -847,6 +851,83 @@ class ContactListScreenTest {
         composeTestRule.onNodeWithTag("favorites-toggle").performClick()
 
         assertEquals(true, toggled)
+    }
+
+    // --- Issue #3258: count-bearing quick-filter chips (web #3255) -------------
+
+    @Test
+    fun `count chips show totals and include count plus state in the description`() {
+        setContent(
+            ContactListUiState(
+                isLoading = false,
+                contacts = emptyList(),
+                counts = ContactCounts(all = 12, favorites = 3, hasContactInfo = 5)
+            )
+        )
+
+        composeTestRule.onNodeWithTag("all-toggle")
+            .assertTextContains("All 12", substring = true)
+            .assertContentDescriptionEquals("All 12, selected")
+        composeTestRule.onNodeWithTag("favorites-toggle")
+            .assertTextContains("Favorites 3", substring = true)
+            .assertContentDescriptionEquals("Favorites 3, not selected")
+        composeTestRule.onNodeWithTag("has-contact-info-toggle")
+            .assertTextContains("Has contact info 5", substring = true)
+            .assertContentDescriptionEquals("Has contact info 5, not selected")
+    }
+
+    @Test
+    fun `a zero-count chip is disabled and still shows 0`() {
+        setContent(
+            ContactListUiState(
+                isLoading = false,
+                contacts = emptyList(),
+                counts = ContactCounts(all = 4, favorites = 0, hasContactInfo = 2)
+            )
+        )
+
+        composeTestRule.onNodeWithTag("favorites-toggle")
+            .assertTextContains("Favorites 0", substring = true)
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun `has contact info chip fires the callback`() {
+        var toggled: Boolean? = null
+        setContent(
+            ContactListUiState(
+                isLoading = false,
+                contacts = emptyList(),
+                counts = ContactCounts(all = 4, favorites = 2, hasContactInfo = 2)
+            ),
+            onHasContactInfoChange = { toggled = it }
+        )
+
+        composeTestRule.onNodeWithTag("has-contact-info-toggle").performClick()
+
+        assertEquals(true, toggled)
+    }
+
+    @Test
+    fun `All clears both quick filters`() {
+        var favorites: Boolean? = null
+        var contactInfo: Boolean? = null
+        setContent(
+            ContactListUiState(
+                isLoading = false,
+                contacts = emptyList(),
+                includeFavorites = true,
+                hasContactInfo = true,
+                counts = ContactCounts(all = 4, favorites = 2, hasContactInfo = 2)
+            ),
+            onIncludeFavoritesChange = { favorites = it },
+            onHasContactInfoChange = { contactInfo = it }
+        )
+
+        composeTestRule.onNodeWithTag("all-toggle").performClick()
+
+        assertEquals(false, favorites)
+        assertEquals(false, contactInfo)
     }
 
     @Test
@@ -1289,8 +1370,10 @@ class ContactListScreenTest {
         coEvery { repository.observeContacts() } returns emptyFlow()
         coEvery { repository.searchLocal(any()) } returns emptyList()
         coEvery { repository.syncContacts() } returns Result.success(Unit)
+        coEvery { repository.getContactCounts(any(), any(), any(), any()) } returns
+            Result.success(ContactCounts())
         coEvery {
-            repository.listContacts(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            repository.listContacts(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns
             Result.success(
                 ContactsPage(
@@ -1418,11 +1501,13 @@ class ContactListScreenTest {
         coEvery { repository.observeContacts() } returns emptyFlow()
         coEvery { repository.searchLocal(any()) } returns emptyList()
         coEvery { repository.syncContacts() } returns Result.success(Unit)
+        coEvery { repository.getContactCounts(any(), any(), any(), any()) } returns
+            Result.success(ContactCounts())
         // The screen also reloads on resume, so count the calls instead of scripting a sequence.
         var recovered = false
         var loads = 0
         coEvery {
-            repository.listContacts(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            repository.listContacts(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } coAnswers {
             loads += 1
             if (recovered) {

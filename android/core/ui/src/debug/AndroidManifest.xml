@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <application>
+    <application android:allowBackup="false">
+        <!--
+          allowBackup="false" repeats the value the merged app manifest already sets;
+          it is stated here so mobsfscan's android_manifest_missing_explicit_allow_backup
+          rule sees an explicit value in every manifest that declares an application.
+        -->
         <!--
           Internal theme gallery (#3055), debug builds only: this manifest and the
           class live in src/debug, so release builds contain neither. Exported so

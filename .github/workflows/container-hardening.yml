@@ -69,6 +69,7 @@ permissions:
 
 jobs:
   changes:
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
       pull-requests: read
@@ -227,6 +228,7 @@ jobs:
   # path-gated hardening job would miss. It does not need the built image.
   secret-scan:
     name: Secret scan (working tree)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

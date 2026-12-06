@@ -50,3 +50,75 @@ test('edit mode pre-fills the existing household values', () => {
   });
   expect(screen.getByLabelText('Name *')).toHaveValue('Apt 4B');
 });
+
+test('edit mode pre-fills the address and sends it back when changed', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  renderDialog({
+    onSave,
+    household: {
+      id: 'h1',
+      created_at: '',
+      updated_at: '',
+      name: 'Apt 4B',
+      type: 'roommates',
+      address: {
+        components: [
+          { kind: 'name', value: '1 Main St' },
+          { kind: 'locality', value: 'Springfield' },
+        ],
+      },
+    },
+  });
+  expect(screen.getByDisplayValue('1 Main St')).toBeInTheDocument();
+  expect(screen.getByDisplayValue('Springfield')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByDisplayValue('Springfield'), { target: { value: 'Shelbyville' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+  const sent = onSave.mock.calls[0][0];
+  expect(sent.address.components).toEqual(
+    expect.arrayContaining([
+      { kind: 'name', value: '1 Main St' },
+      { kind: 'locality', value: 'Shelbyville' },
+    ]),
+  );
+});
+
+test('an untouched address is omitted so the server keeps it', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  renderDialog({
+    onSave,
+    household: {
+      id: 'h1',
+      created_at: '',
+      updated_at: '',
+      name: 'Apt 4B',
+      type: 'roommates',
+      address: { components: [{ kind: 'name', value: '1 Main St' }] },
+    },
+  });
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Renamed' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+  expect(onSave).toHaveBeenCalledWith({ name: 'Renamed', type: 'roommates' });
+});
+
+test('removing the address sends an explicit null', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  renderDialog({
+    onSave,
+    household: {
+      id: 'h1',
+      created_at: '',
+      updated_at: '',
+      name: 'Apt 4B',
+      type: 'roommates',
+      address: { components: [{ kind: 'name', value: '1 Main St' }] },
+    },
+  });
+  fireEvent.change(screen.getByDisplayValue('1 Main St'), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+  expect(onSave).toHaveBeenCalledWith({ name: 'Apt 4B', type: 'roommates', address: null });
+});

@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -41,6 +41,8 @@ import com.mycorrhizal.crm.model.network.EntitySensitivity
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import kotlinx.coroutines.delay
 
@@ -157,7 +159,7 @@ internal fun ContactEntityLinkDialog(
                     onSelect = { role = it },
                     modifier = Modifier.testTag("contact-entity-link-role")
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = roleLabel,
                     onValueChange = { roleLabel = it.take(ROLE_LABEL_MAX) },
                     label = { Text(stringResource(R.string.contact_entity_links_role_label)) },
@@ -205,7 +207,11 @@ internal fun ContactEntityLinkDialog(
                             stringResource(R.string.contact_entity_links_primary_help),
                             modifier = Modifier.weight(1f)
                         )
-                        Switch(checked = primary, onCheckedChange = null)
+                        Switch(
+                            checked = primary,
+                            onCheckedChange = null,
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        )
                     }
                 }
                 LabelledDropdown(
@@ -229,7 +235,7 @@ internal fun ContactEntityLinkDialog(
         confirmButton = {
             TextButton(
                 enabled = !state.isSaving,
-                modifier = Modifier.testTag("contact-entity-link-save"),
+                modifier = Modifier.testTag("contact-entity-link-save").focusRing(),
                 onClick = {
                     if (editing == null && entityId == null && newName.isNullOrBlank()) {
                         entityMissing = true
@@ -253,7 +259,10 @@ internal fun ContactEntityLinkDialog(
             ) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -266,7 +275,7 @@ private fun YearField(
     onChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    OutlinedTextField(
+    ThemedOutlinedTextField(
         value = value,
         onValueChange = { onChange(it.filter(Char::isDigit).take(4)) },
         label = { Text(stringResource(label)) },
@@ -290,7 +299,7 @@ private fun EntityPicker(
     val trimmed = query.trim()
     val exact = results.any { it.name.equals(trimmed, ignoreCase = true) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
             label = { Text(stringResource(R.string.contact_entity_links_entity)) },
@@ -326,7 +335,11 @@ private fun PickRow(selected: Boolean, text: String, tag: String, onClick: () ->
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        )
         Text(text, modifier = Modifier.padding(start = 8.dp))
     }
 }
@@ -422,7 +435,7 @@ internal fun LinkOwnValueDialog(
         confirmButton = {
             TextButton(
                 enabled = value != null && !state.isSaving,
-                modifier = Modifier.testTag("contact-entity-own-link"),
+                modifier = Modifier.testTag("contact-entity-own-link").focusRing(),
                 onClick = {
                     value?.let {
                         onLink(
@@ -435,7 +448,10 @@ internal fun LinkOwnValueDialog(
             ) { Text(stringResource(R.string.contact_entity_links_from_own_link)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

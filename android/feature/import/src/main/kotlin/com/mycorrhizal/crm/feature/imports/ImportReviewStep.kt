@@ -14,11 +14,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,7 +37,13 @@ import com.mycorrhizal.crm.model.network.ImportDiagnostic
 import com.mycorrhizal.crm.model.network.ImportMergeDiff
 import com.mycorrhizal.crm.model.network.ImportRowEdit
 import com.mycorrhizal.crm.model.network.ImportRowPreview
+import com.mycorrhizal.crm.model.util.DateFieldInput
+import com.mycorrhizal.crm.model.util.DateFieldMode
+import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.DateField
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
 /**
@@ -74,6 +80,9 @@ fun ImportReviewStep(
     // forced to skip.
     val rowEditsSupported = isServerFeatureSupported(ServerFeature.IMPORT_ROW_EDITS)
     val rowEditSave = onRowEditSave.takeIf { rowEditsSupported }
+    // Issue #2720: a server older than v1.8.0 ignores the `birthday`/`anniversary` fields of a
+    // row edit, so the date rows are offered only when it understands them.
+    val dateEditsSupported = isServerFeatureSupported(ServerFeature.IMPORT_ROW_DATE_EDITS)
 
     Column(modifier = modifier.fillMaxSize()) {
         Text(
@@ -92,7 +101,10 @@ fun ImportReviewStep(
         FileDiagnosticsNotice(fileDiagnostics)
         // Nothing to resolve without a duplicate row (issue #2630).
         if (rows.any { it.duplicateMatch != null || it.batchDuplicateOf != null }) {
-            TextButton(onClick = onResolveAll, modifier = Modifier.padding(horizontal = 8.dp)) {
+            TextButton(
+                onClick = onResolveAll,
+                modifier = Modifier.padding(horizontal = 8.dp).focusRing()
+            ) {
                 Text(stringResource(R.string.import_resolve_all))
             }
         }
@@ -109,13 +121,14 @@ fun ImportReviewStep(
                     action = rowActions[row.rowIndex] ?: row.suggestedAction,
                     onActionChange = { action -> onRowActionChange(row.rowIndex, action) },
                     edit = rowEdits[row.rowIndex],
-                    onEditSave = rowEditSave
+                    onEditSave = rowEditSave,
+                    dateEditsSupported = dateEditsSupported
                 )
             }
         }
         Button(
             onClick = onConfirm,
-            modifier = Modifier.fillMaxWidth().padding(16.dp)
+            modifier = Modifier.fillMaxWidth().padding(16.dp).focusRing()
         ) {
             Text(stringResource(R.string.import_apply_decisions, decisions))
         }
@@ -173,7 +186,7 @@ private fun FilterChips(
                 label = {
                     Text(stringResource(label, rows.count { it.matches(filter, rowEdits) }))
                 },
-                modifier = Modifier.testTag(tag)
+                modifier = Modifier.testTag(tag).focusRing()
             )
         }
     }
@@ -185,8 +198,11 @@ private fun ImportRowCard(
     action: String,
     onActionChange: (String) -> Unit,
     edit: ImportRowEdit?,
-    onEditSave: ((ImportRowEdit) -> Unit)?
+    onEditSave: ((ImportRowEdit) -> Unit)?,
+    dateEditsSupported: Boolean
 ) {
+    // Issue #2720: the dates this row's warnings say were dropped, repairable in the fix form.
+    val dateConcepts = if (dateEditsSupported) row.dateWarningConcepts() else emptyList()
     val hasErrors = row.validationErrors.isNotEmpty()
     // Issue #2186: a saved fix re-enables the decision chips for an errored row.
     val fixed = hasErrors && edit != null
@@ -259,7 +275,7 @@ private fun ImportRowCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        row.diagnostics?.forEach { diagnostic ->
+        row.diagnostics?.filterNot { it.isRepairedBy(edit) }?.forEach { diagnostic ->
             // Issue #2641: adapter notes (e.g. "name taken from email"). A warning (issue #2653:
             // an invalid birthday was dropped, the row still imports) is localized by concept and
             // is not an error, so it gets the tertiary colour; info is a plain note. Not live:
@@ -281,8 +297,14 @@ private fun ImportRowCard(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        } else if (hasErrors && onEditSave != null) {
-            RowFixSection(row = row, edit = edit, onSave = onEditSave)
+        } else if (onEditSave != null && (hasErrors || dateConcepts.isNotEmpty())) {
+            RowFixSection(
+                row = row,
+                edit = edit,
+                dateConcepts = dateConcepts,
+                nameFixable = hasErrors,
+                onSave = onEditSave
+            )
         }
         row.mergeDiff?.let { MergeDiffSummary(it) }
         // #2948: the decision chips wrap onto another line as whole words at large font sizes.
@@ -301,7 +323,8 @@ private fun ImportRowCard(
                     selected = action == value,
                     onClick = { if (!hasErrors || fixed) onActionChange(value) },
                     enabled = !hasErrors || fixed,
-                    label = { Text(stringResource(label)) }
+                    label = { Text(stringResource(label)) },
+                    modifier = Modifier.focusRing()
                 )
             }
         }
@@ -313,6 +336,8 @@ private fun ImportRowCard(
 private fun RowFixSection(
     row: ImportRowPreview,
     edit: ImportRowEdit?,
+    dateConcepts: List<String>,
+    nameFixable: Boolean,
     onSave: (ImportRowEdit) -> Unit
 ) {
     var fixing by rememberSaveable(row.rowIndex) { mutableStateOf(false) }
@@ -321,10 +346,14 @@ private fun RowFixSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = { fixing = true }) {
+            TextButton(onClick = { fixing = true }, modifier = Modifier.focusRing()) {
                 Text(
                     stringResource(
-                        if (edit != null) R.string.import_row_fix_edit else R.string.import_row_fix
+                        when {
+                            edit != null -> R.string.import_row_fix_edit
+                            nameFixable -> R.string.import_row_fix
+                            else -> R.string.import_row_fix_date
+                        }
                     )
                 )
             }
@@ -351,42 +380,101 @@ private fun RowFixSection(
             }
         )
     }
+    // The warned date was dropped by the importer, so the field starts empty and only a typed
+    // value is sent.
+    val dateDraft = remember(row.rowIndex) {
+        mutableStateOf(
+            dateConcepts.associateWith { concept ->
+                (if (concept == DATE_BIRTHDAY) edit?.birthday else edit?.anniversary).orEmpty()
+            }
+        )
+    }
+    // Issue #3268: the date field reports a complete valid value as it is typed.
+    // Saving from this form must not accept a half-typed/invalid date, and the
+    // error must stay visible instead of closing the form over it.
+    val dateFormat = LocalDateFormat.current
+    val dateValidity = remember(row.rowIndex) { mutableStateMapOf<String, Boolean>() }
+    var attemptedSave by remember(row.rowIndex) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FIX_FIELDS.forEach { key ->
-            OutlinedTextField(
-                value = draft.value.getValue(key),
-                onValueChange = { draft.value = draft.value + (key to it) },
-                label = { Text(stringResource(fixLabelRes(key))) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("import-fix-$key")
+        if (nameFixable) {
+            FIX_FIELDS.forEach { key ->
+                ThemedOutlinedTextField(
+                    value = draft.value.getValue(key),
+                    onValueChange = { draft.value = draft.value + (key to it) },
+                    label = { Text(stringResource(fixLabelRes(key))) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("import-fix-$key")
+                )
+            }
+        }
+        dateConcepts.forEach { concept ->
+            val valid = dateValidity[concept] != false
+            DateField(
+                value = dateDraft.value.getValue(concept),
+                onValueChange = { dateDraft.value = dateDraft.value + (concept to it) },
+                label = stringResource(
+                    if (concept ==
+                        DATE_BIRTHDAY
+                    ) {
+                        R.string.import_field_birthday
+                    } else {
+                        R.string.import_field_anniversary
+                    }
+                ),
+                mode = DateFieldMode.PARTIAL,
+                testTag = "import-fix-$concept",
+                modifier = Modifier.fillMaxWidth(),
+                errorText = if (attemptedSave && !valid) {
+                    stringResource(
+                        R.string.date_field_error_invalid,
+                        DateFieldInput.pattern(dateFormat, allowYearless = true)
+                    )
+                } else {
+                    null
+                },
+                onValidityChange = { dateValidity[concept] = it }
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                // Only the fields the user actually changed are sent; "" removes an entry.
-                val changed = FIX_FIELDS.filter {
-                    draft.value.getValue(
-                        it
-                    ) != original.getValue(it)
-                }
-                    .associateWith { draft.value.getValue(it) }
-                onSave(
-                    ImportRowEdit(
-                        rowIndex = row.rowIndex,
-                        firstname = changed["firstname"],
-                        lastname = changed["lastname"],
-                        email = changed["email"],
-                        phone = changed["phone"]
+            Button(
+                onClick = {
+                    attemptedSave = true
+                    // Issue #3268: an invalid or half-typed date is rejected in
+                    // place; the field shows why and the form stays open.
+                    if (dateConcepts.any { dateValidity[it] == false }) return@Button
+                    // Only the fields the user actually changed are sent; "" removes an entry.
+                    val changed = FIX_FIELDS.filter {
+                        nameFixable &&
+                            draft.value.getValue(
+                                it
+                            ) != original.getValue(it)
+                    }
+                        .associateWith { draft.value.getValue(it) }
+                    onSave(
+                        ImportRowEdit(
+                            rowIndex = row.rowIndex,
+                            firstname = changed["firstname"],
+                            lastname = changed["lastname"],
+                            email = changed["email"],
+                            phone = changed["phone"],
+                            birthday = dateDraft.value[DATE_BIRTHDAY]?.takeIf { it.isNotBlank() },
+                            anniversary = dateDraft.value[DATE_ANNIVERSARY]?.takeIf { it.isNotBlank() }
+                        )
                     )
-                )
-                fixing = false
-            }) { Text(stringResource(R.string.import_row_fix_save)) }
+                    fixing = false
+                },
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.import_row_fix_save)) }
             TextButton(
-                onClick = { fixing = false }
+                onClick = { fixing = false },
+                modifier = Modifier.focusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     }
 }
+
+private const val DATE_BIRTHDAY = "birthday"
+private const val DATE_ANNIVERSARY = "anniversary"
 
 private val FIX_FIELDS = listOf("firstname", "lastname", "email", "phone")
 

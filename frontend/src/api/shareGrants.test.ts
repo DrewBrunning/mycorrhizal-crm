@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { errorEnvelope, mockApi, setupMswServer } from '../test/mswServer';
 import {
   acceptShareGrant,
+  createShareBlock,
   createShareGrant,
   declineShareGrant,
   deleteShareBlock,
@@ -135,6 +136,14 @@ describe('shareGrants api', () => {
     const calls = mockApi('delete', '/share-grants/blocks/3', new Response(null, { status: 204 }));
     await deleteShareBlock(3);
     expect(calls[0].method).toBe('DELETE');
+  });
+
+  test('createShareBlock posts the sender user id and returns the block', async () => {
+    const calls = mockApi('post', '/share-grants/blocks', {
+      block: { user_id: 3, username: 'eve', created_at: '2026-01-01T00:00:00Z' },
+    });
+    expect((await createShareBlock(3)).username).toBe('eve');
+    expect(calls[0].body).toEqual({ user_id: 3 });
   });
 
   test('notifications and mark-read', async () => {

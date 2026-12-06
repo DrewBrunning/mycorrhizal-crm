@@ -14,10 +14,9 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,8 +41,11 @@ import com.mycorrhizal.crm.model.network.IMPORT_FIELD_ACTION_IGNORE
 import com.mycorrhizal.crm.model.network.IMPORT_FIELD_ACTION_MAP
 import com.mycorrhizal.crm.model.network.ImportFieldMapping
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Issue #514 / #2183 / #2523: the "Custom fields" step between upload and review. Mirrors web's
@@ -97,7 +99,7 @@ internal fun CustomFieldsStep(
         Button(
             onClick = actions::continueFromCustomFields,
             enabled = canContinue,
-            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("vcf-cf-continue")
+            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("vcf-cf-continue").focusRing()
         ) {
             Text(stringResource(R.string.import_vcf_cf_continue))
         }
@@ -128,7 +130,7 @@ private fun CandidateCard(
             }
         }
     }
-    Card(modifier = Modifier.fillMaxWidth().testTag("vcf-cf-card-$name")) {
+    AppCard(modifier = Modifier.fillMaxWidth().testTag("vcf-cf-card-$name")) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -185,7 +187,7 @@ private fun CandidateCard(
                 )
 
                 IMPORT_FIELD_ACTION_CREATE -> {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = mapping.label.orEmpty(),
                         onValueChange = onLabelChange,
                         label = { Text(stringResource(R.string.import_vcf_cf_label)) },
@@ -231,7 +233,12 @@ private fun ActionOption(
             .padding(vertical = 4.dp)
             .testTag(tag)
     ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            enabled = enabled,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        )
         Column(modifier = Modifier.padding(start = 12.dp)) {
             Text(
                 stringResource(labelRes),

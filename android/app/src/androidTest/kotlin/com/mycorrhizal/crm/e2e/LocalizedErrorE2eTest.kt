@@ -2,12 +2,8 @@ package com.mycorrhizal.crm.e2e
 
 import android.os.Build
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mycorrhizal.crm.data.repository.AppLocale
@@ -61,15 +57,22 @@ class LocalizedErrorE2eTest : E2eBaseTest() {
 
     @Test
     fun wrongPasswordShowsTheTranslatedReasonCodeNotTheServerMessage() {
-        replaceTextInField("Server-URL", E2eConfig.serverUrl)
-        replaceTextInField("Benutzername oder E-Mail", E2eConfig.SEED_EMAIL)
-        // "Passwort" also labels the mode-segmented button (LoginScreenTest's idiom).
-        waitForText("Passwort")
-        compose.onNode(hasText("Passwort") and hasSetTextAction())
-            .performTextInput(WRONG_PASSWORD)
-        compose.onNodeWithText(GERMAN_SIGN_IN).performClick()
-
-        waitForText(GERMAN_INVALID_CREDENTIALS)
+        // Reuses the shared submit/retry loop (issue #3285): this suite used to
+        // click once, so a swallowed tap on the loaded emulator produced no
+        // `/login` request at all and this wait just timed out.
+        compose.submitLoginUntil(
+            expected = hasText(GERMAN_INVALID_CREDENTIALS),
+            labels = LoginFormLabels(
+                signIn = GERMAN_SIGN_IN,
+                serverUrl = "Server-URL",
+                username = "Benutzername oder E-Mail",
+                password = "Passwort",
+                submit = GERMAN_SIGN_IN
+            ),
+            serverUrl = E2eConfig.serverUrl,
+            username = E2eConfig.SEED_EMAIL,
+            password = WRONG_PASSWORD
+        )
         assertTrue(
             "the English server message must not be shown",
             compose.onAllNodesWithText(ENGLISH_INVALID_CREDENTIALS).fetchSemanticsNodes().isEmpty()

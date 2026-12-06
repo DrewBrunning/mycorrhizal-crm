@@ -8,10 +8,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
 /**
@@ -219,11 +220,19 @@ fun AdministrationSettingsContent(
 fun AboutSettingsScreen(
     onBack: () -> Unit,
     onLicenses: () -> Unit = {},
+    onGlossary: () -> Unit = {},
+    onSendFeedback: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     SettingsScaffold(title = stringResource(R.string.settings_about), onBack = onBack) { padding ->
-        AboutSettingsContent(state = state, onLicenses = onLicenses, modifier = padding)
+        AboutSettingsContent(
+            state = state,
+            onLicenses = onLicenses,
+            onGlossary = onGlossary,
+            onSendFeedback = onSendFeedback,
+            modifier = padding
+        )
     }
 }
 
@@ -237,7 +246,9 @@ fun AboutSettingsScreen(
 fun AboutSettingsContent(
     state: SettingsUiState,
     modifier: Modifier = Modifier,
-    onLicenses: () -> Unit = {}
+    onLicenses: () -> Unit = {},
+    onGlossary: () -> Unit = {},
+    onSendFeedback: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val dash = stringResource(R.string.settings_value_placeholder)
@@ -287,10 +298,21 @@ fun AboutSettingsContent(
                         )
                     )
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 Text(label)
             }
+            // Issue #3237: the in-app route to report an accessibility barrier
+            // or give feedback (Android counterpart of the web account menu).
+            SettingsNavigationRow(
+                title = stringResource(R.string.settings_about_feedback),
+                onClick = onSendFeedback
+            )
+            // Issue #3236: Android's equivalent of the web's <abbr> explanations.
+            SettingsNavigationRow(
+                title = stringResource(R.string.settings_about_glossary),
+                onClick = onGlossary
+            )
             // Issue #1880: attribution required by the dependencies the APK/AAB
             // distributes, generated at build time by AboutLibraries.
             SettingsNavigationRow(

@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 
 /**
  * Debounced contact-search field shared by the note and activity forms'
@@ -42,7 +42,7 @@ fun ContactSearchField(
     hiddenMatchCount: Int = 0
 ) {
     Column(modifier = modifier) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
             label = { Text(stringResource(labelRes)) },

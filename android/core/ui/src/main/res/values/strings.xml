@@ -19,11 +19,27 @@
     <string name="dashboard_no_favorites">No favorites yet</string>
     <string name="dashboard_no_birthdays">No upcoming birthdays</string>
     <string name="dashboard_no_reminders">No upcoming reminders</string>
+    <string name="dashboard_no_favorites_body">Favorites keep the people you check in with most one click away — star someone in Contacts or on their page.</string>
+    <string name="dashboard_no_birthdays_body">Birthdays come from your contacts — add one on a contact\'s page to see it here as it comes up.</string>
+    <string name="dashboard_no_reminders_body">Reminders bring a follow-up back to you on the day you choose — set one from a contact\'s page.</string>
     <string name="dashboard_no_contacts">No contacts available</string>
     <!-- Issue #1824: "Showing N of M" caption under a dashboard block the server capped; quantity follows the total (M). -->
     <plurals name="dashboard_showing_of_total">
         <item quantity="one">Showing %1$d of %2$d</item>
         <item quantity="other">Showing %1$d of %2$d</item>
+    </plurals>
+    <!-- Issue #3257: dashboard summary line parts, joined with " · " in code. -->
+    <plurals name="dashboard_summary_people">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <plurals name="dashboard_summary_favorites">
+        <item quantity="one">%1$d favorite</item>
+        <item quantity="other">%1$d favorites</item>
+    </plurals>
+    <plurals name="dashboard_summary_due_week">
+        <item quantity="one">%1$d reminder this week</item>
+        <item quantity="other">%1$d reminders this week</item>
     </plurals>
     <plurals name="dashboard_years_old">
         <item quantity="one">(%1$d year old)</item>
@@ -69,6 +85,12 @@
     <string name="login_connect_to_server">Connect to your Mycorrhizal server</string>
     <string name="login_server_url">Server URL</string>
     <string name="login_server_url_hint">https://crm.example.com</string>
+    <string name="login_saved_servers">Saved servers</string>
+    <string name="login_add_server">Add a server</string>
+    <string name="login_forget_server">Forget %1$s</string>
+    <string name="login_forget_server_title">Forget this server?</string>
+    <string name="login_forget_server_body">Remove %1$s from this device? Its saved sign-in is discarded. Your data on the server is not affected.</string>
+    <string name="login_forget_server_confirm">Forget</string>
     <string name="login_mode_password">Password</string>
     <string name="login_username_or_email">Username or email</string>
     <string name="login_api_token">API token</string>
@@ -165,6 +187,24 @@
     <string name="contacts_show_archived">Show archived</string>
     <!-- Issue #212: the favorites-only lens, mirroring the archived switch (web #173). -->
     <string name="contacts_show_favorites">Show favorites</string>
+    <!-- Issue #3258 (web #3255): count-bearing quick-filter chips. -->
+    <string name="contacts_filter_all">All</string>
+    <string name="contacts_filter_has_contact_info">Has contact info</string>
+    <string name="contacts_filter_selected">selected</string>
+    <string name="contacts_filter_not_selected">not selected</string>
+    <string name="contacts_filter_chip_description">%1$s, %2$s</string>
+    <plurals name="contacts_count_all">
+        <item quantity="one">All %1$d</item>
+        <item quantity="other">All %1$d</item>
+    </plurals>
+    <plurals name="contacts_count_favorites">
+        <item quantity="one">Favorites %1$d</item>
+        <item quantity="other">Favorites %1$d</item>
+    </plurals>
+    <plurals name="contacts_count_has_contact_info">
+        <item quantity="one">Has contact info %1$d</item>
+        <item quantity="other">Has contact info %1$d</item>
+    </plurals>
     <string name="contacts_select_mode">Select contacts</string>
     <string name="contacts_exit_select_mode">Exit selection</string>
     <plurals name="contacts_selected_count">
@@ -663,6 +703,27 @@
     <string name="settings_about_server_built">Server built</string>
     <string name="settings_about_copy">Copy build details</string>
     <string name="settings_about_licenses">Third-party licenses</string>
+    <string name="settings_about_feedback">Send feedback</string>
+    <string name="settings_about_glossary">Glossary</string>
+    <string name="glossary_entry">%1$s — %2$s</string>
+    <string name="cd_import_step">Step %1$d of %2$d</string>
+    <string name="glossary_term_carddav">CardDAV</string>
+    <string name="glossary_term_caldav">CalDAV</string>
+    <string name="glossary_term_api">API</string>
+    <string name="glossary_term_csv">CSV</string>
+    <string name="glossary_term_vcf">VCF</string>
+    <string name="glossary_term_vcard">vCard</string>
+    <string name="glossary_term_json">JSON</string>
+    <string name="glossary_term_oidc">OIDC</string>
+    <string name="glossary_carddav">vCard Extensions to WebDAV, a contact sync protocol</string>
+    <string name="glossary_caldav">Calendaring Extensions to WebDAV, a calendar sync protocol</string>
+    <string name="glossary_api">Application Programming Interface</string>
+    <string name="glossary_csv">Comma-Separated Values</string>
+    <string name="glossary_vcf">vCard file</string>
+    <string name="glossary_vcard">virtual contact card</string>
+    <string name="glossary_json">JavaScript Object Notation</string>
+    <string name="glossary_oidc">OpenID Connect</string>
+    <string name="cd_machine_readable_date">%1$s, ISO 8601 %2$s</string>
     <string name="settings_licenses_title">Third-party licenses</string>
     <string name="settings_licenses_empty">No license information is available in this build.</string>
     <string name="settings_licenses_expanded">Expanded</string>
@@ -685,18 +746,35 @@
     <string name="settings_theme_light">Light mode</string>
     <string name="settings_theme_dark">Dark mode</string>
     <string name="settings_color_theme">Colour theme</string>
+    <string name="settings_color_theme_current">Colour theme: %1$s</string>
     <string name="settings_theme_group_everyday">Everyday</string>
     <string name="settings_theme_group_seasonal">Seasonal</string>
     <string name="settings_theme_group_accessibility">Accessibility</string>
+    <!-- mycorrhiza -->
     <string name="theme_mycorrhizal">Mycorrhizal</string>
-    <string name="theme_professional">Professional</string>
-    <string name="theme_graphite">Graphite</string>
-    <string name="theme_high_contrast">High contrast</string>
-    <string name="theme_low_contrast">Low contrast</string>
-    <string name="theme_protanopia">Protanopia</string>
-    <string name="theme_deuteranopia">Deuteranopia</string>
-    <string name="theme_tritanopia">Tritanopia</string>
-    <string name="settings_theme_low_contrast_note">Low contrast is an opt-in comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.</string>
+    <string name="theme_mycorrhizal_description">Moss green on warm cream.</string>
+    <!-- Centaurea cyanus -->
+    <string name="theme_cornflower">Cornflower</string>
+    <string name="theme_cornflower_description">Crisp blue on cool white.</string>
+    <!-- Coprinopsis atramentaria -->
+    <string name="theme_inkcap">Inkcap</string>
+    <string name="theme_inkcap_description">Greyscale, with no colour.</string>
+    <!-- Gentiana (gentian) -->
+    <string name="theme_high_contrast">Gentian</string>
+    <string name="theme_high_contrast_description">Maximum contrast, with thicker borders and focus rings.</string>
+    <!-- lichen -->
+    <string name="theme_low_contrast">Lichen</string>
+    <string name="theme_low_contrast_description">Reduced glare, with softer contrast for light sensitivity.</string>
+    <!-- Cortinarius violaceus -->
+    <string name="theme_protanopia">Violet Cort</string>
+    <string name="theme_protanopia_description">Red-green safe, for protanopia and protanomaly.</string>
+    <!-- Lactarius indigo -->
+    <string name="theme_deuteranopia">Indigo Milkcap</string>
+    <string name="theme_deuteranopia_description">Red-green safe, for deuteranopia and deuteranomaly.</string>
+    <!-- wild orchid (Orchidaceae) -->
+    <string name="theme_tritanopia">Wild Orchid</string>
+    <string name="theme_tritanopia_description">Blue-yellow safe, for tritanopia.</string>
+    <string name="settings_theme_low_contrast_note">Lichen is an opt-in low-contrast comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.</string>
     <string name="settings_date_format_eu">European (DD.MM.YYYY)</string>
     <string name="settings_date_format_us">US (MM/DD/YYYY)</string>
     <string name="settings_date_format_iso">ISO (YYYY-MM-DD)</string>
@@ -1163,6 +1241,35 @@
     <string name="reminder_delete_confirm">Delete this reminder? \"%1$s\"</string>
     <string name="cd_delete_reminder">Delete reminder</string>
     <string name="reminder_overdue">Overdue</string>
+    <string name="reminders_group_overdue">Overdue</string>
+    <string name="reminders_group_upcoming">Upcoming</string>
+    <string name="reminder_relative_today">today</string>
+    <string name="reminder_relative_yesterday">yesterday</string>
+    <string name="reminder_relative_tomorrow">tomorrow</string>
+    <plurals name="reminder_relative_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="reminder_relative_days_in">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_ago">
+        <item quantity="one">%1$d week ago</item>
+        <item quantity="other">%1$d weeks ago</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_in">
+        <item quantity="one">in %1$d week</item>
+        <item quantity="other">in %1$d weeks</item>
+    </plurals>
+    <plurals name="reminder_relative_months_ago">
+        <item quantity="one">%1$d month ago</item>
+        <item quantity="other">%1$d months ago</item>
+    </plurals>
+    <plurals name="reminder_relative_months_in">
+        <item quantity="one">in %1$d month</item>
+        <item quantity="other">in %1$d months</item>
+    </plurals>
     <string name="reminder_flexible">Flexible</string>
     <string name="date_field_pick_date">Pick a date</string>
     <string name="date_field_type_date">Type a date</string>
@@ -1460,6 +1567,12 @@
     <string name="households_dismiss_suggestion">Dismiss</string>
     <string name="households_suggestion_accepted">Household created from the suggestion</string>
     <string name="households_suggestion_dismissed">Suggestion dismissed</string>
+    <string name="households_address">Address</string>
+    <string name="households_add_address">Add address</string>
+    <string name="households_remove_address">Remove address</string>
+    <string name="contact_household_lives_at">Lives at</string>
+    <string name="contact_household_your_role">Role: %1$s</string>
+    <string name="contact_household_also_here">Also here:</string>
     <string name="household_type_family_unit">Family unit</string>
     <string name="household_type_roommates">Roommates</string>
     <string name="household_type_other">Other</string>
@@ -2142,6 +2255,7 @@
     <string name="import_row_fix_saved">Fix saved — checked again on import</string>
     <string name="import_row_unfixable">This error can\'t be fixed here — skip the row or edit the contact after import</string>
     <string name="import_row_fix_save">Save fix</string>
+    <string name="import_row_fix_date">Fix date</string>
     <string name="import_report_title">Rows not imported</string>
     <string name="import_report_row">Row %1$d · %2$s</string>
     <!-- #2950: import history never stores an email or phone (#2563), so a nameless row has no stored name. -->
@@ -3498,6 +3612,7 @@
     <string name="error_reason_import_field_mapping_target_invalid">An imported value can only go into a custom field that applies to contacts</string>
     <string name="error_reason_import_field_mapping_unknown_field">Choose an existing field for “%1$s”, or pick another action.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
+    <string name="error_reason_import_row_date_invalid">A date is not valid (row %1$d). Use YYYY-MM-DD, or \u002D\u002DMM-DD without a year</string>
     <string name="error_reason_import_file_unreadable">%1$s</string>
     <string name="error_reason_integration_request_body_invalid">%1$s</string>
     <string name="error_reason_integration_save_failed">%1$s</string>
@@ -3830,4 +3945,6 @@
         <item quantity="one">Created %1$d place.</item>
         <item quantity="other">Created %1$d places.</item>
     </plurals>
+    <!-- #3107: spoken as the field's error state when no specific error is supplied (M3's own default). -->
+    <string name="text_field_invalid_input">Invalid input</string>
 </resources>

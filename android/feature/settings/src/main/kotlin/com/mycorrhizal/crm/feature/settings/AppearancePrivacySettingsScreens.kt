@@ -17,13 +17,15 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.data.repository.AppLocale
 import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.theme.LocalAutoThemeId
 
 /**
  * Settings > Appearance (issue #1759): language, date format and theme. The date format lives
@@ -121,7 +123,7 @@ fun AppearanceSettingsContent(
             },
             onSelect = onThemeChange
         )
-        ThemePicker(themeId = state.themeId, onSelect = onThemeIdChange)
+        ThemePicker(themeId = LocalAutoThemeId.current ?: state.themeId, onSelect = onThemeIdChange)
     }
 }
 
@@ -202,7 +204,9 @@ fun PrivacySettingsContent(
                 OutlinedButton(
                     onClick = onRemoveBiometricSignIn,
                     enabled = !state.isBiometricBusy,
-                    modifier = Modifier.fillMaxWidth().testTag("biometric-signin-remove")
+                    modifier = Modifier.fillMaxWidth().testTag(
+                        "biometric-signin-remove"
+                    ).focusRing()
                 ) {
                     Text(stringResource(R.string.settings_biometric_signin_remove))
                 }

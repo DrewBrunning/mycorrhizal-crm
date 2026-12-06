@@ -4,13 +4,12 @@ name: Android AAB Build
 # Console upload (internal/closed testing) can be exercised without a local
 # toolchain. Pick the ref and flavor from the Actions tab -> "Run workflow".
 #
-# Issue #1201: Google Play requires the AAB format, and the release pipeline
-# (`docker-publish.yml`) only produces `:app:assembleObtainiumRelease` APKs for
-# the GitHub Release. This workflow is deliberately separate from the release
-# pipeline: a Play-specific signing/upload problem must not block the Docker
-# release. Wiring the AAB into the release (with release-grade versions and
-# attestation) is tracked as issue #1206; this workflow is the manual,
-# testable path until then.
+# Issue #1201: Google Play requires the AAB format. The tagged release path
+# (`docker-publish.yml`) now builds `:app:bundlePlayRelease` with the real
+# release version and attaches it to the GitHub Release (issue #1206). This
+# workflow remains the manual path for an arbitrary branch/tag/commit and for
+# exercising a Play upload without cutting a release; it deliberately stamps a
+# tester version below a real release.
 on:
   workflow_dispatch:
     inputs:
@@ -148,7 +147,8 @@ jobs:
       # -PMYCORRHIZAL_VERSION_* would fall back to versionCode 1 / 0.1.0, so
       # use the run number -- deliberately BELOW a real release's 1000 +
       # run_number, so a test bundle can never shadow a published release.
-      # Release-grade versioning is issue #1206's job.
+      # The tagged release path (`docker-publish.yml`) uses the real release
+      # version (issue #1206); this manual path is for pre-release testing.
       - name: Compute tester version
         if: inputs.variant == 'release'
         id: tester-version

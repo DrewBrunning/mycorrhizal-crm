@@ -39,6 +39,11 @@ const DYNAMIC_KEY_SOURCES: readonly DynamicKeySource[] = [
     reason: 'one entry per theme file; a new theme adds its name without a code edit',
   },
   {
+    prefix: 'settings.theme.palette.descriptions.',
+    file: 'components/ThemeSelect.tsx',
+    reason: 'one entry per theme file; a new theme adds its description without a code edit',
+  },
+  {
     prefix: 'settings.theme.palette.groups.',
     file: 'components/ThemeSelect.tsx',
     values: ['everyday', 'seasonal', 'accessibility'],
@@ -103,6 +108,12 @@ const DYNAMIC_KEY_SOURCES: readonly DynamicKeySource[] = [
     file: 'SettingsPage.tsx',
     values: ['full', 'contacts', 'calendar', 'both', 'api', 'mcp'],
     reason: 'the selected app-password preset is a closed set',
+  },
+  {
+    prefix: 'glossary.',
+    file: 'components/Abbr.tsx',
+    values: ['carddav', 'caldav', 'api', 'csv', 'vcf', 'vcard', 'json', 'oidc'],
+    reason: 'the closed abbreviation glossary (issue #3236)',
   },
   {
     prefix: 'audit.entityTypes.',

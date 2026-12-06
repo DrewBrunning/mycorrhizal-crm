@@ -21,8 +21,6 @@ import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -31,14 +29,12 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.AuditEntityTypes
 import com.mycorrhizal.crm.model.network.AuditEvent
@@ -61,11 +57,16 @@ import com.mycorrhizal.crm.model.network.AuditOperations
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -121,7 +122,7 @@ fun AuditScreen(
     undoFailure?.let { failure ->
         val message = if (failure.isRetentionGone) undoRetentionText else failure.error.localizedMessage()
         LaunchedEffect(failure) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             undoFailure = null
         }
     }
@@ -148,12 +149,7 @@ fun AuditScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -233,7 +229,7 @@ fun AuditScreen(
     // shows when there's nothing else to render (loading/empty).
     if (loadError != null && state.events.isNotEmpty()) {
         LaunchedEffect(loadError) {
-            snackbarHostState.showSnackbar(loadError)
+            snackbarHostState.showErrorSnackbar(loadError)
             viewModel.onErrorShown()
         }
     }
@@ -283,7 +279,7 @@ internal fun AuditFilterToolbar(
                 // leftover sliver (one character per line).
                 modifier = Modifier.weight(1f)
             ) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = entityType?.let {
                         entityTypeLabel(
                             it
@@ -329,7 +325,7 @@ internal fun AuditFilterToolbar(
                 enabled = hasFilters,
                 modifier = Modifier
                     .testTag("audit-clear-filters")
-                    .align(Alignment.CenterVertically)
+                    .align(Alignment.CenterVertically).focusRing()
             ) {
                 Icon(Icons.Outlined.Clear, contentDescription = null)
                 Text(
@@ -338,7 +334,7 @@ internal fun AuditFilterToolbar(
                 )
             }
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = entityIdInput,
             onValueChange = onEntityIdChange,
             label = { Text(stringResource(R.string.audit_filters_entity_id)) },
@@ -385,7 +381,7 @@ internal fun AuditEventList(
                     OutlinedButton(
                         onClick = onLoadMore,
                         enabled = !isLoadingMore,
-                        modifier = Modifier.testTag("audit-load-more")
+                        modifier = Modifier.testTag("audit-load-more").focusRing()
                     ) {
                         Text(stringResource(R.string.action_load_more))
                     }
@@ -403,11 +399,9 @@ internal fun AuditEventRow(
     onUndoClick: () -> Unit,
     onOpenContact: (Int) -> Unit
 ) {
-    Card(
+    AppCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -469,7 +463,7 @@ internal fun AuditEventRow(
                     enabled = canUndo,
                     modifier = Modifier
                         .testTag("audit-undo-${event.id}")
-                        .align(Alignment.End)
+                        .align(Alignment.End).focusRing()
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = null)
                     Text(
@@ -552,12 +546,12 @@ private fun AuditUndoDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = !isUndoing) {
+            TextButton(onClick = onConfirm, enabled = !isUndoing, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.audit_undo_confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isUndoing) {
+            TextButton(onClick = onDismiss, enabled = !isUndoing, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

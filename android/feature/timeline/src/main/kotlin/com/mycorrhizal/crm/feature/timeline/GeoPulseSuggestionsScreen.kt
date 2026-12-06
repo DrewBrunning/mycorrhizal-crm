@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -25,7 +24,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,7 +38,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,7 +46,10 @@ import com.mycorrhizal.crm.model.network.GeoPulseStaySuggestion
 import com.mycorrhizal.crm.model.util.DateFieldMode
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DateField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import java.time.ZoneId
 
@@ -110,12 +111,7 @@ fun GeoPulseSuggestionsContent(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         }
     ) { padding ->
@@ -147,7 +143,7 @@ fun GeoPulseSuggestionsContent(
                     Button(
                         onClick = onLookup,
                         enabled = state.date.isNotBlank() && !state.isLoading,
-                        modifier = Modifier.heightIn(min = 56.dp)
+                        modifier = Modifier.heightIn(min = 56.dp).focusRing()
                     ) {
                         Text(
                             stringResource(
@@ -197,7 +193,7 @@ fun GeoPulseSuggestionsContent(
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
                         )
-                        OutlinedButton(onClick = onOpenSettings) {
+                        OutlinedButton(onClick = onOpenSettings, modifier = Modifier.focusRing()) {
                             Text(stringResource(R.string.geopulse_open_settings))
                         }
                     }
@@ -226,7 +222,9 @@ fun GeoPulseSuggestionsContent(
                 val duration = durationText(stay.durationSeconds)
                 val logged = stay.existingActivityId != null
                 val logLabel = stringResource(R.string.geopulse_log_activity_at, place, time)
-                Card(modifier = Modifier.fillMaxWidth().testTag("geopulse-stay-${stay.stayId}")) {
+                AppCard(
+                    modifier = Modifier.fillMaxWidth().testTag("geopulse-stay-${stay.stayId}")
+                ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -267,7 +265,7 @@ fun GeoPulseSuggestionsContent(
                                     },
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
-                                        .semantics { contentDescription = logLabel }
+                                        .semantics { contentDescription = logLabel }.focusRing()
                                 ) {
                                     Text(stringResource(R.string.geopulse_log_activity))
                                 }

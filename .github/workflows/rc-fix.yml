@@ -33,6 +33,7 @@ permissions:
 jobs:
   rc-fix-criterion:
     name: RC fix is traceable to a finding
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     permissions:
       contents: read

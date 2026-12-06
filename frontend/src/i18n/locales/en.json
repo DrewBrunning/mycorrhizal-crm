@@ -1,8 +1,19 @@
 {
+  "glossary": {
+    "carddav": "vCard Extensions to WebDAV, a contact sync protocol",
+    "caldav": "Calendaring Extensions to WebDAV, a calendar sync protocol",
+    "api": "Application Programming Interface",
+    "csv": "Comma-Separated Values",
+    "vcf": "vCard file",
+    "vcard": "virtual contact card",
+    "json": "JavaScript Object Notation",
+    "oidc": "OpenID Connect"
+  },
   "app": {
     "title": "Mycorrhizal CRM",
     "logout": "Logout",
     "accountMenu": "Account",
+    "sendFeedback": "Send feedback",
     "openNavigation": "Open navigation",
     "openNavigationWithPending_one": "Open navigation, {{count}} share waiting for your answer",
     "openNavigationWithPending_other": "Open navigation, {{count}} shares waiting for your answer",
@@ -39,6 +50,7 @@
     },
     "placeholder": "Search contacts, notes, activities, places…",
     "label": "Search everything",
+    "shortcutHint": "Ctrl K",
     "open": "Search",
     "resultCount_one": "{{count}} result",
     "resultCount_other": "{{count}} results",
@@ -154,7 +166,11 @@
     "dismissSuggestion": "Dismiss",
     "suggestionAccepted": "Household created from the suggestion",
     "suggestionDismissed": "Suggestion dismissed",
-    "addressSuggestionsAvailable": "New address suggestions are available — review them under Settings → Data."
+    "addressSuggestionsAvailable": "New address suggestions are available — review them under Settings → Data.",
+    "address": "Address",
+    "livesAt": "Lives at",
+    "yourRole": "Role: {{role}}",
+    "alsoHere": "Also here:"
   },
   "circlesTags": {
     "title": "Circles & Tags",
@@ -216,17 +232,23 @@
     "randomContacts": "Stay in Touch",
     "favorites": "Favorites",
     "favoritesInfo": "Your favorite-marked contacts — a quick-access list beside the random suggestion.",
-    "noFavorites": "No favorites yet",
+    "noFavorites": "No favorites yet. Favorites keep the people you check in with most one click away — star someone in Contacts or on their page.",
     "upcomingReminders": "Upcoming Reminders",
-    "noBirthdays": "No upcoming birthdays",
+    "noBirthdays": "No birthdays in the next two weeks. Birthdays come from your contacts — add one on a contact's page to see it here as it comes up.",
     "noContacts": "No contacts available",
-    "noReminders": "No upcoming reminders",
+    "noReminders": "Nothing due right now. Reminders bring a follow-up back to you on the day you choose — set one from a contact's page.",
     "yearsOld": "({{age}} years old)",
     "turnsAge": "(turns {{age}})",
     "birthdaysInfo": "Shows birthdays for at least the next two weeks.",
     "remindersInfo": "Shows at least all reminders due up to and including today. Reminders will stay visible until they are marked as completed.",
     "stayInTouchInfo": "Shows five random contacts to help you stay connected. The list is refreshed on every page reload.",
     "showingOf": "Showing {{shown}} of {{total}}",
+    "summaryPeople_one": "{{count}} person",
+    "summaryPeople_other": "{{count}} people",
+    "summaryFavorites_one": "{{count}} favorite",
+    "summaryFavorites_other": "{{count}} favorites",
+    "summaryDueWeek_one": "{{count}} reminder this week",
+    "summaryDueWeek_other": "{{count}} reminders this week",
     "dueToday": "Due today",
     "dueIn_one": "Due in {{count}} day",
     "dueIn_other": "Due in {{count}} days",
@@ -333,6 +355,7 @@
     "searchClear": "Clear",
     "searchMinLengthHint": "Type at least two characters to search.",
     "searchNoResults": "No results for \"{{query}}\".",
+    "empty": "No one else here yet. Contacts are the people you want to keep up with — add your first one, or import a vCard or CSV file.",
     "searchNotesHeader_one": "{{count}} match in notes and activities",
     "searchNotesHeader_other": "{{count}} matches in notes and activities",
     "searchNotesHint": "Notes and activities are searched too — circle and archived filters don't apply to them.",
@@ -394,6 +417,7 @@
     "addTag": "Add tag",
     "add": {
       "button": "Add Contact",
+      "addFirstContact": "Add your first contact",
       "title": "Add New Contact",
       "create": "Create",
       "addCircle": "Add",
@@ -407,6 +431,17 @@
     "unfavoriteContact": "Unmark {{name}} as favorite",
     "favoriteError": "Failed to update favorite",
     "onlyWithContactInfo": "Only with contact info",
+    "countPill": {
+      "all": "All",
+      "all_one": "All {{count}}",
+      "all_other": "All {{count}}",
+      "favorites": "Favorites",
+      "favorites_one": "Favorites {{count}}",
+      "favorites_other": "Favorites {{count}}",
+      "hasContactInfo": "Has contact info",
+      "hasContactInfo_one": "Has contact info {{count}}",
+      "hasContactInfo_other": "Has contact info {{count}}"
+    },
     "filters": {
       "button": "Filters",
       "buttonActive_one": "Filters ({{count}})",
@@ -424,6 +459,9 @@
       "upload": {
         "dragDrop": "Drag and drop a CSV or VCF file here, or click to select",
         "chooseFile": "Choose file",
+        "selectedFile": "Selected file",
+        "continueWithFile": "Continue with this file",
+        "selectedFileHint": "Your column choices and decisions are kept. Choose a different file below to start over.",
         "maxSize": "Maximum file size: 50MB (VCF) / 20MB (CSV)",
         "supportedFormats": "Supported formats: CSV (spreadsheet), VCF (vCard)",
         "pickFromDevice": "Pick from this device's contacts",
@@ -520,6 +558,10 @@
         "fixLastName": "Last name",
         "fixEmail": "Email",
         "fixPhone": "Phone",
+        "fixDate": "Fix date",
+        "fixBirthday": "Birthday",
+        "fixAnniversary": "Anniversary",
+        "dateFixSaved": "Date fix saved",
         "saveFix": "Save fix",
         "willRecheck": "Will be re-checked on import",
         "cannotFixHere": "This error can't be fixed here — skip the row or edit the contact after import"
@@ -770,7 +812,9 @@
       "skills": "Skills & interests",
       "work": "Work",
       "anniversaries": "Anniversaries",
-      "entities": "Organisations, places & pets"
+      "entities": "Organisations, places & pets",
+      "withCount_one": "{{label}} ({{count}})",
+      "withCount_other": "{{label}} ({{count}})"
     },
     "email": "Email",
     "phone": "Phone",
@@ -1006,7 +1050,8 @@
     "title": "Activities",
     "search": "Search activities...",
     "addActivity": "Add Activity",
-    "noActivities": "No activities found",
+    "addFirstActivity": "Log your first activity",
+    "noActivities": "No activities yet. Activities log the time you spend with people — a call, a visit, a meal — so you can see when you last caught up.",
     "noResults": "No activities match your filters",
     "fromDate": "From",
     "toDate": "To",
@@ -1020,9 +1065,10 @@
   "notes": {
     "title": "Notes",
     "addNote": "Add Note",
+    "addFirstNote": "Write your first note",
     "search": "Search...",
     "noNotes": "No unfiled notes",
-    "noNotesAll": "No notes yet",
+    "noNotesAll": "No notes yet. Notes keep what you want to remember about people — write one now and file it under a contact whenever you like.",
     "filterLabel": "Show",
     "filterAll": "All notes",
     "filterUnfiled": "Unfiled",
@@ -1174,6 +1220,8 @@
     "countsPartial_other": "Couldn't load the contact count for {{count}} circles; they show 0 until you retry."
   },
   "reminders": {
+    "groupOverdue": "Overdue",
+    "groupUpcoming": "Upcoming",
     "title": "Reminders",
     "occasionTitle": "Occasion — {{title}}",
     "add": "Add Reminder",
@@ -1586,7 +1634,7 @@
       "palette": {
         "label": "Color theme",
         "description": "Choose the color scheme. It works together with light and dark mode above.",
-        "lowContrastNote": "Low contrast is an opt-in comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.",
+        "lowContrastNote": "Lichen is an opt-in low-contrast comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.",
         "groups": {
           "everyday": "Everyday",
           "seasonal": "Seasonal",
@@ -1594,13 +1642,23 @@
         },
         "names": {
           "mycorrhizal": "Mycorrhizal",
-          "professional": "Professional",
-          "graphite": "Graphite",
-          "high-contrast": "High contrast",
-          "low-contrast": "Low contrast",
-          "protanopia": "Protanopia",
-          "deuteranopia": "Deuteranopia",
-          "tritanopia": "Tritanopia"
+          "cornflower": "Cornflower",
+          "inkcap": "Inkcap",
+          "high-contrast": "Gentian",
+          "low-contrast": "Lichen",
+          "protanopia": "Violet Cort",
+          "deuteranopia": "Indigo Milkcap",
+          "tritanopia": "Wild Orchid"
+        },
+        "descriptions": {
+          "mycorrhizal": "Moss green on warm cream.",
+          "cornflower": "Crisp blue on cool white.",
+          "inkcap": "Greyscale, with no colour.",
+          "high-contrast": "Maximum contrast, with thicker borders and focus rings.",
+          "low-contrast": "Reduced glare, with softer contrast for light sensitivity.",
+          "protanopia": "Red-green safe, for protanopia and protanomaly.",
+          "deuteranopia": "Red-green safe, for deuteranopia and deuteranomaly.",
+          "tritanopia": "Blue-yellow safe, for tritanopia."
         }
       }
     },
@@ -1929,7 +1987,7 @@
       "moveDown": "Move {{name}} down",
       "deleteDialog": {
         "title": "Delete Custom Field",
-        "message": "Are you sure you want to delete the field \"{{fieldName}}\"? This will remove the field from all contacts.",
+        "message": "Are you sure you want to delete the field \"{{fieldName}}\"? This permanently deletes the values stored in this field on every contact and cannot be undone.",
         "cancel": "Cancel",
         "confirm": "Delete"
       }
@@ -2624,6 +2682,8 @@
     "thisDevice": "This device",
     "revoke": "Revoke",
     "revokeCurrent": "Sign out",
+    "revokeNamed": "Revoke {{device}}, last active {{lastSeen}}",
+    "revokeNamedDuplicate": "Revoke {{device}}, last active {{lastSeen}} (session {{number}})",
     "revokeOthersButton": "Log out all other devices",
     "empty": "No active sessions"
   },
@@ -4270,6 +4330,7 @@
       "import_field_mapping_target_invalid": "An imported value can only go into a custom field that applies to contacts",
       "import_field_mapping_unknown_field": "Choose an existing field for “{{property}}”, or pick another action.",
       "import_field_mappings_invalid": "{{reason}}",
+      "import_row_date_invalid": "Row {{row}} has a date that is not valid. Use YYYY-MM-DD, or --MM-DD without a year",
       "import_file_unreadable": "{{reason}}",
       "integration_request_body_invalid": "{{reason}}",
       "integration_save_failed": "{{reason}}",

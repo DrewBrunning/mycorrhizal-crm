@@ -18,13 +18,11 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -35,7 +33,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,10 +61,14 @@ import com.mycorrhizal.crm.model.network.EntitySuggestionPair
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -121,12 +122,7 @@ fun EntitiesScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -234,7 +230,7 @@ internal fun EntitiesContent(
                 )
             }
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = state.query,
             onValueChange = onQueryChange,
             label = { Text(stringResource(R.string.shared_entities_search)) },
@@ -273,7 +269,10 @@ internal fun EntitiesContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                    TextButton(
+                        onClick = onRetry,
+                        modifier = Modifier.focusRing()
+                    ) { Text(stringResource(R.string.action_retry)) }
                 }
 
                 state.entities.isEmpty() -> if (state.query.isNotBlank()) {
@@ -357,7 +356,10 @@ private fun ListErrorRow(error: ApiError, onRetry: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        TextButton(onClick = onRetry, modifier = Modifier.testTag("entities-list-retry")) {
+        TextButton(
+            onClick = onRetry,
+            modifier = Modifier.testTag("entities-list-retry").focusRing()
+        ) {
             Text(stringResource(R.string.action_retry))
         }
     }
@@ -378,7 +380,7 @@ private fun SuggestionsCard(
     onDismiss: (EntitySuggestionPair) -> Unit,
     onMerge: (EntitySuggestionPair) -> Unit
 ) {
-    Card(
+    AppCard(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("entity-suggestions")
     ) {
@@ -395,7 +397,11 @@ private fun SuggestionsCard(
                     stringResource(R.string.shared_entities_suggestions_title),
                     style = MaterialTheme.typography.titleMedium
                 )
-                OutlinedButton(onClick = onFind, enabled = !state.suggestionsLoading) {
+                OutlinedButton(
+                    onClick = onFind,
+                    enabled = !state.suggestionsLoading,
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.shared_entities_suggestions_load))
                 }
             }
@@ -469,7 +475,7 @@ private fun SuggestionRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .testTag("suggestion-open-a-${pair.a.id}")
+                    .testTag("suggestion-open-a-${pair.a.id}").focusRing()
             ) {
                 SuggestionSideLabel(pair.a, Modifier.weight(1f))
             }
@@ -478,7 +484,7 @@ private fun SuggestionRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .testTag("suggestion-open-b-${pair.b.id}")
+                    .testTag("suggestion-open-b-${pair.b.id}").focusRing()
             ) {
                 SuggestionSideLabel(pair.b, Modifier.weight(1f))
             }
@@ -486,11 +492,11 @@ private fun SuggestionRow(
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(
                 onClick = onMerge,
-                modifier = Modifier.testTag("suggestion-merge-${pair.a.id}")
+                modifier = Modifier.testTag("suggestion-merge-${pair.a.id}").focusRing()
             ) {
                 Text(stringResource(R.string.shared_entities_merge_confirm))
             }
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.shared_entities_suggestions_dismiss))
             }
         }

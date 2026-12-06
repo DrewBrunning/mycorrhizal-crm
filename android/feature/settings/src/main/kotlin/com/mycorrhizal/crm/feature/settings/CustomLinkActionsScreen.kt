@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -17,12 +18,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,12 +31,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +54,10 @@ fun CustomLinkActionsScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -65,12 +70,7 @@ fun CustomLinkActionsScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -117,7 +117,10 @@ fun CustomLinkActionsScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        IconButton(onClick = { viewModel.delete(action) }) {
+                        IconButton(
+                            onClick = { viewModel.delete(action) },
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        ) {
                             Icon(
                                 Icons.Outlined.Delete,
                                 // #205: the row-action label carries the action's
@@ -161,25 +164,25 @@ fun AddCustomLinkActionDialog(
         title = { Text(stringResource(R.string.custom_links_new)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = protocol,
                     onValueChange = { protocol = it },
                     label = { Text(stringResource(R.string.custom_links_protocol)) },
                     singleLine = true
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = label,
                     onValueChange = { label = it },
                     label = { Text(stringResource(R.string.custom_links_label)) },
                     singleLine = true
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = mimeType,
                     onValueChange = { mimeType = it },
                     label = { Text(stringResource(R.string.custom_links_mime)) },
                     singleLine = true
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = template,
                     onValueChange = { template = it },
                     label = { Text(stringResource(R.string.custom_links_template)) },
@@ -192,11 +195,15 @@ fun AddCustomLinkActionDialog(
                 onClick = { onConfirm(protocol, label, mimeType, template) },
                 enabled =
                     protocol.isNotBlank() && label.isNotBlank() && mimeType.isNotBlank() &&
-                        template.isNotBlank()
+                        template.isNotBlank(),
+                modifier = Modifier.focusRing()
             ) { Text(stringResource(R.string.action_add)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

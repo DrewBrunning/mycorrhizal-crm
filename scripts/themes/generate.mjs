@@ -65,18 +65,33 @@ function nest(mode) {
   return o;
 }
 
+/**
+ * A TypeScript single-quoted string literal for free text (theme labels and
+ * descriptions). Backslash is escaped first so the later escapes are not
+ * themselves re-escaped; line breaks (including U+2028/U+2029) would otherwise
+ * end the literal.
+ */
+export const tsString = (v) =>
+  `'${String(v)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')}'`;
+
 function tsObject(o, indent) {
   const pad = '  '.repeat(indent);
   if (Array.isArray(o)) {
     return `[\n${o
       .map(
         (v) =>
-          `${pad}  ${typeof v === 'string' ? `'${v}'` : tsObject(v, indent + 1)},`,
+          `${pad}  ${typeof v === 'string' ? tsString(v) : tsObject(v, indent + 1)},`,
       )
       .join('\n')}\n${pad}]`;
   }
   return `{\n${Object.entries(o)
-    .map(([k, v]) => `${pad}  ${/^[a-z_$][\w$]*$/i.test(k) ? k : `'${k}'`}: ${typeof v === 'string' ? `'${v}'` : tsObject(v, indent + 1)},`)
+    .map(([k, v]) => `${pad}  ${/^[a-z_$][\w$]*$/i.test(k) ? k : `'${k}'`}: ${typeof v === 'string' ? tsString(v) : tsObject(v, indent + 1)},`)
     .join('\n')}\n${pad}}`;
 }
 
@@ -95,6 +110,7 @@ export function webTokens(themes) {
       const meta = {
         id: t.id,
         label: t.label,
+        description: t.description,
         group: t.group,
         sortOrder: t.sortOrder,
         tier: t.tier,
@@ -105,7 +121,7 @@ export function webTokens(themes) {
         dark: nest(t.dark),
       };
       const body = Object.entries(meta)
-        .map(([k, v]) => `    ${k}: ${typeof v === 'string' ? `'${v}'` : typeof v === 'number' ? v : tsObject(v, 2)},`)
+        .map(([k, v]) => `    ${k}: ${typeof v === 'string' ? tsString(v) : typeof v === 'number' ? v : tsObject(v, 2)},`)
         .join('\n');
       return `  ${/^[a-z_$][\w$]*$/i.test(t.id) ? t.id : `'${t.id}'`}: {\n${body}\n  },`;
     })
@@ -122,6 +138,7 @@ export type ThemeTier = 'standard' | 'high-contrast' | 'low-contrast';
 export interface ThemeTokens {
   id: string;
   label: string;
+  description: string;
   group: ThemeGroup;
   sortOrder: number;
   tier: ThemeTier;
@@ -165,14 +182,23 @@ export function androidKotlin(themes) {
   const fields = ALL_ROLES.map(camelPath);
   const ctor = (mode, ind) =>
     `ThemeColors(\n${ALL_ROLES.map((r) => `${ind}    ${camelPath(r)} = ${ktColor(getPath(mode, r).hex)}`).join(',\n')}\n${ind})`;
+  const avatars = (mode, ind) =>
+    `listOf(\n${mode.avatar
+      .map((a) => `${ind}    AvatarColor(${ktColor(a.main.hex)}, ${ktColor(a.contrastText.hex)})`)
+      .join(',\n')}\n${ind})`;
   const entries = themes
     .map(
       (t) => `        "${t.id}" to ThemePalette(
             light = ${ctor(t.light, '            ')},
             dark = ${ctor(t.dark, '            ')},
+            lightAvatar = ${avatars(t.light, '            ')},
+            darkAvatar = ${avatars(t.dark, '            ')},
             tier = ThemeTier.${t.tier.toUpperCase().replace('-', '_')},
             group = ThemeGroup.${t.group.toUpperCase()},
-            sortOrder = ${t.sortOrder}
+            sortOrder = ${t.sortOrder},
+            borderWidth = ${t.borderWidth ?? 1},
+            focusRingWidth = ${t.focusRingWidth ?? 2},
+            aaaBrandSurface = ${t.aaaBrandSurface === true}
         )`,
     )
     .join(',\n');
@@ -189,12 +215,20 @@ data class ThemeColors(
 ${fields.map((f) => `    val ${f}: Color`).join(',\n')}
 )
 
+/** One photo-less avatar fill and the label colour that clears the tier's text floor on it (#3183). */
+data class AvatarColor(val main: Color, val contrastText: Color)
+
 data class ThemePalette(
     val light: ThemeColors,
     val dark: ThemeColors,
+    val lightAvatar: List<AvatarColor>,
+    val darkAvatar: List<AvatarColor>,
     val tier: ThemeTier,
     val group: ThemeGroup,
-    val sortOrder: Int
+    val sortOrder: Int,
+    val borderWidth: Int,
+    val focusRingWidth: Int,
+    val aaaBrandSurface: Boolean
 )
 
 const val DEFAULT_THEME_ID = "${DEFAULT_THEME_ID}"

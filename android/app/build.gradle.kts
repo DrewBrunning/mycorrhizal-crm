@@ -332,7 +332,7 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
-    implementation(libs.hilt.navigation.compose)
+    implementation(libs.hilt.lifecycle.viewmodel.compose)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
@@ -375,19 +375,16 @@ dependencies {
     androidTestImplementation(libs.room.runtime)
     androidTestImplementation(libs.androidx.work.runtime)
     androidTestImplementation(libs.sqlcipher.android)
-    // Explicit override of compose ui-test's transitive espresso 3.5.0: the
-    // compose Android test environment syncs through Espresso.onIdle() on
-    // device, and espresso < 3.7.0 uses InputManager.getInstance(), which was
-    // removed on API 36+ — no CI emulator reaches that level today
-    // (android-tests.yml pins API 24/26/35), but a real device/emulator at
-    // 36+ does, hence the explicit override.
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    // The Compose accessibility validator is compiled against ATF 4.1.1. Keep
-    // the project's pinned ATF/Guava/annotation graph (the same one the
-    // hierarchy probe uses) by taking only the artifact's own classes; the
-    // AccessibilityValidator API it consumes is present in the pinned ATF.
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility) {
-        isTransitive = false
+    // Issue #3170: compose ui-test pulls espresso-core 3.5.0 transitively, and
+    // the compose test environment syncs through Espresso.onIdle(). Espresso
+    // < 3.7.0 looks up InputManager.getInstance() by reflection, which API 36+
+    // removed, so every instrumented test failed on an API 37 emulator. A
+    // direct espresso dependency was dropped in #2114 as unused (no test calls
+    // Espresso itself), so the floor is a constraint: it raises the transitive
+    // version without declaring a dependency buildHealth would flag.
+    constraints {
+        androidTestImplementation(libs.androidx.test.espresso.core)
     }
     // Issue #914: ServerTooOldGateE2ETest stubs a below-baseline /health
     // response — no real server is below this app's own migration floor to
@@ -460,7 +457,7 @@ val buildEmbeddedServer = tasks.register<Exec>("buildEmbeddedServer") {
     environment("GOARCH", "arm64")
     // backend/go.mod pins a Go toolchain newer than some runners' preinstalled
     // `go`. auto lets whatever `go` is on PATH fetch the required toolchain
-    // instead of failing with "go.mod requires go >= 1.26.0 ... GOTOOLCHAIN=local".
+    // instead of failing with "go.mod requires go >= 1.27.4 ... GOTOOLCHAIN=local".
     environment("GOTOOLCHAIN", "auto")
     commandLine(
         "go", "build",

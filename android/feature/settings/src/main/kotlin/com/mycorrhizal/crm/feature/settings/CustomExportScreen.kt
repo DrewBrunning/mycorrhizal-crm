@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -31,7 +32,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,12 +47,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.ShareFieldSections
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * Issue #835 (T9 selective-export Android parity, web's ExportFieldPickerDialog):
@@ -88,11 +91,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -162,7 +161,8 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
                     Checkbox(
                         checked = if (locked) false else checked,
                         onCheckedChange = null,
-                        enabled = !locked
+                        enabled = !locked,
+                        modifier = Modifier.focusRing()
                     )
                     Text(
                         text = stringResource(customExportSectionLabelRes(section.token)),
@@ -187,7 +187,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
             if (!state.sensitiveRevealed) {
                 OutlinedButton(
                     onClick = { showSensitiveConfirm = true },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     Icon(imageVector = Icons.Outlined.Lock, contentDescription = null)
                     Text(
@@ -202,7 +202,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
             TextButton(
                 onClick = viewModel::checkLossReport,
                 enabled = state.selected.isNotEmpty() && !state.isCheckingLoss,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 if (state.isCheckingLoss) {
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
@@ -218,7 +218,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
                 enabled = state.canExport,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { if (state.isExporting) stateDescription = exportingLabel }
+                    .semantics { if (state.isExporting) stateDescription = exportingLabel }.focusRing()
             ) {
                 if (state.isExporting) {
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
@@ -240,13 +240,17 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
                     onClick = {
                         viewModel.revealSensitive()
                         showSensitiveConfirm = false
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.shares_reveal_confirm_button))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSensitiveConfirm = false }) {
+                TextButton(
+                    onClick = { showSensitiveConfirm = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -272,7 +276,10 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
                 }
             },
             confirmButton = {
-                TextButton(onClick = viewModel::onLossReportShown) {
+                TextButton(
+                    onClick = viewModel::onLossReportShown,
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.data_custom_export_preview_close))
                 }
             }
@@ -293,7 +300,7 @@ fun CustomExportScreen(onBack: () -> Unit, viewModel: CustomExportViewModel = hi
     state.error?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }
@@ -309,7 +316,11 @@ private fun FormatOptionRow(@StringRes labelRes: Int, selected: Boolean, onClick
             role = Role.RadioButton
         )
     ) {
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        )
         Text(stringResource(labelRes))
     }
 }

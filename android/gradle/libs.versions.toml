@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.1"
+agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.11"
 firebaseMessaging = "24.1.2"
@@ -9,9 +9,9 @@ coreSplashscreen = "1.2.0"
 lifecycle = "2.8.7"
 activityCompose = "1.9.3"
 composeBom = "2026.08.00"
-navigationCompose = "2.8.5"
+navigationCompose = "2.10.2"
 hilt = "2.60.1"
-hiltNavigationCompose = "1.2.0"
+hiltNavigationCompose = "1.4.0"
 room = "2.8.5"
 okhttp = "4.12.0"
 moshi = "1.15.2"
@@ -28,22 +28,23 @@ turbine = "1.2.1"
 # Java 25 class files). Test-only, so no release lockfile is affected.
 mockk = "1.14.12"
 junit = "4.13.2"
-robolectric = "4.16.1"
+robolectric = "4.18.1"
 # Issue #2534: Compose screenshot regression on the Robolectric stack this repo
 # already uses (Paparazzi would add a second layoutlib renderer and Compose
 # harness). 1.79.0 is the current stable; it needs Kotlin >= 2.3, which this
 # toolchain has. The Gradle plugin, the capture runtime and the rule-free
 # compose artifact share this version.
 roborazzi = "1.79.0"
-androidxTest = "1.6.1"
-androidxTestExtJunit = "1.2.1"
+androidxTest = "1.7.0"
+androidxTestExtJunit = "1.3.0"
 mockwebserver = "4.12.0"
 # ADR 0031 / issue #1287: the contact map renderer (the Android counterpart of the
 # web's maplibre-gl).
 maplibre = "13.6.1"
 espresso = "3.7.0"
-# ATF 3.1.2 is the version espresso-accessibility 3.7.0 depends on.
-accessibilityTestFramework = "3.1.2"
+# ATF 4.1.1 (#3112): the hierarchy probes (ComposeA11yChecksTest, AccessibilitySweepTest) read
+# Compose nodes from UiAutomation's accessibility tree.
+accessibilityTestFramework = "4.1.1"
 # ATF's public hierarchy-check API returns Guava's ImmutableSet, so Guava is a
 # compile-time requirement even though ATF declares it implementation-scoped.
 guava = "33.8.0-android"
@@ -82,7 +83,7 @@ detekt = "2.0.0-alpha.6"
 # FragmentActivity, so the app also carries fragment-ktx (MainActivity is
 # single-Activity Compose, no Fragments are ever added).
 biometric = "1.1.0"
-fragment = "1.8.5"
+fragment = "1.9.1"
 # Issue #722: ProcessLifecycleOwner distinguishes a real backgrounding from
 # launching one of the app's own activities (the uCrop crop screen), so the
 # app lock's grace period only counts true background/foreground transitions.
@@ -151,7 +152,6 @@ androidx-compose-material-icons-extended = { group = "androidx.compose.material"
 androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
-androidx-compose-ui-test-junit4-accessibility = { group = "androidx.compose.ui", name = "ui-test-junit4-accessibility" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -167,7 +167,7 @@ androidx-navigation-testing = { group = "androidx.navigation", name = "navigatio
 
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
 hilt-android-compiler = { group = "com.google.dagger", name = "hilt-android-compiler", version.ref = "hilt" }
-hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-compose", version.ref = "hiltNavigationCompose" }
+hilt-lifecycle-viewmodel-compose = { group = "androidx.hilt", name = "hilt-lifecycle-viewmodel-compose", version.ref = "hiltNavigationCompose" }
 
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
@@ -229,9 +229,12 @@ androidx-work-testing = { group = "androidx.work", name = "work-testing", versio
 androidx-hilt-work = { group = "androidx.hilt", name = "hilt-work", version.ref = "hiltNavigationCompose" }
 androidx-hilt-compiler = { group = "androidx.hilt", name = "hilt-compiler", version.ref = "hiltNavigationCompose" }
 androidx-startup = { group = "androidx.startup", name = "startup-runtime", version = "1.1.1" }
-# Issue #238: espresso 3.7.0 (androidTest) needs concurrent-futures 1.2.0, but
-# work-runtime 2.9.1 (main) pulls 1.1.0; Gradle 9's consistent resolution forces
-# every configuration to agree, so :app pins 1.2.0 explicitly (backwards-compatible).
+# Issue #238: espresso 3.7.0 (androidTest) asks for concurrent-futures 1.2.0 and
+# work-runtime (main) pulls 1.1.0. :app pinned this entry until #2114 dropped the
+# declaration; no module declares it now. AGP aligns the androidTest runtime
+# classpath to the app's, so the test APK gets {strictly 1.1.0}, and espresso
+# 3.7.0 runs on it (verified on API 35 and API 37 in #3170). Declare this entry
+# only if a test library needs a 1.2.0-only API.
 androidx-concurrent-futures = { group = "androidx.concurrent", name = "concurrent-futures", version = "1.2.0" }
 
 # Testing

@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MergeType
@@ -37,8 +38,6 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -49,7 +48,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -59,7 +57,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +74,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -84,7 +82,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -92,6 +90,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.feature.contacts.entities.entityKindOneRes
 import com.mycorrhizal.crm.model.network.BulkActions
 import com.mycorrhizal.crm.model.network.Circle
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.SearchActivityHit
 import com.mycorrhizal.crm.model.network.SearchEntityHit
@@ -101,6 +100,8 @@ import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AppCard
+import com.mycorrhizal.crm.ui.components.AppSurface
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
@@ -108,7 +109,15 @@ import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
+import com.mycorrhizal.crm.ui.components.SurfaceVariant
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.keepClearOfFabOnFocus
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.selectionIndicator
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -168,6 +177,7 @@ fun ContactListScreen(
         onCircleFilterChange = viewModel::onCircleFilterChange,
         onIncludeArchivedChange = viewModel::onIncludeArchivedChange,
         onIncludeFavoritesChange = viewModel::onIncludeFavoritesChange,
+        onHasContactInfoChange = viewModel::onHasContactInfoChange,
         onSortChange = viewModel::onSortChange,
         onToggleFavorite = viewModel::toggleFavorite,
         onToggleSelection = viewModel::toggleSelection,
@@ -204,6 +214,8 @@ fun ContactListScreenContent(
     onIncludeArchivedChange: (Boolean) -> Unit = {},
     // Issue #212: the favorites-only lens + per-row star toggle (web #173).
     onIncludeFavoritesChange: (Boolean) -> Unit = {},
+    // T103/#3258: the "Has contact info" lens (web #1788 parity).
+    onHasContactInfoChange: (Boolean) -> Unit = {},
     // Issue #1762: name / recently contacted / recently added.
     onSortChange: (ContactSort) -> Unit = {},
     onToggleFavorite: (ContactSummary) -> Unit = {},
@@ -324,7 +336,7 @@ fun ContactListScreenContent(
 
                         // Issue #1762: the search bar lives in the app bar, not
                         // in a fixed block that steals a third of the viewport.
-                        else -> OutlinedTextField(
+                        else -> ThemedOutlinedTextField(
                             value = search,
                             onValueChange = {
                                 search = it
@@ -362,15 +374,15 @@ fun ContactListScreenContent(
                                 // navigation lands on it (#3078).
                                 .semantics { heading() },
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = MaterialTheme.colorScheme.onPrimary,
-                                unfocusedTextColor = MaterialTheme.colorScheme.onPrimary,
-                                focusedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                unfocusedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                focusedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                unfocusedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                focusedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                unfocusedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                cursorColor = MaterialTheme.colorScheme.onPrimary,
+                                focusedTextColor = LocalBrandBarColors.current.content,
+                                unfocusedTextColor = LocalBrandBarColors.current.content,
+                                focusedLabelColor = LocalBrandBarColors.current.content,
+                                unfocusedLabelColor = LocalBrandBarColors.current.content,
+                                focusedLeadingIconColor = LocalBrandBarColors.current.content,
+                                unfocusedLeadingIconColor = LocalBrandBarColors.current.content,
+                                focusedTrailingIconColor = LocalBrandBarColors.current.content,
+                                unfocusedTrailingIconColor = LocalBrandBarColors.current.content,
+                                cursorColor = LocalBrandBarColors.current.content,
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent
                             )
@@ -383,11 +395,11 @@ fun ContactListScreenContent(
                     } else if (selectMode) {
                         TextButton(
                             onClick = onToggleSelectAll,
-                            modifier = Modifier.testTag("select-all")
+                            modifier = Modifier.testTag("select-all").focusRing()
                         ) {
                             Text(
                                 stringResource(R.string.contacts_select_all),
-                                color = MaterialTheme.colorScheme.onPrimary
+                                color = LocalBrandBarColors.current.content
                             )
                         }
                         AccessibleIconButton(
@@ -399,7 +411,7 @@ fun ContactListScreenContent(
                                 contentDescription = stringResource(
                                     R.string.contacts_exit_select_mode
                                 ),
-                                tint = MaterialTheme.colorScheme.onPrimary
+                                tint = LocalBrandBarColors.current.content
                             )
                         }
                     } else {
@@ -414,7 +426,7 @@ fun ContactListScreenContent(
                                 // merge glyph names the action.
                                 Icons.AutoMirrored.Outlined.MergeType,
                                 contentDescription = stringResource(R.string.duplicates_title),
-                                tint = MaterialTheme.colorScheme.onPrimary
+                                tint = LocalBrandBarColors.current.content
                             )
                         }
                         AccessibleIconButton(
@@ -424,17 +436,12 @@ fun ContactListScreenContent(
                             Icon(
                                 Icons.Outlined.Checklist,
                                 contentDescription = stringResource(R.string.contacts_select_mode),
-                                tint = MaterialTheme.colorScheme.onPrimary
+                                tint = LocalBrandBarColors.current.content
                             )
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -498,10 +505,13 @@ fun ContactListScreenContent(
                             circleFilter = uiState.circleFilter,
                             includeArchived = uiState.includeArchived,
                             includeFavorites = uiState.includeFavorites,
+                            hasContactInfo = uiState.hasContactInfo,
+                            counts = uiState.counts,
                             sort = uiState.sort,
                             onCircleFilterChange = onCircleFilterChange,
                             onIncludeArchivedChange = onIncludeArchivedChange,
                             onIncludeFavoritesChange = onIncludeFavoritesChange,
+                            onHasContactInfoChange = onHasContactInfoChange,
                             onSortChange = onSortChange
                         )
                     }
@@ -581,7 +591,10 @@ fun ContactListScreenContent(
                                     onAction = if (isPicker) null else onCreateContact
                                 )
                                 if (!isPicker) {
-                                    OutlinedButton(onClick = onImportContacts) {
+                                    OutlinedButton(
+                                        onClick = onImportContacts,
+                                        modifier = Modifier.focusRing()
+                                    ) {
                                         Text(stringResource(R.string.import_title))
                                     }
                                 }
@@ -706,7 +719,7 @@ fun ContactListScreenContent(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { picker = null }) {
+                TextButton(onClick = { picker = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -764,7 +777,8 @@ fun ContactListScreenContent(
                         pendingAction = null
                         pendingCircleId = null
                         pendingTagId = null
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.action_confirm))
                 }
@@ -775,7 +789,8 @@ fun ContactListScreenContent(
                         pendingAction = null
                         pendingCircleId = null
                         pendingTagId = null
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
@@ -788,7 +803,7 @@ fun ContactListScreenContent(
     uiState.error?.takeIf { uiState.contacts.isNotEmpty() }?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             currentOnErrorShown.value()
         }
     }
@@ -825,90 +840,186 @@ private fun ContactListFilterChips(
     circleFilter: String?,
     includeArchived: Boolean,
     includeFavorites: Boolean,
+    hasContactInfo: Boolean,
+    counts: ContactCounts?,
     sort: ContactSort,
     onCircleFilterChange: (String?) -> Unit,
     onIncludeArchivedChange: (Boolean) -> Unit,
     onIncludeFavoritesChange: (Boolean) -> Unit,
+    onHasContactInfoChange: (Boolean) -> Unit,
     onSortChange: (ContactSort) -> Unit
 ) {
     var circleExpanded by remember { mutableStateOf(false) }
     var sortExpanded by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    val allSelected = !includeFavorites && !hasContactInfo
+
+    val allLabel = if (counts == null) {
+        stringResource(R.string.contacts_filter_all)
+    } else {
+        pluralStringResource(R.plurals.contacts_count_all, counts.all, counts.all)
+    }
+    val favoritesLabel = if (counts == null) {
+        stringResource(R.string.contacts_show_favorites)
+    } else {
+        pluralStringResource(R.plurals.contacts_count_favorites, counts.favorites, counts.favorites)
+    }
+    val contactInfoLabel = if (counts == null) {
+        stringResource(R.string.contacts_filter_has_contact_info)
+    } else {
+        pluralStringResource(
+            R.plurals.contacts_count_has_contact_info,
+            counts.hasContactInfo,
+            counts.hasContactInfo
+        )
+    }
+
+    val allDescription = stringResource(
+        R.string.contacts_filter_chip_description,
+        allLabel,
+        stringResource(
+            if (allSelected) {
+                R.string.contacts_filter_selected
+            } else {
+                R.string.contacts_filter_not_selected
+            }
+        )
+    )
+    val favoritesDescription = stringResource(
+        R.string.contacts_filter_chip_description,
+        favoritesLabel,
+        stringResource(
+            if (includeFavorites) {
+                R.string.contacts_filter_selected
+            } else {
+                R.string.contacts_filter_not_selected
+            }
+        )
+    )
+    val contactInfoDescription = stringResource(
+        R.string.contacts_filter_chip_description,
+        contactInfoLabel,
+        stringResource(
+            if (hasContactInfo) {
+                R.string.contacts_filter_selected
+            } else {
+                R.string.contacts_filter_not_selected
+            }
+        )
+    )
+
+    AppSurface(
+        // 8dp, not the 16dp card margin: AppSurface adds 12dp inside, and on a narrow screen
+        // anything more pushes the circle chip fully off the visible edge of the scroll row.
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        variant = SurfaceVariant.Panel
     ) {
-        FilterChip(
-            selected = includeFavorites,
-            onClick = { onIncludeFavoritesChange(!includeFavorites) },
-            label = { Text(stringResource(R.string.contacts_show_favorites)) },
-            modifier = Modifier
-                .testTag("favorites-toggle")
-                .semantics { toggleableState = ToggleableState(includeFavorites) }
-        )
-        FilterChip(
-            selected = includeArchived,
-            onClick = { onIncludeArchivedChange(!includeArchived) },
-            label = { Text(stringResource(R.string.contacts_show_archived)) },
-            modifier = Modifier
-                .testTag("archived-toggle")
-                .semantics { toggleableState = ToggleableState(includeArchived) }
-        )
-        Box {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Issue #3258: All clears both quick filters. A zero count is
+            // disabled but keeps its 0 so an empty result is legible.
             FilterChip(
-                selected = circleFilter != null,
-                onClick = { circleExpanded = true },
-                label = { Text(circleFilter ?: stringResource(R.string.contacts_all_circles)) },
-                trailingIcon = { Icon(Icons.Outlined.ExpandMore, contentDescription = null) },
-                modifier = Modifier.testTag("circle-filter")
+                selected = allSelected,
+                onClick = {
+                    onIncludeFavoritesChange(false)
+                    onHasContactInfoChange(false)
+                },
+                enabled = counts?.all != 0,
+                label = { Text(allLabel) },
+                modifier = Modifier
+                    .testTag("all-toggle")
+                    .semantics {
+                        contentDescription = allDescription
+                        toggleableState = ToggleableState(allSelected)
+                    }.focusRing()
             )
-            DropdownMenu(
-                expanded = circleExpanded,
-                onDismissRequest = { circleExpanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.contacts_all_circles)) },
-                    onClick = {
-                        circleExpanded = false
-                        onCircleFilterChange(null)
-                    }
+            FilterChip(
+                selected = includeFavorites,
+                onClick = { onIncludeFavoritesChange(!includeFavorites) },
+                enabled = counts?.favorites != 0,
+                label = { Text(favoritesLabel) },
+                modifier = Modifier
+                    .testTag("favorites-toggle")
+                    .semantics {
+                        contentDescription = favoritesDescription
+                        toggleableState = ToggleableState(includeFavorites)
+                    }.focusRing()
+            )
+            FilterChip(
+                selected = hasContactInfo,
+                onClick = { onHasContactInfoChange(!hasContactInfo) },
+                enabled = counts?.hasContactInfo != 0,
+                label = { Text(contactInfoLabel) },
+                modifier = Modifier
+                    .testTag("has-contact-info-toggle")
+                    .semantics {
+                        contentDescription = contactInfoDescription
+                        toggleableState = ToggleableState(hasContactInfo)
+                    }.focusRing()
+            )
+            FilterChip(
+                selected = includeArchived,
+                onClick = { onIncludeArchivedChange(!includeArchived) },
+                label = { Text(stringResource(R.string.contacts_show_archived)) },
+                modifier = Modifier
+                    .testTag("archived-toggle")
+                    .semantics { toggleableState = ToggleableState(includeArchived) }.focusRing()
+            )
+            Box {
+                FilterChip(
+                    selected = circleFilter != null,
+                    onClick = { circleExpanded = true },
+                    label = { Text(circleFilter ?: stringResource(R.string.contacts_all_circles)) },
+                    trailingIcon = { Icon(Icons.Outlined.ExpandMore, contentDescription = null) },
+                    modifier = Modifier.testTag("circle-filter").focusRing()
                 )
-                circles.forEach { circle ->
+                DropdownMenu(
+                    expanded = circleExpanded,
+                    onDismissRequest = { circleExpanded = false }
+                ) {
                     DropdownMenuItem(
-                        text = { Text(circle.name) },
+                        text = { Text(stringResource(R.string.contacts_all_circles)) },
                         onClick = {
                             circleExpanded = false
-                            onCircleFilterChange(circle.name)
+                            onCircleFilterChange(null)
                         }
                     )
+                    circles.forEach { circle ->
+                        DropdownMenuItem(
+                            text = { Text(circle.name) },
+                            onClick = {
+                                circleExpanded = false
+                                onCircleFilterChange(circle.name)
+                            }
+                        )
+                    }
                 }
             }
-        }
-        Box {
-            FilterChip(
-                selected = false,
-                onClick = { sortExpanded = true },
-                label = {
-                    Text(stringResource(R.string.contacts_sort_label, sortLabel(sort)))
-                },
-                trailingIcon = { Icon(Icons.Outlined.ExpandMore, contentDescription = null) },
-                modifier = Modifier.testTag("sort-filter")
-            )
-            DropdownMenu(
-                expanded = sortExpanded,
-                onDismissRequest = { sortExpanded = false }
-            ) {
-                ContactSort.entries.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(sortLabel(option)) },
-                        onClick = {
-                            sortExpanded = false
-                            onSortChange(option)
-                        },
-                        modifier = Modifier.testTag("sort-option-${option.preferenceValue}")
-                    )
+            Box {
+                FilterChip(
+                    selected = false,
+                    onClick = { sortExpanded = true },
+                    label = {
+                        Text(stringResource(R.string.contacts_sort_label, sortLabel(sort)))
+                    },
+                    trailingIcon = { Icon(Icons.Outlined.ExpandMore, contentDescription = null) },
+                    modifier = Modifier.testTag("sort-filter").focusRing()
+                )
+                DropdownMenu(
+                    expanded = sortExpanded,
+                    onDismissRequest = { sortExpanded = false }
+                ) {
+                    ContactSort.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(sortLabel(option)) },
+                            onClick = {
+                                sortExpanded = false
+                                onSortChange(option)
+                            },
+                            modifier = Modifier.testTag("sort-option-${option.preferenceValue}")
+                        )
+                    }
                 }
             }
         }
@@ -956,73 +1067,74 @@ private fun BulkActionBar(
     mergeEnabled: Boolean,
     onMerge: () -> Unit
 ) {
-    Surface(
-        tonalElevation = 3.dp,
-        modifier = Modifier.fillMaxWidth()
+    AppSurface(
+        // #2605: the app is edge-to-edge; inset the bar so the actions sit above the system
+        // navigation bar.
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(
+            horizontal = 16.dp,
+            vertical = 8.dp
+        ),
+        variant = SurfaceVariant.Inset
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                // #2605: the app is edge-to-edge, so the bar's tonal surface paints under the
-                // system navigation bar; inset its content so the actions sit above it.
-                .navigationBarsPadding()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             TextButton(
                 onClick = onArchive,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-archive")
+                modifier = Modifier.testTag("bulk-archive").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_archive))
             }
             TextButton(
                 onClick = onUnarchive,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-unarchive")
+                modifier = Modifier.testTag("bulk-unarchive").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_unarchive))
             }
             TextButton(
                 onClick = onDelete,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-delete")
+                modifier = Modifier.testTag("bulk-delete").focusRing()
             ) {
                 Text(stringResource(R.string.action_delete))
             }
             TextButton(
                 onClick = onAddCircle,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-add-circle")
+                modifier = Modifier.testTag("bulk-add-circle").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_add_circle))
             }
             TextButton(
                 onClick = onRemoveCircle,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-remove-circle")
+                modifier = Modifier.testTag("bulk-remove-circle").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_remove_circle))
             }
             TextButton(
                 onClick = onAddTag,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-add-tag")
+                modifier = Modifier.testTag("bulk-add-tag").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_add_tag))
             }
             TextButton(
                 onClick = onRemoveTag,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-remove-tag")
+                modifier = Modifier.testTag("bulk-remove-tag").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_remove_tag))
             }
             TextButton(
                 onClick = onEditFields,
                 enabled = !isRunning,
-                modifier = Modifier.testTag("bulk-edit-fields")
+                modifier = Modifier.testTag("bulk-edit-fields").focusRing()
             ) {
                 Text(stringResource(R.string.bulk_edit_fields))
             }
@@ -1030,7 +1142,7 @@ private fun BulkActionBar(
             TextButton(
                 onClick = onMerge,
                 enabled = !isRunning && mergeEnabled,
-                modifier = Modifier.testTag("bulk-merge")
+                modifier = Modifier.testTag("bulk-merge").focusRing()
             ) {
                 Text(stringResource(R.string.merge_commit))
             }
@@ -1059,6 +1171,7 @@ private fun BulkMergePrimaryDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .selectionIndicator(primary == id)
                             .selectable(
                                 selected = primary == id,
                                 onClick = { primary = id },
@@ -1066,7 +1179,11 @@ private fun BulkMergePrimaryDialog(
                             )
                             .testTag("bulk-merge-primary-$id")
                     ) {
-                        RadioButton(selected = primary == id, onClick = null)
+                        RadioButton(
+                            selected = primary == id,
+                            onClick = null,
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        )
                         Text(name, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
@@ -1075,13 +1192,16 @@ private fun BulkMergePrimaryDialog(
         confirmButton = {
             TextButton(
                 onClick = { onContinue(primary) },
-                modifier = Modifier.testTag("bulk-merge-continue")
+                modifier = Modifier.testTag("bulk-merge-continue").focusRing()
             ) {
                 Text(stringResource(R.string.merge_commit))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag("bulk-merge-cancel")) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("bulk-merge-cancel").focusRing()
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         }
@@ -1112,6 +1232,7 @@ fun ContactListItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .selectionIndicator(selected && selectMode)
             .combinedClickable(
                 onClick = onClick,
                 // #214/#210: without onClickLabel/onLongClickLabel the long-press
@@ -1162,7 +1283,8 @@ fun ContactListItem(
             // unlabeled way to trigger the same action.
             Checkbox(
                 checked = selected,
-                onCheckedChange = null
+                onCheckedChange = null,
+                modifier = Modifier.focusRing()
             )
         }
         ContactAvatar(
@@ -1171,7 +1293,11 @@ fun ContactListItem(
                 R.string.contacts_photo_description,
                 contact.displayName
             ),
-            size = 40.dp
+            size = 40.dp,
+            seed = contact.id.toString(),
+            givenName = contact.firstname,
+            familyName = contact.lastname,
+            name = contact.displayName
         )
         Column(modifier = Modifier.weight(1f)) {
             Row(
@@ -1241,7 +1367,7 @@ fun ContactListItem(
         // announces who it acts on (web's aria-label does the same).
         AccessibleIconButton(
             onClick = onToggleFavorite,
-            modifier = Modifier.testTag("favorite-${contact.id}")
+            modifier = Modifier.testTag("favorite-${contact.id}").keepClearOfFabOnFocus()
         ) {
             Icon(
                 imageVector = if (contact.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
@@ -1283,10 +1409,8 @@ private fun SearchNotesActivitiesSection(
 
     Column(modifier = Modifier.padding(top = 8.dp)) {
         if (!resolvedRelation.isNullOrBlank()) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ),
+            AppCard(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
             ) {
                 Text(
@@ -1301,7 +1425,9 @@ private fun SearchNotesActivitiesSection(
             }
         }
         if (total > 0) {
-            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            AppCard(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1369,7 +1495,7 @@ private fun SearchNotesActivitiesSection(
 @Composable
 private fun SearchEntitiesSection(entities: List<SearchEntityHit>, onOpenEntity: (String) -> Unit) {
     if (entities.isEmpty()) return
-    Card(
+    AppCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -1411,13 +1537,15 @@ private fun SearchNoteRow(note: SearchNoteHit, onContactClick: (Int) -> Unit) {
             if (contactId != null && !contactName.isNullOrBlank()) {
                 AssistChip(
                     onClick = { onContactClick(contactId) },
-                    label = { Text(contactName) }
+                    label = { Text(contactName) },
+                    modifier = Modifier.focusRing()
                 )
             } else {
                 AssistChip(
                     onClick = {},
                     enabled = false,
-                    label = { Text(stringResource(R.string.contacts_search_unfiled)) }
+                    label = { Text(stringResource(R.string.contacts_search_unfiled)) },
+                    modifier = Modifier.focusRing()
                 )
             }
             note.date?.let {

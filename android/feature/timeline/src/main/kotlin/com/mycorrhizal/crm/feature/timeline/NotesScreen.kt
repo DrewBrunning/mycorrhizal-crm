@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -19,14 +20,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,7 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.Note
 import com.mycorrhizal.crm.model.network.NoteImage
@@ -54,8 +53,13 @@ import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.machineReadableDate
 import com.mycorrhizal.crm.ui.markdown.MarkdownText
 
 /**
@@ -123,7 +127,10 @@ fun NotesScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -136,12 +143,7 @@ fun NotesScreenContent(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -226,7 +228,8 @@ fun NotesScreenContent(
                                         ) {
                                             Button(
                                                 onClick = onLoadMore,
-                                                enabled = !state.isLoadingMore
+                                                enabled = !state.isLoadingMore,
+                                                modifier = Modifier.focusRing()
                                             ) {
                                                 Text(stringResource(R.string.action_load_more))
                                             }
@@ -251,15 +254,18 @@ fun NotesScreenContent(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onDelete(note.id)
-                    pendingDelete = null
-                }) {
+                TextButton(
+                    onClick = {
+                        onDelete(note.id)
+                        pendingDelete = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -281,7 +287,7 @@ fun NotesScreenContent(
     val listError = state.error?.localizedMessage()
     if (listError != null && state.notes.isNotEmpty()) {
         LaunchedEffect(listError) {
-            snackbarHostState.showSnackbar(listError)
+            snackbarHostState.showErrorSnackbar(listError)
             currentOnErrorShown.value()
         }
     }
@@ -300,7 +306,7 @@ fun TimelineFilterRow(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchChange,
             label = { Text(stringResource(searchLabelRes)) },
@@ -358,13 +364,21 @@ fun NoteListItem(
                         dateFormat
                     )
                 }?.takeIf { it.isNotBlank() }?.let { date ->
-                    Text(date, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = date,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.machineReadableDate(note.date, date)
+                    )
                 }
                 NoteImageRow(images, modifier = Modifier.padding(top = 6.dp))
             }
         },
         trailingContent = {
-            IconButton(onClick = onDelete, enabled = !isDeleting) {
+            IconButton(
+                onClick = onDelete,
+                enabled = !isDeleting,
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 // #205: the row-action label carries the note's content so
                 // TalkBack doesn't read a bare "Delete" on every row.
                 Icon(

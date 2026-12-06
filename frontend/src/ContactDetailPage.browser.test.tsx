@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import './i18n/config';
 import type { ContactRecordResponse } from './api/contacts';
+import { APP_BAR_SCROLL_PADDING_CSS } from './appBarHeight';
 import ContactDetailPage from './ContactDetailPage';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
@@ -181,6 +182,12 @@ async function layoutSettled(section: HTMLElement, timeoutMs = 8000): Promise<vo
 
 test('clicking a jump-nav section really scrolls it under the header', async () => {
   await page.viewport(1280, 800);
+  // The app's CssBaseline publishes --app-bar-height and the global
+  // scroll-padding-top; this harness renders the page without the theme, so
+  // install the same stylesheet the real app gets (#3210).
+  const baseline = document.createElement('style');
+  baseline.textContent = APP_BAR_SCROLL_PADDING_CSS;
+  document.head.append(baseline);
   stubFetch();
   renderPage();
 
@@ -203,10 +210,10 @@ test('clicking a jump-nav section really scrolls it under the header', async () 
   expect(top).toBeLessThan(before);
 
   // Where exactly it lands is not arbitrary -- it is the app's declared
-  // clearance. SectionGroup reserves scroll-margin-top (AppBar + sticky jump
-  // nav) and ContactDetailPage reserves the same amount of scroll-padding-top
-  // on the root for descendant scrolling, so the section lands at
-  // top === margin + padding (224px here). The issue's "0-100px from the top"
+  // clearance. The page reserves scroll-padding-top on the root (the app
+  // bar's global padding plus the sticky jump nav), which applies to the
+  // anchor jump and to descendant scrolling alike, so the section lands at
+  // top === margin + padding (112px here). The issue's "0-100px from the top"
   // predates that clearance: what matters is that the browser put the section
   // exactly where the page asked, under the header rather than at the top of
   // the viewport or still below the fold. Reading the values back from the

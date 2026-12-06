@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -49,7 +51,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
@@ -70,6 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -80,7 +82,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.core.net.toUri
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -159,6 +162,7 @@ import com.mycorrhizal.crm.feature.settings.DataScreen
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionFormScreen
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionsScreen
 import com.mycorrhizal.crm.feature.settings.GeoPulseSettingsScreen
+import com.mycorrhizal.crm.feature.settings.GlossaryScreen
 import com.mycorrhizal.crm.feature.settings.ImmichSettingsScreen
 import com.mycorrhizal.crm.feature.settings.IntegrationsSettingsScreen
 import com.mycorrhizal.crm.feature.settings.NextcloudSettingsScreen
@@ -205,7 +209,6 @@ import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.ShareGrantEntityTypes
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.model.util.TimeFormatPreference
-import com.mycorrhizal.crm.ui.LocalDarkTheme
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.LocalDrawerOpen
 import com.mycorrhizal.crm.ui.LocalIs24Hour
@@ -215,6 +218,11 @@ import com.mycorrhizal.crm.ui.LocalServerUrl
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.selectionIndicator
+import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
+import com.mycorrhizal.crm.ui.theme.LocalThemeExtras
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -382,36 +390,45 @@ fun MycorrhizalApp(
     // never re-runs over it -- the same guarantee MainScaffold's effect gave.
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val drawerOpen = drawerState.isOpen
-    val activity = LocalContext.current as android.app.Activity
+    val activity = checkNotNull(LocalActivity.current) { "not hosted in an Activity" }
     val primaryArgb = MaterialTheme.colorScheme.primary.toArgbCompat()
+    // #3114: the app bar (and so the status bar behind it) is the light palette's brand
+    // colour in both modes, not the mode's `primary`.
+    val brandBarArgb = LocalBrandBarColors.current.container.toArgbCompat()
     val surfaceArgb = MaterialTheme.colorScheme.surface.toArgbCompat()
     val surfaceContainerLowArgb = MaterialTheme.colorScheme.surfaceContainerLow.toArgbCompat()
     val onPrimaryBar = session.isLoggedIn && !drawerOpen
+    val statusBarArgb = when {
+        onPrimaryBar -> brandBarArgb
+        session.isLoggedIn -> surfaceContainerLowArgb
+        else -> surfaceArgb
+    }
+    val navigationBarArgb = navigationBarBackground(
+        darkTheme = darkTheme,
+        sdkInt = Build.VERSION.SDK_INT,
+        surface = surfaceArgb,
+        primary = primaryArgb
+    )
     // Issue #1771: both bars follow the resolved `darkTheme` on a live Settings theme
-    // switch. Before, only the status bar was re-applied; the navigation bar kept its
-    // onCreate (enableEdgeToEdge) appearance until the next cold start (see SystemBars.kt).
+    // switch. Issue #3270: on API 35+ the window colour setters are no-ops, so the
+    // backdrop below is what actually paints the bars and must follow the same values.
     SystemBarsEffect(
         window = activity.window,
         darkTheme = darkTheme,
         onPrimaryBar = onPrimaryBar,
-        statusBarColor = when {
-            onPrimaryBar -> primaryArgb
-            session.isLoggedIn -> surfaceContainerLowArgb
-            else -> surfaceArgb
-        },
-        navigationBarColor = navigationBarBackground(
-            darkTheme = darkTheme,
-            sdkInt = Build.VERSION.SDK_INT,
-            surface = surfaceArgb,
-            primary = primaryArgb
-        )
+        statusBarColor = statusBarArgb,
+        navigationBarColor = navigationBarArgb
     )
 
     // Issue #722: the root branches on where the user is in the session +
     // local-auth flow. While the app-lock controller is still deciding
     // (GateResolving) nothing is rendered — never a frame of the session's
     // data in front of the gate it may be about to require.
-    Box(modifier = modifier.fillMaxSize()) {
+    SystemBarBackdrop(
+        statusBarColor = statusBarArgb,
+        navigationBarColor = navigationBarArgb,
+        modifier = modifier.fillMaxSize()
+    ) {
         when (rootSurface(session.isLoggedIn, compatibilityGate, appLockState)) {
             RootSurface.Auth -> {
                 // M26: the unauthenticated tree is a tiny router over the auth
@@ -507,7 +524,6 @@ fun MycorrhizalApp(
             RootSurface.Main -> {
                 Box(Modifier.fillMaxSize()) {
                     MainScaffold(
-                        darkTheme = darkTheme,
                         drawerState = drawerState,
                         serverUrl = session.serverUrl.orEmpty(),
                         dateFormat = session.dateFormat ?: DateFormat.EU,
@@ -591,7 +607,6 @@ private enum class AuthScreen { LOGIN, REGISTER, FORGOT_PASSWORD }
 
 @Composable
 private fun MainScaffold(
-    darkTheme: Boolean,
     drawerState: DrawerState,
     serverUrl: String,
     dateFormat: String = DateFormat.EU,
@@ -612,7 +627,7 @@ private fun MainScaffold(
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
     val scope = rememberCoroutineScope()
-    val activity = LocalContext.current as android.app.Activity
+    val activity = checkNotNull(LocalActivity.current) { "not hosted in an Activity" }
     // M25: the language setting needs the whole activity recreated so
     // attachBaseContext re-wraps resources in the new locale.
     val recreateActivity = { activity.recreate() }
@@ -696,13 +711,10 @@ private fun MainScaffold(
     // surfaceContainerLow surface shows under the status bar, so the status
     // bar follows that surface instead (other apps do the same inversion).
     //
-    // isAppearanceLightStatusBars has two different rules depending on which
-    // color role is behind the bar: `primary` is the one M3 role in this
-    // palette that inverts between themes (mycelium is dark-toned in light
-    // mode, myceliumDark is light-toned in dark mode -- deliberately, per
-    // Theme.kt), so primary-role bars need `darkTheme` (inverted). Every
-    // other role here (surface/surfaceContainerLow) follows the intuitive
-    // direction, so it needs `!darkTheme`.
+    // isAppearanceLightStatusBars has two rules depending on what is behind the bar:
+    // the brand bar is the light palette's primary in both modes (#3114), so its icon
+    // tone follows that colour's luminance (statusBarLightAppearance); the page
+    // surfaces (surface/surfaceContainerLow) follow the intuitive direction, `!darkTheme`.
 
     // Issue #150: a destination tap navigates the same way from the rail and the
     // drawer. Closing the drawer is a no-op at Expanded (it never opens), so one
@@ -720,7 +732,6 @@ private fun MainScaffold(
     // open to everything being available.
     CompositionLocalProvider(
         LocalDrawerOpen provides drawerState.isOpen,
-        LocalDarkTheme provides darkTheme,
         LocalServerUrl provides serverUrl,
         LocalDateFormat provides dateFormat,
         LocalIs24Hour provides TimeFormatPreference.AUTO.is24Hour(
@@ -898,7 +909,11 @@ internal fun MainNavScaffold(
                 onDestinationClick = onDestinationClick,
                 username = username,
                 serverHost = serverHost,
-                onHeaderClick = onHeaderClick
+                onHeaderClick = onHeaderClick,
+                // #3223: a closed drawer is off-screen; keep its entries out of the keyboard
+                // focus order so Tab never lands on a control the user cannot see.
+                focusable = drawerState.currentValue != DrawerValue.Closed ||
+                    drawerState.targetValue != DrawerValue.Closed
             )
         }
     ) {
@@ -1063,13 +1078,19 @@ internal fun DrawerContent(
     onDestinationClick: (String) -> Unit,
     username: String? = null,
     serverHost: String? = null,
-    onHeaderClick: () -> Unit = {}
+    onHeaderClick: () -> Unit = {},
+    focusable: Boolean = true
 ) {
     // Issue #1263: hide entries the connected deployment does not offer.
     val capabilities = LocalServerCapabilities.current
     val serverVersion = LocalServerVersion.current
     ModalDrawerSheet {
-        DrawerHeader(username = username, serverHost = serverHost, onClick = onHeaderClick)
+        DrawerHeader(
+            username = username,
+            serverHost = serverHost,
+            onClick = onHeaderClick,
+            focusable = focusable
+        )
         HorizontalDivider()
         Column(
             modifier = Modifier
@@ -1098,7 +1119,9 @@ internal fun DrawerContent(
                             .semantics { heading() }
                     )
                 }
-                items.forEach { item -> DrawerItem(item, currentRoute, onDestinationClick) }
+                items.forEach { item ->
+                    DrawerItem(item, currentRoute, onDestinationClick, focusable)
+                }
             }
         }
         // Settings (and any future footer entry) stays reachable without scrolling.
@@ -1107,7 +1130,7 @@ internal fun DrawerContent(
         ).filter { isDestinationAvailable(it, capabilities, serverVersion) }
         if (footer.isNotEmpty()) {
             HorizontalDivider()
-            footer.forEach { item -> DrawerItem(item, currentRoute, onDestinationClick) }
+            footer.forEach { item -> DrawerItem(item, currentRoute, onDestinationClick, focusable) }
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -1138,7 +1161,8 @@ private fun NavIcon(item: TopLevelDestination) {
 private fun DrawerItem(
     item: TopLevelDestination,
     currentRoute: String?,
-    onDestinationClick: (String) -> Unit
+    onDestinationClick: (String) -> Unit,
+    focusable: Boolean = true
 ) {
     NavigationDrawerItem(
         // T100: labelLarge is 14sp -- Material's chip/button size, too small for the
@@ -1156,7 +1180,15 @@ private fun DrawerItem(
         selected = isSelected(currentRoute, item),
         onClick = { onDestinationClick(item.route) },
         icon = { NavIcon(item) },
+        // The control radius (10dp, as web's bar), not M3's pill: a pill's round end clips the
+        // 3dp selection bar to a crescent (#3118).
+        shape = MaterialTheme.shapes.small,
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = LocalThemeExtras.current.selected
+        ),
         modifier = Modifier.padding(horizontal = 8.dp).testTag("drawer-${item.route}")
+            .focusProperties { canFocus = focusable }.focusRing()
+            .selectionIndicator(isSelected(currentRoute, item), MaterialTheme.shapes.small)
     )
 }
 
@@ -1166,7 +1198,12 @@ private fun DrawerItem(
  * the app name when no session details are known.
  */
 @Composable
-private fun DrawerHeader(username: String?, serverHost: String?, onClick: () -> Unit) {
+private fun DrawerHeader(
+    username: String?,
+    serverHost: String?,
+    onClick: () -> Unit,
+    focusable: Boolean = true
+) {
     val hasIdentity = !username.isNullOrBlank() || !serverHost.isNullOrBlank()
     if (!hasIdentity) {
         // #208: the sheet title carries heading semantics.
@@ -1189,6 +1226,7 @@ private fun DrawerHeader(username: String?, serverHost: String?, onClick: () -> 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .focusProperties { canFocus = focusable }
             .clickable(onClickLabel = stringResource(R.string.nav_header_action), onClick = onClick)
             .padding(16.dp)
             .testTag("drawer-header")
@@ -1303,10 +1341,7 @@ private fun ContactListPlaceholder() {
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         }
     ) { padding ->
@@ -1336,6 +1371,7 @@ private fun AppNavGraph(
     val menu: (() -> Unit)? = if (isTwoPane) null else onMenuClick
     // Issue #160 / #1367: outbound integrations (GeoPulse, ...) are absent on an embedded local server.
     val integrationsAvailable = !LocalServerCapabilities.current.isEmbedded
+    val context = LocalContext.current
 
     NavHost(
         navController = navController,
@@ -1510,6 +1546,8 @@ private fun AppNavGraph(
                 onViewSkills = { id -> navController.navigate("contacts/$id/skills") },
                 onViewWork = { id -> navController.navigate("contacts/$id/work") },
                 onViewEntities = { id -> navController.navigate("contacts/$id/entities") },
+                onOpenHousehold = { id -> navController.navigate("households/$id") },
+                onOpenContact = { id -> navController.navigate("contacts/$id") },
                 onViewAnniversaries = { id ->
                     navController.navigate(
                         "contacts/$id/anniversaries"
@@ -2132,11 +2170,23 @@ private fun AppNavGraph(
                 onBack = { navController.popBackStack() },
                 // Issue #1880: the attribution surface required by the licenses
                 // of the dependencies the APK/AAB distributes.
-                onLicenses = { navController.navigate(SettingsRoutes.ABOUT_LICENSES) }
+                onLicenses = { navController.navigate(SettingsRoutes.ABOUT_LICENSES) },
+                onGlossary = { navController.navigate(SettingsRoutes.ABOUT_GLOSSARY) },
+                // Issue #3237: report a barrier or give feedback in the app.
+                onSendFeedback = {
+                    val intent = android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        "https://github.com/DrewBrunning/mycorrhizal-crm/issues/new".toUri()
+                    )
+                    runCatching { context.startActivity(intent) }
+                }
             )
         }
         composable(SettingsRoutes.ABOUT_LICENSES) {
             ThirdPartyLicensesScreen(onBack = { navController.popBackStack() })
+        }
+        composable(SettingsRoutes.ABOUT_GLOSSARY) {
+            GlossaryScreen(onBack = { navController.popBackStack() })
         }
         // ADR 0028 Decision 1: the server-profile list/add/rename/switch/remove
         // screen. The "Use on this device only" entry is behind the

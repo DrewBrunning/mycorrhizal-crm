@@ -41,6 +41,7 @@ import {
 import { formatLocalDate, formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { daysSince, terminalReasonKey } from '../utils/syncHealth';
+import GlossaryText from './GlossaryText';
 import LoadError from './LoadError';
 
 interface CalendarFormState {
@@ -338,7 +339,7 @@ export default function CalendarSyncSettings() {
                 color: 'text.secondary',
               }}
             >
-              {t('settings.calendarSync.description')}
+              <GlossaryText text={t('settings.calendarSync.description')} terms={['caldav']} />
             </Typography>
             {loadError && <LoadError message={loadError} onRetry={() => void loadCalendars()} />}
             {error && (

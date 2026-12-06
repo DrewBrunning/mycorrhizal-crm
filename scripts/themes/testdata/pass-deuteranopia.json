@@ -1,6 +1,7 @@
 {
   "id": "pass-deuteranopia",
   "label": "Fixture Deuteranopia",
+  "description": "Test fixture pass-deuteranopia.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",
@@ -199,11 +200,11 @@
       },
       "sunken": {
         "oklch": {
-          "l": 0.9585,
+          "l": 0.9705,
           "c": 0.0076,
           "h": 241.7
         },
-        "hex": "#EDF2F6"
+        "hex": "#F1F6FA"
       }
     },
     "text": {

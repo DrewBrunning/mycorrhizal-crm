@@ -6,7 +6,9 @@ import com.mycorrhizal.crm.data.local.CachedHouseholdMember
 import com.mycorrhizal.crm.data.local.CachedHouseholdMemberDao
 import com.mycorrhizal.crm.domain.repository.HouseholdDetail
 import com.mycorrhizal.crm.domain.repository.HouseholdRepository
+import com.mycorrhizal.crm.domain.repository.MemberHousehold
 import com.mycorrhizal.crm.model.network.AcceptHouseholdSuggestionInput
+import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
 import com.mycorrhizal.crm.model.network.DismissHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.Household
@@ -52,17 +54,41 @@ class HouseholdRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun create(name: String, type: String): Result<Household> {
-        val result = apiClient.createHousehold(HouseholdInput(name = name, type = type))
+    override suspend fun create(name: String, type: String, address: Address?): Result<Household> {
+        val result = apiClient.createHousehold(
+            HouseholdInput(name = name, type = type, address = address)
+        )
         result.getOrNull()?.let { householdDao.upsert(it.toCached()) }
         return result
     }
 
-    override suspend fun update(id: String, name: String, type: String): Result<Household> {
-        val result = apiClient.updateHousehold(id, HouseholdInput(name = name, type = type))
+    override suspend fun update(
+        id: String,
+        name: String,
+        type: String,
+        address: Address?
+    ): Result<Household> {
+        val input = HouseholdInput(
+            name = name,
+            type = type,
+            address = address,
+            clearAddress = address == null
+        )
+        val result = apiClient.updateHousehold(id, input)
         result.getOrNull()?.let { householdDao.upsert(it.toCached()) }
         return result
     }
+
+    override suspend fun listForMember(vcardUid: String): Result<List<MemberHousehold>> =
+        apiClient.listHouseholds(
+            cursor = null,
+            limit = MEMBER_HOUSEHOLDS_LIMIT,
+            includeMembers = true,
+            memberVcardUid = vcardUid
+        ).map { page ->
+            val byHousehold = page.members.orEmpty().groupBy { it.householdId }
+            page.households.map { MemberHousehold(it, byHousehold[it.id].orEmpty()) }
+        }
 
     override suspend fun delete(id: String): Result<Unit> {
         val result = apiClient.deleteHousehold(id)
@@ -149,4 +175,9 @@ class HouseholdRepositoryImpl @Inject constructor(
         since = since,
         until = until
     )
+
+    private companion object {
+        /** A contact is in a handful of households at most; one page covers it. */
+        const val MEMBER_HOUSEHOLDS_LIMIT = 100
+    }
 }

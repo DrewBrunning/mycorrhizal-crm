@@ -13,6 +13,7 @@ afterEach(cleanup);
 
 const pending = {
   id: 'p1',
+  from_user_id: 7,
   from_username: 'bob',
   entity_type: 'contact',
   label: 'Alice Anderson',
@@ -24,6 +25,7 @@ const pending = {
 };
 const active = {
   id: 'a1',
+  from_user_id: 9,
   from_username: 'carol',
   entity_type: 'circle',
   label: 'Book Club',
@@ -87,7 +89,7 @@ describe('SharedWithMePage', () => {
     expect(within(row).getByRole('button', { name: /^View/ })).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: /^Stop receiving/ })).toBeInTheDocument();
     expect(within(row).queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument();
-    expect(within(row).queryByRole('button', { name: /^Block/ })).not.toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Block sender carol' })).toBeInTheDocument();
   });
 
   // WCAG 2.5.3 (#2700): voice control says the visible text, so every accessible
@@ -161,6 +163,32 @@ describe('SharedWithMePage', () => {
     expect(decline[0].body).toEqual({ block: true });
     expect(await screen.findByRole('button', { name: 'Unblock bob' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Blocked bob.'));
+  });
+
+  test('blocking an accepted sender posts their user id to the block endpoint, not a decline', async () => {
+    let blocks: unknown[] = [];
+    mockApi('get', '/share-grants/incoming', page([active]));
+    const { http, HttpResponse } = await import('msw');
+    const { API_BASE_URL } = await import('./api/client');
+    server.use(
+      http.get(`${API_BASE_URL}/share-grants/blocks`, () => HttpResponse.json({ blocks })),
+    );
+    const decline = mockApi('post', '/share-grants/a1/decline', {});
+    const block = mockApi('post', '/share-grants/blocks', {
+      block: { user_id: 9, username: 'carol', created_at: '2026-01-01T00:00:00Z' },
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Block sender carol' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Block this sender?' });
+    expect(within(dialog).getByText(/not told that you blocked them/i)).toBeInTheDocument();
+    expect(block).toHaveLength(0);
+    blocks = [{ user_id: 9, username: 'carol', created_at: '2026-01-01T00:00:00Z' }];
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Block carol' }));
+    await waitFor(() => expect(block).toHaveLength(1));
+    expect(block[0].body).toEqual({ user_id: 9 });
+    expect(decline).toHaveLength(0);
+    expect(await screen.findByRole('button', { name: 'Unblock carol' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Blocked carol.'));
   });
 
   test('cancelling the block confirmation sends nothing', async () => {

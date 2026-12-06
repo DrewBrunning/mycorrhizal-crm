@@ -38,6 +38,7 @@ import com.mycorrhizal.crm.model.network.ContactFieldVisibilityInput
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.contactFieldGroupLabel
 import com.mycorrhizal.crm.ui.components.contactFieldLabel
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Issue #1997: per-contact "Customize fields" dialog. Each field is a
@@ -155,11 +156,19 @@ fun ContactFieldVisibilityDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    TextButton(onClick = onReset, enabled = !saving) {
+                    TextButton(
+                        onClick = onReset,
+                        enabled = !saving,
+                        modifier = Modifier.focusRing()
+                    ) {
                         Text(stringResource(R.string.contact_field_visibility_reset))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = onDismiss, enabled = !saving) {
+                        TextButton(
+                            onClick = onDismiss,
+                            enabled = !saving,
+                            modifier = Modifier.focusRing()
+                        ) {
                             Text(stringResource(R.string.action_cancel))
                         }
                         Button(
@@ -171,7 +180,8 @@ fun ContactFieldVisibilityDialog(
                                     )
                                 )
                             },
-                            enabled = !saving
+                            enabled = !saving,
+                            modifier = Modifier.focusRing()
                         ) {
                             if (saving) {
                                 CircularProgressIndicator(
@@ -249,7 +259,8 @@ private fun StateChips(
                 selected = value == state,
                 onClick = { onSelect(state) },
                 label = { Text(label) },
-                enabled = enabled
+                enabled = enabled,
+                modifier = Modifier.focusRing()
             )
         }
     }

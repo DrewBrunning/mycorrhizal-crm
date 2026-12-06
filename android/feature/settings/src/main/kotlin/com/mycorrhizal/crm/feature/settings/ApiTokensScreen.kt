@@ -27,12 +27,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,7 +48,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerCapabilities
 import com.mycorrhizal.crm.domain.compat.ServerFeature
@@ -69,6 +67,9 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import java.time.Instant
 import java.time.ZoneId
@@ -159,12 +160,7 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -264,13 +260,16 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
             title = { Text(stringResource(R.string.settings_api_tokens_revoke_title)) },
             text = { Text(stringResource(R.string.settings_api_tokens_revoke_body, token.name)) },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.revoke(token)
-                    revokingToken = null
-                }) { Text(stringResource(R.string.settings_api_tokens_revoke_confirm)) }
+                TextButton(
+                    onClick = {
+                        viewModel.revoke(token)
+                        revokingToken = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) { Text(stringResource(R.string.settings_api_tokens_revoke_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { revokingToken = null }) {
+                TextButton(onClick = { revokingToken = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
@@ -283,13 +282,16 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
             title = { Text(stringResource(R.string.settings_api_tokens_rotate_title)) },
             text = { Text(stringResource(R.string.settings_api_tokens_rotate_body, token.name)) },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.rotate(token)
-                    rotatingToken = null
-                }) { Text(stringResource(R.string.settings_api_tokens_rotate_confirm)) }
+                TextButton(
+                    onClick = {
+                        viewModel.rotate(token)
+                        rotatingToken = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) { Text(stringResource(R.string.settings_api_tokens_rotate_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { rotatingToken = null }) {
+                TextButton(onClick = { rotatingToken = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
@@ -310,13 +312,16 @@ fun ApiTokensScreen(onBack: () -> Unit, viewModel: ApiTokensViewModel = hiltView
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.revokeAll()
-                    revokeAllOpen = false
-                }) { Text(stringResource(R.string.settings_api_tokens_revoke_all)) }
+                TextButton(
+                    onClick = {
+                        viewModel.revokeAll()
+                        revokeAllOpen = false
+                    },
+                    modifier = Modifier.focusRing()
+                ) { Text(stringResource(R.string.settings_api_tokens_revoke_all)) }
             },
             dismissButton = {
-                TextButton(onClick = { revokeAllOpen = false }) {
+                TextButton(onClick = { revokeAllOpen = false }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
@@ -485,7 +490,7 @@ internal fun CreateApiTokenDialog(
         title = { Text(stringResource(R.string.settings_api_tokens_create_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.settings_api_tokens_name_label)) },
@@ -514,7 +519,8 @@ internal fun CreateApiTokenDialog(
                                     style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1
                                 )
-                            }
+                            },
+                            modifier = Modifier.focusRing()
                         )
                     }
                 }
@@ -537,7 +543,8 @@ internal fun CreateApiTokenDialog(
                                     style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1
                                 )
-                            }
+                            },
+                            modifier = Modifier.focusRing()
                         )
                     }
                 }
@@ -558,7 +565,8 @@ internal fun CreateApiTokenDialog(
                         if (scopedSupported) null else LEGACY_TOKEN_PRESET_SCOPES.getValue(preset)
                     )
                 },
-                enabled = !isSaving && name.isNotBlank()
+                enabled = !isSaving && name.isNotBlank(),
+                modifier = Modifier.focusRing()
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
@@ -570,7 +578,10 @@ internal fun CreateApiTokenDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
 }
@@ -607,7 +618,7 @@ internal fun RevealedTokenDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = revealed.token.orEmpty(),
                         onValueChange = {},
                         readOnly = true,
@@ -638,7 +649,8 @@ internal fun RevealedTokenDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = onDismiss
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
             ) { Text(stringResource(R.string.settings_api_tokens_done)) }
         }
     )

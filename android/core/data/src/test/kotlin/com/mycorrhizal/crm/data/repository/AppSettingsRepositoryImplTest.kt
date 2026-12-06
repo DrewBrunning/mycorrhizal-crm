@@ -7,7 +7,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,6 +84,72 @@ class AppSettingsRepositoryImplTest {
         fresh.hydrate()
 
         assertEquals("sprout", fresh.currentThemeId())
+    }
+
+    // #3111: "never chose a theme" must be distinguishable from "chose Mycorrhizal", so a
+    // device asking for high contrast gets the high-contrast theme only until the user picks.
+    // `clearThemeId()` is the @VisibleForTesting reset: the warm DataStore outlives a test and
+    // the existing write API can only set the key, never remove it.
+
+    @Test
+    fun `theme id is not chosen on a fresh store`() = runTest {
+        val r = repo()
+        r.clearThemeId()
+
+        assertFalse(r.themeIdChosen().first())
+        assertFalse(r.currentThemeIdChosen())
+        assertEquals(AppSettingsRepository.THEME_ID_DEFAULT, r.themeId().first())
+        assertEquals(AppSettingsRepository.THEME_ID_DEFAULT, r.currentThemeId())
+    }
+
+    @Test
+    fun `picking the default theme marks the theme as chosen`() = runTest {
+        val r = repo()
+        r.clearThemeId()
+
+        r.setThemeId(AppSettingsRepository.THEME_ID_DEFAULT)
+
+        assertTrue(r.themeIdChosen().first())
+        assertTrue(r.currentThemeIdChosen())
+        assertEquals(AppSettingsRepository.THEME_ID_DEFAULT, r.themeId().first())
+    }
+
+    @Test
+    fun `picking another theme marks the theme as chosen`() = runTest {
+        val r = repo()
+        r.clearThemeId()
+
+        r.setThemeId("sprout")
+
+        assertTrue(r.themeIdChosen().first())
+        assertTrue(r.currentThemeIdChosen())
+    }
+
+    @Test
+    fun `hydrate restores the chosen flag into the sync cache`() = runTest {
+        repo().run {
+            clearThemeId()
+            setThemeId(AppSettingsRepository.THEME_ID_DEFAULT)
+        }
+
+        val fresh = repo()
+        assertFalse(fresh.currentThemeIdChosen())
+        fresh.hydrate()
+
+        assertTrue(fresh.currentThemeIdChosen())
+    }
+
+    @Test
+    fun `hydrate of a store with no theme id leaves it not chosen`() = runTest {
+        val writer = repo()
+        writer.setThemeId("sprout")
+        writer.clearThemeId()
+
+        val fresh = repo()
+        fresh.hydrate()
+
+        assertFalse(fresh.currentThemeIdChosen())
+        assertEquals(AppSettingsRepository.THEME_ID_DEFAULT, fresh.currentThemeId())
     }
 
     @Test

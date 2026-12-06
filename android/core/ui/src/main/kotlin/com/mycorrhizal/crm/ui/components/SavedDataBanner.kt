@@ -45,7 +45,7 @@ fun SavedDataBanner(onRetry: () -> Unit, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onRetry) {
+            TextButton(onClick = onRetry, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_retry))
             }
         }

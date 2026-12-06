@@ -44,6 +44,8 @@ import { getCurrentUser } from './api/admin';
 import { type BulkAction, runBulkOperation } from './api/bulkOperations';
 import { type Contact, favoriteContact, unfavoriteContact } from './api/contacts';
 import { type FieldDefinition, getFieldDefinitions } from './api/fieldDefinitions';
+import { APP_BAR_HEIGHT, APP_BAR_HEIGHT_VAR } from './appBarHeight';
+import { getCachedSelfContactVCardUID } from './auth';
 import AddContactDialog from './components/AddContactDialog';
 import BulkActionsBar from './components/BulkActionsBar';
 import BulkEditFieldsDialog, { type BulkFieldsPayload } from './components/BulkEditFieldsDialog';
@@ -52,6 +54,7 @@ import ContactAvatar from './components/ContactAvatar';
 import ImportContactsDialog from './components/ImportContactsDialog';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import MergeContactsDialog from './components/MergeContactsDialog';
+import PageHeader from './components/PageHeader';
 import ReviewDuplicatesDialog from './components/ReviewDuplicatesDialog';
 import SearchNotesActivities from './components/SearchNotesActivities';
 import Surface from './components/Surface';
@@ -59,6 +62,7 @@ import { type ContactFieldKey, resolveEnabledFields } from './contactFields';
 import { useAnnouncer } from './context/AnnouncerContext';
 import { useSnackbar } from './context/SnackbarContext';
 import { useCircles } from './hooks/useCircles';
+import { useContactCounts } from './hooks/useContactCounts';
 import { useContacts } from './hooks/useContacts';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useSearch } from './hooks/useSearch';
@@ -67,6 +71,9 @@ import { useTags } from './hooks/useTags';
 // #2188: supported ?size= values; 50 is the default (was 10 with Load more).
 const PAGE_SIZE_OPTIONS = [25, 50, 100];
 const DEFAULT_PAGE_SIZE = 50;
+
+/** Viewports at most this tall (>= a 400% zoom of a 1280x1024 window) do not pin the filter block. */
+const SHORT_VIEWPORT_MAX_HEIGHT_PX = 480;
 
 export default function ContactsPage() {
   const { t } = useTranslation();
@@ -101,6 +108,33 @@ export default function ContactsPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
   const ownWriteRef = useRef(searchQuery);
+  const [filterBlock, setFilterBlock] = useState<HTMLElement | null>(null);
+
+  // WCAG 2.4.11 (#3210 follow-up): while the filter block is pinned under the
+  // app bar, a row control focused from below (Shift+Tab) would rest under it,
+  // because the global scroll-padding-top only clears the app bar. Add the
+  // block's live height (it grows with the filter panel and the bulk-action
+  // bar) to the scroll padding; a static block (short viewports) adds nothing.
+  useEffect(() => {
+    if (!filterBlock) return;
+    const root = document.documentElement;
+    const previous = root.style.scrollPaddingTop;
+    const apply = () => {
+      const pinned = getComputedStyle(filterBlock).position === 'sticky';
+      root.style.scrollPaddingTop = pinned
+        ? `calc(var(${APP_BAR_HEIGHT_VAR}) + ${Math.ceil(filterBlock.getBoundingClientRect().height)}px)`
+        : previous;
+    };
+    apply();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(apply);
+    observer?.observe(filterBlock);
+    window.addEventListener('resize', apply);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', apply);
+      root.style.scrollPaddingTop = previous;
+    };
+  }, [filterBlock]);
 
   useEffect(() => {
     if (searchQuery !== ownWriteRef.current) {
@@ -147,10 +181,6 @@ export default function ContactsPage() {
     resolveEnabledFields(null),
   );
   const [showArchived, setShowArchived] = useState(false);
-  // Issue #173: "Favorites only" — a quick filter toggle beside the archived
-  // switch. Local state like showArchived (both are transient list lenses,
-  // not shareable URLs).
-  const [showFavorites, setShowFavorites] = useState(false);
   // #2188: classic pagination. The URL's ?page= (1-based) and ?size= own the
   // position, so reload/back/shared links keep it. Unsupported values fall
   // back to page 1 / the default size rather than erroring. Page one and the
@@ -213,6 +243,10 @@ export default function ContactsPage() {
     );
   };
 
+  // Issue #173/#3255: "Favorites only" is URL-owned like the contact-info
+  // toggle, so the count pills can toggle it and a shared link reproduces the
+  // sender's view. Only `true` enables either flag.
+  const showFavorites = searchParams.get('favorites') === 'true';
   // #1788 (supersedes T103's default-on filter): the list shows every contact
   // by default, matching Android; "Only with contact info" opts into the T103
   // filter. The URL's ?has_contact_info= param still owns the choice (only
@@ -221,18 +255,29 @@ export default function ContactsPage() {
   // shared link reproduces what the sender saw -- the T77 pattern.
   const hasContactInfo = searchParams.get('has_contact_info') === 'true';
 
-  const toggleHasContactInfo = (checked: boolean) => {
-    setSearchParams(
-      (prev) => {
-        const nextParams = new URLSearchParams(prev);
-        if (checked) nextParams.set('has_contact_info', 'true');
-        else nextParams.delete('has_contact_info');
-        nextParams.delete('page');
-        return nextParams;
-      },
-      { replace: true },
-    );
-  };
+  // One URL write for both quick filters: the pill row can change either or
+  // both at once (All clears both), and two sequential setSearchParams calls
+  // would race over the same previous location.
+  const setQuickFilters = useCallback(
+    (nextFavorites: boolean, nextHasContactInfo: boolean) => {
+      setSearchParams(
+        (prev) => {
+          const nextParams = new URLSearchParams(prev);
+          if (nextFavorites) nextParams.set('favorites', 'true');
+          else nextParams.delete('favorites');
+          if (nextHasContactInfo) nextParams.set('has_contact_info', 'true');
+          else nextParams.delete('has_contact_info');
+          nextParams.delete('page');
+          return nextParams;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
+  const setShowFavorites = (next: boolean) => setQuickFilters(next, hasContactInfo);
+  const toggleHasContactInfo = (checked: boolean) => setQuickFilters(showFavorites, checked);
 
   // N5 multi-select: keyed by Contact.VCardUID. Selection is per page (#2188):
   // moving to another page or size clears it (see the effect below), because
@@ -324,6 +369,23 @@ export default function ContactsPage() {
   const { contacts, total, hiddenCount, loading, error, refetch, setContacts } =
     useContacts(contactParams);
 
+  // Issue #3255: quick-filter pill counts. They depend only on the base
+  // search/circle/archive scope, not on which quick filter is applied, so
+  // toggling a pill never refetches them; the hook's stale guard covers
+  // rapid search changes. While loading or after an error the pills render
+  // without a number, never a stale one.
+  const {
+    counts: contactCounts,
+    loading: countsLoading,
+    error: countsError,
+    refetch: refetchCounts,
+  } = useContactCounts({
+    search: searchQuery,
+    circle: selectedCircle,
+    includeArchived: showArchived,
+  });
+  const visibleCounts = countsLoading || countsError ? undefined : contactCounts;
+
   // A link past the end (contacts deleted since it was shared) fetches an
   // empty page; land on the last real page instead of an empty list.
   useEffect(() => {
@@ -351,6 +413,27 @@ export default function ContactsPage() {
     (searchResult.activities || []).length === 0;
   const showNoResults = searchActive && !loading && contacts.length === 0 && crossEmpty;
 
+  // #3164: the first-run empty state, only when nothing narrows the list (a
+  // search or filter with no matches is a different state). A new account is
+  // never literally empty -- it holds the user's own "Me" card -- so that card
+  // alone counts as empty and the explanation renders below it.
+  const selfContactUid = getCachedSelfContactVCardUID();
+  const onlySelfOrNone =
+    total === 0 ||
+    (total === 1 &&
+      contacts.length === 1 &&
+      !!selfContactUid &&
+      contacts[0].uid === selfContactUid);
+  const showEmptyState =
+    !loading &&
+    !error &&
+    onlySelfOrNone &&
+    searchQuery.trim() === '' &&
+    !selectedCircle &&
+    !showArchived &&
+    !showFavorites &&
+    !hasContactInfo;
+
   // Fetch enabled contact fields
   useEffect(() => {
     const fetchData = async () => {
@@ -375,8 +458,7 @@ export default function ContactsPage() {
   };
 
   const handleImportComplete = async () => {
-    await refetch();
-    await refreshCircles();
+    await Promise.all([refetch(), refreshCircles(), refetchCounts()]);
   };
 
   // --- N5 selection --------------------------------------------------------
@@ -431,9 +513,12 @@ export default function ContactsPage() {
           prev.map((c) => (c.uid === contact.uid ? { ...c, is_favorite: updated.is_favorite } : c)),
         );
       }
+      // The All/Favorites counts change with the star even though the list's
+      // filter did not.
+      await refetchCounts();
     } catch {
       window.alert(t('contacts.favoriteError'));
-      await refetch();
+      await Promise.all([refetch(), refetchCounts()]);
     }
   };
 
@@ -466,7 +551,7 @@ export default function ContactsPage() {
         );
       }
       setSelectedUids(new Set());
-      await Promise.all([refetch(), refreshCircles(), refreshTags()]);
+      await Promise.all([refetch(), refreshCircles(), refreshTags(), refetchCounts()]);
     } catch {
       window.alert(t('bulk.resultError'));
     } finally {
@@ -562,7 +647,7 @@ export default function ContactsPage() {
     // (the same class of bug as T94/T95).
     setMergePair(null);
     setSelectedUids(new Set());
-    await Promise.all([refetch(), refreshCircles(), refreshTags()]);
+    await Promise.all([refetch(), refreshCircles(), refreshTags(), refetchCounts()]);
     setFocusSurvivorId(survivor.ID);
     // #2688: say what happened, naming the contact that was kept.
     showSuccess(
@@ -630,10 +715,7 @@ export default function ContactsPage() {
         control={
           <Switch
             checked={showFavorites}
-            onChange={(e) => {
-              setShowFavorites(e.target.checked);
-              resetPage();
-            }}
+            onChange={(e) => setShowFavorites(e.target.checked)}
             size="small"
           />
         }
@@ -666,17 +748,58 @@ export default function ContactsPage() {
 
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 2, p: 2, pb: { xs: 10, sm: 2 } }}>
-      <Typography variant="h5" component="h1" gutterBottom sx={{ mb: 2 }}>
-        {t('contacts.title')}
-      </Typography>
+      {/* #3048: the page's own actions sit in the header beside the <h1>, so
+          they no longer read as filter controls; "Add contact" is the primary
+          (filled) action. Phones keep the FAB + overflow menu (#1788). */}
+      <PageHeader
+        title={t('contacts.title')}
+        sx={{ mb: 2 }}
+        actions={
+          phone ? undefined : (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={<FileUploadIcon />}
+                onClick={() => setImportDialogOpen(true)}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
+                {t('contacts.import.button', 'Import')}
+              </Button>
+              <Button
+                variant="outlined"
+                startIcon={<DifferenceIcon />}
+                onClick={() => setReviewDuplicatesOpen(true)}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
+                {t('contacts.reviewDuplicates')}
+              </Button>
+              <Button
+                variant="contained"
+                color="primary"
+                startIcon={<PersonAddIcon />}
+                onClick={() => setAddDialogOpen(true)}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
+                {t('contacts.add.button')}
+              </Button>
+            </>
+          )
+        }
+      />
       {/* T111: search, filters and bulk actions are pinned above the scrolling
-          list. The sticky offset clears the fixed AppBar (the same
-          { xs: 56, sm: 64 } top ContactDetailPage's jump-nav uses), and the
-          opaque background keeps scrolling cards from showing through. */}
+          list. The sticky offset clears the fixed AppBar (the shared
+          APP_BAR_HEIGHT), and the opaque background keeps scrolling cards from
+          showing through. On a short viewport (a 400% zoom is a 320x256 CSS
+          viewport) the bar plus this block would cover most of the screen and
+          leave a focused control entirely behind it (WCAG 2.4.11, #3211), so
+          below SHORT_VIEWPORT_MAX_HEIGHT it scrolls with the page instead. */}
       <Surface
+        ref={setFilterBlock}
+        data-testid="contacts-filter-block"
         sx={{
           position: 'sticky',
-          top: { xs: 56, sm: 64 },
+          top: APP_BAR_HEIGHT,
+          [`@media (max-height: ${SHORT_VIEWPORT_MAX_HEIGHT_PX}px)`]: { position: 'static' },
           zIndex: 10,
           mb: 1.5,
         }}
@@ -780,31 +903,6 @@ export default function ContactsPage() {
             }}
           >
             {filterControls}
-            <Button
-              variant="outlined"
-              startIcon={<FileUploadIcon />}
-              onClick={() => setImportDialogOpen(true)}
-              sx={{ whiteSpace: 'nowrap' }}
-            >
-              {t('contacts.import.button', 'Import')}
-            </Button>
-            <Button
-              variant="outlined"
-              startIcon={<DifferenceIcon />}
-              onClick={() => setReviewDuplicatesOpen(true)}
-              sx={{ whiteSpace: 'nowrap' }}
-            >
-              {t('contacts.reviewDuplicates')}
-            </Button>
-            <Button
-              variant="contained"
-              color="primary"
-              startIcon={<PersonAddIcon />}
-              onClick={() => setAddDialogOpen(true)}
-              sx={{ whiteSpace: 'nowrap' }}
-            >
-              {t('contacts.add.button')}
-            </Button>
           </Box>
         )}
         {/* T103: disclose the filter so it never reads as silently
@@ -865,6 +963,60 @@ export default function ContactsPage() {
           />
         )}
       </Surface>
+      {/* Issue #3255: count-bearing quick filters above the list. They toggle
+          the existing favorites / has_contact_info state (no new filter
+          state); All clears both. Counts are omitted while loading or after
+          an error, and a zero count is disabled but still shows 0 so an empty
+          result is legible. */}
+      <Box
+        data-testid="contact-count-pills"
+        sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mb: 1.5 }}
+      >
+        <Chip
+          component="button"
+          type="button"
+          data-testid="contact-count-pill-all"
+          label={
+            visibleCounts
+              ? t('contacts.countPill.all', { count: visibleCounts.all })
+              : t('contacts.countPill.all')
+          }
+          onClick={() => setQuickFilters(false, false)}
+          aria-pressed={!showFavorites && !hasContactInfo}
+          disabled={visibleCounts?.all === 0}
+          sx={{ minHeight: 44 }}
+        />
+        <Chip
+          component="button"
+          type="button"
+          data-testid="contact-count-pill-favorites"
+          label={
+            visibleCounts
+              ? t('contacts.countPill.favorites', { count: visibleCounts.favorites })
+              : t('contacts.countPill.favorites')
+          }
+          onClick={() => setShowFavorites(!showFavorites)}
+          aria-pressed={showFavorites}
+          disabled={visibleCounts?.favorites === 0}
+          sx={{ minHeight: 44 }}
+        />
+        <Chip
+          component="button"
+          type="button"
+          data-testid="contact-count-pill-has-contact-info"
+          label={
+            visibleCounts
+              ? t('contacts.countPill.hasContactInfo', {
+                  count: visibleCounts.has_contact_info,
+                })
+              : t('contacts.countPill.hasContactInfo')
+          }
+          onClick={() => toggleHasContactInfo(!hasContactInfo)}
+          aria-pressed={hasContactInfo}
+          disabled={visibleCounts?.has_contact_info === 0}
+          sx={{ minHeight: 44 }}
+        />
+      </Box>
       {error && contacts.length === 0 && !loading ? (
         // A failed first-page fetch used to render as a silently empty list.
         // Say so, and offer a retry (issue #1478).
@@ -1035,6 +1187,34 @@ export default function ContactsPage() {
               </Card>
             ))}
           </Stack>
+          {showEmptyState && (
+            // #3164: an account with no contacts and no filters used to render
+            // nothing here. Explain the page and repeat the Add Contact action.
+            <Surface
+              data-testid="contacts-empty"
+              sx={{
+                p: 4,
+                mt: 2,
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 2,
+              }}
+            >
+              <Typography variant="body1" sx={{ color: 'text.secondary' }}>
+                {t('contacts.empty')}
+              </Typography>
+              <Button
+                variant="contained"
+                startIcon={<PersonAddIcon />}
+                onClick={() => setAddDialogOpen(true)}
+                sx={{ minHeight: 44 }}
+              >
+                {t('contacts.add.addFirstContact')}
+              </Button>
+            </Surface>
+          )}
           {showNoResults && (
             <Typography
               variant="body2"

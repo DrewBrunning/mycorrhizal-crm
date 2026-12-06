@@ -41,6 +41,6 @@ DOCS_USERNAME="$(jq -r '.users[0].username' <<<"$creds")"
 DOCS_PASSWORD="$(jq -r '.users[0].password' <<<"$creds")"
 export DOCS_USERNAME DOCS_PASSWORD DOCS_BASE_URL="http://localhost:$port"
 
-mkdir -p docs/assets/screenshots
+mkdir -p docs/assets/screenshots assets/screenshots
 (cd frontend && npx playwright test -c playwright.docs.config.ts)
-echo "Screenshots written to docs/assets/screenshots/"
+echo "Screenshots written to docs/assets/screenshots/ and assets/screenshots/"

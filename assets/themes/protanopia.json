@@ -1,6 +1,7 @@
 {
   "id": "protanopia",
-  "label": "Protanopia",
+  "label": "Violet Cort",
+  "description": "Red-green safe, for protanopia and protanomaly.",
   "group": "accessibility",
   "sortOrder": 30,
   "tier": "standard",
@@ -200,11 +201,11 @@
       },
       "sunken": {
         "oklch": {
-          "l": 0.9585,
+          "l": 0.9705,
           "c": 0.0076,
           "h": 241.7
         },
-        "hex": "#EDF2F6"
+        "hex": "#F1F6FA"
       }
     },
     "text": {

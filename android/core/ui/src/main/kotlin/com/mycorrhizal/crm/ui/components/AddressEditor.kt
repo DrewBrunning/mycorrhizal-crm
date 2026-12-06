@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -18,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -73,7 +73,9 @@ fun AddressEditor(
     // ADR 0031: coordinates + the explicit geocode lookup, keyed by `addressRowKey`
     // (a new row has no id). `null` onFindCoordinates shows the action disabled.
     geocode: AddressGeocodeState = AddressGeocodeState(),
-    onFindCoordinates: ((rowKey: String) -> Unit)? = null
+    onFindCoordinates: ((rowKey: String) -> Unit)? = null,
+    // #3205: ISO 3166-1 alpha-2 codes listed first in the country picker (#3206 setting).
+    favouriteCountries: List<String> = emptyList()
 ) {
     // Per-row reveal keys for the hidden additional fields. Only ever grows
     // (web's useRowKeys semantics); loaded rows key off their stable `id`,
@@ -121,6 +123,7 @@ fun AddressEditor(
                     )
                 },
                 onRevealAdditional = { revealedKeys = revealedKeys + key },
+                favouriteCountries = favouriteCountries,
                 findReason = findCoordinatesReason(address, geocode, onFindCoordinates != null),
                 finding = key in geocode.inFlight,
                 findError = geocode.errors[key],
@@ -138,7 +141,8 @@ fun AddressEditor(
                         contexts = listOf("home")
                     )
                 )
-            }
+            },
+            modifier = Modifier.focusRing()
         ) {
             Icon(Icons.Outlined.Add, contentDescription = null)
             Text(
@@ -185,6 +189,7 @@ private data class AddressDraft(
     val region: String,
     val postal: String,
     val country: String,
+    val countryCode: String?,
     val pobox: String,
     val apartment: String,
     val floor: String,
@@ -215,6 +220,7 @@ private fun Address.toDraft(): AddressDraft {
         region = find("region"),
         postal = find("postcode"),
         country = find("country").ifBlank { countryCode.orEmpty() },
+        countryCode = countryCode,
         pobox = find("postOfficeBox"),
         apartment = find("apartment"),
         floor = find("floor"),
@@ -264,6 +270,7 @@ private fun Address.withDraft(draft: AddressDraft): Address {
     return copy(
         components = components.ifEmpty { null },
         contexts = contexts,
+        countryCode = draft.countryCode?.ifBlank { null },
         coordinates = draft.coordinates?.ifBlank { null },
         sensitivity = draft.sensitivity?.ifBlank { null }
     )
@@ -281,6 +288,7 @@ private fun AddressRow(
     onRemove: () -> Unit,
     onPeriodChange: (String, String) -> Unit,
     onRevealAdditional: () -> Unit,
+    favouriteCountries: List<String>,
     findReason: String?,
     finding: Boolean,
     findError: ApiError?,
@@ -300,7 +308,11 @@ private fun AddressRow(
                 onTypeChange = { type -> onDraftChange(draft.copy(type = type.orEmpty())) },
                 modifier = Modifier.weight(1f)
             )
-            IconButton(onClick = onRemove, enabled = canRemove) {
+            IconButton(
+                onClick = onRemove,
+                enabled = canRemove,
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.Outlined.Delete,
                     contentDescription = stringResource(
@@ -326,21 +338,21 @@ private fun AddressRow(
         )
         if (showAdditional) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = draft.pobox,
                     onValueChange = { onDraftChange(draft.copy(pobox = it)) },
                     label = { Text(stringResource(R.string.contact_address_pobox)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = draft.apartment,
                     onValueChange = { onDraftChange(draft.copy(apartment = it)) },
                     label = { Text(stringResource(R.string.contact_address_apartment)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = draft.floor,
                     onValueChange = { onDraftChange(draft.copy(floor = it)) },
                     label = { Text(stringResource(R.string.contact_address_floor)) },
@@ -349,7 +361,7 @@ private fun AddressRow(
                 )
             }
         } else {
-            TextButton(onClick = onRevealAdditional) {
+            TextButton(onClick = onRevealAdditional, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.contact_address_additional))
             }
         }
@@ -377,11 +389,13 @@ private fun AddressRow(
                 contentType = ContentType.PostalCode,
                 modifier = Modifier.weight(1f)
             )
-            AutofillOutlinedTextField(
-                value = draft.country,
-                onValueChange = { onDraftChange(draft.copy(country = it)) },
+            CountryField(
+                country = draft.country,
+                favourites = favouriteCountries,
                 label = stringResource(R.string.contact_address_country),
-                contentType = ContentType.AddressCountry,
+                onChange = { country, code ->
+                    onDraftChange(draft.copy(country = country, countryCode = code))
+                },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -396,7 +410,7 @@ private fun AddressRow(
         // ADR 0025 (#1233): the period this address was lived at — whole years,
         // either side blank (open-ended). The wire carries the full PartialDate.
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = periodStart,
                 onValueChange = { onPeriodChange(it, periodEnd) },
                 label = { Text(stringResource(R.string.contact_period_from)) },
@@ -404,7 +418,7 @@ private fun AddressRow(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = periodEnd,
                 onValueChange = { onPeriodChange(periodStart, it) },
                 label = { Text(stringResource(R.string.contact_period_to)) },
@@ -427,7 +441,7 @@ private fun SensitivityDropdown(current: String?, onChange: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val effective = current?.takeIf { it.isNotBlank() } ?: "normal"
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = sensitivityLabel(effective),
             onValueChange = {},
             readOnly = true,
@@ -498,7 +512,7 @@ private fun CoordinatesField(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.Top
         ) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = text,
                 onValueChange = { input ->
                     text = input
@@ -526,7 +540,7 @@ private fun CoordinatesField(
             OutlinedButton(
                 onClick = onFind,
                 enabled = findReason == null && !finding,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp).focusRing()
             ) {
                 Text(
                     stringResource(

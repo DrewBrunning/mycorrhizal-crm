@@ -27,14 +27,12 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,12 +46,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.feature.contacts.FieldActions
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.HouseholdMember
 import com.mycorrhizal.crm.model.network.HouseholdRoles
+import com.mycorrhizal.crm.model.network.formatHouseholdAddress
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
@@ -61,7 +60,12 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.theme.LocalBrandBarColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,10 +107,23 @@ fun HouseholdDetailScreen(
                     }
                 },
                 title = {
-                    Text(
-                        text = state.household?.name ?: stringResource(R.string.households_title),
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    Column {
+                        Text(
+                            text = state.household?.name
+                                ?: stringResource(R.string.households_title),
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        // #3172: one address line, omitted when the household has none.
+                        val addressLine = formatHouseholdAddress(state.household?.address)
+                        if (addressLine.isNotEmpty()) {
+                            Text(
+                                text = addressLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 },
                 actions = {
                     // Issue #2630: never a silently disabled action; tapping it with too few
@@ -135,7 +152,7 @@ fun HouseholdDetailScreen(
                             CircularProgressIndicator(
                                 modifier = Modifier.padding(6.dp),
                                 strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
+                                color = LocalBrandBarColors.current.content
                             )
                         } else {
                             Icon(
@@ -147,12 +164,7 @@ fun HouseholdDetailScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -250,7 +262,7 @@ fun HouseholdDetailScreen(
 
     errorMessage?.let { message ->
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }
@@ -354,7 +366,7 @@ private fun HouseholdRolePicker(
         expanded = expanded,
         onExpandedChange = onExpandedChange
     ) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = HouseholdRoleLabels.label(role),
             onValueChange = {},
             readOnly = true,
@@ -416,15 +428,18 @@ fun AddHouseholdMemberDialog(
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = {
-                            selectedContact = null
-                            onClearSearch()
-                        }) {
+                        TextButton(
+                            onClick = {
+                                selectedContact = null
+                                onClearSearch()
+                            },
+                            modifier = Modifier.focusRing()
+                        ) {
                             Text(stringResource(R.string.households_change_selection))
                         }
                     }
                 } else {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = query,
                         onValueChange = onQueryChange,
                         label = { Text(stringResource(R.string.households_member_search)) },
@@ -470,7 +485,7 @@ fun AddHouseholdMemberDialog(
                     expanded = roleExpanded,
                     onExpandedChange = { roleExpanded = it }
                 ) {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = HouseholdRoleLabels.label(role),
                         onValueChange = {},
                         readOnly = true,
@@ -507,13 +522,14 @@ fun AddHouseholdMemberDialog(
                 onClick = {
                     if (selectedUid != null) onConfirm(selectedUid, role)
                 },
-                enabled = selectedUid != null && selectedUid !in existingMemberUids
+                enabled = selectedUid != null && selectedUid !in existingMemberUids,
+                modifier = Modifier.focusRing()
             ) {
                 Text(stringResource(R.string.action_add))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

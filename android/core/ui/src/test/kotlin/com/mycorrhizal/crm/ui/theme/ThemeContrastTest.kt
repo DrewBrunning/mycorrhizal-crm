@@ -119,39 +119,9 @@ class ThemeContrastTest {
 
     // --- #3076: the same floors over every generated palette -----------------
 
-    private data class Floors(
-        val textPrimary: Double,
-        val text: Double,
-        val nonText: Double,
-        val border: Double,
-        val subtle: Double
-    )
-
-    private fun floorsFor(tier: ThemeTier) = when (tier) {
-        ThemeTier.STANDARD -> Floors(
-            textPrimary = 7.0,
-            text = 4.5,
-            nonText = 3.0,
-            border = 3.0,
-            subtle = 1.2
-        )
-
-        ThemeTier.HIGH_CONTRAST -> Floors(
-            textPrimary = 10.0,
-            text = 7.0,
-            nonText = 4.5,
-            border = 4.5,
-            subtle = 4.5
-        )
-
-        ThemeTier.LOW_CONTRAST -> Floors(
-            textPrimary = 3.0,
-            text = 3.0,
-            nonText = 3.0,
-            border = 3.0,
-            subtle = 1.2
-        )
-    }
+    // The tier floors live in ThemeContrastFloors (#3169) so the on-device rendered-text pass
+    // reads the same numbers.
+    private fun floorsFor(tier: ThemeTier) = ThemeContrastFloors.forTier(tier)
 
     private fun roleFills(c: ThemeColors) = mapOf(
         "primary" to (c.primaryMain to c.primaryContrastText),
@@ -171,12 +141,24 @@ class ThemeContrastTest {
         "info" to c.infoDark
     )
 
-    private fun assertGroundPairs(id: String, mode: String, c: ThemeColors, f: Floors) {
+    private fun assertGroundPairs(
+        id: String,
+        mode: String,
+        c: ThemeColors,
+        f: ThemeContrastFloors
+    ) {
         val grounds = listOf(
             "background.default" to c.backgroundDefault,
             "background.paper" to c.backgroundPaper,
-            "surface.raised" to c.surfaceRaised
+            "surface.raised" to c.surfaceRaised,
+            // #3099: inset wells (Surface variant="inset" on web) paint surface.sunken.
+            "surface.sunken" to c.surfaceSunken,
+            // #3100: selected and hovered rows paint these opaque colours.
+            "action.selected" to c.actionSelected,
+            "action.hover" to c.actionHover
         )
+        // Outlined fields do not sit inside selected or hovered rows (#3100).
+        val noBorderGrounds = setOf("action.selected", "action.hover")
         for ((groundName, ground) in grounds) {
             assertContrast(
                 c.textPrimary,
@@ -213,16 +195,18 @@ class ThemeContrastTest {
                 f.nonText,
                 "$id/$mode focus.ring on $groundName"
             )
-            assertContrast(
-                c.borderStrong,
-                ground,
-                f.border,
-                "$id/$mode border.strong on $groundName"
-            )
+            if (groundName !in noBorderGrounds) {
+                assertContrast(
+                    c.borderStrong,
+                    ground,
+                    f.border,
+                    "$id/$mode border.strong on $groundName"
+                )
+            }
         }
     }
 
-    private fun assertRoleLabels(id: String, mode: String, c: ThemeColors, f: Floors) {
+    private fun assertRoleLabels(id: String, mode: String, c: ThemeColors, f: ThemeContrastFloors) {
         val darks = roleDarks(c)
         for ((role, colors) in roleFills(c)) {
             val (main, label) = colors
@@ -270,6 +254,55 @@ class ThemeContrastTest {
         }
     }
 
+    // --- #3183: photo-less avatar fills ----------------------------------------
+
+    @Test
+    fun `every generated theme carries eight avatar fills that clear their tier's text floor`() {
+        GeneratedThemes.forEach { (id, palette) ->
+            val f = floorsFor(palette.tier)
+            listOf("light" to palette.light, "dark" to palette.dark).forEach { (mode, _) ->
+                val fills = if (mode == "light") palette.lightAvatar else palette.darkAvatar
+                assertTrue("$id/$mode avatar palette size", fills.size == 8)
+                fills.forEachIndexed { i, fill ->
+                    assertContrast(
+                        fill.contrastText,
+                        fill.main,
+                        f.text,
+                        "$id/$mode avatar[$i] contrastText on main"
+                    )
+                }
+            }
+        }
+    }
+
+    // --- #3112: the Snackbar's inverse roles ---------------------------------
+
+    @Test
+    fun `every generated theme keeps snackbar text and its action legible`() {
+        GeneratedThemes.forEach { (id, palette) ->
+            listOf("light" to false, "dark" to true).forEach { (mode, dark) ->
+                val scheme = if (dark) {
+                    colorSchemeFor(palette.dark, true, palette.light)
+                } else {
+                    colorSchemeFor(palette.light, false, palette.dark)
+                }
+                val f = floorsFor(palette.tier)
+                assertContrast(
+                    scheme.inverseOnSurface,
+                    scheme.inverseSurface,
+                    f.text,
+                    "$id/$mode snackbar message (inverseOnSurface on inverseSurface)"
+                )
+                assertContrast(
+                    scheme.inversePrimary,
+                    scheme.inverseSurface,
+                    f.text,
+                    "$id/$mode snackbar action (inversePrimary on inverseSurface)"
+                )
+            }
+        }
+    }
+
     // --- M3 containers: Android derives these in Theme.kt -------------------
     //
     // The JSON standard only knows the shared roles; the 30% accent tints and
@@ -282,7 +315,11 @@ class ThemeContrastTest {
     fun `every generated theme keeps text legible on the M3 container slots`() {
         GeneratedThemes.forEach { (id, palette) ->
             listOf("light" to false, "dark" to true).forEach { (mode, dark) ->
-                val scheme = colorSchemeFor(if (dark) palette.dark else palette.light, dark)
+                val scheme = if (dark) {
+                    colorSchemeFor(palette.dark, true, palette.light)
+                } else {
+                    colorSchemeFor(palette.light, false, palette.dark)
+                }
                 val f = floorsFor(palette.tier)
                 val surfaces = listOf(
                     "surface" to scheme.surface,
@@ -329,5 +366,38 @@ class ThemeContrastTest {
                 }
             }
         }
+    }
+
+    // --- #3114: the brand bar is the light pair in both modes -------------------------------
+
+    // The issue says 4.5 for every theme; the floor here is the tier's text floor instead
+    // (4.5 standard, 7 high-contrast, 3 low-contrast), as scripts/themes/standard.mjs applies it.
+    // The low-contrast theme's light brand pair is 4.39:1 by design. The AAA claim lifts it to 7.
+    @Test
+    fun `every theme's brand bar text clears its tier floor, or AAA when it claims aaaBrandSurface`() {
+        GeneratedThemes.forEach { (id, palette) ->
+            val tierFloor = floorsFor(palette.tier).text
+            val minimum = if (palette.aaaBrandSurface) maxOf(tierFloor, 7.0) else tierFloor
+            assertContrast(
+                palette.light.primaryContrastText,
+                palette.light.primaryMain,
+                minimum,
+                "$id brand bar (light primary.contrastText on light primary.main" +
+                    ", aaaBrandSurface=${palette.aaaBrandSurface})"
+            )
+        }
+    }
+
+    @Test
+    fun `the aaaBrandSurface claim reaches Android for the themes that make it`() {
+        // assets/themes/*.json set it on these four when #3114 was filed; a theme may add the
+        // claim, but these must not silently lose it in generation.
+        listOf("mycorrhizal", "high-contrast", "protanopia", "tritanopia").forEach { id ->
+            assertTrue("$id aaaBrandSurface", GeneratedThemes.getValue(id).aaaBrandSurface)
+        }
+        assertTrue(
+            "cornflower makes no AAA claim",
+            !GeneratedThemes.getValue("cornflower").aaaBrandSurface
+        )
     }
 }

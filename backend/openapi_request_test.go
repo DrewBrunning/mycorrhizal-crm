@@ -122,6 +122,7 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	"POST /contact-shares":                     bindingFor(models.ContactShareInput{}),
 	"POST /contact-shares/{id}/confirm":        bindingFor(models.ImportConfirmRequest{}),
 	"POST /share-grants":                       bindingFor(models.ShareGrantInput{}),
+	"POST /share-grants/blocks":                bindingFor(models.ShareBlockInput{}),
 	"PATCH /share-grants/{id}":                 bindingFor(models.ShareGrantPatchInput{}),
 	// Optional body bound by the handler's own ShouldBindJSON (no validate pass).
 	"POST /share-grants/{id}/decline":          {structType: reflect.TypeOf(models.ShareGrantDeclineInput{})},
@@ -132,6 +133,7 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	"POST /contacts/{id}/images/adopt":         {boundFieldsOverride: []string{"source_kind", "source_id", "image_id"}},
 	"PUT /contacts/{id}/main-image":            {boundFieldsOverride: []string{"image_id"}},
 	"PUT /contacts/{id}/field-visibility":      bindingFor(models.ContactFieldVisibilityInput{}),
+	"PATCH /users/favorite-countries":          bindingFor(models.FavoriteCountriesInput{}),
 	"PATCH /users/hide-empty-fields":           bindingFor(models.HideEmptyFieldsInput{}),
 	"POST /contacts/{id}/addresses/geocode":    bindingFor(models.GeocodeDraftInput{}),
 

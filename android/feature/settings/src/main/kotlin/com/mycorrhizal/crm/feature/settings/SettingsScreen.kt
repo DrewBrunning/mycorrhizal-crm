@@ -30,7 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerCapabilities
 import com.mycorrhizal.crm.domain.compat.ServerCapability
@@ -40,6 +40,7 @@ import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * Issue #1759: the routes of the Settings root and its grouped sub-screens. The app's NavHost
@@ -58,6 +59,7 @@ object SettingsRoutes {
     const val INTEGRATIONS = "settings/integrations"
     const val ADMINISTRATION = "settings/administration"
     const val ABOUT = "settings/about"
+    const val ABOUT_GLOSSARY = "settings/about/glossary"
     const val ABOUT_LICENSES = "settings/about/licenses"
 }
 
@@ -260,15 +262,18 @@ fun SettingsRootContent(
             title = { Text(stringResource(R.string.settings_log_out_title)) },
             text = { Text(stringResource(R.string.settings_log_out_body)) },
             confirmButton = {
-                Button(onClick = {
-                    confirmLogout = false
-                    onLogout()
-                }) {
+                Button(
+                    onClick = {
+                        confirmLogout = false
+                        onLogout()
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.settings_log_out))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmLogout = false }) {
+                TextButton(onClick = { confirmLogout = false }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }

@@ -45,14 +45,17 @@ permissions:
 
 jobs:
   # --- Go -----------------------------------------------------------------
-  # go.mod declares `go 1.26.10` (this row's floor) and `toolchain go1.27.4`
-  # (what every other job builds with); go-version-file would install the
-  # toolchain, not the floor, so the version is hardcoded here instead.
-  # 1.26.10 is the floor because gin-contrib/cors v1.7.10 (bumped in #2489)
-  # declares `go 1.26.10` in its own go.mod; a dependency's directive is a
-  # hard lower bound on this module's.
+  # go.mod declares `go 1.27.4` (this row's floor), which go 1.21+ also uses
+  # as the default toolchain. The version is hardcoded rather than read with
+  # go-version-file so this job independently pins the floor; compatci fails
+  # if it drifts from go.mod or the matrix doc.
+  # 1.27.4 is the floor because backend/tools.mod declares `go 1.27.4` and the
+  # address-format generator (cmd/addressformats) is run by its tests through
+  # `-modfile=tools.mod`; a tool module's directive is a hard lower bound on
+  # any `go run` that uses it.
   go-minimum:
-    name: Go minimum version (1.26.10)
+    name: Go minimum version (1.27.4)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
@@ -73,12 +76,12 @@ jobs:
       - name: Install Go at the declared floor
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26.10'
+          go-version: '1.27.4'
           check-latest: false
 
-      # GOTOOLCHAIN=local is load-bearing: without it go.mod's `toolchain
-      # go1.27.4` line would silently switch the 1.26.10 binary to 1.27.4,
-      # passing regardless of whether the floor itself still builds.
+      # GOTOOLCHAIN=local is load-bearing: without it a build running under
+      # an older Go could auto-download the declared toolchain and pass,
+      # regardless of whether the floor itself still builds.
       - name: Build, vet, and test at the floor
         working-directory: backend
         env:
@@ -95,7 +98,8 @@ jobs:
           GO_TEST_FLAGS='-timeout 25m' bash ../.github/scripts/go-test-retry-failed.sh
 
   go-below-minimum:
-    name: Go below minimum fails clearly (1.26.9)
+    name: Go below minimum fails clearly (1.27.3)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
@@ -109,7 +113,7 @@ jobs:
       - name: Install a Go one patch below the floor
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.26.9'
+          go-version: '1.27.3'
           check-latest: false
 
       - name: Assert the too-old toolchain refuses with a comprehensible message
@@ -123,10 +127,10 @@ jobs:
           set -e
           echo "$output"
           if [ "$status" -eq 0 ]; then
-            echo "::error::go build succeeded on Go 1.26.9 -- the declared >=1.26.10 floor is no longer real, or this job stopped testing it"
+            echo "::error::go build succeeded on Go 1.27.3 -- the declared >=1.27.4 floor is no longer real, or this job stopped testing it"
             exit 1
           fi
-          if ! echo "$output" | grep -qF 'go.mod requires go >= 1.26.10'; then
+          if ! echo "$output" | grep -qF 'go.mod requires go >= 1.27.4'; then
             echo "::error::build failed as expected but not with the comprehensible go.mod floor message: $output"
             exit 1
           fi
@@ -137,6 +141,7 @@ jobs:
   # 1.22.0 floor is what actually runs regardless of PATH order.
   node-yarn-minimum:
     name: Node.js + Yarn minimum version (24.15.0 / 1.22.0)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
@@ -188,6 +193,7 @@ jobs:
 
   node-below-minimum:
     name: Node.js below minimum fails clearly (24.14.1)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
@@ -235,6 +241,7 @@ jobs:
   # works end to end, not just that build.target compiled without error.
   browser-minimum:
     name: Browser minimum version (Firefox 111 / Chrome 115)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
@@ -397,6 +404,7 @@ jobs:
   # this ticket's scope.
   docker-compose-minimum:
     name: Docker Compose minimum version (v2.17.2)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}

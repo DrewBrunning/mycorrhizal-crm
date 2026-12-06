@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -29,7 +30,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.ActivityImage
@@ -57,7 +57,11 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.activityTypeLabel
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.machineReadableDate
 
 /**
  * M19: per-contact activities list. Gained a search field + from/to-date
@@ -127,7 +131,10 @@ fun ActivitiesScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -140,12 +147,7 @@ fun ActivitiesScreenContent(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -239,7 +241,8 @@ fun ActivitiesScreenContent(
                                         ) {
                                             Button(
                                                 onClick = onLoadMore,
-                                                enabled = !state.isLoadingMore
+                                                enabled = !state.isLoadingMore,
+                                                modifier = Modifier.focusRing()
                                             ) {
                                                 Text(stringResource(R.string.action_load_more))
                                             }
@@ -267,15 +270,18 @@ fun ActivitiesScreenContent(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onDelete(activity.id)
-                    pendingDelete = null
-                }) {
+                TextButton(
+                    onClick = {
+                        onDelete(activity.id)
+                        pendingDelete = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -297,7 +303,7 @@ fun ActivitiesScreenContent(
     val listError = state.error?.localizedMessage()
     if (listError != null && state.activities.isNotEmpty()) {
         LaunchedEffect(listError) {
-            snackbarHostState.showSnackbar(listError)
+            snackbarHostState.showErrorSnackbar(listError)
             currentOnErrorShown.value()
         }
     }
@@ -343,7 +349,8 @@ fun ActivityListItem(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.machineReadableDate(activity.date, subtitle)
                 )
             }
             val contacts = if (showContactChips) activity.contacts.orEmpty() else emptyList()
@@ -355,7 +362,8 @@ fun ActivityListItem(
                     contacts.forEach { contact: ContactFlat ->
                         AssistChip(
                             onClick = { onContactClick(contact.id) },
-                            label = { Text(contact.displayName) }
+                            label = { Text(contact.displayName) },
+                            modifier = Modifier.focusRing()
                         )
                     }
                 }
@@ -378,13 +386,17 @@ fun ActivityListItem(
         }
         // Issue #1763: an explicit pencil, matching preferences/relationships —
         // tapping the row still opens the same edit form.
-        IconButton(onClick = onClick) {
+        IconButton(onClick = onClick, modifier = Modifier.focusRing(shape = CircleShape)) {
             Icon(
                 Icons.Outlined.Edit,
                 contentDescription = stringResource(R.string.activity_edit)
             )
         }
-        IconButton(onClick = onDelete, enabled = !isDeleting) {
+        IconButton(
+            onClick = onDelete,
+            enabled = !isDeleting,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        ) {
             // #205: the row-action label carries the activity's title so TalkBack
             // doesn't read a bare "Delete" on every row.
             Icon(

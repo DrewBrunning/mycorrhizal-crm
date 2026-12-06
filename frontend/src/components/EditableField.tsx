@@ -14,8 +14,8 @@ interface EditableFieldProps {
   multiline?: boolean;
   placeholder?: string;
   helperText?: string;
-  displaySuffix?: string;
-  formattedDisplayValue?: string; // Optional formatted value for display (raw value used for editing)
+  displaySuffix?: React.ReactNode;
+  formattedDisplayValue?: React.ReactNode; // Optional formatted value for display (raw value used for editing)
   isEditing: boolean;
   editValue: string;
   validationError: string;
@@ -54,11 +54,17 @@ export default function EditableField({
 }: EditableFieldProps) {
   const { t } = useTranslation();
   const baseDisplayValue = formattedDisplayValue || value;
-  const displayValue = baseDisplayValue
-    ? displaySuffix
-      ? `${baseDisplayValue} ${displaySuffix}`
-      : baseDisplayValue
-    : EMPTY_VALUE;
+  const displayValue = baseDisplayValue ? (
+    displaySuffix ? (
+      <>
+        {baseDisplayValue} {displaySuffix}
+      </>
+    ) : (
+      baseDisplayValue
+    )
+  ) : (
+    EMPTY_VALUE
+  );
   const showError = isEditing && validationError;
 
   return (

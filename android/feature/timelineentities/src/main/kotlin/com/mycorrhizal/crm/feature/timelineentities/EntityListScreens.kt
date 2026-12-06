@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -31,13 +32,11 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,7 +45,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +62,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.ContactSummary
@@ -86,6 +84,7 @@ import com.mycorrhizal.crm.model.util.DateFieldValue
 import com.mycorrhizal.crm.model.util.Validators
 import com.mycorrhizal.crm.model.util.parsePartialDateForEdit
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.DiscardChangesDialog
@@ -98,11 +97,15 @@ import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ScreenTitle
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.humanizeToken
 import com.mycorrhizal.crm.ui.components.lifeEventTypeLabel
 import com.mycorrhizal.crm.ui.components.lifeEventTypeLabelText
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import java.math.BigDecimal
 
 // M18 (100-M18-android-entity-field-richness.md): each entity's dialog gains
@@ -175,7 +178,10 @@ internal fun EntityListScaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -183,12 +189,7 @@ internal fun EntityListScaffold(
                     }
                 },
                 title = { ScreenTitle(text = title) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -304,7 +305,10 @@ internal fun EntityListScaffold(
                                             }
                                             if (!item.url.isNullOrBlank()) {
                                                 IconButton(
-                                                    onClick = { uriHandler.openUri(item.url) }
+                                                    onClick = { uriHandler.openUri(item.url) },
+                                                    modifier = Modifier.focusRing(
+                                                        shape = CircleShape
+                                                    )
                                                 ) {
                                                     Icon(
                                                         Icons.AutoMirrored.Outlined.OpenInNew,
@@ -318,7 +322,8 @@ internal fun EntityListScaffold(
                                             extraAction?.invoke(item)
                                             IconButton(
                                                 onClick = { pendingDeleteId = item.id },
-                                                enabled = uiState.deletingId != item.id
+                                                enabled = uiState.deletingId != item.id,
+                                                modifier = Modifier.focusRing(shape = CircleShape)
                                             ) {
                                                 // #205: the row-action label carries
                                                 // the item's label so TalkBack doesn't
@@ -356,15 +361,18 @@ internal fun EntityListScaffold(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onDelete(id)
-                    pendingDeleteId = null
-                }) {
+                TextButton(
+                    onClick = {
+                        onDelete(id)
+                        pendingDeleteId = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteId = null }) {
+                TextButton(onClick = { pendingDeleteId = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -373,7 +381,7 @@ internal fun EntityListScaffold(
 
     errorMessage?.let { message ->
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             currentOnErrorShown.value()
         }
     }
@@ -406,7 +414,7 @@ internal fun EntityFormScreen(
     // so the list's snackbar is not composed: the form shows the error itself.
     errorMessage?.let { message ->
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             currentOnErrorShown.value()
         }
     }
@@ -605,7 +613,7 @@ internal fun LifeEventForm(
         // uncategorized; a category-scoped select with a custom escape
         // hatch for real categories.
         if (category == LIFE_EVENT_UNCATEGORIZED || customType) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = type,
                 onValueChange = { type = it },
                 label = { Text(stringResource(R.string.life_events_custom_type_label)) },
@@ -664,7 +672,7 @@ internal fun LifeEventForm(
             modifier = Modifier.fillMaxWidth()
         )
 
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = description,
             onValueChange = { description = it },
             label = { Text(stringResource(R.string.life_events_description)) },
@@ -688,7 +696,10 @@ internal fun LifeEventForm(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = { contact.uid?.let(onRemoveRelated) }) {
+                IconButton(
+                    onClick = { contact.uid?.let(onRemoveRelated) },
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                ) {
                     Icon(
                         Icons.Outlined.Delete,
                         contentDescription = stringResource(
@@ -700,7 +711,7 @@ internal fun LifeEventForm(
                 }
             }
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = contactSearchQuery,
             onValueChange = onSearchContacts,
             label = { Text(stringResource(R.string.life_events_search_related)) },
@@ -717,7 +728,7 @@ internal fun LifeEventForm(
             contactSearchResults.forEach { contact ->
                 TextButton(
                     onClick = { onAddRelated(contact) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     Text(contact.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -744,7 +755,8 @@ internal fun LifeEventForm(
             Checkbox(
                 checked = remind,
                 onCheckedChange = null,
-                enabled = canRemind
+                enabled = canRemind,
+                modifier = Modifier.focusRing()
             )
             Text(
                 text = stringResource(R.string.life_events_remind),
@@ -840,7 +852,8 @@ fun LifeEventsScreen(onBack: () -> Unit, viewModel: LifeEventsViewModel = hiltVi
             // The row tap already opens the same edit form.
             extraAction = { item ->
                 IconButton(
-                    onClick = { if (viewModel.findById(item.id) != null) editingId = item.id }
+                    onClick = { if (viewModel.findById(item.id) != null) editingId = item.id },
+                    modifier = Modifier.focusRing(shape = CircleShape)
                 ) {
                     Icon(
                         Icons.Outlined.Edit,
@@ -953,14 +966,14 @@ internal fun GiftForm(
         entityLabel = stringResource(R.string.entity_gift)
     ) {
         StatusField(status = status, onStatusChange = { status = it })
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = description,
             onValueChange = { description = it },
             label = { Text(stringResource(R.string.gifts_description)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = url,
             onValueChange = { url = it },
             label = { Text(stringResource(R.string.gifts_url)) },
@@ -977,14 +990,14 @@ internal fun GiftForm(
             },
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = notes,
             onValueChange = { notes = it },
             label = { Text(stringResource(R.string.gifts_notes)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = occasion,
             onValueChange = { occasion = it },
             label = { Text(stringResource(R.string.gifts_occasion)) },
@@ -1001,7 +1014,7 @@ internal fun GiftForm(
             modifier = Modifier.fillMaxWidth()
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = amount,
                 onValueChange = { amount = it },
                 label = { Text(stringResource(R.string.gifts_amount)) },
@@ -1010,7 +1023,7 @@ internal fun GiftForm(
                 isError = amount.isNotBlank() && !hasAmount,
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = currency,
                 onValueChange = { currency = it.filter { c -> c.isLetter() }.uppercase().take(3) },
                 label = { Text(stringResource(R.string.gifts_currency)) },
@@ -1207,7 +1220,10 @@ fun GiftsScreen(onBack: () -> Unit, viewModel: GiftsViewModel = hiltViewModel())
                 if (gift != null && gift.status != GiftStatuses.GIVEN &&
                     gift.status != GiftStatuses.RECEIVED
                 ) {
-                    IconButton(onClick = { viewModel.markGiven(item.id) }) {
+                    IconButton(
+                        onClick = { viewModel.markGiven(item.id) },
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.Outlined.CheckCircle,
                             contentDescription = stringResource(R.string.gifts_mark_given),
@@ -1352,7 +1368,7 @@ internal fun PreferenceForm(
                 if (!PreferenceCategory.supportsLevelFor(it)) level = null
             }
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = key,
             onValueChange = { key = it },
             label = { Text(stringResource(R.string.preferences_key)) },
@@ -1365,7 +1381,7 @@ internal fun PreferenceForm(
                 onPick = { key = it }
             )
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = value,
             onValueChange = { value = it },
             label = { Text(stringResource(R.string.preferences_value)) },
@@ -1375,7 +1391,7 @@ internal fun PreferenceForm(
         if (PreferenceCategory.supportsLevelFor(category)) {
             LevelField(level = level, onLevelChange = { level = it })
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = notes,
             onValueChange = { notes = it },
             label = { Text(stringResource(R.string.preferences_notes)) },
@@ -1620,7 +1636,7 @@ fun PreferencesScreen(onBack: () -> Unit, viewModel: PreferencesViewModel = hilt
 /** The Edit icon next to a preference row; named after the row like Delete (#2942). */
 @Composable
 internal fun PreferenceEditAction(item: EntityItem, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
+    IconButton(onClick = onClick, modifier = Modifier.focusRing(shape = CircleShape)) {
         Icon(
             Icons.Outlined.Edit,
             contentDescription = stringResource(R.string.entities_edit_named, item.displayLabel())
@@ -1743,7 +1759,7 @@ private fun GiftShoppingNotesSection(
 ) {
     val total = clothingSizes.size + giftPreferences.size
 
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+    AppCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1823,7 +1839,7 @@ private fun ClothingSizesPanel(
                 var editKey by remember(item.id) { mutableStateOf(item.key ?: "") }
                 var editValue by remember(item.id) { mutableStateOf(item.value) }
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = editKey,
                         onValueChange = { editKey = it },
                         label = { Text(stringResource(R.string.gifts_clothing_type)) },
@@ -1834,17 +1850,19 @@ private fun ClothingSizesPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedTextField(
+                        ThemedOutlinedTextField(
                             value = editValue,
                             onValueChange = { editValue = it },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(
-                            onClick = { onEditConfirm(item, editKey, editValue) }
+                            onClick = { onEditConfirm(item, editKey, editValue) },
+                            modifier = Modifier.focusRing()
                         ) { Text(stringResource(R.string.action_save)) }
                         TextButton(
-                            onClick = onEditCancel
+                            onClick = onEditCancel,
+                            modifier = Modifier.focusRing()
                         ) { Text(stringResource(R.string.action_cancel)) }
                     }
                 }
@@ -1864,9 +1882,13 @@ private fun ClothingSizesPanel(
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(
-                        onClick = { onStartEdit(item) }
+                        onClick = { onStartEdit(item) },
+                        modifier = Modifier.focusRing()
                     ) { Text(stringResource(R.string.action_edit)) }
-                    IconButton(onClick = { onDelete(item.id) }) {
+                    IconButton(
+                        onClick = { onDelete(item.id) },
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         // #205: the row-action label carries the item's value so
                         // TalkBack doesn't read a bare "Delete" on every row.
                         Icon(
@@ -1880,7 +1902,7 @@ private fun ClothingSizesPanel(
                 }
             }
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = newKey,
             onValueChange = onNewKeyChange,
             label = { Text(stringResource(R.string.gifts_clothing_type)) },
@@ -1890,7 +1912,10 @@ private fun ClothingSizesPanel(
         if (newKey.isBlank()) {
             Row(modifier = Modifier.fillMaxWidth()) {
                 PreferenceCategory.CLOTHING_TYPE_SUGGESTIONS.take(4).forEach { suggestion ->
-                    TextButton(onClick = { onNewKeyChange(suggestion) }) {
+                    TextButton(
+                        onClick = { onNewKeyChange(suggestion) },
+                        modifier = Modifier.focusRing()
+                    ) {
                         Text(stringResource(preferenceKeyLabelRes(suggestion)))
                     }
                 }
@@ -1900,14 +1925,18 @@ private fun ClothingSizesPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = newValue,
                 onValueChange = onNewValueChange,
                 label = { Text(stringResource(R.string.preferences_clothing_hint)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = { onAdd(newKey, newValue) }, enabled = newValue.isNotBlank()) {
+            TextButton(
+                onClick = { onAdd(newKey, newValue) },
+                enabled = newValue.isNotBlank(),
+                modifier = Modifier.focusRing()
+            ) {
                 Text(stringResource(R.string.preferences_clothing_add))
             }
         }
@@ -1939,7 +1968,10 @@ internal fun GiftPreferencesPanel(
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
-            TextButton(onClick = onAdd) { Text(stringResource(R.string.preferences_new)) }
+            TextButton(
+                onClick = onAdd,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.preferences_new)) }
         }
         if (items.isEmpty()) {
             Text(
@@ -1975,7 +2007,10 @@ internal fun GiftPreferencesPanel(
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }
-                        IconButton(onClick = { onDelete(item.id) }) {
+                        IconButton(
+                            onClick = { onDelete(item.id) },
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        ) {
                             Icon(
                                 Icons.Outlined.Delete,
                                 contentDescription = stringResource(
@@ -2023,13 +2058,13 @@ internal fun AgendaDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = content,
                     onValueChange = { content = it },
                     label = { Text(stringResource(R.string.agenda_content)) },
                     singleLine = true
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = referenceUrl,
                     onValueChange = { referenceUrl = it },
                     label = { Text(stringResource(R.string.agenda_reference_url)) },
@@ -2050,7 +2085,8 @@ internal fun AgendaDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(content, normalizedUrl) },
-                enabled = content.isNotBlank() && urlValid
+                enabled = content.isNotBlank() && urlValid,
+                modifier = Modifier.focusRing()
             ) {
                 Text(
                     stringResource(if (isEditing) R.string.action_save else R.string.action_create)
@@ -2058,7 +2094,10 @@ internal fun AgendaDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = requestDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = requestDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 
@@ -2135,7 +2174,10 @@ fun ConversationAgendaScreen(
         extraAction = { item ->
             val agenda = viewModel.findById(item.id)
             if (agenda != null && agenda.discussedAt == null) {
-                IconButton(onClick = { viewModel.openDiscuss(item.id) }) {
+                IconButton(
+                    onClick = { viewModel.openDiscuss(item.id) },
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                ) {
                     Icon(
                         Icons.Outlined.Done,
                         contentDescription = stringResource(R.string.agenda_mark_discussed),

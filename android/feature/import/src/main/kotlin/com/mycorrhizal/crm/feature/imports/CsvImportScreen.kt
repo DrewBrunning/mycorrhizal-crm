@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -24,13 +25,11 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,14 +45,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.ImportRowEdit
 import com.mycorrhizal.crm.model.network.ImportUploadResponse
 import com.mycorrhizal.crm.model.registry.ImportableContactFields
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.importStepSemantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -119,6 +123,8 @@ fun CsvImportScreenContent(
             it
         )
     } ?: uiState.error?.localizedMessage()
+    val stepOrder = CsvImportStep.entries
+    val stepIndex = stepOrder.indexOf(uiState.step).coerceAtLeast(0)
     val inlinePickError = uiState.step == CsvImportStep.PICK
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -148,7 +154,10 @@ fun CsvImportScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -161,17 +170,18 @@ fun CsvImportScreenContent(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .importStepSemantics(stepIndex, stepOrder.size)
+                .testTag("import-step-progress")
+        ) {
             when {
                 uiState.isLoading -> LoadingSkeleton(
                     modifier = Modifier.testTag("csv-import-loading")
@@ -233,7 +243,7 @@ fun CsvImportScreenContent(
     // picked, which clears it) instead of a 4-second snackbar; elsewhere it stays a snackbar.
     if (errorMessage != null && !inlinePickError) {
         LaunchedEffect(errorMessage) {
-            snackbarHostState.showSnackbar(errorMessage)
+            snackbarHostState.showErrorSnackbar(errorMessage)
             currentOnErrorShown.value()
         }
     }
@@ -255,7 +265,7 @@ private fun CsvPickStep(onPick: () -> Unit, error: String?) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(vertical = 16.dp)
         )
-        Button(onClick = onPick) {
+        Button(onClick = onPick, modifier = Modifier.focusRing()) {
             Text(stringResource(R.string.import_csv_pick))
         }
         PickError(error)
@@ -296,7 +306,9 @@ private fun MappingStep(
         }
         Button(
             onClick = onContinue,
-            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("csv-mapping-continue")
+            modifier = Modifier.fillMaxWidth().padding(
+                16.dp
+            ).testTag("csv-mapping-continue").focusRing()
         ) {
             Text(stringResource(R.string.import_csv_mapping_continue))
         }
@@ -322,7 +334,7 @@ private fun ColumnMappingRow(
             )
         }
         ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = fieldLabel(selectedField),
                 onValueChange = {},
                 readOnly = true,

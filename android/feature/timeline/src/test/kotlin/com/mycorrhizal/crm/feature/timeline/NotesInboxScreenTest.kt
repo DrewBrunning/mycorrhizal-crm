@@ -228,7 +228,9 @@ class NotesInboxScreenTest {
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("boom").assertIsDisplayed()
-        composeTestRule.mainClock.advanceTimeBy(5_000)
+        // Persistent errors clear their slot when the user dismisses them
+        // (issue #3238), not on a timer.
+        composeTestRule.onNodeWithContentDescription("Dismiss").performClick()
         composeTestRule.waitForIdle()
         assertEquals(1, errorShown)
     }

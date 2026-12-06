@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -23,7 +25,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,7 +45,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.ui.R
@@ -55,7 +56,9 @@ import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import kotlin.math.roundToInt
 
 /**
@@ -65,8 +68,8 @@ import kotlin.math.roundToInt
  * arrow like [ImmichSettingsScreen].
  *
  * Issue #1775: a row is now tap-to-edit with one visible action (a drag handle). Reordering is
- * by drag, with move up/down exposed as TalkBack custom actions; delete moved into the edit
- * screen. The metadata is plain readable text, not disabled chips, and the raw vCard property
+ * by drag, with move up/down as visible buttons (WCAG 2.5.7, #3213) and TalkBack custom
+ * actions; delete moved into the edit screen. The metadata is plain readable text, not disabled chips, and the raw vCard property
  * name is no longer shown here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,12 +104,7 @@ fun FieldDefinitionsScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -173,7 +171,7 @@ fun FieldDefinitionsScreen(
     state.error?.takeIf { state.definitions.isNotEmpty() }?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }
@@ -227,6 +225,19 @@ private fun FieldDefinitionListItem(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+        // WCAG 2.5.7: visible single-tap alternatives to the drag below (issue #3213).
+        AccessibleIconButton(
+            onClick = onMoveUp,
+            enabled = canMoveUp && !reordering
+        ) {
+            Icon(Icons.Outlined.ArrowUpward, contentDescription = moveUpLabel)
+        }
+        AccessibleIconButton(
+            onClick = onMoveDown,
+            enabled = canMoveDown && !reordering
+        ) {
+            Icon(Icons.Outlined.ArrowDownward, contentDescription = moveDownLabel)
         }
         Box(
             modifier = Modifier

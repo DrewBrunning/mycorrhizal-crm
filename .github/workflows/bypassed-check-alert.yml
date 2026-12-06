@@ -53,6 +53,7 @@ permissions:
 jobs:
   alert:
     name: Alert on merge with non-green required checks
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     permissions:

@@ -416,6 +416,12 @@ func GetValidated[T any](c *gin.Context) (*T, *apperrors.AppError) {
 	return result, nil
 }
 
+// invalidJSONBodyReason is the fixed client-facing text for a body that does
+// not decode into the expected struct shape. encoding/json's own error names
+// the Go input struct and field (issue #3279), so it is logged server-side but
+// never echoed into the error envelope (ASVS 7.4.1).
+const invalidJSONBodyReason = "request body is invalid"
+
 // ValidateJSONMiddleware validates JSON request body against a struct
 // Usage: router.POST("/endpoint", ValidateJSONMiddleware(&MyStruct{}), handler)
 func ValidateJSONMiddleware(template interface{}) gin.HandlerFunc {
@@ -432,7 +438,12 @@ func ValidateJSONMiddleware(template interface{}) gin.HandlerFunc {
 		if err := c.ShouldBindJSON(obj); err != nil {
 			logger.FromContext(c).Info().Err(err).Msg("Invalid JSON in request body")
 
-			appErr := apperrors.ErrInvalidInput("request body", err.Error()).WithReason(apperrors.ReasonValidationRequestBodyInvalid, map[string]any{"reason": err.Error()})
+			// Do not put err.Error() in the envelope: a decoder error such as
+			// "json: cannot unmarshal array into Go struct field ..." names the
+			// internal input struct and field (issue #3279). The fixed reason
+			// keeps the client message generic while the log above retains the
+			// detail.
+			appErr := apperrors.ErrInvalidInput("request body", invalidJSONBodyReason).WithReason(apperrors.ReasonValidationRequestBodyInvalid, map[string]any{"reason": invalidJSONBodyReason})
 			apperrors.AbortWithError(c, appErr)
 			return
 		}

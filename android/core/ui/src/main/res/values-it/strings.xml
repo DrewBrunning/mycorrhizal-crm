@@ -19,12 +19,31 @@
     <string name="dashboard_no_favorites">Nessun preferito</string>
     <string name="dashboard_no_birthdays">Nessun compleanno in arrivo</string>
     <string name="dashboard_no_reminders">Nessun promemoria imminente</string>
+    <string name="dashboard_no_favorites_body">I preferiti tengono a portata di clic le persone che senti più spesso: aggiungi una stella a qualcuno in Contatti o sulla sua pagina.</string>
+    <string name="dashboard_no_birthdays_body">I compleanni vengono dai tuoi contatti: aggiungine uno nella pagina di un contatto per vederlo qui quando si avvicina.</string>
+    <string name="dashboard_no_reminders_body">I promemoria ti riportano un seguito da dare nel giorno che scegli: creane uno dalla pagina di un contatto.</string>
     <string name="dashboard_no_contacts">Nessun contatto disponibile</string>
     <!-- Issue #1824: "Showing N of M" caption under a dashboard block the server capped; quantity follows the total (M). -->
     <plurals name="dashboard_showing_of_total">
         <item quantity="one">Mostrati %1$d di %2$d</item>
         <item quantity="many">Mostrati %1$d di %2$d</item>
         <item quantity="other">Mostrati %1$d di %2$d</item>
+    </plurals>
+    <!-- Issue #3257: dashboard summary line parts; joined with " · " in code. -->
+    <plurals name="dashboard_summary_people">
+        <item quantity="one">%1$d persona</item>
+        <item quantity="many">%1$d persone</item>
+        <item quantity="other">%1$d persone</item>
+    </plurals>
+    <plurals name="dashboard_summary_favorites">
+        <item quantity="one">%1$d preferito</item>
+        <item quantity="many">%1$d preferiti</item>
+        <item quantity="other">%1$d preferiti</item>
+    </plurals>
+    <plurals name="dashboard_summary_due_week">
+        <item quantity="one">%1$d promemoria questa settimana</item>
+        <item quantity="many">%1$d promemoria questa settimana</item>
+        <item quantity="other">%1$d promemoria questa settimana</item>
     </plurals>
     <plurals name="dashboard_years_old">
         <item quantity="one">(%1$d anno)</item>
@@ -74,6 +93,12 @@
     <string name="login_connect_to_server">Connettiti al tuo server Mycorrhizal</string>
     <string name="login_server_url">URL del server</string>
     <string name="login_server_url_hint">https://crm.example.com</string>
+    <string name="login_saved_servers">Server salvati</string>
+    <string name="login_add_server">Aggiungi un server</string>
+    <string name="login_forget_server">Dimentica %1$s</string>
+    <string name="login_forget_server_title">Dimenticare questo server?</string>
+    <string name="login_forget_server_body">Rimuovere %1$s da questo dispositivo? L\'accesso salvato viene eliminato. I tuoi dati sul server non vengono toccati.</string>
+    <string name="login_forget_server_confirm">Dimentica</string>
     <string name="login_mode_password">Password</string>
     <string name="login_username_or_email">Nome utente o email</string>
     <string name="login_api_token">Token API</string>
@@ -170,6 +195,27 @@
     <string name="contacts_show_archived">Mostra archiviati</string>
     <!-- Issue #212: the favorites-only lens, mirroring the archived switch (web #173). -->
     <string name="contacts_show_favorites">Mostra preferiti</string>
+    <!-- Issue #3258 (web #3255): count-bearing quick-filter chips. -->
+    <string name="contacts_filter_all">Tutti</string>
+    <string name="contacts_filter_has_contact_info">Con dati di contatto</string>
+    <string name="contacts_filter_selected">selezionato</string>
+    <string name="contacts_filter_not_selected">non selezionato</string>
+    <string name="contacts_filter_chip_description">%1$s, %2$s</string>
+    <plurals name="contacts_count_all">
+        <item quantity="one">Tutti %1$d</item>
+        <item quantity="other">Tutti %1$d</item>
+        <item quantity="many">Tutti %1$d</item>
+    </plurals>
+    <plurals name="contacts_count_favorites">
+        <item quantity="one">Preferiti %1$d</item>
+        <item quantity="other">Preferiti %1$d</item>
+        <item quantity="many">Preferiti %1$d</item>
+    </plurals>
+    <plurals name="contacts_count_has_contact_info">
+        <item quantity="one">Con dati di contatto %1$d</item>
+        <item quantity="other">Con dati di contatto %1$d</item>
+        <item quantity="many">Con dati di contatto %1$d</item>
+    </plurals>
     <string name="contacts_select_mode">Seleziona contatti</string>
     <string name="contacts_exit_select_mode">Esci dalla selezione</string>
     <plurals name="contacts_selected_count">
@@ -653,18 +699,27 @@
     <string name="settings_theme_light">Modalità chiara</string>
     <string name="settings_theme_dark">Modalità scura</string>
     <string name="settings_color_theme">Tema colore</string>
+    <string name="settings_color_theme_current">Tema colore: %1$s</string>
     <string name="settings_theme_group_everyday">Di tutti i giorni</string>
     <string name="settings_theme_group_seasonal">Stagionali</string>
     <string name="settings_theme_group_accessibility">Accessibilità</string>
     <string name="theme_mycorrhizal">Micorriza</string>
-    <string name="theme_professional">Professionale</string>
-    <string name="theme_graphite">Grafite</string>
-    <string name="theme_high_contrast">Contrasto elevato</string>
-    <string name="theme_low_contrast">Contrasto basso</string>
-    <string name="theme_protanopia">Protanopia</string>
-    <string name="theme_deuteranopia">Deuteranopia</string>
-    <string name="theme_tritanopia">Tritanopia</string>
-    <string name="settings_theme_low_contrast_note">Il contrasto basso è un tema di comfort facoltativo. Testo e bordi sono volutamente sotto il contrasto minimo WCAG AA, quindi per alcune persone la lettura sarà più difficile.</string>
+    <string name="theme_mycorrhizal_description">Verde muschio su crema caldo.</string>
+    <string name="theme_cornflower">Fiordaliso</string>
+    <string name="theme_cornflower_description">Blu nitido su bianco freddo.</string>
+    <string name="theme_inkcap">Coprino</string>
+    <string name="theme_inkcap_description">Scala di grigi, senza colore.</string>
+    <string name="theme_high_contrast">Genziana</string>
+    <string name="theme_high_contrast_description">Contrasto massimo, con bordi e anelli di focus più spessi.</string>
+    <string name="theme_low_contrast">Lichene</string>
+    <string name="theme_low_contrast_description">Meno abbagliamento, con un contrasto più morbido per la sensibilità alla luce.</string>
+    <string name="theme_protanopia">Cortinario viola</string>
+    <string name="theme_protanopia_description">Sicuro per rosso-verde, per protanopia e protanomalia.</string>
+    <string name="theme_deuteranopia">Lattario indaco</string>
+    <string name="theme_deuteranopia_description">Sicuro per rosso-verde, per deuteranopia e deuteranomalia.</string>
+    <string name="theme_tritanopia">Orchidea selvatica</string>
+    <string name="theme_tritanopia_description">Sicuro per blu-giallo, per tritanopia.</string>
+    <string name="settings_theme_low_contrast_note">Lichene è un tema di comfort facoltativo a basso contrasto. Testo e bordi sono volutamente sotto il contrasto minimo WCAG AA, quindi per alcune persone la lettura sarà più difficile.</string>
     <string name="settings_date_format_eu">Europeo (GG.MM.AAAA)</string>
     <string name="settings_date_format_us">Americano (MM/GG/AAAA)</string>
     <string name="settings_date_format_iso">ISO (AAAA-MM-GG)</string>
@@ -1057,6 +1112,27 @@
     <string name="settings_about_server_built">Server compilato</string>
     <string name="settings_about_copy">Copia dettagli build</string>
     <string name="settings_about_licenses">Licenze di terze parti</string>
+    <string name="settings_about_feedback">Invia un commento</string>
+    <string name="settings_about_glossary">Glossario</string>
+    <string name="glossary_entry">%1$s — %2$s</string>
+    <string name="cd_import_step">Step %1$d of %2$d</string>
+    <string name="glossary_term_carddav">CardDAV</string>
+    <string name="glossary_term_caldav">CalDAV</string>
+    <string name="glossary_term_api">API</string>
+    <string name="glossary_term_csv">CSV</string>
+    <string name="glossary_term_vcf">VCF</string>
+    <string name="glossary_term_vcard">vCard</string>
+    <string name="glossary_term_json">JSON</string>
+    <string name="glossary_term_oidc">OIDC</string>
+    <string name="glossary_carddav">estensioni vCard per WebDAV, un protocollo di sincronizzazione dei contatti</string>
+    <string name="glossary_caldav">estensioni di calendario per WebDAV, un protocollo di sincronizzazione dei calendari</string>
+    <string name="glossary_api">interfaccia di programmazione delle applicazioni</string>
+    <string name="glossary_csv">valori separati da virgole</string>
+    <string name="glossary_vcf">file vCard</string>
+    <string name="glossary_vcard">scheda contatto virtuale</string>
+    <string name="glossary_json">JavaScript Object Notation</string>
+    <string name="glossary_oidc">OpenID Connect</string>
+    <string name="cd_machine_readable_date">%1$s, ISO 8601 %2$s</string>
     <string name="settings_licenses_title">Licenze di terze parti</string>
     <string name="settings_licenses_empty">Nessuna informazione sulle licenze è disponibile in questa build.</string>
     <string name="settings_licenses_expanded">Espanso</string>
@@ -1168,6 +1244,41 @@
     <string name="reminder_delete_confirm">Eliminare questo promemoria? \"%1$s\"</string>
     <string name="cd_delete_reminder">Elimina promemoria</string>
     <string name="reminder_overdue">Scaduto</string>
+    <string name="reminders_group_overdue">Scaduti</string>
+    <string name="reminders_group_upcoming">In arrivo</string>
+    <string name="reminder_relative_today">oggi</string>
+    <string name="reminder_relative_yesterday">ieri</string>
+    <string name="reminder_relative_tomorrow">domani</string>
+    <plurals name="reminder_relative_days_ago">
+        <item quantity="one">%1$d giorno fa</item>
+        <item quantity="many">%1$d giorni fa</item>
+        <item quantity="other">%1$d giorni fa</item>
+    </plurals>
+    <plurals name="reminder_relative_days_in">
+        <item quantity="one">tra %1$d giorno</item>
+        <item quantity="many">tra %1$d giorni</item>
+        <item quantity="other">tra %1$d giorni</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_ago">
+        <item quantity="one">%1$d settimana fa</item>
+        <item quantity="many">%1$d settimane fa</item>
+        <item quantity="other">%1$d settimane fa</item>
+    </plurals>
+    <plurals name="reminder_relative_weeks_in">
+        <item quantity="one">tra %1$d settimana</item>
+        <item quantity="many">tra %1$d settimane</item>
+        <item quantity="other">tra %1$d settimane</item>
+    </plurals>
+    <plurals name="reminder_relative_months_ago">
+        <item quantity="one">%1$d mese fa</item>
+        <item quantity="many">%1$d mesi fa</item>
+        <item quantity="other">%1$d mesi fa</item>
+    </plurals>
+    <plurals name="reminder_relative_months_in">
+        <item quantity="one">tra %1$d mese</item>
+        <item quantity="many">tra %1$d mesi</item>
+        <item quantity="other">tra %1$d mesi</item>
+    </plurals>
     <string name="reminder_flexible">Flessibile</string>
     <string name="date_field_pick_date">Scegli una data</string>
     <string name="date_field_type_date">Digita una data</string>
@@ -1475,6 +1586,12 @@
     <string name="households_dismiss_suggestion">Ignora</string>
     <string name="households_suggestion_accepted">Nucleo familiare creato dal suggerimento</string>
     <string name="households_suggestion_dismissed">Suggerimento ignorato</string>
+    <string name="households_address">Indirizzo</string>
+    <string name="households_add_address">Aggiungi indirizzo</string>
+    <string name="households_remove_address">Rimuovi indirizzo</string>
+    <string name="contact_household_lives_at">Vive a</string>
+    <string name="contact_household_your_role">Ruolo: %1$s</string>
+    <string name="contact_household_also_here">Anche qui:</string>
     <string name="household_type_family_unit">Nucleo familiare</string>
     <string name="household_type_roommates">Coinquilini</string>
     <string name="household_type_other">Altro</string>
@@ -2194,6 +2311,7 @@
     <string name="import_row_fix_saved">Correzione salvata: verrà ricontrollata all’importazione</string>
     <string name="import_row_unfixable">Questo errore non si può correggere qui: salta la riga o modifica il contatto dopo l’importazione</string>
     <string name="import_row_fix_save">Salva correzione</string>
+    <string name="import_row_fix_date">Correggi la data</string>
     <string name="import_report_title">Righe non importate</string>
     <string name="import_report_row">Riga %1$d · %2$s</string>
     <string name="import_report_no_name">Nome non conservato</string>
@@ -3593,6 +3711,7 @@
     <string name="error_reason_import_field_mapping_target_invalid">Un valore importato può essere inserito solo in un campo personalizzato valido per i contatti</string>
     <string name="error_reason_import_field_mapping_unknown_field">Scegli un campo esistente per «%1$s» o scegli un’altra azione.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
+    <string name="error_reason_import_row_date_invalid">Data non valida (riga %1$d). Usa AAAA-MM-GG, oppure \u002D\u002DMM-GG senza anno</string>
     <string name="error_reason_import_file_unreadable">%1$s</string>
     <string name="error_reason_integration_request_body_invalid">%1$s</string>
     <string name="error_reason_integration_save_failed">%1$s</string>
@@ -3937,4 +4056,6 @@
         <item quantity="many">%1$d luoghi creati.</item>
         <item quantity="other">%1$d luoghi creati.</item>
     </plurals>
+    <!-- #3107: spoken as the field's error state when no specific error is supplied (M3's own default). -->
+    <string name="text_field_invalid_input">Input non valido</string>
 </resources>

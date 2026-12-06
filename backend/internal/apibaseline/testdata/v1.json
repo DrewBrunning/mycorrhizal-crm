@@ -2471,6 +2471,56 @@
     },
     {
       "method": "GET",
+      "path": "/contacts/counts",
+      "parameters": [
+        {
+          "name": "archived",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "circle",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "include_archived",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "include_sensitive",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "q",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "search",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:ContactCounts"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "401",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/contacts/duplicates",
       "parameters": [
         {
@@ -6328,6 +6378,11 @@
           "required": false
         },
         {
+          "name": "member_vcard_uid",
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "order",
           "in": "query",
           "required": false
@@ -9575,6 +9630,22 @@
       ]
     },
     {
+      "method": "POST",
+      "path": "/share-grants/blocks",
+      "parameters": null,
+      "request_body": "ref:ShareBlockInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "object"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
       "method": "DELETE",
       "path": "/share-grants/blocks/{user_id}",
       "parameters": [
@@ -10399,6 +10470,37 @@
         {
           "status": "200",
           "schema": "object"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/users/favorite-countries",
+      "parameters": null,
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:FavoriteCountriesResponse"
+        },
+        {
+          "status": "401",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/users/favorite-countries",
+      "parameters": null,
+      "request_body": "ref:FavoriteCountriesInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "composed[object,object]"
         },
         {
           "status": "400",
@@ -13624,6 +13726,26 @@
       ]
     },
     {
+      "name": "ContactCounts",
+      "properties": [
+        {
+          "name": "all",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "favorites",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "has_contact_info",
+          "type": "integer",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "ContactDetailImmich",
       "properties": [
         {
@@ -16142,6 +16264,11 @@
           "required": false
         },
         {
+          "name": "favorite_countries",
+          "type": "array\u003cstring\u003e",
+          "required": false
+        },
+        {
           "name": "id",
           "type": "integer",
           "required": false
@@ -16530,6 +16657,11 @@
           "required": true
         },
         {
+          "name": "contacts_total",
+          "type": "integer",
+          "required": true
+        },
+        {
           "name": "data_decay_overdue",
           "type": "array\u003cobject\u003e",
           "required": true
@@ -16542,6 +16674,11 @@
         {
           "name": "favorites",
           "type": "array\u003ccomposed[object,object]\u003e",
+          "required": true
+        },
+        {
+          "name": "favorites_total",
+          "type": "integer",
           "required": true
         },
         {
@@ -16566,6 +16703,11 @@
         },
         {
           "name": "reach_out_suggestions_total",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "reminders_due_week_total",
           "type": "integer",
           "required": true
         },
@@ -18225,6 +18367,26 @@
           "name": "url",
           "type": "string",
           "required": false
+        }
+      ]
+    },
+    {
+      "name": "FavoriteCountriesInput",
+      "properties": [
+        {
+          "name": "favorite_countries",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "FavoriteCountriesResponse",
+      "properties": [
+        {
+          "name": "favorite_countries",
+          "type": "array\u003cstring\u003e",
+          "required": true
         }
       ]
     },
@@ -20008,6 +20170,16 @@
     {
       "name": "ImportRowEdit",
       "properties": [
+        {
+          "name": "anniversary",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "birthday",
+          "type": "string",
+          "required": false
+        },
         {
           "name": "email",
           "type": "string",
@@ -24569,6 +24741,16 @@
       ]
     },
     {
+      "name": "ShareBlockInput",
+      "properties": [
+        {
+          "name": "user_id",
+          "type": "integer",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "ShareGrantContent",
       "properties": [
         {
@@ -24845,6 +25027,11 @@
         {
           "name": "expires_at",
           "type": "string",
+          "required": false
+        },
+        {
+          "name": "from_user_id",
+          "type": "integer",
           "required": false
         },
         {

@@ -42,6 +42,17 @@ function renderWizard(wizard: Wizard) {
   );
 }
 
+// Issue #3239: the step list and current step must be programmatically
+// available, not only drawn.
+function expectStepperStep(total: number, currentIndex: number) {
+  const list = screen.getByRole('list', { name: 'Import from Monica' });
+  const items = screen.getAllByRole('listitem').filter((item) => list.contains(item));
+  expect(items).toHaveLength(total);
+  const current = items.filter((item) => item.getAttribute('aria-current') === 'step');
+  expect(current).toHaveLength(1);
+  expect(current[0]).toBe(items[currentIndex]);
+}
+
 test('connect step renders the source-specific content and the 5-step stepper', () => {
   renderWizard(makeWizard({ step: 'connect' }));
   expect(screen.getByText('connect-step-content')).toBeInTheDocument();
@@ -49,6 +60,7 @@ test('connect step renders the source-specific content and the 5-step stepper', 
     // Step labels live in the stepper; there may be a same-named button too.
     expect(screen.getAllByText(label).length).toBeGreaterThan(0);
   }
+  expectStepperStep(5, 0);
 });
 
 test('importing step shows progress and a working Cancel import button', () => {
@@ -83,6 +95,7 @@ test('review step confirms; result step completes', () => {
     confirm,
   });
   const { rerender } = renderWizard(wizard);
+  expectStepperStep(5, 2);
   fireEvent.click(screen.getByRole('button', { name: 'Import' }));
   expect(confirm).toHaveBeenCalled();
 
@@ -115,10 +128,10 @@ test('review step confirms; result step completes', () => {
       onComplete={onComplete}
     />,
   );
+  expectStepperStep(5, 4);
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   expect(onComplete).toHaveBeenCalled();
 });
-
 test('an error is shown as an alert', () => {
   renderWizard(makeWizard({ step: 'connect', error: 'something broke' }));
   expect(screen.getByText('something broke')).toBeInTheDocument();

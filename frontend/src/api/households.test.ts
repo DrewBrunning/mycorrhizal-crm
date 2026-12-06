@@ -6,6 +6,7 @@ import {
   createHousehold,
   deleteHousehold,
   dismissAddressHouseholdSuggestion,
+  formatHouseholdAddress,
   formatSuggestionAddress,
   HOUSEHOLD_ROLES,
   HOUSEHOLD_TYPES,
@@ -162,6 +163,17 @@ describe('listHouseholds', () => {
     expect(url).toContain('limit=100');
     expect(url).toContain('cursor=c1');
     expect(url).not.toContain('include_members');
+  });
+
+  test('filters by member when member_vcard_uid is given', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse({ households: [], total: 0, next_cursor: '', limit: 100 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await listHouseholds({ member_vcard_uid: 'uid-1' });
+
+    expect(fetchMock.mock.calls[0][0]).toContain('member_vcard_uid=uid-1');
   });
 
   test('throws an ApiError when the response is not ok', async () => {
@@ -486,5 +498,31 @@ describe('household constants', () => {
 
   test('HOUSEHOLD_ROLES lists the conventional role tokens', () => {
     expect(HOUSEHOLD_ROLES).toEqual(['adult', 'child', 'pet', 'roommate']);
+  });
+});
+
+describe('formatHouseholdAddress', () => {
+  test('is empty for a missing address', () => {
+    expect(formatHouseholdAddress(undefined)).toBe('');
+    expect(formatHouseholdAddress(null)).toBe('');
+  });
+
+  test('joins street, locality, region, postcode and country in order', () => {
+    expect(
+      formatHouseholdAddress({
+        components: [
+          { kind: 'country', value: 'US' },
+          { kind: 'name', value: '1 Main St' },
+          { kind: 'locality', value: 'Springfield' },
+          { kind: 'postcode', value: ' ' },
+          { kind: 'name', value: 'ignored duplicate' },
+        ],
+      }),
+    ).toBe('1 Main St, Springfield, US');
+  });
+
+  test('falls back to the full text, or empty when there is none', () => {
+    expect(formatHouseholdAddress({ full: '1 Main St, Town' })).toBe('1 Main St, Town');
+    expect(formatHouseholdAddress({})).toBe('');
   });
 });

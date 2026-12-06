@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
@@ -31,6 +32,7 @@ import com.mycorrhizal.crm.model.util.ActivityDateRange
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.activityTypeLabel
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.giftStatusLabelRes
 import com.mycorrhizal.crm.ui.components.lifeEventTypeLabel
 import com.mycorrhizal.crm.ui.markdown.MarkdownText
@@ -289,7 +291,7 @@ private fun TimelineCompletionRow(message: String, onUndo: () -> Unit) {
         subtitle = message,
         onClick = {},
         trailing = {
-            IconButton(onClick = onUndo) {
+            IconButton(onClick = onUndo, modifier = Modifier.focusRing(shape = CircleShape)) {
                 Icon(
                     Icons.Outlined.Delete,
                     contentDescription = stringResource(R.string.cd_undo_completion),

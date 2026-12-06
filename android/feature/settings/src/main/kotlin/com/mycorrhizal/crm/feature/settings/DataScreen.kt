@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -21,14 +22,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerCapabilities
 import com.mycorrhizal.crm.domain.compat.ServerFeature
@@ -50,8 +49,12 @@ import com.mycorrhizal.crm.model.network.ContactAddressSuggestion
 import com.mycorrhizal.crm.model.network.formatSuggestionAddress
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AppCard
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.relationshipRoleLabel
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -93,7 +96,10 @@ fun DataScreen(
                     // Issue #1758: a top-level drawer destination opens the drawer (no Back arrow);
                     // null at Expanded width where the rail replaces it.
                     onMenuClick?.let { onMenu ->
-                        IconButton(onClick = onMenu) {
+                        IconButton(
+                            onClick = onMenu,
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        ) {
                             Icon(
                                 Icons.Outlined.Menu,
                                 contentDescription = stringResource(R.string.cd_menu)
@@ -107,11 +113,7 @@ fun DataScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -224,7 +226,7 @@ fun DataScreen(
                             stateDescription =
                                 suggestingLabel
                         }
-                    }
+                    }.focusRing()
             ) {
                 if (state.isSuggestingRelationships) {
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
@@ -251,7 +253,7 @@ fun DataScreen(
                 enabled = !state.suggestionsLoading,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { if (state.suggestionsLoading) stateDescription = loadingLabel }
+                    .semantics { if (state.suggestionsLoading) stateDescription = loadingLabel }.focusRing()
             ) {
                 if (state.suggestionsLoading) {
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
@@ -292,7 +294,7 @@ fun DataScreen(
     state.error?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }
@@ -312,7 +314,7 @@ private fun AddressSuggestionRow(
     pending: Boolean,
     onApply: () -> Unit
 ) {
-    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
                 text = suggestion.contactName,
@@ -336,7 +338,7 @@ private fun AddressSuggestionRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 8.dp)
             ) {
-                TextButton(onClick = onApply, enabled = !pending) {
+                TextButton(onClick = onApply, enabled = !pending, modifier = Modifier.focusRing()) {
                     Icon(
                         Icons.Outlined.AutoAwesome,
                         contentDescription = null,
@@ -387,7 +389,7 @@ private fun ExportRow(
         enabled = !exporting,
         modifier = modifier
             .fillMaxWidth()
-            .semantics { if (exporting) stateDescription = loadingLabel }
+            .semantics { if (exporting) stateDescription = loadingLabel }.focusRing()
     ) {
         if (exporting) {
             CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))

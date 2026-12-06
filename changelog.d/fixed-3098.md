@@ -1,1 +1,0 @@
-- **Logo visible in Windows High Contrast mode** ([#3098](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3098)): the Mycorrhizal mark on the login page and sidebar no longer disappears when forced colours are on.

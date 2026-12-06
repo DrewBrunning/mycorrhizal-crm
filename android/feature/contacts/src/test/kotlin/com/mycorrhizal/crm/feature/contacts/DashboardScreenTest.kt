@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -14,6 +15,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -300,7 +303,9 @@ class DashboardScreenTest {
         setContent(DashboardUiState())
 
         composeTestRule.onNodeWithText("No favorites yet").assertIsDisplayed()
+        scrollTo("No upcoming birthdays")
         composeTestRule.onNodeWithText("No upcoming birthdays").assertIsDisplayed()
+        scrollTo("No upcoming reminders")
         composeTestRule.onNodeWithText("No upcoming reminders").assertIsDisplayed()
         scrollTo("No contacts available")
         composeTestRule.onNodeWithText("No contacts available").assertIsDisplayed()
@@ -553,6 +558,74 @@ class DashboardScreenTest {
         assertEquals(3, opened)
     }
 
+    // --- Issue #3269: Overdue / Upcoming groups and relative dates ----------
+
+    private fun reminder(id: Int, message: String, days: Long) = DashboardReminder(
+        id = id,
+        message = message,
+        remindAt = "${TODAY.plusDays(days)}T00:00:00Z"
+    )
+
+    @Test
+    fun `reminders are grouped overdue then upcoming with relative dates`() {
+        setContent(
+            DashboardUiState(
+                upcomingReminders = listOf(
+                    reminder(1, "Late", -3),
+                    reminder(2, "Soon", 28)
+                )
+            )
+        )
+
+        scrollTo("Overdue")
+        composeTestRule.onNodeWithText("Overdue").assertIsDisplayed()
+        composeTestRule.onNodeWithText("3 days ago").assertIsDisplayed()
+
+        scrollTo("Soon")
+        composeTestRule.onNodeWithText("Upcoming").assertIsDisplayed()
+        composeTestRule.onNodeWithText("in 4 weeks").assertIsDisplayed()
+    }
+
+    @Test
+    fun `only overdue reminders render one group and omit the empty upcoming heading`() {
+        setContent(DashboardUiState(upcomingReminders = listOf(reminder(1, "Late", -1))))
+
+        scrollTo("yesterday")
+        composeTestRule.onNodeWithText("Overdue").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Upcoming").assertCountEquals(0)
+    }
+
+    @Test
+    fun `only upcoming reminders render one group and omit the empty overdue heading`() {
+        setContent(DashboardUiState(upcomingReminders = listOf(reminder(1, "Soon", 5))))
+
+        scrollTo("in 5 days")
+        composeTestRule.onNodeWithText("Upcoming").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Overdue").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a reminder due today is upcoming`() {
+        setContent(DashboardUiState(upcomingReminders = listOf(reminder(1, "Today", 0))))
+
+        scrollTo("today")
+        composeTestRule.onNodeWithText("today").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Upcoming").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Overdue").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a relative reminder keeps the absolute date in its accessible name`() {
+        val due = TODAY.plusDays(28)
+        setContent(DashboardUiState(upcomingReminders = listOf(reminder(1, "Soon", 28))))
+
+        scrollTo("Soon")
+        val absolute = DateFormat.formatTimestamp("${due}T00:00:00Z", DateFormat.EU)
+        composeTestRule.onNodeWithContentDescription(
+            "$absolute, in 4 weeks, ${due}T00:00:00Z"
+        ).assertIsDisplayed()
+    }
+
     @Test
     fun `completing a reminder calls complete without skip`() {
         var completed: Pair<Int, Boolean>? = null
@@ -715,6 +788,37 @@ class DashboardScreenTest {
         assertEquals(1, dismissed)
     }
 
+    // Issue #3257: the one-line summary under the title.
+    @Test
+    fun `summary line joins non-zero parts into one non-interactive node`() {
+        setContent(
+            populatedState().copy(summary = DashboardSummary(25, 0, 1))
+        )
+
+        composeTestRule.onNodeWithTag("dashboard-summary")
+            .assertIsDisplayed()
+            .assert(hasText("25 people · 1 reminder this week"))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+    }
+
+    @Test
+    fun `summary line uses singular forms and wraps at 200 percent font scale`() {
+        setContent(
+            populatedState().copy(summary = DashboardSummary(1, 3, 2)),
+            fontScale = 2f
+        )
+
+        composeTestRule.onNodeWithTag("dashboard-summary")
+            .assertIsDisplayed()
+            .assert(hasText("1 person · 3 favorites · 2 reminders this week"))
+    }
+
+    @Test
+    fun `summary line renders nothing when every count is zero or absent`() {
+        setContent(populatedState().copy(summary = DashboardSummary(0, 0, 0)))
+        composeTestRule.onAllNodesWithTag("dashboard-summary").assertCountEquals(0)
+    }
+
     // Issue #1824: "Showing N of M" under a block the server capped.
 
     private fun scrollToTag(tag: String) {
@@ -871,6 +975,48 @@ class DashboardScreenTest {
         composeTestRule.onNodeWithText("Add reminder").assertIsDisplayed().performClick()
 
         assertTrue(added)
+    }
+
+    @Test
+    fun `each empty card explains itself with a body under its title (3173)`() {
+        setContent(DashboardUiState())
+
+        // Same copy as the web dashboard (#3164), split at the first sentence.
+        scrollTo("No favorites yet")
+        composeTestRule.onNodeWithText("No favorites yet").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "Favorites keep the people you check in with most one click away — " +
+                "star someone in Contacts or on their page."
+        ).assertIsDisplayed()
+        scrollTo("No upcoming birthdays")
+        composeTestRule.onNodeWithText("No upcoming birthdays").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "Birthdays come from your contacts — add one on a contact's page to " +
+                "see it here as it comes up."
+        ).assertIsDisplayed()
+        scrollTo("No upcoming reminders")
+        composeTestRule.onNodeWithText("No upcoming reminders").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "Reminders bring a follow-up back to you on the day you choose — " +
+                "set one from a contact's page."
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the empty favourites and birthdays cards add no button and announce as a live region (3173)`() {
+        setContent(DashboardUiState())
+
+        scrollTo("No favorites yet")
+        // Web parity: only the reminders card has an action ("Add reminder").
+        composeTestRule.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+                .and(hasText("No favorites yet"))
+        ).assertIsDisplayed()
+        scrollTo("No upcoming birthdays")
+        composeTestRule.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+                .and(hasText("No upcoming birthdays"))
+        ).assertIsDisplayed()
     }
 
     @Test

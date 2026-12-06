@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import App from './App';
 import { AppThemeProvider } from './AppThemeProvider';
@@ -9,6 +9,7 @@ import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
 import { expectValidAriaReferences } from './testSupport/a11y';
+import { DEFAULT_THEME_ID, getThemeDefinition } from './themes';
 
 // Stub the lazy-load target so these tests exercise only App's wiring to it
 // (#2448), not the entity pages' own data fetching.
@@ -491,6 +492,25 @@ test('a phone-width AppBar offers a search button that opens the search page (#2
   expect(await screen.findByRole('searchbox', { name: 'Search everything' })).toBeInTheDocument();
 });
 
+// #3237: the account menu is the in-app route for reporting an accessibility
+// barrier. It opens the project's new-issue form in a new tab, and its
+// accessible name says so.
+test('the account menu offers Send feedback as a new-tab link (#3237)', async () => {
+  setPhoneViewport(true);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Account' }));
+  const item = await screen.findByRole('menuitem', { name: /Send feedback/ });
+  expect(item).toHaveAttribute(
+    'href',
+    'https://github.com/DrewBrunning/mycorrhizal-crm/issues/new',
+  );
+  expect(item).toHaveAttribute('target', '_blank');
+  expect(item).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(item).toHaveAccessibleName(/opens in a new tab/);
+});
+
 function visibleBadges(name: string): HTMLElement[] {
   return screen.queryAllByRole('img', { name, hidden: true }).filter((el) => {
     try {
@@ -613,4 +633,154 @@ test('answering a pending share lowers the nav badge without navigating (#2691)'
   fireEvent.click(await screen.findByRole('button', { name: /^Accept Board game night/ }));
   expect(await screen.findByRole('img', { name: PENDING_ONE })).toBeVisible();
   expect(window.location.pathname).toBe('/shared-with-me');
+});
+
+// #3100: the current nav link is marked by more than colour (WCAG 1.4.1): the
+// theme's opaque action.selected colour plus a 3px inline-start bar in
+// primary.main, declared as border-inline-start (forced-colours mode drops
+// box-shadows; jsdom aliases border-left onto the logical property, so the
+// declaration itself is read). jsdom has no matchMedia: the shell is light.
+test('the current nav link shows the inline-start bar and the selected colour (#3100)', () => {
+  visit('/settings');
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+  const current = nav.querySelector('a[aria-current="page"]');
+  const other = nav.querySelector('a[href="/contacts"]');
+  if (!current || !other) throw new Error('nav links not rendered');
+  const roles = getThemeDefinition(DEFAULT_THEME_ID).tokens.light;
+  const selected = (roles as unknown as { action?: { selected?: string } }).action?.selected;
+  const rgb = (hex: string) =>
+    `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+
+  const s = getComputedStyle(current);
+  expect(selected, 'no generated action.selected token').toMatch(/^#[0-9A-Fa-f]{6}$/);
+  expect(s.backgroundColor).toBe(rgb(selected ?? '#000000'));
+  expect(s.getPropertyValue('border-inline-start-width')).toBe('3px');
+  expect(s.getPropertyValue('border-inline-start-color')).toBe(rgb(roles.primary.main));
+
+  const declared = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+    .filter((rule) => {
+      try {
+        return current.matches(rule.selectorText);
+      } catch {
+        return false;
+      }
+    })
+    .map((rule) => rule.cssText)
+    .join('\n');
+  expect(declared).toMatch(/border-inline-start/);
+
+  // Selecting a link does not move its content.
+  const offset = (el: Element) => {
+    const cs = getComputedStyle(el);
+    return (
+      Number.parseFloat(cs.getPropertyValue('border-inline-start-width') || '0') +
+      Number.parseFloat(cs.paddingLeft || '0')
+    );
+  };
+  expect(offset(current)).toBe(offset(other));
+});
+
+// --- #3048: pinned sidebar search, Ctrl/⌘+K, slim top bar -------------------
+
+// A viewport of `width` CSS px: evaluates the min-/max-width clauses MUI's
+// breakpoint queries use (`(min-width:900px)`, `(max-width:599.95px)`).
+function setViewportWidth(width: number) {
+  window.matchMedia = ((query: string) => {
+    const min = /min-width:\s*([\d.]+)px/.exec(query);
+    const max = /max-width:\s*([\d.]+)px/.exec(query);
+    const matches = (!min || width >= Number(min[1])) && (!max || width <= Number(max[1]));
+    return {
+      matches,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    };
+  }) as unknown as typeof window.matchMedia;
+}
+
+const SEARCH_LABEL = 'Search everything';
+
+test('at 1280px the permanent navigation landmark holds the search field, above the nav list (#3048)', () => {
+  setViewportWidth(1280);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/contacts');
+
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+  const search = within(nav).getByRole('combobox', { name: SEARCH_LABEL });
+  const firstNavLink = within(nav).getAllByRole('link')[0];
+  // DOCUMENT_POSITION_FOLLOWING: the nav list comes after the search field.
+  expect(search.compareDocumentPosition(firstNavLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(search).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+  expect(within(nav).getByText(/^(Ctrl K|⌘ K)$/)).toBeInTheDocument();
+
+  // One search field only: the top bar no longer carries one, nor the brand
+  // title (the brand mark lives in the sidebar).
+  const banner = screen.getByRole('banner');
+  expect(within(banner).queryByRole('combobox')).toBeNull();
+  expect(within(banner).queryByRole('link', { name: i18n.t('app.title') })).toBeNull();
+  expect(within(banner).getByRole('button', { name: 'Logout' })).toBeInTheDocument();
+  expect(screen.getAllByRole('combobox', { name: SEARCH_LABEL })).toHaveLength(1);
+
+  // The document model holds: one banner, one navigation, one main.
+  expect(screen.getAllByRole('banner')).toHaveLength(1);
+  expect(screen.getAllByRole('navigation')).toHaveLength(1);
+  expect(screen.getAllByRole('main')).toHaveLength(1);
+  expectValidAriaReferences(document.body);
+});
+
+test('at 1280px Ctrl+K focuses the sidebar search field (#3048)', () => {
+  setViewportWidth(1280);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+  fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+  expect(within(nav).getByRole('combobox', { name: SEARCH_LABEL })).toHaveFocus();
+});
+
+test('at 600px no navigation landmark exists until the hamburger opens it; search stays in the top bar (#3048)', async () => {
+  setViewportWidth(600);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+
+  // Not merely hidden: jsdom ignores media conditions, so a CSS-hidden drawer
+  // would still be in the tree. `hidden: true` proves none is mounted.
+  expect(screen.queryAllByRole('navigation', { hidden: true })).toHaveLength(0);
+  const banner = screen.getByRole('banner');
+  const search = within(banner).getByRole('combobox', { name: SEARCH_LABEL });
+  // The brand title stays in the bar below `md`.
+  expect(within(banner).getByRole('link', { name: i18n.t('app.title') })).toBeInTheDocument();
+
+  fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
+  expect(search).toHaveFocus();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+  // jsdom applies the temporary drawer's `md: none` media rule regardless of
+  // width (the #2712 test above meets the same thing), so query inside the
+  // opened paper with hidden nodes included.
+  const paper = document.getElementById('mobile-nav-drawer');
+  expect(paper).not.toBeNull();
+  const nav = within(paper as HTMLElement).getByRole('navigation', {
+    name: 'Main navigation',
+    hidden: true,
+  });
+  // Below `md` the drawer is unchanged: no second search field inside it.
+  expect(within(nav).queryByRole('combobox', { hidden: true })).toBeNull();
+});
+
+test('below sm Ctrl+K opens the search page (#3048)', async () => {
+  setViewportWidth(375);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  visit('/');
+  expect(screen.queryByRole('combobox', { name: SEARCH_LABEL })).toBeNull();
+  fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+  expect(await screen.findByRole('searchbox', { name: 'Search everything' })).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/search');
 });

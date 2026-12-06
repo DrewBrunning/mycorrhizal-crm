@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -18,7 +19,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -26,7 +26,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,9 +48,13 @@ import com.mycorrhizal.crm.model.network.ContactEntityLink
 import com.mycorrhizal.crm.model.network.EntityKind
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * Issue #2302: the contact page's "Organisations, places & pets" section - links with role, period
@@ -126,12 +129,19 @@ internal fun ContactEntityLinksContent(
         stringResource(R.string.contact_entity_links_from_own_linked, it)
     }
     val errorText = state.error?.localizedMessage()
-    val message = adopted ?: linkedOwn ?: errorText
+    val successText = adopted ?: linkedOwn
     val currentOnErrorShown by rememberUpdatedState(onErrorShown)
-    LaunchedEffect(message) {
-        if (message != null) {
-            snackbar.showSnackbar(message)
-            currentOnErrorShown()
+    LaunchedEffect(successText, errorText) {
+        when {
+            successText != null -> {
+                snackbar.showSnackbar(successText)
+                currentOnErrorShown()
+            }
+
+            errorText != null -> {
+                snackbar.showErrorSnackbar(errorText)
+                currentOnErrorShown()
+            }
         }
     }
 
@@ -153,11 +163,7 @@ internal fun ContactEntityLinksContent(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbar) }
@@ -175,11 +181,11 @@ internal fun ContactEntityLinksContent(
                             editing = null
                             linkDialog = true
                         },
-                        modifier = Modifier.testTag("contact-entity-link-add")
+                        modifier = Modifier.testTag("contact-entity-link-add").focusRing()
                     ) { Text(stringResource(R.string.contact_entity_links_add)) }
                     TextButton(
                         onClick = { showOwn = true },
-                        modifier = Modifier.testTag("contact-entity-link-from-own")
+                        modifier = Modifier.testTag("contact-entity-link-from-own").focusRing()
                     ) { Text(stringResource(R.string.contact_entity_links_link_from_own)) }
                 }
             }
@@ -193,7 +199,8 @@ internal fun ContactEntityLinksContent(
                             color = MaterialTheme.colorScheme.error
                         )
                         TextButton(
-                            onClick = onRetry
+                            onClick = onRetry,
+                            modifier = Modifier.focusRing()
                         ) { Text(stringResource(R.string.action_retry)) }
                     }
                 }
@@ -274,7 +281,7 @@ internal fun ContactEntityLinksContent(
             },
             confirmButton = {
                 TextButton(
-                    modifier = Modifier.testTag("contact-entity-link-remove-confirm"),
+                    modifier = Modifier.testTag("contact-entity-link-remove-confirm").focusRing(),
                     onClick = {
                         onRemove(link)
                         removing = null
@@ -288,7 +295,8 @@ internal fun ContactEntityLinksContent(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { removing = null }
+                    onClick = { removing = null },
+                    modifier = Modifier.focusRing()
                 ) { Text(stringResource(R.string.action_cancel)) }
             }
         )
@@ -309,7 +317,7 @@ private fun LinkCard(
     onAdopt: () -> Unit
 ) {
     val projects = EntityKind.projects(link.kind)
-    OutlinedCard(
+    AppCard(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
             .testTag("contact-entity-link-${link.id}")
     ) {
@@ -369,14 +377,19 @@ private fun LinkCard(
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Switch(checked = link.isPrimary, onCheckedChange = null, enabled = !busy)
+                    Switch(
+                        checked = link.isPrimary,
+                        onCheckedChange = null,
+                        enabled = !busy,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    )
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onEdit, enabled = !busy) {
+                TextButton(onClick = onEdit, enabled = !busy, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_edit))
                 }
-                TextButton(onClick = onRemove, enabled = !busy) {
+                TextButton(onClick = onRemove, enabled = !busy, modifier = Modifier.focusRing()) {
                     Text(
                         stringResource(R.string.contact_remove),
                         color = MaterialTheme.colorScheme.error
@@ -386,7 +399,9 @@ private fun LinkCard(
                     TextButton(
                         onClick = onAdopt,
                         enabled = !busy,
-                        modifier = Modifier.testTag("contact-entity-link-adopt-${link.id}")
+                        modifier = Modifier.testTag(
+                            "contact-entity-link-adopt-${link.id}"
+                        ).focusRing()
                     ) {
                         Text(
                             stringResource(

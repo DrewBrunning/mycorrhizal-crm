@@ -12,18 +12,37 @@ package main
 //   - carry each required section heading;
 //   - have one table row per shipped theme naming its `id` (as a code span),
 //     its label, group and tier, and its colour-vision target when it has one;
-//   - quote the English lowContrastNote string verbatim.
+//   - quote the English lowContrastNote string verbatim;
+//   - state, in its Conformance target section, the WCAG level the project
+//     claims (issue #3215), link the conformance report, and agree with the
+//     report's Standard row on that level.
 
 import (
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
 
 const accessibilityStatement = "docs/accessibility.md"
+
+// accessibilityReport is the VPAT-structured conformance report that is the
+// evidence for the statement's claim (issue #3208).
+const accessibilityReport = "docs/accessibility-vpat-wcag-2.2.md"
+
+// accessibilityClaimedLevel is the WCAG version the project claims at level AA.
+// Moving the claim means changing this, the statement and the report together.
+const accessibilityClaimedLevel = "2.2"
+
+var (
+	// statementLevelRe matches "WCAG 2.2 level AA" (bold markers allowed).
+	statementLevelRe = regexp.MustCompile(`WCAG (\d+\.\d+) level AA`)
+	// reportStandardRe matches the report's Standard row: "| **Standard** | WCAG 2.2, ...".
+	reportStandardRe = regexp.MustCompile(`\*\*Standard\*\*\s*\|\s*WCAG (\d+\.\d+)`)
+)
 
 // accessibilityHeadings are the sections issue #3106 requires, in page order.
 var accessibilityHeadings = []string{
@@ -32,6 +51,13 @@ var accessibilityHeadings = []string{
 	"Low contrast",
 	"System settings the app follows",
 	"Known limitations",
+}
+
+// accessibilityRequiredEntries are the per-platform system-setting entries the
+// statement must keep (issue #3184): the web and Android contrast behaviours.
+var accessibilityRequiredEntries = []string{
+	"Increased contrast (web)",
+	"Increased contrast (Android)",
 }
 
 // shippedTheme is the subset of assets/themes/<id>.json the statement must state.
@@ -101,6 +127,14 @@ func checkAccessibilityStatement(root string) []string {
 			}
 		}
 	}
+
+	for _, entry := range accessibilityRequiredEntries {
+		if !strings.Contains(text, entry) {
+			findings = append(findings, fmt.Sprintf("accessibility: %s has no %q entry (issue #3184)", accessibilityStatement, entry))
+		}
+	}
+
+	findings = append(findings, checkConformanceLevel(root, text)...)
 
 	note, err := lowContrastNote(root)
 	if err != nil {
@@ -190,4 +224,57 @@ func rowCells(row string) []string {
 		cells[i] = strings.ToLower(strings.TrimSpace(p))
 	}
 	return cells
+}
+
+// checkConformanceLevel verifies the statement's claimed WCAG level, its link to
+// the conformance report, and that the report evaluates the same level.
+func checkConformanceLevel(root, text string) []string {
+	var findings []string
+	section := headingSection(text, "Conformance target")
+	level := ""
+	if m := statementLevelRe.FindStringSubmatch(strings.ReplaceAll(section, "**", "")); m != nil {
+		level = m[1]
+	}
+	switch {
+	case level == "":
+		findings = append(findings, fmt.Sprintf("accessibility: the Conformance target in %s names no WCAG level (expected \"WCAG %s level AA\", issue #3215)", accessibilityStatement, accessibilityClaimedLevel))
+	case level != accessibilityClaimedLevel:
+		findings = append(findings, fmt.Sprintf("accessibility: %s states WCAG %s level AA, expected WCAG %s (issue #3215; the report %s is the evidence)", accessibilityStatement, level, accessibilityClaimedLevel, accessibilityReport))
+	}
+	if !strings.Contains(text, filepath.Base(strings.TrimSuffix(accessibilityReport, ".md"))+".html") {
+		findings = append(findings, fmt.Sprintf("accessibility: %s does not link the conformance report %s (issue #3215)", accessibilityStatement, accessibilityReport))
+	}
+
+	// #nosec G304 -- root is the repo root from findRepoRoot, the leaf is a constant
+	report, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(accessibilityReport)))
+	if err != nil {
+		return append(findings, fmt.Sprintf("accessibility: %s is missing — the statement's claim needs its evidence (issue #3215)", accessibilityReport))
+	}
+	m := reportStandardRe.FindStringSubmatch(string(report))
+	if m == nil {
+		return append(findings, fmt.Sprintf("accessibility: %s has no Standard row naming a WCAG level (issue #3215)", accessibilityReport))
+	}
+	if level != "" && m[1] != level {
+		findings = append(findings, fmt.Sprintf("accessibility: the report states WCAG %s but the statement states WCAG %s (issue #3215)", m[1], level))
+	}
+	return findings
+}
+
+// headingSection returns the text under the heading titled title, up to the next heading.
+func headingSection(text, title string) string {
+	var out []string
+	in := false
+	for _, line := range strings.Split(text, "\n") {
+		if m := mdHeadingRe.FindStringSubmatch(strings.TrimRight(line, "\r")); m != nil {
+			if in {
+				break
+			}
+			in = strings.TrimSpace(m[2]) == title
+			continue
+		}
+		if in {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
 }

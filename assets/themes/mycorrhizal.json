@@ -1,6 +1,7 @@
 {
   "id": "mycorrhizal",
   "label": "Mycorrhizal",
+  "description": "Moss green on warm cream.",
   "group": "everyday",
   "sortOrder": 10,
   "tier": "standard",
@@ -219,11 +220,11 @@
     "border": {
       "strong": {
         "oklch": {
-          "l": 0.6153,
+          "l": 0.6052,
           "c": 0.0423,
           "h": 83.7
         },
-        "hex": "#918368"
+        "hex": "#8E8065"
       }
     },
     "divider": {
@@ -437,19 +438,19 @@
     "success": {
       "main": {
         "oklch": {
-          "l": 0.6721,
-          "c": 0.1349,
-          "h": 156
+          "l": 0.6781,
+          "c": 0.1359,
+          "h": 155.7
         },
-        "hex": "#3FAE72"
+        "hex": "#41B073"
       },
       "dark": {
         "oklch": {
-          "l": 0.722,
+          "l": 0.7282,
           "c": 0.1349,
           "h": 156.1
         },
-        "hex": "#51BE81"
+        "hex": "#53C083"
       },
       "contrastText": {
         "oklch": {
@@ -489,19 +490,19 @@
     "error": {
       "main": {
         "oklch": {
-          "l": 0.7083,
-          "c": 0.1118,
-          "h": 28.4
+          "l": 0.7143,
+          "c": 0.1117,
+          "h": 29
         },
-        "hex": "#DE8579"
+        "hex": "#E0877A"
       },
       "dark": {
         "oklch": {
-          "l": 0.759,
-          "c": 0.1111,
+          "l": 0.7651,
+          "c": 0.1109,
           "h": 28.8
         },
-        "hex": "#EF9588"
+        "hex": "#F1978A"
       },
       "contrastText": {
         "oklch": {
@@ -515,19 +516,19 @@
     "info": {
       "main": {
         "oklch": {
-          "l": 0.7099,
-          "c": 0.0696,
+          "l": 0.7164,
+          "c": 0.0695,
           "h": 300.2
         },
-        "hex": "#A898C7"
+        "hex": "#AA9AC9"
       },
       "dark": {
         "oklch": {
-          "l": 0.7592,
-          "c": 0.0701,
-          "h": 300.9
+          "l": 0.7655,
+          "c": 0.07,
+          "h": 301
         },
-        "hex": "#B8A7D7"
+        "hex": "#BAA9D9"
       },
       "contrastText": {
         "oklch": {

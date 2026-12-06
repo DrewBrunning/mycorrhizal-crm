@@ -93,6 +93,15 @@ interface AppSettingsRepository {
     /** Synchronous read of the theme id for the very first frame. */
     fun currentThemeId(): String
 
+    /**
+     * True once the user has made a colour-theme choice (any [setThemeId] call, even for the
+     * default). Until then the theme may follow the system contrast level (#3111).
+     */
+    fun themeIdChosen(): Flow<Boolean>
+
+    /** Synchronous read of [themeIdChosen] for the very first frame. */
+    fun currentThemeIdChosen(): Boolean
+
     /** The locally-stored UI language tag (`en`/`de`/…) or null to follow the device. */
     fun languageOverride(): Flow<String?>
     suspend fun setLanguageOverride(languageTag: String?)

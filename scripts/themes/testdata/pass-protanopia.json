@@ -1,6 +1,7 @@
 {
   "id": "pass-protanopia",
   "label": "Fixture Protanopia",
+  "description": "Test fixture pass-protanopia.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

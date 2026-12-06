@@ -2,8 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Activity } from './api/activities';
+import type { Attachment } from './api/attachments';
 import type { CadencePolicy } from './api/cadencePolicies';
 import type { Circle, CircleMember } from './api/circles';
+import type { ContactPhoto } from './api/contactImages';
 import type { ContactRecordResponse } from './api/contacts';
 import type { ConversationAgenda } from './api/conversationAgenda';
 import type { DataDecayPolicy } from './api/dataDecayPolicies';
@@ -249,6 +251,7 @@ type Endpoint =
   | 'occasions'
   | 'cadence'
   | 'dataDecay'
+  | 'entityLinks'
   | 'record';
 
 type Mutation =
@@ -261,6 +264,9 @@ type Mutation =
   | 'giftUpdate';
 
 let unrouted: string[] = [];
+// GET /households?member_vcard_uid=... response (#3163); empty = not a member.
+const noHouseholds = { households: [], total: 0, next_cursor: '', limit: 100, members: [] };
+let householdsFixture: unknown = noHouseholds;
 
 const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
 const errorResponse = (message: string, status = 500) => ({
@@ -295,8 +301,21 @@ function mockFetch({
   entityLinks = [],
   fieldDefinitions = [],
   fieldValues = [],
+  giftItems = gifts,
+  listNextCursor = '',
+  attachmentItems = [],
+  photoItems = [],
 }: {
   record?: ContactRecordResponse;
+  // GET /gifts (seeds an in-memory list POST /gifts appends to, issue #3165).
+  giftItems?: Gift[];
+  // next_cursor for the cursor-paged lists the jump nav counts (gifts,
+  // relationship edges, occasions, external identities); non-empty means the
+  // page is not the whole list (#3165).
+  listNextCursor?: string;
+  // GET /contacts/1/attachments and /contacts/1/photos (issue #3165).
+  attachmentItems?: Attachment[];
+  photoItems?: ContactPhoto[];
   // GET /contacts/1/entity-links (issue #2301).
   entityLinks?: ContactEntityLink[];
   // GET /field-definitions and GET /contacts/1/field-values (issue #2447).
@@ -340,6 +359,8 @@ function mockFetch({
   let stale = staleWrite;
   const staleOnce = [...staleOnceInput];
   const obligations = [...occasionObligations];
+  const giftList = [...giftItems];
+  const attachmentList = [...attachmentItems];
   let vis = {
     overrides: { ...(visibility.overrides ?? {}) } as Record<string, 'show' | 'hide'>,
     hideEmpty: visibility.hideEmpty ?? 'inherit',
@@ -409,7 +430,7 @@ function mockFetch({
               ? errorResponse('field visibility failed')
               : json(visibilityBody());
           case '/contacts/1/attachments':
-            return json({ attachments: [], total: 0 });
+            return json({ attachments: [...attachmentList], total: attachmentList.length });
           case '/contacts/1/life-event-suggestions':
             return json({ suggestions: [] });
           case '/contacts/1/score':
@@ -437,7 +458,7 @@ function mockFetch({
             return get('relationshipEdges', () => ({
               relationship_edges: relationshipEdges,
               total: 1,
-              next_cursor: '',
+              next_cursor: listNextCursor,
               limit: 100,
             }));
           case '/life-events':
@@ -453,12 +474,16 @@ function mockFetch({
               limit: 100,
             }));
           case '/gifts':
-            return get('gifts', () => ({ gifts, next_cursor: '', limit: 100 }));
+            return get('gifts', () => ({
+              gifts: [...giftList],
+              next_cursor: listNextCursor,
+              limit: 100,
+            }));
           case '/external-identities':
             return get('externalIdentities', () => ({
               external_identities: [],
               total: 0,
-              next_cursor: '',
+              next_cursor: listNextCursor,
               limit: 100,
             }));
           case '/external-activities':
@@ -510,7 +535,7 @@ function mockFetch({
             return get('occasions', () => ({
               occasion_obligations: obligations,
               total: obligations.length,
-              next_cursor: '',
+              next_cursor: listNextCursor,
               limit: 100,
             }));
           case '/cadence-policies':
@@ -527,10 +552,12 @@ function mockFetch({
               next_cursor: '',
               limit: 100,
             }));
+          case '/households':
+            return json(householdsFixture);
           case '/graph/connections':
             return json({ from_vcard_uid: 'alice-uid', from_name: 'Alice', depth: 1, chains: [] });
           case '/contacts/1/entity-links':
-            return json({ links: entityLinks });
+            return get('entityLinks', () => ({ links: entityLinks }));
           case '/export/vcf':
             return errorResponse('export failed');
           default:
@@ -539,7 +566,9 @@ function mockFetch({
             }
             if (/^\/activities\/\d+\/images$/.test(path)) return json({ images: [], total: 0 });
             if (/^\/notes\/\d+\/images$/.test(path)) return json({ images: [], total: 0 });
-            if (/^\/contacts\/\d+\/photos$/.test(path)) return json({ photos: [], total: 0 });
+            if (/^\/contacts\/\d+\/photos$/.test(path)) {
+              return json({ photos: photoItems, total: photoItems.length });
+            }
             if (path === '/users/directory') return json({ users: [] });
             if (path.startsWith('/contact-shares')) {
               return json({ contact_shares: [] });
@@ -643,6 +672,22 @@ function mockFetch({
         if (idx >= 0) obligations[idx] = { ...obligations[idx], ...body };
         return json(obligations[idx]);
       }
+      if (path === '/gifts' && method === 'POST') {
+        const created: Gift = {
+          id: `new-gift-${giftList.length + 1}`,
+          created_at: '',
+          updated_at: '',
+          ...body,
+        };
+        giftList.push(created);
+        return json({ gift: created });
+      }
+      if (/^\/attachments\/\d+$/.test(path) && method === 'DELETE') {
+        const id = Number(path.split('/')[2]);
+        const idx = attachmentList.findIndex((a) => a.ID === id);
+        if (idx >= 0) attachmentList.splice(idx, 1);
+        return json({});
+      }
       if (path.startsWith('/gifts/') && method === 'PUT') {
         return fail.giftUpdate ? errorResponse('gift failed') : json({ ...gifts[0], ...body });
       }
@@ -674,6 +719,7 @@ let consoleError: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   unrouted = [];
+  householdsFixture = noHouseholds;
   localStorage.clear();
   consoleError = vi.spyOn(console, 'error');
 });
@@ -1877,7 +1923,7 @@ test('the narrow jump nav is a select that scrolls to the chosen section', async
   await renderLoaded();
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Jump to section' }));
-  fireEvent.click(await screen.findByRole('option', { name: 'People' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'People (1)' }));
   expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth' });
 });
 
@@ -1889,7 +1935,7 @@ test('choosing a section in the narrow jump nav moves focus to that section head
   await renderLoaded();
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Jump to section' }));
-  fireEvent.click(await screen.findByRole('option', { name: 'People' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'People (1)' }));
 
   await waitFor(() => {
     const active = document.activeElement as HTMLElement;
@@ -1910,7 +1956,7 @@ test('a section without a heading takes focus itself', async () => {
   });
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Jump to section' }));
-  fireEvent.click(await screen.findByRole('option', { name: 'People' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'People (1)' }));
 
   await waitFor(() => expect(document.activeElement?.id).toBe('people'));
 });
@@ -1923,7 +1969,7 @@ test('the jump nav scrolls instantly when the user prefers reduced motion', asyn
   await renderLoaded();
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Jump to section' }));
-  fireEvent.click(await screen.findByRole('option', { name: 'People' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'People (1)' }));
   expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto' });
 });
 
@@ -2765,4 +2811,240 @@ test('saving the contact never sends a projected ent- organisation back', async 
   await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1));
   const put = lastPutBody(calls);
   expect(JSON.stringify(put?.card?.organizations ?? [])).not.toContain('ent-link-1');
+});
+
+// --- Issue #3165: item counts in the jump nav -----------------------------------
+
+const giftNamed = (id: string, description: string): Gift => ({
+  ...gifts[0],
+  id,
+  description,
+});
+
+const attachmentNamed = (ID: number, name: string): Attachment => ({
+  ID,
+  CreatedAt: '2026-08-21T00:08:46Z',
+  UpdatedAt: '2026-08-21T00:08:46Z',
+  contact_vcard_uid: 'alice-uid',
+  original_name: name,
+  content_type: 'text/plain',
+  size_bytes: 12,
+});
+
+const ownPhoto = (id: number): ContactPhoto => ({
+  id,
+  source: { kind: 'contact', id: 1, label: 'Alice Wonder' },
+  mime_type: 'image/jpeg',
+  width: 10,
+  height: 10,
+  size_bytes: 100,
+  sensitivity: 'normal',
+  created_at: '2026-08-21T00:08:46Z',
+  file_url: `/uploads/${id}.jpg`,
+  thumbnail_url: `/uploads/${id}-thumb.jpg`,
+  crop: null,
+});
+
+function jumpNav() {
+  return within(screen.getByRole('navigation', { name: 'Jump to section' }));
+}
+
+function jumpLinkFor(id: string): HTMLElement {
+  const link = screen
+    .getByRole('navigation', { name: 'Jump to section' })
+    .querySelector<HTMLElement>(`a[href="#${id}"]`);
+  if (!link) throw new Error(`no jump-nav link for #${id}`);
+  return link;
+}
+
+test('a contact with 3 gifts shows "Gifts (3)" in the jump nav (#3165)', async () => {
+  mockFetch({
+    giftItems: [
+      giftNamed('g1', 'Fixture gift idea'),
+      giftNamed('g2', 'Book'),
+      giftNamed('g3', 'Tea'),
+    ],
+  });
+  await renderLoaded();
+  const link = await jumpNav().findByRole('link', { name: 'Gifts (3)' });
+  expect(link).toHaveAttribute('href', '#gifts');
+});
+
+test('a contact with no gifts shows the bare "Gifts" label (#3165)', async () => {
+  mockFetch({ giftItems: [] });
+  renderPage();
+  await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
+  await within(document.getElementById('people') as HTMLElement).findByRole('button', {
+    name: 'Bob Builder',
+  });
+  await screen.findByText(/No gift ideas or records yet/);
+  expect(jumpNav().getByRole('link', { name: 'Gifts' })).toBeInTheDocument();
+  expect(jumpLinkFor('gifts').textContent).toBe('Gifts');
+});
+
+test('adding a gift updates the jump-nav count without a reload (#3165)', async () => {
+  mockFetch();
+  await renderLoaded();
+  expect(await jumpNav().findByRole('link', { name: 'Gifts (1)' })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Record a gift idea…'), {
+    target: { value: 'A scarf' },
+  });
+  fireEvent.keyDown(screen.getByLabelText('Record a gift idea…'), { key: 'Enter' });
+  expect(await jumpNav().findByRole('link', { name: 'Gifts (2)' })).toBeInTheDocument();
+});
+
+test('a list page with more to fetch shows no count, never a wrong one (#3165)', async () => {
+  mockFetch({
+    listNextCursor: 'CURSOR-2',
+    occasionObligations: [
+      {
+        id: 'ob-1',
+        entity_id: 'alice-uid',
+        kind: 'card',
+        label: 'Christmas card',
+        lead_time_days: 14,
+        active: true,
+        sensitivity: 'normal',
+        created_at: '',
+        updated_at: '',
+      },
+    ],
+  });
+  await renderLoaded();
+  await screen.findByText('Christmas card');
+  expect(jumpLinkFor('gifts').textContent).toBe('Gifts');
+  expect(jumpLinkFor('people').textContent).toBe('People');
+  expect(jumpLinkFor('occasions').textContent).toBe('Occasions');
+  expect(jumpLinkFor('external-links').textContent).toBe('External Links');
+});
+
+test('a failed entity-links load shows no count rather than zero (#3165)', async () => {
+  mockFetch({ failGet: ['entityLinks'] });
+  await renderLoaded();
+  expect(jumpLinkFor('entities').textContent).toBe('Organisations, places & pets');
+});
+
+test('sections without a count never show one, even with data on the page (#3165)', async () => {
+  mockFetch({ enabledFields: [...DEFAULT_ENABLED_CONTACT_FIELDS, 'anniversaries'] });
+  await renderLoaded();
+  for (const id of [
+    'overview',
+    'skills',
+    'work',
+    'anniversaries',
+    'timeline',
+    'cadence',
+    'data-decay',
+  ]) {
+    expect(jumpLinkFor(id).textContent).not.toMatch(/\(\d+\)/);
+  }
+});
+
+test('every counted section shows its count in the wide strip (#3165)', async () => {
+  mockFetch({
+    occasionObligations: [
+      {
+        id: 'ob-1',
+        entity_id: 'alice-uid',
+        kind: 'card',
+        label: 'Christmas card',
+        anchor_month: 12,
+        anchor_day: 25,
+        lead_time_days: 14,
+        active: true,
+        sensitivity: 'normal',
+        created_at: '',
+        updated_at: '',
+      },
+    ],
+    attachmentItems: [attachmentNamed(1, 'a.txt'), attachmentNamed(2, 'b.txt')],
+    photoItems: [ownPhoto(1)],
+  });
+  await renderLoaded();
+  const nav = jumpNav();
+  expect(nav.getByRole('link', { name: 'People (1)' })).toHaveAttribute('href', '#people');
+  expect(await nav.findByRole('link', { name: 'Occasions (1)' })).toHaveAttribute(
+    'href',
+    '#occasions',
+  );
+  expect(await nav.findByRole('link', { name: 'Attachments (2)' })).toHaveAttribute(
+    'href',
+    '#attachments',
+  );
+  expect(await nav.findByRole('link', { name: 'Photos (1)' })).toHaveAttribute('href', '#photos');
+  // No entity links and no external identities in this fixture: bare labels.
+  expect(jumpLinkFor('entities').textContent).toBe('Organisations, places & pets');
+  expect(jumpLinkFor('external-links').textContent).toBe('External Links');
+});
+
+test('deleting an attachment updates its jump-nav count (#3165)', async () => {
+  mockFetch({ attachmentItems: [attachmentNamed(1, 'a.txt'), attachmentNamed(2, 'b.txt')] });
+  await renderLoaded();
+  expect(await jumpNav().findByRole('link', { name: 'Attachments (2)' })).toBeInTheDocument();
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const attachments = within(document.getElementById('attachments') as HTMLElement);
+  fireEvent.click(attachments.getByRole('button', { name: 'Delete a.txt' }));
+  expect(await jumpNav().findByRole('link', { name: 'Attachments (1)' })).toBeInTheDocument();
+});
+
+test('the narrow jump-nav select shows the count in its options (#3165)', async () => {
+  stubNarrowViewport(false);
+  mockFetch({
+    giftItems: [
+      giftNamed('g1', 'Fixture gift idea'),
+      giftNamed('g2', 'Book'),
+      giftNamed('g3', 'Tea'),
+    ],
+  });
+  await renderLoaded();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Jump to section' }));
+  expect(await screen.findByRole('option', { name: 'Gifts (3)' })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: 'Overview' })).toBeInTheDocument();
+});
+
+test('every jump-nav entry still has a matching section id (#3165 dual registration)', async () => {
+  mockFetch({ enabledFields: [...DEFAULT_ENABLED_CONTACT_FIELDS, 'anniversaries'] });
+  await renderLoaded();
+  const links = jumpNav().getAllByRole('link');
+  expect(links.length).toBeGreaterThan(10);
+  for (const link of links) {
+    const id = (link.getAttribute('href') ?? '').slice(1);
+    expect(document.getElementById(id), id).not.toBeNull();
+  }
+});
+
+test('a household member sees the "Lives at" block in the People section (#3163)', async () => {
+  householdsFixture = {
+    households: [
+      {
+        id: 'h1',
+        created_at: '',
+        updated_at: '',
+        name: 'Wonder Household',
+        type: 'family_unit',
+        address: { components: [{ kind: 'name', value: '1 Main St' }] },
+      },
+    ],
+    total: 1,
+    next_cursor: '',
+    limit: 100,
+    members: [{ id: 1, household_id: 'h1', member_vcard_uid: 'alice-uid', role: 'adult' }],
+  };
+  mockFetch();
+  await renderLoaded();
+  const people = within(document.getElementById('people') as HTMLElement);
+  expect(await people.findByRole('link', { name: 'Wonder Household' })).toHaveAttribute(
+    'href',
+    '/households',
+  );
+  expect(people.getByText('1 Main St')).toBeInTheDocument();
+});
+
+test('a contact in no household has no "Lives at" block (#3163)', async () => {
+  mockFetch();
+  await renderLoaded();
+  await within(document.getElementById('people') as HTMLElement).findByRole('button', {
+    name: 'Bob Builder',
+  });
+  expect(screen.queryByText('Lives at')).not.toBeInTheDocument();
 });

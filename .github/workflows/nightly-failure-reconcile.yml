@@ -35,6 +35,7 @@ permissions:
 jobs:
   reconcile:
     name: Reconcile ${{ matrix.workflow_file }}
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

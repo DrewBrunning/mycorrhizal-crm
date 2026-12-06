@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -26,7 +27,6 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -34,7 +34,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.model.network.ShareFieldSections
@@ -58,7 +57,12 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.selectionIndicator
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
 /**
@@ -100,12 +104,7 @@ fun ShareContactScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -208,6 +207,7 @@ fun ShareContactScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = MinOptionRowHeight)
+                                    .selectionIndicator(checked && !locked)
                                     .toggleable(
                                         value = if (locked) false else checked,
                                         onValueChange = {
@@ -224,7 +224,8 @@ fun ShareContactScreen(
                                 Checkbox(
                                     checked = if (locked) false else checked,
                                     onCheckedChange = null,
-                                    enabled = !locked
+                                    enabled = !locked,
+                                    modifier = Modifier.focusRing()
                                 )
                                 Text(
                                     text = stringResource(sectionLabelRes(section.token)),
@@ -249,7 +250,7 @@ fun ShareContactScreen(
                         if (!state.sensitiveRevealed) {
                             OutlinedButton(
                                 onClick = { showSensitiveConfirm = true },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().focusRing()
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Lock,
@@ -281,7 +282,7 @@ fun ShareContactScreen(
                         OutlinedButton(
                             onClick = viewModel::share,
                             enabled = state.canShare,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().focusRing()
                         ) {
                             Text(shareButtonLabel(state))
                         }
@@ -311,13 +312,17 @@ fun ShareContactScreen(
                     onClick = {
                         viewModel.revealSensitive()
                         showSensitiveConfirm = false
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.shares_reveal_confirm_button))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSensitiveConfirm = false }) {
+                TextButton(
+                    onClick = { showSensitiveConfirm = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -327,7 +332,7 @@ fun ShareContactScreen(
     val errorMessage = state.error?.localizedMessage() ?: state.errorRes?.let { stringResource(it) }
     errorMessage?.let { message ->
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }
@@ -391,6 +396,7 @@ private fun ModeOption(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = MinOptionRowHeight)
+            .selectionIndicator(selected)
             .selectable(
                 selected = selected,
                 enabled = enabled,
@@ -398,7 +404,12 @@ private fun ModeOption(
                 role = Role.RadioButton
             )
     ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            enabled = enabled,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        )
         Column(modifier = Modifier.padding(vertical = 8.dp)) {
             Text(text = label, style = MaterialTheme.typography.bodyLarge)
             Text(
@@ -456,7 +467,7 @@ internal fun RecipientField(
         expanded = expanded && recipients.isNotEmpty(),
         onExpandedChange = onExpandedChange
     ) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = if (searchMode) query else selectedRecipient.orEmpty(),
             onValueChange = {
                 onQueryChange(it)

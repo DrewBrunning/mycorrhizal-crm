@@ -1,6 +1,7 @@
 {
   "id": "fail-border-subtle",
   "label": "Fixture Standard",
+  "description": "Test fixture fail-border-subtle.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

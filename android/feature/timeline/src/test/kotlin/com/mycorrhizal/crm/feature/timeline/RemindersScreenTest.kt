@@ -1,17 +1,29 @@
 package com.mycorrhizal.crm.feature.timeline
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.ReminderRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.Reminder
 import com.mycorrhizal.crm.model.network.ReminderRecurrence
+import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
@@ -185,7 +197,8 @@ class RemindersScreenTest {
                 )
             )
         )
-        composeTestRule.onNodeWithText("Overdue").assertIsDisplayed()
+        // The group heading and the row's overdue chip.
+        assertEquals(2, composeTestRule.onAllNodesWithText("Overdue").fetchSemanticsNodes().size)
     }
 
     @Test
@@ -268,7 +281,97 @@ class RemindersScreenTest {
             )
             // Default EU format renders "10.08.2026".
         )
-        composeTestRule.onNodeWithText("10.08.2026").assertIsDisplayed()
+        // The chip reads relative; the absolute date stays in its accessible name.
+        composeTestRule.onNode(
+            hasContentDescription("10.08.2026", substring = true)
+        ).assertIsDisplayed()
+    }
+
+    // --- #3256: Overdue / Upcoming groups with relative dates ---------------
+
+    private fun dueIn(days: Long) = "${LocalDate.now().plusDays(days)}T00:00:00Z"
+
+    private fun mixed(vararg offsets: Long) = RemindersUiState(
+        contactId = 5,
+        reminders = offsets.mapIndexed { i, d ->
+            Reminder(id = i + 1, message = "Item $i", remindAt = dueIn(d))
+        }
+    )
+
+    private fun headings() = composeTestRule.onAllNodes(
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+    ).fetchSemanticsNodes()
+
+    @Test
+    fun `mixed overdue and upcoming render two headed sections in order`() {
+        setContent(mixed(-3, 28))
+        composeTestRule.onNode(
+            hasText("Overdue") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        )
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Upcoming").assertIsDisplayed()
+        assertEquals(2, headings().size)
+        composeTestRule.onNodeWithText("3 days ago").assertIsDisplayed()
+        composeTestRule.onNodeWithText("in 4 weeks").assertIsDisplayed()
+    }
+
+    @Test
+    fun `only upcoming reminders render one heading`() {
+        setContent(mixed(5))
+        composeTestRule.onNodeWithText("Upcoming").assertIsDisplayed()
+        assertEquals(1, headings().size)
+        assertTrue(composeTestRule.onAllNodesWithText("Overdue").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `only overdue reminders render one heading`() {
+        setContent(mixed(-1))
+        assertEquals(1, headings().size)
+        assertTrue(composeTestRule.onAllNodesWithText("Upcoming").fetchSemanticsNodes().isEmpty())
+        composeTestRule.onNodeWithText("yesterday").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a reminder due today is under Upcoming`() {
+        setContent(mixed(0))
+        composeTestRule.onNodeWithText("Upcoming").assertIsDisplayed()
+        composeTestRule.onNodeWithText("today").assertIsDisplayed()
+        assertTrue(composeTestRule.onAllNodesWithText("Overdue").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun `headings and relative dates are localized in German`() {
+        setContent(mixed(-3, 28))
+        composeTestRule.onNodeWithText("Anstehend").assertIsDisplayed()
+        composeTestRule.onNodeWithText("vor 3 Tagen").assertIsDisplayed()
+        composeTestRule.onNodeWithText("in 4 Wochen").assertIsDisplayed()
+    }
+
+    @Test
+    fun `date chip carries the absolute date in its accessible name`() {
+        val due = LocalDate.now().plusDays(28)
+        setContent(mixed(28))
+        val absolute = DateFormat.formatTimestamp("${due}T00:00:00Z", DateFormat.EU)
+        composeTestRule.onNode(hasContentDescription("$absolute, in 4 weeks, ${due}T00:00:00Z"))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `complete and delete stay inline with 48dp targets at 200 percent font scale`() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)
+            ) {
+                MycorrhizalTheme { RemindersScreenContent(uiState = mixed(-3, 28)) }
+            }
+        }
+        composeTestRule.onAllNodesWithContentDescription("Complete reminder")[0]
+            .assertIsDisplayed()
+            .assertTouchWidthIsEqualTo(48.dp)
+            .assertTouchHeightIsEqualTo(48.dp)
+        composeTestRule.onAllNodesWithContentDescription("Delete reminder")[1].assertIsDisplayed()
+        composeTestRule.onNodeWithText("in 4 weeks").assertIsDisplayed()
     }
 
     // --- Top-level RemindersScreen against a real ViewModel ------------------

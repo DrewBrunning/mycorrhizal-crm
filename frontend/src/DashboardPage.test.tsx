@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { listCircles } from './api/circles';
@@ -9,6 +9,7 @@ import { completeReminder, getUpcomingReminders, skipReminder } from './api/remi
 import DashboardPage from './DashboardPage';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
+import { localISODate } from './utils/localDate';
 import { UserFacingError } from './utils/userFacingError';
 
 // M3: the page
@@ -73,6 +74,9 @@ function emptyDashboard(): DashboardResponse {
     reach_out_suggestions_total: 0,
     contact_sync_conflicts_total: 0,
     data_decay_overdue_total: 0,
+    contacts_total: 0,
+    favorites_total: 0,
+    reminders_due_week_total: 0,
   };
 }
 
@@ -152,6 +156,9 @@ test('fetches the dashboard composite once and renders all four blocks', async (
     reach_out_suggestions_total: 0,
     contact_sync_conflicts_total: 0,
     data_decay_overdue_total: 0,
+    contacts_total: 0,
+    favorites_total: 0,
+    reminders_due_week_total: 0,
   });
 
   renderPage();
@@ -180,15 +187,31 @@ test('fetches the dashboard composite once and renders all four blocks', async (
   expect(getDashboardMock).toHaveBeenCalledTimes(1);
 });
 
+// #3164: each empty card says what the block shows and where to act. The
+// dashboard has no create action of its own, so the cards point at the
+// contact page instead of adding buttons (the all-clear dashboard stays clean).
+const NO_BIRTHDAYS =
+  "No birthdays in the next two weeks. Birthdays come from your contacts — add one on a contact's page to see it here as it comes up.";
+const NO_REMINDERS =
+  "Nothing due right now. Reminders bring a follow-up back to you on the day you choose — set one from a contact's page.";
+const NO_FAVORITES =
+  'No favorites yet. Favorites keep the people you check in with most one click away — star someone in Contacts or on their page.';
+
 test("empty dashboard renders each column's empty state without crashing", async () => {
   getDashboardMock.mockResolvedValue(emptyDashboard());
 
   renderPage();
 
-  await waitFor(() => expect(screen.getByText('No upcoming birthdays')).toBeInTheDocument());
-  expect(screen.getByText('No upcoming reminders')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText(NO_BIRTHDAYS)).toBeInTheDocument());
+  expect(screen.getByText(NO_REMINDERS)).toBeInTheDocument();
   // Issue #173: the favorites block's empty state.
-  expect(screen.getByText('No favorites yet')).toBeInTheDocument();
+  expect(screen.getByText(NO_FAVORITES)).toBeInTheDocument();
+  // Text only: no button is added inside the empty cards.
+  for (const text of [NO_BIRTHDAYS, NO_REMINDERS, NO_FAVORITES]) {
+    const card = screen.getByText(text).closest('.MuiCard-root');
+    expect(card).not.toBeNull();
+    expect(within(card as HTMLElement).queryByRole('button')).toBeNull();
+  }
 });
 
 test('completing a reminder refetches via the plain upcoming-reminders endpoint and keeps the known contact name', async () => {
@@ -260,6 +283,43 @@ test('an occasion reminder on the dashboard uses the localized title (#2915)', a
   renderPage();
 
   expect(await screen.findByText('Occasion — Card for Cory: Cory Noaddr')).toBeInTheDocument();
+});
+
+test('dashboard reminders split into Overdue and Upcoming groups with relative dates (#3253)', async () => {
+  const day = (offset: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return `${localISODate(d)}T00:00:00Z`;
+  };
+  const base = {
+    by_mail: false,
+    recurrence: 'once' as const,
+    reoccur_from_completion: false,
+    completed: false,
+    email_sent: false,
+    contact_id: 3,
+    contact_name: 'Nicky Name',
+  };
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    upcoming_reminders: [
+      { ...base, ID: 1, message: 'Late call', remind_at: day(-2) },
+      { ...base, ID: 2, message: 'Later call', remind_at: day(21) },
+    ],
+    upcoming_reminders_total: 2,
+  });
+
+  renderPage();
+
+  const overdue = await screen.findByRole('region', { name: 'Overdue' });
+  const upcoming = screen.getByRole('region', { name: 'Upcoming' });
+  expect(within(overdue).getByText('Late call')).toBeInTheDocument();
+  expect(within(overdue).getByText('2 days ago')).toBeInTheDocument();
+  expect(within(upcoming).getByText('Later call')).toBeInTheDocument();
+  expect(within(upcoming).getByText('in 3 weeks')).toBeInTheDocument();
+  // skip + complete stay inline on every row
+  expect(within(overdue).getByRole('button', { name: /Skip/ })).toBeInTheDocument();
+  expect(within(upcoming).getByRole('button', { name: /Complete/ })).toBeInTheDocument();
 });
 
 test('renders a CardDAV sync conflict and can restore or dismiss it (issue #395)', async () => {
@@ -382,7 +442,7 @@ test('an all-clear data decay block is not rendered at all', async () => {
   // Wait for the loaded (not skeleton) state before asserting absence: the
   // block is absent both before and after load, so a call-count wait would
   // pass even if the page never rendered its data.
-  await screen.findByText('No upcoming birthdays');
+  await screen.findByText(NO_BIRTHDAYS);
   expect(screen.queryByText('Info Needs a Check')).not.toBeInTheDocument();
 });
 
@@ -604,4 +664,59 @@ test('an upcoming birthday says it turns the new age, not "years old"', async ()
   await screen.findByText('Ahead Person');
   expect(screen.getByText(/\(turns 41\)/)).toBeInTheDocument();
   expect(screen.getByText(/\(41 years old\)/)).toBeInTheDocument();
+});
+
+// Issue #3254: the one-line summary strip.
+test('summary line joins non-zero parts and omits zeros', async () => {
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    contacts_total: 25,
+    favorites_total: 0,
+    reminders_due_week_total: 1,
+  });
+  renderPage();
+  const line = await screen.findByTestId('dashboard-summary');
+  expect(line).toHaveTextContent('25 people · 1 reminder this week');
+  expect(line.textContent).not.toMatch(/favorite/);
+  expect(within(line).queryByRole('button')).toBeNull();
+  expect(within(line).queryByRole('link')).toBeNull();
+});
+
+test('summary line renders nothing when every count is zero', async () => {
+  getDashboardMock.mockResolvedValue(emptyDashboard());
+  renderPage();
+  await waitFor(() => expect(screen.getByText(NO_BIRTHDAYS)).toBeInTheDocument());
+  expect(screen.queryByTestId('dashboard-summary')).toBeNull();
+});
+
+test('summary line is singular for 1 and plural otherwise, with no extra request', async () => {
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    contacts_total: 1,
+    favorites_total: 3,
+    reminders_due_week_total: 2,
+  });
+  renderPage();
+  expect(await screen.findByTestId('dashboard-summary')).toHaveTextContent(
+    '1 person · 3 favorites · 2 reminders this week',
+  );
+  expect(getDashboardMock).toHaveBeenCalledTimes(1);
+});
+
+test('summary line uses the active locale plural forms', async () => {
+  await i18n.changeLanguage('de');
+  try {
+    getDashboardMock.mockResolvedValue({
+      ...emptyDashboard(),
+      contacts_total: 1,
+      favorites_total: 2,
+      reminders_due_week_total: 1,
+    });
+    renderPage();
+    expect(await screen.findByTestId('dashboard-summary')).toHaveTextContent(
+      '1 Person · 2 Favoriten · 1 Erinnerung diese Woche',
+    );
+  } finally {
+    await i18n.changeLanguage('en');
+  }
 });

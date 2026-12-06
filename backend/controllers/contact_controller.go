@@ -203,6 +203,114 @@ func applyContactSearch(query *gorm.DB, userID uint, searchTerm string) *gorm.DB
 // an unbounded skip; 100000 rows is far past any personal address book.
 const maxContactOffset = 100000
 
+// contactListFilters is the parsed, validated filter half of GET /contacts —
+// everything that narrows the row set, without sort/cursor/pagination or
+// response-shape include flags. GET /contacts/counts parses the exact same
+// struct, so a count equals the list's include_total under the same params
+// (backend trap: duplicated query logic drifts).
+type contactListFilters struct {
+	includeArchived bool
+	archivedOnly    bool
+	favorites       bool
+	searchTerm      string
+	circle          string
+	circleLegacy    string
+	entityID        string
+	hasContactInfo  bool
+}
+
+// parseContactListFilters reads and validates the list's filter parameters.
+// Both list endpoints call it; adding a filter here is the only way to add one
+// to either surface.
+func parseContactListFilters(c *gin.Context) (contactListFilters, *apperrors.AppError) {
+	var f contactListFilters
+	f.includeArchived = c.Query("include_archived") == "true"
+	f.archivedOnly = c.Query("archived") == "true"
+	f.favorites = c.Query("favorites") == "true"
+	f.circle = c.Query("circle")
+	f.circleLegacy = c.Query("circle_legacy")
+	f.entityID = c.Query("entity_id")
+
+	// `q` is the counts endpoint's documented alias for the list's `search`
+	// term (issue #3255). search wins when both are present, so existing list
+	// callers keep their exact semantics.
+	searchTerm := c.Query("search")
+	if searchTerm == "" {
+		searchTerm = c.Query("q")
+	}
+	if searchTerm != "" {
+		// I18N-02: fold to NFC (the storage form) before the rune-length gate
+		// and applyContactSearch, so the LIKE arms — byte comparisons — see a
+		// term comparable with every stored name regardless of the encoding
+		// the client sent. Folding cannot lengthen a term (NFC composes
+		// combining sequences), so the length check stays conservative.
+		searchTerm = services.NormalizeSearchTerm(searchTerm)
+		if len([]rune(searchTerm)) > services.MaxSearchTermLen {
+			return f, apperrors.ErrInvalidInput("search", fmt.Sprintf("search must be at most %d characters", services.MaxSearchTermLen)).WithReason(apperrors.ReasonContactSearchTooLong, map[string]any{"max": services.MaxSearchTermLen})
+		}
+		f.searchTerm = searchTerm
+	}
+
+	switch c.Query("has_contact_info") {
+	case "", "false":
+	case "true":
+		f.hasContactInfo = true
+	default:
+		return f, apperrors.ErrInvalidInput("has_contact_info", "must be one of: true, false").WithReason(apperrors.ReasonContactHasContactInfoInvalid, nil)
+	}
+	return f, nil
+}
+
+// applyContactBaseFilters applies the archive/search/circle/entity predicates
+// shared by both list surfaces. Favorites and the contact-info predicate are
+// separate because counts needs to count those two variants independently.
+func applyContactBaseFilters(query *gorm.DB, userID uint, f contactListFilters) *gorm.DB {
+	if !f.includeArchived {
+		if f.archivedOnly {
+			query = query.Where("archived = ?", true)
+		} else {
+			query = query.Where("archived = ?", false)
+		}
+	}
+	if f.searchTerm != "" {
+		query = applyContactSearch(query, userID, f.searchTerm)
+	}
+	if f.circle != "" {
+		query = query.Where(`EXISTS (
+			SELECT 1 FROM circle_members cm
+			JOIN circles c ON cm.circle_id = c.id AND c.user_id = ?
+			WHERE cm.member_vcard_uid = contacts.vcard_uid AND c.name = ?
+		)`, userID, f.circle)
+	}
+	// ?entity_id= (issue #2297, ADR 0043 decision 10): contacts holding a live
+	// link to this entity. Both the link and the entity are matched by the
+	// caller's user_id inside the query, so a foreign or trashed entity id
+	// matches nothing.
+	if f.entityID != "" {
+		query = query.Where(`EXISTS (
+			SELECT 1 FROM contact_entity_links cel
+			JOIN entities en ON en.id = cel.entity_id AND en.user_id = ? AND en.deleted_at IS NULL
+			WHERE cel.contact_vcard_uid = contacts.vcard_uid AND cel.user_id = ?
+			  AND cel.entity_id = ? AND cel.deleted_at IS NULL
+		)`, userID, userID, f.entityID)
+	}
+	// Temporary legacy filter for T2 triage migration — reads from the
+	// old flat contacts.circles JSON column. Remove once migration is complete.
+	if f.circleLegacy != "" {
+		query = query.Where("EXISTS (SELECT 1 FROM json_each(contacts.circles) WHERE json_each.value = ?)", f.circleLegacy)
+	}
+	return query
+}
+
+// applyContactFavoritesFilter narrows to the caller's favorite contacts
+// (issue #173), composing with every base predicate.
+func applyContactFavoritesFilter(query *gorm.DB, f contactListFilters) *gorm.DB {
+	if f.favorites {
+		return query.Where("is_favorite = ?", true)
+	}
+	return query
+}
+
 func GetContacts(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 
@@ -270,26 +378,14 @@ func GetContacts(c *gin.Context) {
 	nameSorted := sort == "name"
 	createdSorted := sort == "created_at"
 
-	// T103: ?has_contact_info=true|false narrows the list to contacts with at
-	// least one non-empty email, phone or URL (the contactInfoClause
-	// predicate). Defaults to OFF for existing API consumers; the web client
-	// opts in by default (the Contacts page is an address book, not a graph
-	// dump). Any value other than true/false is a 400, matching how sort is
-	// treated — not a silent fallback. The ?vcard_uid= batch path returns
-	// before this parse, so it never sees the param; the ?since= change feed
-	// returns after the parse but ignores the flag — a feed is sync state and
-	// must carry every row regardless of filters (a malformed value is still a
-	// 400 there, since the parse is shared).
-	hasContactInfo := false
-	if raw := c.Query("has_contact_info"); raw != "" {
-		switch raw {
-		case "true":
-			hasContactInfo = true
-		case "false":
-		default:
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("has_contact_info", "must be one of: true, false").WithReason(apperrors.ReasonContactHasContactInfoInvalid, nil))
-			return
-		}
+	// Parse/validate every list filter through the same builder the counts
+	// endpoint uses, so the two surfaces cannot drift. The ?since= change feed
+	// ignores the filters' row narrowing, but a malformed value is still a 400
+	// (the same shared parse the list has always used).
+	filters, err := parseContactListFilters(c)
+	if err != nil {
+		apperrors.AbortWithError(c, err)
+		return
 	}
 
 	params, err := GetCursorParamsForSort(c, sort)
@@ -409,10 +505,6 @@ func GetContacts(c *gin.Context) {
 		}
 	}
 
-	// Parse archive filtering parameters
-	includeArchived := c.Query("include_archived") == "true"
-	archivedOnly := c.Query("archived") == "true"
-
 	// T73: name sort needs sort_name in the projection (to build the
 	// next_cursor) and in the ORDER BY.
 	columns := contactListColumns
@@ -422,72 +514,12 @@ func GetContacts(c *gin.Context) {
 		columns = contactCreatedSortedColumns
 	}
 	var contacts []models.Contact
-	query := db.Model(&models.Contact{}).Where("user_id = ?", userID).
-		Select(columns)
-
-	// Apply archive filtering
-	if !includeArchived {
-		if archivedOnly {
-			query = query.Where("archived = ?", true)
-		} else {
-			query = query.Where("archived = ?", false)
-		}
-	}
-
-	// Issue #173: ?favorites=true narrows the list to the caller's favorite
-	// contacts. Composes with search/circle/archived/sort/cursor exactly like
-	// the other predicates (all ANDed WHERE clauses). Not applied to the ?since=
-	// change feed — that path returns before this point (sync state must
-	// carry every row regardless of filters).
-	if c.Query("favorites") == "true" {
-		query = query.Where("is_favorite = ?", true)
-	}
-
-	// Apply search filter using parameterization. The term is length-bounded
-	// (issue #415): applyContactSearch wraps it in %...% LIKE clauses and an
-	// FTS5 MATCH, so an unbounded term is a per-request cost an attacker can
-	// drive, not a search.
-	if searchTerm := c.Query("search"); searchTerm != "" {
-		// I18N-02: fold to NFC (the storage form) before the rune-length gate
-		// and applyContactSearch, so the LIKE arms — byte comparisons — see a
-		// term comparable with every stored name regardless of the encoding
-		// the client sent. Folding cannot lengthen a term (NFC composes
-		// combining sequences), so the length check stays conservative.
-		searchTerm = services.NormalizeSearchTerm(searchTerm)
-		if len([]rune(searchTerm)) > services.MaxSearchTermLen {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("search", fmt.Sprintf("search must be at most %d characters", services.MaxSearchTermLen)).WithReason(apperrors.ReasonContactSearchTooLong, map[string]any{"max": services.MaxSearchTermLen}))
-			return
-		}
-		query = applyContactSearch(query, userID, searchTerm)
-	}
-
-	if circle := c.Query("circle"); circle != "" {
-		query = query.Where(`EXISTS (
-			SELECT 1 FROM circle_members cm
-			JOIN circles c ON cm.circle_id = c.id AND c.user_id = ?
-			WHERE cm.member_vcard_uid = contacts.vcard_uid AND c.name = ?
-		)`, userID, circle)
-	}
-
-	// ?entity_id= (issue #2297, ADR 0043 decision 10): contacts holding a live
-	// link to this entity. Both the link and the entity are matched by the
-	// caller's user_id inside the query, so a foreign or trashed entity id
-	// matches nothing. Like the other filters it is not applied to the ?since=
-	// change feed (that path returns before this point).
-	if entityID := c.Query("entity_id"); entityID != "" {
-		query = query.Where(`EXISTS (
-			SELECT 1 FROM contact_entity_links cel
-			JOIN entities en ON en.id = cel.entity_id AND en.user_id = ? AND en.deleted_at IS NULL
-			WHERE cel.contact_vcard_uid = contacts.vcard_uid AND cel.user_id = ?
-			  AND cel.entity_id = ? AND cel.deleted_at IS NULL
-		)`, userID, userID, entityID)
-	}
-
-	// Temporary legacy filter for T2 triage migration — reads from the
-	// old flat contacts.circles JSON column. Remove once migration is complete.
-	if circle := c.Query("circle_legacy"); circle != "" {
-		query = query.Where("EXISTS (SELECT 1 FROM json_each(contacts.circles) WHERE json_each.value = ?)", circle)
-	}
+	query := applyContactBaseFilters(
+		db.Model(&models.Contact{}).Where("user_id = ?", userID).Select(columns),
+		userID,
+		filters,
+	)
+	query = applyContactFavoritesFilter(query, filters)
 
 	// T103: ?has_contact_info=true narrows the list to contacts you can
 	// actually contact (contactInfoClause). The hidden count is computed over
@@ -499,7 +531,7 @@ func GetContacts(c *gin.Context) {
 	// count does not pollute the Find below; hidden_count is only present in
 	// the response while the filter is active.
 	hiddenCount := int64(0)
-	if hasContactInfo {
+	if filters.hasContactInfo {
 		countQuery := query.Session(&gorm.Session{})
 		countQuery = countQuery.Where("NOT " + contactInfoClause)
 		if err := countQuery.Count(&hiddenCount).Error; err != nil {
@@ -612,7 +644,7 @@ func GetContacts(c *gin.Context) {
 			"limit":       params.Limit,
 			"sync":        buildSyncMeta(SyncModeIncremental),
 		}
-		if hasContactInfo {
+		if filters.hasContactInfo {
 			resp["hidden_count"] = hiddenCount
 		}
 		if includeTotal {
@@ -632,13 +664,66 @@ func GetContacts(c *gin.Context) {
 		"limit":       params.Limit,
 		"sync":        buildSyncMeta(SyncModeIncremental),
 	}
-	if hasContactInfo {
+	if filters.hasContactInfo {
 		resp["hidden_count"] = hiddenCount
 	}
 	if includeTotal {
 		resp["total"] = total
 	}
 	c.JSON(http.StatusOK, resp)
+}
+
+// GetContactCounts returns the three quick-filter totals for exactly the row
+// set GET /contacts is browsing (issue #3255). It deliberately reuses
+// parseContactListFilters/applyContactBaseFilters rather than copying the
+// WHERE clauses: the list's include_total and these counts must agree for the
+// same q/search, circle and archived params.
+//
+// include_sensitive is accepted for query-surface parity. Contact rows carry
+// no sensitivity tier — sensitivity belongs to addresses and linked records —
+// so it cannot change a contact count; the owner-view list does not filter on
+// it either. The parameter is read here so a future sensitivity-tiered
+// predicate has one shared place to land.
+func GetContactCounts(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+
+	filters, err := parseContactListFilters(c)
+	if err != nil {
+		apperrors.AbortWithError(c, err)
+		return
+	}
+	_ = includeSensitiveRequested(c)
+
+	base := applyContactBaseFilters(
+		db.Model(&models.Contact{}).Where("user_id = ?", userID),
+		userID,
+		filters,
+	)
+
+	var all, favorites, hasContactInfo int64
+	if err := base.Session(&gorm.Session{}).Count(&all).Error; err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to count contacts").WithError(err))
+		return
+	}
+	if err := base.Session(&gorm.Session{}).Where("is_favorite = ?", true).Count(&favorites).Error; err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to count favorite contacts").WithError(err))
+		return
+	}
+	if err := base.Session(&gorm.Session{}).Where(contactInfoClause).Count(&hasContactInfo).Error; err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to count contacts with contact info").WithError(err))
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"all":              all,
+		"favorites":        favorites,
+		"has_contact_info": hasContactInfo,
+	})
 }
 
 func GetContactsRandom(c *gin.Context) {

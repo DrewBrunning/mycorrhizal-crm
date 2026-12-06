@@ -39,6 +39,7 @@ concurrency:
 jobs:
   soak:
     name: Soak (in-process real server)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

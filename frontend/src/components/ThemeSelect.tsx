@@ -58,6 +58,8 @@ export default function ThemeSelect() {
   const current = getThemeDefinition(themeId);
   const themeName = (def: ThemeDefinition) =>
     t(`settings.theme.palette.names.${def.id}`, { defaultValue: def.label });
+  const themeDescription = (def: ThemeDefinition) =>
+    t(`settings.theme.palette.descriptions.${def.id}`, { defaultValue: def.description });
 
   const items = THEME_GROUP_ORDER.flatMap((group) => {
     const members = THEMES.filter((def) => def.group === group);
@@ -69,7 +71,7 @@ export default function ThemeSelect() {
       ...members.map((def) => (
         <MenuItem key={def.id} value={def.id}>
           <Swatches id={def.id} mode={mode} />
-          <ListItemText primary={themeName(def)} />
+          <ListItemText primary={themeName(def)} secondary={themeDescription(def)} />
         </MenuItem>
       )),
     ];

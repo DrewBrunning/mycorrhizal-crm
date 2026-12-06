@@ -5,6 +5,7 @@ import type { Reminder } from '../api/reminders';
 import { DateFormatProvider } from '../DateFormatProvider';
 import i18n from '../i18n/config';
 import { useTimeZone } from '../testSupport/timeZone';
+import { localISODate } from '../utils/localDate';
 import ReminderList from './ReminderList';
 
 // This codebase's vitest setup does not auto-cleanup between tests.
@@ -68,7 +69,7 @@ test('renders a reminder with its date, email and recurrence metadata', () => {
   });
 
   expect(screen.getByText('Water the plants')).toBeInTheDocument();
-  expect(screen.getByText('01.08.2026')).toBeInTheDocument();
+  expect(screen.getByLabelText(/^01\.08\.2026, /)).toBeInTheDocument();
   expect(screen.getByText('Email')).toBeInTheDocument();
   expect(screen.getByText('Monthly')).toBeInTheDocument();
   expect(screen.getByText('Flexible')).toBeInTheDocument();
@@ -140,8 +141,8 @@ test('cancelling the delete confirmation does not call onDelete', async () => {
 test('an overdue reminder renders a warning-styled date chip', () => {
   renderList({ reminders: [reminder({ remind_at: '2020-01-01T00:00:00Z' })] });
 
-  expect(screen.getByText('01.01.2020')).toBeInTheDocument();
-  expect(screen.getByText('01.01.2020').closest('.MuiChip-colorWarning')).not.toBeNull();
+  const chip = screen.getByLabelText(/^01\.01\.2020, /);
+  expect(chip.closest('.MuiChip-colorWarning')).not.toBeNull();
 });
 
 // #2673: each reminder's buttons name the reminder.
@@ -255,4 +256,65 @@ test('a failed delete keeps the row and does not move focus later', async () => 
   await waitFor(() => expect(onDelete).toHaveBeenCalledWith(5));
   expect(screen.getByLabelText(/^Delete Keep me/)).toBeInTheDocument();
   process.off('unhandledRejection', unhandled);
+});
+
+// #3253: Overdue / Upcoming groups with relative dates.
+function isoDay(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return `${localISODate(d)}T00:00:00Z`;
+}
+
+test('mixed overdue and upcoming reminders render two headed groups', () => {
+  renderList({
+    reminders: [
+      reminder({ ID: 1, message: 'Late one', remind_at: isoDay(-3) }),
+      reminder({ ID: 2, message: 'Soon one', remind_at: isoDay(28) }),
+    ],
+  });
+
+  const overdue = screen.getByRole('region', { name: 'Overdue' });
+  const upcoming = screen.getByRole('region', { name: 'Upcoming' });
+  expect(within(overdue).getByText('Late one')).toBeInTheDocument();
+  expect(within(overdue).queryByText('Soon one')).toBeNull();
+  expect(within(upcoming).getByText('Soon one')).toBeInTheDocument();
+  expect(within(overdue).getByText('3 days ago')).toBeInTheDocument();
+  expect(within(upcoming).getByText('in 4 weeks')).toBeInTheDocument();
+});
+
+test('only upcoming reminders render a single heading', () => {
+  renderList({ reminders: [reminder({ remind_at: isoDay(5) })] });
+  expect(screen.getByRole('heading', { name: 'Upcoming' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Overdue' })).toBeNull();
+});
+
+test('only overdue reminders render a single heading', () => {
+  renderList({ reminders: [reminder({ remind_at: isoDay(-1) })] });
+  expect(screen.getByRole('heading', { name: 'Overdue' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Upcoming' })).toBeNull();
+});
+
+test('a reminder due today is Upcoming', () => {
+  renderList({ reminders: [reminder({ remind_at: isoDay(0) })] });
+  const upcoming = screen.getByRole('region', { name: 'Upcoming' });
+  expect(within(upcoming).getByText('today')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Overdue' })).toBeNull();
+});
+
+test('group headings and relative dates are localized (de)', async () => {
+  await i18n.changeLanguage('de');
+  try {
+    renderList({
+      reminders: [
+        reminder({ ID: 1, remind_at: isoDay(-3) }),
+        reminder({ ID: 2, remind_at: isoDay(28) }),
+      ],
+    });
+    expect(screen.getByRole('heading', { name: 'Überfällig' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Anstehend' })).toBeInTheDocument();
+    expect(screen.getByText('vor 3 Tagen')).toBeInTheDocument();
+    expect(screen.getByText('in 4 Wochen')).toBeInTheDocument();
+  } finally {
+    await i18n.changeLanguage('en');
+  }
 });

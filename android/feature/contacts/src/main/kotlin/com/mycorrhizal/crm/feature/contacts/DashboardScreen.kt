@@ -1,6 +1,6 @@
 package com.mycorrhizal.crm.feature.contacts
 
-import androidx.compose.foundation.BorderStroke
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,8 +43,6 @@ import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -57,7 +55,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,13 +71,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.feature.timeline.groupRemindersBy
+import com.mycorrhizal.crm.feature.timeline.isReminderOverdue
+import com.mycorrhizal.crm.feature.timeline.localized
+import com.mycorrhizal.crm.feature.timeline.relativeReminderDate
 import com.mycorrhizal.crm.feature.tracking.QuickCaptureSheet
 import com.mycorrhizal.crm.model.network.Birthday
 import com.mycorrhizal.crm.model.network.DashboardContactRelationship
@@ -101,15 +103,18 @@ import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.model.util.DateFormat.display
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.components.targetTierLabel
 import com.mycorrhizal.crm.ui.currentToday
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
-import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -151,7 +156,7 @@ fun DashboardScreen(
     if (actionError != null) {
         val actionMessage = actionError.localizedMessage()
         LaunchedEffect(actionMessage) {
-            snackbarHostState.showSnackbar(actionMessage)
+            snackbarHostState.showErrorSnackbar(actionMessage)
             viewModel.onActionErrorShown()
         }
     }
@@ -182,12 +187,7 @@ fun DashboardScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -265,13 +265,15 @@ fun DashboardScreen(
                         onClick = {
                             showQuickCapture = false
                             onCreateNote()
-                        }
+                        },
+                        modifier = Modifier.focusRing()
                     ) { Text(stringResource(R.string.cd_new_note)) }
                     TextButton(
                         onClick = {
                             showQuickCapture = false
                             onCreateReminder()
-                        }
+                        },
+                        modifier = Modifier.focusRing()
                     ) { Text(stringResource(R.string.cd_new_reminder)) }
                 }
                 QuickCaptureSheet(
@@ -319,10 +321,19 @@ internal fun DashboardContent(
 ) {
     var pendingSkip by remember { mutableStateOf<DashboardReminder?>(null) }
     val onSkipRequested: (DashboardReminder) -> Unit = { pendingSkip = it }
+    // Issue #3269: grouping and relative labels share the same "today" the tests pin.
+    val today = currentToday
 
     // The top block is column one at Expanded and the first half of the single
     // column otherwise. Extracted so both layouts render the identical widgets.
     fun LazyListScope.topSections() {
+        // Issue #3257: non-interactive one-line summary under the title; it wraps
+        // rather than truncates and is a single node so TalkBack reads one sentence.
+        if (!state.summary.isEmpty) {
+            item(key = dashboardKey("summary", "line")) {
+                DashboardSummaryLine(state.summary)
+            }
+        }
         if (state.showBackupReminder) {
             item(key = dashboardKey("backup", "reminder")) {
                 BackupReminderBanner(onBackUpNow = onBackUpNow, onDismiss = onDismissBackupReminder)
@@ -346,7 +357,13 @@ internal fun DashboardContent(
             )
         }
         if (state.favorites.isEmpty()) {
-            item { DashboardEmptyRow(stringResource(R.string.dashboard_no_favorites)) }
+            item {
+                EmptyState(
+                    title = stringResource(R.string.dashboard_no_favorites),
+                    body = stringResource(R.string.dashboard_no_favorites_body),
+                    icon = Icons.Outlined.Star
+                )
+            }
         } else {
             items(state.favorites, key = { dashboardKey("favorite", it.id) }) { contact ->
                 FavoriteContactRow(contact, onClick = { onOpenContact(contact.id) })
@@ -446,7 +463,13 @@ internal fun DashboardContent(
             )
         }
         if (state.birthdays.isEmpty()) {
-            item { DashboardEmptyRow(stringResource(R.string.dashboard_no_birthdays)) }
+            item {
+                EmptyState(
+                    title = stringResource(R.string.dashboard_no_birthdays),
+                    body = stringResource(R.string.dashboard_no_birthdays_body),
+                    icon = Icons.Outlined.Cake
+                )
+            }
         } else {
             items(state.birthdays, key = { dashboardKey("birthday", it.contactId) }) { birthday ->
                 BirthdayRow(birthday, dateFormat, onClick = {
@@ -467,22 +490,42 @@ internal fun DashboardContent(
             item {
                 EmptyState(
                     title = stringResource(R.string.dashboard_no_reminders),
+                    body = stringResource(R.string.dashboard_no_reminders_body),
                     icon = Icons.Outlined.Notifications,
                     actionLabel = stringResource(R.string.dashboard_add_reminder),
                     onAction = onCreateReminder
                 )
             }
         } else {
-            items(state.upcomingReminders, key = { dashboardKey("reminder", it.id) }) { reminder ->
-                ReminderRow(
-                    reminder = reminder,
-                    dateFormat = dateFormat,
-                    isCompleting = state.completingId == reminder.id,
-                    onComplete = { onCompleteReminder(reminder.id, false) },
-                    onSkip = { onSkipRequested(reminder) },
-                    onClick = { reminder.contactId?.takeIf { it > 0 }?.let(onOpenContact) }
-                )
-            }
+            // Issue #3269: split the same list web and the contact reminders
+            // screen split; an empty group emits no heading.
+            val groups = groupRemindersBy(
+                state.upcomingReminders,
+                today,
+                remindAt = { it.remindAt }
+            )
+            dashboardReminderGroup(
+                headerKey = dashboardKey("reminder-group", "overdue"),
+                heading = R.string.reminders_group_overdue,
+                reminders = groups.overdue,
+                today = today,
+                dateFormat = dateFormat,
+                state = state,
+                onCompleteReminder = onCompleteReminder,
+                onSkipRequested = onSkipRequested,
+                onOpenContact = onOpenContact
+            )
+            dashboardReminderGroup(
+                headerKey = dashboardKey("reminder-group", "upcoming"),
+                heading = R.string.reminders_group_upcoming,
+                reminders = groups.upcoming,
+                today = today,
+                dateFormat = dateFormat,
+                state = state,
+                onCompleteReminder = onCompleteReminder,
+                onSkipRequested = onSkipRequested,
+                onOpenContact = onOpenContact
+            )
             dashboardTruncationCaption(
                 "reminder",
                 state.upcomingReminders.size,
@@ -594,13 +637,14 @@ internal fun DashboardContent(
                     onClick = {
                         onCompleteReminder(reminder.id, true)
                         pendingSkip = null
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.reminder_skip))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingSkip = null }) {
+                TextButton(onClick = { pendingSkip = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -657,10 +701,8 @@ private val OverdueDataDecayPolicy.dataDecaySourceId: String
 /** Issue #1264: the dismissible "back up your local data" nudge for `Local` profiles. */
 @Composable
 private fun BackupReminderBanner(onBackUpNow: () -> Unit, onDismiss: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer
-        ),
+    AppCard(
+        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
         modifier = Modifier.fillMaxWidth().testTag("backup-reminder-banner")
     ) {
         Column(
@@ -679,10 +721,12 @@ private fun BackupReminderBanner(onBackUpNow: () -> Unit, onDismiss: () -> Unit)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
-                    onClick = onBackUpNow
+                    onClick = onBackUpNow,
+                    modifier = Modifier.focusRing()
                 ) { Text(stringResource(R.string.dashboard_backup_reminder_action)) }
                 TextButton(
-                    onClick = onDismiss
+                    onClick = onDismiss,
+                    modifier = Modifier.focusRing()
                 ) { Text(stringResource(R.string.dashboard_backup_reminder_dismiss)) }
             }
         }
@@ -702,10 +746,34 @@ private fun DashboardErrorState(message: String, onRetry: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) {
+        Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp).focusRing()) {
             Text(stringResource(R.string.action_retry))
         }
     }
+}
+
+@Composable
+private fun DashboardSummaryLine(summary: DashboardSummary) {
+    val contacts = summary.contacts ?: 0
+    val favorites = summary.favorites ?: 0
+    val dueWeek = summary.remindersDueWeek ?: 0
+    val parts = buildList {
+        if (summary.showContacts) {
+            add(pluralStringResource(R.plurals.dashboard_summary_people, contacts, contacts))
+        }
+        if (summary.showFavorites) {
+            add(pluralStringResource(R.plurals.dashboard_summary_favorites, favorites, favorites))
+        }
+        if (summary.showRemindersDueWeek) {
+            add(pluralStringResource(R.plurals.dashboard_summary_due_week, dueWeek, dueWeek))
+        }
+    }
+    Text(
+        text = parts.joinToString(" · "),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().testTag("dashboard-summary")
+    )
 }
 
 @Composable
@@ -736,7 +804,7 @@ private fun DashboardSectionHeader(text: String, icon: ImageVector) {
 
 @Composable
 private fun DashboardEmptyRow(text: String) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
@@ -750,9 +818,9 @@ private fun DashboardEmptyRow(text: String) {
 private fun OverdueRow(cadence: OverdueCadence, dateFormat: String, onClick: () -> Unit) {
     val name = cadence.contactName.ifBlank { stringResource(R.string.dashboard_unknown_contact) }
     val nextDue = DateFormat.formatTimestamp(cadence.health?.nextDue, dateFormat)
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        border = BorderStroke(1.dp, LocalWarningColors.current.foreground)
+    AppCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        borderColor = LocalWarningColors.current.foreground
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -762,7 +830,9 @@ private fun OverdueRow(cadence: OverdueCadence, dateFormat: String, onClick: () 
             ContactAvatar(
                 photoUri = cadence.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = cadence.contactId.toString(),
+                name = name
             )
             // Issue #1761: the status chip lives under the name, not beside it.
             // Sharing the width with a fixed chip squeezed the name/date column
@@ -809,9 +879,9 @@ private fun DataDecayRow(
 ) {
     val name = overdue.contactName.ifBlank { stringResource(R.string.dashboard_unknown_contact) }
     val nextDue = DateFormat.formatTimestamp(overdue.health?.nextDue, dateFormat)
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        border = BorderStroke(1.dp, LocalWarningColors.current.foreground)
+    AppCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        borderColor = LocalWarningColors.current.foreground
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -821,7 +891,9 @@ private fun DataDecayRow(
             ContactAvatar(
                 photoUri = overdue.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = overdue.contactId.toString(),
+                name = name
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.bodyLarge)
@@ -898,9 +970,9 @@ private fun ReachOutRow(
             stringResource(R.string.reach_out_changed_to, suggestion.newValue)
         }
     }
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+    AppCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        borderColor = MaterialTheme.colorScheme.primary
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -910,7 +982,9 @@ private fun ReachOutRow(
             ContactAvatar(
                 photoUri = suggestion.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = suggestion.contactId.toString(),
+                name = suggestion.contactName
             )
             // Issue #1761: same reflow as OverdueRow — the chip under the text
             // keeps the name/change column wide enough at font scale 2.0.
@@ -945,9 +1019,13 @@ private fun ReachOutRow(
 @Composable
 private fun BirthdayRow(birthday: Birthday, dateFormat: String, onClick: () -> Unit) {
     val today = isBirthdayToday(birthday.birthday)
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        border = if (today) BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary) else null
+    AppCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        borderColor = if (today) {
+            MaterialTheme.colorScheme.tertiary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -957,7 +1035,9 @@ private fun BirthdayRow(birthday: Birthday, dateFormat: String, onClick: () -> U
             ContactAvatar(
                 photoUri = birthday.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = birthday.contactId.toString(),
+                name = birthday.name
             )
             Column {
                 Text(birthday.name, style = MaterialTheme.typography.bodyLarge)
@@ -971,20 +1051,70 @@ private fun BirthdayRow(birthday: Birthday, dateFormat: String, onClick: () -> U
     }
 }
 
+/** One headed reminder group (#3269); an empty group emits nothing, not even its heading. */
+private fun LazyListScope.dashboardReminderGroup(
+    headerKey: String,
+    @StringRes heading: Int,
+    reminders: List<DashboardReminder>,
+    today: LocalDate,
+    dateFormat: String,
+    state: DashboardUiState,
+    onCompleteReminder: (id: Int, skip: Boolean) -> Unit,
+    onSkipRequested: (DashboardReminder) -> Unit,
+    onOpenContact: (Int) -> Unit
+) {
+    if (reminders.isEmpty()) return
+    item(key = headerKey) {
+        DashboardReminderGroupHeader(stringResource(heading))
+    }
+    items(reminders, key = { dashboardKey("reminder", it.id) }) { reminder ->
+        ReminderRow(
+            reminder = reminder,
+            dateFormat = dateFormat,
+            today = today,
+            isCompleting = state.completingId == reminder.id,
+            onComplete = { onCompleteReminder(reminder.id, false) },
+            onSkip = { onSkipRequested(reminder) },
+            onClick = { reminder.contactId?.takeIf { it > 0 }?.let(onOpenContact) }
+        )
+    }
+}
+
+@Composable
+private fun DashboardReminderGroupHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { heading() }.testTag("dashboard-reminder-group")
+    )
+}
+
 @Composable
 private fun ReminderRow(
     reminder: DashboardReminder,
     dateFormat: String,
+    today: LocalDate,
     isCompleting: Boolean,
     onComplete: () -> Unit,
     onSkip: () -> Unit,
     onClick: () -> Unit
 ) {
-    val overdue = isOverdue(reminder.remindAt)
+    val overdue = isReminderOverdue(reminder.remindAt, today)
+    val relative = relativeReminderDate(reminder.remindAt, today)?.localized()
     val dateText = DateFormat.formatTimestamp(reminder.remindAt, dateFormat)
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        border = if (overdue) BorderStroke(1.dp, LocalWarningColors.current.foreground) else null
+    // Relative text on screen; the absolute date and its ISO value stay in the
+    // accessible name, as on web and the contact reminders list (#3253, #3269,
+    // #3235).
+    val dateDescription = listOfNotNull(dateText, relative, reminder.remindAt)
+        .joinToString(", ")
+    AppCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        borderColor = if (overdue) {
+            LocalWarningColors.current.foreground
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        }
     ) {
         Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Top) {
             Column(modifier = Modifier.weight(1f)) {
@@ -1006,7 +1136,8 @@ private fun ReminderRow(
                 ) {
                     if (dateText.isNotBlank()) {
                         DashboardChip(
-                            text = dateText,
+                            text = relative ?: dateText,
+                            contentDescription = dateDescription,
                             leadingIcon = if (overdue) Icons.Outlined.Warning else null,
                             containerColor = if (overdue) LocalWarningColors.current.container else MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = if (overdue) LocalWarningColors.current.onContainer else MaterialTheme.colorScheme.onSurfaceVariant
@@ -1055,7 +1186,7 @@ private fun ReminderRow(
 
 @Composable
 private fun RandomContactRow(contact: DashboardRandomContact, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    AppCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1064,7 +1195,11 @@ private fun RandomContactRow(contact: DashboardRandomContact, onClick: () -> Uni
             ContactAvatar(
                 photoUri = contact.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = contact.id.toString(),
+                givenName = contact.firstname,
+                familyName = contact.lastname,
+                name = randomContactName(contact)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(randomContactName(contact), style = MaterialTheme.typography.bodyLarge)
@@ -1124,7 +1259,7 @@ private fun stayInTouchReason(relationship: DashboardContactRelationship?): Stri
 // contact list; the only difference is the section it lives in.
 @Composable
 private fun FavoriteContactRow(contact: DashboardRandomContact, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    AppCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1133,7 +1268,11 @@ private fun FavoriteContactRow(contact: DashboardRandomContact, onClick: () -> U
             ContactAvatar(
                 photoUri = contact.photoThumbnail,
                 contentDescription = null,
-                size = 40.dp
+                size = 40.dp,
+                seed = contact.id.toString(),
+                givenName = contact.firstname,
+                familyName = contact.lastname,
+                name = randomContactName(contact)
             )
             Text(randomContactName(contact), style = MaterialTheme.typography.bodyLarge)
         }
@@ -1145,9 +1284,20 @@ private fun DashboardChip(
     text: String,
     containerColor: Color,
     contentColor: Color,
-    leadingIcon: ImageVector? = null
+    leadingIcon: ImageVector? = null,
+    contentDescription: String? = null
 ) {
-    Surface(shape = RoundedCornerShape(8.dp), color = containerColor, contentColor = contentColor) {
+    val semanticsModifier = if (contentDescription != null) {
+        Modifier.semantics(mergeDescendants = true) { this.contentDescription = contentDescription }
+    } else {
+        Modifier
+    }
+    Surface(
+        modifier = semanticsModifier,
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+        contentColor = contentColor
+    ) {
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1214,12 +1364,6 @@ private fun isBirthdayToday(birthday: String?): Boolean {
     return today.monthValue == month && today.dayOfMonth == day
 }
 
-/** Matches web's `isOverdue`: the reminder's `remind_at` is in the past. */
-private fun isOverdue(remindAt: String?): Boolean {
-    if (remindAt.isNullOrBlank()) return false
-    return runCatching { Instant.parse(remindAt).isBefore(Instant.now()) }.getOrDefault(false)
-}
-
 /**
  * Display name for a random contact. Issue #1762: use the contact list's
  * components-first rule, not a nickname-only variant, so the same person
@@ -1262,7 +1406,8 @@ private fun OccasionWindowChips(days: Int, onDaysChange: (Int) -> Unit) {
                             }
                         )
                     )
-                }
+                },
+                modifier = Modifier.focusRing()
             )
         }
     }
@@ -1275,15 +1420,15 @@ private fun UpcomingOccasionRow(occasion: UpcomingOccasion, onClick: () -> Unit)
         occasion.source != UpcomingOccasionSources.ANNIVERSARY
     // Issue #2617: count from the device's day, so the label agrees with the date shown elsewhere.
     val daysUntil = occasion.daysUntilOn(currentToday)
-    // #2623 addendum: the whole card is one tap target, announced as a button (Card(onClick)
+    // #2623 addendum: the whole card is one tap target, announced as a button (AppCard(onClick)
     // alone carries a click action but no role, and a bare Modifier.clickable neither).
-    Card(
+    AppCard(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
-        border = if (daysUntil == 0) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+        modifier = Modifier.fillMaxWidth().semantics { role = Role.Button }.focusRing(),
+        borderColor = if (daysUntil == 0) {
+            MaterialTheme.colorScheme.primary
         } else {
-            null
+            MaterialTheme.colorScheme.outlineVariant
         }
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {

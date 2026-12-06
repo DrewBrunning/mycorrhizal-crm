@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -23,15 +24,12 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -39,7 +37,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,19 +55,24 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.CadencePolicy
 import com.mycorrhizal.crm.model.registry.CadenceQualifyingType
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AmbientExplanation
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListBottomPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
 
 /**
@@ -101,7 +103,10 @@ fun CadenceScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -114,12 +119,7 @@ fun CadenceScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         // A contact has at most one policy, so creating a second is a 409 —
@@ -197,13 +197,14 @@ fun CadenceScreen(
                     onClick = {
                         state.policy?.let { viewModel.delete(it.id) }
                         pendingDelete = false
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = false }) {
+                TextButton(onClick = { pendingDelete = false }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -214,7 +215,7 @@ fun CadenceScreen(
     // body state; the fatal `errorRes` case is the persistent EmptyState above.
     if (transientError != null) {
         LaunchedEffect(transientError) {
-            snackbarHostState.showSnackbar(transientError)
+            snackbarHostState.showErrorSnackbar(transientError)
             viewModel.onErrorShown()
         }
     }
@@ -251,11 +252,9 @@ fun CadencePanelContent(
     val qualifyingTypes = policy.qualifyingTypes
     val showTypes = qualifyingTypes.isNotEmpty()
 
-    Card(
+    AppCard(
         modifier = modifier.fillMaxWidth().padding(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -373,7 +372,7 @@ fun CadencePanelContent(
                 OutlinedButton(
                     onClick = onEdit,
                     enabled = !isMutating,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).focusRing()
                 ) {
                     Icon(Icons.Outlined.Edit, contentDescription = null)
                     Text(
@@ -384,7 +383,7 @@ fun CadencePanelContent(
                 OutlinedButton(
                     onClick = onDelete,
                     enabled = !isMutating,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).focusRing()
                 ) {
                     Icon(Icons.Outlined.Delete, contentDescription = null)
                     Text(
@@ -449,7 +448,7 @@ fun CadenceDialog(
                     rememberScrollState()
                 ).padding(bottom = FabListBottomPadding)
             ) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = intervalText,
                     onValueChange = {
                         intervalText = it
@@ -500,7 +499,8 @@ fun CadenceDialog(
                     ) {
                         Checkbox(
                             checked = token in selected,
-                            onCheckedChange = null
+                            onCheckedChange = null,
+                            modifier = Modifier.focusRing()
                         )
                         Text(text = cadenceTypeLabel(token))
                     }
@@ -517,7 +517,8 @@ fun CadenceDialog(
                     } else {
                         onConfirm(days, CadenceQualifyingType.ALL.filter { it in selected })
                     }
-                }
+                },
+                modifier = Modifier.focusRing()
             ) {
                 Text(
                     stringResource(if (isEditing) R.string.action_save else R.string.action_create)
@@ -525,7 +526,11 @@ fun CadenceDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isMutating) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isMutating,
+                modifier = Modifier.focusRing()
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

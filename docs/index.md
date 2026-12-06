@@ -15,6 +15,7 @@ The name comes from mycorrhiza, the symbiotic network fungi form with plant root
 - **Relationship Tracking** - Map connections between contacts
 - **Activities & Notes** - Log meetings, calls, and personal notes
 - **Reminders** - Set recurring reminders, delivered by email, ntfy, Gotify or browser push
+- **[Colour themes and accessibility](accessibility.html)** - Everyday and accessibility colour themes on web and Android, with a WCAG 2.2 level AA conformance report
 - **[Contact Map](map.html)** - See where your contacts live on a map (web and Android); optional per-address geocoding, with private and secret addresses kept out of exports, sync and shares
 - **[GeoPulse integration](settings.html#geopulse-connection)** - Turn a day of your own location history into activity suggestions you confirm one by one
 - **[MCP server](mcp.html)** - Let an AI assistant read your CRM data through a read-only Model Context Protocol endpoint

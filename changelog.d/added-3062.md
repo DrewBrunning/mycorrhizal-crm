@@ -1,1 +1,0 @@
-- **Protanopia theme** ([#3062](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3062)): a red-weak/red-blind accessible colour theme whose four status colours and brand colour stay distinct after protanopia simulation, in both light and dark mode.

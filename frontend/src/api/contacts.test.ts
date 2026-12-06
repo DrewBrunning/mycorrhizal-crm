@@ -198,6 +198,30 @@ describe('address conversion', () => {
     );
   });
 
+  test('echoes countryCode unchanged through a city-only edit (#3202)', () => {
+    const card: CardAddress[] = [
+      {
+        id: 'a1',
+        components: [
+          { kind: 'locality', value: 'London' },
+          { kind: 'country', value: 'United Kingdom' },
+        ],
+        countryCode: 'GB',
+      },
+    ];
+    const values = cardAddressesToValues(card);
+    values[0].city = 'Manchester';
+    const [out] = valuesToCardAddresses(values);
+    expect(out.countryCode).toBe('GB');
+    expect(out.components).toContainEqual({ kind: 'locality', value: 'Manchester' });
+    expect(addressesToCardAndPeriods(values).addresses[0].countryCode).toBe('GB');
+  });
+
+  test('a card address with no countryCode stays without one (#3202)', () => {
+    const values = cardAddressesToValues([{ components: [{ kind: 'locality', value: 'X' }] }]);
+    expect(valuesToCardAddresses(values)[0].countryCode).toBeUndefined();
+  });
+
   test('preserves unknown address component kinds through round-trip (T25)', () => {
     const card: CardAddress[] = [
       {

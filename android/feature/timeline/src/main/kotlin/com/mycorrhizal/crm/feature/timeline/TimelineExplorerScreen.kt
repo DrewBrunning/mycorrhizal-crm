@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -26,7 +27,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -50,7 +50,10 @@ import com.mycorrhizal.crm.model.network.TimelineTypes
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * Issue #1401 (web T78 `TimelineExplorerDialog` parity): the full-screen, paged version of a
@@ -116,7 +119,10 @@ fun TimelineExplorerContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -129,12 +135,7 @@ fun TimelineExplorerContent(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -155,7 +156,10 @@ fun TimelineExplorerContent(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         EmptyState(state.error.localizedMessage())
-                        Button(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                        Button(
+                            onClick = onRetry,
+                            modifier = Modifier.focusRing()
+                        ) { Text(stringResource(R.string.action_retry)) }
                     }
 
                     state.items.isEmpty() -> EmptyState(
@@ -183,7 +187,8 @@ fun TimelineExplorerContent(
                                     // Disabled mid-refresh too: the cursor belongs to the page it was returned with.
                                     Button(
                                         onClick = onLoadMore,
-                                        enabled = !state.isLoadingMore && !state.isLoading
+                                        enabled = !state.isLoadingMore && !state.isLoading,
+                                        modifier = Modifier.focusRing()
                                     ) {
                                         Text(stringResource(R.string.action_load_more))
                                     }
@@ -202,10 +207,13 @@ fun TimelineExplorerContent(
             title = { Text(stringResource(R.string.reminder_completion_undo_title)) },
             text = { Text(stringResource(R.string.reminder_completion_undo_confirm)) },
             confirmButton = {
-                TextButton(onClick = {
-                    pendingUndoCompletionId = null
-                    onUndoCompletion(completionId)
-                }) {
+                TextButton(
+                    onClick = {
+                        pendingUndoCompletionId = null
+                        onUndoCompletion(completionId)
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(
                         stringResource(R.string.reminder_completion_undo),
                         color = MaterialTheme.colorScheme.error
@@ -213,7 +221,10 @@ fun TimelineExplorerContent(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingUndoCompletionId = null }) {
+                TextButton(
+                    onClick = { pendingUndoCompletionId = null },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -225,7 +236,7 @@ fun TimelineExplorerContent(
     val listError = state.error?.localizedMessage()
     if (listError != null && state.items.isNotEmpty()) {
         LaunchedEffect(listError) {
-            snackbarHostState.showSnackbar(listError)
+            snackbarHostState.showErrorSnackbar(listError)
             currentOnErrorShown.value()
         }
     }
@@ -253,13 +264,15 @@ private fun TimelineExplorerFilters(
             FilterChip(
                 selected = types.isEmpty(),
                 onClick = { onTypesChange(emptySet()) },
-                label = { Text(stringResource(R.string.timeline_all_types)) }
+                label = { Text(stringResource(R.string.timeline_all_types)) },
+                modifier = Modifier.focusRing()
             )
             TimelineTypes.ALL.forEach { type ->
                 FilterChip(
                     selected = type in types,
                     onClick = { onTypesChange(if (type in types) types - type else types + type) },
-                    label = { Text(stringResource(timelineTypeLabel(type))) }
+                    label = { Text(stringResource(timelineTypeLabel(type))) },
+                    modifier = Modifier.focusRing()
                 )
             }
         }
@@ -277,7 +290,8 @@ private fun TimelineExplorerFilters(
                 FilterChip(
                     selected = b == bucket,
                     onClick = { onBucketChange(b) },
-                    label = { Text(stringResource(timelineBucketLabel(b))) }
+                    label = { Text(stringResource(timelineBucketLabel(b))) },
+                    modifier = Modifier.focusRing()
                 )
             }
         }

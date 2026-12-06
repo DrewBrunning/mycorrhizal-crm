@@ -1797,6 +1797,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /users/favorite-countries:
+    get:
+      summary: Get the account's favourite countries
+      operationId: getFavoriteCountries
+      tags:
+        - Users
+      description: |
+        The ordered list of ISO 3166-1 alpha-2 codes the country pickers float to
+        the top (issue #3206). Empty until the user chooses; never null.
+        Display-only: it changes no stored address.
+      responses:
+        "401":
+          description: Not authenticated (missing or invalid session cookie or full-scope bearer token).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "200":
+          description: The favourite countries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoriteCountriesResponse"
+    patch:
+      summary: Replace the account's favourite countries
+      operationId: updateFavoriteCountries
+      tags:
+        - Users
+      description: |
+        Replaces the whole list. At most 20 upper-case ISO 3166-1 alpha-2 codes,
+        no duplicates; the order is kept. An explicit empty array clears the
+        list; an absent or null field is a 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FavoriteCountriesInput"
+      responses:
+        "200":
+          description: List replaced.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/FavoriteCountriesResponse"
+                  - type: object
+                    properties:
+                      message: { type: string }
+        "400":
+          description: Missing field, more than 20 entries, an unknown or non-upper-case code, or a duplicate.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /users/hide-empty-fields:
     patch:
       summary: Set the account-wide hide-empty display default
@@ -2261,6 +2316,9 @@ paths:
                 reach_out_suggestions_total: 0
                 contact_sync_conflicts_total: 0
                 data_decay_overdue_total: 0
+                contacts_total: 1
+                favorites_total: 0
+                reminders_due_week_total: 1
 
   # --- Contacts ---
   /contacts:
@@ -2565,6 +2623,75 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /contacts/counts:
+    get:
+      summary: Count contacts for the list's quick filters
+      operationId: getContactCounts
+      tags:
+        - Contacts
+      description: >
+        Issue #3255: the three quick-filter totals for the same row set
+        GET /contacts is browsing. Accepts the list's search (with `q` as an
+        alias), circle and archived/include_archived params with identical
+        semantics, and reuses the list handler's filter builder, so each count
+        equals the list's include_total with that pill's predicate applied on
+        top of the current filters. Ownership is scoped by user_id. Contact
+        rows carry no sensitivity tier, so include_sensitive is accepted for
+        query-surface parity and cannot change a count; the list is an
+        owner-view, not a sensitivity-filtered export. A missing or invalid
+        filter is the same 400 the list returns.
+      parameters:
+        - name: search
+          in: query
+          description: Free-text filter, exactly as GET /contacts' search.
+          schema: { type: string }
+        - name: q
+          in: query
+          description: Alias for search (used when search is absent).
+          schema: { type: string }
+        - name: circle
+          in: query
+          description: Circle NAME, exactly as GET /contacts' circle filter.
+          schema: { type: string }
+        - name: archived
+          in: query
+          description: When true (and include_archived is not set), count only archived contacts.
+          schema: { type: boolean, default: false }
+        - name: include_archived
+          in: query
+          description: When true, include archived contacts in every count.
+          schema: { type: boolean, default: false }
+        - name: include_sensitive
+          in: query
+          description: >
+            Accepted for parity with the other owner-view query surfaces.
+            Contact counts have no sensitivity dimension, so this flag cannot
+            change the result.
+          schema: { type: boolean, default: false }
+      responses:
+        "401":
+          description: Not authenticated (missing or invalid session cookie or full-scope bearer token).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "400":
+          description: An invalid filter value (the same validation and error shape GET /contacts returns).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "200":
+          description: The three quick-filter totals.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactCounts"
+              example:
+                all: 42
+                favorites: 7
+                has_contact_info: 31
 
   /contacts/circles:
     get:
@@ -5351,6 +5478,40 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/ShareBlock"
+    post:
+      summary: Block a sender, ending every share from them (recipient)
+      operationId: createShareBlock
+      tags:
+        - Share Grants
+      description: >-
+        Blocks the user for you without needing a pending grant to decline, so a
+        sender can be blocked after you accepted. Ends every pending or active
+        grant and pending one-time share from them as declined, exactly like a
+        declining block. Idempotent: blocking again returns the same block. The
+        sender is not told. `404 share_grant_not_found`, identical for an unknown
+        user, yourself, or a user who has not shared anything with you.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareBlockInput"
+      responses:
+        "200":
+          description: The block (new or existing).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  block:
+                    $ref: "#/components/schemas/ShareBlock"
+        "404":
+          description: "The identical 404 share_grant_not_found for an unknown user, yourself, or a user who has shared nothing with you."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /share-grants/blocks/{user_id}:
     parameters:
       - name: user_id
@@ -8066,6 +8227,15 @@ paths:
           in: query
           description: When true, also returns a members array for the page's households.
           schema: { type: boolean, default: false }
+        - name: member_vcard_uid
+          in: query
+          description: >
+            When set, returns only the caller's households that contain this
+            contact (matched on the contact's vCard UID). An unknown UID, or
+            one that only appears in another user's households, yields an
+            empty list (200), never an error. Combines with include_members,
+            which still returns every member of the matching households.
+          schema: { type: string, format: uuid }
       responses:
         "401":
           description: Not authenticated (missing or invalid session cookie or full-scope bearer token).
@@ -8159,7 +8329,13 @@ paths:
       operationId: updateHousehold
       tags:
         - Households
-      description: Only name, type, and address are editable; membership lives in the member endpoints.
+      description: >
+        Only name, type, and address are editable; membership lives in the
+        member endpoints. The address follows absent-means-unchanged
+        semantics: a body with no `address` key leaves the stored address
+        untouched (so a rename or type change from a client that does not
+        know about addresses never erases it), `"address": null` clears it,
+        and an address object replaces it.
       requestBody:
         required: true
         content:
@@ -17357,6 +17533,23 @@ components:
           type: array
           items: { type: string, maxLength: 50 }
           description: "Nil/absent resets to the client default set."
+    FavoriteCountriesInput:
+      type: object
+      required: [favorite_countries]
+      properties:
+        favorite_countries:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          example: ["JP", "US"]
+          items: { type: string, pattern: "^[A-Z]{2}$", description: "ISO 3166-1 alpha-2 country code." }
+    FavoriteCountriesResponse:
+      type: object
+      required: [favorite_countries]
+      properties:
+        favorite_countries:
+          type: array
+          items: { type: string, pattern: "^[A-Z]{2}$" }
     HideEmptyFieldsInput:
       type: object
       required: [hide_empty_fields]
@@ -17523,6 +17716,10 @@ components:
             allow_dav_password:
               type: boolean
               description: Whether the account password may authenticate CardDAV/CalDAV when no second factor is enrolled (issue #2010).
+            favorite_countries:
+              type: array
+              items: { type: string }
+              description: Ordered favourite ISO 3166-1 alpha-2 country codes for the pickers (issue #3206); empty, never null.
     CardDAVSyncScopeInput:
       type: object
       required: [mode]
@@ -17736,6 +17933,26 @@ components:
             returned by ?since= as a soft-deleted contact. Never set on a
             plain list request.
           default: false
+    ContactCounts:
+      type: object
+      description: >
+        Issue #3255: counts for the Contacts page's All / Favorites /
+        Has contact info pills over the list's current search/circle/archive
+        filters.
+      required: [all, favorites, has_contact_info]
+      properties:
+        all:
+          type: integer
+          minimum: 0
+          description: Contacts matching the current base filters.
+        favorites:
+          type: integer
+          minimum: 0
+          description: Base-filtered contacts with is_favorite=true.
+        has_contact_info:
+          type: integer
+          minimum: 0
+          description: Base-filtered contacts with at least one non-empty email, phone or URL.
     ContactSummaryWithRelations:
       description: >
         ContactSummary extended with the sub-resource arrays requested via
@@ -17829,7 +18046,7 @@ components:
         Read-only M3 dashboard composite (GET /dashboard). Pure aggregation
         of existing per-user queries; every block is always present and
         serializes as `[]` when empty, never `null`/absent.
-      required: [birthdays, random_contacts, upcoming_reminders, overdue, favorites, reach_out_suggestions, contact_sync_conflicts, data_decay_overdue, birthdays_total, upcoming_reminders_total, overdue_total, reach_out_suggestions_total, contact_sync_conflicts_total, data_decay_overdue_total]
+      required: [birthdays, random_contacts, upcoming_reminders, overdue, favorites, reach_out_suggestions, contact_sync_conflicts, data_decay_overdue, birthdays_total, upcoming_reminders_total, overdue_total, reach_out_suggestions_total, contact_sync_conflicts_total, data_decay_overdue_total, contacts_total, favorites_total, reminders_due_week_total]
       properties:
         birthdays_total: { type: integer, description: "Issue #1791: size of `birthdays` before the server-side cap (25). Equals its length when not truncated." }
         upcoming_reminders_total: { type: integer, description: "Issue #1791: size of `upcoming_reminders` before the server-side cap (25)." }
@@ -17837,6 +18054,9 @@ components:
         reach_out_suggestions_total: { type: integer, description: "Issue #1791: size of `reach_out_suggestions` before the server-side cap (25)." }
         contact_sync_conflicts_total: { type: integer, description: "Issue #1791: size of `contact_sync_conflicts` before the server-side cap (25)." }
         data_decay_overdue_total: { type: integer, description: "Issue #1791: size of `data_decay_overdue` before the server-side cap (25)." }
+        contacts_total: { type: integer, description: "Issue #3254: the caller's non-archived contacts (the contacts list's default total)." }
+        favorites_total: { type: integer, description: "Issue #3254: the caller's non-archived favorite contacts; the true count behind the capped `favorites` block." }
+        reminders_due_week_total: { type: integer, description: "Issue #3254: open reminders due from the start of the viewer's today through the end of day 7 (viewer time zone). Excludes overdue reminders, unlike `upcoming_reminders_total`." }
         birthdays:
           type: array
           items: { $ref: "#/components/schemas/Birthday" }
@@ -18923,6 +19143,7 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
+        from_user_id: { type: integer, description: "The sender's user id, the value POST /share-grants/blocks takes (issue #2745)." }
         from_username: { type: string }
         entity_type: { type: string, enum: [contact, note, activity, circle] }
         label:
@@ -18957,6 +19178,11 @@ components:
           items: { type: string }
         expires_at: { type: string, format: date-time, nullable: true }
         revoked_at: { type: string, format: date-time, nullable: true }
+    ShareBlockInput:
+      type: object
+      required: [user_id]
+      properties:
+        user_id: { type: integer, minimum: 1 }
     ShareBlock:
       type: object
       properties:
@@ -19080,6 +19306,10 @@ components:
           $ref: "#/components/schemas/Address"
     HouseholdInput:
       type: object
+      description: >
+        address semantics: on create, absent or null means none. On update,
+        absent leaves the stored address unchanged, an explicit null clears
+        it, and an object replaces it.
       required: [name, type]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
@@ -22176,6 +22406,22 @@ components:
         lastname: { type: string, maxLength: 100 }
         email: { type: string, maxLength: 254 }
         phone: { type: string, maxLength: 50 }
+        birthday:
+          type: string
+          maxLength: 32
+          description: >
+            Issue #2720 — repairs or clears the row's birthday. Parsed like the
+            importer's own (YYYY-MM-DD, --MM-DD without a year, or the legacy
+            DD.MM.YYYY / DD.MM.). An empty string clears it; absent leaves it
+            unchanged. Unlike the other fields it applies to any row that is
+            imported, not only rows with validation errors, and a repaired date
+            drops that row's date warning. An impossible date is a 400 on
+            `row_edits[i].birthday` with reason code `import_row_date_invalid`
+            and nothing is imported.
+        anniversary:
+          type: string
+          maxLength: 32
+          description: Issue #2720 — as birthday, for the anniversary.
     ImportFieldMapping:
       type: object
       required: [property_name, action]

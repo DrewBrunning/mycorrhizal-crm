@@ -42,6 +42,7 @@ permissions:
 jobs:
   mutate:
     name: Mutation test (${{ matrix.scope }})
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     # controllers-delete-cascade and services-import each carry their whole
     # package's existing (real-sqlite) test suite as the per-mutant retest

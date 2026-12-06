@@ -29,6 +29,7 @@ permissions:
 jobs:
   trufflehog:
     name: Scan git history (verified secrets)
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     timeout-minutes: 20
 

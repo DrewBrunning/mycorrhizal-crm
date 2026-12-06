@@ -42,6 +42,22 @@ data class DashboardTotals(
     val dataDecayOverdue: Int? = null
 )
 
+/**
+ * Issue #3257 (web #3254): the counts behind the one-line summary strip. `null`
+ * = the server did not say (older server). A part with a null or non-positive
+ * count is omitted from the line; [isEmpty] means the whole line renders nothing.
+ */
+data class DashboardSummary(
+    val contacts: Int? = null,
+    val favorites: Int? = null,
+    val remindersDueWeek: Int? = null
+) {
+    val showContacts: Boolean get() = (contacts ?: 0) > 0
+    val showFavorites: Boolean get() = (favorites ?: 0) > 0
+    val showRemindersDueWeek: Boolean get() = (remindersDueWeek ?: 0) > 0
+    val isEmpty: Boolean get() = !showContacts && !showFavorites && !showRemindersDueWeek
+}
+
 /** The only `days` windows `GET /occasions/upcoming` accepts. */
 internal val DASHBOARD_OCCASION_WINDOWS = listOf(30, 90)
 
@@ -69,6 +85,8 @@ data class DashboardUiState(
     val occasionsError: ApiError? = null,
     /** Issue #1824: pre-cap block sizes for the "Showing N of M" captions. */
     val totals: DashboardTotals = DashboardTotals(),
+    /** Issue #3257: counts for the summary line under the title; from the same composite call. */
+    val summary: DashboardSummary = DashboardSummary(),
     val isLoading: Boolean = false,
     /** The dashboard-wide load failure; the screen replaces the widgets with an error + retry. */
     val error: ApiError? = null,
@@ -175,6 +193,11 @@ class DashboardViewModel @Inject constructor(
                                 overdue = dashboard.overdueTotal,
                                 reachOutSuggestions = dashboard.reachOutSuggestionsTotal,
                                 dataDecayOverdue = dashboard.dataDecayOverdueTotal
+                            ),
+                            summary = DashboardSummary(
+                                contacts = dashboard.contactsTotal,
+                                favorites = dashboard.favoritesTotal,
+                                remindersDueWeek = dashboard.remindersDueWeekTotal
                             )
                         )
                     }

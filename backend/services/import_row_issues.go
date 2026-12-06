@@ -7,6 +7,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"mycorrhizal/contactmodel"
+	apperrors "mycorrhizal/errors"
 	"mycorrhizal/middleware"
 	"mycorrhizal/models"
 )
@@ -27,9 +28,16 @@ const (
 // diagnostic (concept birthday|anniversary) on a row that has just been
 // imported, so the final report and the persisted import run show what the
 // preview warned about. Call it only after the row's create/update succeeded.
-func reportImportWarnings(result *models.ImportResult, p models.ImportRowPreview) {
+func reportImportWarnings(result *models.ImportResult, p models.ImportRowPreview, edits map[int]models.ImportRowEdit) {
+	edit := edits[p.RowIndex]
 	for _, d := range p.Diagnostics {
 		if d.Severity != "warn" || (d.Concept != importDateConceptBirthday && d.Concept != importDateConceptAnniversary) {
+			continue
+		}
+		// Issue #2720: a date the user repaired or cleared in the review is
+		// no longer a loss to report.
+		if (d.Concept == importDateConceptBirthday && edit.Birthday != nil) ||
+			(d.Concept == importDateConceptAnniversary && edit.Anniversary != nil) {
 			continue
 		}
 		iss := importIssueFor(p, importIssueWarning, d.Message)
@@ -134,6 +142,84 @@ func applyImportRowEdit(base models.Contact, e models.ImportRowEdit) models.Cont
 	return c
 }
 
+// validateImportRowDateEdits rejects the whole confirm with a 400 field error
+// (issue #2720) when any edit carries a birthday/anniversary that the importer
+// would not accept, so nothing is written and the session stays consumable.
+func validateImportRowDateEdits(edits []models.ImportRowEdit) *apperrors.AppError {
+	for i, e := range edits {
+		for _, f := range []struct {
+			name string
+			v    *string
+		}{{"birthday", e.Birthday}, {"anniversary", e.Anniversary}} {
+			if _, ok := parseImportEditDate(f.v); !ok {
+				return apperrors.ErrInvalidInput(fmt.Sprintf("row_edits[%d].%s", i, f.name), "Not a valid date. Use YYYY-MM-DD, or --MM-DD without a year").
+					WithReason(apperrors.ReasonImportRowDateInvalid, map[string]any{"row": e.RowIndex + 1})
+			}
+		}
+	}
+	return nil
+}
+
+// parseImportEditDate parses an edited date the way the importer does
+// (NormalizeBirthday then a real-calendar check). A nil pointer is "no edit"
+// and an empty value is the explicit clear; both are valid and yield "".
+func parseImportEditDate(v *string) (string, bool) {
+	if v == nil {
+		return "", true
+	}
+	n := NormalizeBirthday(*v)
+	if n == "" {
+		return "", true
+	}
+	return n, isValidCalendarDate(n)
+}
+
+// applyImportDateEdit returns base with the edit's birthday/anniversary set or
+// cleared. The flat column is always set; for a Card-backed row (VCF,
+// JSContact, device records) the Card's birth/wedding anniversary is replaced
+// too, since the Card is authoritative on save. The Card slice is copied so the
+// session's stored contact is never mutated.
+func applyImportDateEdit(base models.Contact, e models.ImportRowEdit, cardBacked bool) models.Contact {
+	c := base
+	if v, ok := parseImportEditDate(e.Birthday); e.Birthday != nil && ok {
+		c.Birthday = v
+		if cardBacked {
+			setCardAnniversary(&c, "birth", v)
+		}
+	}
+	if v, ok := parseImportEditDate(e.Anniversary); e.Anniversary != nil && ok {
+		c.Anniversary = v
+		if cardBacked {
+			setCardAnniversary(&c, "wedding", v)
+		}
+	}
+	return c
+}
+
+// setCardAnniversary replaces every Card anniversary of kind with one for the
+// ISO date value (or none when value is empty).
+func setCardAnniversary(c *models.Contact, kind, value string) {
+	kept := make([]contactmodel.Anniversary, 0, len(c.Card.Anniversaries)+1)
+	for _, a := range c.Card.Anniversaries {
+		if a.Kind != kind {
+			kept = append(kept, a)
+		}
+	}
+	if value != "" {
+		pd := &contactmodel.PartialDate{CalendarScale: "gregorian"}
+		if strings.HasPrefix(value, "--") {
+			m, d := atoi2(value[2:4]), atoi2(value[5:7])
+			pd.Month, pd.Day = &m, &d
+		} else {
+			y := atoi2(value[0:2])*100 + atoi2(value[2:4])
+			m, d := atoi2(value[5:7]), atoi2(value[8:10])
+			pd.Year, pd.Month, pd.Day = &y, &m, &d
+		}
+		kept = append(kept, contactmodel.Anniversary{Kind: kind, Date: contactmodel.AnniversaryDate{Partial: pd}})
+	}
+	c.Card.Anniversaries = kept
+}
+
 // editEmail replaces the first invalid email (else the first) with value, or
 // removes it when value is empty. The Card entry holding the old address is
 // updated alongside.
@@ -227,12 +313,12 @@ func importRowEditMap(edits []models.ImportRowEdit) map[int]models.ImportRowEdit
 // resolveErrorRow decides what happens to a row that failed preview validation
 // when the user asked to add/update it. With a valid edit it returns the fixed
 // contact; otherwise it returns a non-empty reason and the row is skipped.
-func resolveErrorRow(preview models.ImportRowPreview, base models.Contact, edits map[int]models.ImportRowEdit) (models.Contact, string) {
+func resolveErrorRow(preview models.ImportRowPreview, base models.Contact, edits map[int]models.ImportRowEdit, cardBacked bool) (models.Contact, string) {
 	edit, ok := edits[preview.RowIndex]
 	if !ok {
 		return base, strings.Join(preview.ValidationErrors, "; ")
 	}
-	fixed := applyImportRowEdit(base, edit)
+	fixed := applyImportRowEdit(applyImportDateEdit(base, edit, cardBacked), edit)
 	applyImportNameFallback(&fixed)
 	if errs := ValidateImportedContact(&fixed); len(errs) > 0 {
 		return base, "Still invalid after edit: " + strings.Join(errs, "; ")

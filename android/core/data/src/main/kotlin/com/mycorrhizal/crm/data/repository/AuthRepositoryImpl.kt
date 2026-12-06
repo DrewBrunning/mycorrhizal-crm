@@ -319,6 +319,12 @@ class AuthRepositoryImpl @Inject constructor(
         return Result.success(response.enabledContactFields)
     }
 
+    override suspend fun getFavoriteCountries(): Result<List<String>> {
+        val result = apiClient.getFavoriteCountries()
+        val response = result.getOrElse { return Result.failure(it.toApiError()) }
+        return Result.success(response.favoriteCountries)
+    }
+
     override suspend fun updateEnabledContactFields(fields: List<String>): Result<List<String>> {
         val result = apiClient.updateEnabledContactFields(fields)
         val response = result.getOrElse { return Result.failure(it.toApiError()) }

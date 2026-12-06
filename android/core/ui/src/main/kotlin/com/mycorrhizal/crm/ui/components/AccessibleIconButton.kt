@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.ui.components
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
@@ -41,7 +42,7 @@ fun AccessibleIconButton(
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(MIN_TOUCH_TARGET),
+        modifier = modifier.size(MIN_TOUCH_TARGET).focusRing(shape = CircleShape),
         enabled = enabled,
         colors = colors,
         interactionSource = interactionSource,

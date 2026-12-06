@@ -13,6 +13,7 @@ import {
   uploadVCFForImport,
 } from '../api/import';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import { DateFormatProvider } from '../DateFormatProvider';
 import i18n from '../i18n/config';
 import { expectValidAriaReferences } from '../testSupport/a11y';
 import { expectNoA11yViolations } from '../testSupport/axe';
@@ -83,10 +84,23 @@ function renderDialog(props: Partial<React.ComponentProps<typeof ImportContactsD
     ...props,
   };
   return render(
-    <SnackbarProvider>
-      <ImportContactsDialog {...defaults} />
-    </SnackbarProvider>,
+    <DateFormatProvider>
+      <SnackbarProvider>
+        <ImportContactsDialog {...defaults} />
+      </SnackbarProvider>
+    </DateFormatProvider>,
   );
+}
+
+// Issue #3239: the stepper must expose the full list and exactly one current
+// step to assistive technology, not just the visual label.
+function expectStepperStep(total: number, currentIndex: number) {
+  const list = screen.getByRole('list', { name: 'Import Contacts' });
+  const items = within(list).getAllByRole('listitem');
+  expect(items).toHaveLength(total);
+  const current = items.filter((item) => item.getAttribute('aria-current') === 'step');
+  expect(current).toHaveLength(1);
+  expect(current[0]).toBe(items[currentIndex]);
 }
 
 // Simulates picking a file through the hidden <input type="file"> — this
@@ -96,6 +110,12 @@ function selectFile(file: File) {
   const input = document.getElementById('import-file-input') as HTMLInputElement;
   Object.defineProperty(input, 'files', { value: [file], configurable: true });
   fireEvent.change(input);
+}
+
+// The heading's text is split across an <abbr> for CSV/VCF (#3236), so RTL's
+// getByText cannot match it; the accessible name joins the fragments again.
+function uploadHeading() {
+  return screen.getByRole('heading', { level: 3, name: /drag and drop a csv or vcf/i });
 }
 
 // T96: the backend always emits merge_diff/batch_duplicate_of on preview rows
@@ -144,7 +164,7 @@ async function loadPreview(rows: ImportRowPreview[]) {
 
 test('shows the upload dropzone by default', () => {
   renderDialog();
-  expect(screen.getByText(/drag and drop a csv or vcf file/i)).toBeInTheDocument();
+  expect(uploadHeading()).toBeInTheDocument();
 });
 
 test('rejects an unsupported file extension before calling the API', async () => {
@@ -165,7 +185,7 @@ test('the upload heading is an h3 under the dialog title', () => {
   renderDialog();
 
   const title = screen.getByRole('heading', { level: 2, name: 'Import Contacts' });
-  const heading = screen.getByRole('heading', { level: 3, name: /drag and drop a csv or vcf/i });
+  const heading = uploadHeading();
   expect(title.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
@@ -200,6 +220,8 @@ test('CSV upload walks through mapping, preview, and confirm', async () => {
   const onImportComplete = vi.fn();
   renderDialog({ onImportComplete });
 
+  expectStepperStep(4, 0);
+
   selectFile(
     new File(['Name,Email\nAda Lovelace,ada@example.com'], 'contacts.csv', { type: 'text/csv' }),
   );
@@ -208,6 +230,7 @@ test('CSV upload walks through mapping, preview, and confirm', async () => {
   await waitFor(() => expect(screen.getByText('Name')).toBeInTheDocument());
   expect(screen.getAllByText('Email').length).toBeGreaterThanOrEqual(1);
   expect(uploadCSVForImport).toHaveBeenCalledTimes(1);
+  expectStepperStep(4, 1);
 
   fireEvent.click(screen.getByRole('button', { name: /continue/i }));
 
@@ -217,6 +240,7 @@ test('CSV upload walks through mapping, preview, and confirm', async () => {
     { csv_column: 'Name', contact_field: 'firstname', group: 0 },
     { csv_column: 'Email', contact_field: 'email', group: 0 },
   ]);
+  expectStepperStep(4, 2);
 
   fireEvent.click(screen.getByRole('button', { name: /apply decision/i }));
 
@@ -224,6 +248,7 @@ test('CSV upload walks through mapping, preview, and confirm', async () => {
   await waitFor(() => expect(screen.getByText('1 contact created')).toBeInTheDocument());
   expect(confirmImport).toHaveBeenCalledWith('sess-1', [{ row_index: 0, action: 'add' }]);
   expect(onImportComplete).toHaveBeenCalled();
+  expectStepperStep(4, 3);
 });
 
 test('mapping step blocks Continue until at least one column is mapped', async () => {
@@ -606,7 +631,7 @@ test('an upload failure surfaces the error without advancing the step', async ()
 
   await waitFor(() => expect(screen.getByText('server exploded')).toBeInTheDocument());
   // Still on the upload step — the dropzone is still showing.
-  expect(screen.getByText(/drag and drop a csv or vcf file/i)).toBeInTheDocument();
+  expect(uploadHeading()).toBeInTheDocument();
 });
 
 // #2688 / backend #2814: a binary file renamed .csv is refused with the reason
@@ -633,7 +658,7 @@ test('a non-text file renamed .csv shows the localized import_csv_not_text messa
   ).toBeInTheDocument();
   expect(screen.queryByText('file is not a text CSV')).not.toBeInTheDocument();
   // Still on the upload step.
-  expect(screen.getByText(/drag and drop a csv or vcf file/i)).toBeInTheDocument();
+  expect(uploadHeading()).toBeInTheDocument();
 });
 
 test('a preview-generation failure surfaces the error and leaves the mapping step in place', async () => {
@@ -1300,7 +1325,7 @@ test('dropping a CSV on the dropzone uploads it; dragging highlights and leaving
   });
   renderDialog();
   // The drag events bubble from the label up to the dropzone's handlers.
-  const target = screen.getByText(/drag and drop a csv or vcf file/i);
+  const target = uploadHeading();
 
   fireEvent.dragOver(target);
   fireEvent.dragLeave(target);
@@ -1313,7 +1338,7 @@ test('dropping a CSV on the dropzone uploads it; dragging highlights and leaving
 
 test('dropping something that is not a file does nothing', () => {
   renderDialog();
-  fireEvent.drop(screen.getByText(/drag and drop a csv or vcf file/i), {
+  fireEvent.drop(uploadHeading(), {
     dataTransfer: { files: [] },
   });
   expect(uploadCSVForImport).not.toHaveBeenCalled();
@@ -1391,7 +1416,7 @@ test('drag and drop onto the zone still uploads', async () => {
     error_count: 0,
   });
   renderDialog();
-  const zone = screen.getByText(/drag and drop a csv or vcf file/i).parentElement as HTMLElement;
+  const zone = uploadHeading().parentElement as HTMLElement;
   const file = new File(['BEGIN:VCARD\nEND:VCARD'], 'a.vcf', { type: 'text/vcard' });
   fireEvent.drop(zone, { dataTransfer: { files: [file] } });
   await waitFor(() => expect(uploadVCFForImport).toHaveBeenCalledWith(file));
@@ -1431,12 +1456,62 @@ test('Cancel on the mapping step releases the upload session', async () => {
   expect(cancelImportSession).toHaveBeenCalledWith('sess-1');
 });
 
-test('Back from the mapping step to upload releases the session, and Close then does not repeat it', async () => {
+// --- Issue #3212 (WCAG 3.3.7 Redundant Entry): Back keeps the file ----------
+
+test('Back from the mapping step keeps the file and mapping; Continue returns without re-selecting', async () => {
+  await loadMapping();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Map column Email to' }));
+  fireEvent.click(await screen.findByRole('option', { name: '-- Ignore --' }));
+  fireEvent.click(screen.getByRole('button', { name: /^back$/i }));
+
+  // The upload step names the file already chosen and offers to carry on.
+  expect(screen.getByText('c.csv')).toBeInTheDocument();
+  expect(cancelImportSession).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /continue with this file/i }));
+
+  // Back on the mapping step with the user's choice intact and no new upload.
+  expect(screen.getByText('Sample')).toBeInTheDocument();
+  expect(uploadCSVForImport).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('combobox', { name: 'Map column Email to' })).toHaveTextContent(
+    '-- Ignore --',
+  );
+});
+
+test('Back from the VCF preview keeps the file and the row decisions', async () => {
+  await loadPreview([row({ parsed_contact: { firstname: 'Ada' } })]);
+  fireEvent.click(screen.getByRole('button', { name: /^back$/i }));
+
+  expect(screen.getByText('contact.vcf')).toBeInTheDocument();
+  expect(cancelImportSession).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /continue with this file/i }));
+
+  expect(screen.getByText('Resolve all as merged')).toBeInTheDocument();
+  expect(uploadVCFForImport).toHaveBeenCalledTimes(1);
+});
+
+test('Back keeps the session until Cancel releases it exactly once', async () => {
   await loadMapping();
   fireEvent.click(screen.getByRole('button', { name: /^back$/i }));
-  expect(cancelImportSession).toHaveBeenCalledWith('sess-1');
-  expect(screen.getByRole('button', { name: /choose file/i })).toBeInTheDocument();
+  expect(cancelImportSession).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
+  expect(cancelImportSession).toHaveBeenCalledTimes(1);
+  expect(cancelImportSession).toHaveBeenCalledWith('sess-1');
+});
+
+test('choosing a different file after Back releases the previous session', async () => {
+  await loadMapping();
+  fireEvent.click(screen.getByRole('button', { name: /^back$/i }));
+  expect(cancelImportSession).not.toHaveBeenCalled();
+  vi.mocked(uploadCSVForImport).mockResolvedValue({
+    session_id: 'sess-2',
+    headers: ['Name'],
+    suggested_mappings: [{ csv_column: 'Name', contact_field: 'firstname', group: 0 }],
+    row_count: 1,
+    sample_data: [['Grace']],
+  });
+  selectFile(new File(['Name\nGrace'], 'other.csv', { type: 'text/csv' }));
+  await waitFor(() => expect(cancelImportSession).toHaveBeenCalledWith('sess-1'));
+  await waitFor(() => expect(screen.getByText('Grace')).toBeInTheDocument());
   expect(cancelImportSession).toHaveBeenCalledTimes(1);
 });
 
@@ -1919,4 +1994,61 @@ test('has no structural axe violations and valid ARIA references on the upload s
   renderDialog();
   expectValidAriaReferences(document.body);
   await expectNoA11yViolations();
+});
+
+// --- #2720: date rows in the fix form ------------------------------------------
+
+test('a birthday warning offers a Fix date form and the typed date travels as a row edit', async () => {
+  await loadPreview([
+    row({ parsed_contact: { firstname: 'Ada', lastname: 'Lovelace' }, diagnostics: [BDAY_DIAG] }),
+  ]);
+  vi.mocked(confirmVCFImport).mockResolvedValue({
+    total_processed: 1,
+    created: 1,
+    updated: 0,
+    skipped: 0,
+    errors: [],
+    issues: [],
+  });
+  const card = screen.getByRole('group', { name: 'Ada Lovelace' });
+  fireEvent.click(within(card).getByRole('button', { name: 'Fix date' }));
+  // Only the warned date is offered, not the name/email/phone fields.
+  expect(within(card).queryByLabelText('First name')).not.toBeInTheDocument();
+  expect(within(card).queryByLabelText('Anniversary')).not.toBeInTheDocument();
+  fireEvent.change(within(card).getByRole('textbox', { name: 'Birthday' }), {
+    target: { value: '10.12.1815' },
+  });
+  fireEvent.click(within(card).getByRole('button', { name: 'Save fix' }));
+
+  // The repaired concept's warning is replaced by the saved-fix note.
+  expect(within(card).queryByText('Birthday not imported: invalid value')).not.toBeInTheDocument();
+  expect(within(card).getByText('Date fix saved')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: /apply decision/i }));
+  await waitFor(() => expect(confirmVCFImport).toHaveBeenCalled());
+  expect(confirmVCFImport).toHaveBeenCalledWith(
+    'sess-test',
+    [{ row_index: 0, action: 'add' }],
+    [],
+    [{ row_index: 0, birthday: '1815-12-10' }],
+  );
+});
+
+test('a row without a date warning has no Fix date button', async () => {
+  await loadPreview([row({ parsed_contact: { firstname: 'Ada', lastname: 'Lovelace' } })]);
+  expect(screen.queryByRole('button', { name: 'Fix date' })).not.toBeInTheDocument();
+});
+
+test('an error row with a date warning shows name and date fields in one form', async () => {
+  await loadPreview([
+    row({
+      parsed_contact: { firstname: '', lastname: '', organization: 'Acme' },
+      validation_errors: ['First name is required'],
+      diagnostics: [{ ...BDAY_DIAG, concept: 'anniversary' }],
+    }),
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Fix this row' }));
+  expect(screen.getByLabelText('First name')).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Anniversary' })).toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'Birthday' })).not.toBeInTheDocument();
 });

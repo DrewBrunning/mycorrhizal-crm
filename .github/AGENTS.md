@@ -94,6 +94,19 @@ scheduled off-peak: DeepSeek bills 01:00–04:00 and 06:00–10:00 UTC Monday–
 at the peak rate, and both eval workflows run `.github/scripts/deepseek-offpeak.sh`
 before invoking the model.
 
+## Forks
+
+A fork mirrors upstream and must stay green with no accounts, secrets or settings of its own. Push,
+`pull_request` and manual CI runs there. Guard anything else on
+`github.repository == 'DrewBrunning/mycorrhizal-crm'`
+(`backend/internal/compatci/fork_guard_test.go`):
+
+- **Scheduled runs:** root jobs and `always()`-style jobs require
+  `(github.event_name != 'schedule' || github.repository == '…')`.
+- **Publication, release and triage workflows**, or ones needing upstream secrets or settings: list
+  them in the test's `upstreamOnlyWorkflows`.
+- **Third-party account steps** (Codecov): guard the step. The test only detects Codecov.
+
 ## Draft PRs and the heavy-suite gate
 
 Opening many PRs (drafts especially) otherwise queues the whole suite ahead of work that is ready to
@@ -133,6 +146,13 @@ Per-PR cancellation is expected. Every PR-triggered check carries
 its own PR run and never a push/schedule/release run. Preserve that shape; never add
 `cancel-in-progress: true` to release/deploy/publish/promote workflows. `reap-branch-runs.yml` is
 the exception (it is the cleanup job that cancels a closed branch's leftover runs, not a check).
+
+## Issue templates
+
+`.github/ISSUE_TEMPLATE/` holds `bug_report.md`, `feature_request.md`, `adr.md` (decision record, no
+code), `spike.md` (timeboxed; must end in a decision or recorded rejection) and `milestone_gate.md`
+(maintainer-only; leave it alone). Keep each short. No `priority` field and no auto-applied `p*`
+labels: triage owns priority.
 
 ## Workflow-specific notes
 

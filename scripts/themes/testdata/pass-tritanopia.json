@@ -1,6 +1,7 @@
 {
   "id": "pass-tritanopia",
   "label": "Fixture Tritanopia",
+  "description": "Test fixture pass-tritanopia.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",
@@ -199,11 +200,11 @@
       },
       "sunken": {
         "oklch": {
-          "l": 0.9584,
+          "l": 0.9704,
           "c": 0.0086,
           "h": 17.3
         },
-        "hex": "#F7EFEF"
+        "hex": "#FBF3F3"
       }
     },
     "text": {

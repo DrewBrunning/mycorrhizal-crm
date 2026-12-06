@@ -6,8 +6,18 @@
 //   node scripts/themes/standard.mjs assets/themes/*.json   (exit 1 on failure)
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { contrast, hexToOklab, simulateVision } from './color.mjs';
-import { COLOR_ROLES, deriveTheme, getPath, STATUS_ROLES } from './derive.mjs';
+import { contrast, hexToOklab, oklabDistance, simulateVision } from './color.mjs';
+import { deriveTheme, getPath } from './derive.mjs';
+import {
+  COLOR_ROLES,
+  groundPairs,
+  NON_TEXT_ROLES,
+  RULES,
+  STATUS_ROLES,
+  TEXT_ROLES,
+} from './grounds.mjs';
+
+export { NON_TEXT_ROLES, RULES, TEXT_ROLES };
 
 // Colour-vision thresholds (OKLab distance between simulated colours).
 export const VISION_MIN_DELTA = 0.1;
@@ -36,6 +46,8 @@ export const KEY_ROLES = [
 export const DERIVABLE_ROLES = [
   ...COLOR_ROLES.map((r) => `${r}.dark`),
   'surface.sunken',
+  'action.selected',
+  'action.hover',
   'border.subtle',
   'focus.ring',
   'text.onBrand',
@@ -43,35 +55,11 @@ export const DERIVABLE_ROLES = [
 ];
 export const ALL_ROLES = [...KEY_ROLES, ...DERIVABLE_ROLES];
 
-/**
- * Colour roles with two distinct jobs in the app. Text roles are drawn as glyphs,
- * so they are held to the text floor; every fill role is also drawn as a meaningful
- * non-text element (icon, graph mark, switch track, dot), so `main` must clear the
- * 3:1 non-text floor on every painted ground even when it is not text-legible.
- * Secondary is deliberately fill/non-text only (see docs/design/theme-standards.md).
- */
-export const TEXT_ROLES = ['primary', ...STATUS_ROLES];
-export const NON_TEXT_ROLES = COLOR_ROLES;
-
-// [min, max] contrast ranges per tier. max === Infinity means no upper bound.
-const R = (min, max = Infinity) => ({ min, max });
-export const RULES = {
-  standard: {
-    textPrimary: R(7), textSecondary: R(4.5), colourAsText: R(4.5), contrastText: R(4.5),
-    darkAsText: R(4.5), nonText: R(3), focusRing: R(3), borderStrong: R(3), borderSubtle: R(1.2),
-    onBrandMuted: R(4.5), borderWidth: 1, focusRingWidth: 1,
-  },
-  'high-contrast': {
-    textPrimary: R(10, 15), textSecondary: R(7), colourAsText: R(7), contrastText: R(7),
-    darkAsText: R(7), nonText: R(4.5), focusRing: R(4.5), borderStrong: R(4.5), borderSubtle: R(4.5),
-    onBrandMuted: R(7), borderWidth: 2, focusRingWidth: 3,
-  },
-  'low-contrast': {
-    textPrimary: R(3, 6), textSecondary: R(3, 6), colourAsText: R(3, 6), contrastText: R(3),
-    darkAsText: R(3), nonText: R(3), focusRing: R(3), borderStrong: R(3), borderSubtle: R(1.2),
-    onBrandMuted: R(3), borderWidth: 1, focusRingWidth: 1,
-  },
-};
+// Selection grounds (#3100): selected and hovered rows paint opaque per-theme
+// colours. OKLab distance floors, minimum over the three page grounds.
+export const SELECTED_DISTANCE_MIN = 0.02;
+export const HOVER_DISTANCE_MIN = 0.01;
+export const SELECTED_HOVER_DISTANCE_MIN = 0.01;
 
 const fmt = (r) => (r.max === Infinity ? `>=${r.min}` : `${r.min}-${r.max}`);
 const isHex = (v) => typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v);
@@ -83,6 +71,7 @@ export function validateShape(t) {
   if (!t || typeof t !== 'object') return ['theme is not an object'];
   if (typeof t.id !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(t.id)) bad('id must be kebab-case');
   if (typeof t.label !== 'string' || !t.label) bad('label is required');
+  if (typeof t.description !== 'string' || !t.description) bad('description is required');
   if (!GROUPS.includes(t.group)) bad(`group must be one of ${GROUPS.join('|')}`);
   if (!Number.isInteger(t.sortOrder)) bad('sortOrder must be an integer');
   if (!TIERS.includes(t.tier)) bad(`tier must be one of ${TIERS.join('|')}`);
@@ -174,26 +163,23 @@ export function checkTheme(input) {
     const m = t[name];
     const hex = (p) => getPath(m, p).hex;
     // Text, status colours as text and the focus ring must read on every ground the app paints:
-    // the page, the card surface, and the raised surface of dialogs, menus and popovers.
-    const backs = [
-      ['background.default', hex('background.default')],
-      ['background.paper', hex('background.paper')],
-      ['surface.raised', hex('surface.raised')],
-    ];
-    for (const [bn, b] of backs) {
-      need(name, `text.primary on ${bn}`, hex('text.primary'), b, rules.textPrimary);
-      need(name, `text.secondary on ${bn}`, hex('text.secondary'), b, rules.textSecondary);
-      for (const role of TEXT_ROLES) {
-        need(name, `${role}.main as text on ${bn}`, hex(`${role}.main`), b, rules.colourAsText);
-        // Hover/pressed shades are chosen as text too (statusText.ts's warning.dark/error.dark rows).
-        need(name, `${role}.dark as text on ${bn}`, hex(`${role}.dark`), b, rules.darkAsText);
-      }
-      // WCAG 1.4.11: every fill role is also a meaningful icon/mark/control colour.
-      for (const role of NON_TEXT_ROLES)
-        need(name, `${role}.main as element on ${bn}`, hex(`${role}.main`), b, rules.nonText);
-      need(name, `focus.ring on ${bn}`, hex('focus.ring'), b, rules.focusRing);
-      need(name, `border.strong on ${bn}`, hex('border.strong'), b, rules.borderStrong);
+    // the page, the card surface, the raised surface of dialogs, menus and popovers, the inset
+    // wells (surface.sunken, <Surface variant="inset">), and the selected/hovered row colours.
+    const pageGrounds = ['background.default', 'background.paper', 'surface.raised'];
+    const backs = [...pageGrounds, 'surface.sunken'].map((bn) => [bn, hex(bn), true]);
+    backs.push(['action.selected', hex('action.selected'), false], ['action.hover', hex('action.hover'), false]);
+    for (const [bn, b, strong] of backs)
+      for (const p of groundPairs(m, rules, { borderStrong: strong }))
+        need(name, `${p.label} on ${bn}`, p.fg, b, p.range);
+    const dist = (pair, a, b, min) => {
+      const d = oklabDistance(a, b);
+      if (d < min) failures.push({ mode: name, pair, ratio: d, required: `>=${min}` });
+    };
+    for (const g of pageGrounds) {
+      dist(`action.selected distance to ${g}`, hex('action.selected'), hex(g), SELECTED_DISTANCE_MIN);
+      dist(`action.hover distance to ${g}`, hex('action.hover'), hex(g), HOVER_DISTANCE_MIN);
     }
+    dist('action.selected distance to action.hover', hex('action.selected'), hex('action.hover'), SELECTED_HOVER_DISTANCE_MIN);
     for (const role of COLOR_ROLES) {
       need(name, `${role}.contrastText on ${role}.main`, hex(`${role}.contrastText`), hex(`${role}.main`), rules.contrastText);
       // The hover/pressed fill keeps the same label, on a shade derived away from it.

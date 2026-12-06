@@ -135,7 +135,10 @@ fun EmptyState(
                 }
             }
             if (actionLabel != null && onAction != null) {
-                FilledTonalButton(onClick = onAction, modifier = Modifier.padding(top = 16.dp)) {
+                FilledTonalButton(
+                    onClick = onAction,
+                    modifier = Modifier.padding(top = 16.dp).focusRing()
+                ) {
                     Text(actionLabel)
                 }
             }

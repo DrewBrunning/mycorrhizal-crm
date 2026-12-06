@@ -316,6 +316,8 @@ func buildTable(s seeded) map[string]authzRow {
 		"PATCH /api/v1/users/dav-password-policy":          {class: classProtected},
 		"GET /api/v1/users/enabled-contact-fields":         {class: classProtected},
 		"PATCH /api/v1/users/enabled-contact-fields":       {class: classProtected},
+		"GET /api/v1/users/favorite-countries":             {class: classProtected},
+		"PATCH /api/v1/users/favorite-countries":           {class: classProtected},
 		"PATCH /api/v1/users/hide-empty-fields":            {class: classProtected},
 		"GET /api/v1/users/me":                             {class: classProtected},
 		"DELETE /api/v1/account":                           {class: classProtected},
@@ -339,6 +341,7 @@ func buildTable(s seeded) map[string]authzRow {
 
 		// --- contacts (collections + actions) ------------------------------
 		"GET /api/v1/contacts":                            {class: classProtected},
+		"GET /api/v1/contacts/counts":                     {class: classProtected},
 		"GET /api/v1/contacts/circles":                    {class: classProtected},
 		"GET /api/v1/contacts/random":                     {class: classProtected},
 		"GET /api/v1/contacts/map":                        {class: classProtected},
@@ -449,6 +452,7 @@ func buildTable(s seeded) map[string]authzRow {
 		"GET /api/v1/share-grants/blocks":              {class: classProtected},
 		"GET /api/v1/share-grants/notifications":       {class: classProtected},
 		"POST /api/v1/share-grants/notifications/read": {class: classProtected},
+		"POST /api/v1/share-grants/blocks":             {class: classProtected},
 		"DELETE /api/v1/share-grants/blocks/:user_id":  {class: classProtected},
 		"DELETE /api/v1/share-grants/:id":              {class: classItem, probe: "/api/v1/share-grants/" + fabricatedUUID},
 		"PATCH /api/v1/share-grants/:id":               {class: classItem, probe: "/api/v1/share-grants/" + fabricatedUUID},

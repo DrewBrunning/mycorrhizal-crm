@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -27,7 +28,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.OutgoingShareGrant
 import com.mycorrhizal.crm.model.network.ShareGrantEntityTypes
@@ -54,7 +54,10 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.RowAction
 import com.mycorrhizal.crm.ui.components.RowOverflowMenu
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * ADR 0042 decision 12 (owner side): every standing share I have issued with its status, expiry
@@ -88,12 +91,7 @@ fun SharedByMeScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -142,7 +140,8 @@ fun SharedByMeScreen(
                                 }
                                 TextButton(
                                     onClick = viewModel::loadMore,
-                                    enabled = !state.loadingMore
+                                    enabled = !state.loadingMore,
+                                    modifier = Modifier.focusRing()
                                 ) {
                                     Text(stringResource(R.string.action_load_more))
                                 }
@@ -157,7 +156,7 @@ fun SharedByMeScreen(
     state.actionError?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onActionErrorShown()
         }
     }
@@ -252,7 +251,7 @@ private fun OwnerPromptDialog(
                         TextButton(
                             onClick = onOpenContact,
                             enabled = !busy,
-                            modifier = Modifier.testTag("grant-prompt-open-contact")
+                            modifier = Modifier.testTag("grant-prompt-open-contact").focusRing()
                         ) {
                             Text(stringResource(R.string.shares_open_contact))
                         }
@@ -264,13 +263,13 @@ private fun OwnerPromptDialog(
             TextButton(
                 onClick = onConfirm,
                 enabled = !busy,
-                modifier = Modifier.testTag("grant-prompt-confirm")
+                modifier = Modifier.testTag("grant-prompt-confirm").focusRing()
             ) {
                 Text(confirm)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }
@@ -333,7 +332,11 @@ private fun OutgoingGrantRow(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.error
                 )
-                TextButton(onClick = onReconfirm, enabled = !busy) {
+                TextButton(
+                    onClick = onReconfirm,
+                    enabled = !busy,
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.shares_grant_reconfirm))
                 }
             }
@@ -411,7 +414,11 @@ private fun EditGrantDialog(
                                 role = Role.Checkbox
                             )
                     ) {
-                        Checkbox(checked = checked, onCheckedChange = null)
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = null,
+                            modifier = Modifier.focusRing()
+                        )
                         Text(
                             text = stringResource(sectionLabelRes(token)),
                             style = MaterialTheme.typography.bodyMedium
@@ -446,13 +453,13 @@ private fun EditGrantDialog(
             TextButton(
                 onClick = onSave,
                 enabled = !edit.saving,
-                modifier = Modifier.testTag("grant-edit-save")
+                modifier = Modifier.testTag("grant-edit-save").focusRing()
             ) {
                 Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onClose, enabled = !edit.saving) {
+            TextButton(onClick = onClose, enabled = !edit.saving, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }
@@ -469,7 +476,11 @@ internal fun ExpiryOption(label: String, selected: Boolean, onSelect: () -> Unit
             .heightIn(min = MinOptionRowHeight)
             .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
     ) {
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        )
         Text(text = label, style = MaterialTheme.typography.bodyMedium)
     }
 }

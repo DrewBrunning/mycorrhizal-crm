@@ -86,9 +86,10 @@ Compose:
     # capabilities, date/time format, drawer state, theme and warning colors, and the
     # pending standing-share count that badges the drawer, rail and shares screen, #2293, and
     # the device's current day that occasion countdowns are counted from, so a test can pin it,
-    # #2617); they are provided once at the root rather than threaded through every
+    # #2617, and the theme's stroke widths and keyboard focus-ring colour, #3107/#3108, and the light-palette brand-bar colours and the selected/hover state
+    # fills, #3114/#3118, and the theme's eight photo-less avatar fills, #3183); they are provided once at the root rather than threaded through every
     # screen. New locals still need adding here (and a reason).
-    allowedCompositionLocals: LocalDarkTheme,LocalDateFormat,LocalDrawerOpen,LocalIs24Hour,LocalPendingShareGrantCount,LocalServerCapabilities,LocalServerUrl,LocalServerVersion,LocalToday,LocalWarningColors
+    allowedCompositionLocals: LocalAvatarColors,LocalBrandBarColors,LocalDarkTheme,LocalDateFormat,LocalDrawerOpen,LocalFocusRingColor,LocalIs24Hour,LocalPendingShareGrantCount,LocalServerCapabilities,LocalServerUrl,LocalServerVersion,LocalThemeExtras,LocalThemeMetrics,LocalToday,LocalWarningColors
   CompositionLocalNaming:
     active: true
   ConditionHoist:

@@ -22,8 +22,6 @@ import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -32,14 +30,12 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.ErrorBucket
 import com.mycorrhizal.crm.model.network.JobRunHealth
@@ -69,11 +65,16 @@ import com.mycorrhizal.crm.model.network.SystemEventSeverities
 import com.mycorrhizal.crm.model.network.SystemEventTypes
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -121,12 +122,7 @@ fun SystemEventsScreen(onBack: () -> Unit, viewModel: SystemEventsViewModel = hi
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -264,7 +260,7 @@ fun SystemEventsScreen(onBack: () -> Unit, viewModel: SystemEventsViewModel = hi
 
     if (loadError != null && state.events.isNotEmpty()) {
         LaunchedEffect(loadError) {
-            snackbarHostState.showSnackbar(loadError)
+            snackbarHostState.showErrorSnackbar(loadError)
             viewModel.onErrorShown()
         }
     }
@@ -333,7 +329,7 @@ internal fun SystemEventsFilterToolbar(
                 enabled = hasFilters,
                 modifier = Modifier
                     .testTag("sysevents-clear-filters")
-                    .align(Alignment.CenterVertically)
+                    .align(Alignment.CenterVertically).focusRing()
             ) {
                 Icon(Icons.Outlined.Clear, contentDescription = null)
                 Text(
@@ -342,7 +338,7 @@ internal fun SystemEventsFilterToolbar(
                 )
             }
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = correlationInput,
             onValueChange = onCorrelationChange,
             label = { Text(stringResource(R.string.sysevents_filter_correlation_id)) },
@@ -370,7 +366,7 @@ private fun FilterDropdown(
         expanded = expanded,
         onExpandedChange = { expanded = it }
     ) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = selectedLabel,
             onValueChange = {},
             readOnly = true,
@@ -431,7 +427,7 @@ internal fun SubsystemHealthSection(
             )
             TextButton(
                 onClick = onRefresh,
-                modifier = Modifier.testTag("subsystem-health-refresh")
+                modifier = Modifier.testTag("subsystem-health-refresh").focusRing()
             ) {
                 Text(stringResource(R.string.subsystem_health_refresh))
             }
@@ -452,14 +448,12 @@ private fun SubsystemHealthCard(item: SubsystemHealth, onClick: () -> Unit) {
         SubsystemStatuses.FAILING -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Card(
+    AppCard(
         modifier = Modifier
             .width(220.dp)
-            .testTag("subsystem-health-card-${item.subsystem}"),
+            .testTag("subsystem-health-card-${item.subsystem}").focusRing(),
         onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -566,7 +560,7 @@ internal fun BackgroundJobsSection(jobs: List<JobRunHealth>, onRefresh: () -> Un
             )
             TextButton(
                 onClick = onRefresh,
-                modifier = Modifier.testTag("background-jobs-refresh")
+                modifier = Modifier.testTag("background-jobs-refresh").focusRing()
             ) {
                 Text(stringResource(R.string.jobruns_refresh))
             }
@@ -587,13 +581,11 @@ private fun BackgroundJobCard(item: JobRunHealth) {
         JobRunStatuses.FAILING -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Card(
+    AppCard(
         modifier = Modifier
             .width(220.dp)
             .testTag("background-job-card-${item.jobName}"),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -717,7 +709,7 @@ internal fun ErrorAggregationSection(
             )
             TextButton(
                 onClick = onRefresh,
-                modifier = Modifier.testTag("error-aggregation-refresh")
+                modifier = Modifier.testTag("error-aggregation-refresh").focusRing()
             ) {
                 Text(stringResource(R.string.error_aggregation_refresh))
             }
@@ -732,13 +724,11 @@ internal fun ErrorAggregationSection(
 
 @Composable
 private fun ErrorBucketCard(bucket: ErrorBucket, onViewEvents: () -> Unit) {
-    Card(
+    AppCard(
         modifier = Modifier
             .width(240.dp)
             .testTag("error-bucket-card-${bucket.component}"),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -781,7 +771,7 @@ private fun ErrorBucketCard(bucket: ErrorBucket, onViewEvents: () -> Unit) {
             TextButton(
                 onClick = onViewEvents,
                 enabled = bucket.eventIds.isNotEmpty(),
-                modifier = Modifier.testTag("error-bucket-view-${bucket.component}")
+                modifier = Modifier.testTag("error-bucket-view-${bucket.component}").focusRing()
             ) {
                 Text(
                     pluralStringResource(
@@ -820,7 +810,7 @@ internal fun SystemEventList(
                     OutlinedButton(
                         onClick = onLoadMore,
                         enabled = !isLoadingMore,
-                        modifier = Modifier.testTag("sysevents-load-more")
+                        modifier = Modifier.testTag("sysevents-load-more").focusRing()
                     ) {
                         Text(stringResource(R.string.action_load_more))
                     }
@@ -832,12 +822,10 @@ internal fun SystemEventList(
 
 @Composable
 internal fun SystemEventRow(event: SystemEvent, onClick: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().testTag("sysevents-row-${event.id}"),
+    AppCard(
+        modifier = Modifier.fillMaxWidth().testTag("sysevents-row-${event.id}").focusRing(),
         onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -965,13 +953,16 @@ private fun SystemEventDetailDialog(
             TextButton(
                 onClick = onViewRelated,
                 enabled = event.correlationId.isNotBlank(),
-                modifier = Modifier.testTag("sysevents-view-related")
+                modifier = Modifier.testTag("sysevents-view-related").focusRing()
             ) {
                 Text(stringResource(R.string.sysevents_details_view_related))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_close)) }
         }
     )
 }

@@ -5,6 +5,7 @@ import (
 	"mycorrhizal/config"
 	"mycorrhizal/internal/clock"
 	"net/http"
+	"path"
 	"strings"
 
 	"github.com/emersion/go-webdav"
@@ -76,6 +77,15 @@ func (h *Handler) GinHandler() gin.HandlerFunc {
 
 // servePrincipal handles PROPFIND requests for principal discovery
 func (h *Handler) servePrincipal(w http.ResponseWriter, r *http.Request, username string) {
+	// A principal URL naming anyone else is not a discovery surface for the
+	// authenticated user: answer 404 rather than a multistatus that echoes the
+	// request path while advertising the caller's own principal (issue #3280).
+	if strings.HasPrefix(r.URL.Path, "/carddav/principals/") &&
+		path.Clean(r.URL.Path) != "/carddav/principals/"+username {
+		http.Error(w, "principal not found", http.StatusNotFound)
+		return
+	}
+
 	principalPath := "/carddav/principals/" + username + "/"
 	homeSetPath := "/carddav/addressbooks/" + username + "/"
 

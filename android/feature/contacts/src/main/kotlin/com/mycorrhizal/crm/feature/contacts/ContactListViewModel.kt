@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.contacts
 
+import android.annotation.SuppressLint
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,7 @@ import com.mycorrhizal.crm.model.network.BulkActions
 import com.mycorrhizal.crm.model.network.BulkContactOperationInput
 import com.mycorrhizal.crm.model.network.BulkOperationResult
 import com.mycorrhizal.crm.model.network.Circle
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.SearchResult
 import com.mycorrhizal.crm.model.network.Tag
@@ -96,6 +98,15 @@ data class ContactListUiState(
     // switch next to the archived one. Both are transient list filters that
     // narrow the same row set the list already queries.
     val includeFavorites: Boolean = false,
+    // T103/#3258: "Has contact info" mirrors web's has_contact_info filter.
+    val hasContactInfo: Boolean = false,
+    /**
+     * Issue #3258 (web #3255): All / Favorites / Has contact info totals for
+     * the current search/circle/archive scope. Null means "show no numbers" —
+     * offline, in flight, or after an error. Counts are online-only; there is
+     * deliberately no local-mirror approximation.
+     */
+    val counts: ContactCounts? = null,
     val tags: List<Tag> = emptyList(),
     /**
      * The signed-in user's "Me" contact pointer (T90, `SessionState.selfContactVCardUid`) —
@@ -129,6 +140,8 @@ sealed interface ContactListEvent {
 }
 
 @HiltViewModel
+// The default `SavedStateHandle()` is for callers/tests without a deep link; Hilt always supplies one.
+@SuppressLint("VisibleForTests")
 class ContactListViewModel @Inject constructor(
     private val contactRepository: ContactRepository,
     // T87: /search is cross-entity (notes + activities), not owned by any one repository —
@@ -213,17 +226,21 @@ class ContactListViewModel @Inject constructor(
      * hidden unless requested, favorites narrows to starred rows, and a circle keeps only
      * members. The search text is applied by `searchLocal` itself.
      */
-    private fun ContactSummary.matchesOfflineFilters(f: ContactListUiState): Boolean =
-        (f.includeArchived || !archived) &&
+    private fun ContactSummary.matchesOfflineFilters(f: ContactListUiState): Boolean {
+        val hasContactInfo = !primaryEmail.isNullOrBlank() || !primaryPhone.isNullOrBlank()
+        return (f.includeArchived || !archived) &&
             (!f.includeFavorites || isFavorite) &&
+            (!f.hasContactInfo || hasContactInfo) &&
             (f.circleFilter == null || circles.orEmpty().contains(f.circleFilter))
+    }
 
     private fun hasActiveFilter(state: ContactListUiState): Boolean =
         state.circleFilter != null || state.includeArchived || state.includeFavorites ||
-            state.searchQuery.isNotBlank()
+            state.hasContactInfo || state.searchQuery.isNotBlank()
 
     private var loadJob: Job? = null
     private var nextPageJob: Job? = null
+    private var countsJob: Job? = null
 
     /**
      * Cancel-and-restart, not a reentrancy guard that drops the new call: this method has
@@ -263,6 +280,7 @@ class ContactListViewModel @Inject constructor(
                 )
             }
             val request = _uiState.value
+            loadCounts()
             val page = contactRepository.listContacts(
                 cursor = null,
                 limit = request.pagination.limit,
@@ -270,6 +288,7 @@ class ContactListViewModel @Inject constructor(
                 circle = request.circleFilter,
                 includeArchived = request.includeArchived.takeIf { it },
                 favorites = request.includeFavorites.takeIf { it },
+                hasContactInfo = request.hasContactInfo.takeIf { it },
                 sort = request.sort.apiSort,
                 order = request.sort.apiOrder
             )
@@ -324,6 +343,30 @@ class ContactListViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Issue #3258: fetch the three quick-filter totals for the current
+     * search/circle/archive scope. Cancelling the previous job is the
+     * stale-response guard — a slow response for an older query can never
+     * overwrite the newer scope. A failure clears the counts (no numbers),
+     * matching web's loading/error behaviour; it never surfaces as a list
+     * error of its own.
+     */
+    private fun loadCounts() {
+        countsJob?.cancel()
+        val scope = _uiState.value
+        countsJob = viewModelScope.launch {
+            _uiState.update { it.copy(counts = null) }
+            contactRepository.getContactCounts(
+                search = scope.searchQuery.takeIf { it.isNotBlank() },
+                circle = scope.circleFilter,
+                includeArchived = scope.includeArchived.takeIf { it }
+            ).foldApiError(
+                onSuccess = { counts -> _uiState.update { it.copy(counts = counts) } },
+                onError = { _uiState.update { it.copy(counts = null) } }
+            )
+        }
+    }
+
     /** Pull-to-refresh: reloads the first page while keeping the current rows visible. */
     fun refresh() = loadContacts(keepItems = true)
 
@@ -339,6 +382,7 @@ class ContactListViewModel @Inject constructor(
                 circle = state.circleFilter,
                 includeArchived = state.includeArchived.takeIf { it },
                 favorites = state.includeFavorites.takeIf { it },
+                hasContactInfo = state.hasContactInfo.takeIf { it },
                 sort = state.sort.apiSort,
                 order = state.sort.apiOrder
             )
@@ -433,6 +477,13 @@ class ContactListViewModel @Inject constructor(
         loadContacts()
     }
 
+    /** T103/#3258: the "Has contact info" lens (web #1788 parity). */
+    fun onHasContactInfoChange(include: Boolean) {
+        if (include == _uiState.value.hasContactInfo) return
+        _uiState.update { it.copy(hasContactInfo = include, selected = emptySet()) }
+        loadContacts()
+    }
+
     // --- Issue #212: favorite toggle ----------------------------------------
 
     /**
@@ -465,6 +516,8 @@ class ContactListViewModel @Inject constructor(
                             state.copy(contacts = state.contacts.filterNot { it.id == contact.id })
                         }
                     }
+                    // The All/Favorites totals change with the star.
+                    loadCounts()
                 },
                 onError = { error ->
                     _uiState.update { state ->

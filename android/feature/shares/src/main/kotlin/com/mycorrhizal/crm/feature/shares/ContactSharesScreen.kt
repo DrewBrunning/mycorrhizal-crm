@@ -26,7 +26,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.model.network.ContactShare
@@ -52,7 +51,10 @@ import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
 /**
@@ -92,12 +94,7 @@ fun ContactSharesScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -187,7 +184,8 @@ fun ContactSharesScreen(
                                             }
                                             TextButton(
                                                 onClick = viewModel::loadMore,
-                                                enabled = !state.loadingMore
+                                                enabled = !state.loadingMore,
+                                                modifier = Modifier.focusRing()
                                             ) {
                                                 Text(stringResource(R.string.action_load_more))
                                             }
@@ -205,7 +203,7 @@ fun ContactSharesScreen(
     state.error?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }
@@ -228,13 +226,17 @@ fun ContactSharesScreen(
                 TextButton(
                     onClick = { viewModel.confirmDecline() },
                     enabled = !state.declining,
-                    modifier = Modifier.testTag("decline-confirm")
+                    modifier = Modifier.testTag("decline-confirm").focusRing()
                 ) {
                     Text(stringResource(R.string.shares_decline))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.cancelDecline() }, enabled = !state.declining) {
+                TextButton(
+                    onClick = { viewModel.cancelDecline() },
+                    enabled = !state.declining,
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -282,7 +284,7 @@ private fun StandingSharesBanner(onOpenSharedWithMe: (() -> Unit)?) {
             )
             TextButton(
                 onClick = onOpenSharedWithMe,
-                modifier = Modifier.testTag("review-pending-shares")
+                modifier = Modifier.testTag("review-pending-shares").focusRing()
             ) {
                 Text(stringResource(R.string.shares_review))
             }
@@ -306,7 +308,10 @@ private fun StandingSharesLinks(
         verticalAlignment = Alignment.CenterVertically
     ) {
         onOpenSharedWithMe?.let { open ->
-            TextButton(onClick = open, modifier = Modifier.testTag("open-shared-with-me")) {
+            TextButton(
+                onClick = open,
+                modifier = Modifier.testTag("open-shared-with-me").focusRing()
+            ) {
                 Text(stringResource(R.string.shares_open_shared_with_me))
                 if (pending > 0) {
                     val description = pluralStringResource(
@@ -323,7 +328,10 @@ private fun StandingSharesLinks(
             }
         }
         onOpenSharedByMe?.let { open ->
-            TextButton(onClick = open, modifier = Modifier.testTag("open-shared-by-me")) {
+            TextButton(
+                onClick = open,
+                modifier = Modifier.testTag("open-shared-by-me").focusRing()
+            ) {
                 Text(stringResource(R.string.shares_open_shared_by_me))
             }
         }
@@ -368,10 +376,14 @@ private fun ShareRow(
         StatusLabel(share.status)
         if (!outgoing && share.status == ContactShareStatuses.PENDING) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onAccept, enabled = !accepting) {
+                TextButton(
+                    onClick = onAccept,
+                    enabled = !accepting,
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.shares_accept))
                 }
-                TextButton(onClick = onDecline) {
+                TextButton(onClick = onDecline, modifier = Modifier.focusRing()) {
                     Text(
                         stringResource(R.string.shares_decline),
                         color = MaterialTheme.colorScheme.error

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -20,12 +21,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,9 +38,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -65,7 +67,10 @@ fun PaperlessSettingsScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -78,12 +83,7 @@ fun PaperlessSettingsScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         }
     ) { padding ->
@@ -109,7 +109,8 @@ fun PaperlessSettingsScreen(
                     onClick = {
                         showRemoveConfirm = false
                         viewModel.remove()
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(
                         stringResource(R.string.action_delete),
@@ -118,7 +119,10 @@ fun PaperlessSettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRemoveConfirm = false }) {
+                TextButton(
+                    onClick = { showRemoveConfirm = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -172,7 +176,7 @@ fun PaperlessSettingsContent(
                 )
             }
 
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.baseUrl,
                 onValueChange = onBaseUrlChange,
                 label = {
@@ -184,7 +188,7 @@ fun PaperlessSettingsContent(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = state.apiToken,
                 onValueChange = onApiTokenChange,
                 label = {
@@ -214,7 +218,7 @@ fun PaperlessSettingsContent(
                 Button(
                     onClick = onTest,
                     enabled = !state.isTesting && state.baseUrl.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     if (state.isTesting) {
                         CircularProgressIndicator(
@@ -261,7 +265,7 @@ fun PaperlessSettingsContent(
                 OutlinedButton(
                     onClick = onRemove,
                     enabled = !state.isRemoving,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     if (state.isRemoving) {
                         CircularProgressIndicator(

@@ -12,6 +12,7 @@ import com.mycorrhizal.crm.model.network.AddContactTagResponse
 import com.mycorrhizal.crm.model.network.AddContactToActivitiesResponse
 import com.mycorrhizal.crm.model.network.AddHouseholdMemberResponse
 import com.mycorrhizal.crm.model.network.AddOccasionEventAttendeeResponse
+import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressSuggestionsResponse
 import com.mycorrhizal.crm.model.network.AdminUser
 import com.mycorrhizal.crm.model.network.AdminUserCreateInput
@@ -52,6 +53,7 @@ import com.mycorrhizal.crm.model.network.ContactActivitiesRequest
 import com.mycorrhizal.crm.model.network.ContactActivitiesResponse
 import com.mycorrhizal.crm.model.network.ContactAddressSuggestionsResponse
 import com.mycorrhizal.crm.model.network.ContactBriefing
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactEntityLink
 import com.mycorrhizal.crm.model.network.ContactEntityLinkAdoptResponse
 import com.mycorrhizal.crm.model.network.ContactEntityLinkFromExistingInput
@@ -139,6 +141,7 @@ import com.mycorrhizal.crm.model.network.ExportLossPreflightResponse
 import com.mycorrhizal.crm.model.network.ExternalActivitiesPage
 import com.mycorrhizal.crm.model.network.ExternalActivity
 import com.mycorrhizal.crm.model.network.ExternalIdentitiesPage
+import com.mycorrhizal.crm.model.network.FavoriteCountriesResponse
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldDefinitionInput
 import com.mycorrhizal.crm.model.network.FieldDefinitionReorderInput
@@ -274,6 +277,8 @@ import com.mycorrhizal.crm.model.network.SessionInfo
 import com.mycorrhizal.crm.model.network.SessionsResponse
 import com.mycorrhizal.crm.model.network.SetMainImageRequest
 import com.mycorrhizal.crm.model.network.ShareBlock
+import com.mycorrhizal.crm.model.network.ShareBlockInput
+import com.mycorrhizal.crm.model.network.ShareBlockResponse
 import com.mycorrhizal.crm.model.network.ShareBlocksResponse
 import com.mycorrhizal.crm.model.network.ShareGrantContent
 import com.mycorrhizal.crm.model.network.ShareGrantContentResponse
@@ -934,6 +939,12 @@ class ApiClient(
         moshi.adapter(EnabledContactFieldsResponse::class.java).fromJson(body)
     }
 
+    /** GET /api/v1/users/favorite-countries (#3206) — ordered favourites for the country picker. */
+    suspend fun getFavoriteCountries(): Result<FavoriteCountriesResponse> =
+        executeGet("$PLACEHOLDER_ORIGIN$USERS_PATH/favorite-countries") { _, body ->
+            moshi.adapter(FavoriteCountriesResponse::class.java).fromJson(body)
+        }
+
     /**
      * PATCH /api/v1/users/hide-empty-fields (issue #1997) — the account-wide
      * hide-empty default. A per-contact override wins over it.
@@ -1206,6 +1217,9 @@ class ApiClient(
         // Issue #212: `?favorites=true` narrows to the caller's favorite
         // contacts only — the wire contract web #173 shipped.
         favorites: Boolean? = null,
+        // T103/#3258: `?has_contact_info=true` narrows to contacts with at
+        // least one non-empty email, phone or URL (web #1788 parity).
+        hasContactInfo: Boolean? = null,
         // Issue #1762: the contact list's sort key ("updated_at" default,
         // "name", or "created_at") and direction. Omitted leaves the server
         // default.
@@ -1247,11 +1261,36 @@ class ApiClient(
                 )
             }
             favorites?.let { urlBuilder.addQueryParameter("favorites", it.toString()) }
+            hasContactInfo?.let { urlBuilder.addQueryParameter("has_contact_info", it.toString()) }
             sort?.let { urlBuilder.addQueryParameter("sort", it) }
             order?.let { urlBuilder.addQueryParameter("order", it) }
         }
         return executeGet(urlBuilder.build().toString()) { _, body ->
             moshi.adapter(ContactsPage::class.java).fromJson(body)
+        }
+    }
+
+    /**
+     * Issue #3258 (web #3255): GET /api/v1/contacts/counts — the All /
+     * Favorites / Has contact info totals for the current search/circle/
+     * archive scope. Online-only: the caller treats failure as "no numbers".
+     * Deliberately sends no include_sensitive flag, exactly like listContacts:
+     * contact rows have no sensitivity tier, and the server applies the same
+     * owner-view filter builder either way.
+     */
+    suspend fun getContactCounts(
+        search: String? = null,
+        circle: String? = null,
+        includeArchived: Boolean? = null,
+        archived: Boolean? = null
+    ): Result<ContactCounts> {
+        val urlBuilder = "$PLACEHOLDER_ORIGIN$CONTACTS_PATH/counts".toHttpUrl().newBuilder()
+        search?.takeIf { it.isNotBlank() }?.let { urlBuilder.addQueryParameter("search", it) }
+        circle?.takeIf { it.isNotBlank() }?.let { urlBuilder.addQueryParameter("circle", it) }
+        includeArchived?.let { urlBuilder.addQueryParameter("include_archived", it.toString()) }
+        archived?.let { urlBuilder.addQueryParameter("archived", it.toString()) }
+        return executeGet(urlBuilder.build().toString()) { _, body ->
+            moshi.adapter(ContactCounts::class.java).fromJson(body)
         }
     }
 
@@ -2545,16 +2584,40 @@ class ApiClient(
     suspend fun listHouseholds(
         cursor: String? = null,
         limit: Int? = null,
-        includeMembers: Boolean = false
+        includeMembers: Boolean = false,
+        memberVcardUid: String? = null
     ): Result<HouseholdsPage> {
         val urlBuilder = "$PLACEHOLDER_ORIGIN$HOUSEHOLDS_PATH".toHttpUrl().newBuilder()
         cursor?.let { urlBuilder.addQueryParameter("cursor", it) }
         limit?.let { urlBuilder.addQueryParameter("limit", it.toString()) }
         if (includeMembers) urlBuilder.addQueryParameter("include_members", "true")
+        memberVcardUid?.let { urlBuilder.addQueryParameter("member_vcard_uid", it) }
         return executeGet(urlBuilder.build().toString()) { _, body ->
             moshi.adapter(HouseholdsPage::class.java).fromJson(body)
         }
     }
+
+    /**
+     * Household write body, built field by field: an absent `address` and an explicit null differ
+     * server-side (#3163: absent = unchanged, null = clear), so the null is serialised for this
+     * body only rather than turning on `serializeNulls` for every DTO.
+     */
+    private fun householdBody(input: HouseholdInput): PreSerializedJson {
+        val fields = linkedMapOf<String, Any?>("name" to input.name, "type" to input.type)
+        when {
+            input.address != null ->
+                fields["address"] = moshi.adapter(Address::class.java).toJsonValue(input.address)
+
+            input.clearAddress -> fields["address"] = null
+        }
+        val json = moshi.adapter<Map<String, Any?>>(
+            Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java)
+        ).serializeNulls().toJson(fields)
+        return PreSerializedJson(json)
+    }
+
+    /** A request body already rendered to JSON (see [householdBody]); [toJsonBody] sends it as is. */
+    private class PreSerializedJson(val json: String)
 
     /** GET /api/v1/households/{id} — `{ household, members }`. */
     suspend fun getHousehold(id: String): Result<HouseholdDetailResponse> =
@@ -2564,13 +2627,13 @@ class ApiClient(
 
     /** POST /api/v1/households — wrapped `{ message, household }`, unwrapped here. */
     suspend fun createHousehold(input: HouseholdInput): Result<Household> =
-        executePost(HOUSEHOLDS_PATH, input) { _, body ->
+        executePost(HOUSEHOLDS_PATH, householdBody(input)) { _, body ->
             moshi.adapter(CreateHouseholdResponse::class.java).fromJson(body)?.household
         }
 
     /** PUT /api/v1/households/{id} — raw Household response. */
     suspend fun updateHousehold(id: String, input: HouseholdInput): Result<Household> =
-        executePut("$PLACEHOLDER_ORIGIN$HOUSEHOLDS_PATH/$id", input) { _, body ->
+        executePut("$PLACEHOLDER_ORIGIN$HOUSEHOLDS_PATH/$id", householdBody(input)) { _, body ->
             moshi.adapter(Household::class.java).fromJson(body)
         }
 
@@ -3645,6 +3708,12 @@ class ApiClient(
             moshi.adapter(ShareBlocksResponse::class.java).fromJson(body)?.blocks
         }
 
+    /** POST /api/v1/share-grants/blocks — block a sender after accepting; idempotent (issue #2745). */
+    suspend fun blockShareSender(userId: Long): Result<ShareBlock> =
+        executePost("$SHARE_GRANTS_PATH/blocks", ShareBlockInput(userId)) { _, body ->
+            moshi.adapter(ShareBlockResponse::class.java).fromJson(body)?.block
+        }
+
     /** DELETE /api/v1/share-grants/blocks/{user_id} — unblock a sender. */
     suspend fun deleteShareBlock(userId: Long): Result<Unit> =
         executeDelete("$PLACEHOLDER_ORIGIN$SHARE_GRANTS_PATH/blocks/$userId")
@@ -4312,8 +4381,11 @@ class ApiClient(
     private fun Request.Builder.withIfMatch(revision: Int?): Request.Builder =
         if (revision == null) this else header(IF_MATCH_HEADER, "\"$revision\"")
 
-    private fun Any.toJsonBody(): okhttp3.RequestBody =
+    private fun Any.toJsonBody(): okhttp3.RequestBody = if (this is PreSerializedJson) {
+        json.toRequestBody(jsonMediaType)
+    } else {
         moshi.adapter<Any>(javaClass).toJson(this).toRequestBody(jsonMediaType)
+    }
 
     private suspend fun <T> executeDelete(
         url: String,

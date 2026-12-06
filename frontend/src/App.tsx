@@ -55,6 +55,7 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import MapIcon from '@mui/icons-material/Map';
 import MenuIcon from '@mui/icons-material/Menu';
 import MonitorHeartIcon from '@mui/icons-material/MonitorHeart';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PeopleIcon from '@mui/icons-material/People';
 import SearchIcon from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
@@ -102,10 +103,12 @@ import {
   RouterProvider,
   Routes,
   useLocation,
+  useNavigate,
 } from 'react-router';
 import ActivitiesPage from './ActivitiesPage';
 import AuditPage from './AuditPage';
 import { getShareGrantNotifications } from './api/shareGrants';
+import { APP_BAR_HEIGHT } from './appBarHeight';
 import {
   fetchAndCacheUserInfo,
   getToken,
@@ -128,6 +131,7 @@ import SessionExpiredNotice from './components/SessionExpiredNotice';
 import DashboardPage from './DashboardPage';
 import DataSettingsPage from './DataSettingsPage';
 import HouseholdsPage from './HouseholdsPage';
+import { useSearchShortcut } from './hooks/useSearchShortcut';
 import { applyAccountLanguage } from './i18n/accountLanguage';
 import LoginPage from './LoginPage';
 import NetworkPage from './NetworkPage';
@@ -217,6 +221,12 @@ function AppContent({
   // primary destinations + an account menu (T33) once space is tight.
   const compactNav = useMediaQuery(theme.breakpoints.down('sm'));
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const navigate = useNavigate();
+  // #3048: Ctrl/⌘+K focuses whichever GlobalSearch is mounted -- the sidebar's
+  // at >= md, the AppBar's from sm to md. Below sm no field is mounted, so the
+  // shortcut opens /search like the AppBar's search button (#2692).
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  useSearchShortcut(searchInputRef, () => void navigate('/search'), Boolean(token));
   // Standing shares (#2292): grants awaiting this user's answer, for the nav badge.
   // Re-read on navigation and whenever a page calls refreshPendingShares() (#2691:
   // answering a share on /shared-with-me does not navigate). A failed read just
@@ -383,13 +393,13 @@ function AppContent({
     // #211: a left border, not a background tint -- the tint measured 1.19:1,
     // this measures 6.73:1 light / 6.88:1 dark (see the model comment block at
     // the top of this file).
-    borderLeft: '3px solid transparent',
+    borderInlineStart: '3px solid transparent',
     '&.Mui-selected': {
-      backgroundColor: 'action.selected',
-      borderLeftColor: 'primary.main',
+      backgroundColor: 'selection.selected',
+      borderInlineStartColor: 'primary.main',
     },
     '&.Mui-selected:hover': {
-      backgroundColor: 'action.selected',
+      backgroundColor: 'selection.selected',
     },
   };
   // T98: Garamond has a smaller x-height than IBM Plex Sans, so ListItemText's
@@ -451,7 +461,10 @@ function AppContent({
     );
   };
 
-  const drawerContent = (
+  // #3048: the permanent (>= md) drawer pins the global search above the nav
+  // list, inside the navigation landmark; the temporary (< md) drawer is
+  // unchanged because the AppBar or the /search button carries search there.
+  const renderDrawerContent = (withSearch: boolean) => (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <Toolbar />
       {/* #1792: the brand logo lives inside the navigation landmark (it used
@@ -463,6 +476,11 @@ function AppContent({
         aria-label={t('nav.mainLabel')}
         sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}
       >
+        {withSearch && (
+          <Box sx={{ px: 2, pt: 2, pb: 1 }}>
+            <GlobalSearch variant="surface" inputRef={searchInputRef} />
+          </Box>
+        )}
         <List>{navTree.map((item) => renderNavItem(item))}</List>
         <Box sx={{ mt: 'auto', py: 2, px: 2 }}>
           <BrandLogo height="auto" width="100%" />
@@ -542,31 +560,37 @@ function AppContent({
               )}
             </IconButton>
           )}
-          <Typography
-            variant="h6"
-            component={Link}
-            to="/"
-            onClick={() => {}}
-            noWrap
-            sx={{
-              flexGrow: 1,
-              // #2874: the title is branding, not an action. Below `md` the
-              // AppBar also holds the search box and the labelled Logout
-              // button; under a 40%-expanded locale (~German/French) the row
-              // is a couple of pixels too tight at the `sm` edge, and without
-              // `minWidth: 0` the flex row squeezes Logout below its content
-              // width instead of ellipsizing the brand.
-              minWidth: 0,
-              display: { xs: 'none', sm: 'block' },
-              textDecoration: 'none',
-              color: 'inherit',
-              fontFamily: '"EB Garamond", serif',
-              fontWeight: 600,
-              '&:hover': { opacity: 0.8 },
-            }}
-          >
-            {t('app.title')}
-          </Typography>
+          {/* #3048: at >= md the brand mark lives in the sidebar, so the slim
+              top bar drops the duplicate title and keeps only Logout. */}
+          {isMobile ? (
+            <Typography
+              variant="h6"
+              component={Link}
+              to="/"
+              onClick={() => {}}
+              noWrap
+              sx={{
+                flexGrow: 1,
+                // #2874: the title is branding, not an action. Below `md` the
+                // AppBar also holds the search box and the labelled Logout
+                // button; under a 40%-expanded locale (~German/French) the row
+                // is a couple of pixels too tight at the `sm` edge, and without
+                // `minWidth: 0` the flex row squeezes Logout below its content
+                // width instead of ellipsizing the brand.
+                minWidth: 0,
+                display: { xs: 'none', sm: 'block' },
+                textDecoration: 'none',
+                color: 'inherit',
+                fontFamily: '"EB Garamond", serif',
+                fontWeight: 600,
+                '&:hover': { opacity: 0.8 },
+              }}
+            >
+              {t('app.title')}
+            </Typography>
+          ) : (
+            <Box sx={{ flexGrow: 1 }} />
+          )}
 
           {compactNav ? (
             // Phone-width AppBar (T33): primary destinations stay directly
@@ -623,6 +647,35 @@ function AppContent({
                   </MenuItem>
                 ))}
                 <Divider sx={{ my: 0.5 }} />
+                <MenuItem
+                  component="a"
+                  href="https://github.com/DrewBrunning/mycorrhizal-crm/issues/new"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setAccountMenuAnchor(null)}
+                >
+                  <ListItemIcon>
+                    <OpenInNewIcon />
+                  </ListItemIcon>
+                  <ListItemText>{t('app.sendFeedback')}</ListItemText>
+                  {/* The repo's external-link convention: the visible icon plus
+                      visually hidden text, so the accessible name says the
+                      link opens in a new tab (#3237). */}
+                  <Box
+                    component="span"
+                    sx={{
+                      position: 'absolute',
+                      width: 1,
+                      height: 1,
+                      overflow: 'hidden',
+                      clipPath: 'inset(50%)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {` ${t('markdown.opensInNewTab')}`}
+                  </Box>
+                </MenuItem>
+                <Divider sx={{ my: 0.5 }} />
                 <MenuItem onClick={() => void handleLogout()}>
                   <ListItemIcon>
                     <LogoutIcon />
@@ -633,7 +686,7 @@ function AppContent({
             </>
           ) : (
             <>
-              <GlobalSearch />
+              {isMobile && <GlobalSearch inputRef={searchInputRef} />}
               <Button
                 color="inherit"
                 startIcon={<LogoutIcon />}
@@ -658,34 +711,46 @@ function AppContent({
         slotProps={{ paper: { id: 'mobile-nav-drawer' } }}
         sx={{
           display: { xs: 'block', md: 'none' },
-          '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth },
-        }}
-      >
-        {drawerContent}
-      </Drawer>
-
-      {/* Desktop drawer */}
-      <Drawer
-        variant="permanent"
-        sx={{
-          display: { xs: 'none', md: 'block' },
-          width: drawerWidth,
-          flexShrink: 0,
-          // #1788: the paper below is `position: fixed` (viewport tall), so on a
-          // page taller than the viewport -- or in a full-page capture -- the
-          // sidebar surface used to stop after one screen and leave a visible
-          // background step. This in-flow column stretches the full height of
-          // the app, so paint the same surface (and the divider edge) on it too.
-          backgroundColor: 'background.paper',
-          boxShadow: (theme) => `inset -1px 0 0 ${theme.palette.divider}`,
+          // The paper scrolls inside the viewport; without scroll padding a
+          // nav link focused from below comes to rest under the fixed app bar.
           '& .MuiDrawer-paper': {
-            width: drawerWidth,
             boxSizing: 'border-box',
+            width: drawerWidth,
+            scrollPaddingTop: APP_BAR_HEIGHT,
           },
         }}
       >
-        {drawerContent}
+        {renderDrawerContent(false)}
       </Drawer>
+
+      {/* Desktop drawer. #3048: mounted only at >= md (not just hidden), so
+          below md the shell exposes no navigation landmark until the
+          hamburger opens the temporary drawer, and only one GlobalSearch is
+          ever mounted for Ctrl/⌘+K to target. */}
+      {!isMobile && (
+        <Drawer
+          variant="permanent"
+          sx={{
+            display: { xs: 'none', md: 'block' },
+            width: drawerWidth,
+            flexShrink: 0,
+            // #1788: the paper below is `position: fixed` (viewport tall), so on a
+            // page taller than the viewport -- or in a full-page capture -- the
+            // sidebar surface used to stop after one screen and leave a visible
+            // background step. This in-flow column stretches the full height of
+            // the app, so paint the same surface (and the divider edge) on it too.
+            backgroundColor: 'background.paper',
+            boxShadow: (theme) => `inset -1px 0 0 ${theme.palette.divider}`,
+            '& .MuiDrawer-paper': {
+              width: drawerWidth,
+              boxSizing: 'border-box',
+              scrollPaddingTop: APP_BAR_HEIGHT,
+            },
+          }}
+        >
+          {renderDrawerContent(true)}
+        </Drawer>
+      )}
 
       <Box
         component="main"

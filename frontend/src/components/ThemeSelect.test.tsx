@@ -42,6 +42,18 @@ test('lists every theme under its group heading, ordered, with a swatch preview 
   }
 });
 
+test('every option shows its theme description under the name', () => {
+  renderPicker();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Color theme' }));
+  for (const id of ['mycorrhizal', 'sprout', 'bold-contrast', 'dim-light']) {
+    const label = id === 'mycorrhizal' ? 'Mycorrhizal' : id;
+    const option = screen.getByRole('option', { name: (name) => name.startsWith(label) });
+    expect(option).toHaveTextContent(
+      id === 'mycorrhizal' ? 'Moss green on warm cream.' : `${id} description.`,
+    );
+  }
+});
+
 test('choosing a theme persists it and re-themes', () => {
   renderPicker();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Color theme' }));

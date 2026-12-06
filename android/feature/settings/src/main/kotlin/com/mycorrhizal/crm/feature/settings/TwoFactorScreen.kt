@@ -24,12 +24,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,12 +48,15 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.TwoFactorSetupResponse
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessageOrServerText
 import kotlinx.coroutines.launch
 
@@ -91,11 +92,7 @@ fun TwoFactorScreen(onBack: () -> Unit, viewModel: TwoFactorViewModel = hiltView
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         }
     ) { padding ->
@@ -161,10 +158,18 @@ fun TwoFactorContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = onRegenerate, enabled = !state.busy) {
+                    OutlinedButton(
+                        onClick = onRegenerate,
+                        enabled = !state.busy,
+                        modifier = Modifier.focusRing()
+                    ) {
                         Text(stringResource(R.string.settings_two_factor_regenerate_button))
                     }
-                    OutlinedButton(onClick = onDisable, enabled = !state.busy) {
+                    OutlinedButton(
+                        onClick = onDisable,
+                        enabled = !state.busy,
+                        modifier = Modifier.focusRing()
+                    ) {
                         Text(stringResource(R.string.settings_two_factor_disable_button))
                     }
                 }
@@ -182,7 +187,7 @@ fun TwoFactorContent(
                     OutlinedButton(
                         onClick = onRegenerate,
                         enabled = !state.busy,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.settings_two_factor_regenerate_button))
                     }
@@ -193,7 +198,7 @@ fun TwoFactorContent(
                     enabled = !state.busy,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { if (state.busy) stateDescription = enablingLabel }
+                        .semantics { if (state.busy) stateDescription = enablingLabel }.focusRing()
                 ) {
                     if (state.busy) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp))
@@ -297,7 +302,7 @@ internal fun SetupProofDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = code,
                     onValueChange = { code = it },
                     singleLine = true,
@@ -326,7 +331,7 @@ internal fun SetupProofDialog(
                     OutlinedButton(
                         onClick = onUsePasskey,
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.settings_two_factor_proof_use_passkey))
                     }
@@ -334,7 +339,11 @@ internal fun SetupProofDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirmCode(code) }, enabled = !busy && code.isNotBlank()) {
+            TextButton(
+                onClick = { onConfirmCode(code) },
+                enabled = !busy && code.isNotBlank(),
+                modifier = Modifier.focusRing()
+            ) {
                 Text(
                     stringResource(
                         if (busy) R.string.settings_two_factor_submitting else R.string.settings_two_factor_proof_confirm
@@ -343,7 +352,7 @@ internal fun SetupProofDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }
@@ -387,7 +396,7 @@ internal fun EnrollmentSetupDialog(
                         )
                     }
                 }
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = setup.secret,
                     onValueChange = {},
                     readOnly = true,
@@ -398,7 +407,7 @@ internal fun EnrollmentSetupDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = code,
                     onValueChange = { code = it },
                     singleLine = true,
@@ -428,7 +437,8 @@ internal fun EnrollmentSetupDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(code) },
-                enabled = !busy && code.isNotBlank()
+                enabled = !busy && code.isNotBlank(),
+                modifier = Modifier.focusRing()
             ) {
                 Text(
                     stringResource(
@@ -438,7 +448,7 @@ internal fun EnrollmentSetupDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }
@@ -484,7 +494,7 @@ internal fun CodePromptDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = code,
                     onValueChange = { code = it },
                     singleLine = true,
@@ -514,7 +524,7 @@ internal fun CodePromptDialog(
                     OutlinedButton(
                         onClick = onUsePasskey,
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.settings_two_factor_proof_use_passkey))
                     }
@@ -524,7 +534,8 @@ internal fun CodePromptDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(code) },
-                enabled = !busy && code.isNotBlank()
+                enabled = !busy && code.isNotBlank(),
+                modifier = Modifier.focusRing()
             ) {
                 Text(
                     stringResource(
@@ -534,7 +545,7 @@ internal fun CodePromptDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.settings_cancel))
             }
         }
@@ -572,19 +583,22 @@ internal fun RecoveryCodesDialog(codes: List<String>, onDone: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                TextButton(onClick = {
-                    scope.launch {
-                        clipboard.setClipEntry(
-                            ClipEntry(
-                                ClipData.newPlainText(
-                                    "recovery codes",
-                                    codes.joinToString("\n")
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            clipboard.setClipEntry(
+                                ClipEntry(
+                                    ClipData.newPlainText(
+                                        "recovery codes",
+                                        codes.joinToString("\n")
+                                    )
                                 )
                             )
-                        )
-                        copied = true
-                    }
-                }) {
+                            copied = true
+                        }
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Icon(Icons.Outlined.ContentCopy, contentDescription = null)
                     Text(
                         stringResource(
@@ -600,7 +614,7 @@ internal fun RecoveryCodesDialog(codes: List<String>, onDone: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDone) {
+            TextButton(onClick = onDone, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.settings_two_factor_recovery_done))
             }
         }

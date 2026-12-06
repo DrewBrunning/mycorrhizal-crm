@@ -33,6 +33,7 @@ permissions:
 jobs:
   bump:
     name: Bump apk pins
+    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

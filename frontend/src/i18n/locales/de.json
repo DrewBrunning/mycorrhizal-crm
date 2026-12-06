@@ -1,8 +1,19 @@
 {
+  "glossary": {
+    "carddav": "vCard-Erweiterungen für WebDAV, ein Kontakt-Synchronisierungsprotokoll",
+    "caldav": "Kalender-Erweiterungen für WebDAV, ein Kalender-Synchronisierungsprotokoll",
+    "api": "Programmierschnittstelle (Application Programming Interface)",
+    "csv": "durch Kommas getrennte Werte",
+    "vcf": "vCard-Datei",
+    "vcard": "virtuelle Kontaktkarte",
+    "json": "JavaScript Object Notation",
+    "oidc": "OpenID Connect"
+  },
   "app": {
     "title": "Mycorrhizal CRM",
     "logout": "Abmelden",
     "accountMenu": "Konto",
+    "sendFeedback": "Feedback senden",
     "openNavigation": "Navigation öffnen",
     "openNavigationWithPending_one": "Navigation öffnen, {{count}} Freigabe wartet auf Ihre Antwort",
     "openNavigationWithPending_other": "Navigation öffnen, {{count}} Freigaben warten auf Ihre Antwort",
@@ -39,6 +50,7 @@
     },
     "placeholder": "Kontakte, Notizen, Aktivitäten, Orte suchen…",
     "label": "Alles durchsuchen",
+    "shortcutHint": "Strg K",
     "open": "Suchen",
     "resultCount_one": "{{count}} Ergebnis",
     "resultCount_other": "{{count}} Ergebnisse",
@@ -154,7 +166,11 @@
     "dismissSuggestion": "Verwerfen",
     "suggestionAccepted": "Haushalt aus dem Vorschlag erstellt",
     "suggestionDismissed": "Vorschlag verworfen",
-    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter Einstellungen → Daten prüfen."
+    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter Einstellungen → Daten prüfen.",
+    "address": "Adresse",
+    "livesAt": "Wohnt in",
+    "yourRole": "Rolle: {{role}}",
+    "alsoHere": "Außerdem hier:"
   },
   "circlesTags": {
     "title": "Kreise & Tags",
@@ -216,17 +232,23 @@
     "randomContacts": "Bleiben Sie in Kontakt",
     "favorites": "Favoriten",
     "favoritesInfo": "Ihre als Favorit markierten Kontakte — eine schnelle Zugriffsliste neben dem Zufalls-Vorschlag.",
-    "noFavorites": "Noch keine Favoriten",
+    "noFavorites": "Noch keine Favoriten. Favoriten halten die Menschen, mit denen Sie am häufigsten Kontakt haben, einen Klick entfernt – markieren Sie jemanden unter Kontakte oder auf seiner Seite mit einem Stern.",
     "upcomingReminders": "Anstehende Erinnerungen",
-    "noBirthdays": "Keine anstehenden Geburtstage",
+    "noBirthdays": "Keine Geburtstage in den nächsten zwei Wochen. Geburtstage stammen aus Ihren Kontakten – tragen Sie einen auf der Seite eines Kontakts ein, damit er hier rechtzeitig erscheint.",
     "noContacts": "Keine Kontakte verfügbar",
-    "noReminders": "Keine anstehenden Erinnerungen",
+    "noReminders": "Derzeit ist nichts fällig. Erinnerungen holen ein Nachfassen an dem Tag zurück, den Sie wählen – legen Sie eine auf der Seite eines Kontakts an.",
     "yearsOld": "({{age}} Jahre alt)",
     "turnsAge": "(wird {{age}})",
     "birthdaysInfo": "Zeigt Geburtstage für mindestens die nächsten zwei Wochen.",
     "remindersInfo": "Zeigt mindestens alle Erinnerungen, die bis einschließlich heute fällig sind. Erinnerungen bleiben sichtbar, bis sie als erledigt markiert werden.",
     "stayInTouchInfo": "Zeigt fünf zufällige Kontakte, um in Verbindung zu bleiben. Die Liste wird bei jedem Neuladen der Seite aktualisiert.",
     "showingOf": "{{shown}} von {{total}} werden angezeigt",
+    "summaryPeople_one": "{{count}} Person",
+    "summaryPeople_other": "{{count}} Personen",
+    "summaryFavorites_one": "{{count}} Favorit",
+    "summaryFavorites_other": "{{count}} Favoriten",
+    "summaryDueWeek_one": "{{count}} Erinnerung diese Woche",
+    "summaryDueWeek_other": "{{count}} Erinnerungen diese Woche",
     "dueToday": "Heute fällig",
     "dueIn_one": "In {{count}} Tag fällig",
     "dueIn_other": "In {{count}} Tagen fällig",
@@ -333,6 +355,7 @@
     "searchClear": "Löschen",
     "searchMinLengthHint": "Geben Sie mindestens zwei Zeichen ein, um zu suchen.",
     "searchNoResults": "Keine Ergebnisse für \"{{query}}\".",
+    "empty": "Noch niemand sonst hier. Kontakte sind die Menschen, mit denen Sie in Verbindung bleiben möchten – fügen Sie den ersten hinzu oder importieren Sie eine vCard- oder CSV-Datei.",
     "searchNotesHeader_one": "{{count}} Treffer in Notizen und Interaktionen",
     "searchNotesHeader_other": "{{count}} Treffer in Notizen und Interaktionen",
     "searchNotesHint": "Notizen und Interaktionen werden ebenfalls durchsucht — Kreis- und Archiv-Filter gelten für sie nicht.",
@@ -394,6 +417,7 @@
     "addTag": "Tag hinzufügen",
     "add": {
       "button": "Kontakt hinzufügen",
+      "addFirstContact": "Fügen Sie Ihren ersten Kontakt hinzu",
       "title": "Neuen Kontakt hinzufügen",
       "create": "Erstellen",
       "addCircle": "Hinzufügen",
@@ -407,6 +431,17 @@
     "unfavoriteContact": "Favoritenmarkierung für {{name}} entfernen",
     "favoriteError": "Favorit konnte nicht aktualisiert werden",
     "onlyWithContactInfo": "Nur mit Kontaktdaten",
+    "countPill": {
+      "all": "Alle",
+      "all_one": "Alle {{count}}",
+      "all_other": "Alle {{count}}",
+      "favorites": "Favoriten",
+      "favorites_one": "Favoriten {{count}}",
+      "favorites_other": "Favoriten {{count}}",
+      "hasContactInfo": "Mit Kontaktdaten",
+      "hasContactInfo_one": "Mit Kontaktdaten {{count}}",
+      "hasContactInfo_other": "Mit Kontaktdaten {{count}}"
+    },
     "filters": {
       "button": "Filter",
       "buttonActive_one": "Filter ({{count}})",
@@ -424,6 +459,9 @@
       "upload": {
         "dragDrop": "Datei (CSV oder VCF) hierher ziehen oder klicken zum Auswählen",
         "chooseFile": "Datei auswählen",
+        "selectedFile": "Ausgewählte Datei",
+        "continueWithFile": "Mit dieser Datei fortfahren",
+        "selectedFileHint": "Ihre Spaltenzuordnung und Entscheidungen bleiben erhalten. Wählen Sie unten eine andere Datei, um neu zu beginnen.",
         "maxSize": "Maximale Dateigröße: 50MB (VCF) / 20MB (CSV)",
         "supportedFormats": "Unterstützte Formate: CSV (Tabelle), VCF (vCard)",
         "pickFromDevice": "Aus den Kontakten dieses Geräts wählen",
@@ -520,6 +558,10 @@
         "fixLastName": "Nachname",
         "fixEmail": "E-Mail",
         "fixPhone": "Telefon",
+        "fixDate": "Datum korrigieren",
+        "fixBirthday": "Geburtstag",
+        "fixAnniversary": "Jahrestag",
+        "dateFixSaved": "Datumskorrektur gespeichert",
         "saveFix": "Korrektur speichern",
         "willRecheck": "Wird beim Import erneut geprüft",
         "cannotFixHere": "Dieser Fehler lässt sich hier nicht beheben – überspringen Sie die Zeile oder bearbeiten Sie den Kontakt nach dem Import"
@@ -770,7 +812,9 @@
       "skills": "Fähigkeiten & Interessen",
       "work": "Arbeit",
       "anniversaries": "Jahrestage",
-      "entities": "Organisationen, Orte & Haustiere"
+      "entities": "Organisationen, Orte & Haustiere",
+      "withCount_one": "{{label}} ({{count}})",
+      "withCount_other": "{{label}} ({{count}})"
     },
     "email": "E-Mail",
     "phone": "Telefon",
@@ -1006,7 +1050,8 @@
     "title": "Aktivitäten",
     "search": "Aktivitäten suchen...",
     "addActivity": "Aktivität hinzufügen",
-    "noActivities": "Keine Aktivitäten gefunden",
+    "addFirstActivity": "Erfassen Sie Ihre erste Aktivität",
+    "noActivities": "Noch keine Aktivitäten. Aktivitäten halten die Zeit fest, die Sie mit Menschen verbringen – einen Anruf, einen Besuch, ein Essen –, damit Sie sehen, wann Sie sich zuletzt gesprochen haben.",
     "noResults": "Keine Aktivitäten entsprechen Ihren Filtern",
     "fromDate": "Von",
     "toDate": "Bis",
@@ -1020,9 +1065,10 @@
   "notes": {
     "title": "Notes",
     "addNote": "Notiz hinzufügen",
+    "addFirstNote": "Schreiben Sie Ihre erste Notiz",
     "search": "Suchen…",
     "noNotes": "Keine nicht zugewiesenen Notizen",
-    "noNotesAll": "Noch keine Notizen",
+    "noNotesAll": "Noch keine Notizen. Notizen bewahren, was Sie sich über Menschen merken möchten – schreiben Sie jetzt eine und ordnen Sie sie einem Kontakt zu, wann immer Sie möchten.",
     "filterLabel": "Anzeigen",
     "filterAll": "Alle Notizen",
     "filterUnfiled": "Nicht zugewiesen",
@@ -1134,6 +1180,8 @@
     }
   },
   "reminders": {
+    "groupOverdue": "Überfällig",
+    "groupUpcoming": "Anstehend",
     "title": "Erinnerungen",
     "occasionTitle": "Anlass — {{title}}",
     "add": "Erinnerung hinzufügen",
@@ -1546,7 +1594,7 @@
       "palette": {
         "label": "Farbthema",
         "description": "Wählen Sie das Farbschema. Es wirkt zusammen mit dem oben gewählten hellen oder dunklen Modus.",
-        "lowContrastNote": "Niedriger Kontrast ist ein freiwilliges Komfort-Thema. Text und Rahmen unterschreiten bewusst den WCAG-AA-Mindestkontrast; manchen Personen fällt das Lesen dadurch schwerer.",
+        "lowContrastNote": "Flechte ist ein freiwilliges Komfort-Thema mit niedrigem Kontrast. Text und Rahmen unterschreiten bewusst den WCAG-AA-Mindestkontrast; manchen Personen fällt das Lesen dadurch schwerer.",
         "groups": {
           "everyday": "Alltag",
           "seasonal": "Jahreszeiten",
@@ -1554,13 +1602,23 @@
         },
         "names": {
           "mycorrhizal": "Mykorrhiza",
-          "professional": "Professional",
-          "graphite": "Graphit",
-          "high-contrast": "Hoher Kontrast",
-          "low-contrast": "Niedriger Kontrast",
-          "protanopia": "Protanopie",
-          "deuteranopia": "Deuteranopie",
-          "tritanopia": "Tritanopie"
+          "cornflower": "Kornblume",
+          "inkcap": "Tintling",
+          "high-contrast": "Enzian",
+          "low-contrast": "Flechte",
+          "protanopia": "Violetter Schleierling",
+          "deuteranopia": "Indigo-Milchling",
+          "tritanopia": "Wildorchidee"
+        },
+        "descriptions": {
+          "mycorrhizal": "Moosgrün auf warmem Cremeweiß.",
+          "cornflower": "Klares Blau auf kühlem Weiß.",
+          "inkcap": "Graustufen, ohne Farbe.",
+          "high-contrast": "Maximaler Kontrast, mit dickeren Rahmen und Fokusringen.",
+          "low-contrast": "Weniger Blendung, mit sanfterem Kontrast bei Lichtempfindlichkeit.",
+          "protanopia": "Rot-Grün-sicher, für Protanopie und Protanomalie.",
+          "deuteranopia": "Rot-Grün-sicher, für Deuteranopie und Deuteranomalie.",
+          "tritanopia": "Blau-Gelb-sicher, für Tritanopie."
         }
       }
     },
@@ -1889,7 +1947,7 @@
       "moveDown": "{{name}} nach unten verschieben",
       "deleteDialog": {
         "title": "Benutzerdefiniertes Feld löschen",
-        "message": "Möchten Sie das Feld \"{{fieldName}}\" wirklich löschen? Dies entfernt das Feld von allen Kontakten.",
+        "message": "Möchten Sie das Feld \"{{fieldName}}\" wirklich löschen? Dadurch werden die in diesem Feld gespeicherten Werte bei allen Kontakten dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.",
         "cancel": "Abbrechen",
         "confirm": "Löschen"
       }
@@ -2584,6 +2642,8 @@
     "thisDevice": "Dieses Gerät",
     "revoke": "Widerrufen",
     "revokeCurrent": "Abmelden",
+    "revokeNamed": "{{device}} widerrufen, zuletzt aktiv {{lastSeen}}",
+    "revokeNamedDuplicate": "{{device}} widerrufen, zuletzt aktiv {{lastSeen}} (Sitzung {{number}})",
     "revokeOthersButton": "Von allen anderen Geräten abmelden",
     "empty": "Keine aktiven Sitzungen"
   },
@@ -4270,6 +4330,7 @@
       "import_field_mapping_target_invalid": "Ein importierter Wert kann nur in ein benutzerdefiniertes Feld für Kontakte übernommen werden",
       "import_field_mapping_unknown_field": "Wählen Sie für „{{property}}“ ein vorhandenes Feld oder eine andere Aktion.",
       "import_field_mappings_invalid": "{{reason}}",
+      "import_row_date_invalid": "Zeile {{row}} enthält ein ungültiges Datum. Verwenden Sie JJJJ-MM-TT oder --MM-TT ohne Jahr",
       "import_file_unreadable": "{{reason}}",
       "integration_request_body_invalid": "{{reason}}",
       "integration_save_failed": "{{reason}}",

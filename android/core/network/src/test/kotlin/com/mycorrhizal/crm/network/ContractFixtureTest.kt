@@ -85,6 +85,10 @@ class ContractFixtureTest {
         assertEquals(0, dashboard.overdueTotal)
         assertEquals(0, dashboard.reachOutSuggestionsTotal)
         assertEquals(0, dashboard.dataDecayOverdueTotal)
+        // Issue #3257: the summary-strip counts must land in the nullable DTO fields.
+        assertEquals(1, dashboard.contactsTotal)
+        assertEquals(0, dashboard.favoritesTotal)
+        assertEquals(1, dashboard.remindersDueWeekTotal)
     }
 
     @Test
@@ -133,6 +137,26 @@ class ContractFixtureTest {
             "full_resync must list collection names",
             page.sync?.fullResync?.contains("relationship_edges") == true
         )
+    }
+
+    @Test
+    fun `getContactCounts parses the spec-derived counts fixture`() = runBlocking {
+        val raw = readFixture("contact-counts.json")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+        val root = rawRoot(raw)
+
+        val result = client.getContactCounts()
+
+        assertTrue("expected success, got $result", result.isSuccess)
+        val counts = result.getOrThrow()
+        assertEquals((root["all"] as Double).toInt(), counts.all)
+        assertEquals((root["favorites"] as Double).toInt(), counts.favorites)
+        assertEquals((root["has_contact_info"] as Double).toInt(), counts.hasContactInfo)
+        // Issue #3258: counts are online-only and use the same owner-view
+        // filter as listContacts -- no include_sensitive is sent.
+        val request = server.takeRequest()
+        assertEquals("/api/v1/contacts/counts", request.requestUrl?.encodedPath)
+        assertNull(request.requestUrl?.queryParameter("include_sensitive"))
     }
 
     // MAINT-02 (issue #491): the Android client must tolerate unknown response

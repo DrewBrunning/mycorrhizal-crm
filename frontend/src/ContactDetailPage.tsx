@@ -55,6 +55,7 @@ import {
 import { getOtherPartyId, type RelationshipEdgeInput } from './api/relationshipEdges';
 import { deleteCompletion } from './api/reminders';
 import { getSeafileDir, getSeafileLibraries } from './api/seafile';
+import { APP_BAR_HEIGHT, APP_BAR_HEIGHT_VAR } from './appBarHeight';
 import AddActivityDialog from './components/AddActivityDialog';
 import AddNoteDialog from './components/AddNoteDialog';
 import AmbientToggle from './components/AmbientToggle';
@@ -71,6 +72,7 @@ import ConnectionsPanel from './components/ConnectionsPanel';
 import ContactEntityLinksPanel from './components/ContactEntityLinksPanel';
 import ContactFieldVisibilityDialog from './components/ContactFieldVisibilityDialog';
 import ContactHeader from './components/ContactHeader';
+import ContactHouseholds from './components/ContactHouseholds';
 import ContactImageGallery from './components/ContactImageGallery';
 import ContactInformation from './components/ContactInformation';
 import ContactTimeline from './components/ContactTimeline';
@@ -153,6 +155,9 @@ import {
 import { buildTimelineItems } from './utils/contactTimeline';
 import { getErrorMessage, handleFetchError } from './utils/errorHandler';
 
+/** Height of the sticky ContactJumpNav, added to the app bar's own scroll padding. */
+const JUMP_NAV_HEIGHT_PX = 48;
+
 // T31: the contact detail page is one scrollable page grouped into a handful
 // of anchor sections instead of a growing tab strip. PanelCard is the visual
 // unit (a titled, bordered card); SectionGroup is the anchor a jump-nav link
@@ -161,7 +166,7 @@ import { getErrorMessage, handleFetchError } from './utils/errorHandler';
 // T74 Level 2: twoColumn lays a section's PanelCards out 2-up at lg+ (the
 // "people", "timeline" and "cadence" sections opt in below) via a grid
 // inside the section, not masonry across the page -- so every section stays
-// a full-width block and T31's anchor targets / scrollMarginTop keep working
+// a full-width block and T31's anchor targets / scroll padding keep working
 // unchanged. Sections that omit it (overview, gifts, external-links,
 // attachments) stay exactly as they render today.
 function SectionGroup({
@@ -186,13 +191,13 @@ function SectionGroup({
   children: ReactNode;
 }) {
   return (
-    // scrollMarginTop must clear the AppBar (64) plus the sticky jump nav (~40)
-    // so an anchor click lands a section's title below the nav, not under it.
+    // No scrollMarginTop here: the page-wide scroll-padding-top (set below,
+    // on top of the app bar's global one) already clears the AppBar plus the
+    // sticky jump nav for an anchor click and for focus/scrollIntoView alike.
     <Box
       component="section"
       id={id}
       sx={{
-        scrollMarginTop: 112,
         mb,
         ...(twoColumn && {
           display: 'grid',
@@ -254,14 +259,23 @@ function PanelCard({
   );
 }
 
+// Issue #3165: a jump-nav entry may carry the number of items in its section.
+// Only sections whose complete list the page already holds pass one (no
+// request is made for a count); 0 and undefined both show the bare label, so a
+// count is accurate or absent.
+type JumpNavSection = { id: string; label: string; count?: number };
+
 function ContactJumpNav({
   ariaLabel,
   sections,
 }: {
   ariaLabel: string;
-  sections: Array<{ id: string; label: string }>;
+  sections: JumpNavSection[];
 }) {
+  const { t } = useTranslation();
   const theme = useTheme();
+  const labelOf = (s: JumpNavSection) =>
+    s.count ? t('contactDetail.section.withCount', { label: s.label, count: s.count }) : s.label;
   const isNarrow = useMediaQuery(theme.breakpoints.down('md'));
   const pendingFocusRef = useRef<HTMLElement | null>(null);
 
@@ -295,7 +309,7 @@ function ContactJumpNav({
         aria-label={ariaLabel}
         sx={{
           position: 'sticky',
-          top: { xs: 56, sm: 64 },
+          top: APP_BAR_HEIGHT,
           zIndex: 10,
           px: 1,
           py: 0.5,
@@ -319,7 +333,7 @@ function ContactJumpNav({
         >
           {sections.map((s) => (
             <MenuItem key={s.id} value={s.id}>
-              {s.label}
+              {labelOf(s)}
             </MenuItem>
           ))}
         </Select>
@@ -333,7 +347,7 @@ function ContactJumpNav({
       aria-label={ariaLabel}
       sx={{
         position: 'sticky',
-        top: { xs: 56, sm: 64 },
+        top: APP_BAR_HEIGHT,
         zIndex: 10,
         display: 'flex',
         gap: 0.5,
@@ -354,7 +368,7 @@ function ContactJumpNav({
           // nowrap labels into each other instead of scrolling the strip.
           sx={{ whiteSpace: 'nowrap', textTransform: 'none', flexShrink: 0 }}
         >
-          {s.label}
+          {labelOf(s)}
         </Button>
       ))}
     </Surface>
@@ -550,6 +564,7 @@ export default function ContactDetailPage() {
   const {
     confirmedEdges,
     suggestedEdges,
+    hasMore: relationshipEdgesHasMore,
     contactsByUid,
     relationshipDialogOpen,
     editingEdge,
@@ -695,6 +710,7 @@ export default function ContactDetailPage() {
   // one-click mark-given, and a full edit dialog for the details.
   const {
     items: gifts,
+    hasMore: giftsHasMore,
     refresh: refreshGifts,
     handleCreate: handleCreateGift,
     handleUpdate: handleUpdateGift,
@@ -743,6 +759,7 @@ export default function ContactDetailPage() {
   // OccasionObligationList, so its delete is a direct passthrough.
   const {
     obligations: occasionObligations,
+    hasMore: occasionObligationsHasMore,
     handleSave: handleSaveOccasionObligation,
     handleDelete: handleDeleteOccasionObligation,
   } = useOccasionObligations(record?.uid, { showError });
@@ -760,6 +777,7 @@ export default function ContactDetailPage() {
   // ExternalActivities (enrichment events that land on the timeline).
   const {
     identities: externalIdentities,
+    identitiesHasMore: externalIdentitiesHasMore,
     activities: externalActivities,
     loading: externalLinksLoading,
     refresh: refreshExternalLinks,
@@ -770,21 +788,16 @@ export default function ContactDetailPage() {
   const fileLinks = useContactFileLinks(record?.uid, refreshExternalLinks);
 
   // T31's sticky ContactJumpNav sits above every SectionGroup at zIndex 10.
-  // SectionGroup's own scrollMarginTop only compensates when the *section*
-  // itself is the scroll target (an anchor-nav click) — it does nothing when
-  // something scrolls a *descendant* into view instead, e.g. a button deep
-  // inside a PanelCard. That's exactly what a generic "scroll element into
-  // view" call does (Playwright's auto-scroll before clicking is one; a
-  // future keyboard-focus scroll would be another), so the target could land
-  // right under the sticky nav and swallow the click. scroll-padding-top on
-  // the scrolling root applies to every scrollIntoView() call for any
-  // descendant, not just elements that opt in individually, so it covers
-  // both cases with one offset. Scoped to this page only (via mount/unmount)
-  // since no other page has a sticky in-page nav.
+  // The theme's global scroll-padding-top already clears the fixed AppBar
+  // (#3210); this page adds the jump nav's own height on top of it. A single
+  // scroll-padding-top on the scrolling root applies to every scroll-into-view
+  // of any descendant -- an anchor click, keyboard focus, or Playwright's
+  // auto-scroll before a click -- so none lands under the nav. Scoped to this
+  // page via mount/unmount since no other page has a sticky in-page nav.
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.style.scrollPaddingTop;
-    root.style.scrollPaddingTop = '112px';
+    root.style.scrollPaddingTop = `calc(var(${APP_BAR_HEIGHT_VAR}) + ${JUMP_NAV_HEIGHT_PX}px)`;
     return () => {
       root.style.scrollPaddingTop = previous;
     };
@@ -793,6 +806,11 @@ export default function ContactDetailPage() {
   // Issue #2301 (ADR 0043): this contact's entity links. A write to one can
   // change what the record projects (ORG/ADR), so the record is reloaded after.
   const entityLinks = useContactEntityLinks(record?.id, { onRecordChanged: reloadRecord });
+
+  // Issue #3165: the photo gallery and attachments list own their fetches; they
+  // report their (unpaginated) item counts up for the jump nav.
+  const [photoCount, setPhotoCount] = useState<number | undefined>();
+  const [attachmentCount, setAttachmentCount] = useState<number | undefined>();
 
   // Custom field definitions (user-wide) + this contact's values (T7). Only
   // contact-targeted definitions belong on a contact: organisation/place/pet
@@ -1412,16 +1430,36 @@ export default function ContactDetailPage() {
           ...(showAnniversaries
             ? [{ id: 'anniversaries', label: t('contactDetail.section.anniversaries') }]
             : []),
-          { id: 'entities', label: t('contactDetail.section.entities') },
-          { id: 'people', label: t('contactDetail.section.people') },
+          // Issue #3165: counts only where the page already holds the whole
+          // list. A limit-bounded page (gifts, occasions, external identities,
+          // relationship edges) counts only when the server said there is no
+          // next page; the others are unpaginated endpoints.
+          {
+            id: 'entities',
+            label: t('contactDetail.section.entities'),
+            count: entityLinks.error ? undefined : entityLinks.links.length,
+          },
+          {
+            id: 'people',
+            label: t('contactDetail.section.people'),
+            count: relationshipEdgesHasMore ? undefined : confirmedEdges.length,
+          },
           { id: 'timeline', label: t('contactDetail.timeline') },
           { id: 'cadence', label: t('contactDetail.section.cadence') },
           { id: 'data-decay', label: t('contactDetail.section.dataDecay') },
-          { id: 'gifts', label: t('gifts.title') },
-          { id: 'occasions', label: t('occasions.obligation.title') },
-          { id: 'external-links', label: t('externalLinks.title') },
-          { id: 'photos', label: t('contactImages.title') },
-          { id: 'attachments', label: t('attachments.title') },
+          { id: 'gifts', label: t('gifts.title'), count: giftsHasMore ? undefined : gifts.length },
+          {
+            id: 'occasions',
+            label: t('occasions.obligation.title'),
+            count: occasionObligationsHasMore ? undefined : occasionObligations.length,
+          },
+          {
+            id: 'external-links',
+            label: t('externalLinks.title'),
+            count: externalIdentitiesHasMore ? undefined : externalIdentities.length,
+          },
+          { id: 'photos', label: t('contactImages.title'), count: photoCount },
+          { id: 'attachments', label: t('attachments.title'), count: attachmentCount },
         ]}
       />
 
@@ -1576,6 +1614,7 @@ export default function ContactDetailPage() {
 
       {/* People — relationships + connections/graph */}
       <SectionGroup id="people" twoColumn>
+        <ContactHouseholds contactUid={record.uid} />
         <PanelCard
           title={t('relationships.title')}
           actions={
@@ -1752,17 +1791,6 @@ export default function ContactDetailPage() {
               variant="contained"
               color="primary"
               size="small"
-              // scrollMarginTop: 112 (AppBar 64 + sticky ContactJumpNav
-              // ~40 -- same constant as SectionGroup's own anchor-jump
-              // clearance above) so `stableClick`'s scrollIntoViewIfNeeded
-              // always leaves this button clear of the nav, regardless of
-              // how tall the sections above it happen to be. Without it,
-              // whatever content lands at the resulting scroll offset's
-              // upper edge is at the mercy of the nav's footprint -- e2e/
-              // reminders.spec.ts caught Timeline's "View all" button
-              // landing there once enough content shifted above it
-              // (target-size, T45's a11y test class).
-              sx={{ scrollMarginTop: 112 }}
             >
               {t('reminders.add')}
             </Button>
@@ -1903,6 +1931,7 @@ export default function ContactDetailPage() {
             mainImageId={record.main_image_id}
             revision={record.revision}
             onContactChanged={() => void reloadRecordAndPhoto()}
+            onCountChange={setPhotoCount}
           />
         </PanelCard>
       </SectionGroup>
@@ -1910,7 +1939,7 @@ export default function ContactDetailPage() {
       {/* Attachments (N7) — files/documents attached to the contact */}
       <SectionGroup id="attachments">
         <PanelCard title={t('attachments.title')}>
-          <AttachmentsSection contactId={id ?? ''} />
+          <AttachmentsSection contactId={id ?? ''} onCountChange={setAttachmentCount} />
         </PanelCard>
       </SectionGroup>
 

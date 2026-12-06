@@ -19,12 +19,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +39,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
@@ -50,6 +48,9 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
  * ADR 0028 Decision 1: the "Servers" screen — list, add (Remote), rename,
@@ -99,11 +100,7 @@ fun ServersScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -162,7 +159,7 @@ fun ServersScreen(
                     onClick = onUseLocalOnly,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(16.dp).focusRing()
                 ) {
                     Text(stringResource(R.string.login_use_local_only))
                 }
@@ -214,13 +211,16 @@ fun ServersScreen(
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        viewModel.remove(profile.id)
-                        removing = null
-                    }) { Text(stringResource(R.string.settings_servers_remove)) }
+                    TextButton(
+                        onClick = {
+                            viewModel.remove(profile.id)
+                            removing = null
+                        },
+                        modifier = Modifier.focusRing()
+                    ) { Text(stringResource(R.string.settings_servers_remove)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { removing = null }) {
+                    TextButton(onClick = { removing = null }, modifier = Modifier.focusRing()) {
                         Text(stringResource(R.string.settings_cancel))
                     }
                 }
@@ -244,12 +244,15 @@ fun ServersScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = viewModel::confirmDiscard) {
+                TextButton(onClick = viewModel::confirmDiscard, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.settings_servers_switch_confirm))
                 }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::dismissPendingSwitch) {
+                TextButton(
+                    onClick = viewModel::dismissPendingSwitch,
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
@@ -347,7 +350,7 @@ internal fun ServerProfileRow(
                 enabled = !isBusy,
                 modifier = Modifier.padding(
                     horizontal = 8.dp
-                ).testTag("server-attach-${profile.id}")
+                ).testTag("server-attach-${profile.id}").focusRing()
             ) {
                 Text(stringResource(R.string.attach_button))
             }
@@ -360,7 +363,7 @@ internal fun ServerProfileRow(
                 enabled = !isBusy,
                 modifier = Modifier.padding(
                     horizontal = 8.dp
-                ).testTag("server-delete-archive-${profile.id}")
+                ).testTag("server-delete-archive-${profile.id}").focusRing()
             ) {
                 Text(
                     stringResource(R.string.attach_archived_delete),
@@ -385,14 +388,14 @@ internal fun AddServerDialog(
         title = { Text(stringResource(R.string.settings_servers_add)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = label,
                     onValueChange = { label = it },
                     label = { Text(stringResource(R.string.settings_servers_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("servers-add-label")
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
                     label = { Text(stringResource(R.string.settings_servers_url)) },
@@ -406,13 +409,16 @@ internal fun AddServerDialog(
             TextButton(
                 onClick = { onConfirm(label, url) },
                 enabled = !isBusy && url.isNotBlank(),
-                modifier = Modifier.testTag("servers-add-confirm")
+                modifier = Modifier.testTag("servers-add-confirm").focusRing()
             ) {
                 Text(stringResource(R.string.settings_servers_add))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
 }
@@ -429,7 +435,7 @@ internal fun RenameServerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_servers_rename_title)) },
         text = {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = label,
                 onValueChange = { label = it },
                 label = { Text(stringResource(R.string.settings_servers_label)) },
@@ -438,12 +444,19 @@ internal fun RenameServerDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(label) }, enabled = label.isNotBlank()) {
+            TextButton(
+                onClick = { onConfirm(label) },
+                enabled = label.isNotBlank(),
+                modifier = Modifier.focusRing()
+            ) {
                 Text(stringResource(R.string.settings_servers_rename))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
 }
@@ -461,7 +474,7 @@ internal fun DeleteLocalDataDialog(label: String, onConfirm: () -> Unit, onDismi
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.settings_delete_local_data_body, label))
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = typed,
                     onValueChange = { typed = it },
                     label = {
@@ -475,12 +488,19 @@ internal fun DeleteLocalDataDialog(label: String, onConfirm: () -> Unit, onDismi
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = typed == label) {
+            TextButton(
+                onClick = onConfirm,
+                enabled = typed == label,
+                modifier = Modifier.focusRing()
+            ) {
                 Text(stringResource(R.string.settings_delete_local_data_confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.settings_cancel)) }
         }
     )
 }

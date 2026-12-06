@@ -25,7 +25,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +37,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,7 +54,11 @@ import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.machineReadableDate
 import com.mycorrhizal.crm.ui.markdown.MarkdownText
 
 /**
@@ -151,12 +154,7 @@ fun NotesInboxScreenContent(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -222,7 +220,8 @@ fun NotesInboxScreenContent(
                                     ) {
                                         Button(
                                             onClick = onLoadMore,
-                                            enabled = !state.isLoadingMore
+                                            enabled = !state.isLoadingMore,
+                                            modifier = Modifier.focusRing()
                                         ) {
                                             Text(stringResource(R.string.action_load_more))
                                         }
@@ -239,7 +238,7 @@ fun NotesInboxScreenContent(
     val listError = state.error?.localizedMessage()
     if (listError != null && state.notes.isNotEmpty()) {
         LaunchedEffect(listError) {
-            snackbarHostState.showSnackbar(listError)
+            snackbarHostState.showErrorSnackbar(listError)
             currentOnErrorShown.value()
         }
     }
@@ -255,13 +254,13 @@ private fun NotesScopeFilter(scope: NotesScope, onScopeChange: (NotesScope) -> U
             selected = scope == NotesScope.ALL,
             onClick = { onScopeChange(NotesScope.ALL) },
             label = { Text(stringResource(R.string.notes_filter_all)) },
-            modifier = Modifier.heightIn(min = 48.dp)
+            modifier = Modifier.heightIn(min = 48.dp).focusRing()
         )
         FilterChip(
             selected = scope == NotesScope.UNFILED,
             onClick = { onScopeChange(NotesScope.UNFILED) },
             label = { Text(stringResource(R.string.notes_filter_unfiled)) },
-            modifier = Modifier.heightIn(min = 48.dp)
+            modifier = Modifier.heightIn(min = 48.dp).focusRing()
         )
     }
 }
@@ -292,14 +291,20 @@ private fun InboxNoteRow(
         supportingContent = if (date != null || note.contact != null || images.isNotEmpty()) {
             {
                 Column {
-                    date?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    date?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.machineReadableDate(note.date, it)
+                        )
+                    }
                     // Issue #2224: the contact each filed note belongs to; unfiled notes have none.
                     note.contact?.let { contact ->
                         AssistChip(
                             onClick = { onContactClick(contact.id) },
                             label = { Text(contact.displayName) },
                             // #214: 48dp touch target, as in the Activities contact chips.
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.heightIn(min = 48.dp).focusRing()
                         )
                     }
                     // v1.6.0: the row's photos, as on web's /notes page.

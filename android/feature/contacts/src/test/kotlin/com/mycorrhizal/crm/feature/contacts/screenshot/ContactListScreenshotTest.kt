@@ -6,6 +6,7 @@ import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.mycorrhizal.crm.feature.contacts.ContactListScreenContent
 import com.mycorrhizal.crm.feature.contacts.ContactListUiState
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import java.io.File
@@ -56,21 +57,26 @@ class ContactListScreenshotTest {
         capture("ContactList_light_1.0_tablet.png", darkTheme = false)
 
     @Test
-    fun emptyState() =
-        capture("ContactList_empty_light_1.0.png", darkTheme = false, contacts = emptyList())
+    fun emptyState() = capture(
+        "ContactList_empty_light_1.0.png",
+        darkTheme = false,
+        contacts = emptyList(),
+        counts = ContactCounts(all = 0, favorites = 0, hasContactInfo = 0)
+    )
 
     private fun capture(
         goldenName: String,
         darkTheme: Boolean,
         fontScale: Float = 1f,
-        contacts: List<ContactSummary> = SAMPLE_CONTACTS
+        contacts: List<ContactSummary> = SAMPLE_CONTACTS,
+        counts: ContactCounts? = SAMPLE_COUNTS
     ) {
         // Before setContent: Compose reads the font scale when it composes.
         RuntimeEnvironment.setFontScale(fontScale)
         composeTestRule.setContent {
             MycorrhizalTheme(darkTheme = darkTheme) {
                 ContactListScreenContent(
-                    uiState = ContactListUiState(contacts = contacts),
+                    uiState = ContactListUiState(contacts = contacts, counts = counts),
                     onSearchQueryChange = {},
                     onContactClick = {}
                 )
@@ -83,6 +89,8 @@ class ContactListScreenshotTest {
     private companion object {
         /** Relative to the module directory, which is the test task's working directory. */
         val OUTPUT_DIR = File("src/test/screenshots")
+
+        val SAMPLE_COUNTS = ContactCounts(all = 5, favorites = 1, hasContactInfo = 5)
 
         val SAMPLE_CONTACTS = listOf(
             ContactSummary(

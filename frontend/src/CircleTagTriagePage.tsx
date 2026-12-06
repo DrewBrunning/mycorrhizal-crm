@@ -282,9 +282,15 @@ export default function CircleTagTriagePage() {
         activeStep={activeStep}
         orientation={compactStepper ? 'vertical' : 'horizontal'}
         sx={{ mb: 3 }}
+        role="list"
+        aria-label={t('triage.title')}
       >
-        {steps.map((label) => (
-          <Step key={label}>
+        {steps.map((label, index) => (
+          <Step
+            key={label}
+            role="listitem"
+            aria-current={index === activeStep ? 'step' : undefined}
+          >
             <StepLabel>{label}</StepLabel>
           </Step>
         ))}

@@ -21,7 +21,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.IncomingShareGrant
 import com.mycorrhizal.crm.model.network.ShareBlock
@@ -46,7 +45,10 @@ import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.RowAction
 import com.mycorrhizal.crm.ui.components.RowOverflowMenu
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * ADR 0042 decisions 7-8: the "Shared with me" surface. A pending row shows who is sharing, the
@@ -81,12 +83,7 @@ fun SharedWithMeScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -170,7 +167,8 @@ fun SharedWithMeScreen(
                                 }
                                 TextButton(
                                     onClick = viewModel::loadMore,
-                                    enabled = !state.loadingMore
+                                    enabled = !state.loadingMore,
+                                    modifier = Modifier.focusRing()
                                 ) {
                                     Text(stringResource(R.string.action_load_more))
                                 }
@@ -185,7 +183,7 @@ fun SharedWithMeScreen(
     state.actionError?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onActionErrorShown()
         }
     }
@@ -236,13 +234,13 @@ private fun RecipientPromptDialog(
             TextButton(
                 onClick = onConfirm,
                 enabled = !busy,
-                modifier = Modifier.testTag("grant-prompt-confirm")
+                modifier = Modifier.testTag("grant-prompt-confirm").focusRing()
             ) {
                 Text(confirm, color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }
@@ -266,7 +264,12 @@ private fun IncomingGrantRow(
     val actions = if (pending) {
         listOf(RowAction(blockLabel, onBlock, destructive = true))
     } else {
-        listOf(RowAction(leaveLabel, onLeave, destructive = true))
+        buildList {
+            add(RowAction(leaveLabel, onLeave, destructive = true))
+            // Issue #2745: an accepted sender can be blocked too. A server that predates it sends
+            // no from_user_id, so there is nothing to block by and the action is not offered.
+            if (grant.fromUserId > 0) add(RowAction(blockLabel, onBlock, destructive = true))
+        }
     }
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -292,17 +295,25 @@ private fun IncomingGrantRow(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (pending) {
-                    TextButton(onClick = onAccept, enabled = !busy) {
+                    TextButton(
+                        onClick = onAccept,
+                        enabled = !busy,
+                        modifier = Modifier.focusRing()
+                    ) {
                         Text(stringResource(R.string.shares_accept))
                     }
-                    TextButton(onClick = onDecline, enabled = !busy) {
+                    TextButton(
+                        onClick = onDecline,
+                        enabled = !busy,
+                        modifier = Modifier.focusRing()
+                    ) {
                         Text(
                             stringResource(R.string.shares_decline),
                             color = MaterialTheme.colorScheme.error
                         )
                     }
                 } else {
-                    TextButton(onClick = onOpen) {
+                    TextButton(onClick = onOpen, modifier = Modifier.focusRing()) {
                         Text(stringResource(R.string.shares_grant_open))
                     }
                 }
@@ -323,7 +334,7 @@ private fun BlockedSenderRow(block: ShareBlock, busy: Boolean, onUnblock: () -> 
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = onUnblock, enabled = !busy) {
+        TextButton(onClick = onUnblock, enabled = !busy, modifier = Modifier.focusRing()) {
             Text(stringResource(R.string.shares_grant_unblock))
         }
     }

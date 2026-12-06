@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -30,7 +31,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,7 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.DuplicatePair
@@ -55,7 +55,10 @@ import com.mycorrhizal.crm.model.network.DuplicateReasons
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 /**
  * T93 duplicate review (web's "Review duplicates" surface): lists the scan's
@@ -111,7 +114,10 @@ fun DuplicatePairsScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -124,12 +130,7 @@ fun DuplicatePairsScreenContent(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -161,7 +162,10 @@ fun DuplicatePairsScreenContent(
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
-                                Button(onClick = onLoad, modifier = Modifier.padding(top = 12.dp)) {
+                                Button(
+                                    onClick = onLoad,
+                                    modifier = Modifier.padding(top = 12.dp).focusRing()
+                                ) {
                                     Text(stringResource(R.string.action_retry))
                                 }
                             }
@@ -216,7 +220,7 @@ fun DuplicatePairsScreenContent(
     uiState.error?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             currentOnErrorShown.value()
         }
     }
@@ -246,13 +250,13 @@ fun DuplicatePairsScreenContent(
                         pendingDismiss = null
                         onDismiss(pair)
                     },
-                    modifier = Modifier.testTag("dismiss-confirm")
+                    modifier = Modifier.testTag("dismiss-confirm").focusRing()
                 ) {
                     Text(stringResource(R.string.duplicates_not_duplicate))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDismiss = null }) {
+                TextButton(onClick = { pendingDismiss = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -292,7 +296,8 @@ private fun DuplicatePairRow(
                 AssistChip(
                     onClick = {},
                     label = { Text(reasonLabel(reason)) },
-                    enabled = false
+                    enabled = false,
+                    modifier = Modifier.focusRing()
                 )
             }
             Text(
@@ -316,11 +321,15 @@ private fun DuplicatePairRow(
             OutlinedButton(
                 onClick = onMerge,
                 enabled = !dismissing,
-                modifier = Modifier.testTag("merge-pair-${pair.reviewKey}")
+                modifier = Modifier.testTag("merge-pair-${pair.reviewKey}").focusRing()
             ) {
                 Text(stringResource(R.string.duplicates_merge))
             }
-            TextButton(onClick = onDismiss, enabled = !dismissing) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !dismissing,
+                modifier = Modifier.focusRing()
+            ) {
                 Text(stringResource(R.string.duplicates_not_duplicate))
             }
         }
@@ -333,7 +342,11 @@ private fun DuplicateContactLine(contact: ContactSummary, modifier: Modifier = M
         ContactAvatar(
             photoUri = contact.photoThumbnail ?: contact.photo,
             contentDescription = contact.displayName,
-            size = 40.dp
+            size = 40.dp,
+            seed = contact.id.toString(),
+            givenName = contact.firstname,
+            familyName = contact.lastname,
+            name = contact.displayName
         )
         Column(modifier = Modifier.padding(start = 8.dp)) {
             Text(
@@ -407,7 +420,8 @@ private fun MergeKeeperDialog(
                     ) {
                         RadioButton(
                             selected = keeperUid == contact.uid,
-                            onClick = null
+                            onClick = null,
+                            modifier = Modifier.focusRing(shape = CircleShape)
                         )
                         Text(contact.displayName, modifier = Modifier.padding(start = 8.dp))
                     }
@@ -418,13 +432,13 @@ private fun MergeKeeperDialog(
             TextButton(
                 onClick = { if (keeperUid.isNotBlank()) onConfirm(keeperUid) },
                 enabled = keeperUid.isNotBlank(),
-                modifier = Modifier.testTag("merge-confirm")
+                modifier = Modifier.testTag("merge-confirm").focusRing()
             ) {
                 Text(stringResource(R.string.duplicates_merge))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) {
+            TextButton(onClick = onDismissRequest, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }

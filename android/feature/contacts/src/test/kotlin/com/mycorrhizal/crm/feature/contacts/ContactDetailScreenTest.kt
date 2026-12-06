@@ -2792,7 +2792,8 @@ class ContactDetailScreenTest {
         }
 
         // No scrolling: the profile data is on the first screen, not buried under 100 timeline rows.
-        composeTestRule.onNodeWithText("+1-555-0100").assertIsDisplayed()
+        // #3205: a +-prefixed number is shown as the platform formats it (the stored value is unchanged).
+        composeTestRule.onNodeWithText("+1 5550100").assertIsDisplayed()
         composeTestRule.onNodeWithText("dana@example.com", substring = true).assertIsDisplayed()
         // And the management rows below the timeline are one short scroll away, not 100 rows away.
         composeTestRule.onNodeWithTag(
@@ -2946,6 +2947,52 @@ class ContactDetailScreenTest {
 
         // Issue #1763: merge is an action, not a data section.
         composeTestRule.onNodeWithText("Merge contacts").assertDoesNotExist()
+    }
+
+    @Test
+    fun `entity occasion and photo rows show their counts`() {
+        val contact = ContactRecordResponse(
+            id = 5,
+            uid = "u5",
+            card = Card(name = Name(full = "Dana White"))
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                ContactDetailContent(
+                    contact = contact,
+                    entityCount = 2,
+                    occasionCount = 3,
+                    photoCount = 5
+                )
+            }
+        }
+
+        scrollTo("Organisations, places & pets · 2")
+        composeTestRule.onNodeWithText("Organisations, places & pets · 2").assertIsDisplayed()
+        scrollTo("Occasions · 3")
+        composeTestRule.onNodeWithText("Occasions · 3").assertIsDisplayed()
+        scrollTo("Photos · 5")
+        composeTestRule.onNodeWithText("Photos · 5").assertIsDisplayed()
+    }
+
+    @Test
+    fun `unknown entity occasion and photo counts render the bare labels`() {
+        val contact = ContactRecordResponse(
+            id = 5,
+            uid = "u5",
+            card = Card(name = Name(full = "Dana White"))
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme { ContactDetailContent(contact = contact) }
+        }
+
+        scrollTo("Organisations, places & pets")
+        composeTestRule.onNodeWithText("Organisations, places & pets").assertIsDisplayed()
+        scrollTo("Occasions")
+        composeTestRule.onNodeWithText("Occasions").assertIsDisplayed()
+        scrollTo("Photos")
+        composeTestRule.onNodeWithText("Photos").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Occasions · 0").assertDoesNotExist()
     }
 
     @Test

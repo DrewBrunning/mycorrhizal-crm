@@ -3,6 +3,7 @@ import { request as apiRequest } from '@playwright/test';
 import type { SystemStatusResponse } from '../src/api/systemStatus';
 // Used only by the #3041 regression case below to pin a shipped regression palette.
 import { THEME_TOKENS } from '../src/themes/generated/tokens';
+import { SKIP_COLOR_CONTRAST } from './a11yChecks';
 import {
   assertNoAaaContrastViolations,
   assertNoAxeRuleViolations,
@@ -13,7 +14,7 @@ import {
   expect,
   LOGGED_OUT,
   SKIP_A11Y_SCAN,
-  setColorContrastDisabled,
+  skipsColorContrast,
   test,
   uniqueToken,
   waitForLoading,
@@ -22,7 +23,13 @@ import { keyboardFocusViolations, positiveTabindexViolations } from './focusOrde
 import { collectTabindexEntries, describeActiveStop, walkTabOrder } from './focusWalk';
 import { API_BASE_URL } from './global-setup';
 import { measureInputTextContrast } from './inputContrast';
-import { claimsAaaBrandSurface, THEME_VARIANTS, variantFor } from './themeMatrix';
+import {
+  claimsAaaBrandSurface,
+  THEME_VARIANTS,
+  type ThemeVariant,
+  themeVariants,
+  variantFor,
+} from './themeMatrix';
 
 /**
  * Automated accessibility smoke gate (issue #195). Landed on top of the WCAG
@@ -47,8 +54,8 @@ import { claimsAaaBrandSurface, THEME_VARIANTS, variantFor } from './themeMatrix
 // ---------------------------------------------------------------------------
 // Coverage inventory
 // ---------------------------------------------------------------------------
-// 20 authenticated routes x 2 themes + login/register (logged out) x 2 themes
-// = 44 route scans. `:contactId` is resolved to a real contact at runtime via
+// 24 authenticated routes x 2 themes + login/register (logged out) x 2 themes
+// = 52 route scans. `:contactId` is resolved to a real contact at runtime via
 // beforeAll (hardcoding an id like /contacts/2 is fragile: seeded-contact ids
 // shift with the schema, and parallel specs churn the shared account's data).
 const AUTH_ROUTES: Array<[string, string]> = [
@@ -72,6 +79,12 @@ const AUTH_ROUTES: Array<[string, string]> = [
   ['settings', '/settings'],
   ['data-settings', '/settings/data'],
   ['triage', '/circle-tag-triage'],
+  ['occasions', '/occasions'],
+  ['search', '/search?q=Alice'],
+  ['entity-detail', '/entities/:entityId'],
+  // ShareTargetPage ignores ?text= (it reads only a Cache API `key`), so this covers the
+  // "nothing was shared" state: the info alert and the "Back home" button.
+  ['share-target', '/share?text=Alice%20Example'],
 ];
 
 // Routes whose rows are a live feed of every write on the shared e2e account
@@ -91,9 +104,11 @@ const LOGGED_OUT_ROUTES: Array<[string, string]> = [
 const THEMES: readonly string[] = THEME_VARIANTS.map((v) => v.name);
 type Theme = string;
 
-async function applyTheme(page: Page, theme: Theme): Promise<void> {
-  const v = variantFor(theme);
-  setColorContrastDisabled(v.skipColorContrast);
+async function applyTheme(page: Page, theme: Theme | ThemeVariant): Promise<void> {
+  const v = typeof theme === 'string' ? variantFor(theme) : theme;
+  if (v.skipColorContrast) {
+    test.info().annotations.push({ type: SKIP_COLOR_CONTRAST, description: 'low-contrast tier' });
+  }
   await page.addInitScript(
     ([id, mode]) => {
       localStorage.setItem('themePreference', mode as string);
@@ -110,10 +125,19 @@ async function applyTheme(page: Page, theme: Theme): Promise<void> {
 // can never define "blocking" differently.
 const assertNoBlockingViolations = assertNoBlockingA11yViolations;
 
-async function gotoWithTheme(page: Page, route: string, theme: Theme): Promise<void> {
+async function gotoWithTheme(
+  page: Page,
+  route: string,
+  theme: Theme | ThemeVariant,
+): Promise<void> {
   await applyTheme(page, theme);
   await page.goto(route);
   await waitForLoading(page);
+}
+
+// Labels of the stops a walk found entirely covered by other content (2.4.11).
+function obscuredStops(stops: Array<{ label: string; obscured: boolean }>): string[] {
+  return stops.filter((stop) => stop.obscured).map((stop) => stop.label);
 }
 
 // Resolve a contact id for the /contacts/:contactId routes. The seeded
@@ -133,6 +157,8 @@ test.use({ sharedUser: true });
 
 let contactId: number | undefined;
 let contactCreated = false;
+let entityId: string | undefined;
+let entityCreated = false;
 
 test.beforeAll(async () => {
   const ctx = await apiRequest.newContext({
@@ -140,6 +166,23 @@ test.beforeAll(async () => {
     storageState: AUTH_STORAGE_STATE,
   });
   try {
+    const entities = await ctx.get(`${API_BASE_URL}/entities?limit=1`);
+    if (entities.ok()) {
+      const body = await entities.json();
+      const first = (body.entities ?? [])[0];
+      if (first) entityId = String(first.id);
+    }
+    if (!entityId) {
+      const made = await ctx.post(`${API_BASE_URL}/entities`, {
+        data: { kind: 'organisation', name: `A11y Entity ${uniqueToken()}` },
+      });
+      expect(made.ok(), `create entity failed: ${made.status()} ${await made.text()}`).toBeTruthy();
+      const body = await made.json();
+      entityId = String((body.entity ?? body).id);
+      entityCreated = true;
+    }
+    // Never let the scans load /entities/undefined (an error page can pass axe).
+    expect(entityId, 'an entity id resolved for the /entities/:entityId scans').toBeDefined();
     const search = await ctx.get(`${API_BASE_URL}/contacts?search=Alice&limit=1`);
     if (search.ok()) {
       const { contacts } = await search.json();
@@ -161,7 +204,18 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  // Only delete the contact we created ourselves — never the seeded one.
+  // Only delete what we created ourselves — never the seeded data.
+  if (entityCreated && entityId) {
+    const ctx = await apiRequest.newContext({
+      baseURL: 'http://localhost:7300',
+      storageState: AUTH_STORAGE_STATE,
+    });
+    try {
+      await ctx.delete(`${API_BASE_URL}/entities/${entityId}`);
+    } finally {
+      await ctx.dispose();
+    }
+  }
   if (contactCreated && contactId) {
     const ctx = await apiRequest.newContext({
       baseURL: 'http://localhost:7300',
@@ -182,7 +236,9 @@ test.describe('accessibility route scans', {
     for (const theme of THEMES) {
       for (const [name, route] of AUTH_ROUTES) {
         test(`${name} (${theme}) has no critical or serious a11y violations`, async ({ page }) => {
-          const resolved = route.replace(':contactId', String(contactId));
+          const resolved = route
+            .replace(':contactId', String(contactId))
+            .replace(':entityId', String(entityId));
           await gotoWithTheme(page, resolved, theme);
           await assertNoBlockingViolations(page);
           // #2920 review: the repeated-name check (#2911's class) ran only in
@@ -214,7 +270,7 @@ test.describe('accessibility route scans', {
 // of the palettes where a coloured ToggleButton's selected state failed. MUI
 // tints a `color="primary"` selected button with `action.selected` but keeps
 // the label on primary.main; the theme standard checks primary.main against
-// background.default/paper, never that composite. Graphite dark rendered
+// background.default/paper, never that composite. Inkcap dark rendered
 // primary.main (#888888) on the tint (#2D2D2D) at 3.88:1.
 // ---------------------------------------------------------------------------
 test.describe('Notes filter toggle (#3041)', {
@@ -224,13 +280,10 @@ test.describe('Notes filter toggle (#3041)', {
   },
 }, () => {
   test('selected scope toggle keeps AA contrast on a tinted dark surface', async ({ page }) => {
-    expect(THEME_TOKENS.graphite, 'graphite is the pinned regression palette').toBeTruthy();
-    // A low-contrast theme earlier in this worker disables color-contrast for
-    // its own scan; this test is the AA check, so turn it back on.
-    setColorContrastDisabled(false);
+    expect(THEME_TOKENS.inkcap, 'inkcap is the pinned regression palette').toBeTruthy();
     await page.addInitScript(() => {
       localStorage.setItem('themePreference', 'dark');
-      localStorage.setItem('themeId', 'graphite');
+      localStorage.setItem('themeId', 'inkcap');
     });
     await page.goto('/notes');
     await waitForLoading(page);
@@ -238,6 +291,31 @@ test.describe('Notes filter toggle (#3041)', {
     await assertNoBlockingViolations(page);
   });
 });
+
+// ---------------------------------------------------------------------------
+// #3101: the low-contrast tier's color-contrast skip must stay with the test
+// that scanned under it. A Playwright worker runs many tests (and spec files)
+// in one module instance, so a module-level flag leaked into every later
+// auto-scanned test in that worker. Serial pins the two tests to one worker,
+// in order: the second runs right after a low-contrast scan.
+// ---------------------------------------------------------------------------
+const LOW_CONTRAST_VARIANT = themeVariants(true).find((v) => v.skipColorContrast);
+
+test.describe
+  .serial('low-contrast color-contrast skip is per test (#3101)', {
+    annotation: { type: SKIP_A11Y_SCAN, description: 'scans the low-contrast route explicitly' },
+  }, () => {
+    test('a low-contrast scan skips color-contrast for its own test', async ({ page }) => {
+      expect(LOW_CONTRAST_VARIANT, 'a low-contrast tier theme ships').toBeDefined();
+      await gotoWithTheme(page, '/notes', LOW_CONTRAST_VARIANT as ThemeVariant);
+      expect(skipsColorContrast(test.info().annotations)).toBe(true);
+      await assertNoBlockingViolations(page);
+    });
+
+    test('the next test in the worker keeps color-contrast on', () => {
+      expect(skipsColorContrast(test.info().annotations)).toBe(false);
+    });
+  });
 
 test.describe('accessibility dialog scans', {
   annotation: { type: SKIP_A11Y_SCAN, description: 'already scans explicitly per dialog/theme' },
@@ -607,17 +685,20 @@ test.describe('global search dropdown (#2695)', {
       await expect(page.getByRole('listbox')).toBeVisible();
 
       // #3097: axe reports this input as `incomplete`, so measure the typed
-      // text against the AppBar it sits on. The bar's pair is AAA where the
-      // theme claims it; the low-contrast tier's floor is the standard's 3:1.
+      // text against the surface it sits on. #3048 pins the field in the
+      // sidebar at >= md (this spec's default viewport), so that surface is
+      // the drawer's paper, not the AppBar; scanning the page keeps the check
+      // with the field instead of hard-coding one shell region.
       const variant = variantFor(theme);
-      const floor = claimsAaaBrandSurface(variant) ? 7 : variant.skipColorContrast ? 3 : 4.5;
-      const typed = (await measureInputTextContrast(page, 'header')).find(
+      // The tier's `text.primary` floor from scripts/themes/grounds.mjs.
+      const floor = variant.tier === 'high-contrast' ? 10 : variant.skipColorContrast ? 3 : 7;
+      const typed = (await measureInputTextContrast(page)).find(
         (e) => e.selector === 'input[aria-label="Search everything"]' && e.kind === 'value',
       );
       expect(typed, 'search field typed text was not measured').toBeDefined();
       expect(
         typed?.ratio,
-        `${theme}: typed search text on the app bar is ${typed?.ratio}:1, needs ${floor}:1`,
+        `${theme}: typed search text on its surface is ${typed?.ratio}:1, needs ${floor}:1`,
       ).toBeGreaterThanOrEqual(floor);
 
       await assertNoBlockingViolations(page);
@@ -708,6 +789,76 @@ test.describe('keyboard focus', {
       expect(positiveTabindexViolations(await collectTabindexEntries(page))).toEqual([]);
     });
   }
+
+  // WCAG 2.2 SC 2.4.11 Focus Not Obscured (#3210, #3211): the fixed app bar and
+  // the sticky /contacts filter block must never leave a focused control
+  // entirely behind them. Shift+Tab is where the app bar bites (focus moves to a
+  // control already inside the viewport, so the browser does not scroll it
+  // clear), and 320x256 is a 400% zoom of a 1280x1024 window. Reduced motion is
+  // on so the scroll settles before the probe instead of animating under it.
+  const OBSCURED_VIEWPORTS = [
+    { width: 1280, height: 720 },
+    { width: 375, height: 800 },
+    { width: 320, height: 256 },
+  ];
+  const OBSCURED_ROUTES: Array<[string, string]> = [
+    ['dashboard', '/'],
+    ['settings', '/settings'],
+    ['activities', '/activities'],
+    ['occasions', '/occasions'],
+  ];
+
+  for (const viewport of OBSCURED_VIEWPORTS) {
+    for (const [name, route] of OBSCURED_ROUTES) {
+      for (const direction of ['forward', 'backward'] as const) {
+        test(`${name} at ${viewport.width}x${viewport.height}: no focused control is hidden under the app bar (${direction})`, async ({
+          page,
+        }) => {
+          await page.setViewportSize(viewport);
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+          await gotoWithTheme(page, route, 'light');
+          const walk = await walkTabOrder(page, MAX_TAB_STEPS, { direction });
+          expect(obscuredStops(walk.stops)).toEqual([]);
+        });
+      }
+    }
+  }
+
+  for (const viewport of OBSCURED_VIEWPORTS) {
+    test(`contacts at ${viewport.width}x${viewport.height}: no focused control is hidden under the app bar or the filter block`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await gotoWithTheme(page, '/contacts', 'light');
+      // A real list: at least one row plus the pagination controls below it.
+      await expect(page.getByText('Alice Johnson').first()).toBeVisible();
+      await expect(page.getByRole('combobox', { name: /per page/i })).toBeAttached();
+      for (const direction of ['forward', 'backward'] as const) {
+        const walk = await walkTabOrder(page, MAX_TAB_STEPS, { direction });
+        expect(obscuredStops(walk.stops), direction).toEqual([]);
+      }
+    });
+  }
+
+  test('contacts: the filter block stays sticky at 1280x720 and 375x800', async ({ page }) => {
+    for (const viewport of [
+      { width: 1280, height: 720 },
+      { width: 375, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await gotoWithTheme(page, '/contacts', 'light');
+      const search = page.getByLabel('Search contacts…');
+      const position = await search.evaluate((el) => {
+        for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+          const value = getComputedStyle(node).position;
+          if (value === 'sticky') return value;
+        }
+        return 'not-sticky';
+      });
+      expect(position, `${viewport.width}x${viewport.height}`).toBe('sticky');
+    }
+  });
 
   test('the add-contact dialog traps Tab and returns focus to its trigger on Escape', async ({
     page,

@@ -13,11 +13,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +42,10 @@ import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.selectionIndicator
 
 @StringRes
 internal fun mergeFieldLabelRes(field: String): Int = when (field) {
@@ -123,7 +126,7 @@ fun EntityMergeDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (pairedWith == null) {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = query,
                         onValueChange = {
                             query = it
@@ -147,6 +150,7 @@ fun EntityMergeDialog(
                         items(candidates, key = { it.id }) { candidate ->
                             Row(
                                 modifier = Modifier.fillMaxWidth()
+                                    .selectionIndicator(candidate.id == selectedId)
                                     .selectable(
                                         selected = candidate.id == selectedId,
                                         role = Role.RadioButton,
@@ -157,7 +161,11 @@ fun EntityMergeDialog(
                                     .testTag("entity-merge-candidate-${candidate.id}"),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                RadioButton(selected = candidate.id == selectedId, onClick = null)
+                                RadioButton(
+                                    selected = candidate.id == selectedId,
+                                    onClick = null,
+                                    modifier = Modifier.focusRing(shape = CircleShape)
+                                )
                                 Column(Modifier.padding(start = 8.dp)) {
                                     Text(candidate.name)
                                     // Same-named candidates are told apart by their facts.
@@ -206,6 +214,7 @@ fun EntityMergeDialog(
                         fillable.forEach { field ->
                             Row(
                                 modifier = Modifier.fillMaxWidth()
+                                    .selectionIndicator(field in fill)
                                     .toggleable(
                                         value = field in fill,
                                         role = Role.Checkbox,
@@ -218,7 +227,11 @@ fun EntityMergeDialog(
                                     .testTag("entity-merge-fill-$field"),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Checkbox(checked = field in fill, onCheckedChange = null)
+                                Checkbox(
+                                    checked = field in fill,
+                                    onCheckedChange = null,
+                                    modifier = Modifier.focusRing()
+                                )
                                 Text(
                                     stringResource(mergeFieldLabelRes(field)),
                                     modifier = Modifier.padding(start = 8.dp)
@@ -240,12 +253,12 @@ fun EntityMergeDialog(
         confirmButton = {
             TextButton(
                 enabled = other != null && !merging,
-                modifier = Modifier.testTag("entity-merge-confirm"),
+                modifier = Modifier.testTag("entity-merge-confirm").focusRing(),
                 onClick = { other?.let { onConfirm(it, keepThis, fill) } }
             ) { Text(stringResource(R.string.shared_entities_merge_confirm)) }
         },
         dismissButton = {
-            TextButton(enabled = !merging, onClick = onDismiss) {
+            TextButton(enabled = !merging, onClick = onDismiss, modifier = Modifier.focusRing()) {
                 Text(stringResource(R.string.action_cancel))
             }
         }
@@ -268,13 +281,18 @@ private fun KeepOption(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth()
+            .selectionIndicator(selected)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .heightIn(min = MIN_ROW_HEIGHT)
             .padding(vertical = 4.dp)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            modifier = Modifier.focusRing(shape = CircleShape)
+        )
         Column(Modifier.padding(start = 8.dp)) {
             Text(
                 stringResource(R.string.shared_entities_merge_keep_option, kept.name, merged.name),

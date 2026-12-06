@@ -45,6 +45,10 @@ interface ContactImageGalleryProps {
   // cleared, crop, delete of the main image bump the revision) and after a 412,
   // so the parent refetches the record and passes a fresh revision/main id.
   onContactChanged?: () => void;
+  // Issue #3165: the number of photos once the (unpaginated) gallery has
+  // loaded, undefined while it is loading or after a failed load, so the
+  // contact page's jump nav can show an accurate count or none.
+  onCountChange?: (count: number | undefined) => void;
 }
 
 // Literal keys so the i18n key-usage scan sees them.
@@ -72,6 +76,7 @@ export default function ContactImageGallery({
   mainImageId,
   revision,
   onContactChanged,
+  onCountChange,
 }: ContactImageGalleryProps) {
   const { t } = useTranslation();
   const [photos, setPhotos] = useState<ContactPhoto[]>([]);
@@ -82,6 +87,7 @@ export default function ContactImageGallery({
   const [viewing, setViewing] = useState<ContactPhoto | null>(null);
   const [cropping, setCropping] = useState<ContactPhoto | null>(null);
   const [menu, setMenu] = useState<{ photo: ContactPhoto; anchor: HTMLElement } | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -89,8 +95,10 @@ export default function ContactImageGallery({
     try {
       const response = await getContactPhotos(contactId);
       setPhotos(response.photos || []);
+      setLoaded(true);
       setError('');
     } catch (err) {
+      setLoaded(false);
       console.error('Failed to load contact photos:', err);
       setError(t('contactImages.loadFailed'));
     } finally {
@@ -101,6 +109,10 @@ export default function ContactImageGallery({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    onCountChange?.(loaded ? photos.length : undefined);
+  }, [onCountChange, loaded, photos.length]);
 
   // Runs one write: busy flag, feedback reset, and a single error path.
   const run = async (action: () => Promise<void>, failure: string) => {

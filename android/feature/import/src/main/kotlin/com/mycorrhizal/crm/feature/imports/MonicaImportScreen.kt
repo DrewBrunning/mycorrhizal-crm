@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,14 +18,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,12 +40,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.MonicaConnectResponse
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.importStepSemantics
 import kotlin.math.roundToInt
 
 /**
@@ -102,12 +106,18 @@ fun MonicaImportScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
 
+    val stepOrder = MonicaImportStep.entries
+    val stepIndex = stepOrder.indexOf(uiState.step).coerceAtLeast(0)
+
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -120,16 +130,18 @@ fun MonicaImportScreenContent(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .importStepSemantics(stepIndex, stepOrder.size)
+                .testTag("import-step-progress")
+        ) {
             when (uiState.step) {
                 MonicaImportStep.WORKING -> Column(modifier = Modifier.fillMaxSize()) {
                     Text(
@@ -200,7 +212,7 @@ fun MonicaImportScreenContent(
         ?: uiState.error?.localizedMessage() ?: uiState.errorText
     if (errorMessage != null) {
         LaunchedEffect(errorMessage) {
-            snackbarHostState.showSnackbar(errorMessage)
+            snackbarHostState.showErrorSnackbar(errorMessage)
             currentOnErrorShown.value()
         }
     }
@@ -235,7 +247,7 @@ private fun ConnectStep(
             text = stringResource(R.string.monica_import_description),
             style = MaterialTheme.typography.bodyMedium
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = uiState.baseUrl,
             onValueChange = onBaseUrlChange,
             label = { Text(stringResource(R.string.monica_import_url_label)) },
@@ -247,7 +259,7 @@ private fun ConnectStep(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth().testTag("monica-import-url")
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = uiState.apiToken,
             onValueChange = onApiTokenChange,
             label = { Text(stringResource(R.string.monica_import_token_label)) },
@@ -281,7 +293,7 @@ private fun ConnectStep(
             Button(
                 onClick = onConnect,
                 enabled = uiState.canConnect,
-                modifier = Modifier.fillMaxWidth().testTag("monica-import-connect")
+                modifier = Modifier.fillMaxWidth().testTag("monica-import-connect").focusRing()
             ) {
                 Text(
                     stringResource(
@@ -337,7 +349,7 @@ private fun OptionSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
-            modifier = Modifier.testTag(tag)
+            modifier = Modifier.testTag(tag).focusRing(shape = CircleShape)
         )
     }
 }
@@ -384,7 +396,7 @@ private fun ConnectedSummary(
         Button(
             onClick = onStart,
             enabled = enabled,
-            modifier = Modifier.testTag("monica-import-start")
+            modifier = Modifier.testTag("monica-import-start").focusRing()
         ) {
             Text(stringResource(R.string.monica_import_start))
         }

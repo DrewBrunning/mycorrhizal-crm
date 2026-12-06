@@ -4,7 +4,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -90,8 +89,24 @@ abstract class E2eBaseTest {
 
     // --- UI wait/click helpers -----------------------------------------------
 
+    /**
+     * Polls until a node matches [matcher].
+     *
+     * Not `compose.waitUntilAtLeastOneExists`: after [deliverToRunningActivity] (or any
+     * relaunch) there can be a frame with no compose root, and that helper lets the
+     * "No compose hierarchies found in the app" `IllegalStateException` escape on its
+     * first evaluation instead of retrying (nightly 47028902610, ShareToCrmE2eTest;
+     * same class as #1438 in CrossTaskIntentE2eTest). Report `false` and keep polling;
+     * a hierarchy that never returns still times out with the real wait error.
+     */
     protected fun waitFor(matcher: SemanticsMatcher, timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
-        compose.waitUntilAtLeastOneExists(matcher, timeoutMs)
+        compose.waitUntil(timeoutMs) {
+            try {
+                compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+            } catch (_: IllegalStateException) {
+                false
+            }
+        }
     }
 
     protected fun waitForText(text: String, timeoutMs: Long = DEFAULT_TIMEOUT_MS) =
@@ -129,14 +144,18 @@ abstract class E2eBaseTest {
         }
     }
 
-    /** Clicks the list row with [text] and re-clicks until [expected] appears.
+    /** Clicks the control labelled [text] and re-clicks until [expected] appears.
      *
-     *  [clickTextWhenStable] only proves the click was *delivered*; on a cold
-     *  emulator (the first test of a nightly run) a click that lands while the
-     *  search results are still settling can be swallowed without navigating,
-     *  leaving the test waiting out its full timeout on the detail screen
-     *  (nightly #2515: "Contact actions" never appeared). Each attempt waits a
-     *  short window for the destination, then clicks again. */
+     *  [clickTextWhenStable] only proves the tap was *injected*: on Android
+     *  `performClick` is a touch gesture, so a tap that lands on stale bounds
+     *  is swallowed without throwing. On a cold emulator (the first test of a
+     *  nightly run) a click that lands while the search results are still
+     *  settling can be swallowed without navigating (nightly #2515: "Contact
+     *  actions" never appeared); a save tap that lands while the pinned bar is
+     *  still moving above the IME leaves the form open while its own typed
+     *  value still satisfies the test's next `waitForText` (nightly #3278).
+     *  Each attempt waits a short window for the destination, then clicks
+     *  again. */
     protected fun clickTextUntil(
         text: String,
         expected: SemanticsMatcher,
@@ -275,21 +294,18 @@ abstract class E2eBaseTest {
 
     /** Drives the real login screen. [serverUrl] defaults to the suite's
      *  configured backend; a targeted test (e.g. the issue #528 force-update
-     *  suite) can point a login at a different backend instance. */
+     *  suite) can point a login at a different backend instance.
+     *
+     *  Delegates to the shared login helper in `E2eLogin.kt` so the suites that
+     *  cannot extend this class use the same submit/retry loop
+     *  (nightly #3248/#3263). */
     protected fun loginViaUi(
         serverUrl: String = E2eConfig.serverUrl,
         username: String = E2eConfig.SEED_USERNAME,
-        password: String = E2eConfig.SEED_PASSWORD
+        password: String = E2eConfig.SEED_PASSWORD,
+        timeoutMs: Long = DEFAULT_TIMEOUT_MS
     ) {
-        waitForText("Sign in")
-        replaceTextInField("Server URL", serverUrl)
-        replaceTextInField("Username or email", username)
-        // "Password" also labels the mode-segmented button, so the editable
-        // field needs the SetText disambiguation (LoginScreenTest's idiom).
-        waitForText("Password")
-        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput(password)
-        compose.onNodeWithText("Sign in").performClick()
-        waitForText("Dashboard")
+        compose.loginViaUi(serverUrl, username, password, timeoutMs)
     }
 
     /** Opens the app drawer from the current screen and navigates to a

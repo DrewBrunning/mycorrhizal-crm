@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -23,13 +24,11 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,11 +45,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.importStepSemantics
 
 /**
  * Issue #2013: "Import from Meerkat" — connect to a running Meerkat over its
@@ -115,6 +119,8 @@ fun MeerkatImportScreenContent(
     } ?: uiState.error?.localizedMessage() ?: uiState.errorText
     // Issue #2652: a connect failure stays on the form until the next attempt instead of
     // vanishing in a 4 s snackbar; the other steps keep the transient snackbar.
+    val stepOrder = MeerkatImportStep.entries
+    val stepIndex = stepOrder.indexOf(uiState.step).coerceAtLeast(0)
     val inlineError = uiState.step == MeerkatImportStep.CONNECT
 
     Scaffold(
@@ -122,7 +128,10 @@ fun MeerkatImportScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -135,16 +144,18 @@ fun MeerkatImportScreenContent(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .importStepSemantics(stepIndex, stepOrder.size)
+                .testTag("import-step-progress")
+        ) {
             when (uiState.step) {
                 MeerkatImportStep.WORKING -> Column(modifier = Modifier.fillMaxSize()) {
                     Text(
@@ -214,7 +225,7 @@ fun MeerkatImportScreenContent(
 
     if (errorMessage != null && !inlineError) {
         LaunchedEffect(errorMessage) {
-            snackbarHostState.showSnackbar(errorMessage)
+            snackbarHostState.showErrorSnackbar(errorMessage)
             currentOnErrorShown.value()
         }
     }
@@ -266,7 +277,7 @@ private fun ConnectStep(
             text = stringResource(R.string.meerkat_import_description),
             style = MaterialTheme.typography.bodyMedium
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = uiState.baseUrl,
             onValueChange = onBaseUrlChange,
             label = { Text(stringResource(R.string.meerkat_import_url_label)) },
@@ -286,7 +297,7 @@ private fun ConnectStep(
                     "meerkat-import-mode-token-check"
                 ),
                 label = { Text(stringResource(R.string.meerkat_import_mode_token)) },
-                modifier = Modifier.testTag("meerkat-import-mode-token")
+                modifier = Modifier.testTag("meerkat-import-mode-token").focusRing()
             )
             FilterChip(
                 selected = uiState.authMode == MeerkatAuthMode.PASSWORD,
@@ -297,11 +308,11 @@ private fun ConnectStep(
                     "meerkat-import-mode-password-check"
                 ),
                 label = { Text(stringResource(R.string.meerkat_import_mode_password)) },
-                modifier = Modifier.testTag("meerkat-import-mode-password")
+                modifier = Modifier.testTag("meerkat-import-mode-password").focusRing()
             )
         }
         if (uiState.authMode == MeerkatAuthMode.TOKEN) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = uiState.apiToken,
                 onValueChange = onApiTokenChange,
                 label = { Text(stringResource(R.string.meerkat_import_token_label)) },
@@ -316,7 +327,7 @@ private fun ConnectStep(
                 modifier = Modifier.fillMaxWidth().testTag("meerkat-import-token")
             )
         } else {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = uiState.username,
                 onValueChange = onUsernameChange,
                 label = { Text(stringResource(R.string.meerkat_import_username_label)) },
@@ -325,7 +336,7 @@ private fun ConnectStep(
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth().testTag("meerkat-import-username")
             )
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = uiState.password,
                 onValueChange = onPasswordChange,
                 label = { Text(stringResource(R.string.meerkat_import_password_label)) },
@@ -353,7 +364,7 @@ private fun ConnectStep(
             Button(
                 onClick = onConnect,
                 enabled = uiState.canConnect,
-                modifier = Modifier.fillMaxWidth().testTag("meerkat-import-connect")
+                modifier = Modifier.fillMaxWidth().testTag("meerkat-import-connect").focusRing()
             ) {
                 Text(
                     stringResource(
@@ -400,7 +411,7 @@ private fun ConnectedSummary(
                 Checkbox(
                     checked = uiState.acceptUntested,
                     onCheckedChange = onAcceptUntestedChange,
-                    modifier = Modifier.testTag("meerkat-import-try-anyway")
+                    modifier = Modifier.testTag("meerkat-import-try-anyway").focusRing()
                 )
                 Text(stringResource(R.string.meerkat_import_try_anyway))
             }
@@ -413,7 +424,7 @@ private fun ConnectedSummary(
         Button(
             onClick = onStart,
             enabled = uiState.canStart,
-            modifier = Modifier.testTag("meerkat-import-start")
+            modifier = Modifier.testTag("meerkat-import-start").focusRing()
         ) {
             Text(stringResource(R.string.meerkat_import_start))
         }

@@ -11,6 +11,8 @@ import {
   findRepeatedAccessibleNames,
   isBlockingA11yViolation,
   isExemptA11yViolationNode,
+  SKIP_COLOR_CONTRAST,
+  skipsColorContrast,
 } from './a11yChecks';
 
 describe('isBlockingA11yViolation', () => {
@@ -230,5 +232,21 @@ describe('describedByDistinguishes', () => {
     expect(describedByDistinguishes(['Alice', null])).toBe(false);
     expect(describedByDistinguishes(['Alice', 'Alice'])).toBe(false);
     expect(describedByDistinguishes(['Alice', '  '])).toBe(false);
+  });
+});
+
+describe('skipsColorContrast (#3101)', () => {
+  it('keeps color-contrast on for a test with no annotations', () => {
+    expect(skipsColorContrast([])).toBe(false);
+  });
+
+  it('keeps color-contrast on for unrelated annotations', () => {
+    expect(skipsColorContrast([{ type: 'a11y-skip-scan' }, { type: 'issue' }])).toBe(false);
+  });
+
+  it('skips color-contrast only when the test carries the skip annotation', () => {
+    expect(SKIP_COLOR_CONTRAST).toBe('a11y-skip-color-contrast');
+    expect(skipsColorContrast([{ type: 'a11y-skip-color-contrast' }])).toBe(true);
+    expect(skipsColorContrast([{ type: 'issue' }, { type: SKIP_COLOR_CONTRAST }])).toBe(true);
   });
 });

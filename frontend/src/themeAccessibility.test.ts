@@ -14,6 +14,7 @@
 // added there; this file is the deterministic half.
 import type { Theme } from '@mui/material/styles';
 import { describe, expect, test } from 'vitest';
+import { APP_BAR_HEIGHT } from './appBarHeight';
 import { darkTheme, lightTheme } from './theme';
 
 // WCAG 2.2 SC 1.4.6 Contrast (Enhanced) is 7:1 for normal text; 1.4.3
@@ -245,6 +246,17 @@ describe.each(THEMES)('%s theme contrast', (_name, theme) => {
     expect(css).toContain('animation-iteration-count: 1');
     expect(css).toContain('transition-duration: 0.01ms');
     expect(css).toContain('scroll-behavior: auto');
+  });
+
+  // WCAG 2.2 SC 2.4.11 (#3210): the app bar is position: fixed, so a focused
+  // control near the top edge stays under it unless the scrolling root reserves
+  // the bar's height. The numbers come from the one shared constant the sticky
+  // offsets also use, so layout and scroll padding cannot drift apart.
+  test('the global stylesheet reserves the fixed app bar height as scroll-padding-top (WCAG 2.4.11)', () => {
+    const css = reducedMotionCss(theme);
+    expect(css).toContain('html { scroll-padding-top: var(--app-bar-height); }');
+    expect(css).toContain(`--app-bar-height: ${APP_BAR_HEIGHT.xs}px`);
+    expect(css).toContain(`--app-bar-height: ${APP_BAR_HEIGHT.sm}px`);
   });
 });
 

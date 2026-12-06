@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.data.repository
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -47,12 +48,16 @@ class AppSettingsRepositoryImpl @Inject constructor(
     @Volatile
     private var cachedThemeId: String = AppSettingsRepository.THEME_ID_DEFAULT
 
+    @Volatile
+    private var cachedThemeIdChosen: Boolean = false
+
     /** Blocking read of the persisted prefs into the sync caches. One tiny prefs file, called once at startup. */
     suspend fun hydrate() {
         val prefs = context.appSettingsDataStore.data.first()
         AppLocale.languageTag = prefs[languageKey]
         cachedTheme = prefs[themeKey] ?: AppSettingsRepository.THEME_SYSTEM
         cachedThemeId = normalizeThemeId(prefs[themeIdKey])
+        cachedThemeIdChosen = prefs.contains(themeIdKey)
     }
 
     override fun themePreference(): Flow<String> =
@@ -69,10 +74,24 @@ class AppSettingsRepositoryImpl @Inject constructor(
     override suspend fun setThemeId(themeId: String) {
         val id = normalizeThemeId(themeId)
         cachedThemeId = id
+        cachedThemeIdChosen = true
         context.appSettingsDataStore.edit { it[themeIdKey] = id }
     }
 
     override fun currentThemeId(): String = cachedThemeId
+
+    override fun themeIdChosen(): Flow<Boolean> =
+        context.appSettingsDataStore.data.map { it.contains(themeIdKey) }
+
+    override fun currentThemeIdChosen(): Boolean = cachedThemeIdChosen
+
+    /** Test seam: the write API cannot remove a key, so tests reset "no choice made" through this. */
+    @VisibleForTesting
+    internal suspend fun clearThemeId() {
+        context.appSettingsDataStore.edit { it.remove(themeIdKey) }
+        cachedThemeId = AppSettingsRepository.THEME_ID_DEFAULT
+        cachedThemeIdChosen = false
+    }
 
     private fun normalizeThemeId(raw: String?): String =
         raw?.takeIf { it.isNotBlank() } ?: AppSettingsRepository.THEME_ID_DEFAULT

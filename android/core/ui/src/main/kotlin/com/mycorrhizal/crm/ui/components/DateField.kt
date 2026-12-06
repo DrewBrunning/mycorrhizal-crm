@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -20,7 +21,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -102,7 +102,14 @@ fun DateField(
     selectableFrom: LocalDate? = null,
     testTag: String? = null,
     /** Issue #2006: an inline validation message under the field (also marks it as an error). */
-    errorText: String? = null
+    errorText: String? = null,
+    /**
+     * Issue #3268: reports whether the text currently typed is a complete valid
+     * value. A half-typed or invalid entry is false until it is corrected; an
+     * empty field is true. Callers that save on another control's click need
+     * this to reject a date the field itself has not settled yet.
+     */
+    onValidityChange: ((Boolean) -> Unit)? = null
 ) {
     val dateFormat = LocalDateFormat.current
     val is24Hour = LocalIs24Hour.current
@@ -147,7 +154,9 @@ fun DateField(
     fun handleTyping(text: String) {
         draft = text
         error = null
-        when (val typed = parseTyped(text)) {
+        val typed = parseTyped(text)
+        onValidityChange?.invoke(typed is TypedDate.Empty || typed is TypedDate.Day)
+        when (typed) {
             TypedDate.Empty -> if (hasValue) {
                 heldTime = stored.time ?: heldTime
                 clear()
@@ -164,7 +173,9 @@ fun DateField(
     fun settle() {
         val text = draft ?: return
         heldTime = null
-        when (val typed = parseTyped(text)) {
+        val typed = parseTyped(text)
+        onValidityChange?.invoke(typed is TypedDate.Empty || typed is TypedDate.Day)
+        when (typed) {
             TypedDate.Empty -> draft = null
 
             is TypedDate.Day -> {
@@ -185,7 +196,7 @@ fun DateField(
     }
     val openPicker = { showPicker = true }
 
-    OutlinedTextField(
+    ThemedOutlinedTextField(
         value = shown,
         onValueChange = ::handleTyping,
         readOnly = !enabled,
@@ -216,6 +227,7 @@ fun DateField(
                     onClear = {
                         draft = null
                         error = null
+                        onValidityChange?.invoke(true)
                         clear()
                     },
                     onOpenPicker = openPicker,
@@ -255,6 +267,7 @@ fun DateField(
                 // A picker choice replaces whatever was half-typed.
                 draft = null
                 error = null
+                onValidityChange?.invoke(true)
                 onValueChange(it)
             },
             onDismiss = { showPicker = false }
@@ -304,7 +317,7 @@ private fun DateFieldActions(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (showClear) {
-            IconButton(onClick = onClear) {
+            IconButton(onClick = onClear, modifier = Modifier.focusRing(shape = CircleShape)) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
                     contentDescription = stringResource(R.string.date_field_clear_date)
@@ -313,7 +326,15 @@ private fun DateFieldActions(
         }
         IconButton(
             onClick = onOpenPicker,
-            modifier = if (pickerTag != null) Modifier.testTag(pickerTag) else Modifier
+            modifier = (
+                if (pickerTag != null) {
+                    Modifier.testTag(
+                        pickerTag
+                    )
+                } else {
+                    Modifier
+                }
+                ).focusRing(shape = CircleShape)
         ) {
             Icon(
                 imageVector = Icons.Outlined.CalendarToday,
@@ -393,7 +414,7 @@ private fun DateFieldPickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
-                modifier = Modifier.testTag("date-picker-confirm"),
+                modifier = Modifier.testTag("date-picker-confirm").focusRing(),
                 enabled = typed == null || typed is TypedDate.Day,
                 onClick = {
                     val millis = dateState.selectedDateMillis ?: initialMillis
@@ -428,7 +449,7 @@ private fun DateFieldPickerDialog(
             Row {
                 if (mode.allowsTime) {
                     TextButton(
-                        modifier = Modifier.testTag("date-picker-time"),
+                        modifier = Modifier.testTag("date-picker-time").focusRing(),
                         onClick = { showTimePicker = true }
                     ) {
                         Text(
@@ -437,7 +458,7 @@ private fun DateFieldPickerDialog(
                         )
                     }
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -504,7 +525,11 @@ private fun DateFieldPickerDialog(
                         )
                         .testTag("date-field-year-unknown")
                 ) {
-                    Checkbox(checked = yearUnknown, onCheckedChange = null)
+                    Checkbox(
+                        checked = yearUnknown,
+                        onCheckedChange = null,
+                        modifier = Modifier.focusRing()
+                    )
                     Text(stringResource(R.string.date_field_year_unknown))
                 }
             }
@@ -540,7 +565,10 @@ private fun DatePickerHeader(headline: String, typing: Boolean, onToggle: () -> 
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.weight(1f)
         )
-        IconButton(onClick = onToggle, modifier = Modifier.testTag("date-picker-mode-toggle")) {
+        IconButton(
+            onClick = onToggle,
+            modifier = Modifier.testTag("date-picker-mode-toggle").focusRing(shape = CircleShape)
+        ) {
             Icon(
                 imageVector = if (typing) Icons.Outlined.CalendarToday else Icons.Outlined.Edit,
                 contentDescription = stringResource(
@@ -573,7 +601,7 @@ private fun DatePickerTypedInput(
 
         else -> null
     }
-    OutlinedTextField(
+    ThemedOutlinedTextField(
         value = text,
         onValueChange = onTextChange,
         label = { Text(label) },
@@ -609,7 +637,7 @@ private fun DateFieldTimePickerDialog(
         text = { TimePicker(state = timeState) },
         confirmButton = {
             TextButton(
-                modifier = Modifier.testTag("time-picker-confirm"),
+                modifier = Modifier.testTag("time-picker-confirm").focusRing(),
                 onClick = { onConfirm(LocalTime.of(timeState.hour, timeState.minute)) }
             ) {
                 Text(stringResource(R.string.action_confirm))
@@ -619,13 +647,13 @@ private fun DateFieldTimePickerDialog(
             Row {
                 if (initial != null) {
                     TextButton(
-                        modifier = Modifier.testTag("time-picker-remove"),
+                        modifier = Modifier.testTag("time-picker-remove").focusRing(),
                         onClick = onRemove
                     ) {
                         Text(stringResource(R.string.date_field_remove_time))
                     }
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }

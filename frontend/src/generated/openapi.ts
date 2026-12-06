@@ -615,6 +615,12 @@ export type ContactBriefing = {
   upcoming_reminders?: Reminder[];
 };
 
+export type ContactCounts = {
+  all: number;
+  favorites: number;
+  has_contact_info: number;
+};
+
 export type ContactDetailImmich = {
   summary: ImmichPersonSummary | null;
 };
@@ -1121,6 +1127,7 @@ export type ConversationAgendaInput = {
 export type CurrentUserResponse = AdminUserResponse & {
   allow_dav_password?: boolean;
   enabled_contact_fields?: string[] | null;
+  favorite_countries?: string[];
   self_contact_vcard_uid?: string | null;
 };
 
@@ -1147,14 +1154,17 @@ export type DashboardResponse = {
   birthdays_total: number;
   contact_sync_conflicts: ContactSyncConflict[];
   contact_sync_conflicts_total: number;
+  contacts_total: number;
   data_decay_overdue: OverdueDataDecayPolicy[];
   data_decay_overdue_total: number;
   favorites: ContactResponse[];
+  favorites_total: number;
   overdue: OverdueCadence[];
   overdue_total: number;
   random_contacts: DashboardRandomContact[];
   reach_out_suggestions: ReachOutSuggestion[];
   reach_out_suggestions_total: number;
+  reminders_due_week_total: number;
   upcoming_reminders: DashboardReminder[];
   upcoming_reminders_total: number;
 };
@@ -1579,6 +1589,14 @@ export type ExternalIdentityInput = {
   sync_status?: 'idle' | 'syncing' | 'synced' | 'error';
   system: string;
   url?: string;
+};
+
+export type FavoriteCountriesInput = {
+  favorite_countries: string[];
+};
+
+export type FavoriteCountriesResponse = {
+  favorite_countries: string[];
 };
 
 export type Feed = {
@@ -2020,6 +2038,8 @@ export type ImportResult = {
 };
 
 export type ImportRowEdit = {
+  anniversary?: string;
+  birthday?: string;
   email?: string;
   firstname?: string;
   lastname?: string;
@@ -3081,6 +3101,10 @@ export type ShareBlock = {
   username?: string;
 };
 
+export type ShareBlockInput = {
+  user_id: number;
+};
+
 export type ShareGrantContent = {
   activity?: {
     date?: string;
@@ -3159,6 +3183,7 @@ export type ShareGrantRecipientView = {
   created_at?: string;
   entity_type?: 'contact' | 'note' | 'activity' | 'circle';
   expires_at?: string | null;
+  from_user_id?: number;
   from_username?: string;
   id?: string;
   label?: string;

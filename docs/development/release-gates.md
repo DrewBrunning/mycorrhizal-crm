@@ -71,8 +71,8 @@ Four mechanisms, in order of when they fire:
 4. **The `needs:` graph** — the `release-internal` gates enforce themselves: `build-and-push`
    `needs: schema-fixture-gate` + `build-android-apk`, `create-release` `needs: build-android-apk`,
    `verify-release-assets` is the final belt-and-suspenders check that the APK, its cosign bundle,
-   the SLSA provenance, `release-metadata.json` and `SHA256SUMS` actually landed on the Release and
-   every image tag resolves.
+   the Play AAB, the SLSA provenance, `release-metadata.json` and `SHA256SUMS` actually landed on
+   the Release and every image tag resolves.
 
 **No gate is polled.** ADR 0021 replaced the dispatch-and-poll layer (and its
 `release-gate-state.sh` / `release-gate-decide.sh` special cases for missing check-runs, stale
@@ -306,11 +306,12 @@ criteria can only be measured after this lands and is reported on the gate issue
 
 ## The Android decision (issue #527)
 
-**A release hard-blocks on a green, keystore-signed, `apksigner`-verified APK that lands on the
-GitHub Release.** `create-release` and `build-and-push` both `needs: build-android-apk`, so a
-signing or build failure blocks the entire release — Docker images included. This deliberately
-reverses the earlier "a signing problem here shouldn't block the Docker images" decoupling:
-`v0.7.0`'s premise is that a release is one artifact set, and the Android client is part of it.
+**A release hard-blocks on a green, keystore-signed, `apksigner`-verified APK and a signed Play AAB
+that land on the GitHub Release.** `create-release` and `build-and-push` both
+`needs: build-android-apk`, so a signing or build failure blocks the entire release — Docker images
+included. This deliberately reverses the earlier "a signing problem here shouldn't block the Docker
+images" decoupling: `v0.7.0`'s premise is that a release is one artifact set, and the Android client
+is part of it.
 
 `build-android-apk` now, after `:app:assembleObtainiumRelease`:
 
@@ -322,7 +323,13 @@ reverses the earlier "a signing problem here shouldn't block the Docker images" 
   (`1000 + GITHUB_RUN_NUMBER`, strictly increasing per [the versioning policy](../versioning-policy.html))
   and is `> 1` — a light pin on the plugin's override wiring so an in-place upgrade keeps
   working. It does not install anything.
-- asserts `app-obtainium-release.apk` and `mycorrhizal-apk.sigstore.json` are present on the Release.
+- builds **`:app:bundlePlayRelease`** with the same `-PMYCORRHIZAL_VERSION_*` and `SIGNING_*` values
+  as the APK, verifies it with **`jarsigner -verify`** (an AAB is a JAR; `apksigner` is APK-only),
+  asserts the bundle embeds `base/lib/arm64-v8a/libmycorrhizal.so`, attaches
+  `app-play-release.aab`, and creates a GitHub-native build-provenance attestation for it
+  (issue #1206). Because it runs in the same job, the Play versionCode cannot drift from the APK.
+- asserts `app-obtainium-release.apk`, `app-play-release.aab` and
+  `mycorrhizal-apk.sigstore.json` are present on the Release.
 
 **Known gap, accepted (issue #994), packaging excluded since #2875:** no gate here, or anywhere
 in CI, drives the release-signed/R8-minified APK through an instrumented *functional* test, and

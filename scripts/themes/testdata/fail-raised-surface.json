@@ -1,6 +1,7 @@
 {
   "id": "fail-raised-surface",
   "label": "Fixture Standard",
+  "description": "Test fixture fail-raised-surface.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

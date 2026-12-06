@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -42,7 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.model.network.FIELD_TYPES
@@ -50,7 +50,10 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
 /**
@@ -138,7 +141,7 @@ fun FieldDefinitionFormScreen(
     val errorMessage = state.errorRes?.let { stringResource(it) } ?: state.error?.localizedMessage()
     errorMessage?.let { message ->
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }
@@ -200,7 +203,7 @@ fun FieldDefinitionFormContent(
                 expanded = targetExpanded,
                 onExpandedChange = { targetExpanded = it && !state.isEdit }
             ) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = stringResource(fieldTargetLabelRes(state.target)),
                     onValueChange = {},
                     readOnly = true,
@@ -234,14 +237,14 @@ fun FieldDefinitionFormContent(
                 }
             }
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = state.label,
             onValueChange = onLabelChange,
             label = { Text(stringResource(R.string.settings_custom_fields_label)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = state.key,
             onValueChange = onKeyChange,
             enabled = !state.isEdit,
@@ -267,7 +270,7 @@ fun FieldDefinitionFormContent(
         )
 
         ExposedDropdownMenuBox(expanded = typeExpanded, onExpandedChange = { typeExpanded = it }) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = stringResource(fieldTypeLabelRes(state.type)),
                 onValueChange = {},
                 readOnly = true,
@@ -304,12 +307,18 @@ fun FieldDefinitionFormContent(
                 role = Role.Switch
             ),
             headlineContent = { Text(stringResource(R.string.settings_custom_fields_multi)) },
-            trailingContent = { Switch(checked = state.multi, onCheckedChange = null) }
+            trailingContent = {
+                Switch(
+                    checked = state.multi,
+                    onCheckedChange = null,
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                )
+            }
         )
 
         when (state.type) {
             "string", "text" -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = state.maxLength,
                     onValueChange = onMaxLengthChange,
                     label = { Text(stringResource(R.string.settings_custom_fields_max_length)) },
@@ -317,7 +326,7 @@ fun FieldDefinitionFormContent(
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = state.pattern,
                     onValueChange = onPatternChange,
                     label = { Text(stringResource(R.string.settings_custom_fields_pattern)) },
@@ -327,7 +336,7 @@ fun FieldDefinitionFormContent(
             }
 
             "number" -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = state.min,
                     onValueChange = onMinChange,
                     label = { Text(stringResource(R.string.settings_custom_fields_min)) },
@@ -335,7 +344,7 @@ fun FieldDefinitionFormContent(
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = state.max,
                     onValueChange = onMaxChange,
                     label = { Text(stringResource(R.string.settings_custom_fields_max)) },
@@ -352,7 +361,7 @@ fun FieldDefinitionFormContent(
                 )
                 state.enumValues.forEachIndexed { index, value ->
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        OutlinedTextField(
+                        ThemedOutlinedTextField(
                             value = value,
                             onValueChange = { onUpdateEnumValue(index, it) },
                             singleLine = true,
@@ -368,7 +377,7 @@ fun FieldDefinitionFormContent(
                         }
                     }
                 }
-                TextButton(onClick = onAddEnumValue) {
+                TextButton(onClick = onAddEnumValue, modifier = Modifier.focusRing()) {
                     Icon(
                         Icons.Outlined.Add,
                         contentDescription = null,
@@ -391,7 +400,7 @@ fun FieldDefinitionFormContent(
                     expanded = projectionExpanded,
                     onExpandedChange = { projectionExpanded = it }
                 ) {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = if (state.projectionMode == "vcard") {
                             stringResource(R.string.settings_custom_fields_projection_vcard)
                         } else {
@@ -446,7 +455,7 @@ fun FieldDefinitionFormContent(
                     }
                 }
                 if (state.projectionMode == "vcard") {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = state.vcardName,
                         onValueChange = onVcardNameChange,
                         label = {
@@ -465,7 +474,7 @@ fun FieldDefinitionFormContent(
             expanded = sensitivityExpanded,
             onExpandedChange = { sensitivityExpanded = it }
         ) {
-            OutlinedTextField(
+            ThemedOutlinedTextField(
                 value = stringResource(sensitivityLabelRes(state.sensitivity)),
                 onValueChange = {},
                 readOnly = true,
@@ -500,7 +509,7 @@ fun FieldDefinitionFormContent(
                 enabled = !state.isDeleting,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("delete-field-definition")
+                    .testTag("delete-field-definition").focusRing()
             ) {
                 if (state.isDeleting) {
                     CircularProgressIndicator(
@@ -535,7 +544,8 @@ fun FieldDefinitionFormContent(
                     onClick = {
                         confirmingDelete = false
                         onDelete()
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(
                         stringResource(R.string.action_delete),
@@ -544,7 +554,10 @@ fun FieldDefinitionFormContent(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmingDelete = false }) {
+                TextButton(
+                    onClick = { confirmingDelete = false },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -572,7 +585,7 @@ private fun GroupField(
         expanded = expanded && matches.isNotEmpty(),
         onExpandedChange = onExpandedChange
     ) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = value,
             onValueChange = {
                 onValueChange(it)

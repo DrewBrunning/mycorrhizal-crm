@@ -1,6 +1,7 @@
 {
   "id": "fail-aaa-brand",
   "label": "Fixture AAA Brand Failure",
+  "description": "Test fixture fail-aaa-brand.",
   "group": "accessibility",
   "sortOrder": 902,
   "tier": "standard",

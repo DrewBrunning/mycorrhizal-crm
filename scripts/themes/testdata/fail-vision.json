@@ -1,6 +1,7 @@
 {
   "id": "fail-vision",
   "label": "Fixture Standard",
+  "description": "Test fixture fail-vision.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "standard",

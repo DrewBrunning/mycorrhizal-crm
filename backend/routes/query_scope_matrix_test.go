@@ -488,7 +488,7 @@ func buildQueryScopeRows() []qsRow {
 		},
 		qsRow{
 			name: "contacts ?circle=", path: "/api/v1/contacts",
-			params: []string{"circle"}, reads: []string{"GetContacts:circle"},
+			params: []string{"circle"}, reads: []string{"parseContactListFilters:circle"},
 			query:  func(a *qsActor) string { return "circle=" + a.circleName1 },
 			in:     qsMk("contact-c1"),
 			out:    qsMk("contact-c2", "contact-c3"),
@@ -496,7 +496,7 @@ func buildQueryScopeRows() []qsRow {
 		},
 		qsRow{
 			name: "contacts ?entity_id=", path: "/api/v1/contacts",
-			params: []string{"entity_id"}, reads: []string{"GetContacts:entity_id"},
+			params: []string{"entity_id"}, reads: []string{"parseContactListFilters:entity_id"},
 			query:  func(a *qsActor) string { return "entity_id=" + a.entityID1 },
 			in:     qsMk("contact-c1"),
 			out:    qsMk("contact-c2", "contact-c3"),
@@ -504,7 +504,7 @@ func buildQueryScopeRows() []qsRow {
 		},
 		qsRow{
 			name: "contacts ?circle_legacy=", path: "/api/v1/contacts",
-			params: []string{"circle_legacy"}, reads: []string{"GetContacts:circle_legacy"},
+			params: []string{"circle_legacy"}, reads: []string{"parseContactListFilters:circle_legacy"},
 			query:  func(a *qsActor) string { return "circle_legacy=" + a.tag + "-legacy1" },
 			in:     qsMk("contact-c1"),
 			out:    qsMk("contact-c2", "contact-c3"),
@@ -512,7 +512,7 @@ func buildQueryScopeRows() []qsRow {
 		},
 		qsRow{
 			name: "contacts ?include_archived=", path: "/api/v1/contacts",
-			params: []string{"include_archived"}, reads: []string{"GetContacts:include_archived"},
+			params: []string{"include_archived"}, reads: []string{"parseContactListFilters:include_archived"},
 			query:   func(a *qsActor) string { return "include_archived=true" },
 			in:      qsMk("contact-c1", "contact-arch"),
 			baseIn:  qsMk("contact-c1"),
@@ -520,7 +520,7 @@ func buildQueryScopeRows() []qsRow {
 		},
 		qsRow{
 			name: "contacts ?vcard_uid=&include_archived=", path: "/api/v1/contacts",
-			params: []string{"vcard_uid", "include_archived"}, reads: []string{"GetContacts:include_archived", "GetContacts:vcard_uid"},
+			params: []string{"vcard_uid", "include_archived"}, reads: []string{"GetContacts:include_archived", "GetContacts:vcard_uid", "parseContactListFilters:include_archived"},
 			query:  func(a *qsActor) string { return "include_archived=true&vcard_uid=" + a.cArch.VCardUID },
 			in:     qsMk("contact-arch"),
 			out:    qsMk("contact-c1", "contact-c2"),
@@ -671,6 +671,15 @@ func buildQueryScopeRows() []qsRow {
 			baseOut: qsMk("uid-c1", "uid-c2"),
 		},
 		qsRow{
+			name: "households ?member_vcard_uid=", path: "/api/v1/households",
+			params: []string{"member_vcard_uid"}, reads: []string{"ListHouseholds:member_vcard_uid"},
+			query:   func(a *qsActor) string { return "member_vcard_uid=" + a.c1.VCardUID },
+			in:      qsMk("house1"),
+			out:     qsMk("house2"),
+			baseIn:  qsMk("house1", "house2"),
+			baseOut: qsMk(),
+		},
+		qsRow{
 			name: "tags ?include_contacts=", path: "/api/v1/tags",
 			params: []string{"include_contacts"}, reads: []string{"ListTags:include_contacts"},
 			query:   func(a *qsActor) string { return "include_contacts=true" },
@@ -759,6 +768,9 @@ var qsAllow = map[string]string{
 var qsAllowSpec = map[string]string{
 	"/graph|include_entities":                                   "response-shape flag (#2298): display-only entity nodes/edges from a user_id-scoped join (qsAllow GetGraph:include_entities)",
 	"/contacts|include_total":                                   "response-shape flag (#2188): a COUNT over the already user-scoped query (qsAllow GetContacts:include_total)",
+	"/contacts/counts|circle":                                   "counts-only response (#3255): no identifiers to probe; the counts handler reuses parseContactListFilters/applyContactBaseFilters from the probed /contacts rows, and cross-user isolation is covered by controllers/contact_counts_test.go",
+	"/contacts/counts|include_archived":                         "counts-only response (#3255): same shared filter builder as the probed /contacts?include_archived= row; cross-user isolation covered by controllers/contact_counts_test.go",
+	"/contacts/counts|include_sensitive":                        "counts-only response (#3255): contact rows have no sensitivity tier (sensitivity belongs to addresses/links), so this flag cannot select rows; owner-view parity and isolation covered by controllers/contact_counts_test.go",
 	"/admin/job-runs|since":                                     "admin-only, instance-wide by design (qsAllow ListJobRuns:since)",
 	"/admin/system-events|correlation_id":                       "admin-only, instance-wide by design (qsAllow ListSystemEvents:correlation_id)",
 	"/admin/system-events|ids":                                  "admin-only, instance-wide by design (qsAllow ListSystemEvents:ids)",

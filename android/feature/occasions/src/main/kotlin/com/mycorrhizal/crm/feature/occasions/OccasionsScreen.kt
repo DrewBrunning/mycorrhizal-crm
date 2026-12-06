@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -26,14 +27,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,7 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.OccasionEvent
 import com.mycorrhizal.crm.model.registry.OccasionSensitivity
@@ -64,7 +63,11 @@ import com.mycorrhizal.crm.ui.components.DiscardChangesDialog
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -94,7 +97,7 @@ fun OccasionsScreen(
     state.error?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }
@@ -106,7 +109,10 @@ fun OccasionsScreen(
                     // Issue #1758: a top-level drawer destination opens the drawer (no Back arrow);
                     // null at Expanded width where the rail replaces it.
                     onMenuClick?.let { onMenu ->
-                        IconButton(onClick = onMenu) {
+                        IconButton(
+                            onClick = onMenu,
+                            modifier = Modifier.focusRing(shape = CircleShape)
+                        ) {
                             Icon(
                                 Icons.Outlined.Menu,
                                 contentDescription = stringResource(R.string.cd_menu)
@@ -120,12 +126,7 @@ fun OccasionsScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -242,14 +243,16 @@ fun OccasionsScreen(
                     onClick = {
                         viewModel.delete(event.id)
                         pendingDelete = null
-                    }
+                    },
+                    modifier = Modifier.focusRing()
                 ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { pendingDelete = null }
+                    onClick = { pendingDelete = null },
+                    modifier = Modifier.focusRing()
                 ) { Text(stringResource(R.string.action_cancel)) }
             }
         )
@@ -296,7 +299,7 @@ private fun OccasionEventRow(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onOpen) {
+            TextButton(onClick = onOpen, modifier = Modifier.focusRing()) {
                 Icon(Icons.Outlined.Group, contentDescription = null)
                 Text(stringResource(R.string.occasions_attendees))
             }
@@ -388,7 +391,7 @@ internal fun OccasionEventDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = title,
                     onValueChange = {
                         title = it
@@ -413,7 +416,7 @@ internal fun OccasionEventDialog(
                     endsAt = it
                     error = null
                 }
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = location,
                     onValueChange = { location = it },
                     label = { Text(stringResource(R.string.occasions_location)) },
@@ -421,7 +424,7 @@ internal fun OccasionEventDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 SensitivitySelect(sensitivity) { sensitivity = it }
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text(stringResource(R.string.occasions_notes)) },
@@ -432,31 +435,35 @@ internal fun OccasionEventDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val trimmed = title.trim()
-                when {
-                    trimmed.isEmpty() -> error = titleRequiredMsg
+            TextButton(
+                onClick = {
+                    val trimmed = title.trim()
+                    when {
+                        trimmed.isEmpty() -> error = titleRequiredMsg
 
-                    startsAt.isBlank() -> error = startRequiredMsg
+                        startsAt.isBlank() -> error = startRequiredMsg
 
-                    isEndBeforeStart(startsAt, endsAt) -> error = endBeforeStartMsg
+                        isEndBeforeStart(startsAt, endsAt) -> error = endBeforeStartMsg
 
-                    else -> onSave(
-                        OccasionEventForm(
-                            title = trimmed,
-                            startsAt = startsAt,
-                            endsAt = endsAt.ifBlank { null },
-                            location = location.trim().ifBlank { null },
-                            sensitivity = sensitivity,
-                            notes = notes.trim().ifBlank { null }
+                        else -> onSave(
+                            OccasionEventForm(
+                                title = trimmed,
+                                startsAt = startsAt,
+                                endsAt = endsAt.ifBlank { null },
+                                location = location.trim().ifBlank { null },
+                                sensitivity = sensitivity,
+                                notes = notes.trim().ifBlank { null }
+                            )
                         )
-                    )
-                }
-            }) { Text(stringResource(R.string.action_save)) }
+                    }
+                },
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
             TextButton(
-                onClick = requestDismiss
+                onClick = requestDismiss,
+                modifier = Modifier.focusRing()
             ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
@@ -483,7 +490,10 @@ private fun SensitivitySelect(value: String, onSelect: (String) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Box {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth().focusRing()
+            ) {
                 Text(sensitivityLabel(value), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

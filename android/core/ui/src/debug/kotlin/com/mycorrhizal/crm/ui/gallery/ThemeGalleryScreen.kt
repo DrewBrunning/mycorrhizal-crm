@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -18,11 +19,10 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedButton
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -34,12 +34,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
@@ -59,6 +58,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.ui.avatar.InitialsAvatar
+import com.mycorrhizal.crm.ui.avatar.avatarPaletteIndex
+import com.mycorrhizal.crm.ui.components.AppCard
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 
@@ -89,6 +93,7 @@ fun ThemeGalleryScreen(themeId: String, darkTheme: Boolean) {
                 ChipsSection()
                 CardsSection()
                 ListsSection()
+                AvatarsSection()
                 NavigationSection()
                 FeedbackSection()
                 StatusRolesSection()
@@ -135,12 +140,16 @@ private fun ButtonsSection() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(onClick = {}) { Text("Filled") }
-            FilledTonalButton(onClick = {}) { Text("Tonal") }
+            Button(onClick = {}, modifier = Modifier.focusRing()) { Text("Filled") }
+            FilledTonalButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Tonal") }
             ElevatedButton(onClick = {}) { Text("Elevated") }
-            OutlinedButton(onClick = {}) { Text("Outlined") }
-            TextButton(onClick = {}) { Text("Text") }
-            Button(onClick = {}, enabled = false) { Text("Disabled") }
+            OutlinedButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Outlined") }
+            TextButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Text") }
+            Button(
+                onClick = {},
+                enabled = false,
+                modifier = Modifier.focusRing()
+            ) { Text("Disabled") }
         }
     }
 }
@@ -150,13 +159,13 @@ private fun FormsSection() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Form controls")
         var text by remember { mutableStateOf("Ada Lovelace") }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = text,
             onValueChange = { text = it },
             label = { Text("Name") },
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = "Not an email",
             onValueChange = {},
             label = { Text("With error") },
@@ -164,7 +173,7 @@ private fun FormsSection() {
             supportingText = { Text("Enter a valid email address") },
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = "Read only",
             onValueChange = {},
             label = { Text("Disabled") },
@@ -175,32 +184,40 @@ private fun FormsSection() {
             Checkbox(
                 checked = true,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Checked sample" }
+                modifier = Modifier.semantics { contentDescription = "Checked sample" }.focusRing()
             )
             Checkbox(
                 checked = false,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Unchecked sample" }
+                modifier = Modifier.semantics { contentDescription = "Unchecked sample" }.focusRing()
             )
             RadioButton(
                 selected = true,
                 onClick = {},
-                modifier = Modifier.semantics { contentDescription = "Selected radio sample" }
+                modifier = Modifier.semantics { contentDescription = "Selected radio sample" }.focusRing(
+                    shape = CircleShape
+                )
             )
             RadioButton(
                 selected = false,
                 onClick = {},
-                modifier = Modifier.semantics { contentDescription = "Unselected radio sample" }
+                modifier = Modifier.semantics { contentDescription = "Unselected radio sample" }.focusRing(
+                    shape = CircleShape
+                )
             )
             Switch(
                 checked = true,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Switch on sample" }
+                modifier = Modifier.semantics { contentDescription = "Switch on sample" }.focusRing(
+                    shape = CircleShape
+                )
             )
             Switch(
                 checked = false,
                 onCheckedChange = {},
-                modifier = Modifier.semantics { contentDescription = "Switch off sample" }
+                modifier = Modifier.semantics { contentDescription = "Switch off sample" }.focusRing(
+                    shape = CircleShape
+                )
             )
         }
         var slider by remember { mutableFloatStateOf(0.4f) }
@@ -220,9 +237,19 @@ private fun ChipsSection() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AssistChip(onClick = {}, label = { Text("Assist") })
-            FilterChip(selected = true, onClick = {}, label = { Text("Selected") })
-            FilterChip(selected = false, onClick = {}, label = { Text("Unselected") })
+            AssistChip(onClick = {}, label = { Text("Assist") }, modifier = Modifier.focusRing())
+            FilterChip(
+                selected = true,
+                onClick = {},
+                label = { Text("Selected") },
+                modifier = Modifier.focusRing()
+            )
+            FilterChip(
+                selected = false,
+                onClick = {},
+                label = { Text("Unselected") },
+                modifier = Modifier.focusRing()
+            )
         }
     }
 }
@@ -231,13 +258,13 @@ private fun ChipsSection() {
 private fun CardsSection() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Cards")
-        Card(
+        AppCard(
             modifier = Modifier.fillMaxWidth()
         ) { Text("Card on surfaceContainerLow", modifier = Modifier.padding(16.dp)) }
-        ElevatedCard(
+        AppCard(
             modifier = Modifier.fillMaxWidth()
         ) { Text("Elevated card", modifier = Modifier.padding(16.dp)) }
-        OutlinedCard(
+        AppCard(
             modifier = Modifier.fillMaxWidth()
         ) { Text("Outlined card (outlineVariant)", modifier = Modifier.padding(16.dp)) }
     }
@@ -260,6 +287,28 @@ private fun ListsSection() {
         }
     }
 }
+
+@Composable
+private fun AvatarsSection() {
+    val people = listOf("AL", "MB", "C", "JD", "RK", "SO", "TN", "WP")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Avatars")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // One per palette slot, seeded by index so every fill is on screen.
+            people.forEachIndexed { slot, initials ->
+                InitialsAvatar(
+                    initials = initials,
+                    seed = paletteSeedFor(slot),
+                    size = 36.dp
+                )
+            }
+        }
+    }
+}
+
+/** A seed whose [avatarPaletteIndex] is [slot], so the gallery shows each fill once. */
+private fun paletteSeedFor(slot: Int): String =
+    generateSequence(0) { it + 1 }.map { it.toString() }.first { avatarPaletteIndex(it) == slot }
 
 @Composable
 private fun NavigationSection() {
@@ -311,12 +360,24 @@ private fun FeedbackSection() {
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {}) { Text("Cancel") }
-                    Button(onClick = {}) { Text("Delete") }
+                    TextButton(onClick = {}, modifier = Modifier.focusRing()) { Text("Cancel") }
+                    Button(onClick = {}, modifier = Modifier.focusRing()) { Text("Delete") }
                 }
             }
         }
-        Snackbar(action = { TextButton(onClick = {}) { Text("Undo") } }) { Text("Contact saved") }
+        Snackbar(
+            action = {
+                // The same action colour SnackbarHost gives a real snackbar (the themed inversePrimary); a bare
+                // TextButton would use primary, which is unreadable on the inverse surface.
+                TextButton(
+                    onClick = {},
+                    modifier = Modifier.focusRing(),
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = SnackbarDefaults.actionColor
+                    )
+                ) { Text("Undo") }
+            }
+        ) { Text("Contact saved") }
         LinearProgressIndicator(progress = { 0.6f }, modifier = Modifier.fillMaxWidth())
         CircularProgressIndicator()
     }

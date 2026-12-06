@@ -33,7 +33,7 @@ class HouseholdFormDialogDirtyTest {
                     initialName = initialName,
                     initialType = HouseholdTypes.FAMILY_UNIT,
                     confirmLabel = "Create",
-                    onConfirm = { _, _ -> },
+                    onConfirm = { _, _, _ -> },
                     onDismiss = onDismiss
                 )
             }

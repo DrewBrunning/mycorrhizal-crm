@@ -52,6 +52,7 @@ class SharedWithMeScreenTest {
     )
     private val active = IncomingShareGrant(
         id = "g2",
+        fromUserId = 9,
         fromUsername = "dana",
         entityType = "note",
         label = "Note",
@@ -66,12 +67,13 @@ class SharedWithMeScreenTest {
     }
 
     private fun screen(onOpen: (IncomingShareGrant) -> Unit = {}) {
+        val screenViewModel = SharedWithMeViewModel(repository)
         composeTestRule.setContent {
             MycorrhizalTheme {
                 SharedWithMeScreen(
                     onBack = {},
                     onOpenGrant = onOpen,
-                    viewModel = SharedWithMeViewModel(repository)
+                    viewModel = screenViewModel
                 )
             }
         }
@@ -202,6 +204,33 @@ class SharedWithMeScreenTest {
         coVerify(exactly = 0) { repository.leave(any()) }
         composeTestRule.onNodeWithTag("grant-prompt-confirm").performClick()
         coVerify(exactly = 1) { repository.leave("g2") }
+    }
+
+    // Issue #2745: an accepted sender can be blocked from the More menu, with the same copy.
+    @Test
+    fun `an active row offers block sender in the more menu and blocks by user id`() {
+        stub(listOf(active))
+        coEvery { repository.blockSender(9) } returns Result.success(ShareBlock(9, "dana"))
+        screen()
+
+        composeTestRule.onNodeWithContentDescription("More actions for Note").performClick()
+        composeTestRule.onNodeWithText("Block sender").performClick()
+        composeTestRule.onNodeWithText("Block dana?").assertIsDisplayed()
+        coVerify(exactly = 0) { repository.blockSender(any()) }
+        composeTestRule.onNodeWithTag("grant-prompt-confirm").performClick()
+        coVerify(exactly = 1) { repository.blockSender(9) }
+    }
+
+    // Server-feature gating: a server without #2745 sends no from_user_id, so there is no id to
+    // block with and the action is not offered.
+    @Test
+    fun `an active row from a server without from_user_id offers no block sender`() {
+        stub(listOf(active.copy(fromUserId = 0)))
+        screen()
+
+        composeTestRule.onNodeWithContentDescription("More actions for Note").performClick()
+        composeTestRule.onNodeWithText("Stop receiving").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Block sender").assertDoesNotExist()
     }
 
     // Issue #2626: the server labels an active note grant with the note's first line; the row

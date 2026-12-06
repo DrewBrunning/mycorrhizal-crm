@@ -9,19 +9,22 @@
 # See docs/development/fdroid.md for the submission runbook, and
 # docs/adrs/0022-distribution-variants.md for why the `foss` flavor exists.
 #
-# Before opening the merge request:
-#   * replace `commit` with the full 40-character hash of the tagged release
+# This entry is pinned to v1.8.0. Before opening the merge request against
+# fdroiddata, confirm:
+#   * `commit` is the full 40-character hash of the release being submitted
 #     (the tag itself is not accepted);
-#   * bump versionName/versionCode and CurrentVersion/CurrentVersionCode to
-#     match that release, keeping the two in lockstep with the `gradleprops`;
-#   * add a `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
+#   * versionName/versionCode, CurrentVersion/CurrentVersionCode and the
+#     `gradleprops` all carry the same release values;
+#   * `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` exists;
+#   * `images/phoneScreenshots/` has real captures (F-Droid lints their
+#     absence).
 
 Categories:
-  - Contacts
-  - Productivity
+  - Contact
+  - Calendar & Agenda
 License: MIT
 AuthorName: Drew Brunning
-WebSite: https://github.com/DrewBrunning/mycorrhizal-crm
+WebSite: https://drewbrunning.github.io/mycorrhizal-crm/
 SourceCode: https://github.com/DrewBrunning/mycorrhizal-crm
 IssueTracker: https://github.com/DrewBrunning/mycorrhizal-crm/issues
 Changelog: https://github.com/DrewBrunning/mycorrhizal-crm/releases
@@ -32,26 +35,35 @@ RepoType: git
 Repo: https://github.com/DrewBrunning/mycorrhizal-crm.git
 
 Builds:
-  - versionName: 1.0.0
-    versionCode: 10000
-    commit: <full 40-char commit hash of the release tag>
+  - versionName: 1.8.0
+    versionCode: 1090
+    commit: 71322faea74264398d8a84e988375eaa4dfa97e3
     subdir: android
     gradle:
       # The F-Droid variant: no Firebase/Google Play Services on the classpath.
-      # Invoking the task explicitly (rather than `yes`) is what stops the
-      # build server from assembling a Firebase-carrying flavor.
-      - assembleFossRelease
+      # `gradle` is a list of flavors, not task names: fdroidserver runs
+      # `assemble<Flavor>Release`, so `foss` becomes `assembleFossRelease`.
+      # (Writing `assembleFossRelease` here would produce the nonexistent
+      # `assembleAssembleFossReleaseRelease`.) Do not use `yes`: that assembles
+      # every flavor, including the Firebase-carrying obtainium/play ones.
+      - foss
+    # A multi-module Gradle project with `subdir: android` writes the APK to
+    # app/build/outputs/apk/foss/release/, while fdroidserver's default search
+    # is android/build/outputs/apk/. Point at the real output explicitly. This
+    # only changes how fdroidserver finds the finished APK; the Gradle build
+    # still runs `assembleFossRelease`.
+    output: app/build/outputs/apk/foss/release/*.apk
     gradleprops:
       # The APK manifest's version must match the metadata entry above, and the
       # convention plugin's static fallback is versionCode 1 / versionName
       # 0.1.0 -- so both must be passed explicitly.
-      - MYCORRHIZAL_VERSION_NAME=1.0.0
-      - MYCORRHIZAL_VERSION_CODE=10000
+      - MYCORRHIZAL_VERSION_NAME=1.8.0
+      - MYCORRHIZAL_VERSION_CODE=1090
       # TODO(#1390, MAINTAINER DECISION -- NOT DONE): this recipe does NOT build the
       # embedded Go server (lib/arm64-v8a/libmycorrhizal.so, ADR 0028 / #1108). Without
       # it the F-Droid APK hides "Use on this device only" on every device. To ship
       # local mode on F-Droid the build server needs (a) the Gradle flag below and
-      # (b) a Go toolchain >= the `toolchain` line in backend/go.mod (go1.27.4 at the
+      # (b) a Go toolchain >= the `go` directive in backend/go.mod (1.27.4 at the
       # time of writing; Debian's packaged golang is older, so `apt-get install
       # golang` alone will NOT satisfy it). The usual fdroiddata shapes are a `srclibs:`
       # Go entry or a `sudo:` block that installs a pinned, checksum-verified Go
@@ -69,10 +81,16 @@ Builds:
       # ship a binary-less APK. Until this is resolved, the FOSS build is an
       # explicit, documented "no local mode" variant (docs/development/fdroid.md).
 
-AutoUpdateMode: Version
-UpdateCheckMode: Tags
-CurrentVersion: 1.0.0
-CurrentVersionCode: 10000
+# The release versionCode is 1000 + docker-publish.yml's run number, which is
+# not derivable from the tag or any committed build file -- `UpdateCheckMode:
+# Tags` would read the convention plugin's static fallback (versionCode 1).
+# Keep this block and the Builds entry current by hand for each release. A
+# follow-up can switch to an HTTP check against release-metadata.json, which
+# now carries version_code (issue #1206); do not add `AutoUpdateMode` until
+# the recipe actually uses that check.
+UpdateCheckMode: Static
+CurrentVersion: 1.8.0
+CurrentVersionCode: 1090
 
 MaintainerNotes: |-
   Android client for a self-hosted personal CRM backend. The app is useless
@@ -88,7 +106,14 @@ MaintainerNotes: |-
 
   Versioning: versionCode/versionName are supplied via the MYCORRHIZAL_VERSION_*
   gradle properties above, because F-Droid verifies the built manifest against
-  this metadata entry. Keep them in lockstep on every release.
+  this metadata entry. Keep them in lockstep on every release. The versionCode
+  is 1000 + the docker-publish.yml run number, so it is not derivable from the
+  tag; UpdateCheckMode is Static and the Builds/CurrentVersion fields are
+  updated by hand for each release.
+
+  Build: `gradle: [foss]` runs assembleFossRelease. The explicit `output` glob
+  is required because this is a multi-module project (the APK lands in
+  app/build/outputs/apk/foss/release/, not the root build/outputs/apk/).
 
   Fastlane metadata (icon, descriptions, changelogs, feature graphic) lives at
   fastlane/metadata/android/en-US in the source repository.

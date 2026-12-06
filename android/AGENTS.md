@@ -49,7 +49,7 @@ light/dark x font scale 1.0/2.0 on a Pixel 7, plus one
 `RobolectricDeviceQualifiers.MediumTablet` run where the screen has a layout
 branch worth pinning; never feed a golden a ViewModel, Hilt, network, clock or
 generated ID. Verify with
-`./gradlew :feature:contacts:verifyRoborazziDebug
+`./gradlew :core:ui:verifyRoborazziDebug :feature:contacts:verifyRoborazziDebug
 :feature:auth:verifyRoborazziDebug :feature:settings:verifyRoborazziDebug
 :app:verifyRoborazziObtainiumDebug`
 locally; CI does not run a separate screenshot step — the `android-unit` job's
@@ -60,6 +60,15 @@ second module run). After an intentional visual change regenerate with
 and commit the PNG diff (the diff is the review). Diffs land in
 `build/outputs/roborazzi/`. Record on Linux, CI's platform — never hand-edit or
 delete a golden to turn a build green.
+
+Issue #3112: `:core:ui` records one golden per `GeneratedThemes` key x light/dark of the debug
+`ThemeGalleryScreen` (`ThemeGalleryScreenshotTest`, `src/testDebug`, goldens
+`src/test/screenshots/theme_gallery_<id>_<mode>.png`). They use Pixel 7's width and density at font
+scale 1.0 in a 2100dp-tall window (`GALLERY_HEIGHT_DP`), so the whole gallery is in each golden; the
+test fails when the gallery outgrows that height, which then has to be raised and the goldens
+re-recorded. A new `assets/themes/*.json` fails it, and `ThemeGalleryGoldensMatchThemesTest` fails on a
+missing or orphaned golden, until you run `./gradlew :core:ui:recordRoborazziDebug` and commit the
+PNGs. Look at a recorded golden before committing it: the point is rendered contrast, not a diff.
 
 UI code never shows a raw exception message or an English literal fallback:
 `RawErrorTextGuardTest` (`core/ui`, issue #2920) fails on it; render a translated string, or list a
@@ -115,11 +124,30 @@ the generated TS types do not cover Kotlin, so contract changes need a deliberat
 `scripts/themes/generate.test.mjs`. Standard: `docs/design/theme-standards.md`.
 `ThemeContrastTest` checks every generated palette against the text, non-text (3:1),
 hover-label and border floors without rendering; `ThemeTest` pins the M3 mapping.
+Theme names/descriptions are resolved by name in `ThemeCatalog`, so the resource shrinker must keep
+them through `android/app/src/main/res/raw/keep.xml`; a keep.xml in a library module is replaced by
+the app's file of the same name and does nothing.
 
 ## Theme gallery (debug only)
 
 `core/ui/src/debug/` holds `ThemeGalleryScreen`/`ThemeGalleryActivity` and a debug manifest (#3055), so release
 builds contain neither. View a theme: `adb shell am start -n <appId>/com.mycorrhizal.crm.ui.gallery.ThemeGalleryActivity
---es theme professional --ez dark true`. `ThemeGalleryScreenTest` (`src/testDebug`, because the screen is debug-only and
+--es theme cornflower --ez dark true`. `ThemeGalleryScreenTest` (`src/testDebug`, because the screen is debug-only and
 `testReleaseUnitTest` also compiles `src/test`) renders it under every `GeneratedThemes` key x light/dark and fails on an
 unlabelled interactive element; `ThemeGalleryDebugOnlyTest` pins that nothing in `src/main` references it.
+The rendered per-theme goldens are in "Screenshot goldens". Snackbars use the theme's `inverseSurface`,
+`inverseOnSurface` and `inversePrimary` (mapped in `colorSchemeFor`; the action is the other mode's primary, adjusted toward the message colour by `readableAccent` only as far as
+`accentTarget` needs: 80% of the best contrast that pair reaches, capped at 7:1), pinned by `ThemeTest` and `ThemeContrastTest`.
+
+`ComposeA11yChecksTest` (on-demand, API 34+) runs once each
+for `mycorrhizal`, `high-contrast` and `inkcap` (greyscale), writing `theme_id` to the DataStore first, and scans the
+dashboard, a contact's detail and Settings with ATF's hierarchy checks over `UiAutomation`'s accessibility tree (ATF 4.1.1),
+which includes the Compose nodes. A missing label fails the run and names the node. It requires the app's own window to be
+in front (`awaitAppRoot` fails naming the package that has focus, e.g. a system dialog) and a Compose-sized tree (30+ elements;
+the screens measure 43-67), so it cannot pass blind. ATF's own `TextContrastCheck`, `ImageContrastCheck` and `TextSizeCheck`
+are `NOT_RUN` for node-info trees, so `RenderedTextContrast` (#3169) measures text contrast itself. In the screenshot taken after
+`awaitAppRoot`, it crops every visible, enabled text node with ATF's `ContrastSwatch` estimate. It fails below the theme tier's text
+floor from `ThemeContrastFloors` (`:core:ui`, shared with `ThemeContrastTest`), naming screen, theme, text, bounds and ratio. Icon
+(non-text) contrast stays with the goldens and `ThemeContrastTest`. The theme standard refuses a palette whose text fails, so the
+probe's mutation check has to inject the failing colour after `prepareThemes` (see #3169's PR).
+The Espresso `AccessibilityValidator` and `enableAccessibilityChecks()` paths see only the `DecorView`; do not use them.

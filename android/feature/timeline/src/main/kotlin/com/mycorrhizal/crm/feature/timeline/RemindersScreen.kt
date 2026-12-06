@@ -1,17 +1,21 @@
 package com.mycorrhizal.crm.feature.timeline
 
-import androidx.compose.foundation.BorderStroke
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -21,8 +25,6 @@ import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,7 +35,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,22 +45,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.Reminder
 import com.mycorrhizal.crm.model.network.ReminderRecurrence
 import com.mycorrhizal.crm.model.util.DateFormat
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
+import java.time.LocalDate
 
 /**
  * M20: per-contact reminders list. The hilt-backed wrapper; the stateful UI
@@ -105,6 +114,7 @@ fun RemindersScreenContent(
 ) {
     val state = uiState
     val snackbarHostState = remember { SnackbarHostState() }
+    val today = remember { LocalDate.now() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
     var pendingDelete by remember { mutableStateOf<Reminder?>(null) }
 
@@ -112,7 +122,10 @@ fun RemindersScreenContent(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.focusRing(shape = CircleShape)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back)
@@ -125,12 +138,7 @@ fun RemindersScreenContent(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         floatingActionButton = {
@@ -174,21 +182,35 @@ fun RemindersScreenContent(
                         )
 
                     else -> {
+                        val groups = groupReminders(state.reminders, today)
+                        val row: @Composable (Reminder) -> Unit = { reminder ->
+                            ReminderListItem(
+                                reminder = reminder,
+                                dateFormat = state.dateFormat,
+                                onClick = { onEditReminder(reminder.id) },
+                                onComplete = { onComplete(reminder.id) },
+                                onDelete = { pendingDelete = reminder },
+                                isCompleting = state.completingId == reminder.id,
+                                isDeleting = state.deletingId == reminder.id,
+                                today = today
+                            )
+                        }
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = FabListContentPadding
                         ) {
-                            items(state.reminders, key = { it.id }) { reminder ->
-                                ReminderListItem(
-                                    reminder = reminder,
-                                    dateFormat = state.dateFormat,
-                                    onClick = { onEditReminder(reminder.id) },
-                                    onComplete = { onComplete(reminder.id) },
-                                    onDelete = { pendingDelete = reminder },
-                                    isCompleting = state.completingId == reminder.id,
-                                    isDeleting = state.deletingId == reminder.id
-                                )
-                            }
+                            reminderGroup(
+                                headerKey = "header-overdue",
+                                heading = R.string.reminders_group_overdue,
+                                reminders = groups.overdue,
+                                row = row
+                            )
+                            reminderGroup(
+                                headerKey = "header-upcoming",
+                                heading = R.string.reminders_group_upcoming,
+                                reminders = groups.upcoming,
+                                row = row
+                            )
                         }
                     }
                 }
@@ -209,15 +231,18 @@ fun RemindersScreenContent(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onDelete(reminder.id)
-                    pendingDelete = null
-                }) {
+                TextButton(
+                    onClick = {
+                        onDelete(reminder.id)
+                        pendingDelete = null
+                    },
+                    modifier = Modifier.focusRing()
+                ) {
                     Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDelete = null }, modifier = Modifier.focusRing()) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -239,12 +264,35 @@ fun RemindersScreenContent(
     val listError = state.error?.localizedMessage()
     if (listError != null && state.reminders.isNotEmpty()) {
         LaunchedEffect(listError) {
-            snackbarHostState.showSnackbar(listError)
+            snackbarHostState.showErrorSnackbar(listError)
             currentOnErrorShown.value()
         }
     }
 }
 
+/** One headed section (#3256); an empty group emits nothing, not even its heading. */
+private fun LazyListScope.reminderGroup(
+    headerKey: String,
+    @StringRes heading: Int,
+    reminders: List<Reminder>,
+    row: @Composable (Reminder) -> Unit
+) {
+    if (reminders.isEmpty()) return
+    item(key = headerKey) {
+        Text(
+            text = stringResource(heading),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+                .semantics { heading() }
+        )
+    }
+    items(reminders, key = { it.id }) { row(it) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReminderListItem(
     reminder: Reminder,
@@ -254,27 +302,30 @@ fun ReminderListItem(
     isCompleting: Boolean,
     modifier: Modifier = Modifier,
     isDeleting: Boolean = false,
-    dateFormat: String? = null
+    dateFormat: String? = null,
+    today: LocalDate = LocalDate.now()
 ) {
-    val overdue = reminder.isOverdue()
+    val overdue = reminder.isOverdue(today)
+    val relative = relativeReminderDate(reminder.remindAt, today)?.localized()
     val dateText = DateFormat.formatTimestamp(reminder.remindAt, dateFormat ?: DateFormat.EU)
+    // Relative text on screen; the absolute date and its ISO value stay in the
+    // accessible name, as on web (#3253, #3235).
+    val dateDescription = listOfNotNull(dateText, relative, reminder.remindAt)
+        .joinToString(", ")
 
-    Card(
+    AppCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clickable(onClick = onClick),
-        border = if (overdue) {
-            BorderStroke(
-                width = 2.dp,
-                // #200: the light amber fails 3:1 as a border; the darkened
-                // non-text token (4.09:1 on the parchment card) replaces it.
-                color = LocalWarningColors.current.foreground
-            )
+            .clickable(onClick = onClick).focusRing(),
+        // #200: the light amber fails 3:1 as a border; the darkened
+        // non-text token (4.09:1 on the parchment card) replaces it.
+        borderColor = if (overdue) {
+            LocalWarningColors.current.foreground
         } else {
-            null
+            MaterialTheme.colorScheme.outlineVariant
         },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(
@@ -303,12 +354,19 @@ fun ReminderListItem(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // FlowRow: at 200% font scale the badges wrap instead of overflowing.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     // Web's date chip is the overdue indicator: it is colored warning
                     // (chanterelle here) when the reminder is overdue.
                     if (dateText.isNotBlank()) {
                         ReminderBadge(
-                            text = dateText,
+                            text = relative ?: dateText,
+                            // Relative text on screen; the absolute date stays in the
+                            // accessible name, as on web (#3253).
+                            contentDescription = dateDescription,
                             leadingIcon = if (overdue) Icons.Outlined.Warning else null,
                             // #200: white on the amber was 2.25:1; bark on the
                             // amber container is 6.5:1 (theme-independent).
@@ -342,14 +400,22 @@ fun ReminderListItem(
                 }
             }
             if (!reminder.completed) {
-                IconButton(onClick = onComplete, enabled = !isCompleting) {
+                IconButton(
+                    onClick = onComplete,
+                    enabled = !isCompleting,
+                    modifier = Modifier.focusRing(shape = CircleShape)
+                ) {
                     Icon(
                         Icons.Outlined.Check,
                         contentDescription = stringResource(R.string.cd_complete_reminder)
                     )
                 }
             }
-            IconButton(onClick = onDelete, enabled = !isDeleting) {
+            IconButton(
+                onClick = onDelete,
+                enabled = !isDeleting,
+                modifier = Modifier.focusRing(shape = CircleShape)
+            ) {
                 Icon(
                     Icons.Outlined.Delete,
                     contentDescription = stringResource(R.string.cd_delete_reminder),
@@ -366,12 +432,8 @@ fun ReminderListItem(
  * off-by-one the M20 test cases pin. The backend normalizes `remind_at` to
  * midnight UTC, so a date-only comparison against today's date is exact.
  */
-fun Reminder.isOverdue(now: java.time.LocalDate = java.time.LocalDate.now()): Boolean {
-    val raw = remindAt?.takeIf { it.isNotBlank() } ?: return false
-    // Calendar digits, deliberately not zone-shifted (web isBeforeLocalToday parity).
-    val due = runCatching { java.time.LocalDate.parse(raw.take(10)) }.getOrNull() ?: return false
-    return due.isBefore(now)
-}
+fun Reminder.isOverdue(now: java.time.LocalDate = java.time.LocalDate.now()): Boolean =
+    isReminderOverdue(remindAt, now)
 
 private fun Reminder.recurrenceLabel(): Int = when (recurrence) {
     ReminderRecurrence.ONCE -> R.string.reminder_recurrence_once
@@ -388,9 +450,17 @@ private fun ReminderBadge(
     text: String,
     containerColor: androidx.compose.ui.graphics.Color,
     contentColor: androidx.compose.ui.graphics.Color,
-    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    contentDescription: String? = null
 ) {
     androidx.compose.material3.Surface(
+        modifier = if (contentDescription != null) {
+            Modifier.semantics(
+                mergeDescendants = true
+            ) { this.contentDescription = contentDescription }
+        } else {
+            Modifier
+        },
         shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
         color = containerColor,
         contentColor = contentColor

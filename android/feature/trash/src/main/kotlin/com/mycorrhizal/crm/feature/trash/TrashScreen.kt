@@ -15,8 +15,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +26,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +41,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -56,10 +53,14 @@ import com.mycorrhizal.crm.model.network.TrashedEntity
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.formatInstant
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
@@ -144,7 +145,7 @@ fun TrashScreen(
     actionFailure?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(error) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             actionFailure = null
         }
     }
@@ -169,12 +170,7 @@ fun TrashScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -188,7 +184,7 @@ fun TrashScreen(
                     modifier = Modifier
                         .align(Alignment.End)
                         .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .testTag("trash-empty")
+                        .testTag("trash-empty").focusRing()
                 ) {
                     Text(stringResource(R.string.trash_empty_action))
                 }
@@ -230,7 +226,7 @@ fun TrashScreen(
     }
 
     if (loadError != null && !state.isEmpty) {
-        LaunchedEffect(loadError) { snackbarHostState.showSnackbar(loadError) }
+        LaunchedEffect(loadError) { snackbarHostState.showErrorSnackbar(loadError) }
     }
 
     pendingPurge?.let { item ->
@@ -286,12 +282,15 @@ private fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.testTag(confirmTag)) {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag(confirmTag).focusRing()) {
                 Text(confirmLabel, color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -336,11 +335,9 @@ private fun TrashRow(
     onRestore: () -> Unit,
     onPurge: () -> Unit
 ) {
-    Card(
+    AppCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -372,14 +369,14 @@ private fun TrashRow(
                 Button(
                     onClick = onRestore,
                     enabled = enabled,
-                    modifier = Modifier.testTag("trash-restore-${item.contact.id}")
+                    modifier = Modifier.testTag("trash-restore-${item.contact.id}").focusRing()
                 ) {
                     Text(stringResource(R.string.trash_restore))
                 }
                 TextButton(
                     onClick = onPurge,
                     enabled = enabled,
-                    modifier = Modifier.testTag("trash-delete-${item.contact.id}")
+                    modifier = Modifier.testTag("trash-delete-${item.contact.id}").focusRing()
                 ) {
                     Text(
                         stringResource(R.string.trash_delete_forever),
@@ -402,11 +399,9 @@ private fun entityKindLabel(kind: String): String = when (kind) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrashEntityRow(item: TrashedEntity, enabled: Boolean, onRestore: () -> Unit) {
-    Card(
+    AppCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -460,7 +455,7 @@ private fun TrashEntityRow(item: TrashedEntity, enabled: Boolean, onRestore: () 
             Button(
                 onClick = onRestore,
                 enabled = enabled,
-                modifier = Modifier.testTag("trash-entity-restore-${item.entity.id}")
+                modifier = Modifier.testTag("trash-entity-restore-${item.entity.id}").focusRing()
             ) {
                 Text(stringResource(R.string.trash_restore))
             }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,10 +23,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.selectionIndicator
 
 /** Issue #2136: stateful host; closes and calls [onAdded] once every selection is a member. */
 @Composable
@@ -64,7 +66,7 @@ internal fun AddToActivitiesDialogContent(
         title = { Text(stringResource(R.string.add_to_activities_title)) },
         text = {
             Column {
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = state.query,
                     onValueChange = onQueryChange,
                     label = { Text(stringResource(R.string.add_to_activities_search)) },
@@ -115,6 +117,7 @@ internal fun AddToActivitiesDialogContent(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .selectionIndicator(checked)
                                 .toggleable(
                                     value = checked,
                                     role = Role.Checkbox,
@@ -122,7 +125,11 @@ internal fun AddToActivitiesDialogContent(
                                 )
                                 .testTag("add-to-activities-row-${activity.id}")
                         ) {
-                            Checkbox(checked = checked, onCheckedChange = null)
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = null,
+                                modifier = Modifier.focusRing()
+                            )
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.bodyLarge,
@@ -141,13 +148,16 @@ internal fun AddToActivitiesDialogContent(
             TextButton(
                 onClick = onSubmit,
                 enabled = state.canSubmit,
-                modifier = Modifier.testTag("add-to-activities-submit")
+                modifier = Modifier.testTag("add-to-activities-submit").focusRing()
             ) {
                 Text(stringResource(R.string.add_to_activities_submit))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

@@ -476,6 +476,11 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 		return nil, spaceErr
 	}
 
+	// Issue #2720: a bad date edit is a 400 before anything is written.
+	if dateErr := validateImportRowDateEdits(req.RowEdits); dateErr != nil {
+		return nil, dateErr
+	}
+
 	actionMap := buildActionMap(req.Actions)
 	editMap := importRowEditMap(req.RowEdits)
 	result := models.ImportResult{Errors: []string{}, Issues: []models.ImportRowIssue{}}
@@ -507,7 +512,7 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 				} else {
 					base = csvContacts[preview.RowIndex]
 				}
-				fixed, reason := resolveErrorRow(preview, base, editMap)
+				fixed, reason := resolveErrorRow(preview, base, editMap, isVCFImport)
 				if reason != "" {
 					result.Skipped++
 					result.Issues = append(result.Issues, importIssueFor(preview, importIssueSkipped, reason))
@@ -515,6 +520,19 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 				}
 				edited = &fixed
 				action = "add"
+			} else if action != "skip" {
+				// Issue #2720: a birthday/anniversary repair applies to any row
+				// the user imports, not only to rows that failed validation.
+				if e, ok := editMap[preview.RowIndex]; ok && (e.Birthday != nil || e.Anniversary != nil) {
+					var base models.Contact
+					if isVCFImport {
+						base = *vcfContacts[preview.RowIndex].Contact
+					} else {
+						base = csvContacts[preview.RowIndex]
+					}
+					withDates := applyImportDateEdit(base, e, isVCFImport)
+					edited = &withDates
+				}
 			}
 
 			switch action {
@@ -549,7 +567,7 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 						reportRowFailure(log, &result, preview, "apply fixed circles/tags", err)
 					}
 					result.Created++
-					reportImportWarnings(&result, preview)
+					reportImportWarnings(&result, preview, editMap)
 					if isVCFImport {
 						vcfContacts[preview.RowIndex].Contact.ID = contact.ID
 					}
@@ -579,6 +597,9 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 					csvContact := csvContacts[preview.RowIndex]
 					incoming = &csvContact
 				}
+				if edited != nil {
+					incoming = edited
+				}
 
 				if err := CreateMergeNote(tx, userID, existing.ID, &existing, incoming, importType); err != nil {
 					log.Warn().Err(err).Uint("contact_id", existing.ID).Msg("Failed to create merge note")
@@ -597,7 +618,7 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 						reportRowFailure(log, &result, preview, "apply fixed circles/tags", err)
 					}
 					result.Updated++
-					reportImportWarnings(&result, preview)
+					reportImportWarnings(&result, preview, editMap)
 					if isVCFImport {
 						vcfContacts[preview.RowIndex].Contact.ID = existing.ID
 					}
@@ -691,6 +712,10 @@ func (m *ImportSessionManager) ConfirmVCF(ctx context.Context, db *gorm.DB, user
 		return nil, spaceErr
 	}
 
+	if dateErr := validateImportRowDateEdits(req.RowEdits); dateErr != nil {
+		return nil, dateErr
+	}
+
 	actionMap := buildActionMap(req.Actions)
 	editMap := importRowEditMap(req.RowEdits)
 	result := models.ImportResult{Errors: []string{}, Issues: []models.ImportRowIssue{}}
@@ -726,7 +751,7 @@ func (m *ImportSessionManager) ConfirmVCF(ctx context.Context, db *gorm.DB, user
 			// Issue #2186: see Confirm — error rows need a valid edit.
 			var edited *models.Contact
 			if action != "skip" && len(preview.ValidationErrors) > 0 {
-				fixed, reason := resolveErrorRow(preview, *vcfData.Contact, editMap)
+				fixed, reason := resolveErrorRow(preview, *vcfData.Contact, editMap, true)
 				if reason != "" {
 					result.Skipped++
 					result.Issues = append(result.Issues, importIssueFor(preview, importIssueSkipped, reason))
@@ -734,6 +759,10 @@ func (m *ImportSessionManager) ConfirmVCF(ctx context.Context, db *gorm.DB, user
 				}
 				edited = &fixed
 				action = "add"
+			} else if e, ok := editMap[preview.RowIndex]; ok && action != "skip" && (e.Birthday != nil || e.Anniversary != nil) {
+				// Issue #2720: see Confirm.
+				withDates := applyImportDateEdit(*vcfData.Contact, e, true)
+				edited = &withDates
 			}
 
 			switch action {
@@ -770,7 +799,7 @@ func (m *ImportSessionManager) ConfirmVCF(ctx context.Context, db *gorm.DB, user
 						reportRowFailure(log, &result, preview, "apply fixed circles/tags", err)
 					}
 					result.Created++
-					reportImportWarnings(&result, preview)
+					reportImportWarnings(&result, preview, editMap)
 					// Queue photo processing (either embedded data or URL)
 					if len(vcfData.PhotoData) > 0 || vcfData.PhotoURL != "" {
 						photoTasks = append(photoTasks, photoTask{
@@ -797,11 +826,15 @@ func (m *ImportSessionManager) ConfirmVCF(ctx context.Context, db *gorm.DB, user
 					continue
 				}
 
-				if err := CreateMergeNote(tx, userID, existing.ID, &existing, vcfData.Contact, importTypeLabel); err != nil {
+				incoming := vcfData.Contact
+				if edited != nil {
+					incoming = edited
+				}
+				if err := CreateMergeNote(tx, userID, existing.ID, &existing, incoming, importTypeLabel); err != nil {
 					log.Warn().Err(err).Uint("contact_id", existing.ID).Msg("Failed to create merge note")
 				}
 
-				MergeImportedContact(&existing, vcfData.Contact)
+				MergeImportedContact(&existing, incoming)
 
 				// Issue #514: promote the incoming row's X-* passthrough
 				// properties into FieldValues on the matched existing contact.
@@ -821,7 +854,7 @@ func (m *ImportSessionManager) ConfirmVCF(ctx context.Context, db *gorm.DB, user
 						reportRowFailure(log, &result, preview, "apply fixed circles/tags", err)
 					}
 					result.Updated++
-					reportImportWarnings(&result, preview)
+					reportImportWarnings(&result, preview, editMap)
 					// Queue photo processing only if contact doesn't already have a photo
 					if existing.Photo == "" && (len(vcfData.PhotoData) > 0 || vcfData.PhotoURL != "") {
 						photoTasks = append(photoTasks, photoTask{

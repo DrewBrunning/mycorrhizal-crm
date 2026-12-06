@@ -9,8 +9,6 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -317,23 +315,10 @@ class CrossTaskIntentE2eTest {
         waitForText("Sign in")
     }
 
-    private fun replaceTextInField(label: String, text: String) {
-        waitForText(label)
-        val field = compose.onNodeWithText(label)
-        field.performTextClearance()
-        field.performTextInput(text)
-    }
-
     private fun loginViaUi() {
-        waitForText("Sign in")
-        replaceTextInField("Server URL", E2eConfig.serverUrl)
-        replaceTextInField("Username or email", E2eConfig.SEED_USERNAME)
-        waitForText("Password")
-        compose.onNode(
-            hasText("Password") and hasSetTextAction()
-        ).performTextInput(E2eConfig.SEED_PASSWORD)
-        compose.onNodeWithText("Sign in").performClick()
-        waitForText("Dashboard")
+        // Shared with E2eBaseTest: re-enters the form when a submit stalls
+        // (nightly #3248/#3263) instead of burning the whole wait budget.
+        compose.loginViaUi()
     }
 
     private companion object {

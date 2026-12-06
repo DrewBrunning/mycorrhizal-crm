@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.DuplicateMatch
 import com.mycorrhizal.crm.model.network.ImportDiagnostic
@@ -408,5 +409,83 @@ class ImportReviewStepTest {
     fun `no file diagnostics shows no notice`() {
         show()
         composeTestRule.onAllNodesWithTag("import-file-diagnostic").assertCountEquals(0)
+    }
+
+    // Issue #2720: a row whose warning says a date was dropped can have it repaired in place.
+    private val bdayWarn = ImportDiagnostic(
+        severity = "warn",
+        concept = "birthday",
+        message = "birthday not imported: invalid value"
+    )
+    private val dateRow = row(3, "Ada").copy(diagnostics = listOf(bdayWarn))
+
+    @Test
+    fun `a birthday warning offers a date-only fix form and sends the typed date`() {
+        var saved: ImportRowEdit? = null
+        show(rows = listOf(dateRow), onRowEditSave = { saved = it })
+
+        composeTestRule.onNodeWithText("Fix date").performClick()
+        composeTestRule.onAllNodesWithTag("import-fix-email").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("import-fix-anniversary").assertCountEquals(0)
+        composeTestRule.onNodeWithTag("import-fix-birthday").performTextInput("1815-12-10")
+        composeTestRule.onNodeWithText("Save fix").performClick()
+
+        assertEquals(ImportRowEdit(rowIndex = 3, birthday = "1815-12-10"), saved)
+    }
+
+    // Issue #3268: an invalid typed date must be rejected in place, not saved
+    // as an empty edit while the form closes over the error.
+    @Test
+    fun `an invalid typed date shows a validation error and is not saved`() {
+        var saved: ImportRowEdit? = null
+        show(rows = listOf(dateRow), onRowEditSave = { saved = it })
+
+        composeTestRule.onNodeWithText("Fix date").performClick()
+        composeTestRule.onNodeWithTag("import-fix-birthday").performTextReplacement("30.02.1991")
+        composeTestRule.onNodeWithText("Save fix").performClick()
+
+        composeTestRule.onNodeWithText("Enter a valid date as DD.MM.YYYY or DD.MM..")
+            .assertIsDisplayed()
+        assertEquals(null, saved)
+
+        // Correcting the text clears the error and the same Save fix applies it.
+        composeTestRule.onNodeWithTag("import-fix-birthday").performTextReplacement("28.02.1991")
+        composeTestRule.onNodeWithText("Save fix").performClick()
+
+        assertEquals(ImportRowEdit(rowIndex = 3, birthday = "1991-02-28"), saved)
+    }
+
+    @Test
+    fun `a saved date fix replaces the warning`() {
+        show(
+            rows = listOf(dateRow),
+            rowEdits = mapOf(3 to ImportRowEdit(rowIndex = 3, birthday = "1815-12-10")),
+            onRowEditSave = {}
+        )
+        composeTestRule.onAllNodesWithTag("import-row-diagnostic").assertCountEquals(0)
+        composeTestRule.onNodeWithText("Edit fix").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an error row with a date warning gets name and date fields in one form`() {
+        val both = errRow.copy(diagnostics = listOf(bdayWarn.copy(concept = "anniversary")))
+        show(rows = listOf(both), onRowEditSave = {})
+        composeTestRule.onNodeWithText("Fix this row").performClick()
+        composeTestRule.onNodeWithTag("import-fix-email").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("import-fix-anniversary").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("import-fix-birthday").assertCountEquals(0)
+    }
+
+    // The date fields travel only to a v1.8.0+ server; v1.7.x ignores them.
+    @Test
+    fun `a v1_7_0 server gets no date rows`() {
+        show(rows = listOf(dateRow), onRowEditSave = {}, serverVersion = AppVersion(1, 7, 0))
+        composeTestRule.onAllNodesWithText("Fix date").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a row without a date warning has no Fix date button`() {
+        show(rows = listOf(newRow), onRowEditSave = {})
+        composeTestRule.onAllNodesWithText("Fix date").assertCountEquals(0)
     }
 }

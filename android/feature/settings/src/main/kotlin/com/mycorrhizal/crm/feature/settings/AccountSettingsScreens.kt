@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,9 +23,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -189,7 +190,7 @@ fun ChangePasswordContent(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
             )
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = currentPassword,
             onValueChange = { currentPassword = it },
             label = { Text(stringResource(R.string.settings_password_current)) },
@@ -198,7 +199,7 @@ fun ChangePasswordContent(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = newPassword,
             onValueChange = { newPassword = it },
             label = { Text(stringResource(R.string.settings_password_new)) },
@@ -207,7 +208,7 @@ fun ChangePasswordContent(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = confirmPassword,
             onValueChange = { confirmPassword = it },
             label = { Text(stringResource(R.string.settings_password_confirm)) },
@@ -237,7 +238,7 @@ fun ChangePasswordContent(
                     } else if (!canChangePassword) {
                         stateDescription = passwordHint
                     }
-                }
+                }.focusRing()
         ) {
             if (state.isChangingPassword) {
                 CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))

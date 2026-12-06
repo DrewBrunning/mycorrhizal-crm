@@ -33,7 +33,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -64,7 +63,11 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.importStepSemantics
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,6 +140,8 @@ fun ImportContactsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val needsPermission = !granted || state.permissionRequired
+    val stepOrder = ImportStep.entries
+    val stepIndex = stepOrder.indexOf(state.step).coerceAtLeast(0)
 
     Scaffold(
         modifier = modifier,
@@ -167,17 +172,18 @@ fun ImportContactsScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .importStepSemantics(stepIndex, stepOrder.size)
+                .testTag("import-step-progress")
+        ) {
             val preview = state.preview
             val result = state.result
             val showFileEntries = state.step == ImportStep.LIST && preview == null
@@ -187,7 +193,10 @@ fun ImportContactsScreen(
                 // device has any contacts to list.
                 TextButton(
                     onClick = onImportVcf,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    modifier = Modifier.fillMaxWidth().padding(
+                        horizontal = 16.dp,
+                        vertical = 4.dp
+                    ).focusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -198,7 +207,10 @@ fun ImportContactsScreen(
                 }
                 TextButton(
                     onClick = onImportCsv,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    modifier = Modifier.fillMaxWidth().padding(
+                        horizontal = 16.dp,
+                        vertical = 4.dp
+                    ).focusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -210,7 +222,7 @@ fun ImportContactsScreen(
                 TextButton(
                     onClick = onImportMeerkat,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .testTag("import-meerkat-entry")
+                        .testTag("import-meerkat-entry").focusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -222,7 +234,7 @@ fun ImportContactsScreen(
                 TextButton(
                     onClick = onImportMonica,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                        .testTag("import-monica-entry")
+                        .testTag("import-monica-entry").focusRing()
                 ) {
                     Icon(
                         Icons.Outlined.FileUpload,
@@ -297,7 +309,7 @@ fun ImportContactsScreen(
                     Button(
                         onClick = { viewModel.submitSelected() },
                         enabled = state.selected.isNotEmpty() && !state.isImporting,
-                        modifier = Modifier.fillMaxWidth().padding(16.dp)
+                        modifier = Modifier.fillMaxWidth().padding(16.dp).focusRing()
                     ) {
                         Text(
                             if (state.selected.isEmpty()) {
@@ -320,7 +332,7 @@ fun ImportContactsScreen(
     state.error?.let { error ->
         val message = error.localizedMessage()
         LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showErrorSnackbar(message)
             viewModel.onErrorShown()
         }
     }
@@ -352,10 +364,14 @@ private fun ContactsPermissionRationale(
         )
         if (permanentlyDenied) {
             Button(
-                onClick = onOpenSettings
+                onClick = onOpenSettings,
+                modifier = Modifier.focusRing()
             ) { Text(stringResource(R.string.import_permission_open_settings)) }
         } else {
-            Button(onClick = onGrant) { Text(stringResource(R.string.import_permission_grant)) }
+            Button(
+                onClick = onGrant,
+                modifier = Modifier.focusRing()
+            ) { Text(stringResource(R.string.import_permission_grant)) }
         }
     }
 }
@@ -380,7 +396,7 @@ private fun DeviceContactRow(
             .toggleable(value = checked, onValueChange = { onToggle() }, role = Role.Checkbox)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.focusRing())
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = candidate.device.displayName ?: stringResource(R.string.import_unnamed),

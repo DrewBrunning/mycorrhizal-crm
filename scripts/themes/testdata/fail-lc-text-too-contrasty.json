@@ -1,6 +1,7 @@
 {
   "id": "fail-lc-text-too-contrasty",
   "label": "Fixture LC",
+  "description": "Test fixture fail-lc-text-too-contrasty.",
   "group": "accessibility",
   "sortOrder": 900,
   "tier": "low-contrast",

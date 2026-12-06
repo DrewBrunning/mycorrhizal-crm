@@ -14,12 +14,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -27,7 +25,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.EntityFromContactsSkipReason
 import com.mycorrhizal.crm.model.network.EntityKind
@@ -50,10 +47,14 @@ import com.mycorrhizal.crm.model.network.EntityValueGroup
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 
 /**
@@ -86,11 +87,7 @@ fun EntitiesFromContactsScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = brandTopAppBarColors()
             )
         }
     ) { padding ->
@@ -168,7 +165,7 @@ internal fun EntitiesFromContactsContent(
                             error = error,
                             tag = "from-contacts-load-error"
                         )
-                        TextButton(onClick = actions.onRetry) {
+                        TextButton(onClick = actions.onRetry, modifier = Modifier.focusRing()) {
                             Text(stringResource(R.string.action_retry))
                         }
                     }
@@ -203,7 +200,9 @@ internal fun EntitiesFromContactsContent(
             Button(
                 onClick = actions.onCreate,
                 enabled = !state.isCreating && state.chosenCount > 0,
-                modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("from-contacts-create")
+                modifier = Modifier.fillMaxWidth().padding(
+                    16.dp
+                ).testTag("from-contacts-create").focusRing()
             ) {
                 Text(createLabel(state.kind, state.chosenCount))
             }
@@ -245,7 +244,7 @@ private fun GroupCard(
     val withPrimary = contacts.count { it.hasPrimary }
     val includeDescription =
         stringResource(R.string.shared_entities_from_contacts_include_cd, group.name)
-    Card(Modifier.fillMaxWidth().testTag("from-contacts-group-${group.key}")) {
+    AppCard(Modifier.fillMaxWidth().testTag("from-contacts-group-${group.key}")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth()
@@ -258,7 +257,11 @@ private fun GroupCard(
                     .testTag("from-contacts-include-${group.key}"),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(checked = edit.selected, onCheckedChange = null)
+                Checkbox(
+                    checked = edit.selected,
+                    onCheckedChange = null,
+                    modifier = Modifier.focusRing()
+                )
                 Text(
                     pluralStringResource(
                         R.plurals.shared_entities_from_contacts_group_title,
@@ -310,7 +313,7 @@ private fun GroupEditor(
     val nameDescription =
         stringResource(R.string.shared_entities_from_contacts_name, group.name)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = edit.name,
             onValueChange = { actions.onName(group.key, it) },
             // A short visible label: a long group name wrapped to two lines and overlapped the
@@ -377,7 +380,7 @@ private fun CheckRow(
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.focusRing())
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
@@ -388,7 +391,7 @@ private fun CheckRow(
 
 @Composable
 private fun ResultCard(result: FromContactsResult, onDismiss: () -> Unit) {
-    Card(Modifier.fillMaxWidth().testTag("from-contacts-result")) {
+    AppCard(Modifier.fillMaxWidth().testTag("from-contacts-result")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (result.createdCount > 0) {
                 Text(
@@ -422,7 +425,7 @@ private fun ResultCard(result: FromContactsResult, onDismiss: () -> Unit) {
             }
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testTag("from-contacts-result-dismiss")
+                modifier = Modifier.testTag("from-contacts-result-dismiss").focusRing()
             ) { Text(stringResource(R.string.action_done)) }
         }
     }

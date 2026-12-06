@@ -1,20 +1,21 @@
 package com.mycorrhizal.crm.feature.auth
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -37,14 +38,15 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -56,7 +58,11 @@ import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.data.passkey.offersPasskey
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AutofillOutlinedTextField
+import com.mycorrhizal.crm.ui.components.BrandLogo
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
+import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 
 @Composable
 fun LoginScreen(
@@ -111,6 +117,9 @@ fun LoginScreen(
     LoginScreenContent(
         uiState = state,
         onServerUrlChange = viewModel::onServerUrlChange,
+        onSelectServer = viewModel::onSelectServer,
+        onAddServer = viewModel::onAddServer,
+        onForgetServer = viewModel::onForgetServer,
         onModeChange = viewModel::onModeChange,
         onSubmit = viewModel::onSubmit,
         onTwoFactorSubmit = viewModel::onSubmitTwoFactorCode,
@@ -155,7 +164,10 @@ fun LoginScreenContent(
     onUseLocalOnly: () -> Unit = {},
     onErrorShown: () -> Unit = {},
     oidcError: String? = null,
-    onOidcErrorShown: () -> Unit = {}
+    onOidcErrorShown: () -> Unit = {},
+    onSelectServer: (String) -> Unit = {},
+    onAddServer: () -> Unit = {},
+    onForgetServer: (String) -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
@@ -173,6 +185,12 @@ fun LoginScreenContent(
     LaunchedEffect(uiState.serverUrl) {
         if (!serverUrlEdited) serverUrl = uiState.serverUrl
     }
+    // Issue #3148: selecting / adding / forgetting a server sets the URL from the
+    // ViewModel; that must overwrite the field even after the user has typed.
+    LaunchedEffect(uiState.serverUrlRevision) {
+        if (uiState.serverUrlRevision > 0) serverUrl = uiState.serverUrl
+    }
+    var forgetCandidate by remember { mutableStateOf<RememberedServer?>(null) }
     var identifier by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var apiToken by remember { mutableStateOf("") }
@@ -181,6 +199,28 @@ fun LoginScreenContent(
     // challenge is single-use, and the code is transient by design).
     LaunchedEffect(uiState.twoFactorStep) {
         if (!uiState.twoFactorStep) twoFactorCode = ""
+    }
+
+    forgetCandidate?.let { server ->
+        AlertDialog(
+            onDismissRequest = { forgetCandidate = null },
+            title = { Text(stringResource(R.string.login_forget_server_title)) },
+            text = { Text(stringResource(R.string.login_forget_server_body, server.label)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        forgetCandidate = null
+                        onForgetServer(server.id)
+                    },
+                    modifier = Modifier.focusRing()
+                ) { Text(stringResource(R.string.login_forget_server_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { forgetCandidate = null }, modifier = Modifier.focusRing()) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -200,16 +240,16 @@ fun LoginScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                // #3219 (WCAG 2.2 SC 2.4.11): shrink the scrollable column by the
+                // IME so a field focused with Tab is scrolled into the visible
+                // area instead of staying behind the keyboard.
+                .imePadding()
                 .padding(24.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_brand_logo),
-                contentDescription = stringResource(R.string.app_name),
-                modifier = Modifier.size(96.dp)
-            )
+            BrandLogo(modifier = Modifier.size(96.dp))
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.titleLarge
@@ -232,7 +272,14 @@ fun LoginScreenContent(
                     style = MaterialTheme.typography.bodyLarge
                 )
 
-                OutlinedTextField(
+                RememberedServersList(
+                    servers = uiState.servers,
+                    onSelect = onSelectServer,
+                    onAdd = onAddServer,
+                    onForget = { forgetCandidate = it }
+                )
+
+                ThemedOutlinedTextField(
                     value = serverUrl,
                     onValueChange = {
                         serverUrl = it
@@ -277,7 +324,7 @@ fun LoginScreenContent(
                         visualTransformation = PasswordVisualTransformation()
                     )
                 } else {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = apiToken,
                         onValueChange = { apiToken = it },
                         label = { Text(stringResource(R.string.login_api_token)) },
@@ -300,7 +347,7 @@ fun LoginScreenContent(
                         onClick = {
                             onSubmit(serverUrl, identifier, password, apiToken)
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.login_sign_in))
                     }
@@ -314,7 +361,7 @@ fun LoginScreenContent(
                     OutlinedButton(
                         onClick = onUsePasswordlessPasskey,
                         enabled = serverUrl.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.login_sign_in_with_passkey))
                     }
@@ -324,7 +371,7 @@ fun LoginScreenContent(
                     OutlinedButton(
                         onClick = onUseBiometric,
                         enabled = serverUrl.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.login_sign_in_with_biometrics))
                     }
@@ -339,7 +386,7 @@ fun LoginScreenContent(
                     enabled = ssoEnabled,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { if (!ssoEnabled) stateDescription = ssoHint }
+                        .semantics { if (!ssoEnabled) stateDescription = ssoHint }.focusRing()
                 ) {
                     Text(stringResource(R.string.login_sso))
                 }
@@ -358,13 +405,13 @@ fun LoginScreenContent(
                 // them together here too.
                 TextButton(
                     onClick = onRegisterClick,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     Text(stringResource(R.string.login_no_account))
                 }
                 TextButton(
                     onClick = onForgotPasswordClick,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRing()
                 ) {
                     Text(stringResource(R.string.login_forgot_password))
                 }
@@ -373,7 +420,7 @@ fun LoginScreenContent(
                 if (localModeEnabled) {
                     TextButton(
                         onClick = onUseLocalOnly,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
                         Text(stringResource(R.string.login_use_local_only))
                     }
@@ -387,7 +434,7 @@ fun LoginScreenContent(
             } ?: uiState.error?.localizedMessage()
             errorMessage?.let { message ->
                 LaunchedEffect(message) {
-                    snackbarHostState.showSnackbar(message)
+                    snackbarHostState.showErrorSnackbar(message)
                     currentOnErrorShown.value()
                 }
             }
@@ -396,10 +443,66 @@ fun LoginScreenContent(
             // — was a Toast, now shares this screen's own SnackbarHostState.
             oidcError?.let { message ->
                 LaunchedEffect(message) {
-                    snackbarHostState.showSnackbar(message)
+                    snackbarHostState.showErrorSnackbar(message)
                     currentOnOidcErrorShown.value()
                 }
             }
+        }
+    }
+}
+
+/**
+ * Issue #3148: the signed-out twin of Settings -> Servers. One tap selects a
+ * remembered server; forgetting is a separate, confirmed action. Shows only the
+ * non-secret label and host.
+ */
+@Composable
+private fun RememberedServersList(
+    servers: List<RememberedServer>,
+    onSelect: (String) -> Unit,
+    onAdd: () -> Unit,
+    onForget: (RememberedServer) -> Unit
+) {
+    if (servers.isEmpty()) return
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(R.string.login_saved_servers),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics { heading() }
+        )
+        servers.forEach { server ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = { onSelect(server.id) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("remembered_server_${server.id}")
+                        .semantics { selected = server.active }
+                        .focusRing()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = server.label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (server.active) FontWeight.Bold else FontWeight.Normal
+                        )
+                        if (server.host != server.label) {
+                            Text(text = server.host, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                val forgetLabel = stringResource(R.string.login_forget_server, server.label)
+                TextButton(
+                    onClick = { onForget(server) },
+                    modifier = Modifier
+                        .testTag("forget_server_${server.id}")
+                        .semantics { contentDescription = forgetLabel }
+                        .focusRing()
+                ) { Text(stringResource(R.string.login_forget_server_confirm)) }
+            }
+        }
+        TextButton(onClick = onAdd, modifier = Modifier.testTag("add_server").focusRing()) {
+            Text(stringResource(R.string.login_add_server))
         }
     }
 }
@@ -464,12 +567,12 @@ private fun TwoFactorLoginStep(
             Button(
                 onClick = onUsePasskey,
                 enabled = !isLoading,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 Text(stringResource(R.string.login_two_factor_use_passkey))
             }
         }
-        OutlinedTextField(
+        ThemedOutlinedTextField(
             value = code,
             onValueChange = onCodeChange,
             label = {
@@ -492,14 +595,14 @@ private fun TwoFactorLoginStep(
             Button(
                 onClick = onTwoFactorSubmit,
                 enabled = code.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 Text(stringResource(R.string.login_sign_in))
             }
             TextButton(
                 onClick = onBackToCredentials,
                 enabled = !isLoading,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().focusRing()
             ) {
                 Text(stringResource(R.string.login_two_factor_back))
             }

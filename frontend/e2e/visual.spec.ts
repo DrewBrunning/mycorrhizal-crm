@@ -275,6 +275,9 @@ const FIXED_DASHBOARD: DashboardResponse = {
   reach_out_suggestions_total: 0,
   contact_sync_conflicts_total: 0,
   data_decay_overdue_total: 0,
+  contacts_total: 25,
+  favorites_total: 3,
+  reminders_due_week_total: 1,
 };
 
 /** Fixed circles response — drives the list's filter dropdown and row chips. */

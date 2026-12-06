@@ -79,6 +79,7 @@ jobs:
   # does: `repro` carries the draft gate below, and `go-binary` reports green
   # without the build.
   changes:
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
     permissions:
       contents: read
       pull-requests: read
@@ -303,7 +304,7 @@ jobs:
     # below. It's weekly/manual-only, not a per-PR gate -- a full matrix on
     # every PR would be slow for a property (toolchain + source determinism)
     # that doesn't change PR-to-PR the way the source tree does.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     strategy:
       matrix:
         runner: [ubuntu-latest, macos-latest]

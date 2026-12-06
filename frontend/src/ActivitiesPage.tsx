@@ -31,6 +31,7 @@ import { type Contact, getAllContacts } from './api/contacts';
 import AddActivityDialog from './components/AddActivityDialog';
 import DateField from './components/DateField';
 import EditTimelineItemDialog from './components/EditTimelineItemDialog';
+import FormattedDate from './components/FormattedDate';
 import GeoPulseSuggestionsDialog from './components/GeoPulseSuggestionsDialog';
 import ImageGallery, { activityImageGalleryApi } from './components/ImageGallery';
 import LoadError from './components/LoadError';
@@ -360,7 +361,7 @@ const ActivitiesPage: React.FC = () => {
       {isInitialLoading ? (
         <ListSkeleton count={8} />
       ) : activities.length === 0 && error ? null : activities.length === 0 ? (
-        <Paper sx={{ p: 4, textAlign: 'center' }}>
+        <Paper data-testid="activities-empty" sx={{ p: 4, textAlign: 'center' }}>
           <Typography
             variant="body1"
             sx={{
@@ -369,6 +370,22 @@ const ActivitiesPage: React.FC = () => {
           >
             {hasFilters ? t('activities.noResults') : t('activities.noActivities')}
           </Typography>
+          {/* #3164: an empty log repeats the header's create action; a filtered
+              empty result does not (the filters are what to change there). */}
+          {!hasFilters && (
+            <Button
+              variant="contained"
+              startIcon={
+                <SvgIcon>
+                  <path d={mdiCalendarPlus} />
+                </SvgIcon>
+              }
+              onClick={handleAddActivity}
+              sx={{ mt: 2, minHeight: 44 }}
+            >
+              {t('activities.addFirstActivity')}
+            </Button>
+          )}
         </Paper>
       ) : (
         <Timeline position="right" sx={timelinePhoneSx}>
@@ -381,7 +398,12 @@ const ActivitiesPage: React.FC = () => {
                 }}
               >
                 <Typography variant="body2" id={`${rowIdPrefix}-${activity.ID}-date`}>
-                  {activityDateLabel(activity)}
+                  <FormattedDate
+                    value={activityDay(activity.date)}
+                    endValue={activity.end_date ? activityDay(activity.end_date) : null}
+                  >
+                    {activityDateLabel(activity)}
+                  </FormattedDate>
                 </Typography>
               </TimelineOppositeContent>
               <TimelineSeparator>
@@ -392,7 +414,12 @@ const ActivitiesPage: React.FC = () => {
               </TimelineSeparator>
               <TimelineContent sx={{ flex: { sm: 0.8 } }}>
                 <Typography variant="caption" sx={timelineMobileDateSx}>
-                  {activityDateLabel(activity)}
+                  <FormattedDate
+                    value={activityDay(activity.date)}
+                    endValue={activity.end_date ? activityDay(activity.end_date) : null}
+                  >
+                    {activityDateLabel(activity)}
+                  </FormattedDate>
                 </Typography>
                 <Paper
                   sx={{

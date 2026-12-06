@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import './i18n/config';
 import CircleTagTriagePage from './CircleTagTriagePage';
@@ -67,6 +67,16 @@ function renderPage() {
       </AnnouncerProvider>
     </SnackbarProvider>,
   );
+}
+
+// Issue #3239: all three steps are listed and exactly one is current.
+function expectStepperStep(currentIndex: number) {
+  const list = screen.getByRole('list', { name: 'Circle & tag triage' });
+  const items = within(list).getAllByRole('listitem');
+  expect(items).toHaveLength(3);
+  const current = items.filter((item) => item.getAttribute('aria-current') === 'step');
+  expect(current).toHaveLength(1);
+  expect(current[0]).toBe(items[currentIndex]);
 }
 
 test('collect sorts legacy circles by contact count descending', async () => {
@@ -182,6 +192,7 @@ test('handleApply treats 409 as already-exists and reports other failures, track
   await waitFor(() => {
     expect(screen.getAllByDisplayValue(/Family|Coworkers/)).toHaveLength(2);
   });
+  expectStepperStep(0);
 
   // Classify "Coworkers" (second, alphabetically-tied so both sort by count 0
   // in original collect order: Family then Coworkers) as a Tag isn't needed --
@@ -191,7 +202,9 @@ test('handleApply treats 409 as already-exists and reports other failures, track
   await waitFor(() => {
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDefined();
   });
+  expectStepperStep(1);
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  expectStepperStep(2);
 
   await waitFor(() => {
     expect(screen.getByText('Create organisations and places')).toBeDefined();

@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.ui.theme.LocalThemeMetrics
 
 /**
  * Issue #1773: the one select control for forms. A read-only outlined field with a
@@ -68,6 +69,8 @@ fun <T> LabelledDropdown(
     helperText: String? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val metrics = LocalThemeMetrics.current
+    val interactionSource = remember { MutableInteractionSource() }
     val open = expanded && enabled
     // The error wins; a blank error marks the field invalid but speaks through its pair.
     val supportingMessage = when {
@@ -101,6 +104,7 @@ fun <T> LabelledDropdown(
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled)
                 // The text field used to supply focus; a Box needs it explicitly
                 // for keyboard / D-pad users to reach the anchor at all.
+                .focusRing()
                 .focusable(enabled)
                 .semantics(mergeDescendants = true) {
                     role = Role.DropdownList
@@ -130,11 +134,22 @@ fun <T> LabelledDropdown(
                 enabled = enabled,
                 singleLine = true,
                 visualTransformation = VisualTransformation.None,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 label = { Text(label) },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
                 isError = errorText != null,
-                supportingText = supportingMessage?.let { { Text(it) } }
+                supportingText = supportingMessage?.let { { Text(it) } },
+                container = {
+                    OutlinedTextFieldDefaults.Container(
+                        enabled = enabled,
+                        isError = errorText != null,
+                        interactionSource = interactionSource,
+                        colors = OutlinedTextFieldDefaults.colors(),
+                        shape = OutlinedTextFieldDefaults.shape,
+                        focusedBorderThickness = metrics.focusRingWidth,
+                        unfocusedBorderThickness = metrics.borderWidth
+                    )
+                }
             )
         }
         ExposedDropdownMenu(expanded = open, onDismissRequest = { expanded = false }) {
