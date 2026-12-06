@@ -83,7 +83,11 @@ USER 0
 # 2026-11-19 (alpine-pin-bump, automated): libssl3 3.5.9-r0 -> 3.5.9-r1, libcrypto3 3.5.9-r0 -> 3.5.9-r1. Alpine pruned the old version from the index.
 # 2026-12-01 (alpine-pin-bump, automated): libssl3 3.5.9-r1 -> 3.5.9-r2, libcrypto3 3.5.9-r1 -> 3.5.9-r2. Alpine pruned the old version from the index.
 # 2026-12-01 (second bump): libssl3 3.5.9-r2 -> 3.5.10-r0, libcrypto3 3.5.9-r2 -> 3.5.10-r0. Alpine pruned 3.5.9-r2 within hours of the first bump (#3128, #3129).
-RUN apk add --no-cache libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0
+# 2026-12-06 (issue #3328): busybox pinned explicitly, above the 1.37.0-r31 this
+# Alpine base ships, for CVE-2026-140044 -- caught by the v1.8.1 publish scan on
+# the all-in-one image, which ships the same package. r32 is in the same
+# alpine/v3.24/main index and upgrades busybox, busybox-binsh and ssl_client.
+RUN apk add --no-cache libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0 busybox=1.37.0-r32
 USER 101
 
 # Copy custom nginx config

@@ -1,0 +1,1 @@
+- **Docker images update a base package for CVE-2026-140044** ([#3328](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3328)): the all-in-one and split images now carry the fixed version, clearing the finding that blocked the v1.8.1 publication scan.
