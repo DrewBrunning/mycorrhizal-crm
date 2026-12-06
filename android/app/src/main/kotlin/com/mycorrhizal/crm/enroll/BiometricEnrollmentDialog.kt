@@ -2,7 +2,9 @@ package com.mycorrhizal.crm.enroll
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.BiometricActionIcons
 import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
@@ -96,6 +99,8 @@ fun BiometricEnrollmentDialog(
         },
         confirmButton = {
             TextButton(onClick = onEnroll, enabled = !isBusy, modifier = Modifier.focusRing()) {
+                BiometricActionIcons()
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.biometric_enroll_action))
             }
         },

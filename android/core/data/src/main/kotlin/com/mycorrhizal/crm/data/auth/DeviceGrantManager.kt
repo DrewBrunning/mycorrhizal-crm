@@ -10,6 +10,7 @@ import com.mycorrhizal.crm.network.ApiClient
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * Issue #722: the client half of fully biometric login — enroll this device
@@ -42,6 +43,28 @@ class DeviceGrantManager @Inject constructor(
         return storedGrantToken() != null
     }
 
+    override suspend fun clearIfOwnedByOtherUser(currentUserId: Int) {
+        val profileId = activeProfileId() ?: return
+        if (storage.loadToken(profileId) == null) return
+
+        val ownerUserId = storage.loadOwnerUserId(profileId)
+        if (ownerUserId == null) {
+            // Grants stored before owner tracking have no comparable identity.
+            // Adopt the signed-in account rather than deleting a credential the
+            // user may still expect; subsequent account changes are detected.
+            if (currentUserId != 0) storage.saveOwnerUserId(profileId, currentUserId)
+            return
+        }
+        if (ownerUserId == currentUserId) return
+
+        // Local clear only: the old account's session is gone, so this session
+        // cannot revoke its server-side row. Removing the token here means it
+        // can never be exchanged on this device again, and UNASKED lets the
+        // post-login offer enroll the new account.
+        storage.clear(profileId)
+        settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.UNASKED)
+    }
+
     fun enrollmentStatus(): Flow<BiometricEnrollmentStatus> = settings.biometricEnrollmentStatus()
 
     /**
@@ -53,9 +76,16 @@ class DeviceGrantManager @Inject constructor(
     suspend fun enroll(label: String): Result<Unit> {
         val profileId = activeProfileId()
             ?: return Result.failure(IllegalStateException("No active server profile to enroll"))
+        // Capture the owner while the enrolling session is still live: the
+        // grant is a credential for THIS account, and a later login as another
+        // account must not keep it usable.
+        val ownerUserId = sessionManager.observeSession().first().userId
         return createDeviceGrant(label).fold(
             onSuccess = { created ->
                 storage.save(profileId, created.token, created.id)
+                if (ownerUserId != null && ownerUserId != 0) {
+                    storage.saveOwnerUserId(profileId, ownerUserId)
+                }
                 settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.ENROLLED)
                 Result.success(Unit)
             },

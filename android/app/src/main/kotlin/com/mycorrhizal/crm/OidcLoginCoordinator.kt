@@ -4,6 +4,7 @@ import com.mycorrhizal.crm.data.session.OidcPendingRequestStore
 import com.mycorrhizal.crm.data.session.ProfileUpdate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -38,6 +39,9 @@ internal class OidcLoginCoordinator(
     private val authRepository: AuthRepository,
     private val pendingStore: OidcPendingRequestStore,
     private val launchBrowser: (String) -> Unit,
+    // v1.8.0 follow-up: OIDC is another interactive login path; signing in as
+    // a different account must drop the previous account's local grant.
+    private val deviceGrantRepository: DeviceGrantRepository,
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
 
@@ -115,6 +119,9 @@ internal class OidcLoginCoordinator(
         val profile = authRepository.fetchCurrentUser()
         return profile.fold(
             onSuccess = { user ->
+                if (user.id != 0) {
+                    deviceGrantRepository.clearIfOwnedByOtherUser(user.id)
+                }
                 sessionManager.setProfile(
                     ProfileUpdate(
                         userId = user.id.takeIf { it != 0 },

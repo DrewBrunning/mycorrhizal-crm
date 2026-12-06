@@ -617,6 +617,8 @@ class SessionExpiryWiringTest {
         override suspend fun save(profileId: String, token: String, id: Long) = Unit
         override suspend fun loadToken(profileId: String): String? = token
         override suspend fun loadGrantId(profileId: String): Long? = null
+        override suspend fun loadOwnerUserId(profileId: String): Int? = null
+        override suspend fun saveOwnerUserId(profileId: String, userId: Int) = Unit
         override suspend fun clear(profileId: String) = Unit
         override suspend fun loadLegacy(): LegacyDeviceGrant? = null
         override suspend fun clearLegacy() = Unit

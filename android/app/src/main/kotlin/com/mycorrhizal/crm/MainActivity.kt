@@ -126,6 +126,10 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var authRepository: AuthRepository
 
+    @Inject
+    lateinit var deviceGrantRepository:
+        com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
+
     // Issue #965: the state nonce + PKCE verifier for an in-flight native OIDC
     // login. Written when the flow starts, read (and cleared) when the deep
     // link returns; persisted so a cold-start return after the app was
@@ -468,6 +472,7 @@ class MainActivity : FragmentActivity() {
             sessionManager = sessionManager,
             authRepository = authRepository,
             pendingStore = oidcPendingStore,
+            deviceGrantRepository = deviceGrantRepository,
             launchBrowser = { url ->
                 val intent = Intent(Intent.ACTION_VIEW, url.toUri())
                 runCatching { startActivity(intent) }

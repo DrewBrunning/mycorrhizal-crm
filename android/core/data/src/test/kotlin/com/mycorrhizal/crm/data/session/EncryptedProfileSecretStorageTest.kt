@@ -13,6 +13,7 @@ class EncryptedProfileSecretStorageTest {
 
     private class FakeDeviceGrantStorage : DeviceGrantTokenStorage {
         val grants = mutableMapOf<String, Pair<String, Long>>()
+        val owners = mutableMapOf<String, Int>()
         var legacy: LegacyDeviceGrant? = null
 
         override suspend fun save(profileId: String, token: String, id: Long) {
@@ -24,8 +25,13 @@ class EncryptedProfileSecretStorageTest {
                 it !=
                     0L
             }
+        override suspend fun loadOwnerUserId(profileId: String): Int? = owners[profileId]
+        override suspend fun saveOwnerUserId(profileId: String, userId: Int) {
+            owners[profileId] = userId
+        }
         override suspend fun clear(profileId: String) {
             grants.remove(profileId)
+            owners.remove(profileId)
         }
         override suspend fun loadLegacy(): LegacyDeviceGrant? = legacy
         override suspend fun clearLegacy() {

@@ -22,6 +22,16 @@ interface DeviceGrantTokenStorage {
     suspend fun save(profileId: String, token: String, id: Long)
     suspend fun loadToken(profileId: String): String?
     suspend fun loadGrantId(profileId: String): Long?
+
+    /**
+     * The user the grant belongs to. Recorded at enrollment so a later
+     * interactive login as a different account on the same server profile can
+     * remove this local credential instead of leaving it usable by the other
+     * account. Null for grants stored before this field existed; those are
+     * adopted by the first signed-in user seen (see DeviceGrantManager).
+     */
+    suspend fun loadOwnerUserId(profileId: String): Int?
+    suspend fun saveOwnerUserId(profileId: String, userId: Int)
     suspend fun clear(profileId: String)
 
     /** The pre-profiles `device_grant` / `device_grant_id` pair, or null. */
@@ -67,10 +77,20 @@ class EncryptedDeviceGrantTokenStorage(context: Context) : DeviceGrantTokenStora
             it != 0L
         } // # pragma: no cover — needs a real Android Keystore
 
+    override suspend fun loadOwnerUserId(profileId: String): Int? =
+        prefs.getInt(ownerKey(profileId), 0).takeIf {
+            it != 0
+        } // # pragma: no cover — needs a real Android Keystore
+
+    override suspend fun saveOwnerUserId(profileId: String, userId: Int) { // # pragma: no cover — needs a real Android Keystore
+        prefs.edit { putInt(ownerKey(profileId), userId) } // # pragma: no cover
+    }
+
     override suspend fun clear(profileId: String) { // # pragma: no cover — needs a real Android Keystore (see EncryptedDeviceGrantStorageGuardTest)
         prefs.edit { // # pragma: no cover
             remove(tokenKey(profileId)) // # pragma: no cover
             remove(idKey(profileId)) // # pragma: no cover
+            remove(ownerKey(profileId)) // # pragma: no cover
         } // # pragma: no cover
     }
 
@@ -89,6 +109,7 @@ class EncryptedDeviceGrantTokenStorage(context: Context) : DeviceGrantTokenStora
 
     private fun tokenKey(profileId: String): String = "$KEY_GRANT_PREFIX$profileId"
     private fun idKey(profileId: String): String = "$KEY_GRANT_ID_PREFIX$profileId"
+    private fun ownerKey(profileId: String): String = "$KEY_GRANT_OWNER_PREFIX$profileId"
 
     companion object {
         private const val FILE_NAME = "secure_device_grant"
@@ -96,5 +117,6 @@ class EncryptedDeviceGrantTokenStorage(context: Context) : DeviceGrantTokenStora
         private const val KEY_LEGACY_GRANT_ID = "device_grant_id"
         private const val KEY_GRANT_PREFIX = "device_grant:"
         private const val KEY_GRANT_ID_PREFIX = "device_grant_id:"
+        private const val KEY_GRANT_OWNER_PREFIX = "device_grant_owner:"
     }
 }

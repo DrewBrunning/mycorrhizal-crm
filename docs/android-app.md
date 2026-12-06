@@ -57,11 +57,14 @@ The login screen offers the methods the active server supports:
   (ADR 0034) and the device has Credential Manager. It is a passwordless, discoverable credential;
   the device's fingerprint/face/screen-lock/PIN is verified locally.
 - **Sign in with biometrics** when this install already holds a device grant (ADR 0014 addendum).
-  The button appears only while the server field still names the grant's server; it runs the same
-  OS biometric/device-credential prompt as App lock, then exchanges the revocable grant for a
-  session. An explicit logout keeps this credential so you can sign in with biometrics next time;
-  **Settings → Privacy & security → Turn off biometric sign-in**, or turning App lock off, revokes
-  it (server first). Password changes/resets and 2FA posture changes also revoke it.
+  Reaching the login screen with an enrolled device opens the OS prompt automatically; cancelling it
+  leaves the normal server/username/password form and the **Sign in with biometrics** button for a
+  retry. The action appears only while the server field still names the grant's server; it runs the
+  same OS biometric/device-credential prompt as App lock, then exchanges the revocable grant for a
+  session. An explicit logout keeps this credential so you can sign in with biometrics next time.
+  Signing in with a different account removes the previous account's local grant and offers
+  enrollment again; **Settings → Privacy & security → Turn off biometric sign-in** or turning App
+  lock off revokes it (server first). Password changes/resets and 2FA posture changes also revoke it.
 
 The password/passkey/biometric form is never shown without the server URL, and a failed or dismissed
 prompt leaves the password form usable.

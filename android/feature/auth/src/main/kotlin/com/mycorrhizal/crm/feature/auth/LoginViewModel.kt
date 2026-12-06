@@ -20,6 +20,7 @@ import com.mycorrhizal.crm.domain.profile.defaultProfileLabel
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
+import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.PasswordlessPasskeyChallenge
 import com.mycorrhizal.crm.domain.usecase.LoginUseCase
 import com.mycorrhizal.crm.domain.usecase.LoginWithApiTokenUseCase
@@ -126,7 +127,12 @@ class LoginViewModel @Inject constructor(
     // Issue #722 follow-up: login-screen biometric re-auth from a stored device grant.
     private val deviceGrantRepository: DeviceGrantRepository,
     private val localAuthCapabilities: LocalAuthCapabilities,
-    private val localAuthPrompt: LocalAuthPrompt
+    private val localAuthPrompt: LocalAuthPrompt,
+    // v1.8.0 live-testing follow-up: an install can enroll while this ViewModel
+    // is alive (the post-login prompt / Settings app-lock toggle). The login
+    // surface outlives login and logout, so availability must react to that
+    // enrollment instead of being computed only once on first composition.
+    private val localAuthSettings: LocalAuthSettingsRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -171,6 +177,16 @@ class LoginViewModel @Inject constructor(
             }
             refreshPasskeyAvailability()
             refreshBiometricAvailability()
+        }
+        // v1.8.0 live-testing follow-up: enrollment can finish after this
+        // ViewModel was created (the post-login offer, or the app-lock toggle in
+        // Settings), and the same instance is shown again after logout. Track
+        // the enrollment state so the login action appears then, rather than
+        // waiting for a cold start or a server-URL edit.
+        viewModelScope.launch {
+            localAuthSettings.biometricEnrollmentStatus().collect {
+                refreshBiometricAvailability()
+            }
         }
     }
 

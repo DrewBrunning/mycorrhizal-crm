@@ -7,6 +7,7 @@ import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.DeviceGrantCreated
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.DeviceGrantCreateResponse
 import com.mycorrhizal.crm.network.ApiClient
 import io.mockk.coEvery
@@ -28,7 +29,8 @@ class DeviceGrantManagerTest {
         val storage: DeviceGrantTokenStorage = mockk(),
         val settings: LocalAuthSettingsRepository = mockk(),
         val sessionManager: SessionManager = mockk(),
-        val profileId: String? = "profile-1"
+        val profileId: String? = "profile-1",
+        sessionUserId: Int = 7
     ) {
         val manager = DeviceGrantManager(api, storage, settings, sessionManager)
 
@@ -36,6 +38,8 @@ class DeviceGrantManagerTest {
             // ADR 0028 Decision 1: per-profile grants target the active profile.
             coEvery { sessionManager.activeProfileId() } returns profileId
             every { sessionManager.sessionGeneration() } returns 0L
+            every { sessionManager.observeSession() } returns
+                MutableStateFlow(SessionState(userId = sessionUserId))
         }
     }
 
@@ -47,6 +51,7 @@ class DeviceGrantManagerTest {
                 DeviceGrantCreateResponse(id = 7, label = "Pixel", token = "grant-token")
             )
         coEvery { h.storage.save("profile-1", "grant-token", 7L) } returns Unit
+        coEvery { h.storage.saveOwnerUserId("profile-1", 7) } returns Unit
         coEvery {
             h.settings.setBiometricEnrollmentStatus(
                 BiometricEnrollmentStatus.ENROLLED
@@ -57,7 +62,25 @@ class DeviceGrantManagerTest {
 
         assertTrue(result.isSuccess)
         coVerify { h.storage.save("profile-1", "grant-token", 7L) }
+        coVerify { h.storage.saveOwnerUserId("profile-1", 7) }
         coVerify { h.settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.ENROLLED) }
+    }
+
+    @Test
+    fun `enroll without a user id stores the grant but no owner`() = runTest {
+        val h = Harness(sessionUserId = 0)
+        coEvery { h.api.createDeviceGrant("Pixel") } returns
+            Result.success(
+                DeviceGrantCreateResponse(id = 7, label = "Pixel", token = "grant-token")
+            )
+        coEvery { h.storage.save("profile-1", "grant-token", 7L) } returns Unit
+        coEvery { h.settings.setBiometricEnrollmentStatus(any()) } returns Unit
+
+        val result = h.manager.enroll("Pixel")
+
+        assertTrue(result.isSuccess)
+        coVerify { h.storage.save("profile-1", "grant-token", 7L) }
+        coVerify(exactly = 0) { h.storage.saveOwnerUserId(any(), any()) }
     }
 
     @Test
@@ -255,6 +278,81 @@ class DeviceGrantManagerTest {
             label = "On this device"
         )
         assertFalse(h.manager.hasStoredGrantFor("https://crm.example.com"))
+    }
+
+    @Test
+    fun `a different signed-in user clears the local grant and re-opens enrollment`() = runTest {
+        val h = Harness()
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+        coEvery { h.storage.loadOwnerUserId("profile-1") } returns 7
+        coEvery { h.storage.clear("profile-1") } returns Unit
+        coEvery {
+            h.settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.UNASKED)
+        } returns Unit
+
+        h.manager.clearIfOwnedByOtherUser(8)
+
+        coVerify { h.storage.clear("profile-1") }
+        coVerify {
+            h.settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.UNASKED)
+        }
+    }
+
+    @Test
+    fun `clear is a no-op without an active profile`() = runTest {
+        val h = Harness(profileId = null)
+
+        h.manager.clearIfOwnedByOtherUser(7)
+
+        coVerify(exactly = 0) { h.storage.loadToken(any()) }
+        coVerify(exactly = 0) { h.storage.clear(any()) }
+    }
+
+    @Test
+    fun `clear is a no-op without a stored grant`() = runTest {
+        val h = Harness()
+        coEvery { h.storage.loadToken("profile-1") } returns null
+
+        h.manager.clearIfOwnedByOtherUser(7)
+
+        coVerify(exactly = 0) { h.storage.loadOwnerUserId(any()) }
+        coVerify(exactly = 0) { h.storage.clear(any()) }
+    }
+
+    @Test
+    fun `a legacy grant is not adopted without a signed-in user id`() = runTest {
+        val h = Harness()
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+        coEvery { h.storage.loadOwnerUserId("profile-1") } returns null
+
+        h.manager.clearIfOwnedByOtherUser(0)
+
+        coVerify(exactly = 0) { h.storage.saveOwnerUserId(any(), any()) }
+        coVerify(exactly = 0) { h.storage.clear(any()) }
+    }
+
+    @Test
+    fun `the grant owner signing in keeps the local grant`() = runTest {
+        val h = Harness()
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+        coEvery { h.storage.loadOwnerUserId("profile-1") } returns 7
+
+        h.manager.clearIfOwnedByOtherUser(7)
+
+        coVerify(exactly = 0) { h.storage.clear(any()) }
+    }
+
+    @Test
+    fun `a legacy grant without an owner is adopted by the signed-in user`() = runTest {
+        val h = Harness()
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+        coEvery { h.storage.loadOwnerUserId("profile-1") } returns null
+        coEvery { h.storage.saveOwnerUserId("profile-1", 8) } returns Unit
+
+        h.manager.clearIfOwnedByOtherUser(8)
+
+        coVerify { h.storage.saveOwnerUserId("profile-1", 8) }
+        coVerify(exactly = 0) { h.storage.clear(any()) }
     }
 
     @Test
