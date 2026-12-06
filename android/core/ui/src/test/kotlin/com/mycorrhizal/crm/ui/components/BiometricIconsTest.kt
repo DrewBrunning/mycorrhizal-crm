@@ -99,5 +99,4 @@ class BiometricIconsTest {
         assertEquals(1, count)
         assertTrue(offIconLoaded)
     }
-
 }
