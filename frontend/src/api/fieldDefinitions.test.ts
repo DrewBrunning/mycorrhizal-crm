@@ -54,14 +54,25 @@ describe('wire <-> editor serialization', () => {
     expect(editorToWireValue(d, 'abc')).toBe(null);
   });
 
-  test('boolean round-trips as a JSON boolean; false is a real value, never empty', () => {
+  test('an untouched optional boolean stays unset; false is a real value', () => {
     const d = def({ type: 'boolean' });
     expect(wireToEditorValue(d, true)).toBe(true);
     expect(wireToEditorValue(d, false)).toBe(false);
+    expect(wireToEditorValue(d, undefined)).toBeUndefined();
     expect(editorToWireValue(d, true)).toBe(true);
     expect(editorToWireValue(d, false)).toBe(false);
     expect(isEditorValueEmpty(d, false)).toBe(false);
-    expect(emptyEditorValue(d)).toBe(false);
+    expect(isEditorValueEmpty(d, undefined)).toBe(true);
+    expect(emptyEditorValue(d)).toBeUndefined();
+  });
+
+  test('an untouched Multi boolean element is dropped, not saved as false', () => {
+    const d = def({ type: 'boolean', constraints: { multi: true } });
+    expect(wireToEditorValue(d, [true, false])).toEqual([true, false]);
+    expect(editorToWireValue(d, [true, false])).toEqual([true, false]);
+    expect(editorToWireValue(d, [true, undefined])).toEqual([true]);
+    expect(isEditorValueEmpty(d, [undefined])).toBe(true);
+    expect(isEditorValueEmpty(d, [false])).toBe(false);
   });
 
   test('enum round-trips as a JSON string', () => {
@@ -91,7 +102,7 @@ describe('wire <-> editor serialization', () => {
 
   test('emptyEditorValue is per-type', () => {
     expect(emptyEditorValue(def({ type: 'string' }))).toBe('');
-    expect(emptyEditorValue(def({ type: 'boolean' }))).toBe(false);
+    expect(emptyEditorValue(def({ type: 'boolean' }))).toBeUndefined();
     expect(emptyEditorValue(def({ type: 'string', constraints: { multi: true } }))).toEqual([]);
   });
 
@@ -101,6 +112,7 @@ describe('wire <-> editor serialization', () => {
     const bool = def({ type: 'boolean' });
     expect(fieldValueToDisplay(bool, true)).toBe('true');
     expect(fieldValueToDisplay(bool, false)).toBe('false');
+    expect(fieldValueToDisplay(bool, undefined)).toBe('');
     const str = def({ type: 'string' });
     expect(fieldValueToDisplay(str, 'x')).toBe('x');
     expect(fieldValueToDisplay(str, undefined)).toBe('');

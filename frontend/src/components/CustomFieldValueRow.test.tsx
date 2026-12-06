@@ -120,6 +120,20 @@ test('a save failure surfaces the error via the snackbar and keeps edit mode ope
   expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
 });
 
+test('an untouched optional boolean saves null instead of recording No', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const def = stringDefinition({ id: 'def-bool', label: 'Newsletter', type: 'boolean' });
+  renderRow({ definition: def, value: undefined, onSave });
+
+  expect(screen.getByText('—')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByLabelText(/^Edit\b/));
+  // Open the editor, touch nothing, save.
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith('def-bool', null));
+});
+
 test('boolean definitions render a checkbox-style editor and save the boolean wire value', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined);
   const def = stringDefinition({ id: 'def-bool', label: 'Newsletter', type: 'boolean' });

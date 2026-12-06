@@ -12,7 +12,12 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { type FieldDefinition, type FieldValueEditorState, isMulti } from '../api/fieldDefinitions';
+import {
+  type FieldDefinition,
+  type FieldValueEditorState,
+  isMulti,
+  type ScalarEditorValue,
+} from '../api/fieldDefinitions';
 import { useDateFormat } from '../DateFormatProvider';
 import { useRowKeys } from '../hooks/useRowKeys';
 
@@ -34,7 +39,7 @@ export default function FieldValueEditor({ definition, value, onChange }: FieldV
   const multi = isMulti(definition);
   const rowKeys = useRowKeys(multi && Array.isArray(value) ? value.length : 0);
 
-  const updateRow = (index: number, next: string) => {
+  const updateRow = (index: number, next: ScalarEditorValue) => {
     const list = Array.isArray(value) ? [...value] : [];
     list[index] = next;
     onChange(list);
@@ -49,12 +54,12 @@ export default function FieldValueEditor({ definition, value, onChange }: FieldV
   const addRow = () => {
     const list = Array.isArray(value) ? [...value] : [];
     rowKeys.onAdd();
-    onChange([...list, '']);
+    onChange([...list, definition.type === 'boolean' ? undefined : '']);
   };
 
   const renderScalar = (
-    draft: string | boolean,
-    onScalarChange: (next: string | boolean) => void,
+    draft: ScalarEditorValue,
+    onScalarChange: (next: ScalarEditorValue) => void,
   ) => {
     switch (definition.type) {
       case 'boolean':
@@ -180,7 +185,7 @@ export default function FieldValueEditor({ definition, value, onChange }: FieldV
   };
 
   if (!multi) {
-    return renderScalar(value as string | boolean, onChange);
+    return renderScalar(value as ScalarEditorValue, onChange);
   }
 
   return (
@@ -195,9 +200,7 @@ export default function FieldValueEditor({ definition, value, onChange }: FieldV
               alignItems: 'center',
             }}
           >
-            <Box sx={{ flexGrow: 1 }}>
-              {renderScalar(row, (next) => updateRow(index, String(next)))}
-            </Box>
+            <Box sx={{ flexGrow: 1 }}>{renderScalar(row, (next) => updateRow(index, next))}</Box>
             <IconButton
               size="small"
               color="error"
