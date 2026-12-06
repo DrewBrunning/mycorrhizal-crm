@@ -67,6 +67,23 @@ class DeviceGrantManagerTest {
     }
 
     @Test
+    fun `enroll without a user id stores the grant but no owner`() = runTest {
+        val h = Harness(sessionUserId = 0)
+        coEvery { h.api.createDeviceGrant("Pixel") } returns
+            Result.success(
+                DeviceGrantCreateResponse(id = 7, label = "Pixel", token = "grant-token")
+            )
+        coEvery { h.storage.save("profile-1", "grant-token", 7L) } returns Unit
+        coEvery { h.settings.setBiometricEnrollmentStatus(any()) } returns Unit
+
+        val result = h.manager.enroll("Pixel")
+
+        assertTrue(result.isSuccess)
+        coVerify { h.storage.save("profile-1", "grant-token", 7L) }
+        coVerify(exactly = 0) { h.storage.saveOwnerUserId(any(), any()) }
+    }
+
+    @Test
     fun `enroll fails without an active profile and stores nothing`() = runTest {
         val h = Harness(profileId = null)
 
@@ -279,6 +296,39 @@ class DeviceGrantManagerTest {
         coVerify {
             h.settings.setBiometricEnrollmentStatus(BiometricEnrollmentStatus.UNASKED)
         }
+    }
+
+    @Test
+    fun `clear is a no-op without an active profile`() = runTest {
+        val h = Harness(profileId = null)
+
+        h.manager.clearIfOwnedByOtherUser(7)
+
+        coVerify(exactly = 0) { h.storage.loadToken(any()) }
+        coVerify(exactly = 0) { h.storage.clear(any()) }
+    }
+
+    @Test
+    fun `clear is a no-op without a stored grant`() = runTest {
+        val h = Harness()
+        coEvery { h.storage.loadToken("profile-1") } returns null
+
+        h.manager.clearIfOwnedByOtherUser(7)
+
+        coVerify(exactly = 0) { h.storage.loadOwnerUserId(any()) }
+        coVerify(exactly = 0) { h.storage.clear(any()) }
+    }
+
+    @Test
+    fun `a legacy grant is not adopted without a signed-in user id`() = runTest {
+        val h = Harness()
+        coEvery { h.storage.loadToken("profile-1") } returns "grant-token"
+        coEvery { h.storage.loadOwnerUserId("profile-1") } returns null
+
+        h.manager.clearIfOwnedByOtherUser(0)
+
+        coVerify(exactly = 0) { h.storage.saveOwnerUserId(any(), any()) }
+        coVerify(exactly = 0) { h.storage.clear(any()) }
     }
 
     @Test

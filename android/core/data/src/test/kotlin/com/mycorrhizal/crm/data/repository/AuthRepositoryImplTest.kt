@@ -81,6 +81,22 @@ class AuthRepositoryImplTest {
     }
 
     @Test
+    fun `a profile without an id skips the grant owner check`() = runTest {
+        val h = Harness()
+        h.sessionManager.setServerUrl("https://crm.example.com")
+        coEvery { h.apiClient.login(any(), any()) } returns Result.success(
+            LoginResult(token = "jwt-123", language = "en", dateFormat = "eu")
+        )
+        coEvery { h.apiClient.currentUser() } returns Result.success(
+            UserProfile(id = 0, username = "unknown")
+        )
+
+        h.repository.login("alice", "secret")
+
+        coVerify(exactly = 0) { h.deviceGrants.clearIfOwnedByOtherUser(any()) }
+    }
+
+    @Test
     fun `login persists the token before fetching the profile`() = runTest {
         val h = Harness()
         h.sessionManager.setServerUrl("https://crm.example.com")

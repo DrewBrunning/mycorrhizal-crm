@@ -260,6 +260,21 @@ class OidcLoginCoordinatorTest {
         }
 
     @Test
+    fun `an OIDC profile without an id skips the grant owner check`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        coEvery { h.auth.completeOidcNativeLogin(any(), any()) } returns Result.success("jwt-1")
+        coEvery { h.auth.fetchCurrentUser() } returns
+            Result.success(UserProfile(id = 0, username = "unknown"))
+
+        val outcome = h.coordinator().onCallback(success(state = "state-a"))
+
+        assertEquals(OidcCallbackOutcome.Succeeded, outcome)
+        coVerify(exactly = 0) { h.deviceGrants.clearIfOwnedByOtherUser(any()) }
+    }
+
+    @Test
     fun `a rejected code leaves the session logged out`() = runTest {
         val h = Harness()
         h.withServer()

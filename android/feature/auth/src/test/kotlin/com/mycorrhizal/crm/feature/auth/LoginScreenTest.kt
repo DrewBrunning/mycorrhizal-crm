@@ -173,6 +173,65 @@ class LoginScreenTest {
     }
 
     @Test
+    fun `an in-flight login never gets an automatic biometric prompt`() {
+        var used = 0
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                biometricAvailable = true,
+                isLoading = true
+            ),
+            onUseBiometric = { used++ },
+            autoPromptBiometrics = true
+        )
+        composeTestRule.waitForIdle()
+        assertEquals(0, used)
+    }
+
+    @Test
+    fun `a cancelled automatic prompt is not re-opened by a later availability change`() {
+        var used = 0
+        var state by mutableStateOf(
+            LoginUiState(serverUrl = "https://crm.example.com", biometricAvailable = true)
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                LoginScreenContent(
+                    uiState = state,
+                    onServerUrlChange = {},
+                    onModeChange = {},
+                    onSubmit = { _, _, _, _ -> },
+                    onUseBiometric = { used++ },
+                    autoPromptBiometrics = true
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        assertEquals(1, used)
+
+        state = state.copy(biometricAvailable = false)
+        composeTestRule.waitForIdle()
+        state = state.copy(biometricAvailable = true)
+        composeTestRule.waitForIdle()
+        assertEquals(1, used)
+    }
+
+    @Test
+    fun `a stateless caller keeps biometrics click-only`() {
+        var used = 0
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                biometricAvailable = true
+            ),
+            onUseBiometric = { used++ },
+            autoPromptBiometrics = false
+        )
+        composeTestRule.waitForIdle()
+        assertEquals(0, used)
+    }
+
+    @Test
     fun `an available device grant offers biometric sign-in and invokes its action`() {
         var used = 0
         setContent(
