@@ -66,7 +66,7 @@ func RecordForContact(c *Contact, photoDir string, db *gorm.DB) *contactmodel.Re
 // the default no-override, all-sections behavior, and only the export
 // handlers that accept a user's field picker opt in.
 func RecordForContactFiltered(c *Contact, photoDir string, db *gorm.DB, sel *FieldSelection) *contactmodel.Record {
-	return recordForContact(c, photoDir, db, sel, true)
+	return recordForContact(c, photoDir, db, sel, true, nil)
 }
 
 // RecordForContactBackup is RecordForContact for the owner's own full-fidelity
@@ -76,10 +76,10 @@ func RecordForContactFiltered(c *Contact, photoDir string, db *gorm.DB, sel *Fie
 // it and, once restored, look like a contact-owned value. Sensitivity behaves as
 // in RecordForContact.
 func RecordForContactBackup(c *Contact, photoDir string, db *gorm.DB) *contactmodel.Record {
-	return recordForContact(c, photoDir, db, nil, false)
+	return recordForContact(c, photoDir, db, nil, false, nil)
 }
 
-func recordForContact(c *Contact, photoDir string, db *gorm.DB, sel *FieldSelection, entities bool) *contactmodel.Record {
+func recordForContact(c *Contact, photoDir string, db *gorm.DB, sel *FieldSelection, entities bool, idx *RecordProjectionIndex) *contactmodel.Record {
 	includeSensitive := sel != nil && sel.IncludeSensitive
 	// Projection queries are scoped by owner as well as vCard UID: a UID is
 	// unique only per user (and a share import deliberately reuses the
@@ -107,14 +107,8 @@ func recordForContact(c *Contact, photoDir string, db *gorm.DB, sel *FieldSelect
 		if card.UID == "" {
 			card.UID = c.VCardUID
 		}
-		card.RelatedTo = projectRelationshipEdges(db, c.UserID, c.VCardUID, card.RelatedTo, includeSensitive)
-		card.Keywords = projectTags(db, c.UserID, c.VCardUID, card.Keywords)
-		if entities {
-			projectPrimaryEntities(db, c.UserID, c.VCardUID, &card, includeSensitive)
-		}
-		card.PersonalInfo = projectPreferences(db, c.UserID, c.VCardUID, card.PersonalInfo, includeSensitive)
 		passthrough := c.Passthrough
-		passthrough.VCard = projectCustomFields(db, c.UserID, c.VCardUID, passthrough.VCard, includeSensitive)
+		projectRecord(db, c.UserID, c.VCardUID, &card, &passthrough, entities, includeSensitive, idx)
 		// The flat column is authoritative for Ambient (issue #1733); overlay it so
 		// a crm JSON column that predates the flag still reads correctly.
 		envelope := c.CRM
@@ -138,19 +132,38 @@ func recordForContact(c *Contact, photoDir string, db *gorm.DB, sel *FieldSelect
 	}
 	record := RecordFromContact(c, photoDir)
 	if record != nil {
-		record.Card.RelatedTo = projectRelationshipEdges(db, userID, record.UID, record.Card.RelatedTo, includeSensitive)
-		record.Card.Keywords = projectTags(db, userID, record.UID, record.Card.Keywords)
-		if entities {
-			projectPrimaryEntities(db, userID, record.UID, &record.Card, includeSensitive)
-		}
-		record.Card.PersonalInfo = projectPreferences(db, userID, record.UID, record.Card.PersonalInfo, includeSensitive)
+		projectRecord(db, userID, record.UID, &record.Card, &record.Passthrough, entities, includeSensitive, idx)
 		if sel != nil && !sel.IncludeSensitive {
 			record.Card.PersonalInfo, record.Envelope.PersonalInfoMeta = filterSensitivePersonalInfo(record.Card.PersonalInfo, record.Envelope.PersonalInfoMeta)
 		}
-		record.Passthrough.VCard = projectCustomFields(db, userID, record.UID, record.Passthrough.VCard, includeSensitive)
 		return ApplyFieldSelection(record, sel)
 	}
 	return record
+}
+
+// projectRecord applies the five read-time projections to card and
+// passthrough. A nil index runs the per-contact queries (the single-record
+// path); a loaded index reuses the batch-loaded rows. The two must produce
+// identical records — TestRecordsForContactsForSync_MatchesPerContactRecord
+// pins that.
+func projectRecord(db *gorm.DB, userID uint, uid string, card *contactmodel.Card, passthrough *contactmodel.Passthrough, entities, includeSensitive bool, idx *RecordProjectionIndex) {
+	if idx == nil {
+		card.RelatedTo = projectRelationshipEdges(db, userID, uid, card.RelatedTo, includeSensitive)
+		card.Keywords = projectTags(db, userID, uid, card.Keywords)
+		if entities {
+			projectPrimaryEntities(db, userID, uid, card, includeSensitive)
+		}
+		card.PersonalInfo = projectPreferences(db, userID, uid, card.PersonalInfo, includeSensitive)
+		passthrough.VCard = projectCustomFields(db, userID, uid, passthrough.VCard, includeSensitive)
+		return
+	}
+	card.RelatedTo = applyRelationshipEdges(card.RelatedTo, idx.relationships[uid], uid)
+	card.Keywords = applyTagNames(card.Keywords, idx.tagNames[uid])
+	if entities {
+		appendProjections(card, idx.entities[uid])
+	}
+	card.PersonalInfo = applyPreferenceProjections(card.PersonalInfo, idx.preferences[uid])
+	passthrough.VCard = applyCustomFieldProjections(passthrough.VCard, idx.customFields[uid])
 }
 
 // RecordForContactForSync returns the outward "sync view" of a contact for the

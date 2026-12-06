@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import { useTranslation } from 'react-i18next';
 import type { GraphData, GraphEdge, GraphNode } from '../types/graph';
+import { nameInitials } from '../utils/avatarPalette';
 import { ENTITY_KIND_KEYS } from '../utils/entityLabels';
 import { exceedsGraphRenderBudget } from '../utils/graphBudget';
 import { deceasedNodeColor, healthBandColor } from '../utils/healthBand';
@@ -155,15 +156,6 @@ export default function NetworkGraph({
     graphRef.current.zoom(2.5, 800);
   }, [centeredNodeId, graphData.nodes]);
 
-  // Get initials from a name
-  const getInitials = (label: string): string => {
-    const parts = label.split(' ').filter(Boolean);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    }
-    return label.substring(0, 2).toUpperCase();
-  };
-
   // Custom node rendering
   const nodeCanvasObject = useCallback(
     (node: GraphNode, ctx: CanvasRenderingContext2D, globalScale: number) => {
@@ -229,7 +221,7 @@ export default function NetworkGraph({
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = whiteColor;
-        ctx.fillText(getInitials(node.label), node.x || 0, node.y || 0);
+        ctx.fillText(nameInitials(node.label), node.x || 0, node.y || 0);
       }
 
       // Draw label below node when zoomed in enough

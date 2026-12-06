@@ -5926,14 +5926,17 @@ paths:
                 $ref: "#/components/schemas/Error"
         "409":
           description: >
-            An edge with this (source, target, type) natural key already exists
-            for the user (issue #928) — a double-clicked or replayed create is
-            rejected rather than silently doubling the relationship. Also
-            returned when a request with this Idempotency-Key is still being
-            processed (CON-04, ADR 0010); retry shortly. Also returned,
-            terminally, when an earlier request already completed but its
-            response could not be stored for replay (IDEMPOTENCY_RESULT_UNAVAILABLE,
-            issue #995) — do not resubmit that key.
+            An edge that is still current already has this (source, target, type)
+            natural key for the user (issue #928) — a double-clicked or replayed
+            create is rejected rather than silently doubling the relationship.
+            A relationship whose end date has passed does not block a new
+            period; two people may be linked the same way again after a break
+            (issue #3308). Also returned when a request with this Idempotency-Key
+            is still being processed (CON-04, ADR 0010); retry shortly. Also
+            returned, terminally, when an earlier request already completed but
+            its response could not be stored for replay
+            (IDEMPOTENCY_RESULT_UNAVAILABLE, issue #995) — do not resubmit that
+            key.
           content:
             application/json:
               schema:
@@ -6033,7 +6036,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Re-pointing the edge onto the (source, target, type) natural key of an existing edge would duplicate it (issue #928).
+          description: >
+            The update would leave two current edges with the same (source,
+            target, type) natural key — re-pointing, reopening, or changing the
+            type/roles of an ended edge onto a later current one (issues #928,
+            #3308). Date-only corrections to an ended period are accepted.
           content:
             application/json:
               schema:

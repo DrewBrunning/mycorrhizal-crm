@@ -20,8 +20,18 @@ func TestProjectTags_LookupFailureKeepsExisting(t *testing.T) {
 	db := dbtest.New(t)
 	dbtest.HideTable(t, db, "contact_tags")
 
-	got := projectTags(db, 0, "any-uid", []string{"passthrough-kw"})
+	got := applyTagNames([]string{"passthrough-kw"}, loadTagNamesFor(db, 0, []string{"any-uid"})["any-uid"])
 	assert.Equal(t, []string{"passthrough-kw"}, got)
+}
+
+func TestProjectRelationshipEdges_LookupFailureKeepsExisting(t *testing.T) {
+	t.Parallel()
+	db := dbtest.New(t)
+	dbtest.HideTable(t, db, "relationship_edges")
+
+	existing := []contactmodel.Relation{{Target: "urn:uuid:other", Relations: []string{"friend"}}}
+	got := projectRelationshipEdges(db, 0, "any-uid", existing, false)
+	assert.Equal(t, existing, got)
 }
 
 func TestProjectPreferences_LookupFailureKeepsExisting(t *testing.T) {
@@ -30,7 +40,7 @@ func TestProjectPreferences_LookupFailureKeepsExisting(t *testing.T) {
 	dbtest.HideTable(t, db, "preferences")
 
 	existing := []contactmodel.PersonalInfo{{Kind: "hobby", Value: "chess"}}
-	got := projectPreferences(db, 0, "any-uid", existing, false)
+	got := applyPreferenceProjections(existing, loadPreferencesFor(db, 0, []string{"any-uid"}, false)["any-uid"])
 	assert.Equal(t, existing, got)
 }
 
@@ -40,7 +50,7 @@ func TestProjectCustomFields_LookupFailureKeepsExisting(t *testing.T) {
 	dbtest.HideTable(t, db, "field_values")
 
 	existing := []contactmodel.JCardProp{{Name: "x-existing"}}
-	got := projectCustomFields(db, 0, "any-uid", existing, false)
+	got := applyCustomFieldProjections(existing, loadCustomFieldsFor(db, 0, []string{"any-uid"}, false)["any-uid"])
 	assert.Equal(t, existing, got)
 }
 

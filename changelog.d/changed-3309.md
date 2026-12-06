@@ -1,0 +1,1 @@
+- **Large address books list faster over CardDAV** ([#3309](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3309)): a first sync or full listing now loads its relationship, tag, preference, entity and custom-field data in a fixed number of lookups instead of several per contact.

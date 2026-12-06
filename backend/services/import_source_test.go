@@ -387,10 +387,10 @@ func TestExecuteSourceImport_DuplicateSourceRefSkipsSecond(t *testing.T) {
 }
 
 // TestExecuteSourceImport_DuplicateRelationshipNaturalKeySkipped: a source
-// that describes the same (source, target, type) fact under two rows (or a
-// fact a user already created) must not fail the import on the unique index
-// added by migration 000055 — the extra row is skipped and reported, and the
-// import still succeeds.
+// that describes the same (source, target, type) current fact under two rows
+// (or a fact a user already created) must not fail the import on the partial
+// current-key index from migration 000098 — the extra row is skipped and
+// reported, and the import still succeeds.
 func TestExecuteSourceImport_DuplicateRelationshipNaturalKeySkipped(t *testing.T) {
 	db := setupSourceImportTestDB(t)
 	user := createSourceImportUser(t, db)
@@ -420,6 +420,36 @@ func TestExecuteSourceImport_DuplicateRelationshipNaturalKeySkipped(t *testing.T
 	var edges []models.RelationshipEdge
 	require.NoError(t, db.Where("user_id = ?", user.ID).Find(&edges).Error)
 	assert.Len(t, edges, 1)
+}
+
+// TestExecuteSourceImport_RelationshipPeriodsBothImport: an ended period and a
+// later open-ended period for the same (source, target, type) are two facts,
+// so both import (issue #3308; monicahq/monica#8052/#8056).
+func TestExecuteSourceImport_RelationshipPeriodsBothImport(t *testing.T) {
+	db := setupSourceImportTestDB(t)
+	user := createSourceImportUser(t, db)
+
+	plan := &ImportSourcePlan{System: "test"}
+	plan.Contacts = []MappedContact{
+		{Ref: ref("contact/1"), Record: minimalRecord("Ada", "Lovelace")},
+		{Ref: ref("contact/2"), Record: minimalRecord("Ben", "Babbage")},
+	}
+	year := 2000
+	plan.Relationships = []MappedRelationship{
+		{
+			Ref: ref("relationship/1"), Source: ref("contact/2"), Target: ref("contact/1"), Type: "spouse_of",
+			EndDate: &contactmodel.PartialDate{Year: &year},
+		},
+		{Ref: ref("relationship/2"), Source: ref("contact/2"), Target: ref("contact/1"), Type: "spouse_of"},
+	}
+
+	report, err := ExecuteSourceImport(db, user.ID, plan)
+	require.NoError(t, err)
+	assert.Equal(t, 2, report.RelationshipsCreated, "both periods must import")
+
+	var edges []models.RelationshipEdge
+	require.NoError(t, db.Where("user_id = ?", user.ID).Find(&edges).Error)
+	assert.Len(t, edges, 2)
 }
 
 // TestImportRelationships_DatabaseErrorReportsInvalidIssue covers the

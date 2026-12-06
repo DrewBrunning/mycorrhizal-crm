@@ -43,6 +43,24 @@ computing a contact's closeness (`services.activeEdges`, used by the direct-rela
 inputs). A former spouse or ex-colleague therefore no longer inherits that tier. A future end date is
 still active. Nothing is deleted, so the history and a later reopen are free.
 
+## Recording the same relationship again
+
+An ended edge does not block a later one of the same type between the same two people. A second
+marriage to the same person, a return to the same employer, or a rekindled friendship is a new
+period, stored as its own edge; a contact may therefore have several edges with the same
+`(source, target, type)` as long as at most one of them is current.
+
+"Current" means not ended: an edge with no `end_date`, or one whose `end_date` is still in the
+future, is current. The duplicate guard (and the partial unique index from migration `000098`)
+refuses a second **current** edge for the same tuple — a double-clicked or replayed create is still
+a `409` — but an edge whose `end_date` has passed does not count. Correcting the dates on an ended
+edge is always allowed; clearing its end date while a later period is already current is refused,
+because that would make two current edges.
+
+The same rule applies to imports: a source row that duplicates a current edge is reported as
+skipped, while an ended period and a later current period both import (issue #3308,
+monicahq/monica#8052/#8056).
+
 ## Interaction with life events and deceased status
 
 - The `ended_a_relationship` life event and the edge's `end_date` are **independent records**. Nothing

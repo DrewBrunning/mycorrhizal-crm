@@ -374,7 +374,7 @@ func (b *Backend) GetAddressObject(ctx context.Context, urlPath string, req *car
 		return nil, webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("contact not found"))
 	}
 
-	return b.contactToAddressObject(ctx, &contact), nil
+	return b.contactToAddressObject(ctx, &contact, nil), nil
 }
 
 // ListAddressObjects returns all address objects in an address book
@@ -401,8 +401,9 @@ func (b *Backend) ListAddressObjects(ctx context.Context, urlPath string, req *c
 	}
 
 	objects := make([]carddav.AddressObject, 0, len(contacts))
-	for _, contact := range contacts {
-		objects = append(objects, *b.contactToAddressObject(ctx, &contact))
+	records := models.RecordsForContactsForSync(contacts, b.getPhotoDir(ctx), db)
+	for i := range contacts {
+		objects = append(objects, *b.contactToAddressObject(ctx, &contacts[i], records[i]))
 	}
 
 	return objects, nil
@@ -610,7 +611,7 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 		return nil, saveErr
 	}
 
-	return b.contactToAddressObject(ctx, &contact), nil
+	return b.contactToAddressObject(ctx, &contact, nil), nil
 }
 
 // DeleteAddressObject deletes an address object (soft delete)
@@ -682,8 +683,18 @@ func (b *Backend) now(ctx context.Context) time.Time {
 // server.go's vcard.NewEncoder(w).Encode(ao.Card) — it never accepts raw
 // bytes from the Backend), the bytes are decoded back into a vcard.Card here
 // to satisfy that interface.
-func (b *Backend) contactToAddressObject(ctx context.Context, contact *models.Contact) *carddav.AddressObject {
+func (b *Backend) contactToAddressObject(ctx context.Context, contact *models.Contact, record *contactmodel.Record) *carddav.AddressObject {
 	username := b.getUsername(ctx)
+
+	if record == nil {
+		// RecordForContactForSync (not RecordForContact): CardDAV is an outward
+		// copy, so an above-normal address and its geo: coordinate must not be
+		// served. PutAddressObject pairs this with PreserveSensitiveAddresses so
+		// a later client PUT cannot delete what it was never shown. The listing
+		// path passes a record built by RecordsForContactsForSync instead, the
+		// same filtered view with the projections loaded once per address book.
+		record = models.RecordForContactForSync(contact, b.getPhotoDir(ctx), b.db)
+	}
 
 	// Determine UID for path
 	uid := contact.VCardUID
@@ -692,11 +703,6 @@ func (b *Backend) contactToAddressObject(ctx context.Context, contact *models.Co
 	}
 
 	version := requestedVCardVersion(ctx)
-	// RecordForContactForSync (not RecordForContact): CardDAV is an outward
-	// copy, so an above-normal address and its geo: coordinate must not be
-	// served. PutAddressObject pairs this with PreserveSensitiveAddresses so a
-	// later client PUT cannot delete what it was never shown.
-	record := models.RecordForContactForSync(contact, b.getPhotoDir(ctx), b.db)
 	data, diags, err := exporterFor(version).Export(record)
 
 	card := make(vcard.Card)

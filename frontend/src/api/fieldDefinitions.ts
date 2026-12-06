@@ -197,20 +197,28 @@ export function isMulti(def: FieldDefinition): boolean {
 }
 
 // The value type a definition's FieldValue.value carries on the wire.
-export type FieldValueEditorState = string | boolean | string[];
+// `undefined` is the editor's "not set" state, used for an optional boolean
+// that has no stored answer yet: `false` is a real answer and must never stand
+// in for "untouched" (monicahq/monica#8050).
+export type ScalarEditorValue = string | boolean | undefined;
+export type FieldValueEditorState = ScalarEditorValue | ScalarEditorValue[];
 
 export function emptyEditorValue(def: FieldDefinition): FieldValueEditorState {
   if (isMulti(def)) return [];
-  if (def.type === 'boolean') return false;
+  if (def.type === 'boolean') return undefined;
   return '';
 }
 
 // A value is "unset" when the user hasn't typed anything -- callers filter
 // these out before submitting so a blank row never becomes a stored value.
-// Boolean false is a real value and is never filtered.
+// Boolean false is a real value and is never filtered; only `undefined`
+// (never touched) is.
 export function isEditorValueEmpty(def: FieldDefinition, editor: FieldValueEditorState): boolean {
-  if (isMulti(def)) return Array.isArray(editor) && editor.length === 0;
-  if (def.type === 'boolean') return false;
+  if (isMulti(def)) {
+    if (!Array.isArray(editor)) return true;
+    return editor.length === 0 || editor.every((el) => el === '' || el === undefined);
+  }
+  if (def.type === 'boolean') return editor !== true && editor !== false;
   return editor === '' || editor === undefined;
 }
 
@@ -218,9 +226,9 @@ export function isEditorValueEmpty(def: FieldDefinition, editor: FieldValueEdito
 export function wireToEditorValue(def: FieldDefinition, value: unknown): FieldValueEditorState {
   if (isMulti(def)) {
     if (!Array.isArray(value)) return [];
-    return value.map((el) => scalarWireToString(el));
+    return value.map((el) => (def.type === 'boolean' ? el === true : scalarWireToString(el)));
   }
-  if (def.type === 'boolean') return value === true;
+  if (def.type === 'boolean') return typeof value === 'boolean' ? value : undefined;
   return scalarWireToString(value);
 }
 
@@ -228,9 +236,9 @@ export function wireToEditorValue(def: FieldDefinition, value: unknown): FieldVa
 export function editorToWireValue(def: FieldDefinition, editor: FieldValueEditorState): unknown {
   if (isMulti(def)) {
     const list = Array.isArray(editor) ? editor : [];
-    return list.map((el) => scalarEditorToWire(def, el));
+    return list.filter((el) => el !== undefined).map((el) => scalarEditorToWire(def, el));
   }
-  return scalarEditorToWire(def, editor);
+  return scalarEditorToWire(def, Array.isArray(editor) ? undefined : editor);
 }
 
 // Human-readable rendering of a wire value (used by the read-only display in
@@ -241,11 +249,11 @@ export function fieldValueToDisplay(def: FieldDefinition, value: unknown): strin
     if (!Array.isArray(value)) return '';
     return value.map(scalarWireToString).filter(Boolean).join('; ');
   }
-  if (def.type === 'boolean') return value === true ? 'true' : 'false';
+  if (def.type === 'boolean') return value === true ? 'true' : value === false ? 'false' : '';
   return scalarWireToString(value);
 }
 
-function scalarEditorToWire(def: FieldDefinition, editor: FieldValueEditorState): unknown {
+function scalarEditorToWire(def: FieldDefinition, editor: ScalarEditorValue): unknown {
   switch (def.type) {
     case 'number': {
       const n = Number(String(editor));

@@ -131,6 +131,6 @@ func TestBackend_PutWithoutAnyUIDMintsOne(t *testing.T) {
 func TestBackend_ContactWithoutVCardUIDIsAddressedByID(t *testing.T) {
 	b, db := newTestBackend(t)
 	ctx := ContextWithUser(context.Background(), 1, "tester", db, b.photoDir, "")
-	obj := b.contactToAddressObject(ctx, &models.Contact{UserID: 1, Firstname: "Legacy"})
+	obj := b.contactToAddressObject(ctx, &models.Contact{UserID: 1, Firstname: "Legacy"}, nil)
 	assert.Equal(t, "/carddav/addressbooks/tester/contacts/0.vcf", obj.Path)
 }
