@@ -124,6 +124,9 @@ the generated TS types do not cover Kotlin, so contract changes need a deliberat
 `scripts/themes/generate.test.mjs`. Standard: `docs/design/theme-standards.md`.
 `ThemeContrastTest` checks every generated palette against the text, non-text (3:1),
 hover-label and border floors without rendering; `ThemeTest` pins the M3 mapping.
+Theme names/descriptions are resolved by name in `ThemeCatalog`, so the resource shrinker must keep
+them through `android/app/src/main/res/raw/keep.xml`; a keep.xml in a library module is replaced by
+the app's file of the same name and does nothing.
 
 ## Theme gallery (debug only)
 
