@@ -1,1 +1,0 @@
-- **A relationship can be recorded again after it ended** ([#3308](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3308)): a second marriage to the same person, a return to the same employer, or a rekindled friendship is now a new period; only a still-current link of the same type blocks a duplicate.

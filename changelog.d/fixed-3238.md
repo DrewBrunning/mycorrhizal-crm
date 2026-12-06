@@ -1,1 +1,0 @@
-- **Error messages stay until dismissed** ([#3238](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3238)): web error snackbars no longer disappear after eight seconds; they close on the close button or Escape.

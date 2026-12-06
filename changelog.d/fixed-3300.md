@@ -1,1 +1,0 @@
-- **Android: biometric sign-in prompts on arrival and follows the account** ([#3300](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3300)): an enrolled user is asked for biometrics on the sign-in screen, and signing in with another account removes the previous account's local credential.

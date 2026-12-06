@@ -1,1 +1,0 @@
-- **A yes or no field you never touched stays empty** ([#3307](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3307)): opening an optional boolean custom field and saving without clicking the switch no longer records No; only a click records an answer.

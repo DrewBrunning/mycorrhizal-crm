@@ -1,1 +1,0 @@
-- **CardDAV checks the account in the request URL** ([#3280](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3280)): a sync request that names another account's address book is now rejected with "not found" instead of a misleading success, covering every CardDAV read and write.

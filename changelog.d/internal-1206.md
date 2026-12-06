@@ -1,1 +1,0 @@
-- **GitHub Releases also carry the signed Play AAB** ([#1206](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1206)): the release builds `app-play-release.aab` with the same version and upload key as the APK, attaches it, and records its build provenance.
