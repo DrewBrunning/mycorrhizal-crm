@@ -17,8 +17,10 @@ import com.mycorrhizal.crm.data.session.TokenStorage
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
+import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.LoginOutcome
 import com.mycorrhizal.crm.domain.repository.PasswordlessPasskeyChallenge
 import com.mycorrhizal.crm.domain.repository.SessionState
@@ -55,7 +57,9 @@ class LoginViewModelTest {
         val sessionManager: SessionManager,
         val passkeyClient: FakePasskeyClient,
         val deviceGrantRepository: DeviceGrantRepository,
-        val localAuthPrompt: RecordingLocalAuthPrompt
+        val localAuthPrompt: RecordingLocalAuthPrompt,
+        val localAuthCapabilities: LocalAuthCapabilities,
+        val enrollmentStatus: MutableStateFlow<BiometricEnrollmentStatus>
     )
 
     private class RecordingLocalAuthPrompt(var outcome: LocalAuthOutcome) : LocalAuthPrompt {
@@ -81,7 +85,9 @@ class LoginViewModelTest {
         deviceGrantToken: String? = "grant-token",
         localAuthOutcome: LocalAuthOutcome = LocalAuthOutcome.SUCCESS,
         profiles: MutableStateFlow<List<ServerProfile>> = MutableStateFlow(emptyList()),
-        activeProfile: MutableStateFlow<ServerProfile?> = MutableStateFlow(null)
+        activeProfile: MutableStateFlow<ServerProfile?> = MutableStateFlow(null),
+        enrollmentStatus: MutableStateFlow<BiometricEnrollmentStatus> =
+            MutableStateFlow(BiometricEnrollmentStatus.UNASKED)
     ): Harness {
         val authRepository = mockk<AuthRepository>()
         coEvery { authRepository.observeSession() } returns MutableStateFlow(SessionState())
@@ -110,6 +116,8 @@ class LoginViewModelTest {
         coEvery { deviceGrantRepository.storedGrantToken() } returns deviceGrantToken
         val localAuthCapabilities = mockk<LocalAuthCapabilities>()
         every { localAuthCapabilities.canEnableLocalAuth() } returns biometricAvailable
+        val localAuthSettings = mockk<LocalAuthSettingsRepository>()
+        every { localAuthSettings.biometricEnrollmentStatus() } returns enrollmentStatus
         val localAuthPrompt = RecordingLocalAuthPrompt(localAuthOutcome)
         val viewModel = LoginViewModel(
             loginUseCase = LoginUseCase(authRepository),
@@ -123,7 +131,8 @@ class LoginViewModelTest {
             passkeyClient = passkeyClient,
             deviceGrantRepository = deviceGrantRepository,
             localAuthCapabilities = localAuthCapabilities,
-            localAuthPrompt = localAuthPrompt
+            localAuthPrompt = localAuthPrompt,
+            localAuthSettings = localAuthSettings
         )
         return Harness(
             viewModel,
@@ -131,7 +140,9 @@ class LoginViewModelTest {
             sessionManager,
             passkeyClient,
             deviceGrantRepository,
-            localAuthPrompt
+            localAuthPrompt,
+            localAuthCapabilities,
+            enrollmentStatus
         )
     }
 
@@ -237,7 +248,11 @@ class LoginViewModelTest {
                 passkeyClient = FakePasskeyClient(),
                 deviceGrantRepository = mockk<DeviceGrantRepository>(relaxed = true),
                 localAuthCapabilities = mockk<LocalAuthCapabilities>(relaxed = true),
-                localAuthPrompt = LocalAuthPrompt { _, _, _, _ -> LocalAuthOutcome.NOT_AVAILABLE }
+                localAuthPrompt = LocalAuthPrompt { _, _, _, _ -> LocalAuthOutcome.NOT_AVAILABLE },
+                localAuthSettings = mockk {
+                    every { biometricEnrollmentStatus() } returns
+                        MutableStateFlow(BiometricEnrollmentStatus.UNASKED)
+                }
             )
             advanceUntilIdle()
 
@@ -268,7 +283,11 @@ class LoginViewModelTest {
                 passkeyClient = FakePasskeyClient(),
                 deviceGrantRepository = mockk<DeviceGrantRepository>(relaxed = true),
                 localAuthCapabilities = mockk<LocalAuthCapabilities>(relaxed = true),
-                localAuthPrompt = LocalAuthPrompt { _, _, _, _ -> LocalAuthOutcome.NOT_AVAILABLE }
+                localAuthPrompt = LocalAuthPrompt { _, _, _, _ -> LocalAuthOutcome.NOT_AVAILABLE },
+                localAuthSettings = mockk {
+                    every { biometricEnrollmentStatus() } returns
+                        MutableStateFlow(BiometricEnrollmentStatus.UNASKED)
+                }
             )
             advanceUntilIdle()
 
@@ -1346,6 +1365,47 @@ class LoginViewModelTest {
             advanceUntilIdle()
 
             assertTrue(h.viewModel.uiState.value.biometricAvailable)
+        }
+
+    @Test
+    fun `an enrollment completed while the login view model is alive enables biometric sign-in`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val h = harness(
+                storedServerUrl = "https://crm.example.com",
+                biometricAvailable = false
+            )
+            advanceUntilIdle()
+            assertFalse(h.viewModel.uiState.value.biometricAvailable)
+
+            // The post-login offer (or Settings -> App lock) enrolls this device
+            // while this ViewModel survives in the background. The grant and the
+            // device capability become true, then the preference flips to ENROLLED.
+            coEvery { h.deviceGrantRepository.hasStoredGrantFor(any()) } returns true
+            every { h.localAuthCapabilities.canEnableLocalAuth() } returns true
+            h.enrollmentStatus.value = BiometricEnrollmentStatus.ENROLLED
+            advanceUntilIdle()
+
+            assertTrue(
+                "the login surface must offer biometrics after an in-session enrollment",
+                h.viewModel.uiState.value.biometricAvailable
+            )
+        }
+
+    @Test
+    fun `removing the enrollment while the login view model is alive hides biometric sign-in`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val h = harness(
+                storedServerUrl = "https://crm.example.com",
+                biometricAvailable = true
+            )
+            advanceUntilIdle()
+            assertTrue(h.viewModel.uiState.value.biometricAvailable)
+
+            coEvery { h.deviceGrantRepository.hasStoredGrantFor(any()) } returns false
+            h.enrollmentStatus.value = BiometricEnrollmentStatus.OPTED_OUT
+            advanceUntilIdle()
+
+            assertFalse(h.viewModel.uiState.value.biometricAvailable)
         }
 
     @Test

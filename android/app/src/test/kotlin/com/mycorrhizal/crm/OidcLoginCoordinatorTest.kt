@@ -8,6 +8,7 @@ import com.mycorrhizal.crm.data.session.ProfilesSnapshot
 import com.mycorrhizal.crm.data.session.SessionPrefsStorage
 import com.mycorrhizal.crm.data.session.TokenStorage
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.network.ApiError
 import io.mockk.coEvery
@@ -88,6 +89,7 @@ class OidcLoginCoordinatorTest {
         val session = DefaultSessionManager(tokenStorage, prefs)
         val pending = FakePendingStore()
         val auth = mockk<AuthRepository>()
+        val deviceGrants = mockk<DeviceGrantRepository>(relaxed = true)
         var now = 1_000L
         val launched = mutableListOf<String>()
 
@@ -96,6 +98,7 @@ class OidcLoginCoordinatorTest {
             authRepository = auth,
             pendingStore = pending,
             launchBrowser = { launched += it },
+            deviceGrantRepository = deviceGrants,
             nowMillis = { now }
         )
 
@@ -255,6 +258,21 @@ class OidcLoginCoordinatorTest {
             assertEquals("de", session.language)
             assertEquals("eu", session.dateFormat)
         }
+
+    @Test
+    fun `an OIDC profile without an id skips the grant owner check`() = runTest {
+        val h = Harness()
+        h.withServer()
+        seedPending(h)
+        coEvery { h.auth.completeOidcNativeLogin(any(), any()) } returns Result.success("jwt-1")
+        coEvery { h.auth.fetchCurrentUser() } returns
+            Result.success(UserProfile(id = 0, username = "unknown"))
+
+        val outcome = h.coordinator().onCallback(success(state = "state-a"))
+
+        assertEquals(OidcCallbackOutcome.Succeeded, outcome)
+        coVerify(exactly = 0) { h.deviceGrants.clearIfOwnedByOtherUser(any()) }
+    }
 
     @Test
     fun `a rejected code leaves the session logged out`() = runTest {

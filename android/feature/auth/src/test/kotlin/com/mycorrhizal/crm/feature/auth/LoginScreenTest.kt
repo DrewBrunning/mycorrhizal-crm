@@ -1,6 +1,8 @@
 package com.mycorrhizal.crm.feature.auth
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -50,6 +52,7 @@ class LoginScreenTest {
         onUsePasskey: () -> Unit = {},
         onUsePasswordlessPasskey: () -> Unit = {},
         onUseBiometric: () -> Unit = {},
+        autoPromptBiometrics: Boolean = false,
         onBackToCredentials: () -> Unit = {},
         onSelectServer: (String) -> Unit = {},
         onAddServer: () -> Unit = {},
@@ -66,6 +69,7 @@ class LoginScreenTest {
                     onUsePasskey = onUsePasskey,
                     onUsePasswordlessPasskey = onUsePasswordlessPasskey,
                     onUseBiometric = onUseBiometric,
+                    autoPromptBiometrics = autoPromptBiometrics,
                     onBackToCredentials = onBackToCredentials,
                     onSelectServer = onSelectServer,
                     onAddServer = onAddServer,
@@ -101,6 +105,130 @@ class LoginScreenTest {
             .assertIsDisplayed()
             .performClick()
         assertEquals(1, used)
+    }
+
+    @Test
+    fun `an enrolled arrival prompts for biometrics once`() {
+        var used = 0
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                biometricAvailable = true
+            ),
+            onUseBiometric = { used++ },
+            autoPromptBiometrics = true
+        )
+        composeTestRule.waitForIdle()
+        assertEquals(1, used)
+
+        // A recomposition (the prompt was cancelled and left this screen up) must
+        // not re-open the OS dialog in a loop; the explicit button remains.
+        composeTestRule.waitForIdle()
+        assertEquals(1, used)
+        composeTestRule.onNodeWithText("Sign in with biometrics")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `biometrics prompts when the enrollment check resolves after arrival`() {
+        var used = 0
+        var state by mutableStateOf(
+            LoginUiState(serverUrl = "https://crm.example.com", biometricAvailable = false)
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                LoginScreenContent(
+                    uiState = state,
+                    onServerUrlChange = {},
+                    onModeChange = {},
+                    onSubmit = { _, _, _, _ -> },
+                    onUseBiometric = { used++ },
+                    autoPromptBiometrics = true
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        assertEquals(0, used)
+
+        state = state.copy(biometricAvailable = true)
+        composeTestRule.waitForIdle()
+        assertEquals(1, used)
+    }
+
+    @Test
+    fun `a two-factor step never gets an automatic biometric prompt`() {
+        var used = 0
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                biometricAvailable = true,
+                twoFactorStep = true
+            ),
+            onUseBiometric = { used++ },
+            autoPromptBiometrics = true
+        )
+        composeTestRule.waitForIdle()
+        assertEquals(0, used)
+    }
+
+    @Test
+    fun `an in-flight login never gets an automatic biometric prompt`() {
+        var used = 0
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                biometricAvailable = true,
+                isLoading = true
+            ),
+            onUseBiometric = { used++ },
+            autoPromptBiometrics = true
+        )
+        composeTestRule.waitForIdle()
+        assertEquals(0, used)
+    }
+
+    @Test
+    fun `a cancelled automatic prompt is not re-opened by a later availability change`() {
+        var used = 0
+        var state by mutableStateOf(
+            LoginUiState(serverUrl = "https://crm.example.com", biometricAvailable = true)
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                LoginScreenContent(
+                    uiState = state,
+                    onServerUrlChange = {},
+                    onModeChange = {},
+                    onSubmit = { _, _, _, _ -> },
+                    onUseBiometric = { used++ },
+                    autoPromptBiometrics = true
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        assertEquals(1, used)
+
+        state = state.copy(biometricAvailable = false)
+        composeTestRule.waitForIdle()
+        state = state.copy(biometricAvailable = true)
+        composeTestRule.waitForIdle()
+        assertEquals(1, used)
+    }
+
+    @Test
+    fun `a stateless caller keeps biometrics click-only`() {
+        var used = 0
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                biometricAvailable = true
+            ),
+            onUseBiometric = { used++ },
+            autoPromptBiometrics = false
+        )
+        composeTestRule.waitForIdle()
+        assertEquals(0, used)
     }
 
     @Test
