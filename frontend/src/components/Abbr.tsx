@@ -32,8 +32,6 @@ interface AbbrProps {
 export default function Abbr({ term }: AbbrProps) {
   const { t } = useTranslation();
   return (
-    // The acronym is canonical in every locale and must stay literal; only the
-    // `title` expansion is translated (#3295).
     <abbr title={t(`glossary.${term}`)} translate="no">
       {GLOSSARY_LABELS[term]}
     </abbr>

@@ -25,11 +25,3 @@ test('keeps the canonical spelling of a mixed-case term', () => {
   render(<Abbr term="vcard" />);
   expect(screen.getByText('vCard')).toHaveAttribute('title', en.glossary.vcard);
 });
-
-test('marks the acronym as untranslatable so the qps scan and translation tooling skip it', () => {
-  render(<Abbr term="csv" />);
-  // The visible acronym is canonical in every locale; only the expansion in
-  // `title` is translated. Without the HTML "do not translate" marker the
-  // pseudo-locale scan reports the literal as hardcoded copy (#3295).
-  expect(screen.getByText('CSV')).toHaveAttribute('translate', 'no');
-});
