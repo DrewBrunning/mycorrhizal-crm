@@ -1,1 +1,0 @@
-- **Android: theme names and descriptions are shown again in release builds** ([#3299](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3299)): the Settings color-theme picker no longer falls back to raw ids or drops each theme's one-line description after resource shrinking, so it matches web.

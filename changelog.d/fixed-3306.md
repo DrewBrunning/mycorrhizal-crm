@@ -1,1 +1,0 @@
-- **Emoji initials stay whole** ([#3306](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3306)): a contact, record or network-graph avatar whose name starts with a flag, skin tone or family emoji now shows the whole character instead of a broken letter.

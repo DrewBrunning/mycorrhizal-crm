@@ -1,1 +1,0 @@
-- **Send feedback from the account menu** ([#3237](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3237)): the web account menu and the Android About screen link to the project's new-issue form so a barrier can be reported in the app.

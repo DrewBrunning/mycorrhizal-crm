@@ -1,1 +1,0 @@
-- **Android: biometric controls show fingerprint and face icons** ([#3304](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3304)): the sign-in, setup, unlock and turn-off actions now use the modality the device reports, including both when both are available.

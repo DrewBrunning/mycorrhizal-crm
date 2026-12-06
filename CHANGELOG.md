@@ -10,6 +10,38 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-06
+
+> **Upgrade**: database migration 000098 runs automatically on first start and keeps every existing row. It replaces the relationship-edge unique index with a partial index scoped to open-ended rows (a relationship with no end date), so an ended relationship no longer blocks a new period for the same pair and type. Rolling back to v1.8.0 is refused while an ended relationship and a current one share the same pair and type, because the older full-tuple unique index cannot be built over both.
+
+### Changed
+
+- **Android: biometric controls show fingerprint and face icons** ([#3304](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3304)): the sign-in, setup, unlock and turn-off actions now use the modality the device reports, including both when both are available.
+- **Large address books list faster over CardDAV** ([#3309](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3309)): a first sync or full listing now loads its relationship, tag, preference, entity and custom-field data in a fixed number of lookups instead of several per contact.
+
+### Fixed
+
+- **Dates carry a machine-readable value** ([#3235](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3235)): every date and time the web app shows is wrapped in `<time dateTime>` with an ISO 8601 value, without changing the visible text.
+- **Technical abbreviations are explained** ([#3236](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3236)): the first use of CardDAV, CalDAV, API, CSV, VCF, vCard, JSON and OIDC is an `<abbr>` with a translated expansion.
+- **Send feedback from the account menu** ([#3237](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3237)): the web account menu and the Android About screen link to the project's new-issue form so a barrier can be reported in the app.
+- **Error messages stay until dismissed** ([#3238](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3238)): web error snackbars no longer disappear after eight seconds; they close on the close button or Escape.
+- **Multi-step flows expose their steps** ([#3239](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3239)): the contacts-import dialog, source-import wizard and circle/tag triage mark their step lists and current step for assistive technology.
+- **Android: a late 401 from the previous session no longer signs you out of the new one** ([#3285](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3285)): requests still in flight when you log out and back in can no longer revoke the fresh session, so the next screen stops bouncing straight back to the sign-in form.
+- **Android: theme names and descriptions are shown again in release builds** ([#3299](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3299)): the Settings color-theme picker no longer falls back to raw ids or drops each theme's one-line description after resource shrinking, so it matches web.
+- **Android: biometric sign-in prompts on arrival and follows the account** ([#3300](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3300)): an enrolled user is asked for biometrics on the sign-in screen, and signing in with another account removes the previous account's local credential.
+- **Emoji initials stay whole** ([#3306](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3306)): a contact, record or network-graph avatar whose name starts with a flag, skin tone or family emoji now shows the whole character instead of a broken letter.
+- **A yes or no field you never touched stays empty** ([#3307](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3307)): opening an optional boolean custom field and saving without clicking the switch no longer records No; only a click records an answer.
+- **A relationship can be recorded again after it ended** ([#3308](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3308)): a second marriage to the same person, a return to the same employer, or a rekindled friendship is now a new period; only a still-current link of the same type blocks a duplicate.
+
+### Security
+
+- **Malformed API requests no longer expose internal names** ([#3279](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3279)): a JSON body with the wrong shape now gets a plain "request body is invalid" message instead of a Go type and field name.
+- **CardDAV checks the account in the request URL** ([#3280](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3280)): a sync request that names another account's address book is now rejected with "not found" instead of a misleading success, covering every CardDAV read and write.
+
+### Internal
+
+- **GitHub Releases also carry the signed Play AAB** ([#1206](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1206)): the release builds `app-play-release.aab` with the same version and upload key as the APK, attaches it, and records its build provenance.
+
 ## [1.8.0] - 2026-12-05
 
 > **Upgrade**: database migration 000097 adds a nullable `users.favorite_countries` column; it runs automatically on first start, keeps every existing row, and `NULL` reads as an empty list. Building from source now needs Go 1.27.4 (the published Docker image is unaffected). No API breaks; the two v1.7.0 deprecations keep their 2027-02-25 dates.
