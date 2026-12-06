@@ -3,11 +3,13 @@ package com.mycorrhizal.crm.feature.auth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -58,6 +60,7 @@ import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.data.passkey.offersPasskey
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AutofillOutlinedTextField
+import com.mycorrhizal.crm.ui.components.BiometricActionIcons
 import com.mycorrhizal.crm.ui.components.BrandLogo
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -393,6 +396,8 @@ fun LoginScreenContent(
                         enabled = serverUrl.isNotBlank(),
                         modifier = Modifier.fillMaxWidth().focusRing()
                     ) {
+                        BiometricActionIcons()
+                        Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.login_sign_in_with_biometrics))
                     }
                 }

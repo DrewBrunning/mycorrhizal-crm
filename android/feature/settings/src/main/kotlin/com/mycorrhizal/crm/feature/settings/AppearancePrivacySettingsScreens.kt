@@ -1,9 +1,13 @@
 package com.mycorrhizal.crm.feature.settings
 
 import android.os.Build
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +28,7 @@ import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.fingerprintOffIcon
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.theme.LocalAutoThemeId
 
@@ -208,6 +213,12 @@ fun PrivacySettingsContent(
                         "biometric-signin-remove"
                     ).focusRing()
                 ) {
+                    Icon(
+                        imageVector = fingerprintOffIcon(),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.settings_biometric_signin_remove))
                 }
             }
