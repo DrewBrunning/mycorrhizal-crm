@@ -10,9 +10,11 @@ import { describe, expect, test } from 'vitest';
 // resolves by walking up to the real root from either location:
 //   - testdata/        -> `@testdata/...`
 //   - assets/themes/   -> `@themes/...`
+//   - backend/         -> `@backend/...`
+//   - shared/          -> `@shared/...`
 
 const SRC_ROOT = join(process.cwd(), 'src');
-const RELATIVE_REPO_FIXTURE = /['"`](?:\.\.\/)+(?:testdata|assets)\//;
+const RELATIVE_REPO_FIXTURE = /['"`](?:\.\.\/)+(?:testdata|assets|backend|shared)\//;
 
 function collectSourceFiles(dir: string, acc: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
@@ -27,7 +29,7 @@ function collectSourceFiles(dir: string, acc: string[] = []): string[] {
 }
 
 describe('repo-root fixture access', () => {
-  test('no src file reaches testdata/ or assets/ through a relative path', () => {
+  test('no src file reaches repo-root fixtures through a relative path', () => {
     const offenders = collectSourceFiles(SRC_ROOT)
       .filter((file) => !file.endsWith('testdataAlias.test.ts'))
       .filter((file) => RELATIVE_REPO_FIXTURE.test(readFileSync(file, 'utf8')));

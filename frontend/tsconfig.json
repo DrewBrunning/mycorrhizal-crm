@@ -26,7 +26,12 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "types": ["node"],
-    "paths": { "@testdata/*": ["../testdata/*"] }
+    "paths": {
+      "@testdata/*": ["../testdata/*"],
+      "@themes/*": ["../assets/themes/*"],
+      "@backend/*": ["../backend/*"],
+      "@shared/*": ["../shared/*"]
+    }
   },
   "include": ["src"],
   "exclude": ["node_modules"],
