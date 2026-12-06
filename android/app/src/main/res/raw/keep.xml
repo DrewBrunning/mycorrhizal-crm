@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Issue #1880: AGP 9 enables optimized resource shrinking by default, which
-     drops the AboutLibraries JSON unless it is explicitly kept. -->
+<!--
+  This file must live in the app module: the resource shrinker reads only the
+  app's res/raw/keep.xml, so a keep.xml in a library module is silently replaced
+  by this one (the same resource name is merged). Theme names and descriptions
+  are looked up dynamically by ThemeCatalog, so the shrinker cannot see them.
+
+  Issue #1880: AGP 9 enables optimized resource shrinking by default, which
+  drops the AboutLibraries JSON unless it is explicitly kept.
+-->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/aboutlibraries" />
+    tools:keep="@raw/aboutlibraries,@string/theme_*" />
