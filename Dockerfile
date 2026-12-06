@@ -170,10 +170,11 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 # 2026-11-25: nginx 1.30.7-r0 -> 1.30.8-r0. Alpine pruned the old version from the index ("nginx-1.30.8-r0: breaks: world[nginx=1.30.7-r0]").
 # 2026-12-01 (alpine-pin-bump, automated): nginx 1.30.8-r0 -> 1.30.8-r1, libssl3 3.5.9-r1 -> 3.5.9-r2, libcrypto3 3.5.9-r1 -> 3.5.9-r2. Alpine pruned the old version from the index.
 # 2026-12-01 (second bump): libssl3 3.5.9-r2 -> 3.5.10-r0, libcrypto3 3.5.9-r2 -> 3.5.10-r0. Alpine pruned 3.5.9-r2 within hours of the first bump (#3128, #3129).
+# 2026-12-06 (alpine-pin-bump, automated): nginx 1.30.8-r1 -> 1.30.8-r2. Alpine pruned the old version from the index.
 RUN apk add --no-cache \
     ca-certificates=20261020-r0 \
     tzdata=2026f-r0 \
-    nginx=1.30.8-r1 \
+    nginx=1.30.8-r2 \
     supervisor=4.3.0-r1 \
     shadow=4.20.4-r0 \
     libc6-compat=1.1.0-r4 \
