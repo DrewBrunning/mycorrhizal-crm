@@ -13,6 +13,14 @@ test('renders the term with its expansion as the abbreviation title', () => {
   expect(abbreviation).toHaveAttribute('title', en.glossary.carddav);
 });
 
+test('keeps the acronym itself out of translation', () => {
+  // The visible spelling is the same in every locale; only the expansion is
+  // translated. Without this, the qps pseudo-locale scan reports "CSV"/"VCF"
+  // as hardcoded English (issue #3236).
+  render(<Abbr term="csv" />);
+  expect(screen.getByText('CSV')).toHaveAttribute('translate', 'no');
+});
+
 test('keeps the canonical spelling of a mixed-case term', () => {
   render(<Abbr term="vcard" />);
   expect(screen.getByText('vCard')).toHaveAttribute('title', en.glossary.vcard);
