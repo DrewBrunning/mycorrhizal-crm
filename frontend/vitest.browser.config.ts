@@ -24,10 +24,19 @@ const repoRoot = findRepoRoot();
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    fs: {
+      // Keep parity with vitest.config.ts: `?raw` imports of repo-root
+      // fixtures point outside frontend/, which Vite denies by default.
+      allow: [repoRoot],
+    },
+  },
   resolve: {
     alias: {
       '@testdata': join(repoRoot, 'testdata'),
       '@themes': join(repoRoot, 'assets', 'themes'),
+      '@backend': join(repoRoot, 'backend'),
+      '@shared': join(repoRoot, 'shared'),
     },
   },
   test: {

@@ -3,13 +3,14 @@ import { dirname, join } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 
-// The repo-root testdata/ and assets/themes/ fixtures are shared with the Go,
-// Android and theme-generator suites. Tests import them through `@testdata/...`
-// and `@themes/...` instead of `../../../...` because Stryker runs vitest from a
-// copy of frontend/ at .stryker-tmp/sandbox-*/, where the relative path points
-// at nothing (10.0.0 silently dropped those test files; 10.1.0 fails the dry
-// run -- #3082). Walking up from this config's directory finds the real repo
-// root from both locations.
+// The repo-root testdata/, assets/themes/, backend/ and shared/ fixtures are
+// shared with the Go, Android, generator and E2E suites. Tests import them
+// through `@testdata/...`, `@themes/...`, `@backend/...` and `@shared/...`
+// instead of `../../../...` because Stryker runs vitest from a copy of
+// frontend/ at .stryker-tmp/sandbox-*/, where the relative path points at
+// nothing (10.0.0 silently dropped those test files; 10.1.0 fails the dry
+// run -- #3082, #3318). Walking up from this config's directory finds the real
+// repo root from both locations.
 //
 // MUST stay identical to findRepoRoot in vitest.browser.config.ts. It is
 // duplicated rather than shared because a local import without a file
@@ -26,10 +27,19 @@ const repoRoot = findRepoRoot();
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    fs: {
+      // `?raw` imports of repo-root fixtures (for example @backend/... and
+      // @shared/...) point outside frontend/, which Vite denies by default.
+      allow: [repoRoot],
+    },
+  },
   resolve: {
     alias: {
       '@testdata': join(repoRoot, 'testdata'),
       '@themes': join(repoRoot, 'assets', 'themes'),
+      '@backend': join(repoRoot, 'backend'),
+      '@shared': join(repoRoot, 'shared'),
     },
   },
   test: {

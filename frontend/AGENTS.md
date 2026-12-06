@@ -53,15 +53,17 @@ This file is the frontend contract. Android shares the trap IDs below.
   registered in that test's `DYNAMIC_KEY_SOURCES` (prefix, builder file, reason — and the closed value
   set when there is one); the test fails if the builder file stops containing the prefix.
 - **Shared repo-root fixtures go through their alias — `@testdata/...` for `testdata/`, `@themes/...`
-  for `assets/themes/` — never `../../../...`.** Stryker runs vitest from a sandbox copy of
-  `frontend/`, where the relative path resolves to nothing; `vitest.config.ts` resolves the aliases by
-  walking up, and `src/testdataAlias.test.ts` rejects a relative path to either directory.
+  for `assets/themes/`, `@backend/...` for `backend/`, `@shared/...` for `shared/` — never
+  `../../../...`.** Stryker runs vitest from a sandbox copy of `frontend/`, where the relative path
+  resolves to nothing; `vitest.config.ts` resolves the aliases by walking up, and
+  `src/testdataAlias.test.ts` rejects a relative path to any of those directories.
 - **Real-browser component tests are a separate tier (issue #2539).** `src/**/*.browser.test.tsx`
   runs under Chromium via vitest browser mode (`cd frontend && npm run test:browser`, config
   `vitest.browser.config.ts`) for behaviour jsdom cannot prove: real media queries, observers,
   scrolling/anchor jumps, image measurement. They are excluded from the jsdom run
-  (`vitest.config.ts`'s `exclude`); keep that config's `@testdata` resolver and
-  `setupFiles` identical to `vitest.config.ts`. Do not
+  (`vitest.config.ts`'s `exclude`); keep that config's repo-root aliases
+  (`@testdata`, `@themes`, `@backend`, `@shared`) and `setupFiles` identical to
+  `vitest.config.ts`. Do not
   use this tier for anything jsdom can already prove (mock `matchMedia`/`scrollIntoView` there
   instead of moving the test here) or for multi-page flows (that is E2E). Stryker mutates the jsdom
   config only. Layer policy: `docs/development/testing.md`.
