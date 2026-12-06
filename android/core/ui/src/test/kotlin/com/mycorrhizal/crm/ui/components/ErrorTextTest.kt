@@ -569,6 +569,36 @@ class ErrorTextTest {
         )
     }
 
+    // The resource text must keep its apostrophes: an unescaped ' in
+    // strings.xml is an aapt2 quote marker and is silently stripped.
+    @Test
+    fun `a Monica v6 code renders its template with apostrophes intact`() {
+        val rendered = renderAll(
+            listOf(
+                ApiError.Client(
+                    400,
+                    "Server says no",
+                    ErrorReason(ErrorReasonCode.MONICA_VERSION_CHANDLER_UNSUPPORTED, emptyMap())
+                ),
+                ApiError.Server(
+                    502,
+                    "Server says no",
+                    reason = ErrorReason(ErrorReasonCode.MONICA_V6_EXPORT_FAILED, emptyMap())
+                )
+            )
+        )
+        assertEquals(
+            listOf(
+                "Monica's v5 beta (Chandler) can't be imported directly. Export your contacts as " +
+                    "vCards from Chandler, or connect to it over CardDAV, and import them with the " +
+                    "vCard or CardDAV import.",
+                "The Monica account export did not finish: it failed, expired or was not ready in " +
+                    "time. Try again, or check the server's queue and storage."
+            ),
+            rendered
+        )
+    }
+
     @Test
     fun `the import size limits render their params and fall back without them`() {
         val rendered = renderAll(
