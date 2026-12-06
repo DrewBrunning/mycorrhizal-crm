@@ -126,6 +126,7 @@ fun LoginScreen(
         onUsePasskey = { viewModel.onUsePasskey(context) },
         onUsePasswordlessPasskey = { viewModel.onUsePasswordlessPasskey(context) },
         onUseBiometric = { viewModel.onUseBiometric(context) },
+        autoPromptBiometrics = true,
         onBackToCredentials = viewModel::onBackToCredentials,
         onSignInWithSso = onSignInWithSso,
         onRegisterClick = onRegisterClick,
@@ -156,6 +157,10 @@ fun LoginScreenContent(
     onUsePasskey: () -> Unit = {},
     onUsePasswordlessPasskey: () -> Unit = {},
     onUseBiometric: () -> Unit = {},
+    // v1.8.0 follow-up: arriving with an enrolled device offers biometrics
+    // immediately; the OS dialog's cancel is how the user reaches the fields.
+    // Stateless callers (tests, screenshots) keep the old click-only behavior.
+    autoPromptBiometrics: Boolean = false,
     onBackToCredentials: () -> Unit = {},
     onSignInWithSso: (String) -> Unit = {},
     onRegisterClick: () -> Unit = {},
@@ -172,6 +177,21 @@ fun LoginScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
     val currentOnOidcErrorShown = rememberUpdatedState(onOidcErrorShown)
+
+    // v1.8.0 follow-up: one automatic biometric prompt per arrival once the
+    // enrollment check resolves. Cancelling the OS dialog must not re-open it
+    // in a loop; the explicit "Sign in with biometrics" action stays below, and
+    // a 2FA or in-flight step never gets a competing prompt.
+    var biometricPrompted by rememberSaveable { mutableStateOf(false) }
+    val currentOnUseBiometric = rememberUpdatedState(onUseBiometric)
+    LaunchedEffect(autoPromptBiometrics, uiState.biometricAvailable) {
+        if (!autoPromptBiometrics || biometricPrompted || !uiState.biometricAvailable) {
+            return@LaunchedEffect
+        }
+        if (uiState.twoFactorStep || uiState.isLoading) return@LaunchedEffect
+        biometricPrompted = true
+        currentOnUseBiometric.value()
+    }
 
     var serverUrl by rememberSaveable { mutableStateOf(uiState.serverUrl) }
     // Issue #723: the ViewModel hydrates serverUrl from the persisted session

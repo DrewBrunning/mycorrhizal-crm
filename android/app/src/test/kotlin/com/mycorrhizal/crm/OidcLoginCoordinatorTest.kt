@@ -8,6 +8,7 @@ import com.mycorrhizal.crm.data.session.ProfilesSnapshot
 import com.mycorrhizal.crm.data.session.SessionPrefsStorage
 import com.mycorrhizal.crm.data.session.TokenStorage
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.model.network.UserProfile
 import com.mycorrhizal.crm.network.ApiError
 import io.mockk.coEvery
@@ -88,6 +89,7 @@ class OidcLoginCoordinatorTest {
         val session = DefaultSessionManager(tokenStorage, prefs)
         val pending = FakePendingStore()
         val auth = mockk<AuthRepository>()
+        val deviceGrants = mockk<DeviceGrantRepository>(relaxed = true)
         var now = 1_000L
         val launched = mutableListOf<String>()
 
@@ -96,6 +98,7 @@ class OidcLoginCoordinatorTest {
             authRepository = auth,
             pendingStore = pending,
             launchBrowser = { launched += it },
+            deviceGrantRepository = deviceGrants,
             nowMillis = { now }
         )
 

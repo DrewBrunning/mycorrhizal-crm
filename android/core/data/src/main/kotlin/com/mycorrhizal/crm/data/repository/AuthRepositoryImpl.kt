@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.data.repository
 import com.mycorrhizal.crm.data.session.ProfileUpdate
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.LoginOutcome
 import com.mycorrhizal.crm.domain.repository.PasswordlessPasskeyChallenge
 import com.mycorrhizal.crm.domain.repository.SecondFactorProof
@@ -29,7 +30,11 @@ import kotlinx.coroutines.flow.Flow
  */
 class AuthRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    // v1.8.0 follow-up: a password/API-token/passkey login as a different
+    // account must not leave the previous account's biometric grant on this
+    // install. Device-grant login adopts/matches its owner and is a no-op.
+    private val deviceGrantRepository: DeviceGrantRepository
 ) : AuthRepository {
 
     /**
@@ -408,6 +413,9 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     private suspend fun persistSession(token: String, profile: UserProfile) {
+        if (profile.id != 0) {
+            deviceGrantRepository.clearIfOwnedByOtherUser(profile.id)
+        }
         sessionManager.setSession(
             serverUrl = sessionManager.serverUrl().orEmpty(),
             token = token,

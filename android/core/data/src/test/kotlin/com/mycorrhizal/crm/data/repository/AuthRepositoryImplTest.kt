@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.data.repository
 import com.mycorrhizal.crm.data.session.DefaultSessionManager
 import com.mycorrhizal.crm.data.session.FakeSessionPrefsStorage
 import com.mycorrhizal.crm.data.session.FakeTokenStorage
+import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.LoginOutcome
 import com.mycorrhizal.crm.domain.repository.PasswordlessPasskeyChallenge
 import com.mycorrhizal.crm.domain.repository.SecondFactorProof
@@ -36,7 +37,8 @@ class AuthRepositoryImplTest {
         val apiClient = mockk<ApiClient>()
         val tokenStorage = FakeTokenStorage()
         val sessionManager = DefaultSessionManager(tokenStorage, FakeSessionPrefsStorage())
-        val repository = AuthRepositoryImpl(apiClient, sessionManager)
+        val deviceGrants = mockk<DeviceGrantRepository>(relaxed = true)
+        val repository = AuthRepositoryImpl(apiClient, sessionManager, deviceGrants)
     }
 
     @Test
@@ -60,6 +62,22 @@ class AuthRepositoryImplTest {
         assertEquals(7, state.userId)
         assertEquals("alice", state.username)
         assertTrue(state.isAdmin)
+    }
+
+    @Test
+    fun `an interactive login drops a grant enrolled by another account`() = runTest {
+        val h = Harness()
+        h.sessionManager.setServerUrl("https://crm.example.com")
+        coEvery { h.apiClient.login(any(), any()) } returns Result.success(
+            LoginResult(token = "jwt-123", language = "en", dateFormat = "eu")
+        )
+        coEvery { h.apiClient.currentUser() } returns Result.success(
+            UserProfile(id = 7, username = "alice")
+        )
+
+        h.repository.login("alice", "secret")
+
+        coVerify(exactly = 1) { h.deviceGrants.clearIfOwnedByOtherUser(7) }
     }
 
     @Test

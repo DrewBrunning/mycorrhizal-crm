@@ -143,6 +143,14 @@ interface DeviceGrantRepository {
      */
     suspend fun hasStoredGrantFor(serverUrl: String): Boolean
 
+    /**
+     * Drop the local grant when the account that just signed in is not the
+     * account it was enrolled for. The next interactive login can then offer
+     * enrollment again; a grant whose owner predates the recorded owner field
+     * is adopted by the signed-in user instead of being destroyed.
+     */
+    suspend fun clearIfOwnedByOtherUser(currentUserId: Int)
+
     /** POST /api/v1/auth/device/grants/revoke-all — the lost-phone path. */
     suspend fun revokeAllDeviceGrants(): Result<Unit>
 }

@@ -127,17 +127,23 @@ Three candidate designs were evaluated:
 The device grant is now also offered on the **unauthenticated login screen** as **Sign in with
 biometrics**, not only as the invisible 401 resume and the app-lock gate:
 
-- The action appears only when the active profile still owns a stored grant for the URL currently in
+- Arriving on the login screen with an enrolled device opens the OS prompt automatically, once per
+  arrival; cancelling it leaves the server/username/password form and the explicit action available.
+  The action appears only when the active profile still owns a stored grant for the URL currently in
   the server field and the device can complete the OS check; editing the URL to another server hides
   it (a grant is never sent to a different origin).
-- Tapping it runs the same CryptoObject-bound `BiometricPrompt` as the app lock, then exchanges the
-  stored grant at `POST /auth/device/session` and persists the session through the normal login path
-  (`AuthRepository.loginWithDeviceGrant`). The server still sees one possession factor.
+- Tapping it (or accepting the automatic prompt) runs the same CryptoObject-bound `BiometricPrompt`
+  as the app lock, then exchanges the stored grant at `POST /auth/device/session` and persists the
+  session through the normal login path (`AuthRepository.loginWithDeviceGrant`). The server still
+  sees one possession factor.
 - An **explicit logout keeps the grant** so biometric sign-in remains available next time, matching
   the opt-in the user gave. Logging out ends the session and clears app data, but does not by itself
   remove the device credential. **Turn off biometric sign-in** in Settings, or switching App lock
   off, revokes the grant on the server first (fail-closed) and removes it locally; password
   change/reset, 2FA posture changes and account deletion also revoke it server-side.
+- A completed interactive login as a **different account** clears the previous account's local grant
+  (the owner is recorded at enrollment) and sets the enrollment preference back to unasked, so the
+  next login can offer enrollment for the account actually signed in.
 - The app lock is unchanged: it still gates resumed sessions, and a fresh interactive login
   (password/passkey/API token/2FA/OIDC/biometric re-auth) is not gated.
 
