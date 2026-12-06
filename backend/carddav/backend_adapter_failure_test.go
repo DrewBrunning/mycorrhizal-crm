@@ -62,7 +62,7 @@ func TestBackend_ContactToAddressObjectServesAnEmptyCardWhenExportFails(t *testi
 	captureLogger(t, &buf)
 	swapExporter(t, stubExporter{err: errors.New("export boom")})
 
-	obj := b.contactToAddressObject(ctx, &models.Contact{UserID: 1, Firstname: "A", VCardUID: "a-uid"})
+	obj := b.contactToAddressObject(ctx, &models.Contact{UserID: 1, Firstname: "A", VCardUID: "a-uid"}, nil)
 
 	require.NotNil(t, obj)
 	assert.Empty(t, obj.Card)
@@ -76,7 +76,7 @@ func TestBackend_ContactToAddressObjectServesAnEmptyCardWhenTheExportDoesNotDeco
 	captureLogger(t, &buf)
 	swapExporter(t, stubExporter{data: []byte("this is not a vCard")})
 
-	obj := b.contactToAddressObject(ctx, &models.Contact{UserID: 1, Firstname: "A", VCardUID: "a-uid"})
+	obj := b.contactToAddressObject(ctx, &models.Contact{UserID: 1, Firstname: "A", VCardUID: "a-uid"}, nil)
 
 	require.NotNil(t, obj)
 	assert.Empty(t, obj.Card)
