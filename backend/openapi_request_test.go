@@ -345,6 +345,7 @@ var noBodyMutatingRoutes = map[string]bool{
 	"POST /seafile/test-connection":                     true,
 	"POST /nextcloud/test-connection":                   true,
 	"POST /admin/users/{id}/reset-2fa":                  true,
+	"POST /admin/users/{id}/device-grants/revoke-all":   true,
 	"POST /admin/trigger-reminders":                     true,
 	"POST /admin/trigger-purge":                         true,
 	"POST /admin/search/rebuild":                        true,

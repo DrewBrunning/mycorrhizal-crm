@@ -65,6 +65,7 @@ import type {
   DashboardResponse,
 } from './dashboard';
 import type { DataDecayHealth, DataDecayPolicy, OverdueDataDecayPolicy } from './dataDecayPolicies';
+import type { DeviceGrant } from './deviceGrants';
 import type {
   ContactEntityLink,
   ContactEntityLinkAdoptResponse,
@@ -332,6 +333,7 @@ export type Conformance = [
   NoDrift<ResponseDrift<CardName, S.Name>>,
   NoDrift<ResponseDrift<CardAddress, S.Address>>,
   NoDrift<ResponseDrift<CardAnniversary, S.Anniversary>>,
+  NoDrift<ResponseDrift<DeviceGrant, S.DeviceGrantResponse>>,
   NoDrift<ResponseDrift<Feed, S.Feed>>,
   NoDrift<ResponseDrift<FeedCreateResponse, S.FeedCreateResponse>>,
   NoDrift<ResponseDrift<GeoPulseConfigResponse, S.GeoPulseConfigResponse>>,

@@ -73,6 +73,7 @@ import BuildVersionCard from './components/BuildVersionCard';
 import CardDAVSyncScopeSettings from './components/CardDAVSyncScopeSettings';
 import DAVPasswordSettings from './components/DAVPasswordSettings';
 import DeleteAccountSettings from './components/DeleteAccountSettings';
+import DeviceGrantsSettings from './components/DeviceGrantsSettings';
 import EntitiesFromContactsSettings from './components/EntitiesFromContactsSettings';
 import FeedsSettings from './components/FeedsSettings';
 import GeoPulseSettings from './components/GeoPulseSettings';
@@ -749,6 +750,9 @@ export default function SettingsPage() {
 
       {/* Issue #866: active-session inventory */}
       <SessionsSettings />
+
+      {/* Issue #3301: enrolled biometric devices, revocable from another session */}
+      <DeviceGrantsSettings />
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>

@@ -770,6 +770,29 @@ class SettingsScreenTest {
         ).assertCountEquals(1)
     }
 
+    @Test
+    fun `the enrolled devices row opens the management screen when supported`() {
+        var opened = 0
+        show {
+            PrivacySettingsContent(
+                state = SettingsUiState(),
+                showDeviceGrants = true,
+                onDeviceGrants = { opened++ }
+            )
+        }
+
+        composeTestRule.onNodeWithText("Enrolled devices").performScrollTo().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `the enrolled devices row is hidden when the server lacks device grants`() {
+        show {
+            PrivacySettingsContent(state = SettingsUiState(), showDeviceGrants = false)
+        }
+        composeTestRule.onNodeWithText("Enrolled devices").assertDoesNotExist()
+    }
+
     // Issue #1741: opt-in screenshot / screen-recording block.
     @Test
     fun `the block-screenshots toggle shows its hint and invokes its callback`() {

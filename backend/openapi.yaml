@@ -16831,6 +16831,157 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/users/{id}/device-grants:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      summary: List a user's enrolled biometric devices (admin)
+      operationId: adminListUserDeviceGrants
+      tags:
+        - Administration
+      description: >
+        Issue #3301: the operator-side view of a target user's standing
+        device grants for fully biometric login. Never returns the token —
+        only enough to recognise a lost or stolen device. Revoked grants are
+        omitted.
+      responses:
+        "200":
+          description: The target user's active device grants.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  device_grants:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DeviceGrantResponse"
+        "400":
+          description: Non-integer user id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated (cookie or full-scope bearer token required).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Not an admin, or an API token was used on an admin path.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/users/{id}/device-grants/revoke-all:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    post:
+      summary: Revoke every standing device grant for a user (admin)
+      operationId: adminRevokeAllUserDeviceGrants
+      tags:
+        - Administration
+      description: >
+        Issue #3301: the operator-side lost/stolen-device response. Ends every
+        standing biometric-login grant for the target account. Revoking
+        removes the server grant; the device's next exchange fails closed.
+      responses:
+        "200":
+          description: Grants revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  revoked: { type: integer, description: "How many previously-active grants were revoked." }
+        "400":
+          description: Non-integer user id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated (cookie or full-scope bearer token required).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Not an admin, or an API token was used on an admin path.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/users/{id}/device-grants/{grant_id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+      - name: grant_id
+        in: path
+        required: true
+        schema: { type: integer }
+    delete:
+      summary: Revoke one device grant for a user (admin)
+      operationId: adminRevokeUserDeviceGrant
+      tags:
+        - Administration
+      description: >
+        Issue #3301: end one target user's standing device grant. The grant is
+        scoped by both id and user_id, so a grant belonging to another account
+        is a 404. Revoking removes the server grant; the device's next
+        exchange fails closed.
+      responses:
+        "200":
+          description: Device grant revoked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          description: Non-integer user id or grant id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated (cookie or full-scope bearer token required).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Not an admin, or an API token was used on an admin path.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User or device grant not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /admin/trigger-reminders:
     post:
       summary: Trigger the reminder email job now (admin)

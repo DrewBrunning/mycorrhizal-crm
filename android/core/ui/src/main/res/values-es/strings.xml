@@ -785,6 +785,26 @@
     <string name="settings_biometric_signin_enabled">El inicio de sesión biométrico está activado en este dispositivo</string>
     <string name="settings_biometric_signin_remove">Desactivar el inicio de sesión biométrico</string>
     <string name="biometric_remove_error">No se pudo desactivar el inicio de sesión biométrico. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="settings_device_grants_title">Dispositivos registrados</string>
+    <string name="settings_device_grants_unknown">Desconocido</string>
+    <string name="settings_device_grants_row_summary">Ver y revocar los dispositivos registrados para el inicio de sesión biométrico</string>
+    <string name="settings_device_grants_empty">No hay dispositivos registrados</string>
+    <string name="settings_device_grants_empty_body">Los dispositivos registrados para el inicio de sesión biométrico aparecen aquí.</string>
+    <string name="settings_device_grants_created">Registrado el %1$s</string>
+    <string name="settings_device_grants_last_used">Último uso el %1$s</string>
+    <string name="settings_device_grants_never_used">Nunca</string>
+    <string name="settings_device_grants_unnamed">Dispositivo sin nombre</string>
+    <string name="settings_device_grants_revoke">Revocar</string>
+    <string name="settings_device_grants_revoking">Revocando…</string>
+    <string name="settings_device_grants_revoke_all">Revocar todos los dispositivos</string>
+    <string name="settings_device_grants_revoke_all_title">¿Revocar todos los dispositivos?</string>
+    <string name="settings_device_grants_revoke_all_body">Todos los dispositivos registrados para el inicio de sesión biométrico tendrán que iniciar sesión con contraseña de nuevo.</string>
+    <string name="settings_device_grants_revoke_all_confirm">Revocar todos</string>
+    <plurals name="settings_device_grants_revoke_all_success">
+        <item quantity="one">%1$d dispositivo revocado</item>
+        <item quantity="other">%1$d dispositivos revocados</item>
+        <item quantity="many">%1$d dispositivos revocados</item>
+    </plurals>
 
     <!-- Settings: webhooks (M25) -->
     <string name="settings_webhooks_title">Webhooks</string>

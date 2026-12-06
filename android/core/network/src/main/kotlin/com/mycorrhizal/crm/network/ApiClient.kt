@@ -108,9 +108,11 @@ import com.mycorrhizal.crm.model.network.CreateReminderResponse
 import com.mycorrhizal.crm.model.network.CreateTagResponse
 import com.mycorrhizal.crm.model.network.DashboardResponse
 import com.mycorrhizal.crm.model.network.DataDecayPolicy
+import com.mycorrhizal.crm.model.network.DeviceGrant
 import com.mycorrhizal.crm.model.network.DeviceGrantCreateRequest
 import com.mycorrhizal.crm.model.network.DeviceGrantCreateResponse
 import com.mycorrhizal.crm.model.network.DeviceGrantExchangeRequest
+import com.mycorrhizal.crm.model.network.DeviceGrantsListResponse
 import com.mycorrhizal.crm.model.network.DeviceRegistration
 import com.mycorrhizal.crm.model.network.DeviceRegistrationInput
 import com.mycorrhizal.crm.model.network.DeviceRegistrationsResponse
@@ -1153,6 +1155,12 @@ class ApiClient(
 
     // --- Issue #722: fully biometric login — device grants. The exchange is
     // public and rate-limited like /login; create/revoke are authenticated.
+
+    /** GET /api/v1/auth/device/grants — the enrolled devices on this account (no token). */
+    suspend fun listDeviceGrants(): Result<List<DeviceGrant>> =
+        executeGet("$PLACEHOLDER_ORIGIN$DEVICE_GRANTS_PATH") { _, body ->
+            moshi.adapter(DeviceGrantsListResponse::class.java).fromJson(body)?.deviceGrants
+        }
 
     /** POST /api/v1/auth/device/grants — enroll this device; `token` is shown exactly once. */
     suspend fun createDeviceGrant(label: String?): Result<DeviceGrantCreateResponse> =

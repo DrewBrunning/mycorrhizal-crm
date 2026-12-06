@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { User } from '../types';
 import {
+  adminRevokeAllDeviceGrants,
+  adminRevokeDeviceGrant,
   createUser,
   deleteUser,
+  getAdminDeviceGrants,
   getCurrentUser,
   getUsers,
   triggerReminders,
@@ -202,5 +205,87 @@ describe('deleteUser', () => {
   test('throws an ApiError when the response is not ok', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(errorResponse()));
     await expect(deleteUser(1)).rejects.toMatchObject({ code: 'VALIDATION_ERROR', status: 400 });
+  });
+});
+
+describe('admin device grants', () => {
+  const grants = {
+    device_grants: [
+      {
+        id: 21,
+        label: 'Pixel 8a',
+        created_at: '2026-11-01T10:00:00Z',
+        last_used_at: null,
+        revoked_at: null,
+      },
+    ],
+  };
+
+  test("GETs a target user's enrolled devices", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => grants,
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await getAdminDeviceGrants(7);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/admin/users/7/device-grants');
+    expect(init.method).toBe('GET');
+    expect(result.device_grants).toEqual(grants.device_grants);
+  });
+
+  test('throws an ApiError when the device list response is not ok', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(errorResponse()));
+    await expect(getAdminDeviceGrants(7)).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      status: 400,
+    });
+  });
+
+  test('DELETEs one target device grant', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await adminRevokeDeviceGrant(7, 21);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/admin/users/7/device-grants/21');
+    expect(init.method).toBe('DELETE');
+  });
+
+  test('throws an ApiError when the device revoke response is not ok', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(errorResponse()));
+    await expect(adminRevokeDeviceGrant(7, 21)).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      status: 400,
+    });
+  });
+
+  test('POSTs the target user revoke-all action', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ revoked: 2 }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await adminRevokeAllDeviceGrants(7);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/admin/users/7/device-grants/revoke-all');
+    expect(init.method).toBe('POST');
+    expect(result.revoked).toBe(2);
+  });
+
+  test('throws an ApiError when the device revoke-all response is not ok', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(errorResponse()));
+    await expect(adminRevokeAllDeviceGrants(7)).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      status: 400,
+    });
   });
 });

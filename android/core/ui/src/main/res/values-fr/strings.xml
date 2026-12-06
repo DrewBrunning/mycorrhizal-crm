@@ -785,6 +785,26 @@
     <string name="settings_biometric_signin_enabled">La connexion biométrique est activée sur cet appareil</string>
     <string name="settings_biometric_signin_remove">Désactiver la connexion biométrique</string>
     <string name="biometric_remove_error">Impossible de désactiver la connexion biométrique. Vérifiez votre connexion et réessayez.</string>
+    <string name="settings_device_grants_title">Appareils enregistrés</string>
+    <string name="settings_device_grants_unknown">Inconnu</string>
+    <string name="settings_device_grants_row_summary">Voir et révoquer les appareils enregistrés pour la connexion biométrique</string>
+    <string name="settings_device_grants_empty">Aucun appareil enregistré</string>
+    <string name="settings_device_grants_empty_body">Les appareils enregistrés pour la connexion biométrique apparaissent ici.</string>
+    <string name="settings_device_grants_created">Enregistré le %1$s</string>
+    <string name="settings_device_grants_last_used">Dernière utilisation le %1$s</string>
+    <string name="settings_device_grants_never_used">Jamais</string>
+    <string name="settings_device_grants_unnamed">Appareil sans nom</string>
+    <string name="settings_device_grants_revoke">Révoquer</string>
+    <string name="settings_device_grants_revoking">Révocation…</string>
+    <string name="settings_device_grants_revoke_all">Révoquer tous les appareils</string>
+    <string name="settings_device_grants_revoke_all_title">Révoquer tous les appareils ?</string>
+    <string name="settings_device_grants_revoke_all_body">Tous les appareils enregistrés pour la connexion biométrique devront se reconnecter avec un mot de passe.</string>
+    <string name="settings_device_grants_revoke_all_confirm">Tout révoquer</string>
+    <plurals name="settings_device_grants_revoke_all_success">
+        <item quantity="one">%1$d appareil révoqué</item>
+        <item quantity="other">%1$d appareils révoqués</item>
+        <item quantity="many">%1$d appareils révoqués</item>
+    </plurals>
 
     <!-- Settings: webhooks (M25) -->
     <string name="settings_webhooks_title">Webhooks</string>

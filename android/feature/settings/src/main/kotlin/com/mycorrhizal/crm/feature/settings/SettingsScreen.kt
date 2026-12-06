@@ -54,6 +54,7 @@ object SettingsRoutes {
     const val CHANGE_PASSWORD = "settings/account/password"
     const val APPEARANCE = "settings/appearance"
     const val PRIVACY = "settings/privacy"
+    const val DEVICE_GRANTS = "settings/privacy/device-grants"
     const val CONTACTS_FIELDS = "settings/contacts-fields"
     const val TRACKING = "settings/tracking"
     const val INTEGRATIONS = "settings/integrations"

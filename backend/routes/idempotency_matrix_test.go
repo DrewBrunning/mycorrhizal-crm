@@ -284,6 +284,7 @@ func buildIdemTable() map[string]idemRow {
 	for _, k := range []string{
 		"POST /api/v1/admin/users",
 		"POST /api/v1/admin/users/:id/reset-2fa",
+		"POST /api/v1/admin/users/:id/device-grants/revoke-all",
 		"POST /api/v1/admin/trigger-reminders",
 		"POST /api/v1/admin/trigger-purge",
 		"POST /api/v1/admin/search/rebuild",

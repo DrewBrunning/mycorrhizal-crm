@@ -963,6 +963,13 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 				admin.PATCH("/users/:id", middleware.ValidateJSONMiddleware(&models.AdminUserUpdateInput{}), controllers.UpdateUser)
 				admin.DELETE("/users/:id", controllers.DeleteUser)
 				admin.POST("/users/:id/reset-2fa", controllers.ResetUserTwoFactor)
+				// Issue #3301: an administrator responding to a lost/stolen
+				// phone can inspect and revoke a user's standing biometric
+				// device grants. Revoking removes the server-side grant; the
+				// device's next exchange fails closed.
+				admin.GET("/users/:id/device-grants", controllers.AdminListUserDeviceGrants)
+				admin.POST("/users/:id/device-grants/revoke-all", controllers.AdminRevokeAllUserDeviceGrants)
+				admin.DELETE("/users/:id/device-grants/:grant_id", controllers.AdminRevokeUserDeviceGrant)
 				admin.POST("/trigger-reminders", func(c *gin.Context) {
 					controllers.TriggerReminders(c, *cfg)
 				})

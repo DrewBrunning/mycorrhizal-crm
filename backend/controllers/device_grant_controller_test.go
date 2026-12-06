@@ -254,6 +254,44 @@ func TestDeviceGrant_ExchangeForDeletedUserIsRejected(t *testing.T) {
 
 // Every device-grant handler is user-scoped: with no authenticated user in
 // context, all of them must short-circuit instead of touching the DB.
+func TestDeviceGrant_RevokedGrantsLeaveTheManagementList(t *testing.T) {
+	db, router := deviceGrantRouter(t, models.User{Username: "judy", Email: "judy@example.com", Password: "x"}, testConfig())
+
+	created := postJSON(t, router, "/auth/device/grants", `{"label":"retired phone"}`)
+	var createResp models.DeviceGrantCreateResponse
+	require.NoError(t, json.Unmarshal(created.Body.Bytes(), &createResp))
+
+	// Before revocation the active grant is listed.
+	list := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodGet, "/auth/device/grants", nil)
+	router.ServeHTTP(list, req)
+	require.Equal(t, http.StatusOK, list.Code)
+	var before struct {
+		DeviceGrants []models.DeviceGrantResponse `json:"device_grants"`
+	}
+	require.NoError(t, json.Unmarshal(list.Body.Bytes(), &before))
+	require.Len(t, before.DeviceGrants, 1)
+
+	// Revoke it, then confirm the management list only carries standing
+	// (enrolled) grants. The row stays in the database for the audit trail.
+	revoked := postJSON(t, router, "/auth/device/grants/revoke-all", `{}`)
+	require.Equal(t, http.StatusOK, revoked.Code)
+
+	list = httptest.NewRecorder()
+	reqAfter, _ := http.NewRequest(http.MethodGet, "/auth/device/grants", nil)
+	router.ServeHTTP(list, reqAfter)
+	require.Equal(t, http.StatusOK, list.Code)
+	var after struct {
+		DeviceGrants []models.DeviceGrantResponse `json:"device_grants"`
+	}
+	require.NoError(t, json.Unmarshal(list.Body.Bytes(), &after))
+	assert.Empty(t, after.DeviceGrants)
+
+	var stored models.DeviceGrant
+	require.NoError(t, db.First(&stored, createResp.ID).Error)
+	assert.NotNil(t, stored.RevokedAt)
+}
+
 func TestDeviceGrant_HandlersRequireAuthentication(t *testing.T) {
 	db := dbtest.New(t)
 	gin.SetMode(gin.ReleaseMode)

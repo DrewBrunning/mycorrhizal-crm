@@ -2,6 +2,7 @@
 
 import type { User, UserCreateInput, UsersListResponse, UserUpdateInput } from '../types';
 import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './client';
+import type { DeviceGrantsListResponse } from './deviceGrants';
 
 // Get current authenticated user's information
 export async function getCurrentUser(): Promise<User> {
@@ -106,6 +107,55 @@ export async function resetUserTwoFactor(id: number): Promise<User> {
     method: 'POST',
     headers: getAuthHeaders(),
   });
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  return response.json();
+}
+
+/**
+ * List a target user's standing biometric-login device grants (admin only,
+ * issue #3301). Revoked grants are omitted by the server.
+ */
+export async function getAdminDeviceGrants(userId: number): Promise<DeviceGrantsListResponse> {
+  const response = await apiFetch(`${API_BASE_URL}/admin/users/${userId}/device-grants`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  return response.json();
+}
+
+/** Revoke one of a target user's enrolled devices (admin only, issue #3301). */
+export async function adminRevokeDeviceGrant(userId: number, grantId: number): Promise<void> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/users/${userId}/device-grants/${grantId}`,
+    {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    },
+  );
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+}
+
+/** Revoke every standing device grant for a target user (admin only, issue #3301). */
+export async function adminRevokeAllDeviceGrants(userId: number): Promise<{ revoked: number }> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/admin/users/${userId}/device-grants/revoke-all`,
+    {
+      method: 'POST',
+      headers: getAuthHeaders(),
+    },
+  );
 
   if (!response.ok) {
     throw await parseErrorResponse(response);

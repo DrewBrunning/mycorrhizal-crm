@@ -30,3 +30,19 @@ data class DeviceGrantExchangeRequest(@Json(name = "device_token") val deviceTok
 /** POST /api/v1/auth/device/grants/revoke-all — `{ revoked: n }`. */
 @JsonClass(generateAdapter = true)
 data class RevokeAllDeviceGrantsResponse(val revoked: Int? = null)
+
+/** One enrolled device from GET /api/v1/auth/device/grants (never the token). */
+@JsonClass(generateAdapter = true)
+data class DeviceGrant(
+    val id: Long = 0,
+    val label: String? = null,
+    @Json(name = "created_at") val createdAt: String? = null,
+    @Json(name = "last_used_at") val lastUsedAt: String? = null,
+    @Json(name = "revoked_at") val revokedAt: String? = null
+)
+
+/** GET /api/v1/auth/device/grants — `{ device_grants: [...] }`. */
+@JsonClass(generateAdapter = true)
+data class DeviceGrantsListResponse(
+    @Json(name = "device_grants") val deviceGrants: List<DeviceGrant> = emptyList()
+)

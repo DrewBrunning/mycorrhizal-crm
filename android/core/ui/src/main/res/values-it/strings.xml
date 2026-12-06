@@ -785,6 +785,26 @@
     <string name="settings_biometric_signin_enabled">L\'accesso biometrico è attivo su questo dispositivo</string>
     <string name="settings_biometric_signin_remove">Disattiva l\'accesso biometrico</string>
     <string name="biometric_remove_error">Impossibile disattivare l\'accesso biometrico. Controlla la connessione e riprova.</string>
+    <string name="settings_device_grants_title">Dispositivi registrati</string>
+    <string name="settings_device_grants_unknown">Sconosciuto</string>
+    <string name="settings_device_grants_row_summary">Visualizza e revoca i dispositivi registrati per l\'accesso biometrico</string>
+    <string name="settings_device_grants_empty">Nessun dispositivo registrato</string>
+    <string name="settings_device_grants_empty_body">I dispositivi registrati per l\'accesso biometrico compaiono qui.</string>
+    <string name="settings_device_grants_created">Registrato il %1$s</string>
+    <string name="settings_device_grants_last_used">Ultimo utilizzo il %1$s</string>
+    <string name="settings_device_grants_never_used">Mai</string>
+    <string name="settings_device_grants_unnamed">Dispositivo senza nome</string>
+    <string name="settings_device_grants_revoke">Revoca</string>
+    <string name="settings_device_grants_revoking">Revoca in corso…</string>
+    <string name="settings_device_grants_revoke_all">Revoca tutti i dispositivi</string>
+    <string name="settings_device_grants_revoke_all_title">Revocare tutti i dispositivi?</string>
+    <string name="settings_device_grants_revoke_all_body">Tutti i dispositivi registrati per l\'accesso biometrico dovranno accedere di nuovo con una password.</string>
+    <string name="settings_device_grants_revoke_all_confirm">Revoca tutti</string>
+    <plurals name="settings_device_grants_revoke_all_success">
+        <item quantity="one">%1$d dispositivo revocato</item>
+        <item quantity="other">%1$d dispositivi revocati</item>
+        <item quantity="many">%1$d dispositivi revocati</item>
+    </plurals>
 
     <!-- Settings: webhooks (M25) -->
     <string name="settings_webhooks_title">Webhooks</string>
