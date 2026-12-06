@@ -337,8 +337,9 @@ time-based rule.
   spies on `scrollIntoView`, is a jsdom test in the wrong tier.
 - **Lives in** `frontend/src/**/*.browser.test.tsx`, run by
   `frontend/vitest.browser.config.ts` (Chromium, headless). The config's
-  `@testdata` resolver and `setupFiles` must stay identical to
-  `vitest.config.ts`, and those files are excluded from the jsdom run
+  repo-root aliases (`@testdata`, `@themes`, `@backend`, `@shared`) and
+  `setupFiles` must stay identical to `vitest.config.ts`, and those files are
+  excluded from the jsdom run
   (`vitest.config.ts`'s `exclude`) so `npx vitest run` never collects them
   (`vitest/browser` throws outside browser mode).
 - **Runs via** `npm run test:browser`; CI `unit-tests.yml` `frontend` job
