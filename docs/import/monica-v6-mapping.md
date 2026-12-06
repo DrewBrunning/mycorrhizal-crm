@@ -13,9 +13,9 @@ The classic v1–v4 mapping is separate: [Monica import mapping](monica-mapping.
 decision and its open questions are in
 [ADR 0045](../adrs/0045-monica-v6-import.html).
 
-The prototype is a **draft**: it was written against `v6.0.0-preview.1` and should not be treated as
-a released importer until Monica ships a non-preview v6 tag and the fixture is re-captured from a
-real instance.
+The prototype is a **draft**: it was written against `v6.0.0-preview.1` and rechecked against
+`v6.0.0-preview.2`, and should not be treated as a released importer until Monica ships a
+non-preview v6 tag and the fixture is re-captured from a real instance.
 
 ## Path
 
@@ -31,12 +31,18 @@ monica.V6Export → MapMonicaV6Export → ImportSourcePlan
   → ExecuteSourceImport (one transaction, idempotent, per-record loss reporting)
 ```
 
-The per-contact JSON endpoint does **not** expose field values. The two routes that do are the
-account export and the per-contact vCard export (`vcard-export` feature flag). The prototype uses
-the account export because it carries every value, the stable relationship-type keys, and the
-embedded avatar bytes in one request after the handshake. It needs an API key with the
+The per-contact JSON resource does **not** expose field values. Preview.2 added
+`GET /api/v1/vaults/{vault}/contacts/{contact}/pages`, which returns them page by page with
+sensitive fields hidden unless the key holds `sensitive-fields`; the per-contact vCard export
+(`vcard-export` feature flag) and the account export are the other two routes that carry them. The
+prototype uses the account export because it carries every value, the stable relationship-type
+keys, and the embedded avatar bytes in one request after the handshake; the pages read is one
+request per contact and renders values for display. It needs an API key with the
 **sensitive-fields** scope; without it, Connect fails with `monica_v6_export_scope` rather than a
 generic authentication error.
+
+Preview.2 left the export contract unchanged: document version `2.0-preview.1`, the same
+create/poll/download endpoints, and the same scope rule.
 
 ## Detection
 

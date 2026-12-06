@@ -9,8 +9,9 @@
 
 ## Context
 
-Monica's rewrite replaced `main` on 2026-11-24 and ships as **v6.0.0-preview.1** ("Monica v3" in
-the code, "Monica classic" for the old app). Its data model does not resemble classic Monica:
+Monica's rewrite replaced `main` on 2026-11-24 and ships as **v6.0.0-preview.x** ("Monica v3" in
+the code, "Monica classic" for the old app; the prototype was written against preview.1 and
+rechecked against preview.2). Its data model does not resemble classic Monica:
 
 - an account holds **vaults**;
 - a vault holds **contacts** and non-person **profiles** (entities such as pets or companies);
@@ -20,7 +21,14 @@ the code, "Monica classic" for the old app). Its data model does not resemble cl
 - the JSON API is documented as OpenAPI at `/docs/api`.
 
 The issue deliberately waits for a stable tag before shipping. This ADR records what a prototype
-against preview.1 found, so the eventual implementation starts from evidence rather than guesses.
+against preview.1 found, and what preview.2 left unchanged, so the eventual implementation starts
+from evidence rather than guesses.
+
+Preview.2 (2026-12-05) did not move the import contract. The account export is still document
+version `2.0-preview.1` with the same create/poll/download endpoints and the same
+`sensitive-fields` rule; `/api/v1/status` still reports `version` (it only gained an additive
+`mobile` block). It did add the contact-pages read described below and OAuth sign-in for the
+official mobile apps; a personal API key remains the import credential.
 
 ## What the prototype found
 
@@ -28,17 +36,23 @@ against preview.1 found, so the eventual implementation starts from evidence rat
 
 `GET /api/v1/vaults/{vault}/contacts/{contact}` returns a `ContactResource`: name representations,
 nickname, categories, flags, avatar and counters. It does **not** return the contact's field
-values. Values live on the record page and are exposed by only two API routes:
+values. Three routes carry those:
 
+- `GET /api/v1/vaults/{vault}/contacts/{contact}/pages` — every page of the contact's template
+  version with its field values, shaped for the contact page (display-formatted values plus a
+  writable `input` form); sensitive fields are hidden unless the key holds `sensitive-fields`. This
+  arrived in preview.2;
 - `GET /api/v1/vaults/{vault}/contacts/{contact}/vcard` — a vCard 4.0 card, behind the
   `vcard-export` feature flag; and
 - the **account export** — `POST /api/v1/exports`, poll `GET /api/v1/exports/{id}`, download
   `GET /api/v1/exports/{id}/download`.
 
-The vCard route is the simplest contact path (our existing vcard4 adapter could parse it), but it is
-flag-gated and one request per contact at 60 requests/minute. The account export is one background
-job and one download, carries every value and the stable relationship-type keys, and is documented
-as "another instance of this application can import it". It requires an API key with the
+The pages route is the simplest contact-shaped JSON read, but it is one request per contact and its
+values are rendered for display rather than the export's raw value/list-item shape. The vCard route
+is the simplest path for an existing vCard parser, but it is flag-gated and also one request per
+contact at 60 requests/minute. The account export is one background job and one download, carries
+every value in the template's own keys and the stable relationship-type keys, and is documented as
+"another instance of this application can import it". It requires an API key with the
 `sensitive-fields` scope because it contains sensitive values.
 
 ### 2. Detection is cheap and worth doing before sending the token
@@ -115,8 +129,9 @@ to fork the UI now.
 ## Consequences
 
 - **A v6 import needs an API key with the sensitive-fields scope.** This is a real UX requirement,
-  not an implementation detail; the import cannot run with a default key. The alternative (vCard
-  per contact) avoids the scope but is flag-gated and 60× slower.
+  not an implementation detail; the import cannot run with a default key. The alternatives avoid it
+  only partly: the preview.2 contact-pages read still needs the scope for sensitive values, and the
+  vCard-per-contact route is flag-gated and 60× slower.
 - **The export format is a moving target.** `WriteAccountExport::VERSION` is `2.0-preview.1`; the
   importer accepts `2.x` and refuses other majors. A stable tag must re-capture fixtures and re-run
   the hand-verify pins.
@@ -137,14 +152,15 @@ to fork the UI now.
 2. Should profiles become reusable entities (ADR 0043) or animal-kind contacts, or stay unsupported?
 3. Should user-defined template fields become local custom-field definitions (with a stable
    key/label mapping), or remain named losses?
-4. Is vCard-per-contact a useful fallback when the export key/scope is unavailable, or does the
-   answer stay "mint a key with the scope"?
+4. Is vCard-per-contact, or the preview.2 contact-pages read, a useful fallback when the export
+   key/scope is unavailable, or does the answer stay "mint a key with the scope"?
 5. How should a live v6 preview show the export's background job (creation, queue wait, size) in the
    wizard's progress phases?
-6. Does the export mark individual values as sensitive? The sensitive-fields scope exists because it
-   carries them, but the hand-built fixture has no such flag and every value imports as `normal`.
-   A real capture must answer this before shipping: a sensitive value imported as `normal` leaves
-   the instance through CardDAV sync and shares, so it needs to map to `private`/`secret`.
+6. Does the export mark individual values as sensitive? Preview.2's contact-pages read marks
+   sensitivity per field, but the export still carries no per-value flag and the hand-built fixture
+   has none, so every value imports as `normal`. A real capture must answer this before shipping: a
+   sensitive value imported as `normal` leaves the instance through CardDAV sync and shares, so it
+   needs to map to `private`/`secret`.
 7. Should the importer delete the server-side export once it has downloaded it? The document holds
    every sensitive value of the account and otherwise stays on the Monica instance until it
    expires. The prototype does not call a delete route because none is confirmed in the export
