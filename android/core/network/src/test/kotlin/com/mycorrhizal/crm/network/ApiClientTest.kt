@@ -4654,6 +4654,42 @@ class ApiClientTest {
         assertTrue(result.getOrThrow().isEmpty())
     }
 
+    // --- Issue #3301: enrolled biometric devices ---
+
+    @Test
+    fun `list device grants parses the enrolled-device rows and never a token`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"device_grants":[
+                    {"id":1,"label":"Pixel 8a","created_at":"2026-11-01T10:00:00Z","last_used_at":"2026-12-01T09:00:00Z","revoked_at":null},
+                    {"id":2,"label":"Tablet","created_at":"2026-10-01T10:00:00Z","last_used_at":null,"revoked_at":null}
+                ]}"""
+            )
+        )
+
+        val result = client.listDeviceGrants()
+
+        assertTrue(result.isSuccess)
+        val grants = result.getOrThrow()
+        assertEquals(2, grants.size)
+        assertEquals("Pixel 8a", grants[0].label)
+        assertEquals("2026-12-01T09:00:00Z", grants[0].lastUsedAt)
+        assertNull(grants[1].lastUsedAt)
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/api/v1/auth/device/grants", request.path)
+    }
+
+    @Test
+    fun `list device grants normalizes an empty array`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"device_grants":[]}"""))
+
+        val result = client.listDeviceGrants()
+
+        assertTrue(result.isSuccess)
+        assertTrue(result.getOrThrow().isEmpty())
+    }
+
     // --- Issue #413 / #573: API token lifecycle ---
 
     @Test

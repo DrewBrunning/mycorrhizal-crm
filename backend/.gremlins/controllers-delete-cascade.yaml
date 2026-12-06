@@ -6,6 +6,7 @@ unleash:
         - ^account_bundle_controller\.go$
         - ^activity_controller\.go$
         - ^address_suggestion_controller\.go$
+        - ^admin_device_grant_controller\.go$
         - ^api_token_controller\.go$
         - ^assetlinks_controller\.go$
         - ^attachment_controller\.go$

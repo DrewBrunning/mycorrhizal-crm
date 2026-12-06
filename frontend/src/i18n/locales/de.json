@@ -2647,6 +2647,26 @@
     "revokeOthersButton": "Von allen anderen Geräten abmelden",
     "empty": "Keine aktiven Sitzungen"
   },
+  "deviceGrants": {
+    "title": "Registrierte Geräte",
+    "description": "Geräte, die für die biometrische Anmeldung registriert sind. Widerrufen Sie alle, die Sie nicht kennen; das Gerät muss sich dann wieder mit einem Passwort anmelden.",
+    "loadError": "Registrierte Geräte konnten nicht geladen werden",
+    "empty": "Keine registrierten Geräte",
+    "device": "Gerät",
+    "created": "Registriert",
+    "lastUsed": "Zuletzt verwendet",
+    "neverUsed": "Nie",
+    "actions": "Aktionen",
+    "unnamed": "Unbenanntes Gerät",
+    "revoke": "Widerrufen",
+    "revokeNamed": "{{device}} widerrufen",
+    "revokeSuccess": "Gerät widerrufen",
+    "revokeError": "Gerät konnte nicht widerrufen werden",
+    "revokeAllButton": "Alle Geräte widerrufen",
+    "revokeAllSuccess_one": "{{count}} Gerät widerrufen",
+    "revokeAllSuccess_other": "{{count}} Geräte widerrufen",
+    "revokeAllError": "Registrierte Geräte konnten nicht widerrufen werden"
+  },
   "users": {
     "title": "Benutzerverwaltung",
     "loadError": "Benutzer konnten nicht geladen werden",
@@ -2698,7 +2718,30 @@
     "resetTwoFactorError": "Zwei-Faktor-Authentifizierung konnte nicht zurückgesetzt werden",
     "triggerReminders": "Erinnerungs-E-Mails senden",
     "triggerRemindersSuccess": "Erinnerungs-E-Mails erfolgreich gesendet",
-    "triggerRemindersError": "Fehler beim Senden der Erinnerungs-E-Mails"
+    "triggerRemindersError": "Fehler beim Senden der Erinnerungs-E-Mails",
+    "deviceGrants": {
+      "action": "Registrierte Geräte",
+      "title": "Registrierte Geräte für {{username}}",
+      "description": "Geräte, die für die biometrische Anmeldung registriert sind. Widerrufen Sie verlorene oder gestohlene Geräte; der nächste Austausch schlägt fehl und das Gerät muss sich mit einem Passwort anmelden.",
+      "loadError": "Registrierte Geräte konnten nicht geladen werden",
+      "empty": "Keine registrierten Geräte",
+      "device": "Gerät",
+      "created": "Registriert",
+      "lastUsed": "Zuletzt verwendet",
+      "neverUsed": "Nie",
+      "actions": "Aktionen",
+      "unnamed": "Unbenanntes Gerät",
+      "revoke": "Widerrufen",
+      "revokeNamed": "{{device}} widerrufen",
+      "revokeSuccess": "Gerät widerrufen",
+      "revokeError": "Gerät konnte nicht widerrufen werden",
+      "revokeAllButton": "Alle Geräte widerrufen",
+      "revokeAllSuccess_one": "{{count}} Gerät widerrufen",
+      "revokeAllSuccess_other": "{{count}} Geräte widerrufen",
+      "revokeAllError": "Registrierte Geräte konnten nicht widerrufen werden",
+      "close": "Schließen",
+      "actionNamed": "Registrierte Geräte für {{name}} verwalten"
+    }
   },
   "contactMerge": {
     "title": "Kontakte zusammenführen",

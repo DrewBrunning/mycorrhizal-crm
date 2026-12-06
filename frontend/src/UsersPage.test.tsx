@@ -5,6 +5,7 @@ import './i18n/config';
 import {
   createUser,
   deleteUser,
+  getAdminDeviceGrants,
   getUsers,
   resetUserTwoFactor,
   triggerReminders,
@@ -28,6 +29,9 @@ vi.mock('./api/admin', async (importOriginal) => {
     updateUser: vi.fn(),
     deleteUser: vi.fn(),
     resetUserTwoFactor: vi.fn(),
+    getAdminDeviceGrants: vi.fn(),
+    adminRevokeDeviceGrant: vi.fn(),
+    adminRevokeAllDeviceGrants: vi.fn(),
     triggerReminders: vi.fn(),
   };
 });
@@ -72,6 +76,7 @@ beforeEach(() => {
   vi.mocked(updateUser).mockReset();
   vi.mocked(deleteUser).mockReset();
   vi.mocked(resetUserTwoFactor).mockReset();
+  vi.mocked(getAdminDeviceGrants).mockReset();
   vi.mocked(triggerReminders).mockReset();
   vi.mocked(isAdmin).mockReset();
   vi.mocked(isAdmin).mockReturnValue(true);
@@ -123,6 +128,37 @@ test('lists users with their role', async () => {
   expect(screen.getByText('plain-user')).toBeInTheDocument();
   expect(screen.getByText('Admin')).toBeInTheDocument();
   expect(screen.getByText('User')).toBeInTheDocument();
+});
+
+test('the enrolled-devices action opens the biometric device dialog', async () => {
+  vi.mocked(getUsers).mockResolvedValue({
+    users: [user({ username: 'alice' })],
+    total: 1,
+    page: 1,
+    limit: 25,
+    total_pages: 1,
+  });
+  vi.mocked(getAdminDeviceGrants).mockResolvedValue({
+    device_grants: [
+      {
+        id: 4,
+        label: 'Pixel 8a',
+        created_at: '2026-11-01T10:00:00Z',
+        last_used_at: null,
+        revoked_at: null,
+      },
+    ],
+  });
+
+  renderPage();
+  await waitFor(() => expect(screen.getByText('alice')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Manage enrolled devices for alice' }));
+
+  expect(
+    await screen.findByRole('heading', { name: 'Enrolled devices for alice' }),
+  ).toBeInTheDocument();
+  expect(getAdminDeviceGrants).toHaveBeenCalledWith(1);
 });
 
 test('reflows to stacked user cards below the sm breakpoint (T32)', async () => {

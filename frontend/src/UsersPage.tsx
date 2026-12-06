@@ -1,6 +1,7 @@
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
+import FingerprintIcon from '@mui/icons-material/Fingerprint';
 import LockResetIcon from '@mui/icons-material/LockReset';
 import SendIcon from '@mui/icons-material/Send';
 import {
@@ -43,6 +44,7 @@ import {
   updateUser,
 } from './api/admin';
 import { isAdmin } from './auth';
+import AdminDeviceGrantsDialog from './components/AdminDeviceGrantsDialog';
 import AppDialog from './components/AppDialog';
 import LoadError from './components/LoadError';
 import PageHeader from './components/PageHeader';
@@ -95,6 +97,9 @@ export default function UsersPage() {
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+
+  // Enrolled-biometric-devices dialog state (issue #3301)
+  const [deviceGrantsUser, setDeviceGrantsUser] = useState<User | null>(null);
 
   // Reset-2FA dialog state (issue #592)
   const [resetTwoFactorDialogOpen, setResetTwoFactorDialogOpen] = useState(false);
@@ -413,6 +418,14 @@ export default function UsersPage() {
                     </IconButton>
                     <IconButton
                       size="small"
+                      onClick={() => setDeviceGrantsUser(user)}
+                      title={t('users.deviceGrants.action')}
+                      aria-label={t('users.deviceGrants.actionNamed', { name: user.username })}
+                    >
+                      <FingerprintIcon fontSize="small" />
+                    </IconButton>
+                    <IconButton
+                      size="small"
                       onClick={() => handleDeleteClick(user)}
                       title={t('common.delete')}
                       aria-label={t('common.deleteNamed', { name: user.username })}
@@ -491,6 +504,14 @@ export default function UsersPage() {
                       aria-label={t('users.resetTwoFactorNamed', { name: user.username })}
                     >
                       <LockResetIcon fontSize="small" />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      onClick={() => setDeviceGrantsUser(user)}
+                      title={t('users.deviceGrants.action')}
+                      aria-label={t('users.deviceGrants.actionNamed', { name: user.username })}
+                    >
+                      <FingerprintIcon fontSize="small" />
                     </IconButton>
                     <IconButton
                       size="small"
@@ -664,6 +685,13 @@ export default function UsersPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Enrolled biometric devices (issue #3301) */}
+      <AdminDeviceGrantsDialog
+        userId={deviceGrantsUser?.id ?? null}
+        username={deviceGrantsUser?.username ?? ''}
+        onClose={() => setDeviceGrantsUser(null)}
+      />
 
       {/* Reset 2FA Confirmation Dialog (issue #592) */}
       <Dialog open={resetTwoFactorDialogOpen} onClose={handleResetTwoFactorClose}>

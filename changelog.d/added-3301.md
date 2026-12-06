@@ -1,0 +1,1 @@
+- **Enrolled biometric devices can be listed and revoked** ([#3301](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3301)): Settings on Android and web now shows every device enrolled for biometric sign-in, with revoke-one and revoke-all; administrators can inspect and revoke a user's devices from the Users page.

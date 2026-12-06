@@ -137,7 +137,11 @@ fun AppearanceSettingsContent(
  * enrolled inline when it is switched on) and the screenshot block.
  */
 @Composable
-fun PrivacySettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun PrivacySettingsScreen(
+    onBack: () -> Unit,
+    onDeviceGrants: () -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val gating = rememberSettingsGating()
     SettingsScaffold(
@@ -155,6 +159,8 @@ fun PrivacySettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hil
             onAutoLockDelayChange = viewModel::setAutoLockDelay,
             onBlockScreenshotsChange = viewModel::setBlockScreenshots,
             onRemoveBiometricSignIn = viewModel::removeBiometricSignIn,
+            showDeviceGrants = gating.deviceGrantSignInSupported,
+            onDeviceGrants = onDeviceGrants,
             modifier = padding
         )
     }
@@ -167,7 +173,9 @@ fun PrivacySettingsContent(
     onAppLockChange: (Boolean) -> Unit = {},
     onAutoLockDelayChange: (AutoLockDelay) -> Unit = {},
     onBlockScreenshotsChange: (Boolean) -> Unit = {},
-    onRemoveBiometricSignIn: () -> Unit = {}
+    onRemoveBiometricSignIn: () -> Unit = {},
+    showDeviceGrants: Boolean = false,
+    onDeviceGrants: () -> Unit = {}
 ) {
     SettingsColumn(modifier = modifier) {
         // Issue #722: the opt-in local app lock — a biometric / device-PIN check before a persisted
@@ -228,6 +236,16 @@ fun PrivacySettingsContent(
                 text = stringResource(res),
                 color = androidx.compose.material3.MaterialTheme.colorScheme.error,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
+            )
+        }
+
+        // Issue #3301: manage every device enrolled for biometric sign-in.
+        // Reached from another session too, so a lost phone can be revoked.
+        if (showDeviceGrants) {
+            SettingsNavigationRow(
+                title = stringResource(R.string.settings_device_grants_title),
+                supporting = stringResource(R.string.settings_device_grants_row_summary),
+                onClick = onDeviceGrants
             )
         }
 

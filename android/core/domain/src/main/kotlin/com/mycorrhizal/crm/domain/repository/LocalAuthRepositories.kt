@@ -153,7 +153,28 @@ interface DeviceGrantRepository {
 
     /** POST /api/v1/auth/device/grants/revoke-all — the lost-phone path. */
     suspend fun revokeAllDeviceGrants(): Result<Unit>
+
+    /**
+     * GET /api/v1/auth/device/grants — the devices enrolled for biometric
+     * sign-in on this account. Revoked rows are omitted.
+     */
+    suspend fun listDeviceGrants(): Result<List<DeviceGrantSummary>>
+
+    /**
+     * DELETE /api/v1/auth/device/grants/{id} — revoke one enrolled device.
+     * Its next grant exchange fails closed.
+     */
+    suspend fun revokeDeviceGrant(id: Long): Result<Unit>
 }
+
+/** One enrolled device as shown in the Settings management list. */
+data class DeviceGrantSummary(
+    val id: Long,
+    val label: String,
+    val createdAt: String?,
+    val lastUsedAt: String?,
+    val revokedAt: String?
+)
 
 /** A freshly-minted device grant (the plaintext appears exactly once). */
 data class DeviceGrantCreated(val id: Long, val label: String, val token: String)

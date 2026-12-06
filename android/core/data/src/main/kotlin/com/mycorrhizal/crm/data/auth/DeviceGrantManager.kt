@@ -5,6 +5,7 @@ import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.DeviceGrantCreated
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
+import com.mycorrhizal.crm.domain.repository.DeviceGrantSummary
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.network.ApiClient
 import javax.inject.Inject
@@ -160,6 +161,23 @@ class DeviceGrantManager @Inject constructor(
     }
 
     override suspend fun revokeAllDeviceGrants(): Result<Unit> = api.revokeAllDeviceGrants().map {}
+
+    /** The account's enrolled devices, for the Settings management list. */
+    override suspend fun listDeviceGrants(): Result<List<DeviceGrantSummary>> =
+        api.listDeviceGrants().map { grants ->
+            grants.map { grant ->
+                DeviceGrantSummary(
+                    id = grant.id,
+                    label = grant.label.orEmpty(),
+                    createdAt = grant.createdAt,
+                    lastUsedAt = grant.lastUsedAt,
+                    revokedAt = grant.revokedAt
+                )
+            }
+        }
+
+    /** Revoke one enrolled device; its next exchange fails closed server-side. */
+    override suspend fun revokeDeviceGrant(id: Long): Result<Unit> = api.revokeDeviceGrant(id)
 
     /** The profile whose credential every per-profile grant operation targets. */
     private suspend fun activeProfileId(): String? = sessionManager.activeProfileId()

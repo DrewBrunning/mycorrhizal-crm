@@ -767,6 +767,25 @@
     <string name="settings_biometric_signin_enabled">Biometrische Anmeldung ist für dieses Gerät aktiv</string>
     <string name="settings_biometric_signin_remove">Biometrische Anmeldung deaktivieren</string>
     <string name="biometric_remove_error">Biometrische Anmeldung konnte nicht deaktiviert werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
+    <string name="settings_device_grants_title">Registrierte Geräte</string>
+    <string name="settings_device_grants_unknown">Unbekannt</string>
+    <string name="settings_device_grants_row_summary">Geräte anzeigen und widerrufen, die für die biometrische Anmeldung registriert sind</string>
+    <string name="settings_device_grants_empty">Keine registrierten Geräte</string>
+    <string name="settings_device_grants_empty_body">Geräte, die für die biometrische Anmeldung registriert sind, erscheinen hier.</string>
+    <string name="settings_device_grants_created">Registriert am %1$s</string>
+    <string name="settings_device_grants_last_used">Zuletzt verwendet am %1$s</string>
+    <string name="settings_device_grants_never_used">Nie</string>
+    <string name="settings_device_grants_unnamed">Unbenanntes Gerät</string>
+    <string name="settings_device_grants_revoke">Widerrufen</string>
+    <string name="settings_device_grants_revoking">Wird widerrufen…</string>
+    <string name="settings_device_grants_revoke_all">Alle Geräte widerrufen</string>
+    <string name="settings_device_grants_revoke_all_title">Alle Geräte widerrufen?</string>
+    <string name="settings_device_grants_revoke_all_body">Jedes für die biometrische Anmeldung registrierte Gerät muss sich wieder mit einem Passwort anmelden.</string>
+    <string name="settings_device_grants_revoke_all_confirm">Alle widerrufen</string>
+    <plurals name="settings_device_grants_revoke_all_success">
+        <item quantity="one">%1$d Gerät widerrufen</item>
+        <item quantity="other">%1$d Geräte widerrufen</item>
+    </plurals>
 
     <!-- Settings: webhooks (M25) -->
     <string name="settings_webhooks_title">Webhooks</string>

@@ -106,7 +106,7 @@ func ListDeviceGrants(c *gin.Context) {
 	}
 
 	var grants []models.DeviceGrant
-	if err := db.Where("user_id = ?", userID).
+	if err := db.Where("user_id = ? AND revoked_at IS NULL", userID).
 		Order("created_at DESC").
 		Find(&grants).Error; err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("query"))

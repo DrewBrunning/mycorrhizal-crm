@@ -2687,6 +2687,26 @@
     "revokeOthersButton": "Log out all other devices",
     "empty": "No active sessions"
   },
+  "deviceGrants": {
+    "title": "Enrolled devices",
+    "description": "Devices enrolled for biometric sign-in. Revoke any you don't recognise; the device must sign in with a password again.",
+    "loadError": "Failed to load enrolled devices",
+    "empty": "No enrolled devices",
+    "device": "Device",
+    "created": "Enrolled",
+    "lastUsed": "Last used",
+    "neverUsed": "Never",
+    "actions": "Actions",
+    "unnamed": "Unnamed device",
+    "revoke": "Revoke",
+    "revokeNamed": "Revoke {{device}}",
+    "revokeSuccess": "Device revoked",
+    "revokeError": "Failed to revoke the device",
+    "revokeAllButton": "Revoke all devices",
+    "revokeAllSuccess_one": "{{count}} device revoked",
+    "revokeAllSuccess_other": "{{count}} devices revoked",
+    "revokeAllError": "Failed to revoke enrolled devices"
+  },
   "users": {
     "title": "User Management",
     "loadError": "Failed to load users",
@@ -2738,7 +2758,30 @@
     "resetTwoFactorError": "Failed to reset two-factor authentication",
     "triggerReminders": "Send Reminder Emails",
     "triggerRemindersSuccess": "Reminder emails sent successfully",
-    "triggerRemindersError": "Failed to send reminder emails"
+    "triggerRemindersError": "Failed to send reminder emails",
+    "deviceGrants": {
+      "action": "Enrolled devices",
+      "title": "Enrolled devices for {{username}}",
+      "description": "Devices enrolled for biometric sign-in. Revoke any lost or stolen device; its next exchange fails and it must sign in with a password.",
+      "loadError": "Failed to load enrolled devices",
+      "empty": "No enrolled devices",
+      "device": "Device",
+      "created": "Enrolled",
+      "lastUsed": "Last used",
+      "neverUsed": "Never",
+      "actions": "Actions",
+      "unnamed": "Unnamed device",
+      "revoke": "Revoke",
+      "revokeNamed": "Revoke {{device}}",
+      "revokeSuccess": "Device revoked",
+      "revokeError": "Failed to revoke the device",
+      "revokeAllButton": "Revoke all devices",
+      "revokeAllSuccess_one": "{{count}} device revoked",
+      "revokeAllSuccess_other": "{{count}} devices revoked",
+      "revokeAllError": "Failed to revoke enrolled devices",
+      "close": "Close",
+      "actionNamed": "Manage enrolled devices for {{name}}"
+    }
   },
   "contactMerge": {
     "title": "Merge Contacts",

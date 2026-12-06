@@ -841,6 +841,25 @@
     <string name="settings_biometric_signin_enabled">Biometric sign-in is on for this device</string>
     <string name="settings_biometric_signin_remove">Turn off biometric sign-in</string>
     <string name="biometric_remove_error">Couldn\'t turn off biometric sign-in. Check your connection and try again.</string>
+    <string name="settings_device_grants_title">Enrolled devices</string>
+    <string name="settings_device_grants_unknown">Unknown</string>
+    <string name="settings_device_grants_row_summary">See and revoke devices enrolled for biometric sign-in</string>
+    <string name="settings_device_grants_empty">No enrolled devices</string>
+    <string name="settings_device_grants_empty_body">Devices enrolled for biometric sign-in appear here.</string>
+    <string name="settings_device_grants_created">Enrolled %1$s</string>
+    <string name="settings_device_grants_last_used">Last used %1$s</string>
+    <string name="settings_device_grants_never_used">Never</string>
+    <string name="settings_device_grants_unnamed">Unnamed device</string>
+    <string name="settings_device_grants_revoke">Revoke</string>
+    <string name="settings_device_grants_revoking">Revoking…</string>
+    <string name="settings_device_grants_revoke_all">Revoke all devices</string>
+    <string name="settings_device_grants_revoke_all_title">Revoke all devices?</string>
+    <string name="settings_device_grants_revoke_all_body">Every device enrolled for biometric sign-in will have to sign in with a password again.</string>
+    <string name="settings_device_grants_revoke_all_confirm">Revoke all</string>
+    <plurals name="settings_device_grants_revoke_all_success">
+        <item quantity="one">%1$d device revoked</item>
+        <item quantity="other">%1$d devices revoked</item>
+    </plurals>
 
     <!-- Settings: webhooks (M25) -->
     <string name="settings_webhooks_title">Webhooks</string>

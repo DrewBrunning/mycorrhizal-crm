@@ -6,8 +6,10 @@ import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.DeviceGrantCreated
+import com.mycorrhizal.crm.domain.repository.DeviceGrantSummary
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
+import com.mycorrhizal.crm.model.network.DeviceGrant
 import com.mycorrhizal.crm.model.network.DeviceGrantCreateResponse
 import com.mycorrhizal.crm.network.ApiClient
 import io.mockk.coEvery
@@ -385,5 +387,63 @@ class DeviceGrantManagerTest {
         val result = h.manager.createDeviceGrant("Pixel")
 
         assertTrue(result.isFailure)
+    }
+
+    @Test
+    fun `listDeviceGrants maps server rows to the management summaries`() = runTest {
+        val h = Harness()
+        coEvery { h.api.listDeviceGrants() } returns Result.success(
+            listOf(
+                DeviceGrant(
+                    id = 7,
+                    label = "Pixel 8a",
+                    createdAt = "2026-11-01T10:00:00Z",
+                    lastUsedAt = "2026-12-01T09:00:00Z"
+                ),
+                DeviceGrant(id = 8, label = null, createdAt = "2026-10-01T10:00:00Z")
+            )
+        )
+
+        val result = h.manager.listDeviceGrants().getOrThrow()
+
+        assertEquals(
+            listOf(
+                DeviceGrantSummary(
+                    id = 7,
+                    label = "Pixel 8a",
+                    createdAt = "2026-11-01T10:00:00Z",
+                    lastUsedAt = "2026-12-01T09:00:00Z",
+                    revokedAt = null
+                ),
+                DeviceGrantSummary(
+                    id = 8,
+                    label = "",
+                    createdAt = "2026-10-01T10:00:00Z",
+                    lastUsedAt = null,
+                    revokedAt = null
+                )
+            ),
+            result
+        )
+    }
+
+    @Test
+    fun `listDeviceGrants propagates a server failure`() = runTest {
+        val h = Harness()
+        coEvery { h.api.listDeviceGrants() } returns Result.failure(Exception("network"))
+
+        assertTrue(h.manager.listDeviceGrants().isFailure)
+    }
+
+    @Test
+    fun `revokeDeviceGrant delegates to the network and propagates its result`() = runTest {
+        val h = Harness()
+        coEvery { h.api.revokeDeviceGrant(7L) } returns Result.success(Unit)
+
+        assertTrue(h.manager.revokeDeviceGrant(7L).isSuccess)
+        coVerify { h.api.revokeDeviceGrant(7L) }
+
+        coEvery { h.api.revokeDeviceGrant(8L) } returns Result.failure(Exception("revoked"))
+        assertTrue(h.manager.revokeDeviceGrant(8L).isFailure)
     }
 }

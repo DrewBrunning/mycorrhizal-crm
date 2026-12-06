@@ -159,6 +159,7 @@ import com.mycorrhizal.crm.feature.settings.ContactsFieldsSettingsScreen
 import com.mycorrhizal.crm.feature.settings.CustomExportScreen
 import com.mycorrhizal.crm.feature.settings.CustomLinkActionsScreen
 import com.mycorrhizal.crm.feature.settings.DataScreen
+import com.mycorrhizal.crm.feature.settings.DeviceGrantsScreen
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionFormScreen
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionsScreen
 import com.mycorrhizal.crm.feature.settings.GeoPulseSettingsScreen
@@ -2119,7 +2120,14 @@ private fun AppNavGraph(
             )
         }
         composable(SettingsRoutes.PRIVACY) {
-            PrivacySettingsScreen(onBack = { navController.popBackStack() })
+            PrivacySettingsScreen(
+                onBack = { navController.popBackStack() },
+                onDeviceGrants = { navController.navigate(SettingsRoutes.DEVICE_GRANTS) }
+            )
+        }
+        // Issue #3301: enrolled biometric devices (device grants).
+        composable(SettingsRoutes.DEVICE_GRANTS) {
+            DeviceGrantsScreen(onBack = { navController.popBackStack() })
         }
         composable(SettingsRoutes.CONTACTS_FIELDS) {
             ContactsFieldsSettingsScreen(
