@@ -82,6 +82,7 @@ import ImmichSettings from './components/ImmichSettings';
 import LinkFieldTypesSettings from './components/LinkFieldTypesSettings';
 import NextcloudSettings from './components/NextcloudSettings';
 import NotificationSettings from './components/NotificationSettings';
+import PageHeader from './components/PageHeader';
 import PaperlessSettings from './components/PaperlessSettings';
 import PasskeySettings from './components/PasskeySettings';
 import SeafileSettings from './components/SeafileSettings';
@@ -444,9 +445,7 @@ export default function SettingsPage() {
 
   return (
     <Box sx={{ maxWidth: 960, mx: 'auto', mt: 2, p: 2 }}>
-      <Typography variant="h5" component="h1" gutterBottom sx={{ mb: 1.5 }}>
-        {t('settings.title')}
-      </Typography>
+      <PageHeader title={t('settings.title')} sx={{ mb: 1.5 }} />
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>

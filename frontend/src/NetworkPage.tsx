@@ -13,7 +13,6 @@ import {
   type SelectChangeEvent,
   Switch,
   TextField,
-  Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
@@ -26,6 +25,7 @@ import EditTimelineItemDialog from './components/EditTimelineItemDialog';
 import NetworkGraph from './components/NetworkGraph';
 import NetworkLegend from './components/NetworkLegend';
 import NetworkListView from './components/NetworkListView';
+import PageHeader from './components/PageHeader';
 import { useCircles } from './hooks/useCircles';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useGraph } from './hooks/useGraph';
@@ -291,9 +291,7 @@ export default function NetworkPage() {
         maxWidth: '100%',
       }}
     >
-      <Typography variant="h5" component="h1" gutterBottom sx={{ mb: 2 }}>
-        {t('network.title')}
-      </Typography>
+      <PageHeader title={t('network.title')} sx={{ mb: 2 }} />
       {loading && <LinearProgress sx={{ mb: 1 }} />}
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>

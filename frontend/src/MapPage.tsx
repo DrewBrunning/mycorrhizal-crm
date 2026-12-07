@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { getMapConfig, getMapPoints, type MapPoint } from './api/map';
 import ContactMap from './components/ContactMap';
 import MapPointList from './components/MapPointList';
+import PageHeader from './components/PageHeader';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { handleFetchError } from './utils/errorHandler';
 
@@ -41,9 +42,7 @@ export default function MapPage() {
 
   return (
     <Box>
-      <Typography variant="h4" component="h1" gutterBottom>
-        {t('map.title')}
-      </Typography>
+      <PageHeader title={t('map.title')} />
       {error && <Alert severity="error">{error}</Alert>}
       {!error && (styleUrl === null || points === null) && (
         <Box role="status" aria-label={t('common.loading')} sx={{ display: 'flex', mt: 4 }}>

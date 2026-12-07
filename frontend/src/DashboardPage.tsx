@@ -47,6 +47,7 @@ import DataDecayOverdueList from './components/DataDecayOverdueList';
 import FormattedDate from './components/FormattedDate';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import OverdueCadenceList from './components/OverdueCadenceList';
+import PageHeader from './components/PageHeader';
 import ReachOutSuggestionsList from './components/ReachOutSuggestionsList';
 import { ReminderDueChip, ReminderGroups } from './components/ReminderGroups';
 import SyncConflictList from './components/SyncConflictList';
@@ -356,9 +357,7 @@ function DashboardPage() {
   if (loading) {
     return (
       <Box sx={{ maxWidth: 1400, mx: 'auto', mt: 2, p: 2 }}>
-        <Typography variant="h5" component="h1" gutterBottom>
-          {t('dashboard.title')}
-        </Typography>
+        <PageHeader title={t('dashboard.title')} />
         <Box
           sx={{
             ...dashboardGridSx,
@@ -385,6 +384,7 @@ function DashboardPage() {
   if (error) {
     return (
       <Box sx={{ maxWidth: 1400, mx: 'auto', mt: 2, p: 2 }}>
+        <PageHeader title={t('dashboard.title')} />
         <Alert
           severity="error"
           action={
@@ -409,14 +409,7 @@ function DashboardPage() {
 
   return (
     <Box sx={{ maxWidth: 1400, mx: 'auto', mt: 2, p: 2 }}>
-      <Typography
-        variant="h5"
-        component="h1"
-        gutterBottom
-        sx={{ mb: summaryParts.length > 0 ? 0.5 : 2 }}
-      >
-        {t('dashboard.title')}
-      </Typography>
+      <PageHeader title={t('dashboard.title')} sx={{ mb: summaryParts.length > 0 ? 0.5 : 2 }} />
       {summaryParts.length > 0 && (
         <Typography
           variant="body2"
