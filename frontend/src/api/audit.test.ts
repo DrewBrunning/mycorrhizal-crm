@@ -199,6 +199,8 @@ test('AUDIT_ENTITY_TYPES mirrors the backend enum exactly', () => {
     'tag',
     'household',
     'reminder',
+    // Custom-field definitions (ADR 0046).
+    'field_definition',
     // Auth/admin lifecycle entities (issue #381).
     'user',
     'auth',

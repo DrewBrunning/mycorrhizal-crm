@@ -368,6 +368,10 @@ type AccountBundleFieldDefinition struct {
 	Sensitivity string           `json:"sensitivity"`
 	Position    int              `json:"position"`
 	Group       string           `json:"group"`
+	// RetiredAt preserves ADR 0046 retirement state across a bundle restore.
+	// Absent (nil) means active, so bundles written before the field existed
+	// import as active.
+	RetiredAt *time.Time `json:"retired_at,omitempty"`
 }
 
 // AccountBundleFieldValue is one custom-field value; the definition is

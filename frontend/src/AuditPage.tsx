@@ -67,6 +67,8 @@ const OPERATION_COLORS: Record<AuditEvent['operation'], 'success' | 'info' | 'er
   // Issue #2002: contact trash.
   restore: 'success',
   purge: 'error',
+  // ADR 0046: a custom-field definition retired (values kept).
+  retire: 'info',
 };
 
 // T60: the read-only audit

@@ -49,6 +49,8 @@ const (
 	// from, the trash (entity = the contact).
 	AuditOpRestore = "restore"
 	AuditOpPurge   = "purge"
+	// ADR 0046 decision 4: a custom-field definition retired (values kept).
+	AuditOpRetire = "retire"
 	// Issue #2291, ADR 0042 decision 11: standing-share lifecycle operations,
 	// pinned by migration 000092's CHECK (create/update/revoke already exist).
 	AuditOpAccept    = "accept"
@@ -72,6 +74,9 @@ const (
 	AuditEntityTag       = "tag"
 	AuditEntityHousehold = "household"
 	AuditEntityReminder  = "reminder"
+	// AuditEntityFieldDefinition is a custom-field definition (ADR 0046
+	// decision 4); create/update/retire/restore/purge record under it.
+	AuditEntityFieldDefinition = "field_definition"
 	// AuditEntityShareGrant is a standing-share grant (ADR 0042, issue #2290).
 	AuditEntityShareGrant = "share_grant"
 	// AuditEntityContactShare is a one-time contact share (issue #2294).

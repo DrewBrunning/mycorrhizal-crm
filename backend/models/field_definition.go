@@ -107,6 +107,13 @@ type FieldDefinition struct {
 	// end-of-list and ReorderFieldDefinitions renumbers 0..N-1.
 	Position int `gorm:"not null;default:0" json:"position"`
 
+	// RetiredAt is the lifecycle marker from ADR 0046 decision 1: nil means
+	// active, a timestamp means retired. It is deliberately a nullable column
+	// rather than gorm.DeletedAt -- a retired definition keeps its key and its
+	// FieldValue rows and can be restored by clearing this field. Normal list,
+	// projection, export and search queries use the active helpers below.
+	RetiredAt *time.Time `gorm:"column:retired_at" json:"retired_at,omitempty"`
+
 	// Group is an optional, display-only label clients bucket definitions by
 	// (issue #1730), e.g. "Travel profile". Empty string means ungrouped. It is
 	// just a shared string -- no group entity, no rename cascade -- and is never
@@ -128,6 +135,36 @@ func (fd *FieldDefinition) BeforeCreate(tx *gorm.DB) error {
 		fd.ID = uuid.New().String()
 	}
 	return nil
+}
+
+// IsRetired reports whether the definition is outside the active set. A nil
+// retired_at is active, including rows migrated from before ADR 0046.
+func (fd *FieldDefinition) IsRetired() bool {
+	return fd.RetiredAt != nil
+}
+
+// ActiveFieldDefinitions scopes a FieldDefinition query to active rows. This
+// predicate is the single shared definition query ADR 0046 decision 5 calls
+// for; projections, exports, search, reorder and value writers must use it
+// rather than spelling "retired_at IS NULL" themselves.
+func ActiveFieldDefinitions(db *gorm.DB) *gorm.DB {
+	return db.Where("retired_at IS NULL")
+}
+
+// RetiredFieldDefinitions scopes a query to retired rows (the Settings retired
+// section and purge paths).
+func RetiredFieldDefinitions(db *gorm.DB) *gorm.DB {
+	return db.Where("retired_at IS NOT NULL")
+}
+
+// ActiveFieldDefinitionsForUser is the user-scoped form of the active helper.
+func ActiveFieldDefinitionsForUser(db *gorm.DB, userID uint) *gorm.DB {
+	return ActiveFieldDefinitions(db.Where("user_id = ?", userID))
+}
+
+// RetiredFieldDefinitionsForUser is the user-scoped form of the retired helper.
+func RetiredFieldDefinitionsForUser(db *gorm.DB, userID uint) *gorm.DB {
+	return RetiredFieldDefinitions(db.Where("user_id = ?", userID))
 }
 
 // FieldValue is the data half  -- one typed value of a FieldDefinition

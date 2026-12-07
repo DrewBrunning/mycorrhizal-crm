@@ -12400,6 +12400,7 @@
             "tag",
             "household",
             "reminder",
+            "field_definition",
             "share_grant",
             "user",
             "auth",
@@ -12444,7 +12445,8 @@
             "accept",
             "decline",
             "expire",
-            "reconfirm"
+            "reconfirm",
+            "retire"
           ]
         },
         {
@@ -18667,6 +18669,11 @@
           "name": "projection",
           "type": "string",
           "required": true
+        },
+        {
+          "name": "retired_at",
+          "type": "string",
+          "required": false
         },
         {
           "name": "sensitivity",

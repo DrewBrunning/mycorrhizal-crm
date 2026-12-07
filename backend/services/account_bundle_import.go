@@ -266,6 +266,7 @@ func MapAccountBundle(bundle *models.AccountBundle) *ImportSourcePlan {
 			Sensitivity: d.Sensitivity,
 			Position:    d.Position,
 			Group:       d.Group,
+			RetiredAt:   d.RetiredAt,
 		})
 	}
 

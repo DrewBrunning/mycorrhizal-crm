@@ -30,6 +30,7 @@ type MappedFieldDefinition struct {
 	Sensitivity string
 	Position    int
 	Group       string
+	RetiredAt   *time.Time
 }
 
 // MappedReminderCompletion is one reminder completion.
@@ -146,6 +147,7 @@ func importFieldDefinitions(tx *gorm.DB, userID uint, plan *ImportSourcePlan, im
 			Sensitivity: d.Sensitivity,
 			Position:    d.Position,
 			Group:       d.Group,
+			RetiredAt:   d.RetiredAt,
 		}
 		if err := tx.Create(&def).Error; err != nil {
 			if strings.Contains(err.Error(), "UNIQUE constraint failed") && def.Key != "" {
