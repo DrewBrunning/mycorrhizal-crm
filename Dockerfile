@@ -171,6 +171,12 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 # 2026-12-01 (alpine-pin-bump, automated): nginx 1.30.8-r0 -> 1.30.8-r1, libssl3 3.5.9-r1 -> 3.5.9-r2, libcrypto3 3.5.9-r1 -> 3.5.9-r2. Alpine pruned the old version from the index.
 # 2026-12-01 (second bump): libssl3 3.5.9-r2 -> 3.5.10-r0, libcrypto3 3.5.9-r2 -> 3.5.10-r0. Alpine pruned 3.5.9-r2 within hours of the first bump (#3128, #3129).
 # 2026-12-06 (alpine-pin-bump, automated): nginx 1.30.8-r1 -> 1.30.8-r2. Alpine pruned the old version from the index.
+# 2026-12-06 (issue #3328): busybox pinned explicitly, above the 1.37.0-r31 the
+# base image ships, for CVE-2026-140044 -- caught by the v1.8.1 publish scan
+# (exit-code: 1 on fixed CRITICAL/HIGH). r32 is in the same alpine/v3.24/main
+# index and upgrades busybox, busybox-binsh and ssl_client together. Exact pin,
+# like the rest of this list (DL3018); if Alpine prunes r32 the build fails
+# loudly and the pin is bumped, as with libssl3 above (#1062/#1131).
 RUN apk add --no-cache \
     ca-certificates=20261020-r0 \
     tzdata=2026f-r0 \
@@ -181,6 +187,7 @@ RUN apk add --no-cache \
     libssl3=3.5.10-r0 \
     libcrypto3=3.5.10-r0 \
     zlib=1.4-r0 \
+    busybox=1.37.0-r32 \
     && rm -f /var/log/apk.log \
     && find / -xdev -type f \( -perm -4000 -o -perm -2000 \) -exec chmod a-s {} +
 
