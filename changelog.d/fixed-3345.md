@@ -1,0 +1,1 @@
+- **Retired custom fields keep their data when other fields change** ([#3345](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3345)): contact and entity edits, bulk updates, merges, imports and account-bundle restores no longer delete values belonging to a retired field, and the values return when the field is restored.

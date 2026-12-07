@@ -64,7 +64,7 @@ func buildBulkFieldUpdate(db *gorm.DB, userID uint, photoDir string, in models.B
 		return u, nil
 	}
 	var defs []models.FieldDefinition
-	if err := db.Where("user_id = ?", userID).Find(&defs).Error; err != nil {
+	if err := models.ActiveFieldDefinitionsForUser(db, userID).Find(&defs).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve field definitions").WithError(err)
 	}
 	defByID := make(map[string]models.FieldDefinition, len(defs))

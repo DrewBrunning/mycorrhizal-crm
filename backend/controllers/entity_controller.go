@@ -473,9 +473,8 @@ func ListEntityFieldValues(c *gin.Context) {
 }
 
 // ReplaceEntityFieldValues handles PUT /entities/:id/field-values: the
-// full-replace twin of ReplaceContactFieldValues. Each value's definition must
-// be the caller's own and target this entity's kind; values are validated by
-// services.ValidateFieldValue.
+// full-replace twin of ReplaceContactFieldValues, sharing the service rule
+// that only active definitions absent from the payload are deleted (ADR 0046).
 func ReplaceEntityFieldValues(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := currentUserID(c)
@@ -491,70 +490,10 @@ func ReplaceEntityFieldValues(c *gin.Context) {
 		apperrors.AbortWithError(c, verr)
 		return
 	}
-	var defs []models.FieldDefinition
-	if err := db.Where("user_id = ?", userID).Find(&defs).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve field definitions").WithError(err))
-		return
-	}
-	defByID := make(map[string]models.FieldDefinition, len(defs))
-	for _, d := range defs {
-		defByID[d.ID] = d
-	}
-	seen := map[string]bool{}
-	for _, fv := range input.FieldValues {
-		def, found := defByID[fv.FieldDefinitionID]
-		if !found {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("field_definition_id", "unknown or not-owned field definition").WithReason(apperrors.ReasonContactFieldDefinitionUnknown, nil))
-			return
-		}
-		if def.Target != e.Kind {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("field_definition_id", "field definition does not target this kind of entity").WithReason(apperrors.ReasonContactFieldDefinitionTargetMismatch, nil))
-			return
-		}
-		if seen[fv.FieldDefinitionID] {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("field_definition_id", "duplicate field definition").WithReason(apperrors.ReasonContactFieldValueInvalid, map[string]any{"reason": "duplicate field definition"}))
-			return
-		}
-		seen[fv.FieldDefinitionID] = true
-		if err := services.ValidateFieldValue(def, fv.Value); err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("value", err.Error()).WithReason(apperrors.ReasonContactFieldValueInvalid, map[string]any{"reason": err.Error()}))
-			return
-		}
-	}
-	txErr := db.Transaction(func(tx *gorm.DB) error {
-		del := tx.Where("entity_id = ? AND user_id = ?", e.ID, userID)
-		if len(input.FieldValues) > 0 {
-			del = del.Where("field_definition_id NOT IN ?", incomingDefIDs(input.FieldValues))
-		}
-		if err := del.Delete(&models.FieldValue{}).Error; err != nil {
-			return err
-		}
-		for _, fv := range input.FieldValues {
-			var existing models.FieldValue
-			err := tx.Where("field_definition_id = ? AND entity_id = ? AND user_id = ?", fv.FieldDefinitionID, e.ID, userID).First(&existing).Error
-			switch {
-			case err == nil:
-				existing.Value = fv.Value
-				if err := tx.Save(&existing).Error; err != nil {
-					return err
-				}
-			case errors.Is(err, gorm.ErrRecordNotFound):
-				if err := tx.Create(&models.FieldValue{FieldDefinitionID: fv.FieldDefinitionID, UserID: userID, EntityID: e.ID, Value: fv.Value}).Error; err != nil {
-					return err
-				}
-			default:
-				return err
-			}
-		}
-		return nil
-	})
-	if txErr != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save field values").WithError(txErr))
-		return
-	}
-	values := []models.FieldValue{}
-	if err := db.Where("entity_id = ? AND user_id = ?", e.ID, userID).Find(&values).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve field values").WithError(err))
+	values, appErr := services.NewCustomFieldService(db).ReplaceFieldValues(
+		c.Request.Context(), userID, e.ID, e.Kind, input.FieldValues)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Field values saved successfully", "field_values": values})

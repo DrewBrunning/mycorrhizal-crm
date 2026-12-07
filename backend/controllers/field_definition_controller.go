@@ -305,21 +305,9 @@ func ListContactFieldValues(c *gin.Context) {
 }
 
 // ReplaceContactFieldValues is the write side of the nested field-values
-// surface: full-replace of the contact's FieldValues for the authenticated
-// user's definitions. The request body carries the complete desired set; any
-// existing value on this contact for a definition NOT in the payload is
-// deleted, matching the "CardDAV/REST writes are full-overwrite by design"
-// convention this codebase already pins for contact writes (and the merge
-// service's FieldValue handling, contact_merge_service.go). Runs in a
-// transaction so the delete/upsert set commits atomically.
-//
-// Every value is validated against its definition via
-// services.ValidateFieldValue before any write: a type mismatch (e.g. a
-// number value for a string field, an element outside an enum's allowed
-// values) is a 400 with the definition's key and the specific failure, never
-// a 500. A FieldDefinitionID that is not one of the user's own definitions is
-// rejected as invalid input (never silently accepted -- ownership scoping,
-// the same rule every handler in this codebase follows).
+// surface. The full-replace rule now lives in CustomFieldService: it deletes
+// only ACTIVE definitions of the contact target that are absent from the
+// payload, preserving retired values (ADR 0046 decision 5).
 func ReplaceContactFieldValues(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := currentUserID(c)
@@ -338,108 +326,14 @@ func ReplaceContactFieldValues(c *gin.Context) {
 		return
 	}
 
-	// Load the user's definitions once, keyed by ID, so ownership checking
-	// and value validation share a single lookup instead of N+1 queries.
-	var defs []models.FieldDefinition
-	if err := db.Where("user_id = ?", userID).Find(&defs).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve field definitions").WithError(err))
-		return
-	}
-	defByID := make(map[string]models.FieldDefinition, len(defs))
-	for _, d := range defs {
-		defByID[d.ID] = d
-	}
-
-	incoming := make([]models.FieldValueInput, len(input.FieldValues))
-	for i, fv := range input.FieldValues {
-		def, ok := defByID[fv.FieldDefinitionID]
-		if !ok {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("field_definition_id", "unknown or not-owned field definition").WithReason(apperrors.ReasonContactFieldDefinitionUnknown, nil))
-			return
-		}
-		if def.Target != models.FieldDefinitionTargetContact {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("field_definition_id", "field definition does not target contacts").WithReason(apperrors.ReasonContactFieldDefinitionTargetMismatch, nil))
-			return
-		}
-		if err := services.ValidateFieldValue(def, fv.Value); err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("value", err.Error()).WithReason(apperrors.ReasonContactFieldValueInvalid, map[string]any{"reason": err.Error()}))
-			return
-		}
-		incoming[i] = fv
-	}
-
-	txErr := db.Transaction(func(tx *gorm.DB) error {
-		// Remove values whose definition is no longer in the payload. When
-		// the payload is empty, every existing value is out-of-set, so
-		// delete all values for the contact — the explicit WHERE catches
-		// this case rather than relying on NOT IN () semantics, which GORM
-		// does not support (it replaces empty slices with NULL).
-		if len(incoming) == 0 {
-			if err := tx.Where(
-				"entity_id = ? AND user_id = ?",
-				contact.VCardUID, userID,
-			).Delete(&models.FieldValue{}).Error; err != nil {
-				return err
-			}
-		} else {
-			if err := tx.Where(
-				"entity_id = ? AND user_id = ? AND field_definition_id NOT IN ?",
-				contact.VCardUID, userID,
-				incomingDefIDs(incoming),
-			).Delete(&models.FieldValue{}).Error; err != nil {
-				return err
-			}
-		}
-
-		for _, fv := range incoming {
-			var existing models.FieldValue
-			err := tx.Where(
-				"field_definition_id = ? AND entity_id = ?",
-				fv.FieldDefinitionID, contact.VCardUID,
-			).First(&existing).Error
-			switch {
-			case err == nil:
-				existing.Value = fv.Value
-				if err := tx.Save(&existing).Error; err != nil {
-					return err
-				}
-			case errors.Is(err, gorm.ErrRecordNotFound):
-				if err := tx.Create(&models.FieldValue{
-					FieldDefinitionID: fv.FieldDefinitionID,
-					UserID:            userID,
-					EntityID:          contact.VCardUID,
-					Value:             fv.Value,
-				}).Error; err != nil {
-					return err
-				}
-			default:
-				return err
-			}
-		}
-		return nil
-	})
-	if txErr != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save field values").WithError(txErr))
+	values, appErr := services.NewCustomFieldService(db).ReplaceFieldValues(
+		c.Request.Context(), userID, contact.VCardUID, models.FieldDefinitionTargetContact, input.FieldValues)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
 
-	var values []models.FieldValue
-	if err := db.Where("entity_id = ? AND user_id = ?", contact.VCardUID, userID).Find(&values).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve field values").WithError(err))
-		return
-	}
 	c.JSON(http.StatusOK, gin.H{"message": "Field values saved successfully", "field_values": values})
-}
-
-// incomingDefIDs returns the definition IDs in a payload set; used by
-// ReplaceContactFieldValues' delete-absent clause. Returns a non-nil empty
-// slice so the NOT IN (...) query still parses when the payload is empty.
-func incomingDefIDs(incoming []models.FieldValueInput) []string {
-	ids := make([]string, len(incoming))
-	for i, fv := range incoming {
-		ids[i] = fv.FieldDefinitionID
-	}
-	return ids
 }
 
 // resolveOwnedContactByID loads the Contact with the given numeric ID owned

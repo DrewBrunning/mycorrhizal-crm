@@ -9795,9 +9795,10 @@ paths:
       tags:
         - Entities
       description: |
-        Every `field_definition_id` must be the caller's own and target this entity's kind
+        Every `field_definition_id` must be the caller's own active definition and target this entity's kind
         (`contact_field_definition_target_mismatch` otherwise). Values are validated by the definition's
-        type and constraints. An empty array clears every value.
+        type and constraints. An empty array clears every value for the active definitions; values belonging
+        to retired definitions are preserved untouched (ADR 0046).
       requestBody:
         required: true
         content:
@@ -10259,7 +10260,10 @@ paths:
       operationId: replaceContactFieldValues
       tags:
         - Contacts
-      description: An empty field_values array clears every value on the contact.
+      description: >
+        An empty field_values array clears every value on the contact for the
+        active definitions only. Values belonging to retired definitions are
+        preserved untouched (ADR 0046); a retired definition cannot be written.
       requestBody:
         required: true
         content:

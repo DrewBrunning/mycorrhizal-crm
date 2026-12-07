@@ -177,7 +177,9 @@ func buildImportFieldPlan(tx *gorm.DB, userID uint, mappings []models.ImportFiel
 	projectionByName := map[string]models.FieldDefinition{}
 
 	var projected []models.FieldDefinition
-	if err := tx.Where("user_id = ? AND projection LIKE ? AND "+contactTargetSQL, userID, "vcard:%").Find(&projected).Error; err != nil {
+	if err := tx.Model(&models.FieldDefinition{}).
+		Where("user_id = ? AND projection LIKE ? AND "+contactTargetSQL+" AND retired_at IS NULL", userID, "vcard:%").
+		Find(&projected).Error; err != nil {
 		// Best-effort auto-map, same discipline as projectCustomFields
 		// (models/contact_record.go): a lookup failure degrades to "no
 		// auto-match" rather than failing the whole import — including the
@@ -210,7 +212,7 @@ func buildImportFieldPlan(tx *gorm.DB, userID uint, mappings []models.ImportFiel
 			delete(plan, lower)
 		case "map":
 			var def models.FieldDefinition
-			if err := tx.Where("id = ? AND user_id = ?", m.FieldDefinitionID, userID).First(&def).Error; err != nil {
+			if err := tx.Where("id = ? AND user_id = ? AND retired_at IS NULL", m.FieldDefinitionID, userID).First(&def).Error; err != nil {
 				// Never echo GORM's sentence ("record not found", or a schema
 				// error) to the client: log it and return a localizable
 				// contract error naming the property (issue #2909).
@@ -261,12 +263,16 @@ func createOrReuseImportedFieldDefinition(tx *gorm.DB, userID uint, propLower, l
 	}
 
 	var existing models.FieldDefinition
-	err := tx.Where("user_id = ? AND key = ? AND "+contactTargetSQL, userID, key).First(&existing).Error
+	err := tx.Where("user_id = ? AND key = ? AND "+contactTargetSQL+" AND retired_at IS NULL", userID, key).First(&existing).Error
 	if err == nil {
 		return existing, nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return models.FieldDefinition{}, fmt.Errorf("failed to check existing field definition: %v", err)
+	}
+	var retired models.FieldDefinition
+	if findErr := tx.Where("user_id = ? AND key = ? AND "+contactTargetSQL+" AND retired_at IS NOT NULL", userID, key).First(&retired).Error; findErr == nil {
+		return models.FieldDefinition{}, fmt.Errorf("%w: field %q is retired; restore it or use a different key", errInvalidImportFieldMapping, key)
 	}
 
 	if label == "" {

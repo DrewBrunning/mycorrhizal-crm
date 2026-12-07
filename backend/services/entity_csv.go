@@ -286,7 +286,9 @@ func RestoreEntityCSV(ctx context.Context, db *gorm.DB, userID uint, r io.Reader
 		// (entity kind, key) among the account's own, or is reported.
 		for ref, kk := range sections.ValueKeys {
 			var def models.FieldDefinition
-			if tx.Where("user_id = ? AND target = ? AND key = ?", userID, kk[0], kk[1]).First(&def).Error == nil {
+			if tx.Model(&models.FieldDefinition{}).
+				Where("user_id = ? AND target = ? AND key = ? AND retired_at IS NULL", userID, kk[0], kk[1]).
+				First(&def).Error == nil {
 				ids[sourceKindFieldDefinition+"/"+ref] = def.ID
 			}
 		}
