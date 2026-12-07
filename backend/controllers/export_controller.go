@@ -264,7 +264,9 @@ func ExportData(c *gin.Context) {
 	// they replace -- and each contact's row carries the matching FieldValue,
 	// if any.
 	var definitions []models.FieldDefinition
-	if err := db.Where("user_id = ? AND target = ?", userID, models.FieldDefinitionTargetContact).Order("label ASC").Find(&definitions).Error; err != nil {
+	if err := models.ActiveFieldDefinitions(db).
+		Where("user_id = ? AND target = ?", userID, models.FieldDefinitionTargetContact).
+		Order("label ASC").Find(&definitions).Error; err != nil {
 		abortExportError(c, log, "export:csv", "database", "Failed to fetch field definitions for export", err)
 		return
 	}

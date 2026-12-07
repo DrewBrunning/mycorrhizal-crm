@@ -420,7 +420,7 @@ func projectCustomFields(db *gorm.DB, userID uint, vcardUID string, existing []c
 	query := db.Table("field_values").
 		Select("field_values.*, field_definitions.projection").
 		Joins("JOIN field_definitions ON field_definitions.id = field_values.field_definition_id").
-		Where("field_values.user_id = ? AND field_values.entity_id = ? AND field_definitions.user_id = ? AND field_definitions.projection LIKE ?",
+		Where("field_values.user_id = ? AND field_values.entity_id = ? AND field_definitions.user_id = ? AND field_definitions.projection LIKE ? AND field_definitions.retired_at IS NULL",
 			userID, vcardUID, userID, "vcard:%")
 	if !includeSensitive {
 		query = query.Where("field_definitions.sensitivity = ?", RelationshipSensitivityNormal)
