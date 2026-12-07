@@ -1,0 +1,1 @@
+- **Keyboard focus stays visible under the app bar** ([#3333](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3333)): Shift+Tab no longer occasionally leaves the focused control hidden behind the fixed app bar.
