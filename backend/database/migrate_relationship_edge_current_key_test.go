@@ -86,7 +86,8 @@ func TestMigrationRelationshipEdgeCurrentKey(t *testing.T) {
 	// clean schema inverse.
 	cleanPath := filepath.Join(t.TempDir(), "relationship-edge-current-key-clean.db")
 	require.NoError(t, MigrateUp(cleanPath))
-	require.NoError(t, MigrateDown(cleanPath))
+	require.NoError(t, MigrateDown(cleanPath)) // 000099_custom_field_retired_state
+	require.NoError(t, MigrateDown(cleanPath)) // 000098_relationship_edge_current_key
 	cleanDB, err := sql.Open("sqlite", openDSN(cleanPath))
 	require.NoError(t, err)
 	defer cleanDB.Close()

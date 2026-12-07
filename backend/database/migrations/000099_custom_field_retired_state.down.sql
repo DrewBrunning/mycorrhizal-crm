@@ -1,8 +1,10 @@
 -- Reverse 000099: remove the custom-field retirement column and the 'retire'
 -- audit operation. SQLite cannot ALTER a CHECK constraint, so audit_events is
--- rebuilt exactly as the up migration did, preserving rows and chain hashes.
--- Dropping retired_at discards only the lifecycle marker; field_values are
--- not touched.
+-- rebuilt exactly as the up migration did. Destructive by construction, like
+-- the earlier audit-version rollbacks: rows with the now-unrepresentable
+-- 'retire' operation are discarded; every other row and chain hash is
+-- preserved. Dropping retired_at discards only the lifecycle marker;
+-- field_values are not touched.
 
 DROP TRIGGER IF EXISTS audit_events_no_update;
 
@@ -30,7 +32,8 @@ CREATE TABLE audit_events_new (
 );
 
 INSERT INTO audit_events_new (id, created_at, updated_at, entity_type, entity_id, operation, user_id, before_snapshot, hash, prev_hash)
-SELECT id, created_at, updated_at, entity_type, entity_id, operation, user_id, before_snapshot, hash, prev_hash FROM audit_events;
+SELECT id, created_at, updated_at, entity_type, entity_id, operation, user_id, before_snapshot, hash, prev_hash FROM audit_events
+WHERE operation != 'retire';
 
 DROP TABLE audit_events;
 ALTER TABLE audit_events_new RENAME TO audit_events;
