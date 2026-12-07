@@ -1,6 +1,6 @@
 # ADR 0045: Public read-only share links — reject the general capability; keep account-to-account shares and file export
 
-- **Status:** proposed (recommendation: **reject**)
+- **Status:** accepted (decision: **reject** the public-link proposal)
 - **Date:** 2026-12-06
 - **Decides:** issue #3155 ("ADR (exploration): public read-only share links — accept or reject").
 - **Related:** ADR 0030 (feeds — the one deliberate token-bearing export), ADR 0042 (standing shares —
@@ -294,6 +294,12 @@ If those conditions are not met, the answer stays no, and this ADR is the record
   credential; a backend PR for the token, content, headers and rate limits; a web PR for the public page
   and the owner management UI; a security review before any of it ships; and one issue per slice, with
   the security review scheduled first.
+
+## Settled by the maintainer
+
+On 2026-12-06 the maintainer approved the rejection. The decision is final for v1.9.0. Reopening it
+requires the conditions in "When this decision would be revisited", not a preference or a parity
+request. If it is ever reopened, Appendix A is the design brief and the bar.
 
 ## Appendix A — the only acceptable design if the decision is reversed
 
