@@ -127,8 +127,9 @@ Do not add a second `field_definition_changes` table. The audit log already prov
 tamper-evident record of create/update/delete with a redacted before-snapshot, retention, an export
 path and a user-scoped read API. Add:
 
-- `AuditEntityFieldDefinition = "field_definition"` to the entity-type vocabulary and the audit
-  CHECK constraint;
+- `AuditEntityFieldDefinition = "field_definition"` to the entity-type vocabulary (the
+  `entity_type` column has no CHECK constraint; the Go/OpenAPI vocabulary is the pin) and the
+  `operation` CHECK constraint;
 - the lifecycle operation tokens (`retire`; `restore` and `purge` already exist) where they are not
   already permitted;
 - model/service audit hooks for create, update, retire, restore and purge.

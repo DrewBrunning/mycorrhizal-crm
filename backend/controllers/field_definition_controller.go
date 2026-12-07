@@ -175,7 +175,9 @@ func ListFieldDefinitions(c *gin.Context) {
 	var defs []models.FieldDefinition
 	var total int64
 
-	baseQuery := db.Model(&models.FieldDefinition{}).Where("user_id = ?", userID)
+	// Active definitions only (ADR 0046 decision 6); ?include_retired lands with
+	// the retire/restore routes. GetFieldDefinition still returns one by id.
+	baseQuery := models.ActiveFieldDefinitionsForUser(db.Model(&models.FieldDefinition{}), userID)
 	if err := baseQuery.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to count field definitions").WithError(err))
 		return

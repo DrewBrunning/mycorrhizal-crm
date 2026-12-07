@@ -19,6 +19,8 @@ export type AuditEntityType =
   | 'tag'
   | 'household'
   | 'reminder'
+  // Custom-field definitions (ADR 0046).
+  | 'field_definition'
   // Auth/admin lifecycle entities (issue #381).
   | 'user'
   | 'auth'
@@ -36,6 +38,8 @@ export const AUDIT_ENTITY_TYPES: AuditEntityType[] = [
   'tag',
   'household',
   'reminder',
+  // Custom-field definitions (ADR 0046).
+  'field_definition',
   'user',
   'auth',
   'api_token',
@@ -62,7 +66,9 @@ export type AuditOperation =
   | 'role_change'
   // Issue #2002: a contact restored from / purged from the trash.
   | 'restore'
-  | 'purge';
+  | 'purge'
+  // ADR 0046: a custom-field definition retired (values kept).
+  | 'retire';
 
 export interface AuditEvent {
   id: number;

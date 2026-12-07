@@ -574,6 +574,7 @@ func loadBundleCustomFields(db *gorm.DB, userID uint) ([]models.AccountBundleFie
 			Sensitivity: d.Sensitivity,
 			Position:    d.Position,
 			Group:       d.Group,
+			RetiredAt:   d.RetiredAt,
 		})
 	}
 	var vals []models.FieldValue

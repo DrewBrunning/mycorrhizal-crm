@@ -279,10 +279,10 @@ export type AuditEvent = {
   before_snapshot?: string;
   created_at?: string;
   entity_id?: string;
-  entity_type?: 'contact' | 'note' | 'activity' | 'life_event' | 'gift' | 'circle' | 'tag' | 'household' | 'reminder' | 'share_grant' | 'user' | 'auth' | 'api_token' | 'feed';
+  entity_type?: 'contact' | 'note' | 'activity' | 'life_event' | 'gift' | 'circle' | 'tag' | 'household' | 'reminder' | 'field_definition' | 'share_grant' | 'user' | 'auth' | 'api_token' | 'feed';
   hash?: string;
   id?: number;
-  operation?: 'create' | 'update' | 'delete' | 'login' | 'login_failed' | 'register' | 'password_change' | 'password_reset' | 'password_reset_requested' | 'totp_enable' | 'totp_disable' | 'recovery_regenerate' | 'revoke' | 'role_change' | 'two_factor_admin_reset' | 'webauthn_register' | 'webauthn_revoke' | 'restore' | 'purge' | 'accept' | 'decline' | 'expire' | 'reconfirm';
+  operation?: 'create' | 'update' | 'delete' | 'login' | 'login_failed' | 'register' | 'password_change' | 'password_reset' | 'password_reset_requested' | 'totp_enable' | 'totp_disable' | 'recovery_regenerate' | 'revoke' | 'role_change' | 'two_factor_admin_reset' | 'webauthn_register' | 'webauthn_revoke' | 'restore' | 'purge' | 'accept' | 'decline' | 'expire' | 'reconfirm' | 'retire';
   prev_hash?: string;
 };
 
@@ -1639,6 +1639,7 @@ export type FieldDefinition = {
   label: string;
   position: number;
   projection: string;
+  retired_at?: string | null;
   sensitivity: 'normal' | 'private' | 'secret';
   target: 'contact' | 'organisation' | 'place' | 'pet';
   type: 'string' | 'text' | 'number' | 'boolean' | 'date' | 'datetime' | 'uri' | 'email' | 'phone' | 'enum';

@@ -249,6 +249,21 @@ func TestAudit_HookGuardsAndMarshalFailures(t *testing.T) {
 	require.ErrorAs(t, err, &unsupportedErr)
 }
 
+// ADR 0046 decision 4: the audit vocabulary admits the field_definition
+// entity and the retire operation. Without the CHECK migration this insert
+// fails at the database, not in the recorder.
+func TestAudit_FieldDefinitionRetireEventAccepted(t *testing.T) {
+	db := newAuditTestDB(t)
+	user := User{Username: "auditfield", Password: "password123!A", Email: "auditfield@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+
+	RecordAuditEvent(db, AuditEntityFieldDefinition, "def-1", AuditOpRetire, user.ID)
+
+	var event AuditEvent
+	require.NoError(t, db.Where("entity_type = ? AND entity_id = ?", AuditEntityFieldDefinition, "def-1").First(&event).Error)
+	assert.Equal(t, AuditOpRetire, event.Operation)
+}
+
 func uintToStr(id uint) string {
 	return strconv.FormatUint(uint64(id), 10)
 }

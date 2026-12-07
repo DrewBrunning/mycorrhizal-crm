@@ -64,6 +64,9 @@ export interface FieldDefinition {
   // Optional display-only group label (issue #1730); "" means ungrouped.
   // Always present on the wire.
   group: string;
+  // ADR 0046 lifecycle marker: absent/null while active, a timestamp when
+  // retired. Retiring keeps the definition and its values.
+  retired_at?: string | null;
   created_at: string;
   updated_at: string;
 }

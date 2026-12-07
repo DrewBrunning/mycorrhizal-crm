@@ -1,0 +1,1 @@
+- **Custom-field retirement groundwork** ([#3343](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3343)): field definitions can now carry a retired state that bundle export/import preserves, without changing or deleting any existing values.

@@ -20004,9 +20004,9 @@ components:
       properties:
         id: { type: integer }
         created_at: { type: string, format: date-time }
-        entity_type: { type: string, enum: [contact, note, activity, life_event, gift, circle, tag, household, reminder, share_grant, user, auth, api_token, feed] }
+        entity_type: { type: string, enum: [contact, note, activity, life_event, gift, circle, tag, household, reminder, field_definition, share_grant, user, auth, api_token, feed] }
         entity_id: { type: string }
-        operation: { type: string, enum: [create, update, delete, login, login_failed, register, password_change, password_reset, password_reset_requested, totp_enable, totp_disable, recovery_regenerate, revoke, role_change, two_factor_admin_reset, webauthn_register, webauthn_revoke, restore, purge, accept, decline, expire, reconfirm] }
+        operation: { type: string, enum: [create, update, delete, login, login_failed, register, password_change, password_reset, password_reset_requested, totp_enable, totp_disable, recovery_regenerate, revoke, role_change, two_factor_admin_reset, webauthn_register, webauthn_revoke, restore, purge, accept, decline, expire, reconfirm, retire] }
         before_snapshot: { type: string, description: "Redacted JSON of the pre-update/pre-delete state (empty for creates)" }
         hash: { type: string, description: "SHA-256 of (prev_hash || canonical content); the tamper-evident chain link (issue #381)" }
         prev_hash: { type: string, description: "Hash of the preceding audit row (empty for the head of the chain)" }
@@ -21628,6 +21628,11 @@ components:
         projection: { type: string, description: "internal-only, or vcard:X-<NAME>.", pattern: "^(internal-only|vcard:X-[A-Za-z0-9-]+)$", example: "internal-only" }
         sensitivity: { type: string, enum: [normal, private, secret] }
         position: { type: integer, description: "The user's display order for this definition (ascending)." }
+        retired_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: "Null while active; set when the definition is retired (ADR 0046). Retiring keeps the definition and its values; purge is the destructive action."
         group:
           type: string
           maxLength: 100

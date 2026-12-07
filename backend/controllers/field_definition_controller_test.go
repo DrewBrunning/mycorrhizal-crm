@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -128,6 +129,12 @@ func TestListFieldDefinitions(t *testing.T) {
 	alpha := createTestDefinition(t, db, user.ID, "alpha")
 	require.NoError(t, db.Create(&zeta).Error)
 	require.NoError(t, db.Create(&alpha).Error)
+	// A retired definition is outside the default list (ADR 0046 decision 6);
+	// GetFieldDefinition still serves it by id.
+	retiredAt := time.Now().UTC()
+	retired := createTestDefinition(t, db, user.ID, "retired")
+	retired.RetiredAt = &retiredAt
+	require.NoError(t, db.Create(&retired).Error)
 
 	req, _ := http.NewRequest("GET", "/field-definitions", nil)
 	w := httptest.NewRecorder()
@@ -140,7 +147,7 @@ func TestListFieldDefinitions(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	assert.Len(t, body.FieldDefinitions, 2)
-	assert.Equal(t, int64(2), body.Total)
+	assert.Equal(t, int64(2), body.Total, "the total counts active definitions only")
 }
 
 func TestUpdateFieldDefinition(t *testing.T) {
