@@ -51,3 +51,4 @@ ticket backlog moved to GitHub Issues.
 | [0043](0043-reusable-entities.md) | Reusable entities — organisations, places, pets | accepted |
 | [0044](0044-passwordless-passkeys.md) | Passwordless passkeys — a discoverable credential is a first factor | accepted |
 | [0045](0045-public-share-links.md) | Public read-only share links — reject the general capability | accepted (decision: reject) |
+| [0048](0048-android-offline-reads-notes-occasions-gifts.md) | Android offline reads for notes, occasions and gifts | proposed |
