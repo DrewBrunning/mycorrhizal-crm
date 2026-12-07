@@ -88,6 +88,11 @@ revoke it or it expires. The recipient must accept it, can leave or block the se
 asked to re-confirm if the shared content becomes more sensitive. Private and secret data is never
 included. See [ADR 0042](adrs/0042-standing-shares.md).
 
+There is **no public or anonymous link** to a contact, and no password-protected URL. To send a contact
+to someone who has no account on this instance, export that one contact as a vCard or JSContact file and
+send the file; the export is field-selected and withholds private and secret items unless you explicitly
+opt in. The decision and its threat model are in [ADR 0045](adrs/0045-public-share-links.md).
+
 ## Relationships
 
 Relationships let you map connections between contacts. You can select a suggested relationship or enter your own title. 
