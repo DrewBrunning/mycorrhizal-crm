@@ -1657,6 +1657,29 @@ export type FieldDefinitionInput = {
   type: 'string' | 'text' | 'number' | 'boolean' | 'date' | 'datetime' | 'uri' | 'email' | 'phone' | 'enum';
 };
 
+export type FieldDefinitionMigrationInput = {
+  mapping?: Record<string, unknown>;
+  new_definition: FieldDefinitionInput;
+};
+
+export type FieldDefinitionMigrationPreview = {
+  drop_reasons?: Record<string, number>;
+  dropped?: number;
+  migrated?: number;
+  new_definition?: FieldDefinitionInput;
+  old_definition?: FieldDefinition;
+  sample_dropped_entity_ids?: string[];
+  sample_migrated_entity_ids?: string[];
+  total_values?: number;
+};
+
+export type FieldDefinitionMigrationResult = {
+  drop_reasons?: Record<string, number>;
+  dropped?: number;
+  migrated?: number;
+  new_definition?: FieldDefinition;
+};
+
 export type FieldDefinitionReorderInput = {
   order: string[];
 };

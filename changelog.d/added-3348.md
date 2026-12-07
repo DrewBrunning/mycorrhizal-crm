@@ -1,0 +1,1 @@
+- **Custom field type changes can migrate existing values** ([#3348](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3348)): a new preview/apply operation reports how many values would move or be dropped before creating the replacement field, applies atomically, and records an audit event.

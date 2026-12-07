@@ -6112,6 +6112,58 @@
       ]
     },
     {
+      "method": "POST",
+      "path": "/field-definitions/{id}/migrate",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "request_body": "ref:FieldDefinitionMigrationInput",
+      "responses": [
+        {
+          "status": "201",
+          "schema": "object"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "409",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/field-definitions/{id}/migrate/preview",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "request_body": "ref:FieldDefinitionMigrationInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "object"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "409",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
       "method": "DELETE",
       "path": "/field-definitions/{id}/purge",
       "parameters": [
@@ -18855,6 +18907,91 @@
             "phone",
             "enum"
           ]
+        }
+      ]
+    },
+    {
+      "name": "FieldDefinitionMigrationInput",
+      "properties": [
+        {
+          "name": "mapping",
+          "type": "object",
+          "required": false
+        },
+        {
+          "name": "new_definition",
+          "type": "ref:FieldDefinitionInput",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "FieldDefinitionMigrationPreview",
+      "properties": [
+        {
+          "name": "drop_reasons",
+          "type": "object",
+          "required": false
+        },
+        {
+          "name": "dropped",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "migrated",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "new_definition",
+          "type": "ref:FieldDefinitionInput",
+          "required": false
+        },
+        {
+          "name": "old_definition",
+          "type": "ref:FieldDefinition",
+          "required": false
+        },
+        {
+          "name": "sample_dropped_entity_ids",
+          "type": "array\u003cstring\u003e",
+          "required": false
+        },
+        {
+          "name": "sample_migrated_entity_ids",
+          "type": "array\u003cstring\u003e",
+          "required": false
+        },
+        {
+          "name": "total_values",
+          "type": "integer",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "FieldDefinitionMigrationResult",
+      "properties": [
+        {
+          "name": "drop_reasons",
+          "type": "object",
+          "required": false
+        },
+        {
+          "name": "dropped",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "migrated",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "new_definition",
+          "type": "ref:FieldDefinition",
+          "required": false
         }
       ]
     },

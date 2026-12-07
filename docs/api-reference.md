@@ -112,6 +112,8 @@ These routes, and everything else under `/webauthn/*`, are absent from an embedd
 | `DELETE` | `/field-definitions/:id` | Retire a custom field definition; its values are kept |
 | `POST` | `/field-definitions/:id/restore` | Restore a retired definition and its values |
 | `DELETE` | `/field-definitions/:id/purge?confirm=<key>` | Permanently delete a retired definition and its values |
+| `POST` | `/field-definitions/:id/migrate/preview` | Preview a breaking-change value migration (counts/drops, writes nothing) |
+| `POST` | `/field-definitions/:id/migrate` | Apply a breaking-change value migration atomically |
 
 ### Contacts
 

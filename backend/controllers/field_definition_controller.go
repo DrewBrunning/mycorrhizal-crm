@@ -243,6 +243,50 @@ func PurgeFieldDefinition(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Field definition purged", "values_deleted": valueCount})
 }
 
+// PreviewFieldDefinitionMigration computes a breaking-change migration plan
+// without writing anything (ADR 0046 decision 2).
+func PreviewFieldDefinitionMigration(c *gin.Context) {
+	input, err := middleware.GetValidated[models.FieldDefinitionMigrationInput](c)
+	if err != nil {
+		apperrors.AbortWithError(c, err)
+		return
+	}
+	db := c.MustGet("db").(*gorm.DB)
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+	preview, appErr := services.NewCustomFieldService(db).
+		PreviewMigration(c.Request.Context(), userID, c.Param("id"), *input)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"migration_preview": preview})
+}
+
+// MigrateFieldDefinitionValues applies a previously previewed breaking-change
+// migration atomically and audits it. It never runs implicitly.
+func MigrateFieldDefinitionValues(c *gin.Context) {
+	input, err := middleware.GetValidated[models.FieldDefinitionMigrationInput](c)
+	if err != nil {
+		apperrors.AbortWithError(c, err)
+		return
+	}
+	db := c.MustGet("db").(*gorm.DB)
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+	result, appErr := services.NewCustomFieldService(db).
+		MigrateValues(c.Request.Context(), userID, c.Param("id"), *input)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"migration": result})
+}
+
 // ReorderFieldDefinitions persists a new display order for the user's active
 // FieldDefinitions (issue #1210, ADR 0046 decision 6). The payload must
 // contain every active definition exactly once; retired rows are outside the

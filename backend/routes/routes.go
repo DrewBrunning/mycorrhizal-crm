@@ -605,6 +605,8 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.GET("/field-definitions/:id", controllers.GetFieldDefinition)
 			protected.PUT("/field-definitions/reorder", middleware.ValidateJSONMiddleware(&models.FieldDefinitionReorderInput{}), controllers.ReorderFieldDefinitions)
 			protected.PUT("/field-definitions/:id", middleware.ValidateJSONMiddleware(&models.FieldDefinitionInput{}), controllers.UpdateFieldDefinition)
+			protected.POST("/field-definitions/:id/migrate/preview", middleware.ValidateJSONMiddleware(&models.FieldDefinitionMigrationInput{}), controllers.PreviewFieldDefinitionMigration)
+			protected.POST("/field-definitions/:id/migrate", middleware.ValidateJSONMiddleware(&models.FieldDefinitionMigrationInput{}), controllers.MigrateFieldDefinitionValues)
 			protected.POST("/field-definitions/:id/restore", controllers.RestoreFieldDefinition)
 			protected.DELETE("/field-definitions/:id/purge", controllers.PurgeFieldDefinition)
 			protected.DELETE("/field-definitions/:id", controllers.DeleteFieldDefinition)

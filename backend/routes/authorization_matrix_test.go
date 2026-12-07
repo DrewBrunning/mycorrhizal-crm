@@ -559,6 +559,12 @@ func buildTable(s seeded) map[string]authzRow {
 		"POST /api/v1/field-definitions/:id/restore": {
 			class: classItem, probe: "/api/v1/field-definitions/" + s.fieldDef + "/restore",
 		},
+		"POST /api/v1/field-definitions/:id/migrate/preview": {
+			class: classItem, probe: "/api/v1/field-definitions/" + s.fieldDef + "/migrate/preview",
+		},
+		"POST /api/v1/field-definitions/:id/migrate": {
+			class: classItem, probe: "/api/v1/field-definitions/" + s.fieldDef + "/migrate",
+		},
 		"DELETE /api/v1/field-definitions/:id/purge": {
 			class: classItem, probe: "/api/v1/field-definitions/" + s.fieldDef + "/purge?confirm=matrix",
 		},

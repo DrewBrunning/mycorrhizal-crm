@@ -170,6 +170,8 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	"POST /field-definitions":                         bindingFor(models.FieldDefinitionInput{}),
 	"PUT /field-definitions/{id}":                     bindingFor(models.FieldDefinitionInput{}),
 	"PUT /field-definitions/reorder":                  bindingFor(models.FieldDefinitionReorderInput{}),
+	"POST /field-definitions/{id}/migrate/preview":    bindingFor(models.FieldDefinitionMigrationInput{}),
+	"POST /field-definitions/{id}/migrate":            bindingFor(models.FieldDefinitionMigrationInput{}),
 	"POST /entities":                                  bindingFor(models.EntityInput{}),
 	"PUT /entities/{id}":                              bindingFor(models.EntityInput{}),
 	"PUT /entities/{id}/field-values":                 bindingFor(models.ContactFieldValuesInput{}),
