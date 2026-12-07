@@ -10,6 +10,7 @@ import {
   updateLinkFieldType,
 } from '../api/linkFieldTypes';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import { UserFacingError } from '../utils/userFacingError';
 import LinkFieldTypesSettings from './LinkFieldTypesSettings';
 
 // This codebase's vitest setup has no auto-cleanup and no globals: true.
@@ -177,6 +178,30 @@ test('moving a type down persists the swapped order within its category', async 
   fireEvent.click(screen.getByLabelText('Move Signal down'));
 
   await waitFor(() => expect(reorderLinkFieldTypes).toHaveBeenCalledWith(['b', 'a']));
+});
+
+test('a failed reorder is reported without an unhandled page error', async () => {
+  const unhandled = vi.fn();
+  process.on('unhandledRejection', unhandled);
+  try {
+    const first = linkFieldType({ id: 'a', name: 'Signal', category: 'messaging', position: 0 });
+    const second = linkFieldType({ id: 'b', name: 'Telegram', category: 'messaging', position: 1 });
+    vi.mocked(getLinkFieldTypes).mockResolvedValue([first, second]);
+    vi.mocked(reorderLinkFieldTypes).mockRejectedValue(new UserFacingError('conflict'));
+
+    renderSettings();
+    await waitFor(() => expect(screen.getByText('Signal')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByLabelText('Move Signal down'));
+
+    await waitFor(() => expect(screen.getByText('conflict')).toBeInTheDocument());
+    // Let any unhandled rejection surface before asserting none did (#3333).
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(screen.getByText('Signal')).toBeInTheDocument();
+  } finally {
+    process.off('unhandledRejection', unhandled);
+  }
 });
 
 test('the first item in a category cannot move further up', async () => {
