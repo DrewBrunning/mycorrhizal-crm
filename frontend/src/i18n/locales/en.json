@@ -791,6 +791,7 @@
     }
   },
   "contactDetail": {
+    "back": "All contacts",
     "notFound": "Contact not found",
     "notFoundDescription": "This contact may have been deleted, or the link may be wrong.",
     "loadError": "Couldn't load this contact.",

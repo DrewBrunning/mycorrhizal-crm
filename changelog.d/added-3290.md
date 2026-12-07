@@ -1,0 +1,1 @@
+- **Contact pages have a way back to the list** ([#3290](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3290)): a contact opened from a notification, share or direct link now shows an "All contacts" link above the header.
