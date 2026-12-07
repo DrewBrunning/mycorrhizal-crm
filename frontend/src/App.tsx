@@ -131,6 +131,7 @@ import SessionExpiredNotice from './components/SessionExpiredNotice';
 import DashboardPage from './DashboardPage';
 import DataSettingsPage from './DataSettingsPage';
 import HouseholdsPage from './HouseholdsPage';
+import { useFocusClearance } from './hooks/useFocusClearance';
 import { useSearchShortcut } from './hooks/useSearchShortcut';
 import { applyAccountLanguage } from './i18n/accountLanguage';
 import LoginPage from './LoginPage';
@@ -214,6 +215,8 @@ function AppContent({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  // Issue #3333: keep keyboard focus clear of the fixed app bar (SC 2.4.11).
+  useFocusClearance();
   const location = useLocation();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   // Below the `sm` breakpoint the AppBar itself is the crowded surface: even
