@@ -13,10 +13,18 @@ export function localizeReason(
 ): string | undefined {
   if (!code) return undefined;
   const key = `errors.reason.${code}`;
-  if (!i18n.exists(key)) return undefined;
-  // i18n.exists() above guarantees the en leaf is a string.
-  const template = String(i18n.getResource('en', 'translation', key));
   const p = params ?? {};
+  // Count-bearing reasons are stored as i18next plural families
+  // (key_one/key_other/key_many), so the base key alone does not exist.
+  // Resolve the form i18next will read before validating placeholders.
+  const suffix =
+    typeof p.count === 'number'
+      ? String(i18n.services.pluralResolver.getSuffix('en', p.count))
+      : '';
+  const templateKey = suffix && i18n.exists(`${key}${suffix}`) ? `${key}${suffix}` : key;
+  if (!i18n.exists(templateKey)) return undefined;
+  // i18n.exists() above guarantees the en leaf is a string.
+  const template = String(i18n.getResource('en', 'translation', templateKey));
   for (const m of template.matchAll(/\{\{\s*(\w+)\s*\}\}/g)) {
     if (!(m[1] in p)) return undefined;
   }

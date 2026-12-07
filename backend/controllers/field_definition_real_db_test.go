@@ -42,6 +42,7 @@ func TestCustomFieldsRealMigratedSchema(t *testing.T) {
 	router.POST("/field-definitions", withValidated(func() any { return &models.FieldDefinitionInput{} }), CreateFieldDefinition)
 	router.GET("/contacts/:id/field-values", ListContactFieldValues)
 	router.PUT("/contacts/:id/field-values", withValidated(func() any { return &models.ContactFieldValuesInput{} }), ReplaceContactFieldValues)
+	router.DELETE("/field-definitions/:id/purge", PurgeFieldDefinition)
 	router.DELETE("/field-definitions/:id", DeleteFieldDefinition)
 
 	doJSON := func(method, path string, body any) *httptest.ResponseRecorder {
@@ -128,11 +129,23 @@ func TestCustomFieldsRealMigratedSchema(t *testing.T) {
 		assert.NotEqual(t, "X-HIV-STATUS", prop.Name, "a secret-sensitivity field must not project to vCard")
 	}
 
-	// FK cascade: deleting the definition (real ON DELETE CASCADE from the
-	// hand-written migration, which AutoMigrate does not replicate) removes
-	// its values too.
+	// ADR 0046: DELETE retires, preserving values. Purge is the only path that
+	// fires the real ON DELETE CASCADE from the hand-written migration (which
+	// AutoMigrate does not replicate) and removes the values too.
+	// Re-plant a value for this definition: the secret PUT above replaced the
+	// full value set.
+	require.NoError(t, db.Create(&models.FieldValue{
+		FieldDefinitionID: defID, UserID: user.ID, EntityID: contact.VCardUID,
+		Value: json.RawMessage(`["she/her"]`),
+	}).Error)
 	delResp := doJSON("DELETE", "/field-definitions/"+defID, nil)
 	require.Equal(t, http.StatusOK, delResp.Code, delResp.Body.String())
+	var retained int64
+	require.NoError(t, db.Model(&models.FieldValue{}).Where("field_definition_id = ?", defID).Count(&retained).Error)
+	assert.EqualValues(t, 1, retained, "retire keeps the field values")
+
+	purgeResp := doJSON("DELETE", "/field-definitions/"+defID+"/purge?confirm=pronouns", nil)
+	require.Equal(t, http.StatusOK, purgeResp.Code, purgeResp.Body.String())
 	var orphanCount int64
 	require.NoError(t, db.Model(&models.FieldValue{}).Where("field_definition_id = ?", defID).Count(&orphanCount).Error)
 	assert.Zero(t, orphanCount, "FieldValues cascade-delete with their definition on the real schema")

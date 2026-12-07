@@ -187,6 +187,8 @@ func buildIdemTable() map[string]idemRow {
 		"POST /api/v1/reach-out-suggestions/:id/dismiss",
 		"POST /api/v1/contact-sync-conflicts/:id/restore",
 		"POST /api/v1/contact-sync-conflicts/:id/dismiss",
+		// ADR 0046: restoring a retired definition is an idempotent state toggle.
+		"POST /api/v1/field-definitions/:id/restore",
 	} {
 		t[k] = exempt(idemReasonToggle)
 	}

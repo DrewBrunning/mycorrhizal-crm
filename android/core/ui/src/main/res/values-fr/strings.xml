@@ -3427,6 +3427,15 @@
     <string name="error_reason_feed_not_found">Flux introuvable</string>
     <string name="error_reason_contact_field_definition_not_found">Définition de champ introuvable</string>
     <string name="error_reason_contact_field_definition_already_exists">Définition de champ existe déjà</string>
+    <string name="error_reason_contact_field_definition_shape_immutable">Le type et le réglage multivalué d\'une définition de champ ne peuvent pas être modifiés une fois que des valeurs existent</string>
+    <plurals name="error_reason_contact_field_definition_constraints_incompatible">
+        <item quantity="one">%1$d valeur existante ne serait plus valide avec les nouvelles contraintes</item>
+        <item quantity="other">%1$d valeurs existantes ne seraient plus valides avec les nouvelles contraintes</item>
+        <item quantity="many">%1$d valeurs existantes ne seraient plus valides avec les nouvelles contraintes</item>
+    </plurals>
+    <string name="error_reason_contact_field_definition_retired">Cette définition de champ est retirée ; restaurez-la avant de la modifier</string>
+    <string name="error_reason_contact_field_definition_not_retired">Seule une définition de champ retirée peut être purgée ; retirez-la d’abord</string>
+    <string name="error_reason_contact_field_definition_confirm_mismatch">La confirmation de purge doit correspondre à la clé de la définition de champ</string>
     <string name="error_reason_geopulse_resource_not_found">Ressource GeoPulse introuvable</string>
     <string name="error_reason_contact_gift_not_found">Cadeau introuvable</string>
     <string name="error_reason_household_not_found">Foyer introuvable</string>

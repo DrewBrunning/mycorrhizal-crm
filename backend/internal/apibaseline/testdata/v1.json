@@ -3824,6 +3824,11 @@
           "name": "id",
           "in": "path",
           "required": true
+        },
+        {
+          "name": "include_retired",
+          "in": "query",
+          "required": false
         }
       ],
       "responses": [
@@ -5332,6 +5337,11 @@
           "name": "id",
           "in": "path",
           "required": true
+        },
+        {
+          "name": "include_retired",
+          "in": "query",
+          "required": false
         }
       ],
       "responses": [
@@ -5971,6 +5981,11 @@
           "required": false
         },
         {
+          "name": "include_retired",
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "limit",
           "in": "query",
           "required": false
@@ -6088,7 +6103,62 @@
       "responses": [
         {
           "status": "200",
-          "schema": "ref:MessageResponse"
+          "schema": "object"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/field-definitions/{id}/purge",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        },
+        {
+          "name": "confirm",
+          "in": "query",
+          "required": true
+        }
+      ],
+      "responses": [
+        {
+          "status": "200",
+          "schema": "object"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "409",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/field-definitions/{id}/restore",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "responses": [
+        {
+          "status": "200",
+          "schema": "object"
         },
         {
           "status": "404",

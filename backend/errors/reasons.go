@@ -166,6 +166,12 @@ const (
 	ReasonContactFieldDefinitionTargetImmutable         ReasonCode = "contact_field_definition_target_immutable"
 	ReasonContactFieldDefinitionProjectionTargetInvalid ReasonCode = "contact_field_definition_projection_target_invalid"
 	ReasonContactFieldDefinitionTargetMismatch          ReasonCode = "contact_field_definition_target_mismatch"
+	// ADR 0046 lifecycle guards.
+	ReasonContactFieldDefinitionShapeImmutable          ReasonCode = "contact_field_definition_shape_immutable"
+	ReasonContactFieldDefinitionConstraintsIncompatible ReasonCode = "contact_field_definition_constraints_incompatible"
+	ReasonContactFieldDefinitionRetired                 ReasonCode = "contact_field_definition_retired"
+	ReasonContactFieldDefinitionNotRetired              ReasonCode = "contact_field_definition_not_retired"
+	ReasonContactFieldDefinitionConfirmMismatch         ReasonCode = "contact_field_definition_confirm_mismatch"
 	ReasonImageInsufficientStorage                      ReasonCode = "image_insufficient_storage"
 	// ReasonNoteRequiresContentOrImage: a note must keep non-empty content or
 	// at least one live image (ADR 0040 decision 11).
@@ -665,6 +671,11 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonContactFieldDefinitionTargetImmutable:         {Template: "A field definition's target cannot be changed"},
 	ReasonContactFieldDefinitionProjectionTargetInvalid: {Template: "Only contact field definitions can use a vcard projection; use internal-only"},
 	ReasonContactFieldDefinitionTargetMismatch:          {Template: "The field definition does not target this kind of record"},
+	ReasonContactFieldDefinitionShapeImmutable:          {Template: "A field definition's type and multi setting cannot be changed once values exist"},
+	ReasonContactFieldDefinitionConstraintsIncompatible: {Template: "{count} existing value(s) would no longer be valid under the new constraints", Params: []string{"count"}},
+	ReasonContactFieldDefinitionRetired:                 {Template: "This field definition is retired; restore it before editing"},
+	ReasonContactFieldDefinitionNotRetired:              {Template: "Only a retired field definition can be purged; retire it first"},
+	ReasonContactFieldDefinitionConfirmMismatch:         {Template: "Purge confirmation must match the field definition's key"},
 	ReasonNoteRequiresContentOrImage:                    {Template: "A note needs text or at least one image"},
 	ReasonImageInsufficientStorage:                      {Template: "Not enough disk space to store the image"},
 

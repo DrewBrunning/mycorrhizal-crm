@@ -1,0 +1,1 @@
+- **Custom fields can be retired and restored** ([#3344](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3344)): deleting a field now keeps its values, permanent deletion requires an explicit purge, and type or constraint edits that would invalidate existing values are refused.

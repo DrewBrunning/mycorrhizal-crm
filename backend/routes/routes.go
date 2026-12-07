@@ -605,6 +605,8 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.GET("/field-definitions/:id", controllers.GetFieldDefinition)
 			protected.PUT("/field-definitions/reorder", middleware.ValidateJSONMiddleware(&models.FieldDefinitionReorderInput{}), controllers.ReorderFieldDefinitions)
 			protected.PUT("/field-definitions/:id", middleware.ValidateJSONMiddleware(&models.FieldDefinitionInput{}), controllers.UpdateFieldDefinition)
+			protected.POST("/field-definitions/:id/restore", controllers.RestoreFieldDefinition)
+			protected.DELETE("/field-definitions/:id/purge", controllers.PurgeFieldDefinition)
 			protected.DELETE("/field-definitions/:id", controllers.DeleteFieldDefinition)
 			// Per-contact field visibility overrides (issue #1997): cosmetic
 			// display state outside the neutral Card; never bumps the contact

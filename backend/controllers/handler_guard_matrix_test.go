@@ -665,7 +665,7 @@ var guardExpect = map[string][2]string{
 	"UpdateEnabledContactFields":        {"401 UNAUTHORIZED", "400 INVALID_INPUT"},
 	"UpdateExternalActivity":            {"401 UNAUTHORIZED", "404 NOT_FOUND"},
 	"UpdateExternalIdentity":            {"401 UNAUTHORIZED", "404 NOT_FOUND"},
-	"UpdateFieldDefinition":             {"401 UNAUTHORIZED", "404 NOT_FOUND"},
+	"UpdateFieldDefinition":             {"401 UNAUTHORIZED", "400 INVALID_INPUT"},
 	"UpdateGift":                        {"401 UNAUTHORIZED", "404 NOT_FOUND"},
 	"UpdateHousehold":                   {"401 UNAUTHORIZED", "404 NOT_FOUND"},
 	"UpdateHouseholdMember":             {"401 UNAUTHORIZED", "404 NOT_FOUND"},

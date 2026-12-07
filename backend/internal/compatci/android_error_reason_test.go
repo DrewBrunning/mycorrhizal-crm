@@ -25,8 +25,9 @@ var androidPositional = regexp.MustCompile(`%(\d+)\$[sd]`)
 // TestAndroidErrorReasonsMatchBackendRegistry pins the Android client's error
 // reason mirror (ADR 0038, issue #2097) to apperrors.ReasonCodes(): the
 // ErrorReasonCode constants equal the registry, every code has an
-// error_reason_<code> string in every locale whose positional arguments are
-// exactly 1..len(params), and error_request_ref exists in every locale.
+// error_reason_<code> string or plural family in every locale whose positional
+// arguments are exactly 1..len(params), and error_request_ref exists in every
+// locale.
 func TestAndroidErrorReasonsMatchBackendRegistry(t *testing.T) {
 	src := readRepoFile(t, androidTreeRel+"/core/model/src/main/kotlin/com/mycorrhizal/crm/model/network/ErrorReason.kt")
 	body := regexp.MustCompile(`(?s)object ErrorReasonCode \{(.*?)\n\}`).FindStringSubmatch(src)
@@ -54,17 +55,42 @@ func TestAndroidErrorReasonsMatchBackendRegistry(t *testing.T) {
 		}
 		for _, c := range apperrors.ReasonCodes() {
 			name := "error_reason_" + string(c)
-			text, ok := androidStringValue(xml, name)
+			texts, ok := androidReasonTexts(xml, name)
 			if !ok {
-				t.Errorf("%s: missing <string name=%q>", file, name)
+				t.Errorf("%s: missing <string> or <plurals> name=%q", file, name)
 				continue
 			}
 			_, params, _ := apperrors.ReasonSpecFor(c)
-			if got, want := positionalArgs(text), len(params); !sameArgs(got, want) {
-				t.Errorf("%s: %s uses positional args %v, registry declares %d param(s)", file, name, got, want)
+			for _, text := range texts {
+				if got, want := positionalArgs(text), len(params); !sameArgs(got, want) {
+					t.Errorf("%s: %s uses positional args %v, registry declares %d param(s)", file, name, got, want)
+				}
 			}
 		}
 	}
+}
+
+// androidReasonTexts returns the translated text for a reason: either the
+// single <string> value or every <item> in a <plurals> family. A count-bearing
+// reason is a plural family so each form must carry the same positional args.
+func androidReasonTexts(xml, name string) ([]string, bool) {
+	if text, ok := androidStringValue(xml, name); ok {
+		return []string{text}, true
+	}
+	block := regexp.MustCompile(fmt.Sprintf(`<plurals name="%s">([\s\S]*?)</plurals>`, regexp.QuoteMeta(name))).
+		FindStringSubmatch(xml)
+	if block == nil {
+		return nil, false
+	}
+	items := regexp.MustCompile(`<item quantity="[^"]+">([\s\S]*?)</item>`).FindAllStringSubmatch(block[1], -1)
+	if len(items) == 0 {
+		return nil, false
+	}
+	texts := make([]string, 0, len(items))
+	for _, item := range items {
+		texts = append(texts, item[1])
+	}
+	return texts, true
 }
 
 func androidStringValue(xml, name string) (string, bool) {

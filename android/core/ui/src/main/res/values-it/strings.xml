@@ -3425,6 +3425,15 @@
     <string name="error_reason_feed_not_found">Non trovato: feed</string>
     <string name="error_reason_contact_field_definition_not_found">Non trovato: definizione del campo</string>
     <string name="error_reason_contact_field_definition_already_exists">Esiste già: definizione del campo</string>
+    <string name="error_reason_contact_field_definition_shape_immutable">Il tipo e l\'impostazione multivalore di una definizione di campo non possono essere modificati una volta che esistono valori</string>
+    <plurals name="error_reason_contact_field_definition_constraints_incompatible">
+        <item quantity="one">%1$d valore esistente non sarebbe più valido con i nuovi vincoli</item>
+        <item quantity="other">%1$d valori esistenti non sarebbero più validi con i nuovi vincoli</item>
+        <item quantity="many">%1$d valori esistenti non sarebbero più validi con i nuovi vincoli</item>
+    </plurals>
+    <string name="error_reason_contact_field_definition_retired">Questa definizione di campo è ritirata; ripristinala prima di modificarla</string>
+    <string name="error_reason_contact_field_definition_not_retired">È possibile eliminare definitivamente solo una definizione di campo ritirata; ritirala prima</string>
+    <string name="error_reason_contact_field_definition_confirm_mismatch">La conferma di eliminazione definitiva deve corrispondere alla chiave della definizione di campo</string>
     <string name="error_reason_geopulse_resource_not_found">Non trovato: risorsa GeoPulse</string>
     <string name="error_reason_contact_gift_not_found">Non trovato: regalo</string>
     <string name="error_reason_household_not_found">Non trovato: nucleo familiare</string>

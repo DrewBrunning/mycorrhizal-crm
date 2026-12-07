@@ -105,6 +105,8 @@ var embeddedRouteRows = []embeddedRouteRow{
 		"DELETE /api/v1/external-activities/:id",
 		"DELETE /api/v1/external-identities/:id",
 		"DELETE /api/v1/field-definitions/:id",
+		"POST /api/v1/field-definitions/:id/restore",
+		"DELETE /api/v1/field-definitions/:id/purge",
 		"DELETE /api/v1/gifts/:id",
 		"DELETE /api/v1/households/:id",
 		"DELETE /api/v1/households/:id/members/:vcard_uid",

@@ -556,7 +556,13 @@ func buildTable(s seeded) map[string]authzRow {
 		"GET /api/v1/field-definitions/:id":     {class: classItem, probe: "/api/v1/field-definitions/" + s.fieldDef},
 		"PUT /api/v1/field-definitions/:id":     {class: classItem, probe: "/api/v1/field-definitions/" + s.fieldDef},
 		"PUT /api/v1/field-definitions/reorder": {class: classProtected},
-		"DELETE /api/v1/field-definitions/:id":  {class: classItem, probe: "/api/v1/field-definitions/" + s.fieldDef},
+		"POST /api/v1/field-definitions/:id/restore": {
+			class: classItem, probe: "/api/v1/field-definitions/" + s.fieldDef + "/restore",
+		},
+		"DELETE /api/v1/field-definitions/:id/purge": {
+			class: classItem, probe: "/api/v1/field-definitions/" + s.fieldDef + "/purge?confirm=matrix",
+		},
+		"DELETE /api/v1/field-definitions/:id": {class: classItem, probe: "/api/v1/field-definitions/" + s.fieldDef},
 
 		// --- reusable entities (issue #2296, ADR 0043) ----------------------
 		"POST /api/v1/entities":                                {class: classProtected},

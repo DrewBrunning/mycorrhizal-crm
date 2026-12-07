@@ -9758,6 +9758,12 @@ paths:
       operationId: listEntityFieldValues
       tags:
         - Entities
+      description: Retired definitions' values are excluded by default (ADR 0046).
+      parameters:
+        - name: include_retired
+          in: query
+          description: Include values of retired definitions. Defaults to false.
+          schema: { type: boolean, default: false }
       responses:
         "200":
           description: The entity's field values.
@@ -9839,11 +9845,10 @@ paths:
         - Custom Fields
       description: >
         Cursor-paginated (T17), ordered by the user's display order
-        (`position`, then `id`; issue #1210). Field definitions are a
-        hard-delete collection — the sync.mode is full_resync: a client
-        re-pulls the collection rather than using ?since= (definitions have no
-        tombstone). Grouping (issue #1730) does not change this order: a client
-        buckets the rows by `group` and keeps this order within each bucket.
+        (`position`, then `id`; issue #1210). Retired definitions are excluded
+        by default; `?include_retired=true` is the Settings view (ADR 0046).
+        Grouping (issue #1730) does not change this order: a client buckets the
+        rows by `group` and keeps this order within each bucket.
       parameters:
         - name: cursor
           in: query
@@ -9856,6 +9861,10 @@ paths:
           in: query
           description: Direction for the (position, id) display order; defaults to asc.
           schema: { type: string, enum: [asc, desc], default: asc }
+        - name: include_retired
+          in: query
+          description: Include retired definitions (ADR 0046). Defaults to false.
+          schema: { type: boolean, default: false }
       responses:
         "401":
           description: Not authenticated (missing or invalid session cookie or full-scope bearer token).
@@ -9924,8 +9933,9 @@ paths:
         - Custom Fields
       description: >
         Persists the user's custom display order. The payload must contain every
-        one of the user's field definitions exactly once, with no duplicates and
-        no IDs belonging to another user; anything else is a 400. Positions are
+        one of the user's active field definitions exactly once, with no
+        duplicates and no IDs belonging to another user; retired definitions are
+        outside the set (ADR 0046). Anything else is a 400. Positions are
         renumbered 0..N-1.
       requestBody:
         required: true
@@ -10007,17 +10017,104 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     delete:
-      summary: Delete a field definition (values cascade)
+      summary: Retire a field definition (values are kept)
       operationId: deleteFieldDefinition
       tags:
         - Custom Fields
+      description: >
+        ADR 0046: DELETE now retires the definition instead of destroying it.
+        Its values are kept and the key stays reserved; use
+        `POST /field-definitions/{id}/restore` to reactivate or
+        `DELETE /field-definitions/{id}/purge` to destroy it permanently.
       responses:
         "200":
-          description: Deleted.
+          description: The retired field definition.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MessageResponse"
+                type: object
+                properties:
+                  message: { type: string, example: "Field definition retired" }
+                  field_definition:
+                    $ref: "#/components/schemas/FieldDefinition"
+        "404":
+          description: Field definition not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /field-definitions/{id}/restore:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      summary: Restore a retired field definition
+      operationId: restoreFieldDefinition
+      tags:
+        - Custom Fields
+      description: Clears retired_at and appends the definition to the end of the active display order.
+      responses:
+        "200":
+          description: The restored field definition.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: "Field definition restored" }
+                  field_definition:
+                    $ref: "#/components/schemas/FieldDefinition"
+        "404":
+          description: Field definition not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /field-definitions/{id}/purge:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      summary: Permanently delete a retired field definition and its values
+      operationId: purgeFieldDefinition
+      tags:
+        - Custom Fields
+      description: >
+        ADR 0046: only a retired definition can be purged. `confirm` must equal
+        the definition's machine key; a missing or mismatched value is a 400.
+        The deletion is atomic and the audit event records the value count.
+      parameters:
+        - name: confirm
+          in: query
+          required: true
+          description: The definition's machine key, echoed to confirm irreversible deletion.
+          schema: { type: string }
+      responses:
+        "200":
+          description: Purged.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: "Field definition purged" }
+                  values_deleted: { type: integer }
+        "400":
+          description: Missing or mismatched confirm.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The definition is active; retire it before purging.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Field definition not found.
           content:
@@ -10133,7 +10230,12 @@ paths:
       operationId: listContactFieldValues
       tags:
         - Contacts
-      description: All sensitivities are returned here (the contact owner sees everything).
+      description: All sensitivities are returned here (the contact owner sees everything). Retired definitions' values are excluded by default (ADR 0046).
+      parameters:
+        - name: include_retired
+          in: query
+          description: Include values of retired definitions (owner's restore/Settings view). Defaults to false.
+          schema: { type: boolean, default: false }
       responses:
         "200":
           description: The contact's field values.

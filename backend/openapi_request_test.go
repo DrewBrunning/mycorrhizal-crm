@@ -286,6 +286,7 @@ var requestBodyBindings = map[string]requestBodyBinding{
 // route the live router registers — enforced by TestOpenAPIRequestFieldCoverage's
 // completeness net.
 var noBodyMutatingRoutes = map[string]bool{
+	"POST /field-definitions/{id}/restore":            true, // issue #3344: path-only action
 	"POST /entities/{id}/restore":                     true, // issue #2296: path-only action
 	"POST /contacts/{id}/entity-links/{linkId}/adopt": true, // issue #2297: path-only action
 	"POST /trash/contacts/{id}/restore":               true, // issue #2002: path-only action

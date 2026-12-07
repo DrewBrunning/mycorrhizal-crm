@@ -3298,6 +3298,14 @@
     <string name="error_reason_feed_not_found">Feed nicht gefunden</string>
     <string name="error_reason_contact_field_definition_not_found">Felddefinition nicht gefunden</string>
     <string name="error_reason_contact_field_definition_already_exists">Felddefinition existiert bereits</string>
+    <string name="error_reason_contact_field_definition_shape_immutable">Typ und Mehrfachauswahl einer Felddefinition können nicht geändert werden, sobald Werte vorhanden sind</string>
+    <plurals name="error_reason_contact_field_definition_constraints_incompatible">
+        <item quantity="one">%1$d vorhandener Wert wäre unter den neuen Einschränkungen nicht mehr gültig</item>
+        <item quantity="other">%1$d vorhandene Werte wären unter den neuen Einschränkungen nicht mehr gültig</item>
+    </plurals>
+    <string name="error_reason_contact_field_definition_retired">Diese Felddefinition ist stillgelegt; stellen Sie sie vor der Bearbeitung wieder her</string>
+    <string name="error_reason_contact_field_definition_not_retired">Nur eine stillgelegte Felddefinition kann endgültig gelöscht werden; legen Sie sie zuerst still</string>
+    <string name="error_reason_contact_field_definition_confirm_mismatch">Die Bestätigung zum endgültigen Löschen muss dem Schlüssel der Felddefinition entsprechen</string>
     <string name="error_reason_geopulse_resource_not_found">GeoPulse-Ressource nicht gefunden</string>
     <string name="error_reason_contact_gift_not_found">Geschenk nicht gefunden</string>
     <string name="error_reason_household_not_found">Haushalt nicht gefunden</string>

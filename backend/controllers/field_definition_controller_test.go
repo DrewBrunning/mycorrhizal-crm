@@ -182,7 +182,7 @@ func TestUpdateFieldDefinition(t *testing.T) {
 	assert.Equal(t, "nickname", reloaded.Key, "Key is immutable on update")
 }
 
-func TestDeleteFieldDefinition(t *testing.T) {
+func TestDeleteFieldDefinitionRetires(t *testing.T) {
 	db, router := setupRouter(t)
 	router.DELETE("/field-definitions/:id", DeleteFieldDefinition)
 
@@ -197,12 +197,10 @@ func TestDeleteFieldDefinition(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 
-	var defCount int64
-	db.Model(&models.FieldDefinition{}).Count(&defCount)
-	assert.Zero(t, defCount)
-
-	// The FieldValue cascade is enforced by the hand-written migration's ON
-	// DELETE CASCADE FK; it is asserted in field_definition_real_db_test.go.
+	// ADR 0046: DELETE retires; the row and its values survive until purge.
+	var reloaded models.FieldDefinition
+	require.NoError(t, db.First(&reloaded, "id = ?", def.ID).Error)
+	assert.NotNil(t, reloaded.RetiredAt)
 }
 
 // --- Ownership scoping ---
