@@ -111,6 +111,12 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      # Issue #3334/#3336: a cold module cache plus a transient module-proxy
+      # stream error must not fail the leg before any code under test runs.
+      - name: Download Go modules
+        working-directory: backend
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/go-mod-download-retry.sh"
+
       - name: Build the migrate and dbinspect CLIs
         working-directory: backend
         run: |
@@ -249,6 +255,12 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      # Issue #3334/#3336: a cold module cache plus a transient module-proxy
+      # stream error must not fail the leg before any code under test runs.
+      - name: Download Go modules
+        working-directory: backend
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/go-mod-download-retry.sh"
+
       - name: Build the backup, migrate and dbinspect CLIs
         working-directory: backend
         run: |
@@ -355,6 +367,12 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+
+      # Issue #3334/#3336: a cold module cache plus a transient module-proxy
+      # stream error must not fail the leg before any code under test runs.
+      - name: Download Go modules
+        working-directory: backend
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/go-mod-download-retry.sh"
 
       - name: Build the migratebench, migrate and dbinspect CLIs
         working-directory: backend
@@ -520,6 +538,12 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+
+      # Issue #3334/#3336: a cold module cache plus a transient module-proxy
+      # stream error must not fail the leg before any code under test runs.
+      - name: Download Go modules
+        working-directory: backend
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/go-mod-download-retry.sh"
 
       - name: Build the migrate, dbinspect, migratebench CLIs and the server
         working-directory: backend
@@ -720,6 +744,12 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      # Issue #3334/#3336: a cold module cache plus a transient module-proxy
+      # stream error must not fail the leg before any code under test runs.
+      - name: Download Go modules
+        working-directory: backend
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/go-mod-download-retry.sh"
+
       - name: Build the migratebench and dbinspect CLIs
         working-directory: backend
         run: |
@@ -798,6 +828,12 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+
+      # Issue #3334/#3336: a cold module cache plus a transient module-proxy
+      # stream error must not fail the leg before any code under test runs.
+      - name: Download Go modules
+        working-directory: backend
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/go-mod-download-retry.sh"
 
       - name: Build the migratebench, backfill-search-index and dbinspect CLIs
         working-directory: backend
@@ -896,6 +932,12 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      # Issue #3334/#3336: a cold module cache plus a transient module-proxy
+      # stream error must not fail the leg before any code under test runs.
+      - name: Download Go modules
+        working-directory: backend
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/go-mod-download-retry.sh"
+
       - name: Build the migratebench, migrate and dbinspect CLIs
         working-directory: backend
         run: |
@@ -979,6 +1021,12 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+
+      # Issue #3334/#3336: a cold module cache plus a transient module-proxy
+      # stream error must not fail the leg before any code under test runs.
+      - name: Download Go modules
+        working-directory: backend
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/go-mod-download-retry.sh"
 
       - name: Build the migratebench and dbinspect CLIs, and backfill-search-index
         working-directory: backend

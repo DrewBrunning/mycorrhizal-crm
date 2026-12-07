@@ -23,12 +23,21 @@ if [ -z "$apk" ]; then
 fi
 echo "Installing $apk on an API 24 (below minSdk 26) emulator..."
 
+# Issue #3335: `adb install` against a wedged emulator can block forever. The
+# job's 30-minute timeout then marks the whole release rehearsal `cancelled`
+# with no useful failure. Bound the install so a wedged device fails the job
+# quickly and names the real cause.
+install_timeout="${ADB_INSTALL_TIMEOUT_SECONDS:-180}"
 set +e
-output="$(adb install "$apk" 2>&1)"
+output="$(timeout --signal=KILL "$install_timeout" adb install "$apk" 2>&1)"
 status=$?
 set -e
 echo "$output"
 
+if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+  echo "::error::adb install did not return within ${install_timeout}s -- the API 24 emulator is unresponsive, not a minSdk verdict"
+  exit 1
+fi
 if [ "$status" -eq 0 ]; then
   echo "::error::apk installed successfully on API 24 -- minSdk 26 is no longer enforced, or this job stopped testing it"
   exit 1
