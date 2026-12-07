@@ -143,10 +143,11 @@ func (fd *FieldDefinition) IsRetired() bool {
 	return fd.RetiredAt != nil
 }
 
-// ActiveFieldDefinitions scopes a FieldDefinition query to active rows. This
-// predicate is the single shared definition query ADR 0046 decision 5 calls
-// for; projections, exports, search, reorder and value writers must use it
-// rather than spelling "retired_at IS NULL" themselves.
+// ActiveFieldDefinitions scopes a FieldDefinition query to active rows. ADR
+// 0046 decision 5 puts the shared "which definitions are active" query on the
+// custom-field service; this is the predicate it is built from. Projections,
+// exports, search, reorder and value writers must use the service helper, not
+// spell "retired_at IS NULL" themselves.
 func ActiveFieldDefinitions(db *gorm.DB) *gorm.DB {
 	return db.Where("retired_at IS NULL")
 }

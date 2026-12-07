@@ -151,9 +151,25 @@ func importFieldDefinitions(tx *gorm.DB, userID uint, plan *ImportSourcePlan, im
 		}
 		if err := tx.Create(&def).Error; err != nil {
 			if strings.Contains(err.Error(), "UNIQUE constraint failed") && def.Key != "" {
-				// Definition already present (same user+key) — reuse it.
+				// Definition already present (same user+target+key) — reuse it.
+				// Its retirement state wins over the bundle's (ADR 0046: an
+				// import never retires or resurrects a definition the account
+				// already owns), so report the divergence instead of dropping
+				// the bundle value silently.
 				var existing models.FieldDefinition
-				if findErr := tx.Where("user_id = ? AND key = ?", userID, def.Key).First(&existing).Error; findErr == nil {
+				if findErr := tx.Where("user_id = ? AND target = ? AND key = ?", userID, def.Target, def.Key).First(&existing).Error; findErr == nil {
+					if (existing.RetiredAt == nil) != (d.RetiredAt == nil) {
+						state := "active"
+						if existing.RetiredAt != nil {
+							state = "retired"
+						}
+						report.appendIssue(ImportIssue{
+							Record:   record,
+							Field:    "field_definition.retired_at",
+							Category: ImportIssueCategoryLossy,
+							Message:  "a field definition with this key already exists in this account and is " + state + "; its retirement state was kept",
+						})
+					}
 					if err := recordSourceLink(tx, userID, plan.System, d.Ref.ExternalID,
 						models.ImportSourceLinkKindFieldDefinition, existing.ID); err != nil { // # pragma: no cover — defensive
 						return err // # pragma: no cover — defensive: recordSourceLink on a healthy migrated schema

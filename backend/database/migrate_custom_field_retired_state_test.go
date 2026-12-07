@@ -36,8 +36,26 @@ func TestMigrationsAddCustomFieldRetiredState(t *testing.T) {
 		INSERT INTO field_values (field_definition_id, user_id, entity_id, value)
 		VALUES ('d1', ?, '11111111-1111-4111-8111-111111111111', '"kept"')`, userID)
 	require.NoError(t, err)
+	// A pre-0046 audit row whose chain hash the rebuild must preserve.
+	_, err = sqlDB.Exec(`
+		INSERT INTO audit_events (id, created_at, updated_at, entity_type, entity_id, operation, user_id, before_snapshot, hash, prev_hash)
+		VALUES (7, datetime('now'), datetime('now'), 'contact', 'c-1', 'update', ?, '{"a":1}', 'h2', 'h1')`, userID)
+	require.NoError(t, err)
 
 	require.NoError(t, m.Steps(1)) // 000099
+
+	var snap, hash, prev string
+	require.NoError(t, sqlDB.QueryRow("SELECT before_snapshot, hash, prev_hash FROM audit_events WHERE id = 7").Scan(&snap, &hash, &prev))
+	assert.Equal(t, `{"a":1}`, snap)
+	assert.Equal(t, "h2", hash)
+	assert.Equal(t, "h1", prev, "the chain hashes survive the rebuild")
+
+	var indexCount int64
+	require.NoError(t, sqlDB.QueryRow(
+		"SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name IN ('idx_audit_events_entity','idx_audit_events_user','idx_audit_events_created')").Scan(&indexCount))
+	assert.EqualValues(t, 3, indexCount, "the audit indexes are recreated")
+	_, err = sqlDB.Exec("UPDATE audit_events SET entity_id = 'x' WHERE id = 7")
+	require.Error(t, err, "the append-only trigger is recreated")
 
 	var retiredAt sql.NullString
 	require.NoError(t, sqlDB.QueryRow("SELECT retired_at FROM field_definitions WHERE id = 'd1'").Scan(&retiredAt))
@@ -64,6 +82,15 @@ func TestMigrationsAddCustomFieldRetiredState(t *testing.T) {
 	var values int64
 	require.NoError(t, sqlDB2.QueryRow("SELECT COUNT(*) FROM field_values WHERE field_definition_id = 'd1'").Scan(&values))
 	assert.EqualValues(t, 1, values)
+	require.NoError(t, sqlDB2.QueryRow("SELECT COUNT(*) FROM field_definitions WHERE id = 'd1'").Scan(&values))
+	assert.EqualValues(t, 1, values, "dropping retired_at keeps the definition itself")
+
+	// The down discards the now-unrepresentable retire row and keeps the rest.
+	var retireRows int64
+	require.NoError(t, sqlDB2.QueryRow("SELECT COUNT(*) FROM audit_events WHERE operation = 'retire'").Scan(&retireRows))
+	assert.Zero(t, retireRows, "the narrowed CHECK cannot hold retire rows")
+	require.NoError(t, sqlDB2.QueryRow("SELECT COUNT(*) FROM audit_events WHERE id = 7 AND hash = 'h2'").Scan(&values))
+	assert.EqualValues(t, 1, values, "every other audit row survives the down")
 
 	require.NoError(t, sqlDB2.Close())
 	require.NoError(t, MigrateUp(dbPath))
