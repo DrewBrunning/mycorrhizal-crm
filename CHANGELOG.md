@@ -10,6 +10,17 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-07
+
+### Added
+
+- **Contact pages have a way back to the list** ([#3290](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3290)): a contact opened from a notification, share or direct link now shows an "All contacts" link above the header.
+- **Enrolled biometric devices can be listed and revoked** ([#3301](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3301)): Settings on Android and web now shows every device enrolled for biometric sign-in, with revoke-one and revoke-all; administrators can inspect and revoke a user's devices from the Users page.
+
+### Security
+
+- **Docker images update a base package for CVE-2026-140044** ([#3328](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3328)): the all-in-one and split images now carry the fixed version, clearing the finding that blocked the v1.8.1 publication scan.
+
 ## [1.8.1] - 2026-12-06
 
 > **Upgrade**: database migration 000098 runs automatically on first start and keeps every existing row. It replaces the relationship-edge unique index with a partial index scoped to open-ended rows (a relationship with no end date), so an ended relationship no longer blocks a new period for the same pair and type. Rolling back to v1.8.0 is refused while an ended relationship and a current one share the same pair and type, because the older full-tuple unique index cannot be built over both.
