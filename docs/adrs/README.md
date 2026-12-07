@@ -51,3 +51,4 @@ ticket backlog moved to GitHub Issues.
 | [0043](0043-reusable-entities.md) | Reusable entities — organisations, places, pets | accepted |
 | [0044](0044-passwordless-passkeys.md) | Passwordless passkeys — a discoverable credential is a first factor | accepted |
 | [0045](0045-public-share-links.md) | Public read-only share links — reject the general capability | accepted (decision: reject) |
+| [0046](0046-custom-field-schema-lifecycle.md) | Custom-field schema lifecycle — retire, guarded edits, and no silent data loss | proposed |
