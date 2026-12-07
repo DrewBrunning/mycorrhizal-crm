@@ -133,6 +133,34 @@ test('the shell starts with a skip link and exposes one valid main landmark', ()
   expectValidAriaReferences(document.body);
 });
 
+// #3355: dividers only. The sidebar is split into four scan groups
+// (Daily / Explore / Plan & groups / Manage) without adding provisional labels.
+// Labels are deferred to #3146.
+test('the sidebar has decorative dividers after Notes, Map and Circles & Tags (#3355)', () => {
+  setLoggedInUser(false);
+  renderApp();
+
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+  const list = nav.querySelector('ul');
+  if (!list) throw new Error('nav list missing');
+
+  const items = Array.from(list.children);
+  const dividerIndexes = items
+    .map((item, index) => (item.classList.contains('MuiDivider-root') ? index : -1))
+    .filter((index) => index >= 0);
+
+  expect(dividerIndexes).toHaveLength(3);
+  expect(dividerIndexes.map((index) => items[index - 1]?.querySelector('a')?.textContent)).toEqual([
+    'Notes',
+    'Map',
+    'Circles & Tags',
+  ]);
+
+  for (const index of dividerIndexes) {
+    expect(items[index]).toHaveAttribute('aria-hidden', 'true');
+  }
+});
+
 test('an unknown URL renders the not-found page instead of silently landing on the dashboard', () => {
   setLoggedInUser(false);
   window.history.pushState({}, '', '/definitely-not-a-route');

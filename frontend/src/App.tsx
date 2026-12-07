@@ -186,6 +186,8 @@ interface NavItem {
   path: string;
   /** Sub-items rendered under this one (a collapsible group). */
   children?: NavItem[];
+  /** #3355: a decorative divider after this top-level item. */
+  dividerAfter?: boolean;
 }
 
 // T33 nav classification: which destinations are "primary" (kept as icons in
@@ -323,6 +325,10 @@ function AppContent({
           </SvgIcon>
         ),
         path: '/notes',
+        // #3355: dividers only. The four groups are Daily / Explore /
+        // Plan & groups / Manage; labels are deferred to #3146 because the
+        // current order interleaves record and view destinations.
+        dividerAfter: true,
       },
       {
         text: t('nav.network'),
@@ -333,10 +339,15 @@ function AppContent({
         ),
         path: '/network',
       },
-      { text: t('nav.map'), icon: <MapIcon />, path: '/map' },
+      { text: t('nav.map'), icon: <MapIcon />, path: '/map', dividerAfter: true },
       { text: t('nav.occasions'), icon: <CelebrationIcon />, path: '/occasions' },
       { text: t('nav.households'), icon: <HomeWorkIcon />, path: '/households' },
-      { text: t('nav.circlesTags'), icon: <GroupIcon />, path: '/circles' },
+      {
+        text: t('nav.circlesTags'),
+        icon: <GroupIcon />,
+        path: '/circles',
+        dividerAfter: true,
+      },
       { text: t('nav.trash'), icon: <DeleteIcon />, path: '/trash' },
       {
         text: t('nav.profile'),
@@ -459,6 +470,9 @@ function AppContent({
           <Collapse component="li" in={open} timeout="auto" id={groupId}>
             <List disablePadding>{children.map((c) => renderNavItem(c, true))}</List>
           </Collapse>
+        ) : null}
+        {!nested && item.dividerAfter ? (
+          <Divider component="li" aria-hidden="true" sx={{ my: 0.5 }} />
         ) : null}
       </Fragment>
     );
