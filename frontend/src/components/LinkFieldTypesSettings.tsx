@@ -207,7 +207,11 @@ export default function LinkFieldTypesSettings() {
                         <Box sx={{ display: 'flex', gap: 0.5 }}>
                           <IconButton
                             size="small"
-                            onClick={() => void handleMoveLinkFieldType(lt.id, -1)}
+                            onClick={() => {
+                              // useLinkFieldTypes reports the failure; a rejection left
+                              // unhandled here surfaces as a page error (#3333).
+                              void handleMoveLinkFieldType(lt.id, -1).catch(() => {});
+                            }}
                             disabled={index === 0}
                             aria-label={t('settings.linkFieldTypes.moveUp', { name: lt.name })}
                           >
@@ -215,7 +219,9 @@ export default function LinkFieldTypesSettings() {
                           </IconButton>
                           <IconButton
                             size="small"
-                            onClick={() => void handleMoveLinkFieldType(lt.id, 1)}
+                            onClick={() => {
+                              void handleMoveLinkFieldType(lt.id, 1).catch(() => {});
+                            }}
                             disabled={index === items.length - 1}
                             aria-label={t('settings.linkFieldTypes.moveDown', { name: lt.name })}
                           >
@@ -380,7 +386,11 @@ export default function LinkFieldTypesSettings() {
         <DialogActions>
           <Button onClick={() => setDeleteTarget(null)}>{t('common.cancel')}</Button>
           <Button
-            onClick={() => void handleDeleteConfirm()}
+            onClick={() => {
+              // The hook's notifier has already reported a failed delete; keep the
+              // confirmation open rather than leaking an unhandled rejection.
+              void handleDeleteConfirm().catch(() => {});
+            }}
             color="error"
             disabled={deleting}
             autoFocus
