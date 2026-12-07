@@ -29,6 +29,7 @@ import LoadError from './components/LoadError';
 import OccasionEventAttendeesDialog from './components/OccasionEventAttendeesDialog';
 import OccasionEventDialog from './components/OccasionEventDialog';
 import OccasionEventList from './components/OccasionEventList';
+import PageHeader from './components/PageHeader';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useOccasionEvents } from './hooks/useOccasionEvents';
 import { handleError, handleFetchError } from './utils/errorHandler';
@@ -165,9 +166,7 @@ export default function OccasionsPage() {
 
   return (
     <Box sx={{ maxWidth: 900, mx: 'auto', mt: 2, p: 2 }}>
-      <Typography variant="h5" component="h1" sx={{ mb: 1 }}>
-        {t('nav.occasions')}
-      </Typography>
+      <PageHeader title={t('nav.occasions')} sx={{ mb: 1 }} />
       <Typography variant="body2" sx={{ mb: 3, color: 'text.secondary' }}>
         {t('occasions.description')}
       </Typography>
@@ -189,22 +188,18 @@ export default function OccasionsPage() {
             {cardSummaryLoading && (
               <Typography variant="body2">{t('occasions.cardList.summaryChecking')}</Typography>
             )}
-            {!cardSummaryLoading && cardSummary && (
-              <>
-                {cardSummary.total === 0 ? (
-                  <Typography variant="body2">{t('occasions.cardList.noObligations')}</Typography>
-                ) : (
-                  <>
-                    {cardSummary.included === 0 && (
-                      <Typography variant="body2">
-                        {t('occasions.cardList.noRecipients')}
-                      </Typography>
-                    )}
-                    <Typography variant="body2">{cardListSummaryLine(cardSummary)}</Typography>
-                  </>
-                )}
-              </>
-            )}
+            {!cardSummaryLoading &&
+              cardSummary &&
+              (cardSummary.total === 0 ? (
+                <Typography variant="body2">{t('occasions.cardList.noObligations')}</Typography>
+              ) : (
+                <>
+                  {cardSummary.included === 0 && (
+                    <Typography variant="body2">{t('occasions.cardList.noRecipients')}</Typography>
+                  )}
+                  <Typography variant="body2">{cardListSummaryLine(cardSummary)}</Typography>
+                </>
+              ))}
           </Box>
           {cardSummaryError && (
             <LoadError

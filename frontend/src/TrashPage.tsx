@@ -15,6 +15,7 @@ import { ApiError } from './api/client';
 import type { TrashedContact, TrashedEntity } from './api/trash';
 import ContactAvatar from './components/ContactAvatar';
 import LoadError from './components/LoadError';
+import PageHeader from './components/PageHeader';
 import ShareConfirmDialog from './components/ShareConfirmDialog';
 import { useSnackbar } from './context/SnackbarContext';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
@@ -133,23 +134,21 @@ export default function TrashPage() {
 
   return (
     <Box sx={{ maxWidth: 800, mx: 'auto', mt: 2, px: 2, pb: 2 }}>
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          mb: 1,
-        }}
-      >
-        <Typography variant="h5" component="h1" ref={headingRef} tabIndex={-1}>
-          {t('trash.title')}
-        </Typography>
-        {items.length > 0 && (
-          <Button color="error" variant="outlined" onClick={() => setConfirm({ kind: 'empty' })}>
-            {t('trash.empty')}
-          </Button>
-        )}
-      </Box>
+      <PageHeader
+        sx={{ mb: 1 }}
+        leading={
+          <Typography variant="h5" component="h1" ref={headingRef} tabIndex={-1}>
+            {t('trash.title')}
+          </Typography>
+        }
+        actions={
+          items.length > 0 ? (
+            <Button color="error" variant="outlined" onClick={() => setConfirm({ kind: 'empty' })}>
+              {t('trash.empty')}
+            </Button>
+          ) : undefined
+        }
+      />
       <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
         {retentionDays > 0
           ? t('trash.retention', { count: retentionDays })

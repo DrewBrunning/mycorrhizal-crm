@@ -239,6 +239,11 @@ test('empty trash opens an in-app dialog, then purges everything', async () => {
   const confirmSpy = vi.spyOn(window, 'confirm');
   renderPage();
   await screen.findByText('Ada Test');
+  expect(
+    within(screen.getByTestId('page-header-actions')).getByRole('button', {
+      name: /empty trash/i,
+    }),
+  ).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /empty trash/i }));
   const dialog = await screen.findByRole('dialog', { name: 'Empty trash?' });
   expect(calls.some((c) => c.method === 'DELETE')).toBe(false);

@@ -6,6 +6,7 @@ import { getCardDAVSyncScope } from './api/carddavSyncScope';
 import CircleDetailDialog from './components/CircleDetailDialog';
 import CircleTagEntityList from './components/CircleTagEntityList';
 import LoadError from './components/LoadError';
+import PageHeader from './components/PageHeader';
 import StandingShareDialog from './components/StandingShareDialog';
 import { useSnackbar } from './context/SnackbarContext';
 import { useCircles } from './hooks/useCircles';
@@ -79,9 +80,7 @@ export default function CirclesTagsPage() {
 
   return (
     <Box sx={{ maxWidth: 720, mx: 'auto', mt: 2, p: 2 }}>
-      <Typography variant="h5" component="h1" gutterBottom>
-        {t('circlesTags.title')}
-      </Typography>
+      <PageHeader title={t('circlesTags.title')} sx={{ mb: 1 }} />
       <Typography variant="body2" sx={{ marginBottom: '16px', color: 'text.secondary' }}>
         {t('circlesTags.description')}
       </Typography>
