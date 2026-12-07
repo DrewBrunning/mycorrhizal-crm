@@ -6,6 +6,7 @@ import {
   deleteTestContact,
   expect,
   LOGGED_OUT,
+  logoutUser,
   test,
   waitForLoading,
 } from './fixtures';
@@ -53,8 +54,7 @@ test.describe('Firefox smoke (issue #1479)', () => {
       // Not readable from script: HttpOnly really is enforced by this engine.
       expect(await page.evaluate(() => document.cookie)).not.toContain('auth_token');
 
-      await page.getByRole('button', { name: /logout/i }).click();
-      await expect(page.getByRole('heading', { name: /login/i })).toBeVisible({ timeout: 10000 });
+      await logoutUser(page);
       // The session is really gone, not just the screen.
       const me = await context.request.get(`${API_BASE_URL}/users/me`);
       expect(me.status()).toBe(401);

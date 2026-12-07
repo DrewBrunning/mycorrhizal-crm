@@ -3,6 +3,7 @@ import {
   deleteThrowawayUser,
   expect,
   LOGGED_OUT,
+  logoutUser,
   makeThrowawayUser,
   test,
   waitForLoading,
@@ -108,8 +109,7 @@ test.describe('Two-factor authentication', () => {
       await recoveryDialog.getByRole('button', { name: /done/i }).click();
 
       // --- Sign-out then sign-in now requires the second factor ---
-      await page.getByRole('button', { name: /logout/i }).click();
-      await expect(page.getByRole('heading', { name: /login/i })).toBeVisible({ timeout: 10000 });
+      await logoutUser(page);
 
       await page.getByLabel(/username or email/i).fill(user.username);
       await page.getByLabel(/password/i).fill(user.password);
@@ -138,8 +138,7 @@ test.describe('Two-factor authentication', () => {
       });
 
       // --- Recovery code path: lose the authenticator, still get in ---
-      await page.getByRole('button', { name: /logout/i }).click();
-      await expect(page.getByRole('heading', { name: /login/i })).toBeVisible({ timeout: 10000 });
+      await logoutUser(page);
 
       await page.getByLabel(/username or email/i).fill(user.username);
       await page.getByLabel(/password/i).fill(user.password);

@@ -1,4 +1,4 @@
-import { expect, LOGGED_OUT, loginUser, test } from './fixtures';
+import { expect, LOGGED_OUT, loginUser, logoutUser, test } from './fixtures';
 import { TEST_USER } from './global-setup';
 
 // Auth flows must start from logged-out browser
@@ -56,10 +56,8 @@ test.describe('Authentication', { tag: '@prod-defaults' }, () => {
     test('should logout successfully', async ({ page }) => {
       await loginUser(page);
 
-      await page.getByRole('button', { name: /logout/i }).click();
-
-      // Should show login form again
-      await expect(page.getByRole('heading', { name: /login/i })).toBeVisible({ timeout: 10000 });
+      // #3289: Logout lives in the account menu at every width.
+      await logoutUser(page);
     });
   });
 
