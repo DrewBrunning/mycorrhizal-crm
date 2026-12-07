@@ -198,6 +198,14 @@ jobs:
       - name: Test go-test-retry-failed script
         run: bash .github/scripts/tests/go-test-retry-failed.test.sh
 
+      # Issues #3334/#3336: a cold Go module cache plus a transient
+      # proxy.golang.org stream error failed two nightly legs before any code
+      # under test ran. Pins the bounded retry: transient failures pass loudly,
+      # a persistent download failure still fails, and the attempt budget is
+      # configurable.
+      - name: Test go-mod-download-retry script
+        run: bash .github/scripts/tests/go-mod-download-retry.test.sh
+
       # Issue #2854: pins the Gradle artifact-retry wrapper -- a transient
       # artifact-host failure (429/5xx/reset) is retried once and the leg
       # passes loudly, while a compile error, a missing artifact, a repeat
