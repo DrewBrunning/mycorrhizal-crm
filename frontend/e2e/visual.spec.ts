@@ -53,7 +53,7 @@
 // so these views stay double-gated: pixel-identical *and* axe-clean.
 
 import type { Circle, CircleMember } from '../src/api/circles';
-import type { Birthday, Contact, ContactSummaryDTO } from '../src/api/contacts';
+import type { Birthday, Contact, ContactCounts, ContactSummaryDTO } from '../src/api/contacts';
 import type { DashboardReminder, DashboardResponse } from '../src/api/dashboard';
 import { buildThemeFor } from '../src/themes';
 import {
@@ -189,6 +189,18 @@ const FIXED_CONTACT_SUMMARIES: ContactSummaryDTO[] = [
   },
 ];
 
+// The quick-filter pills call GET /contacts/counts separately from the list,
+// so intercepting the list alone leaves three numbers reading the shared
+// test-user's live rows. Other specs create and delete contacts under that
+// user while this one runs, which moved "Has contact info 5" to 6 and failed
+// the baseline with a 60-pixel diff (#3355 follow-up). Pin the counts to the
+// fixed list above: five rows, one favorite, all five contactable.
+const FIXED_CONTACT_COUNTS: ContactCounts = {
+  all: FIXED_CONTACT_SUMMARIES.length,
+  favorites: FIXED_CONTACT_SUMMARIES.filter((contact) => contact.is_favorite).length,
+  has_contact_info: FIXED_CONTACT_SUMMARIES.length,
+};
+
 // The dashboard composite (GET /dashboard). overdue/reach_out_suggestions/
 // contact_sync_conflicts stay empty so those blocks render nothing at all —
 // the "all-clear dashboard stays clean" rule — while favorites/birthdays/
@@ -301,6 +313,11 @@ async function interceptContactsList(page: Page): Promise<void> {
     route.fulfill({
       json: { contacts: FIXED_CONTACT_SUMMARIES, next_cursor: '', limit: 10 },
     }),
+  );
+  // The pills' totals are a separate endpoint; pin them too so the baseline
+  // does not chase contacts another parallel spec creates.
+  await page.route('**/api/v1/contacts/counts*', (route) =>
+    route.fulfill({ json: FIXED_CONTACT_COUNTS }),
   );
 }
 
