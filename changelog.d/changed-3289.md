@@ -1,0 +1,1 @@
+- **The account menu is available at every width** ([#3289](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3289)): Settings, Data, Users, Send feedback and Logout now live in one menu on desktop, tablet and phone, and the standalone Logout button is gone.

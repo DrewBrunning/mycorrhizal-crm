@@ -65,7 +65,6 @@ import {
   AppBar,
   Badge,
   Box,
-  Button,
   Collapse,
   Divider,
   Drawer,
@@ -90,6 +89,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -222,8 +222,9 @@ function AppContent({
   const location = useLocation();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   // Below the `sm` breakpoint the AppBar itself is the crowded surface: even
-  // title + live search + logout overflow ~360-414px. Swap to icon-only
-  // primary destinations + an account menu (T33) once space is tight.
+  // title + live search + account menu overflow ~360-414px. Swap to icon-only
+  // primary destinations once space is tight; the account menu itself is
+  // mounted at every width (#3289).
   const compactNav = useMediaQuery(theme.breakpoints.down('sm'));
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const navigate = useNavigate();
@@ -263,6 +264,84 @@ function AppContent({
   const handleLogout = async () => {
     await logoutAndRedirect();
   };
+
+  // #3289: one account menu at every breakpoint. Above `sm` it replaces the
+  // standalone Logout button; below `sm` it is the existing account trigger.
+  const accountMenuId = useId();
+
+  const renderAccountMenu = (): ReactElement => (
+    <>
+      <IconButton
+        color="inherit"
+        aria-label={t('app.accountMenu')}
+        aria-haspopup="menu"
+        aria-expanded={accountMenuOpen}
+        aria-controls={accountMenuOpen ? accountMenuId : undefined}
+        onClick={(e) => setAccountMenuAnchor(e.currentTarget)}
+      >
+        <AccountCircleIcon />
+      </IconButton>
+      <Menu
+        anchorEl={accountMenuAnchor}
+        open={accountMenuOpen}
+        onClose={() => setAccountMenuAnchor(null)}
+        slotProps={{ list: { id: accountMenuId } }}
+      >
+        {accountNavItems.map((item) => (
+          <MenuItem
+            key={item.path}
+            component={Link}
+            to={item.path}
+            onClick={() => setAccountMenuAnchor(null)}
+          >
+            <ListItemIcon>{item.icon}</ListItemIcon>
+            <ListItemText>{item.text}</ListItemText>
+          </MenuItem>
+        ))}
+        <Divider sx={{ my: 0.5 }} />
+        <MenuItem
+          component="a"
+          href="https://github.com/DrewBrunning/mycorrhizal-crm/issues/new"
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => setAccountMenuAnchor(null)}
+        >
+          <ListItemIcon>
+            <OpenInNewIcon />
+          </ListItemIcon>
+          <ListItemText>{t('app.sendFeedback')}</ListItemText>
+          {/* The repo's external-link convention: the visible icon plus
+              visually hidden text, so the accessible name says the link opens
+              in a new tab (#3237). */}
+          <Box
+            component="span"
+            sx={{
+              position: 'absolute',
+              width: 1,
+              height: 1,
+              overflow: 'hidden',
+              clipPath: 'inset(50%)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {` ${t('markdown.opensInNewTab')}`}
+          </Box>
+        </MenuItem>
+        <Divider sx={{ my: 0.5 }} />
+        <MenuItem
+          onClick={() => {
+            setAccountMenuAnchor(null);
+            void handleLogout();
+          }}
+        >
+          <ListItemIcon>
+            <LogoutIcon />
+          </ListItemIcon>
+          <ListItemText>{t('app.logout')}</ListItemText>
+        </MenuItem>
+      </Menu>
+    </>
+  );
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- token changes trigger admin status recalculation
   const userIsAdmin = useMemo(() => isAdmin(), [token]);
@@ -578,7 +657,7 @@ function AppContent({
             </IconButton>
           )}
           {/* #3048: at >= md the brand mark lives in the sidebar, so the slim
-              top bar drops the duplicate title and keeps only Logout. */}
+              top bar drops the duplicate title and keeps the account menu. */}
           {isMobile ? (
             <Typography
               variant="h6"
@@ -632,89 +711,20 @@ function AppContent({
               {/* #2692: the AppBar has no room for the search box here, so this
                   opens the results page, which carries its own search field. */}
               <IconButton
-                component={Link}
-                to="/search"
                 color="inherit"
                 aria-label={t('globalSearch.open')}
+                component={Link}
+                to="/search"
                 sx={{ mr: 0.5 }}
               >
                 <SearchIcon />
               </IconButton>
-              <IconButton
-                color="inherit"
-                aria-label={t('app.accountMenu')}
-                onClick={(e) => setAccountMenuAnchor(e.currentTarget)}
-              >
-                <AccountCircleIcon />
-              </IconButton>
-              <Menu
-                anchorEl={accountMenuAnchor}
-                open={accountMenuOpen}
-                onClose={() => setAccountMenuAnchor(null)}
-              >
-                {accountNavItems.map((item) => (
-                  <MenuItem
-                    key={item.path}
-                    component={Link}
-                    to={item.path}
-                    onClick={() => setAccountMenuAnchor(null)}
-                  >
-                    <ListItemIcon>{item.icon}</ListItemIcon>
-                    <ListItemText>{item.text}</ListItemText>
-                  </MenuItem>
-                ))}
-                <Divider sx={{ my: 0.5 }} />
-                <MenuItem
-                  component="a"
-                  href="https://github.com/DrewBrunning/mycorrhizal-crm/issues/new"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setAccountMenuAnchor(null)}
-                >
-                  <ListItemIcon>
-                    <OpenInNewIcon />
-                  </ListItemIcon>
-                  <ListItemText>{t('app.sendFeedback')}</ListItemText>
-                  {/* The repo's external-link convention: the visible icon plus
-                      visually hidden text, so the accessible name says the
-                      link opens in a new tab (#3237). */}
-                  <Box
-                    component="span"
-                    sx={{
-                      position: 'absolute',
-                      width: 1,
-                      height: 1,
-                      overflow: 'hidden',
-                      clipPath: 'inset(50%)',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {` ${t('markdown.opensInNewTab')}`}
-                  </Box>
-                </MenuItem>
-                <Divider sx={{ my: 0.5 }} />
-                <MenuItem onClick={() => void handleLogout()}>
-                  <ListItemIcon>
-                    <LogoutIcon />
-                  </ListItemIcon>
-                  <ListItemText>{t('app.logout')}</ListItemText>
-                </MenuItem>
-              </Menu>
+              {renderAccountMenu()}
             </>
           ) : (
             <>
               {isMobile && <GlobalSearch inputRef={searchInputRef} />}
-              <Button
-                color="inherit"
-                startIcon={<LogoutIcon />}
-                onClick={() => void handleLogout()}
-                // #2874: never shrink the action label to fit; the branding
-                // title ellipsizes instead (see above). Truncating "Logout"
-                // would hide the action, not just brand chrome.
-                sx={{ flexShrink: 0 }}
-              >
-                {t('app.logout')}
-              </Button>
+              {renderAccountMenu()}
             </>
           )}
         </Toolbar>
