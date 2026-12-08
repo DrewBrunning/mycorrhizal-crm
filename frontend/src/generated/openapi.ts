@@ -2316,6 +2316,35 @@ export type MapConfigResponse = {
   tile_style_url: string;
 };
 
+export type McpCallDetail = McpCallItem & {
+  params: Record<string, unknown>;
+  response: Record<string, unknown>;
+};
+
+export type McpCallItem = {
+  api_token_id: number | null;
+  created_at: string;
+  credential_kind: 'api_token' | 'session';
+  duration_ms: number;
+  id: number;
+  operation: string;
+  params_truncated: boolean;
+  reason_code: string;
+  request_id: string | null;
+  response_truncated: boolean;
+  result: McpCallResult;
+  token_name: string;
+  tool: string;
+};
+
+export type McpCallList = {
+  items: McpCallItem[];
+  limit: number;
+  next_cursor: string;
+};
+
+export type McpCallResult = 'succeeded' | 'refused' | 'invalid' | 'error' | 'interrupted';
+
 export type MeerkatConnectRequest = {
   api_token?: string;
   base_url: string;

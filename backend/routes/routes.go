@@ -824,6 +824,9 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 				protected.PUT("/notifications/config", middleware.ValidateJSONMiddleware(&models.NotificationConfigInput{}), controllers.SaveNotificationConfig)
 				protected.POST("/notifications/config/test", controllers.TestNotificationChannel)
 				// Per-user delivery health + re-enable (issue #3157).
+				// Owner-only MCP call history (issue #3351, ADR 0047 section 5).
+				protected.GET("/mcp-calls", controllers.ListMCPCalls)
+				protected.GET("/mcp-calls/:id", controllers.GetMCPCall)
 				protected.GET("/notifications/health", controllers.GetUserNotificationHealth)
 				protected.POST("/notifications/health/reenable", controllers.ReenableNotificationChannel)
 			}

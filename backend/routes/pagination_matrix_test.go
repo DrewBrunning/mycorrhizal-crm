@@ -410,6 +410,7 @@ var pgExcluded = map[string]string{
 	"/audit":                  "bounded most-recent-N audit read, no cursor",
 	"/admin/system-events":    "bounded most-recent-N admin read, no cursor",
 	"/admin/job-runs":         "bounded most-recent-N admin read, no cursor",
+	"/mcp-calls":              "id-keyset (newest first) over the caller's own call history; the matrix seeds through REST create routes and this read-only table has none. Walked page by page, with cross-account isolation and filters, by controllers/mcp_call_controller_test.go (TestMCPCallsAPI_ListIsOwnerScopedAndPaginated)",
 	"/admin/users":            "offset-paginated (page+limit) admin list, no next_cursor",
 }
 

@@ -92,6 +92,9 @@ func scheduledPurgeCases() []struct {
 		{"job_run_purge", models.JobNameJobRunPurge, func(db *gorm.DB) error {
 			return PurgeExpiredJobRunsScheduled(db, config.Config{JobRunRetentionDays: 30})
 		}},
+		{"mcp_call_purge", models.JobNameMCPCallPurge, func(db *gorm.DB) error {
+			return PurgeExpiredMCPCallsScheduled(db, config.Config{MCPCallRetentionDays: 90})
+		}},
 		{"notification_delivery_purge", models.JobNameNotificationDeliveryPurge, func(db *gorm.DB) error {
 			return PurgeExpiredNotificationDeliveriesScheduled(db, config.Config{NotificationDeliveryRetentionDays: 90})
 		}},

@@ -775,7 +775,7 @@ func TestValidate_APIRateLimitInterval(t *testing.T) {
 func TestValidate_ExtraRetentionDaysFields(t *testing.T) {
 	for _, field := range []string{
 		"AUDIT_RETENTION_DAYS", "CONTACT_SHARE_RETENTION_DAYS", "SHARE_GRANT_RETENTION_DAYS", "SYSTEM_EVENT_RETENTION_DAYS",
-		"WEBHOOK_DELIVERY_RETENTION_DAYS", "JOB_RUN_RETENTION_DAYS", "NOTIFICATION_DELIVERY_RETENTION_DAYS",
+		"WEBHOOK_DELIVERY_RETENTION_DAYS", "JOB_RUN_RETENTION_DAYS", "NOTIFICATION_DELIVERY_RETENTION_DAYS", "MCP_CALL_RETENTION_DAYS",
 	} {
 		t.Run(field, func(t *testing.T) {
 			cfg := validConfig()
@@ -808,6 +808,8 @@ func setRetentionField(cfg *Config, field string, days int) {
 		cfg.JobRunRetentionDays = days
 	case "NOTIFICATION_DELIVERY_RETENTION_DAYS":
 		cfg.NotificationDeliveryRetentionDays = days
+	case "MCP_CALL_RETENTION_DAYS":
+		cfg.MCPCallRetentionDays = days
 	}
 }
 
@@ -1718,4 +1720,13 @@ func TestLoadConfig_NotificationHealthDefaultsAndOverrides(t *testing.T) {
 	cfg = LoadConfig()
 	assert.Equal(t, 14, cfg.NotificationDeliveryRetentionDays)
 	assert.True(t, cfg.NotificationAutoDisable)
+}
+
+func TestLoadConfig_MCPCallRetentionDays(t *testing.T) {
+	assert.Equal(t, 90, LoadConfig().MCPCallRetentionDays, "default retention is 90 days")
+
+	t.Setenv("MCP_CALL_RETENTION_DAYS", "7")
+	assert.Equal(t, 7, LoadConfig().MCPCallRetentionDays)
+	t.Setenv("MCP_CALL_RETENTION_DAYS", "0")
+	assert.Equal(t, 0, LoadConfig().MCPCallRetentionDays, "0 disables the purge and is not clamped")
 }

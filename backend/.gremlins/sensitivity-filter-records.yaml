@@ -76,6 +76,7 @@ unleash:
         - ^life_event_suggestion\.go$
         - ^life_event_type_registry\.go$
         - ^link_field_type\.go$
+        - ^mcp_tool_call\.go$
         - ^meerkat_import\.go$
         - ^monica_import\.go$
         - ^mycorrhizal_import\.go$

@@ -116,6 +116,7 @@ var KnownJobNames = []string{
 	JobNameImageSweep,
 	JobNameShareGrantLifecycle,
 	JobNameNotificationDeliveryPurge,
+	JobNameMCPCallPurge,
 	// Operator-triggered, not scheduled (SEARCH-01, issue #461).
 	JobNameSearchIndexRebuild,
 	// Operator-triggered, not scheduled (issue #497).

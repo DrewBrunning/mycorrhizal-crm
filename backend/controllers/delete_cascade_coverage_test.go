@@ -117,6 +117,7 @@ var declaredCascadeCoverage = map[string]cascadeBucket{
 	"entity_deletion_snapshots":   goCascadeUser,
 	"dismissed_entity_pairs":      goCascadeUser,
 	"link_field_types":            goCascadeUser,
+	"mcp_tool_calls":              goCascadeUser,
 	"notification_channel_health": goCascadeUser,
 	"notification_configs":        goCascadeUser,
 	"occasion_events":             goCascadeUser,
@@ -659,6 +660,7 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 	require.NoError(t, db.Create(&models.NotificationConfig{UserID: target.ID}).Error)
 	require.NoError(t, db.Create(&models.PaperlessConfig{UserID: target.ID, BaseURL: "https://paperless.example"}).Error)
 	require.NoError(t, db.Create(&models.PushSubscription{UserID: target.ID, Endpoint: "https://e", P256dh: "p", Auth: "a"}).Error)
+	require.NoError(t, db.Create(&models.MCPToolCall{UserID: target.ID, CredentialKind: models.MCPCredentialSession, Tool: "search_contacts", Result: models.MCPCallSucceeded, CreatedAt: time.Now().UTC()}).Error)
 	require.NoError(t, db.Create(&models.NotificationChannelState{UserID: target.ID, Channel: "ntfy", ConsecutiveFailures: 2}).Error)
 	require.NoError(t, db.Create(&models.ReachOutCursor{UserID: target.ID, LastAuditEventID: 1}).Error)
 	require.NoError(t, db.Create(&models.RecoveryCode{UserID: target.ID, CodeHash: "h"}).Error)
@@ -730,6 +732,7 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 		scopedCount("link_field_types", &models.LinkFieldType{}, "user_id = ?", target.ID),
 		scopedCount("notes", &models.Note{}, "user_id = ?", target.ID),
 		scopedCount("note_images", &models.NoteImage{}, "user_id = ?", target.ID),
+		scopedCount("mcp_tool_calls", &models.MCPToolCall{}, "user_id = ?", target.ID),
 		scopedCount("notification_channel_health", &models.NotificationChannelState{}, "user_id = ?", target.ID),
 		scopedCount("notification_configs", &models.NotificationConfig{}, "user_id = ?", target.ID),
 		rawCount("notification_deliveries", "reminder_id IN (SELECT id FROM reminders WHERE user_id = ?)", target.ID),

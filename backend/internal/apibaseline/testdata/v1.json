@@ -7659,6 +7659,77 @@
     },
     {
       "method": "GET",
+      "path": "/mcp-calls",
+      "parameters": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "result",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "since",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "tool",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "until",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:McpCallList"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/mcp-calls/{id}",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:McpCallDetail"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/nextcloud/config",
       "parameters": null,
       "responses": [
@@ -21702,6 +21773,209 @@
           "type": "string",
           "required": true
         }
+      ]
+    },
+    {
+      "name": "McpCallDetail",
+      "properties": [
+        {
+          "name": "api_token_id",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "credential_kind",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "api_token",
+            "session"
+          ]
+        },
+        {
+          "name": "duration_ms",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "operation",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "params",
+          "type": "object",
+          "required": true
+        },
+        {
+          "name": "params_truncated",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "reason_code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "request_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "response",
+          "type": "object",
+          "required": true
+        },
+        {
+          "name": "response_truncated",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "result",
+          "type": "ref:McpCallResult",
+          "required": true,
+          "enum": [
+            "succeeded",
+            "refused",
+            "invalid",
+            "error",
+            "interrupted"
+          ]
+        },
+        {
+          "name": "token_name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "tool",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "McpCallItem",
+      "properties": [
+        {
+          "name": "api_token_id",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "credential_kind",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "api_token",
+            "session"
+          ]
+        },
+        {
+          "name": "duration_ms",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "operation",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "params_truncated",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "reason_code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "request_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "response_truncated",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "result",
+          "type": "ref:McpCallResult",
+          "required": true,
+          "enum": [
+            "succeeded",
+            "refused",
+            "invalid",
+            "error",
+            "interrupted"
+          ]
+        },
+        {
+          "name": "token_name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "tool",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "McpCallList",
+      "properties": [
+        {
+          "name": "items",
+          "type": "array\u003cobject\u003e",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "next_cursor",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "McpCallResult",
+      "properties": null,
+      "enum": [
+        "succeeded",
+        "refused",
+        "invalid",
+        "error",
+        "interrupted"
       ]
     },
     {

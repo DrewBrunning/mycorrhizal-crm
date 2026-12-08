@@ -155,7 +155,7 @@
     "controllers/life_event_controller.go": 90.83,
     "controllers/life_event_suggestion_controller.go": 91.18,
     "controllers/link_field_type_controller.go": 94.87,
-    "controllers/mcp_controller.go": 96.67,
+    "controllers/mcp_controller.go": 97.4,
     "controllers/meerkat_import_controller.go": 87.5,
     "controllers/metrics_controller.go": 94.74,
     "controllers/monica_import_controller.go": 90.7,
@@ -217,7 +217,7 @@
     "embedded/host.go": 87.93,
     "embedded/jobs.go": 100,
     "embedded/scheduled_jobs.go": 100,
-    "embedded/server.go": 81.48,
+    "embedded/server.go": 81.55,
     "errors/busy.go": 100,
     "errors/errors.go": 95.31,
     "errors/middleware.go": 100,
@@ -620,6 +620,11 @@
     "vcard3/adapter.go": 93.86,
     "vcard3/components.go": 89.66,
     "vcard4/adapter.go": 96.96,
-    "vcard4/components.go": 100
+    "vcard4/components.go": 100,
+    "controllers/mcp_call_controller.go": 99.07,
+    "controllers/mcp_call_recorder.go": 94.68,
+    "controllers/mcp_registry.go": 98.9,
+    "models/mcp_tool_call.go": 100,
+    "services/mcp_call_purge_service.go": 100
   }
 }

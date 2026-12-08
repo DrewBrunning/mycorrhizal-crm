@@ -96,6 +96,7 @@ var registeredModels = []any{
 	&LinkFieldType{},
 	&Note{},
 	&NotificationChannelState{},
+	&MCPToolCall{},
 	&NotificationConfig{},
 	&NotificationDelivery{},
 	&OccasionEvent{},

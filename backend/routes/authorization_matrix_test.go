@@ -737,6 +737,8 @@ func buildTable(s seeded) map[string]authzRow {
 		"GET /api/v1/notifications/config":                    {class: classProtected},
 		"PUT /api/v1/notifications/config":                    {class: classProtected},
 		"POST /api/v1/notifications/config/test":              {class: classProtected},
+		"GET /api/v1/mcp-calls":                               {class: classProtected},
+		"GET /api/v1/mcp-calls/:id":                           {class: classItem, probe: "/api/v1/mcp-calls/" + fabricatedNum},
 		"GET /api/v1/notifications/health":                    {class: classProtected},
 		"POST /api/v1/notifications/health/reenable":          {class: classProtected},
 		"GET /api/v1/notifications/push-subscriptions":        {class: classProtected},

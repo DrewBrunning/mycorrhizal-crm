@@ -327,6 +327,15 @@ phones, addresses). Surfaced by the #510 privacy/data-minimization review as the
   `<=0` disables). A `sent` row of a still-open reminder is never purged: it is what keeps
   `SendReminders` from re-delivering. The per-user health counters (`notification_channel_health`)
   are replaced in place, not accumulated, and are removed with their device and with the account.
+- **MCP call history (issue #3351, ADR 0047 section 5)**: `mcp_tool_calls` holds one row per MCP tool
+  call with an allow-list-masked, size-capped, encrypted-at-rest summary (ids, counts, dates, flags,
+  the search query and changed field names — never a token, header, private/secret value, free text
+  or response body). It is owner-only (`GET /mcp-calls`), purged by `PurgeExpiredMCPCalls`
+  (`backend/services/mcp_call_purge_service.go`, job `mcp_call_purge`, daily) after
+  `MCP_CALL_RETENTION_DAYS` (default 90; `0` disables), hard-deleted with the account (`DeleteUser`, FK
+  `ON DELETE CASCADE`), and deliberately **not** in the account bundle (an instance-local audit trail,
+  `models/account_bundle_completeness_test.go`). It carries no contact foreign key: a deleted contact
+  leaves only its numeric id in historic rows.
 - **Verification**: `backend/services/webhook_delivery_purge_service_test.go`
   (`TestPurgeExpiredWebhookDeliveries_*` — window-pinned, failed-row policy, disabled-when-zero,
   idempotent, scheduled-lock) plus the trim pins in `backend/services/webhook_delivery_test.go`.

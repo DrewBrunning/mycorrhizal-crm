@@ -53,6 +53,8 @@ var manualJobReasons = map[string]string{
 //     registers none of the routes that configure them;
 //   - notification_delivery_purge bounds the history of outbound reminder
 //     deliveries, which embedded mode never makes (daily_reminders above);
+//   - mcp_call_purge bounds the MCP call history; the MCP endpoint is not
+//     served in embedded mode (ADR 0028), so no history rows exist;
 //   - share_grant_lifecycle serves standing shares between users (ADR 0042);
 //     a single-user device has no one to share with and the surface is absent.
 //
@@ -68,6 +70,7 @@ var embeddedDisabledJobs = map[string]bool{
 	models.JobNameImmichSync:                true,
 	models.JobNameDailyReminders:            true,
 	models.JobNameNotificationDeliveryPurge: true,
+	models.JobNameMCPCallPurge:              true,
 	models.JobNameShareGrantLifecycle:       true,
 }
 
@@ -203,6 +206,10 @@ func scheduledJobRegistrations(db *gorm.DB, cfg *config.Config) []scheduledJobRe
 		{models.JobNameJobRunPurge, func(s *gocron.Scheduler) (*gocron.Job, error) {
 			return s.Every(24).Hours().Do(
 				recoverJob(db, models.JobNameJobRunPurge, models.JobTriggerScheduled, jobRunPurgeTask(db, *cfg)))
+		}},
+		{models.JobNameMCPCallPurge, func(s *gocron.Scheduler) (*gocron.Job, error) {
+			return s.Every(24).Hours().Do(
+				recoverJob(db, models.JobNameMCPCallPurge, models.JobTriggerScheduled, mcpCallPurgeTask(db, *cfg)))
 		}},
 		{models.JobNameNotificationDeliveryPurge, func(s *gocron.Scheduler) (*gocron.Job, error) {
 			return s.Every(24).Hours().Do(

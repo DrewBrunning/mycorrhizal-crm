@@ -466,6 +466,8 @@ var embeddedMustBeAbsent = []string{
 	"GET /api/v1/nextcloud/config",
 	"GET /api/v1/nextcloud/dir",
 	"GET /api/v1/notifications/config",
+	"GET /api/v1/mcp-calls",
+	"GET /api/v1/mcp-calls/:id",
 	"GET /api/v1/notifications/health",
 	"GET /api/v1/geopulse/config",
 	"GET /api/v1/geopulse/suggestions",

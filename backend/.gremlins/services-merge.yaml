@@ -89,6 +89,7 @@ unleash:
         - ^job_run_purge_service\.go$
         - ^life_event_suggestion_service\.go$
         - ^mailer\.go$
+        - ^mcp_call_purge_service\.go$
         - ^meerkat_import\.go$
         - ^meerkat_import_api\.go$
         - ^meerkat_import_session\.go$

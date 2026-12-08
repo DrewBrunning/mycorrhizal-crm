@@ -46,7 +46,10 @@ Concretely, an instance stores:
   to the provider the operator configured; the **map view** fetches map tiles directly from the
   tile host the operator configured (`MAP_TILE_STYLE_URL`) — the viewport you are looking at, never
   a contact or an address; and an **MCP client** you give one of your API tokens can read the same
-  data that token already reaches through the normal API, over the `POST /mcp` endpoint.
+  data that token already reaches through the normal API, over the `POST /mcp` endpoint. Each
+  MCP tool call is recorded in an owner-only **assistant activity** history (what was called, when,
+  with which token, and a masked summary — ids, counts, the search query and field names, never the
+  data itself), kept for `MCP_CALL_RETENTION_DAYS` (default 90 days) and visible only to you.
 - **No third-party trackers** in the web app or the Android app.
 - **No advertising or profiling.**
 
