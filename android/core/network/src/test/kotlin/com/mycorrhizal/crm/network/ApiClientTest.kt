@@ -3233,6 +3233,76 @@ class ApiClientTest {
         assertEquals("/api/v1/export/vcf?vcard_uid=u1&version=3", request.path)
     }
 
+    // Issue #3358: per-contact Markdown export.
+    @Test
+    fun `exportContactMarkdown returns the verbatim body and the server filename`() = runBlocking {
+        val body = "# Dana White\n\n## Emails\n\n- dana@example.com\n"
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "text/markdown; charset=utf-8")
+                .setHeader(
+                    "Content-Disposition",
+                    "attachment; filename=\"Dana White.md\"; filename*=UTF-8''Dana%20White.md"
+                )
+                .setBody(body)
+        )
+
+        val result = client.exportContactMarkdown(5)
+
+        assertTrue(result.isSuccess)
+        val document = result.getOrThrow()
+        assertEquals("Dana White.md", document.filename)
+        assertEquals(body.toByteArray().contentToString(), document.bytes.contentToString())
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        // Default scope: no include_sensitive flag, same as the single-contact vCard export.
+        assertEquals("/api/v1/contacts/5/export.md", request.path)
+    }
+
+    @Test
+    fun `exportContactMarkdown sends include_sensitive only when asked`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("# X\n"))
+
+        client.exportContactMarkdown(5, includeSensitive = true)
+
+        assertEquals(
+            "/api/v1/contacts/5/export.md?include_sensitive=true",
+            server.takeRequest().path
+        )
+    }
+
+    @Test
+    fun `exportContactMarkdown falls back to a default filename without a header`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("# X\n"))
+
+        val result = client.exportContactMarkdown(5)
+
+        assertEquals("contact.md", result.getOrThrow().filename)
+    }
+
+    @Test
+    fun `exportContactMarkdown not found is a client failure with no document`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(404)
+                .setBody("""{"error":{"code":"not_found","message":"contact not found"}}""")
+        )
+
+        val result = client.exportContactMarkdown(999)
+
+        assertTrue(result.isFailure)
+        assertEquals(404, (result.exceptionOrNull() as ApiError.Client).code)
+    }
+
+    @Test
+    fun `exportContactMarkdown rejects an empty body`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        val result = client.exportContactMarkdown(5)
+
+        assertTrue(result.exceptionOrNull() is ApiError.Parse)
+    }
+
     @Test
     fun `export failure parses the JSON error instead of returning bytes`() = runBlocking {
         server.enqueue(

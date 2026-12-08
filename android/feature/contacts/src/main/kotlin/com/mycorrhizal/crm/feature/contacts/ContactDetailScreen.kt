@@ -145,6 +145,7 @@ import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.CadencePolicyInput
 import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ContactFieldKey
+import com.mycorrhizal.crm.model.network.ContactMarkdownDocument
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
 import com.mycorrhizal.crm.model.network.ContactScoreFacet
 import com.mycorrhizal.crm.model.network.ContactScoreResponse
@@ -321,6 +322,33 @@ fun ContactDetailScreen(
     // Issue #3201: the entities row count needs a v1.7.0 server; report the capability.
     val entitiesSupported = isServerFeatureSupported(ServerFeature.ENTITIES)
     LaunchedEffect(entitiesSupported) { viewModel.setEntitiesSupported(entitiesSupported) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    // Issue #3358: Save as Markdown. The document waits here while the system picker is open;
+    // the bytes are written exactly as the API returned them. The snackbar is the TalkBack
+    // announcement for both outcomes (a cancelled picker is silent).
+    val markdownShareFailedMessage = stringResource(R.string.contact_export_markdown_share_failed)
+    val markdownSavedMessage = stringResource(R.string.contact_export_markdown_saved)
+    val markdownSaveFailedMessage = stringResource(R.string.contact_export_markdown_save_failed)
+    var pendingMarkdown by remember { mutableStateOf<ContactMarkdownDocument?>(null) }
+    val markdownScope = rememberCoroutineScope()
+    val markdownDestination = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(MARKDOWN_MIME_TYPE)
+    ) { uri ->
+        val document = pendingMarkdown
+        pendingMarkdown = null
+        if (uri != null && document != null) {
+            markdownScope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    writeContactMarkdown(context.contentResolver, uri, document.bytes)
+                }
+                if (saved) {
+                    snackbarHostState.showSnackbar(markdownSavedMessage)
+                } else {
+                    snackbarHostState.showErrorSnackbar(markdownSaveFailedMessage)
+                }
+            }
+        }
+    }
     LaunchedEffect(event) {
         when (event) {
             is ContactDetailEvent.ContactDeleted -> {
@@ -332,6 +360,22 @@ fun ContactDetailScreen(
                 val ready = event as ContactDetailEvent.ExportReady
                 viewModel.onEventShown()
                 shareExportedVcf(context, state.contact, ready.version, ready.bytes)
+            }
+
+            is ContactDetailEvent.MarkdownReady -> {
+                val ready = event as ContactDetailEvent.MarkdownReady
+                viewModel.onEventShown()
+                when (ready.mode) {
+                    MarkdownExportMode.Share ->
+                        if (!shareContactMarkdown(context, ready.document)) {
+                            snackbarHostState.showErrorSnackbar(markdownShareFailedMessage)
+                        }
+
+                    MarkdownExportMode.Save -> {
+                        pendingMarkdown = ready.document
+                        markdownDestination.launch(ready.document.filename)
+                    }
+                }
             }
 
             is ContactDetailEvent.FieldVisibilitySaved -> {
@@ -354,7 +398,6 @@ fun ContactDetailScreen(
     // (M17), matching web's `window.confirm` in ExternalLinkPanel.
     var pendingExternalLinkDelete by remember { mutableStateOf<ExternalIdentity?>(null) }
     var pendingImmichUnlink by remember { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     // Issue #219/#220: tapping either avatar opens the profile-photo flow. The
@@ -734,6 +777,36 @@ fun ContactDetailScreen(
                                                 exportExpanded = false
                                                 menuExpanded = false
                                                 viewModel.exportVcf(version = 3)
+                                            }
+                                        )
+                                        // Issue #3358: the Markdown export, as a share sheet
+                                        // hand-off or a Storage Access Framework save.
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.contact_export_markdown_share
+                                                    )
+                                                )
+                                            },
+                                            onClick = {
+                                                exportExpanded = false
+                                                menuExpanded = false
+                                                viewModel.exportMarkdown(MarkdownExportMode.Share)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.contact_export_markdown_save
+                                                    )
+                                                )
+                                            },
+                                            onClick = {
+                                                exportExpanded = false
+                                                menuExpanded = false
+                                                viewModel.exportMarkdown(MarkdownExportMode.Save)
                                             }
                                         )
                                     }

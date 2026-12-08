@@ -1137,6 +1137,24 @@ class ContactRepositoryImplTest {
     }
 
     @Test
+    fun `exportContactMarkdown forwards id and scope flag`() = runTest {
+        val document = com.mycorrhizal.crm.model.network.ContactMarkdownDocument(
+            "a.md",
+            byteArrayOf(1)
+        )
+        coEvery { apiClient.exportContactMarkdown(5, false) } returns Result.success(document)
+        coEvery { apiClient.exportContactMarkdown(5, true) } returns Result.success(document)
+
+        assertEquals(document, repository.exportContactMarkdown(5, false).getOrThrow())
+        assertEquals(
+            document,
+            repository.exportContactMarkdown(5, includeSensitive = true).getOrThrow()
+        )
+        io.mockk.coVerify(exactly = 1) { apiClient.exportContactMarkdown(5, false) }
+        io.mockk.coVerify(exactly = 1) { apiClient.exportContactMarkdown(5, true) }
+    }
+
+    @Test
     fun `exportContactVcf propagates a backend failure`() = runTest {
         coEvery {
             apiClient.exportContactVcf(

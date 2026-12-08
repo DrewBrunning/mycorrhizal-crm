@@ -317,6 +317,11 @@
     <string name="contact_tags_empty">Noch keine Tags</string>
     <string name="contact_tags_add">Tag hinzufügen</string>
     <string name="contact_export_share_title">Kontakt exportieren</string>
+    <string name="contact_export_markdown_share">Als Markdown teilen</string>
+    <string name="contact_export_markdown_save">Als Markdown speichern</string>
+    <string name="contact_export_markdown_saved">Kontakt als Markdown gespeichert.</string>
+    <string name="contact_export_markdown_save_failed">Die Markdown-Datei konnte nicht gespeichert werden.</string>
+    <string name="contact_export_markdown_share_failed">Keine App zum Teilen der Markdown-Datei verfügbar.</string>
     <string name="profile_picture_error_too_large">Foto zu groß. Maximale Größe ist 10 MB.</string>
     <!-- Issue #219: Profilfoto-Flow (Quellenauswahl + uCrop-Zuschnitt). -->
     <string name="profile_picture_source_title">Profilfoto ändern</string>

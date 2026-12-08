@@ -330,6 +330,11 @@
     <string name="contact_tags_empty">Aucune étiquette pour l\'instant</string>
     <string name="contact_tags_add">Ajouter une étiquette</string>
     <string name="contact_export_share_title">Exporter le contact</string>
+    <string name="contact_export_markdown_share">Partager en Markdown</string>
+    <string name="contact_export_markdown_save">Enregistrer en Markdown</string>
+    <string name="contact_export_markdown_saved">Contact enregistré en Markdown.</string>
+    <string name="contact_export_markdown_save_failed">Impossible d’enregistrer le fichier Markdown.</string>
+    <string name="contact_export_markdown_share_failed">Aucune application disponible pour partager le fichier Markdown.</string>
     <string name="profile_picture_error_too_large">Photo trop volumineuse. Taille maximale : 10 Mo.</string>
     <!-- Issue #219 : flux de la photo de profil (sélection de la source + recadrage uCrop). -->
     <string name="profile_picture_source_title">Changer la photo de profil</string>

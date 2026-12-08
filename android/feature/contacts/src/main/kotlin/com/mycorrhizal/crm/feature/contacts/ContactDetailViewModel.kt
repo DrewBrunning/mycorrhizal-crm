@@ -36,6 +36,7 @@ import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.model.network.ContactFieldValuesInput
 import com.mycorrhizal.crm.model.network.ContactFieldVisibility
 import com.mycorrhizal.crm.model.network.ContactFieldVisibilityInput
+import com.mycorrhizal.crm.model.network.ContactMarkdownDocument
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
 import com.mycorrhizal.crm.model.network.ContactScoreResponse
 import com.mycorrhizal.crm.model.network.DEFAULT_ENABLED_CONTACT_FIELDS
@@ -262,6 +263,9 @@ data class ContactDetailUiState(
         get() = fieldVisibility?.resolved?.hideEmpty ?: false
 }
 
+/** Issue #3358: where an exported contact Markdown document goes. */
+enum class MarkdownExportMode { Share, Save }
+
 sealed interface ContactDetailEvent {
     /** A successful soft-delete — the screen should navigate back. */
     data object ContactDeleted : ContactDetailEvent
@@ -271,6 +275,13 @@ sealed interface ContactDetailEvent {
      * [version] is null (vCard 4.0) or 3 (vCard 3.0), for the filename.
      */
     data class ExportReady(val version: Int?, val bytes: ByteArray) : ContactDetailEvent
+
+    /**
+     * Issue #3358: a single-contact Markdown export is ready. [mode] says whether the screen
+     * hands [document] to the share sheet or writes it through the Storage Access Framework.
+     */
+    data class MarkdownReady(val mode: MarkdownExportMode, val document: ContactMarkdownDocument) :
+        ContactDetailEvent
 
     /** Issue #1997: a save/reset succeeded — the screen can close the dialog. */
     data object FieldVisibilitySaved : ContactDetailEvent
@@ -1363,6 +1374,30 @@ class ContactDetailViewModel @Inject constructor(
                 onSuccess = { bytes ->
                     _uiState.update { it.copy(isMutating = false) }
                     _events.value = ContactDetailEvent.ExportReady(version, bytes)
+                },
+                onError = { error ->
+                    _uiState.update { it.copy(isMutating = false, error = error) }
+                }
+            )
+        }
+    }
+
+    /**
+     * Issue #3358: fetch this contact's Markdown document (`GET /contacts/{id}/export.md`) and
+     * emit [ContactDetailEvent.MarkdownReady] for [mode]. Uses the API's default sensitivity
+     * scope, like the single-contact vCard export: private/secret rows stay out. A failure
+     * (including a contact that is no longer this account's) emits nothing and surfaces the
+     * translated error through the screen's snackbar.
+     */
+    fun exportMarkdown(mode: MarkdownExportMode) {
+        val id = _uiState.value.contact?.id
+        if (id == null || _uiState.value.isMutating) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isMutating = true, error = null) }
+            contactRepository.exportContactMarkdown(id, includeSensitive = false).foldApiError(
+                onSuccess = { document ->
+                    _uiState.update { it.copy(isMutating = false) }
+                    _events.value = ContactDetailEvent.MarkdownReady(mode, document)
                 },
                 onError = { error ->
                     _uiState.update { it.copy(isMutating = false, error = error) }
