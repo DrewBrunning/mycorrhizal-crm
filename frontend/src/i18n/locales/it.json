@@ -42,6 +42,9 @@
   },
   "globalSearch": {
     "matchedOn": "Corrisponde a: {{fields}}",
+    "matchedCustomField": "Corrisponde in {{field}}: {{excerpt}}",
+    "matchedCustomFieldLabelOnly": "Corrisponde in {{field}}",
+    "matchedCustomFieldPrivate": "Corrisponde in {{field}} (campo privato)",
     "matchedField": {
       "name": "nome",
       "organization": "organizzazione",

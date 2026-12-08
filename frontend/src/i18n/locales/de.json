@@ -41,6 +41,9 @@
   },
   "globalSearch": {
     "matchedOn": "Treffer in: {{fields}}",
+    "matchedCustomField": "Treffer in {{field}}: {{excerpt}}",
+    "matchedCustomFieldLabelOnly": "Treffer in {{field}}",
+    "matchedCustomFieldPrivate": "Treffer in {{field}} (privates Feld)",
     "matchedField": {
       "name": "Name",
       "organization": "Organisation",

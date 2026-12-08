@@ -27,3 +27,33 @@ export function matchReason(t: TFunction, matchedOn: readonly string[] | undefin
     fields: known.map((f) => t(MATCH_FIELD_KEYS[f])).join(', '),
   });
 }
+
+/** The custom-field slice of a search hit (issue #3158); every field is optional (old servers). */
+export interface CustomFieldMatch {
+  matched_on?: readonly string[];
+  matched_field?: string;
+  matched_field_sensitivity?: 'normal' | 'private';
+  excerpt?: string;
+}
+
+/**
+ * "Matched in School: Hogwarts" for a custom-field hit (issue #3158), or undefined when the hit
+ * names no field. A private match is label-only: the excerpt is ignored even if a server sent
+ * one, so a value can never render for a private field. The text is returned as a plain string
+ * (React escapes it), never HTML.
+ */
+export function customFieldReason(t: TFunction, hit: CustomFieldMatch) {
+  const field = hit.matched_field;
+  if (!field) return undefined;
+  if (hit.matched_field_sensitivity === 'private') {
+    return t('globalSearch.matchedCustomFieldPrivate', { field });
+  }
+  if (hit.excerpt) return t('globalSearch.matchedCustomField', { field, excerpt: hit.excerpt });
+  return t('globalSearch.matchedCustomFieldLabelOnly', { field });
+}
+
+/** The full "why did this match" line: built-in fields, then the custom field, joined by " · ". */
+export function hitReason(t: TFunction, hit: CustomFieldMatch) {
+  const parts = [matchReason(t, hit.matched_on), customFieldReason(t, hit)].filter(Boolean);
+  return parts.length ? parts.join(' · ') : undefined;
+}

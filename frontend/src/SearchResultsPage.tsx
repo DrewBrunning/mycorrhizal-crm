@@ -31,7 +31,7 @@ import {
   noteHref,
   type SearchTab,
 } from './utils/searchLinks';
-import { matchReason } from './utils/searchMatch';
+import { hitReason } from './utils/searchMatch';
 
 // #2174: the full results page behind the top-bar search — one tab per
 // category. It asks for the server's maximum page (50) per category; when a
@@ -186,7 +186,7 @@ export default function SearchResultsPage() {
                 `${c.firstname} ${c.lastname}`.trim() || c.fn || '',
                 [c.org, c.primary_email].filter(Boolean).join(' · ') || undefined,
                 undefined,
-                matchReason(t, c.matched_on),
+                hitReason(t, c),
               ),
             )}
           {tab === 'notes' &&
@@ -218,6 +218,7 @@ export default function SearchResultsPage() {
                 e.name,
                 e.sensitivity !== 'normal' ? t(ENTITY_SENSITIVITY_KEYS[e.sensitivity]) : undefined,
                 t(ENTITY_KIND_KEYS[e.kind]),
+                hitReason(t, e),
               ),
             )}
         </List>

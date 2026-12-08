@@ -311,3 +311,63 @@ test('entity rows never show a match reason (name is the only one) (#2744)', asy
   await screen.findByRole('link', { name: /Alice Springs House/ });
   expect(screen.queryByText(/^Matches: /)).toBeNull();
 });
+
+// #3158: custom-field matches name the field; private is label-only; old payloads are unchanged.
+test('contact and entity rows name the matched custom field, label only when private (#3158)', async () => {
+  vi.mocked(searchAll).mockResolvedValue({
+    ...data,
+    contacts: [
+      {
+        id: 1,
+        uid: 'u1',
+        firstname: 'Harry',
+        lastname: 'Potter',
+        matched_on: ['custom_field'],
+        matched_field: 'School',
+        matched_field_sensitivity: 'normal',
+        excerpt: 'Hogwarts <b>x</b>',
+      },
+      {
+        id: 2,
+        uid: 'u2',
+        firstname: 'Priv',
+        lastname: 'Ate',
+        matched_on: ['custom_field'],
+        matched_field: 'Account number',
+        matched_field_sensitivity: 'private',
+        excerpt: 'LEAK-999',
+      },
+      { id: 3, uid: 'u3', firstname: 'Old', lastname: 'Payload' },
+    ],
+  });
+  renderPage('/search?q=hog');
+  const normal = await screen.findByRole('link', { name: /Harry Potter/ });
+  // The accessible name carries the reason, so a screen reader hears it with the result.
+  expect(normal).toHaveAccessibleName(/Matched in School: Hogwarts <b>x<\/b>/);
+  expect(normal.querySelector('b')).toBeNull();
+  const priv = screen.getByRole('link', { name: /Priv Ate/ });
+  expect(priv).toHaveTextContent('Matched in Account number (private field)');
+  expect(document.body).not.toHaveTextContent('LEAK-999');
+  expect(screen.getByRole('link', { name: /Old Payload/ })).not.toHaveTextContent('Matched in');
+});
+
+test('an entity row shows a custom-field match (#3158)', async () => {
+  vi.mocked(searchAll).mockResolvedValue({
+    ...data,
+    entities: [
+      {
+        id: 'e-1',
+        kind: 'place',
+        name: 'Burrow',
+        sensitivity: 'normal',
+        matched_on: ['custom_field'],
+        matched_field: 'Address note',
+        matched_field_sensitivity: 'normal',
+        excerpt: 'near Ottery',
+      },
+    ],
+  });
+  renderPage('/search?q=ottery&tab=entities');
+  const row = await screen.findByRole('link', { name: /Burrow/ });
+  expect(row).toHaveTextContent('Matched in Address note: near Ottery');
+});

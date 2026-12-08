@@ -359,6 +359,53 @@ test('a contact hit shows why it matched; name-only and absent show nothing (#27
   expect(option?.parentElement?.getAttribute('role')).toBe('group');
 });
 
+// #3158: custom-field matches show the field label (+ excerpt unless private) in the option.
+test('dropdown options show custom-field matches, label only when private (#3158)', async () => {
+  vi.mocked(searchAll).mockResolvedValue(
+    result({
+      contacts: [
+        {
+          id: 1,
+          uid: 'u1',
+          firstname: 'Harry',
+          lastname: 'Potter',
+          matched_on: ['custom_field'],
+          matched_field: 'School',
+          matched_field_sensitivity: 'normal',
+          excerpt: 'Hogwarts',
+        },
+        {
+          id: 2,
+          uid: 'u2',
+          firstname: 'Priv',
+          lastname: 'Ate',
+          matched_on: ['custom_field'],
+          matched_field: 'Account number',
+          matched_field_sensitivity: 'private',
+        },
+      ],
+      entities: [
+        {
+          id: 'e-1',
+          kind: 'place',
+          name: 'Burrow',
+          sensitivity: 'normal',
+          matched_on: ['custom_field'],
+          matched_field: 'Note',
+          matched_field_sensitivity: 'normal',
+          excerpt: 'near Ottery',
+        },
+      ],
+    }),
+  );
+  renderSearch();
+  await type('zzz');
+  const first = screen.getByText('Matched in School: Hogwarts').closest('[role="option"]');
+  expect(first).toHaveTextContent('Harry Potter');
+  expect(screen.getByText('Matched in Account number (private field)')).toBeInTheDocument();
+  expect(screen.getByText('Matched in Note: near Ottery')).toBeInTheDocument();
+});
+
 // #3097: the field sits straight on the AppBar's brand colour. Typed text is
 // `brandBar.contrastText`, the placeholder `brandBar.contrastTextMuted` (the
 // standard's `text.onBrandMuted`, guaranteed against primary.main), and the
