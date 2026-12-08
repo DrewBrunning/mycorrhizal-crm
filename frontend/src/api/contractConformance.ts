@@ -97,6 +97,7 @@ import type { HOUSEHOLD_TYPES, Household, HouseholdMember } from './households';
 import type { LIFE_EVENT_CATEGORIES, LifeEvent, LifeEventSuggestion } from './lifeEvents';
 import type { LinkFieldType } from './linkFieldTypes';
 import type { Note } from './notes';
+import type { ChannelHealth, DeviceHealth, NotificationHealth } from './notifications';
 import type {
   InviteeSuggestion,
   OccasionEvent,
@@ -204,6 +205,9 @@ export type Assert<T extends true> = T;
 
 export type Conformance = [
   NoDrift<ResponseDrift<Note, S.Note>>,
+  NoDrift<ResponseDrift<NotificationHealth, S.UserNotificationHealth>>,
+  NoDrift<ResponseDrift<ChannelHealth, S.NotificationChannelUserHealth>>,
+  NoDrift<ResponseDrift<DeviceHealth, S.NotificationDeviceHealth>>,
   NoDrift<ResponseDrift<Activity, S.Activity>>,
   NoDrift<ResponseDrift<Reminder, S.Reminder>>,
   NoDrift<ResponseDrift<Passkey, S.WebAuthnCredential>>,

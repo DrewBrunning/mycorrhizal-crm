@@ -42,6 +42,9 @@
   },
   "globalSearch": {
     "matchedOn": "Corrisponde a: {{fields}}",
+    "matchedCustomField": "Corrisponde in {{field}}: {{excerpt}}",
+    "matchedCustomFieldLabelOnly": "Corrisponde in {{field}}",
+    "matchedCustomFieldPrivate": "Corrisponde in {{field}} (campo privato)",
     "matchedField": {
       "name": "nome",
       "organization": "organizzazione",
@@ -891,6 +894,10 @@
     "confirmDeleteContact": "Eliminare {{name}}? Viene spostato nel Cestino, dove puoi ripristinarlo finché non viene eliminato definitivamente. Le sue note e i suoi promemoria lo seguono.",
     "deleteContactError": "Impossibile eliminare il contatto. Riprova.",
     "exportContactError": "Impossibile esportare il contatto. Riprova.",
+    "copyAsMarkdown": "Copia come Markdown",
+    "markdownCopied": "Markdown copiato negli appunti.",
+    "copyMarkdownError": "Impossibile copiare il Markdown. Riprova.",
+    "markdownDownloaded": "Markdown scaricato.",
     "updateError": "Impossibile aggiornare il contatto. Controlla i dati inseriti e riprova.",
     "firstNameRequired": "Il nome è obbligatorio",
     "stayInTouch": "Resta in Contatto",
@@ -2998,7 +3005,50 @@
     "purgeSuccess": "Campo eliminato definitivamente.",
     "purgeSuccessCount_one": "Campo eliminato definitivamente insieme a {{count}} valore.",
     "purgeSuccessCount_many": "Campo eliminato definitivamente insieme a {{count}} di valori.",
-    "purgeSuccessCount_other": "Campo eliminato definitivamente insieme a {{count}} valori."
+    "purgeSuccessCount_other": "Campo eliminato definitivamente insieme a {{count}} valori.",
+    "migrate": {
+      "defineTitle": "Migra in un nuovo campo",
+      "defineHint": "Definisci il nuovo campo in cui verranno spostati i valori di «{{name}}». Non cambia nulla finché non confermi al passaggio successivo.",
+      "action": "Migra in un nuovo campo",
+      "refusalHint": "Il tipo e le regole di un campo non possono essere modificati direttamente. Migra i valori in un nuovo campo; nulla va perso in silenzio.",
+      "existingValues_one": "{{count}} valore esistente usa questo campo.",
+      "existingValues_many": "{{count}} valori esistenti usano questo campo.",
+      "existingValues_other": "{{count}} valori esistenti usano questo campo.",
+      "sampleIds": "Esempi (ID record): {{ids}}",
+      "continue": "Rivedi migrazione",
+      "reviewTitle": "Rivedi migrazione",
+      "doneTitle": "Migrazione applicata",
+      "reviewIntro": "I valori di «{{from}}» verranno spostati nel nuovo campo «{{to}}». Il campo vecchio e i suoi valori non cambiano.",
+      "mappingTitle": "Corrispondenza dei valori (facoltativa)",
+      "mappingHint": "I valori non elencati vengono copiati così come sono. Aggiungi una riga per convertire un vecchio valore in uno nuovo diverso.",
+      "oldValue": "Vecchio valore",
+      "newValue": "Nuovo valore",
+      "addMapping": "Aggiungi corrispondenza",
+      "removeMapping": "Rimuovi corrispondenza {{number}}",
+      "previewTitle": "Anteprima",
+      "refreshPreview": "Aggiorna anteprima",
+      "previewing": "Calcolo dell’anteprima…",
+      "previewCounts": "{{total}} valori: {{migrated}} verranno migrati, {{dropped}} verranno scartati.",
+      "previewStale": "La corrispondenza è cambiata. Aggiorna l’anteprima prima di applicare.",
+      "dropReasonLine_one": "{{count}} valore scartato: {{reason}}",
+      "dropReasonLine_many": "{{count}} valori scartati: {{reason}}",
+      "dropReasonLine_other": "{{count}} valori scartati: {{reason}}",
+      "dropReasons": {
+        "invalid_value": "il valore non è valido per il nuovo campo"
+      },
+      "droppedExamples": "Scartati (ID record): {{ids}}",
+      "migratedExamples": "Migrati (ID record): {{ids}}",
+      "confirm": "Ho capito: {{migrated}} valori verranno migrati e {{dropped}} scartati. I valori scartati restano nel campo vecchio.",
+      "apply": "Migra i valori",
+      "applying": "Migrazione in corso…",
+      "previewError": "Impossibile calcolare l’anteprima della migrazione.",
+      "applyError": "La migrazione non è riuscita e non è stato modificato nulla.",
+      "appliedSummary": "Creato «{{name}}»: {{migrated}} valori migrati, {{dropped}} scartati.",
+      "appliedToast": "{{migrated}} valori migrati in «{{name}}».",
+      "retireOfferBody": "«{{name}}» conserva ancora i suoi valori. Ritiralo ora per nasconderlo, oppure tienilo come riferimento.",
+      "retireOld": "Ritira il campo vecchio",
+      "keepOld": "Mantieni il campo vecchio"
+    }
   },
   "preference": {
     "title": "Preferenze",
@@ -3662,6 +3712,48 @@
       "deleteDeviceConfirm": "Rimuovere questo dispositivo ({{label}})? Non riceverai più notifiche push qui.",
       "deviceDeleted": "Dispositivo rimosso",
       "deviceDeleteFailed": "Impossibile rimuovere il dispositivo."
+    },
+    "health": {
+      "title": "Stato delle consegne",
+      "description": "Se i tuoi promemoria arrivano davvero, canale per canale.",
+      "loadFailed": "Impossibile caricare lo stato delle consegne.",
+      "empty": "Nessun canale è ancora configurato.",
+      "state": {
+        "ok": "Funziona",
+        "failing": "In errore",
+        "disabled": "Disattivato"
+      },
+      "lastSuccess": "Ultima consegna {{when}}",
+      "lastFailure": "ultimo errore {{when}}",
+      "neverDelivered": "Ancora nulla di consegnato",
+      "failuresInRow_one": "{{count}} consegna non riuscita di fila",
+      "failuresInRow_many": "{{count}} consegne non riuscite di fila",
+      "failuresInRow_other": "{{count}} consegne non riuscite di fila",
+      "failingReason": "Motivo: {{reason}}",
+      "onlyChannelWarning": "L'e-mail è il tuo unico canale, quindi resta attiva, ma i promemoria non arrivano. Aggiungi ntfy, Gotify o le notifiche del browser per non perderli.",
+      "disabledNotice_one": "Disattivato dopo {{count}} consegna non riuscita di fila ({{reason}}). Qui non vengono più inviati promemoria.",
+      "disabledNotice_many": "Disattivato dopo {{count}} consegne non riuscite di fila ({{reason}}). Qui non vengono più inviati promemoria.",
+      "disabledNotice_other": "Disattivato dopo {{count}} consegne non riuscite di fila ({{reason}}). Qui non vengono più inviati promemoria.",
+      "reenable": "Riattiva",
+      "reenableNamed": "Riattiva {{name}}",
+      "reenabling": "Riattivazione…",
+      "reenableSuccess": "{{name}} riattivato e inviata una notifica di prova.",
+      "reenableTestFailed": "{{name}} riattivato, ma la prova non è riuscita: {{error}}",
+      "reenableFailed": "Impossibile riattivare il canale.",
+      "deviceBrowser": "Browser",
+      "deviceMobile": "Dispositivo mobile",
+      "emailBounceNote": "I report di rimbalzo e di reclamo del provider e-mail non sono disponibili, quindi per l'e-mail vengono mostrati solo gli errori di invio.",
+      "reasons": {
+        "auth_rejected": "il servizio ha rifiutato le credenziali (HTTP {{status}})",
+        "endpoint_not_found": "l'indirizzo non esiste più (HTTP {{status}})",
+        "rate_limited": "il servizio sta limitando le richieste",
+        "provider_unavailable": "il servizio ha restituito un errore (HTTP {{status}})",
+        "request_rejected": "il servizio ha rifiutato la richiesta (HTTP {{status}})",
+        "unreachable": "il servizio non è raggiungibile",
+        "blocked_address": "l'indirizzo è bloccato dalla politica in uscita di questo server",
+        "not_configured": "il canale non è configurato del tutto",
+        "unknown": "un errore imprevisto"
+      }
     }
   },
   "audit": {
@@ -3968,7 +4060,8 @@
       "image_sweep": "Pulizia dei file immagine",
       "share_grant_lifecycle": "Ciclo di vita delle condivisioni",
       "search_index_rebuild": "Ricostruzione dell'indice di ricerca",
-      "derived_columns_rebuild": "Ricostruzione delle colonne derivate"
+      "derived_columns_rebuild": "Ricostruzione delle colonne derivate",
+      "notification_delivery_purge": "Pulizia dello storico delle consegne delle notifiche"
     }
   },
   "errorAggregation": {

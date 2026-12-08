@@ -67,6 +67,7 @@ import com.mycorrhizal.crm.model.network.ContactFieldVisibilityInput
 import com.mycorrhizal.crm.model.network.ContactImage
 import com.mycorrhizal.crm.model.network.ContactImagesResponse
 import com.mycorrhizal.crm.model.network.ContactMapResponse
+import com.mycorrhizal.crm.model.network.ContactMarkdownDocument
 import com.mycorrhizal.crm.model.network.ContactMergeCommitResponse
 import com.mycorrhizal.crm.model.network.ContactMergePreviewResponse
 import com.mycorrhizal.crm.model.network.ContactMergeRequest
@@ -146,6 +147,11 @@ import com.mycorrhizal.crm.model.network.ExternalIdentitiesPage
 import com.mycorrhizal.crm.model.network.FavoriteCountriesResponse
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldDefinitionInput
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationInput
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationPreview
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationPreviewResponse
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationResponse
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationResult
 import com.mycorrhizal.crm.model.network.FieldDefinitionReorderInput
 import com.mycorrhizal.crm.model.network.FieldDefinitionsResponse
 import com.mycorrhizal.crm.model.network.GeoPulseConfigInput
@@ -222,6 +228,9 @@ import com.mycorrhizal.crm.model.network.NoteInput
 import com.mycorrhizal.crm.model.network.NotesPage
 import com.mycorrhizal.crm.model.network.NotificationConfig
 import com.mycorrhizal.crm.model.network.NotificationConfigInput
+import com.mycorrhizal.crm.model.network.NotificationHealth
+import com.mycorrhizal.crm.model.network.NotificationReenableRequest
+import com.mycorrhizal.crm.model.network.NotificationReenableResult
 import com.mycorrhizal.crm.model.network.NotificationTestChannelRequest
 import com.mycorrhizal.crm.model.network.NotificationTestResult
 import com.mycorrhizal.crm.model.network.OccasionCardListSummary
@@ -987,6 +996,22 @@ class ApiClient(
             moshi.adapter(NotificationConfig::class.java).fromJson(body)
         }
 
+    /** GET /api/v1/notifications/health — the caller's per-channel delivery health (#3157). */
+    suspend fun getNotificationHealth(): Result<NotificationHealth> =
+        executeGet("$PLACEHOLDER_ORIGIN$NOTIFICATIONS_HEALTH_PATH") { _, body ->
+            moshi.adapter(NotificationHealth::class.java).fromJson(body)
+        }
+
+    /** POST /api/v1/notifications/health/reenable — clear failure state and send a test. */
+    suspend fun reenableNotificationChannel(
+        request: NotificationReenableRequest
+    ): Result<NotificationReenableResult> = executePost(
+        "$NOTIFICATIONS_HEALTH_PATH/reenable",
+        request
+    ) { _, body ->
+        moshi.adapter(NotificationReenableResult::class.java).fromJson(body)
+    }
+
     /** POST /api/v1/notifications/config/test — diagnosed failures are HTTP 200 `{ok:false}`. */
     suspend fun testNotificationChannel(channel: String): Result<NotificationTestResult> =
         executePost(
@@ -1480,6 +1505,30 @@ class ApiClient(
     }
 
     /**
+     * GET /api/v1/contacts/{id}/export.md — one contact as a Markdown document (issue #3358,
+     * part of #3154). Follows the single-contact vCard export's sensitivity pattern: private and
+     * secret rows are excluded unless [includeSensitive] sets the same explicit
+     * `include_sensitive=true` flag the bulk exports use. The body is returned verbatim; the
+     * filename comes from the server's `Content-Disposition` (see
+     * [parseContentDispositionFilename]). A foreign or missing contact is a 404 failure with no
+     * document.
+     */
+    suspend fun exportContactMarkdown(
+        id: Int,
+        includeSensitive: Boolean = false
+    ): Result<ContactMarkdownDocument> {
+        val urlBuilder = "$PLACEHOLDER_ORIGIN$CONTACTS_PATH/$id/export.md".toHttpUrl().newBuilder()
+        if (includeSensitive) urlBuilder.addQueryParameter("include_sensitive", "true")
+        return executeGetBytesWithHeaders(urlBuilder.build().toString()).map { (bytes, headers) ->
+            ContactMarkdownDocument(
+                filename = parseContentDispositionFilename(headers["Content-Disposition"])
+                    ?: ContactMarkdownDocument.FALLBACK_FILENAME,
+                bytes = bytes
+            )
+        }
+    }
+
+    /**
      * GET /api/v1/export/vcf — every contact as one .vcf file (web's "Export
      * vCard" full-dataset action). Same endpoint as [exportContactVcf]; the
      * absence of `vcard_uid` widens it to the whole address book. With
@@ -1675,6 +1724,32 @@ class ApiClient(
     suspend fun restoreFieldDefinition(id: String): Result<FieldDefinition> =
         executePostEmpty("$FIELD_DEFINITIONS_PATH/$id/restore") { _, body ->
             moshi.adapter(CreateFieldDefinitionResponse::class.java).fromJson(body)?.fieldDefinition
+        }
+
+    /**
+     * POST /api/v1/field-definitions/{id}/migrate/preview (ADR 0046 decision 2) — writes nothing;
+     * unwraps `{ migration_preview }`. A missing envelope is a parse error, never an empty preview.
+     */
+    suspend fun previewFieldDefinitionMigration(
+        id: String,
+        input: FieldDefinitionMigrationInput
+    ): Result<FieldDefinitionMigrationPreview> =
+        executePost("$FIELD_DEFINITIONS_PATH/$id/migrate/preview", input) { _, body ->
+            moshi.adapter(FieldDefinitionMigrationPreviewResponse::class.java).fromJson(body)
+                ?.migrationPreview
+        }
+
+    /**
+     * POST /api/v1/field-definitions/{id}/migrate (ADR 0046 decision 2) — creates the new
+     * definition and writes the mapped values in one server transaction; the old definition is
+     * untouched. Unwraps `{ migration }`.
+     */
+    suspend fun migrateFieldDefinitionValues(
+        id: String,
+        input: FieldDefinitionMigrationInput
+    ): Result<FieldDefinitionMigrationResult> =
+        executePost("$FIELD_DEFINITIONS_PATH/$id/migrate", input) { _, body ->
+            moshi.adapter(FieldDefinitionMigrationResponse::class.java).fromJson(body)?.migration
         }
 
     /**
@@ -4448,29 +4523,34 @@ class ApiClient(
     // failure to Result; IOException (network), Moshi (serialization) and any
     // other runtime error all funnel through toApiError(). Narrowing the catch
     // would drop failure modes.
-    @Suppress("TooGenericExceptionCaught")
     private suspend fun executeGetBytes(url: String): Result<ByteArray> =
-        withContext(Dispatchers.IO) {
-            try {
-                val request = Request.Builder().url(url.toHttpUrl()).get().build()
-                val response = okHttpClient.newCall(request).execute()
-                response.use {
-                    val body = it.body
-                    if (!it.isSuccessful) {
-                        val errorBody = body?.string().orEmpty()
-                        return@withContext Result.failure(parseError(it.code, errorBody))
-                    }
-                    val bytes = body?.bytes()
-                    if (bytes == null || bytes.isEmpty()) {
-                        Result.failure(ApiError.Parse("Empty response body"))
-                    } else {
-                        Result.success(bytes)
-                    }
+        executeGetBytesWithHeaders(url).map { it.first }
+
+    /** [executeGetBytes] plus the response headers (issue #3358 reads `Content-Disposition`). */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun executeGetBytesWithHeaders(
+        url: String
+    ): Result<Pair<ByteArray, okhttp3.Headers>> = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder().url(url.toHttpUrl()).get().build()
+            val response = okHttpClient.newCall(request).execute()
+            response.use {
+                val body = it.body
+                if (!it.isSuccessful) {
+                    val errorBody = body?.string().orEmpty()
+                    return@withContext Result.failure(parseError(it.code, errorBody))
                 }
-            } catch (e: Exception) {
-                Result.failure(e.toApiError())
+                val bytes = body?.bytes()
+                if (bytes == null || bytes.isEmpty()) {
+                    Result.failure(ApiError.Parse("Empty response body"))
+                } else {
+                    Result.success(bytes to it.headers)
+                }
             }
+        } catch (e: Exception) {
+            Result.failure(e.toApiError())
         }
+    }
 
     /**
      * Extracts `ceremony_token` and the raw `publicKey` object from the
@@ -4701,6 +4781,7 @@ class ApiClient(
         private const val SESSIONS_PATH = "$API_V1/sessions"
         private const val OIDC_NATIVE_EXCHANGE_PATH = "$API_V1/auth/oidc/native/exchange"
         private const val NOTIFICATIONS_CONFIG_PATH = "$API_V1/notifications/config"
+        private const val NOTIFICATIONS_HEALTH_PATH = "$API_V1/notifications/health"
         private const val NOTIFICATIONS_DEVICES_PATH = "$API_V1/notifications/devices"
         private const val CONTACTS_PATH = "$API_V1/contacts"
         private const val SEARCH_PATH = "$API_V1/search"

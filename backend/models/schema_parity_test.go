@@ -95,6 +95,7 @@ var registeredModels = []any{
 	&LifeEventSuggestionResolution{},
 	&LinkFieldType{},
 	&Note{},
+	&NotificationChannelState{},
 	&NotificationConfig{},
 	&NotificationDelivery{},
 	&OccasionEvent{},

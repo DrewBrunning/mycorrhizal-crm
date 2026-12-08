@@ -6,6 +6,8 @@ import {
   createFieldDefinition,
   type FieldDefinition,
   getFieldDefinitions,
+  migrateFieldDefinitionValues,
+  previewFieldDefinitionMigration,
   purgeFieldDefinition,
   reorderFieldDefinitions,
   restoreFieldDefinition,
@@ -30,6 +32,8 @@ vi.mock('../api/fieldDefinitions', async (importOriginal) => {
     restoreFieldDefinition: vi.fn(),
     purgeFieldDefinition: vi.fn(),
     reorderFieldDefinitions: vi.fn(),
+    previewFieldDefinitionMigration: vi.fn(),
+    migrateFieldDefinitionValues: vi.fn(),
   };
 });
 
@@ -75,6 +79,8 @@ beforeEach(() => {
   vi.mocked(restoreFieldDefinition).mockReset();
   vi.mocked(purgeFieldDefinition).mockReset();
   vi.mocked(reorderFieldDefinitions).mockReset();
+  vi.mocked(previewFieldDefinitionMigration).mockReset();
+  vi.mocked(migrateFieldDefinitionValues).mockReset();
   // The component now fetches on mount (issue #1210), so every test starts
   // from a fetched list; default to none unless a test overrides it.
   vi.mocked(getFieldDefinitions).mockResolvedValue(response([]));
@@ -542,5 +548,115 @@ describe('accessibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Old nickname permanently' }));
     await screen.findByRole('dialog', { name: 'Delete field permanently' });
     expect(await axeViolations()).toEqual([]);
+  });
+});
+
+// ADR 0046 decision 2 / #3376: refused guarded edit -> migrate -> preview ->
+// confirm -> apply -> retire old.
+describe('breaking-change migration', () => {
+  const shapeRefusal = () =>
+    new ApiError(
+      'refused',
+      'INVALID_INPUT',
+      400,
+      { value_count: 4 } as unknown as Record<string, string>,
+      undefined,
+      'contact_field_definition_shape_immutable',
+      {},
+    );
+
+  async function refuseTypeChange() {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(response([definition()]));
+    vi.mocked(updateFieldDefinition).mockRejectedValue(shapeRefusal());
+    renderSettings();
+    await screen.findByText('Pronouns');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('button', { name: 'Migrate to a new field' });
+  }
+
+  const previewOf = (migrated: number, dropped: number) => ({
+    total_values: migrated + dropped,
+    migrated,
+    dropped,
+    drop_reasons: dropped ? { invalid_value: dropped } : ({} as Record<string, number>),
+    sample_migrated_entity_ids: ['m1'],
+    sample_dropped_entity_ids: dropped ? ['d1'] : [],
+  });
+
+  test('migrates after explicit confirmation and then offers to retire the old field', async () => {
+    await refuseTypeChange();
+    vi.mocked(previewFieldDefinitionMigration).mockResolvedValue(previewOf(3, 1));
+    fireEvent.click(screen.getByRole('button', { name: 'Migrate to a new field' }));
+
+    // Define step: the new key is suggested; nothing has been written yet.
+    const key = await screen.findByLabelText(/^Key/);
+    expect((key as HTMLInputElement).value).toBe('pronouns_v2');
+    expect(createFieldDefinition).not.toHaveBeenCalled();
+    expect(previewFieldDefinitionMigration).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Review migration' }));
+
+    await screen.findByText('4 values: 3 will be migrated, 1 will be dropped.');
+    expect(migrateFieldDefinitionValues).not.toHaveBeenCalled();
+
+    vi.mocked(migrateFieldDefinitionValues).mockResolvedValue({
+      new_definition: definition({ id: 'new-1', key: 'pronouns_v2' }),
+      migrated: 3,
+      dropped: 1,
+      drop_reasons: { invalid_value: 1 },
+    });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Migrate values' }));
+    await screen.findByText(/values migrated, 1 dropped/);
+    // Applied counts equal the previewed counts, and the list was refreshed.
+    expect(vi.mocked(getFieldDefinitions).mock.calls.length).toBeGreaterThan(1);
+
+    // "Retire old field" reuses the existing retire confirmation.
+    vi.mocked(retireFieldDefinition).mockResolvedValue(undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Retire old field' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Retire field' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retire' }));
+    await waitFor(() => expect(retireFieldDefinition).toHaveBeenCalledWith('def-1'));
+  });
+
+  test('cancelling the define step writes nothing', async () => {
+    await refuseTypeChange();
+    fireEvent.click(screen.getByRole('button', { name: 'Migrate to a new field' }));
+    await screen.findByRole('button', { name: 'Review migration' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(previewFieldDefinitionMigration).not.toHaveBeenCalled();
+    expect(migrateFieldDefinitionValues).not.toHaveBeenCalled();
+    expect(createFieldDefinition).not.toHaveBeenCalled();
+  });
+
+  test('cancelling at review (after a preview) writes nothing', async () => {
+    await refuseTypeChange();
+    vi.mocked(previewFieldDefinitionMigration).mockResolvedValue(previewOf(4, 0));
+    fireEvent.click(screen.getByRole('button', { name: 'Migrate to a new field' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review migration' }));
+    await screen.findByText('4 values: 4 will be migrated, 0 will be dropped.');
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(migrateFieldDefinitionValues).not.toHaveBeenCalled();
+    expect(createFieldDefinition).not.toHaveBeenCalled();
+  });
+
+  test('a server rollback surfaces the error and leaves the field list unchanged', async () => {
+    await refuseTypeChange();
+    vi.mocked(previewFieldDefinitionMigration).mockResolvedValue(previewOf(4, 0));
+    vi.mocked(migrateFieldDefinitionValues).mockRejectedValue(
+      new ApiError('Failed to migrate field values', 'DATABASE_ERROR', 500),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Migrate to a new field' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review migration' }));
+    await screen.findByText(/4 values: 4 will be migrated/);
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Migrate values' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Failed to migrate|nothing was changed/,
+    );
+    expect(screen.queryByRole('button', { name: 'Retire old field' })).toBeNull();
   });
 });

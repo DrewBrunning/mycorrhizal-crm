@@ -350,6 +350,7 @@ func buildCWTable(s seeded) map[string]cwRow {
 		"PATCH /api/v1/relationship-edges/:id/accept":     exempt(reasonAction),
 		"PATCH /api/v1/conversation-agenda/:id/discuss":   exempt(reasonAction),
 		"POST /api/v1/notifications/config/test":          exempt(reasonAction),
+		"POST /api/v1/notifications/health/reenable":      exempt(reasonAction),
 
 		// === Integrations (per-user config + contact links) ===
 		"PUT /api/v1/immich/config":                                       exempt(reasonIntegration),

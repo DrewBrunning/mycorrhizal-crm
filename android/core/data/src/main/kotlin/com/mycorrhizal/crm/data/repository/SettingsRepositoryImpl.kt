@@ -14,6 +14,9 @@ import com.mycorrhizal.crm.model.network.CalendarSyncResult
 import com.mycorrhizal.crm.model.network.ContactSubscription
 import com.mycorrhizal.crm.model.network.NotificationConfig
 import com.mycorrhizal.crm.model.network.NotificationConfigInput
+import com.mycorrhizal.crm.model.network.NotificationHealth
+import com.mycorrhizal.crm.model.network.NotificationReenableRequest
+import com.mycorrhizal.crm.model.network.NotificationReenableResult
 import com.mycorrhizal.crm.model.network.NotificationTestResult
 import com.mycorrhizal.crm.model.network.RevokeAllApiTokensResponse
 import com.mycorrhizal.crm.model.network.Webhook
@@ -126,6 +129,14 @@ class NotificationSettingsRepositoryImpl @Inject constructor(private val apiClie
 
     override suspend fun test(channel: String): Result<NotificationTestResult> =
         apiClient.testNotificationChannel(channel).mapError()
+
+    override suspend fun health(): Result<NotificationHealth> =
+        apiClient.getNotificationHealth().mapError()
+
+    override suspend fun reenable(
+        request: NotificationReenableRequest
+    ): Result<NotificationReenableResult> =
+        apiClient.reenableNotificationChannel(request).mapError()
 
     private fun <T> Result<T>.mapError(): Result<T> =
         fold(onSuccess = { Result.success(it) }, onFailure = { Result.failure(it.toApiError()) })

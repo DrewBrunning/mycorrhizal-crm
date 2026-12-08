@@ -21,7 +21,9 @@ class SentenceCaseStringsTest {
 
     private val properNouns = setOf(
         "Immich", "Paperless", "Seafile", "Nextcloud", "ownCloud", "GeoPulse",
-        "Gotify", "Mycorrhizal", "Meerkat", "Monica", "Android", "Go"
+        "Gotify", "Mycorrhizal", "Meerkat", "Monica", "Android", "Go",
+        // The file format name, like vCard (issue #3358).
+        "Markdown"
     )
 
     /** key -> why it legitimately carries a capitalised non-initial word. */

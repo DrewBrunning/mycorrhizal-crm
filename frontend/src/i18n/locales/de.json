@@ -41,6 +41,9 @@
   },
   "globalSearch": {
     "matchedOn": "Treffer in: {{fields}}",
+    "matchedCustomField": "Treffer in {{field}}: {{excerpt}}",
+    "matchedCustomFieldLabelOnly": "Treffer in {{field}}",
+    "matchedCustomFieldPrivate": "Treffer in {{field}} (privates Feld)",
     "matchedField": {
       "name": "Name",
       "organization": "Organisation",
@@ -860,6 +863,10 @@
     "confirmDeleteContact": "{{name}} löschen? Der Kontakt wandert in den Papierkorb und kann dort wiederhergestellt werden, bis er endgültig gelöscht wird. Seine Notizen und Erinnerungen wandern mit.",
     "deleteContactError": "Kontakt konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
     "exportContactError": "Kontakt konnte nicht exportiert werden. Bitte versuchen Sie es erneut.",
+    "copyAsMarkdown": "Als Markdown kopieren",
+    "markdownCopied": "Markdown in die Zwischenablage kopiert.",
+    "copyMarkdownError": "Das Markdown konnte nicht kopiert werden. Bitte versuchen Sie es erneut.",
+    "markdownDownloaded": "Markdown heruntergeladen.",
     "updateError": "Kontakt konnte nicht aktualisiert werden. Bitte überprüfen Sie Ihre Eingabe und versuchen Sie es erneut.",
     "firstNameRequired": "Vorname ist erforderlich",
     "stayInTouch": "In Kontakt bleiben",
@@ -2891,7 +2898,48 @@
     "restoreSuccess": "Benutzerdefiniertes Feld wiederhergestellt.",
     "purgeSuccess": "Feld endgültig gelöscht.",
     "purgeSuccessCount_one": "Feld und {{count}} Wert endgültig gelöscht.",
-    "purgeSuccessCount_other": "Feld und {{count}} Werte endgültig gelöscht."
+    "purgeSuccessCount_other": "Feld und {{count}} Werte endgültig gelöscht.",
+    "migrate": {
+      "defineTitle": "In neues Feld migrieren",
+      "defineHint": "Legen Sie das neue Feld fest, in das die Werte von „{{name}}“ übertragen werden. Erst nach Ihrer Bestätigung im nächsten Schritt wird etwas geändert.",
+      "action": "In neues Feld migrieren",
+      "refusalHint": "Typ und Regeln eines Felds lassen sich nicht direkt ändern. Migrieren Sie die Werte stattdessen in ein neues Feld; es geht nichts unbemerkt verloren.",
+      "existingValues_one": "{{count}} vorhandener Wert verwendet dieses Feld.",
+      "existingValues_other": "{{count}} vorhandene Werte verwenden dieses Feld.",
+      "sampleIds": "Beispiele (Datensatz-IDs): {{ids}}",
+      "continue": "Migration prüfen",
+      "reviewTitle": "Migration prüfen",
+      "doneTitle": "Migration angewendet",
+      "reviewIntro": "Die Werte von „{{from}}“ werden in das neue Feld „{{to}}“ übertragen. Das alte Feld und seine Werte bleiben unverändert.",
+      "mappingTitle": "Wertzuordnung (optional)",
+      "mappingHint": "Nicht aufgeführte Werte werden unverändert übernommen. Fügen Sie eine Zeile hinzu, um einen alten Wert in einen anderen neuen umzuwandeln.",
+      "oldValue": "Alter Wert",
+      "newValue": "Neuer Wert",
+      "addMapping": "Zuordnung hinzufügen",
+      "removeMapping": "Zuordnung {{number}} entfernen",
+      "previewTitle": "Vorschau",
+      "refreshPreview": "Vorschau aktualisieren",
+      "previewing": "Vorschau wird berechnet …",
+      "previewCounts": "{{total}} Werte: {{migrated}} werden migriert, {{dropped}} werden verworfen.",
+      "previewStale": "Die Zuordnung wurde geändert. Aktualisieren Sie die Vorschau, bevor Sie fortfahren.",
+      "dropReasonLine_one": "{{count}} Wert verworfen: {{reason}}",
+      "dropReasonLine_other": "{{count}} Werte verworfen: {{reason}}",
+      "dropReasons": {
+        "invalid_value": "der Wert ist für das neue Feld nicht gültig"
+      },
+      "droppedExamples": "Verworfen (Datensatz-IDs): {{ids}}",
+      "migratedExamples": "Migriert (Datensatz-IDs): {{ids}}",
+      "confirm": "Ich verstehe: {{migrated}} Werte werden migriert und {{dropped}} verworfen. Verworfene Werte bleiben im alten Feld.",
+      "apply": "Werte migrieren",
+      "applying": "Wird migriert …",
+      "previewError": "Die Migration konnte nicht in der Vorschau berechnet werden.",
+      "applyError": "Die Migration ist fehlgeschlagen; es wurde nichts geändert.",
+      "appliedSummary": "„{{name}}“ wurde erstellt: {{migrated}} Werte migriert, {{dropped}} verworfen.",
+      "appliedToast": "{{migrated}} Werte in „{{name}}“ migriert.",
+      "retireOfferBody": "„{{name}}“ enthält noch seine Werte. Archivieren Sie das Feld jetzt, um es auszublenden, oder behalten Sie es als Referenz.",
+      "retireOld": "Altes Feld archivieren",
+      "keepOld": "Altes Feld behalten"
+    }
   },
   "preference": {
     "title": "Vorlieben",
@@ -3541,6 +3589,46 @@
       "deleteDeviceConfirm": "Dieses Gerät ({{label}}) entfernen? Sie erhalten hier keine Push-Benachrichtigungen mehr.",
       "deviceDeleted": "Gerät entfernt",
       "deviceDeleteFailed": "Das Gerät konnte nicht entfernt werden."
+    },
+    "health": {
+      "title": "Zustellungsstatus",
+      "description": "Ob Ihre Erinnerungen tatsächlich ankommen, Kanal für Kanal.",
+      "loadFailed": "Der Zustellungsstatus konnte nicht geladen werden.",
+      "empty": "Es ist noch kein Kanal eingerichtet.",
+      "state": {
+        "ok": "Funktioniert",
+        "failing": "Fehlerhaft",
+        "disabled": "Deaktiviert"
+      },
+      "lastSuccess": "Zuletzt zugestellt {{when}}",
+      "lastFailure": "zuletzt fehlgeschlagen {{when}}",
+      "neverDelivered": "Noch nichts zugestellt",
+      "failuresInRow_one": "{{count}} fehlgeschlagene Zustellung in Folge",
+      "failuresInRow_other": "{{count}} fehlgeschlagene Zustellungen in Folge",
+      "failingReason": "Grund: {{reason}}",
+      "onlyChannelWarning": "E-Mail ist Ihr einziger Kanal und bleibt deshalb aktiv, aber Erinnerungen kommen nicht an. Richten Sie ntfy, Gotify oder Browser-Push ein, damit Sie nichts verpassen.",
+      "disabledNotice_one": "Nach {{count}} fehlgeschlagenen Zustellung in Folge ausgeschaltet ({{reason}}). Hierüber werden keine Erinnerungen mehr gesendet.",
+      "disabledNotice_other": "Nach {{count}} fehlgeschlagenen Zustellungen in Folge ausgeschaltet ({{reason}}). Hierüber werden keine Erinnerungen mehr gesendet.",
+      "reenable": "Wieder aktivieren",
+      "reenableNamed": "{{name}} wieder aktivieren",
+      "reenabling": "Wird aktiviert …",
+      "reenableSuccess": "{{name}} wurde wieder aktiviert und eine Testbenachrichtigung gesendet.",
+      "reenableTestFailed": "{{name}} wurde wieder aktiviert, aber der Test ist fehlgeschlagen: {{error}}",
+      "reenableFailed": "Der Kanal konnte nicht wieder aktiviert werden.",
+      "deviceBrowser": "Browser",
+      "deviceMobile": "Mobilgerät",
+      "emailBounceNote": "Rückläufer- und Beschwerdemeldungen des E-Mail-Anbieters sind nicht verfügbar, daher werden für E-Mail nur Sendefehler angezeigt.",
+      "reasons": {
+        "auth_rejected": "der Dienst hat die Zugangsdaten abgelehnt (HTTP {{status}})",
+        "endpoint_not_found": "die Adresse existiert nicht mehr (HTTP {{status}})",
+        "rate_limited": "der Dienst begrenzt die Anfragen",
+        "provider_unavailable": "beim Dienst ist ein Fehler aufgetreten (HTTP {{status}})",
+        "request_rejected": "der Dienst hat die Anfrage abgelehnt (HTTP {{status}})",
+        "unreachable": "der Dienst war nicht erreichbar",
+        "blocked_address": "die Adresse wird von der Ausgangsrichtlinie dieses Servers blockiert",
+        "not_configured": "der Kanal ist nicht vollständig eingerichtet",
+        "unknown": "ein unerwarteter Fehler"
+      }
     }
   },
   "audit": {
@@ -3847,7 +3935,8 @@
       "image_sweep": "Bilddateien bereinigen",
       "share_grant_lifecycle": "Freigaben-Lebenszyklus",
       "search_index_rebuild": "Suchindex neu aufbauen",
-      "derived_columns_rebuild": "Abgeleitete Spalten neu aufbauen"
+      "derived_columns_rebuild": "Abgeleitete Spalten neu aufbauen",
+      "notification_delivery_purge": "Zustellungsverlauf der Benachrichtigungen bereinigen"
     }
   },
   "errorAggregation": {

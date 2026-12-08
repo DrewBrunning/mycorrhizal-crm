@@ -5,6 +5,9 @@ import com.mycorrhizal.crm.model.network.ApiTokenCreateResponse
 import com.mycorrhizal.crm.model.network.ApiTokenInput
 import com.mycorrhizal.crm.model.network.NotificationConfig
 import com.mycorrhizal.crm.model.network.NotificationConfigInput
+import com.mycorrhizal.crm.model.network.NotificationHealth
+import com.mycorrhizal.crm.model.network.NotificationReenableRequest
+import com.mycorrhizal.crm.model.network.NotificationReenableResult
 import com.mycorrhizal.crm.model.network.NotificationTestResult
 import com.mycorrhizal.crm.model.network.RevokeAllApiTokensResponse
 import com.mycorrhizal.crm.model.network.Webhook
@@ -53,6 +56,12 @@ interface NotificationSettingsRepository {
     suspend fun config(): Result<NotificationConfig>
     suspend fun save(input: NotificationConfigInput): Result<NotificationConfig>
     suspend fun test(channel: String): Result<NotificationTestResult>
+
+    /** Per-channel delivery health (#3157). Fails on a server that predates it. */
+    suspend fun health(): Result<NotificationHealth>
+
+    /** Clear a channel's (or one push device's) failure state and send a test. */
+    suspend fun reenable(request: NotificationReenableRequest): Result<NotificationReenableResult>
 }
 
 /**

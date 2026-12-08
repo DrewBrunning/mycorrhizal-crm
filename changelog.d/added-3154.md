@@ -1,0 +1,1 @@
+- **Export a contact as Markdown** ([#3154](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3154)): one readable document per person, in your language, with names, details, custom fields, relationships, timeline, reminders, gifts and attachment names; private and secret details are left out unless you ask for them.

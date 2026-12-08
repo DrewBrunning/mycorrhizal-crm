@@ -22,6 +22,7 @@ unleash:
         - ^contact_entity_link\.go$
         - ^contact_field_visibility\.go$
         - ^contact_image_service\.go$
+        - ^contact_markdown_export\.go$
         - ^contact_merge_service\.go$
         - ^contact_photos_service\.go$
         - ^contact_score_service\.go$
@@ -93,6 +94,8 @@ unleash:
         - ^monica_import\.go$
         - ^monica_import_session\.go$
         - ^mycorrhizal_import_session\.go$
+        - ^notification_channel_state\.go$
+        - ^notification_delivery_purge_service\.go$
         - ^notification_health\.go$
         - ^notification_service\.go$
         - ^occasion_service\.go$

@@ -3062,6 +3062,58 @@ class ContactDetailScreenTest {
         verify { viewModel.exportVcf(version = 3) }
     }
 
+    @Test
+    fun `export submenu offers share and save as Markdown`() {
+        val contact = ContactRecordResponse(
+            id = 5,
+            uid = "uid-5",
+            card = Card(name = Name(full = "Dana White"))
+        )
+        val viewModel = mockk<ContactDetailViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            ContactDetailUiState(contact = contact)
+        )
+        every { viewModel.events } returns MutableStateFlow<ContactDetailEvent?>(null)
+
+        composeTestRule.setContent {
+            MycorrhizalTheme { ContactDetailScreen(onBack = {}, viewModel = viewModel) }
+        }
+
+        composeTestRule.onNodeWithContentDescription("Contact actions").performClick()
+        composeTestRule.onNodeWithText("Export").performClick()
+        composeTestRule.onNodeWithText("Share as Markdown").assertIsDisplayed().performClick()
+        verify { viewModel.exportMarkdown(MarkdownExportMode.Share) }
+
+        composeTestRule.onNodeWithContentDescription("Contact actions").performClick()
+        composeTestRule.onNodeWithText("Export").performClick()
+        composeTestRule.onNodeWithText("Save as Markdown").assertIsDisplayed().performClick()
+        verify { viewModel.exportMarkdown(MarkdownExportMode.Save) }
+    }
+
+    @Test
+    fun `a Markdown share that cannot be staged announces a translated failure`() {
+        val contact = ContactRecordResponse(id = 5, card = Card(name = Name(full = "Dana White")))
+        val viewModel = mockk<ContactDetailViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            ContactDetailUiState(contact = contact)
+        )
+        // No FileProvider is registered in this test app, so staging the share fails.
+        every { viewModel.events } returns MutableStateFlow<ContactDetailEvent?>(
+            ContactDetailEvent.MarkdownReady(
+                MarkdownExportMode.Share,
+                com.mycorrhizal.crm.model.network.ContactMarkdownDocument("a.md", byteArrayOf(1))
+            )
+        )
+
+        composeTestRule.setContent {
+            MycorrhizalTheme { ContactDetailScreen(onBack = {}, viewModel = viewModel) }
+        }
+
+        composeTestRule.onNodeWithText("No app is available to share the Markdown file.")
+            .assertIsDisplayed()
+        verify { viewModel.onEventShown() }
+    }
+
     // --- #2624: circle/tag chips are buttons, not checked toggles ---
 
     @Test

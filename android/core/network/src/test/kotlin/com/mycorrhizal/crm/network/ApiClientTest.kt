@@ -3038,6 +3038,89 @@ class ApiClientTest {
         assertTrue(result.exceptionOrNull() is ApiError.Client)
     }
 
+    private fun migrationInput() = com.mycorrhizal.crm.model.network.FieldDefinitionMigrationInput(
+        newDefinition = com.mycorrhizal.crm.model.network.FieldDefinitionInput(
+            label = "Size",
+            key = "size_v2",
+            type = "number"
+        ),
+        mapping = mapOf("small" to 1.0, "true" to true)
+    )
+
+    @Test
+    fun `previewFieldDefinitionMigration POSTs the input and decodes counts and samples only`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"migration_preview": {"total_values": 5, "migrated": 3, "dropped": 2,
+                        "drop_reasons": {"invalid_value": 2},
+                        "sample_migrated_entity_ids": ["a", "b"],
+                        "sample_dropped_entity_ids": ["c"]}}"""
+                )
+            )
+
+            val result = client.previewFieldDefinitionMigration("d1", migrationInput())
+
+            val preview = result.getOrThrow()
+            assertEquals(5, preview.totalValues)
+            assertEquals(3, preview.migrated)
+            assertEquals(2, preview.dropped)
+            assertEquals(mapOf("invalid_value" to 2), preview.dropReasons)
+            assertEquals(listOf("a", "b"), preview.sampleMigratedEntityIds)
+            assertEquals(listOf("c"), preview.sampleDroppedEntityIds)
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertEquals("/api/v1/field-definitions/d1/migrate/preview", request.path)
+            val body = request.body.readUtf8()
+            assertTrue(body, body.contains("\"new_definition\""))
+            assertTrue(body, body.contains("\"key\":\"size_v2\""))
+            assertTrue(body, body.contains("\"mapping\":{\"small\":1.0,\"true\":true}"))
+        }
+
+    @Test
+    fun `previewFieldDefinitionMigration tolerates absent counts and sample lists`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"migration_preview": {}}"""))
+
+        val preview = client.previewFieldDefinitionMigration("d1", migrationInput()).getOrThrow()
+
+        assertEquals(0, preview.totalValues)
+        assertNull(preview.sampleDroppedEntityIds)
+    }
+
+    @Test
+    fun `migrateFieldDefinitionValues POSTs to migrate and unwraps the 201 result`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(201).setBody(
+                """{"migration": {"new_definition": {"id": "n1", "key": "size_v2", "type": "number"},
+                    "migrated": 4, "dropped": 1, "drop_reasons": {"invalid_value": 1}}}"""
+            )
+        )
+
+        val result = client.migrateFieldDefinitionValues("d1", migrationInput()).getOrThrow()
+
+        assertEquals("n1", result.newDefinition?.id)
+        assertEquals(4, result.migrated)
+        assertEquals(1, result.dropped)
+        assertEquals("/api/v1/field-definitions/d1/migrate", server.takeRequest().path)
+    }
+
+    @Test
+    fun `migrateFieldDefinitionValues surfaces a key conflict`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(409).setBody(
+                """{"error": "conflict", "code": "CONFLICT",
+                    "reason_code": "contact_field_definition_already_exists", "reason_params": {}}"""
+            )
+        )
+
+        val error = client.migrateFieldDefinitionValues("d1", migrationInput()).exceptionOrNull()
+
+        assertEquals(
+            "contact_field_definition_already_exists",
+            (error as ApiError.Client).reason?.code
+        )
+    }
+
     @Test
     fun `reorderFieldDefinitions sends a PUT of the full order and parses the response`() =
         runBlocking {
@@ -3318,6 +3401,76 @@ class ApiClientTest {
         assertTrue(result.isSuccess)
         val request = server.takeRequest()
         assertEquals("/api/v1/export/vcf?vcard_uid=u1&version=3", request.path)
+    }
+
+    // Issue #3358: per-contact Markdown export.
+    @Test
+    fun `exportContactMarkdown returns the verbatim body and the server filename`() = runBlocking {
+        val body = "# Dana White\n\n## Emails\n\n- dana@example.com\n"
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "text/markdown; charset=utf-8")
+                .setHeader(
+                    "Content-Disposition",
+                    "attachment; filename=\"Dana White.md\"; filename*=UTF-8''Dana%20White.md"
+                )
+                .setBody(body)
+        )
+
+        val result = client.exportContactMarkdown(5)
+
+        assertTrue(result.isSuccess)
+        val document = result.getOrThrow()
+        assertEquals("Dana White.md", document.filename)
+        assertEquals(body.toByteArray().contentToString(), document.bytes.contentToString())
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        // Default scope: no include_sensitive flag, same as the single-contact vCard export.
+        assertEquals("/api/v1/contacts/5/export.md", request.path)
+    }
+
+    @Test
+    fun `exportContactMarkdown sends include_sensitive only when asked`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("# X\n"))
+
+        client.exportContactMarkdown(5, includeSensitive = true)
+
+        assertEquals(
+            "/api/v1/contacts/5/export.md?include_sensitive=true",
+            server.takeRequest().path
+        )
+    }
+
+    @Test
+    fun `exportContactMarkdown falls back to a default filename without a header`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("# X\n"))
+
+        val result = client.exportContactMarkdown(5)
+
+        assertEquals("contact.md", result.getOrThrow().filename)
+    }
+
+    @Test
+    fun `exportContactMarkdown not found is a client failure with no document`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(404)
+                .setBody("""{"error":{"code":"not_found","message":"contact not found"}}""")
+        )
+
+        val result = client.exportContactMarkdown(999)
+
+        assertTrue(result.isFailure)
+        assertEquals(404, (result.exceptionOrNull() as ApiError.Client).code)
+    }
+
+    @Test
+    fun `exportContactMarkdown rejects an empty body`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        val result = client.exportContactMarkdown(5)
+
+        assertTrue(result.exceptionOrNull() is ApiError.Parse)
     }
 
     @Test
@@ -4402,6 +4555,85 @@ class ApiClientTest {
         assertTrue(config.notifyNtfy)
         val request = server.takeRequest()
         assertEquals("/api/v1/notifications/config", request.path)
+    }
+
+    @Test
+    fun `get notification health parses the model and tolerates absent and unknown fields`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"auto_disable_enabled":true,"failing_threshold":3,"disable_threshold":10,
+                    "email_bounce_handling":"unavailable","a_future_field":1,
+                    "channels":[
+                      {"channel":"push","enabled":true,"state":"failing","consecutive_failures":10,
+                       "last_success_at":null,"last_failure_at":"2026-12-02T06:00:00Z",
+                       "reason":"endpoint_not_found","reason_params":{"status":404},
+                       "disabled_at":null,"only_enabled_channel":false,
+                       "devices":[{"kind":"fcm","id":9,"label":"","state":"disabled",
+                                   "consecutive_failures":10,"reason":"endpoint_not_found",
+                                   "reason_params":{"status":404},"disabled_at":"2026-12-02T06:00:00Z"}]},
+                      {"channel":"ntfy"}]}"""
+                )
+            )
+
+            val health = client.getNotificationHealth().getOrThrow()
+
+            assertTrue(health.autoDisableEnabled)
+            assertEquals(10, health.disableThreshold)
+            val push = health.channels[0]
+            assertEquals("failing", push.state)
+            assertEquals(404, push.reasonParams?.status)
+            assertEquals("fcm", push.devices.single().kind)
+            assertEquals("disabled", push.devices.single().state)
+            // A channel row missing every optional field still parses with safe defaults.
+            assertEquals("ok", health.channels[1].state)
+            assertTrue(health.channels[1].devices.isEmpty())
+            assertEquals("/api/v1/notifications/health", server.takeRequest().path)
+        }
+
+    @Test
+    fun `notification health against an older server fails cleanly`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(
+                404
+            ).setBody("""{"error":{"code":"NOT_FOUND","message":"x"}}""")
+        )
+        assertTrue(client.getNotificationHealth().isFailure)
+    }
+
+    @Test
+    fun `re-enable posts the target and parses the refreshed health`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"ok":false,"error":"connection refused","health":{"channels":[{"channel":"ntfy","state":"ok"}]}}"""
+            )
+        )
+
+        val result = client.reenableNotificationChannel(
+            com.mycorrhizal.crm.model.network.NotificationReenableRequest("push", "fcm", 9)
+        ).getOrThrow()
+
+        assertEquals(false, result.ok)
+        assertEquals("connection refused", result.error)
+        assertEquals("ok", result.health?.channels?.single()?.state)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/notifications/health/reenable", request.path)
+        val body = request.body.readUtf8()
+        assertTrue(body.contains("\"channel\":\"push\""))
+        assertTrue(body.contains("\"target_kind\":\"fcm\""))
+        assertTrue(body.contains("\"target_id\":9"))
+    }
+
+    @Test
+    fun `re-enable omits the target for a whole channel`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok":true}"""))
+        client.reenableNotificationChannel(
+            com.mycorrhizal.crm.model.network.NotificationReenableRequest("ntfy")
+        ).getOrThrow()
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(!body.contains("target_kind"))
+        assertTrue(!body.contains("target_id"))
     }
 
     @Test

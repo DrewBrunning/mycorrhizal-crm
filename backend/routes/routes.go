@@ -268,6 +268,9 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			// GET /contacts/:id so the literal /briefing path is never
 			// captured as a contact ID.
 			protected.GET("/contacts/:id/briefing", controllers.GetContactBriefing)
+			// Issue #3154: one contact as a Markdown document. Literal suffix on the
+			// :id route, so it cannot collide with the literal paths above.
+			protected.GET("/contacts/:id/export.md", controllers.ExportContactMarkdown)
 			// M4 contact-detail composite (M4): everything the contact
 			// detail screen renders, in one call. Same ordering note as
 			// /briefing above — registered after GET /contacts/:id so the
@@ -820,6 +823,9 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 				protected.GET("/notifications/config", controllers.GetNotificationConfig)
 				protected.PUT("/notifications/config", middleware.ValidateJSONMiddleware(&models.NotificationConfigInput{}), controllers.SaveNotificationConfig)
 				protected.POST("/notifications/config/test", controllers.TestNotificationChannel)
+				// Per-user delivery health + re-enable (issue #3157).
+				protected.GET("/notifications/health", controllers.GetUserNotificationHealth)
+				protected.POST("/notifications/health/reenable", controllers.ReenableNotificationChannel)
 			}
 			// Web Push is a server-mediated delivery channel (a push service
 			// the operator configures), so its subscriptions are absent in

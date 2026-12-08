@@ -23,7 +23,7 @@ import {
   noteHref,
   searchResultsHref,
 } from '../utils/searchLinks';
-import { matchReason } from '../utils/searchMatch';
+import { hitReason } from '../utils/searchMatch';
 
 // #2174/#2472: the top-bar search covers contacts, notes, activities and entities. The
 // dropdown shows the top DROPDOWN_LIMIT hits per category and a last row that
@@ -62,7 +62,7 @@ function toOptions(result: SearchResult, query: string, t: TFunction): Option[] 
       kind: 'contacts',
       primary: `${c.firstname} ${c.lastname}`.trim() || c.fn || '',
       secondary: c.primary_email || c.org,
-      reason: matchReason(t, c.matched_on),
+      reason: hitReason(t, c),
       to: contactHref(c.id),
     });
   }
@@ -95,6 +95,7 @@ function toOptions(result: SearchResult, query: string, t: TFunction): Option[] 
       ]
         .filter(Boolean)
         .join(' · '),
+      reason: hitReason(t, e),
       to: entityHref(e.id),
     });
   }

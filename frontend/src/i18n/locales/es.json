@@ -42,6 +42,9 @@
   },
   "globalSearch": {
     "matchedOn": "Coincide en: {{fields}}",
+    "matchedCustomField": "Coincide en {{field}}: {{excerpt}}",
+    "matchedCustomFieldLabelOnly": "Coincide en {{field}}",
+    "matchedCustomFieldPrivate": "Coincide en {{field}} (campo privado)",
     "matchedField": {
       "name": "nombre",
       "organization": "organización",
@@ -891,6 +894,10 @@
     "confirmDeleteContact": "¿Eliminar a {{name}}? Se mueve a la Papelera, donde puedes restaurarlo hasta que se elimine permanentemente. Sus notas y recordatorios se mueven con él.",
     "deleteContactError": "Error al eliminar el contacto. Inténtalo de nuevo.",
     "exportContactError": "Error al exportar el contacto. Inténtalo de nuevo.",
+    "copyAsMarkdown": "Copiar como Markdown",
+    "markdownCopied": "Markdown copiado al portapapeles.",
+    "copyMarkdownError": "No se pudo copiar el Markdown. Inténtalo de nuevo.",
+    "markdownDownloaded": "Markdown descargado.",
     "updateError": "Error al actualizar el contacto. Verifica tu entrada e inténtalo de nuevo.",
     "firstNameRequired": "El nombre es obligatorio",
     "stayInTouch": "Mantente en Contacto",
@@ -2998,7 +3005,50 @@
     "purgeSuccess": "Campo eliminado definitivamente.",
     "purgeSuccessCount_one": "Campo eliminado definitivamente junto con {{count}} valor.",
     "purgeSuccessCount_many": "Campo eliminado definitivamente junto con {{count}} de valores.",
-    "purgeSuccessCount_other": "Campo eliminado definitivamente junto con {{count}} valores."
+    "purgeSuccessCount_other": "Campo eliminado definitivamente junto con {{count}} valores.",
+    "migrate": {
+      "defineTitle": "Migrar a un campo nuevo",
+      "defineHint": "Define el campo nuevo al que se moverán los valores de «{{name}}». No se cambia nada hasta que confirmes en el siguiente paso.",
+      "action": "Migrar a un campo nuevo",
+      "refusalHint": "El tipo y las reglas de un campo no se pueden cambiar directamente. Migra los valores a un campo nuevo; no se pierde nada en silencio.",
+      "existingValues_one": "{{count}} valor existente usa este campo.",
+      "existingValues_many": "{{count}} valores existentes usan este campo.",
+      "existingValues_other": "{{count}} valores existentes usan este campo.",
+      "sampleIds": "Ejemplos (ID de registro): {{ids}}",
+      "continue": "Revisar migración",
+      "reviewTitle": "Revisar migración",
+      "doneTitle": "Migración aplicada",
+      "reviewIntro": "Los valores de «{{from}}» se moverán al campo nuevo «{{to}}». El campo antiguo y sus valores no cambian.",
+      "mappingTitle": "Correspondencia de valores (opcional)",
+      "mappingHint": "Los valores que no incluyas se copian tal cual. Añade una fila para convertir un valor antiguo en otro nuevo.",
+      "oldValue": "Valor antiguo",
+      "newValue": "Valor nuevo",
+      "addMapping": "Añadir correspondencia",
+      "removeMapping": "Quitar correspondencia {{number}}",
+      "previewTitle": "Vista previa",
+      "refreshPreview": "Actualizar vista previa",
+      "previewing": "Calculando vista previa…",
+      "previewCounts": "{{total}} valores: {{migrated}} se migrarán y {{dropped}} se descartarán.",
+      "previewStale": "La correspondencia ha cambiado. Actualiza la vista previa antes de aplicar.",
+      "dropReasonLine_one": "{{count}} valor descartado: {{reason}}",
+      "dropReasonLine_many": "{{count}} valores descartados: {{reason}}",
+      "dropReasonLine_other": "{{count}} valores descartados: {{reason}}",
+      "dropReasons": {
+        "invalid_value": "el valor no es válido para el campo nuevo"
+      },
+      "droppedExamples": "Descartados (ID de registro): {{ids}}",
+      "migratedExamples": "Migrados (ID de registro): {{ids}}",
+      "confirm": "Entiendo que se migrarán {{migrated}} valores y se descartarán {{dropped}}. Los valores descartados permanecen en el campo antiguo.",
+      "apply": "Migrar valores",
+      "applying": "Migrando…",
+      "previewError": "No se pudo calcular la vista previa de la migración.",
+      "applyError": "La migración falló y no se cambió nada.",
+      "appliedSummary": "Se creó «{{name}}»: {{migrated}} valores migrados, {{dropped}} descartados.",
+      "appliedToast": "{{migrated}} valores migrados a «{{name}}».",
+      "retireOfferBody": "«{{name}}» aún conserva sus valores. Retíralo ahora para ocultarlo o consérvalo como referencia.",
+      "retireOld": "Retirar campo antiguo",
+      "keepOld": "Conservar campo antiguo"
+    }
   },
   "preference": {
     "title": "Preferencias",
@@ -3662,6 +3712,48 @@
       "deleteDeviceConfirm": "¿Eliminar este dispositivo ({{label}})? Dejarás de recibir notificaciones push aquí.",
       "deviceDeleted": "Dispositivo eliminado",
       "deviceDeleteFailed": "No se pudo eliminar el dispositivo."
+    },
+    "health": {
+      "title": "Estado de entrega",
+      "description": "Si tus recordatorios realmente llegan, canal por canal.",
+      "loadFailed": "No se pudo cargar el estado de entrega.",
+      "empty": "Todavía no hay ningún canal configurado.",
+      "state": {
+        "ok": "Funciona",
+        "failing": "Con fallos",
+        "disabled": "Desactivado"
+      },
+      "lastSuccess": "Última entrega {{when}}",
+      "lastFailure": "último fallo {{when}}",
+      "neverDelivered": "Aún no se ha entregado nada",
+      "failuresInRow_one": "{{count}} entrega fallida seguida",
+      "failuresInRow_many": "{{count}} entregas fallidas seguidas",
+      "failuresInRow_other": "{{count}} entregas fallidas seguidas",
+      "failingReason": "Motivo: {{reason}}",
+      "onlyChannelWarning": "El correo es tu único canal, así que sigue activo, pero los recordatorios no llegan. Añade ntfy, Gotify o notificaciones del navegador para no perderlos.",
+      "disabledNotice_one": "Desactivado tras {{count}} entrega fallida seguida ({{reason}}). Ya no se envían recordatorios por aquí.",
+      "disabledNotice_many": "Desactivado tras {{count}} entregas fallidas seguidas ({{reason}}). Ya no se envían recordatorios por aquí.",
+      "disabledNotice_other": "Desactivado tras {{count}} entregas fallidas seguidas ({{reason}}). Ya no se envían recordatorios por aquí.",
+      "reenable": "Reactivar",
+      "reenableNamed": "Reactivar {{name}}",
+      "reenabling": "Reactivando…",
+      "reenableSuccess": "{{name}} reactivado y se envió una notificación de prueba.",
+      "reenableTestFailed": "{{name}} reactivado, pero la prueba falló: {{error}}",
+      "reenableFailed": "No se pudo reactivar el canal.",
+      "deviceBrowser": "Navegador",
+      "deviceMobile": "Dispositivo móvil",
+      "emailBounceNote": "Los informes de rebotes y quejas del proveedor de correo no están disponibles, por lo que para el correo solo se muestran los fallos de envío.",
+      "reasons": {
+        "auth_rejected": "el servicio rechazó las credenciales (HTTP {{status}})",
+        "endpoint_not_found": "la dirección ya no existe (HTTP {{status}})",
+        "rate_limited": "el servicio está limitando las solicitudes",
+        "provider_unavailable": "el servicio devolvió un error (HTTP {{status}})",
+        "request_rejected": "el servicio rechazó la solicitud (HTTP {{status}})",
+        "unreachable": "no se pudo contactar con el servicio",
+        "blocked_address": "la política de salida de este servidor bloquea la dirección",
+        "not_configured": "el canal no está del todo configurado",
+        "unknown": "un error inesperado"
+      }
     }
   },
   "audit": {
@@ -3968,7 +4060,8 @@
       "image_sweep": "Limpieza de archivos de imágenes",
       "share_grant_lifecycle": "Ciclo de vida de los recursos compartidos",
       "search_index_rebuild": "Reconstrucción del índice de búsqueda",
-      "derived_columns_rebuild": "Reconstrucción de columnas derivadas"
+      "derived_columns_rebuild": "Reconstrucción de columnas derivadas",
+      "notification_delivery_purge": "Purga del historial de entregas de notificaciones"
     }
   },
   "errorAggregation": {

@@ -201,3 +201,34 @@ type ServerSetting struct {
 	Key   string `gorm:"primaryKey" json:"key"`
 	Value string `gorm:"not null" json:"-"`
 }
+
+// NotificationChannelState is the delivery-health record for one user's
+// channel, or for one push device of that channel (issue #3157): consecutive
+// failed delivery runs, last success/failure, and (when the operator enabled
+// NOTIFICATION_AUTO_DISABLE) when the channel was switched off after repeated
+// failures. It carries an error CLASS and an HTTP status only -- never a
+// token, endpoint, topic, address or message body.
+//
+// TargetKind/TargetID are ”/0 for the whole-channel rows (email, ntfy,
+// Gotify) and 'web'/'fcm' plus the push_subscriptions / device_registrations
+// id for one push device. Hard-delete: transient operational state, removed
+// with its device and with the user (migration 000100 also cascades on the
+// user FK).
+type NotificationChannelState struct {
+	ID                  uint       `gorm:"primaryKey" json:"id"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
+	UserID              uint       `gorm:"not null;index" json:"-"`
+	Channel             string     `gorm:"not null;size:16" json:"channel"`
+	TargetKind          string     `gorm:"column:device_kind;not null;default:''" json:"-"`
+	TargetID            uint       `gorm:"column:device_id;not null;default:0" json:"-"`
+	ConsecutiveFailures int        `gorm:"not null;default:0" json:"consecutive_failures"`
+	LastSuccessAt       *time.Time `json:"last_success_at"`
+	LastFailureAt       *time.Time `json:"last_failure_at"`
+	LastFailureReason   string     `gorm:"not null;default:''" json:"last_failure_reason"`
+	LastFailureStatus   int        `gorm:"not null;default:0" json:"last_failure_status"`
+	DisabledAt          *time.Time `json:"disabled_at"`
+}
+
+// TableName maps to migration 000100's table.
+func (NotificationChannelState) TableName() string { return "notification_channel_health" }

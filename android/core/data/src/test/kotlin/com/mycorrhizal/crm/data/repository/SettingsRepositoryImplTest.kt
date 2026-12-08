@@ -364,6 +364,29 @@ class NotificationSettingsRepositoryImplTest {
     }
 
     @Test
+    fun `health and reenable pass through to the api client`() = runTest {
+        val health = com.mycorrhizal.crm.model.network.NotificationHealth(autoDisableEnabled = true)
+        coEvery { apiClient.getNotificationHealth() } returns Result.success(health)
+        assertEquals(health, repository.health().getOrThrow())
+
+        val request = com.mycorrhizal.crm.model.network.NotificationReenableRequest("ntfy")
+        val result = com.mycorrhizal.crm.model.network.NotificationReenableResult(
+            ok = true,
+            health = health
+        )
+        coEvery { apiClient.reenableNotificationChannel(request) } returns Result.success(result)
+        assertEquals(result, repository.reenable(request).getOrThrow())
+    }
+
+    @Test
+    fun `health failure is mapped to an api error`() = runTest {
+        coEvery { apiClient.getNotificationHealth() } returns Result.failure(
+            RuntimeException("404")
+        )
+        assertTrue(repository.health().isFailure)
+    }
+
+    @Test
     fun `test surfaces a failed channel test`() = runTest {
         coEvery { apiClient.testNotificationChannel("ntfy") } returns Result.success(
             NotificationTestResult(ok = false, error = "unauthorized")

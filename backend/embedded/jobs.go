@@ -189,6 +189,10 @@ func jobRunPurgeTask(db *gorm.DB, cfg config.Config) func() error {
 	return func() error { return services.PurgeExpiredJobRunsScheduled(db, cfg) }
 }
 
+func notificationDeliveryPurgeTask(db *gorm.DB, cfg config.Config) func() error {
+	return func() error { return services.PurgeExpiredNotificationDeliveriesScheduled(db, cfg) }
+}
+
 func webhookDeliveryPurgeTask(db *gorm.DB, cfg config.Config) func() error {
 	return func() error { return services.PurgeExpiredWebhookDeliveriesScheduled(db, cfg) }
 }

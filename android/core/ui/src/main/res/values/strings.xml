@@ -322,6 +322,11 @@
     <string name="contact_tags_empty">No tags yet</string>
     <string name="contact_tags_add">Add tag</string>
     <string name="contact_export_share_title">Export contact</string>
+    <string name="contact_export_markdown_share">Share as Markdown</string>
+    <string name="contact_export_markdown_save">Save as Markdown</string>
+    <string name="contact_export_markdown_saved">Contact saved as Markdown.</string>
+    <string name="contact_export_markdown_save_failed">Couldn’t save the Markdown file.</string>
+    <string name="contact_export_markdown_share_failed">No app is available to share the Markdown file.</string>
     <!-- Issue #219: client-side pre-check for the profile-photo upload; the
          wording mirrors the backend's AddPhotoToContact rejection. -->
     <string name="profile_picture_error_too_large">Photo is too large. Maximum size is 10 MB.</string>
@@ -1058,6 +1063,40 @@
     <string name="settings_notifications_test_success">Test notification sent via %1$s</string>
     <string name="settings_notifications_test_failed">Test failed: %1$s</string>
     <string name="settings_notifications_save">Save notification settings</string>
+    <string name="notif_health_title">Delivery health</string>
+    <string name="notif_health_description">Whether your reminders are actually arriving, channel by channel.</string>
+    <string name="notif_health_state_ok">Working</string>
+    <string name="notif_health_state_failing">Failing</string>
+    <string name="notif_health_state_disabled">Disabled</string>
+    <string name="notif_health_last_success">Last delivered %1$s</string>
+    <string name="notif_health_never">Nothing delivered yet</string>
+    <string name="notif_health_last_failure">Last failed %1$s</string>
+    <string name="notif_health_failures">Failed deliveries in a row: %1$d</string>
+    <string name="notif_health_why">Why: %1$s</string>
+    <string name="notif_health_only_channel">Email is your only channel, so it stays on, but reminders are not getting through. Add ntfy, Gotify or browser push so you do not miss them.</string>
+    <string name="notif_health_disabled_notice">Turned off after repeated delivery failures (%1$s). Reminders are no longer sent here.</string>
+    <string name="notif_health_reenable">Re-enable</string>
+    <string name="notif_health_reenable_named">Re-enable %1$s</string>
+    <string name="notif_health_reenabling">Re-enabling…</string>
+    <string name="notif_health_reenable_success">%1$s re-enabled and a test notification was sent.</string>
+    <string name="notif_health_reenable_test_failed">%1$s re-enabled, but the test failed: %2$s</string>
+    <string name="notif_health_channel_email">Email</string>
+    <string name="notif_health_channel_ntfy">ntfy</string>
+    <string name="notif_health_channel_gotify">Gotify</string>
+    <string name="notif_health_channel_push">Browser push</string>
+    <string name="notif_health_device_browser">Browser</string>
+    <string name="notif_health_device_mobile">Mobile device</string>
+    <string name="notif_health_email_bounce_note">Bounce and complaint reports from the email provider are not available, so only send failures are shown for email.</string>
+    <string name="notif_health_row_description">%1$s: %2$s</string>
+    <string name="notif_health_reason_auth_rejected">the service rejected the credentials (HTTP %1$d)</string>
+    <string name="notif_health_reason_endpoint_not_found">the address no longer exists (HTTP %1$d)</string>
+    <string name="notif_health_reason_rate_limited">the service is rate limiting requests</string>
+    <string name="notif_health_reason_provider_unavailable">the service had an error (HTTP %1$d)</string>
+    <string name="notif_health_reason_request_rejected">the service rejected the request (HTTP %1$d)</string>
+    <string name="notif_health_reason_unreachable">the service could not be reached</string>
+    <string name="notif_health_reason_blocked_address">the address is blocked by this server\'s outbound policy</string>
+    <string name="notif_health_reason_not_configured">the channel is not fully configured</string>
+    <string name="notif_health_reason_unknown">an unexpected error</string>
 
     <!-- Settings: Immich connection config (issue #236) — the person-link and
          profile-photo flows (#219/#220) already exist; this is the missing
@@ -1520,7 +1559,48 @@
     <string name="settings_custom_fields_restored_notice">Restored “%1$s”</string>
     <string name="settings_custom_fields_purged_notice">Permanently deleted “%1$s”</string>
     <string name="settings_custom_fields_retired_state">Retired</string>
-    <string name="settings_custom_fields_refusal_hint">To change the type or limits, create a new field instead, then retire this one.</string>
+    <!-- Issue #3377: custom-field migration (ADR 0046 decision 2); mirrors the web copy. -->
+    <string name="settings_custom_fields_migrate_action">Migrate to a new field</string>
+    <string name="settings_custom_fields_migrate_refusal_hint">A field’s type and rules can’t change in place. Migrate the values to a new field instead; nothing is lost silently.</string>
+    <string name="settings_custom_fields_migrate_sample_ids">Examples (record IDs): %1$s</string>
+    <string name="settings_custom_fields_migrate_define_title">Migrate to a new field</string>
+    <string name="settings_custom_fields_migrate_define_hint">Define the new field that “%1$s” values will move into. Nothing is changed until you confirm on the next step.</string>
+    <string name="settings_custom_fields_migrate_continue">Review migration</string>
+    <string name="settings_custom_fields_migrate_review_title">Review migration</string>
+    <string name="settings_custom_fields_migrate_done_title">Migration applied</string>
+    <string name="settings_custom_fields_migrate_review_intro">Move the values of “%1$s” into the new field “%2$s”. The old field and its values are not changed.</string>
+    <string name="settings_custom_fields_migrate_mapping_title">Value mapping (optional)</string>
+    <string name="settings_custom_fields_migrate_mapping_hint">Values you don’t list are copied as they are. Add a row to convert an old value into a different new one.</string>
+    <string name="settings_custom_fields_migrate_old_value">Old value</string>
+    <string name="settings_custom_fields_migrate_new_value">New value</string>
+    <string name="settings_custom_fields_migrate_add_mapping">Add mapping</string>
+    <string name="settings_custom_fields_migrate_remove_mapping">Remove mapping %1$d</string>
+    <string name="settings_custom_fields_migrate_preview_title">Preview</string>
+    <string name="settings_custom_fields_migrate_refresh_preview">Update preview</string>
+    <string name="settings_custom_fields_migrate_previewing">Calculating preview…</string>
+    <string name="settings_custom_fields_migrate_preview_counts">Total values: %1$d. To migrate: %2$d. To drop: %3$d.</string>
+    <string name="settings_custom_fields_migrate_preview_stale">The mapping changed. Update the preview before applying.</string>
+    <string name="settings_custom_fields_migrate_drop_reason_invalid_value">the value is not valid for the new field</string>
+    <string name="settings_custom_fields_migrate_drop_reason_other">another reason</string>
+    <string name="settings_custom_fields_migrate_dropped_examples">Dropped (record IDs): %1$s</string>
+    <string name="settings_custom_fields_migrate_migrated_examples">Migrated (record IDs): %1$s</string>
+    <string name="settings_custom_fields_migrate_confirm">I understand. To migrate: %1$d. To drop: %2$d. Dropped values stay on the old field.</string>
+    <string name="settings_custom_fields_migrate_apply">Migrate values</string>
+    <string name="settings_custom_fields_migrate_applying">Migrating…</string>
+    <string name="settings_custom_fields_migrate_preview_error">Could not preview the migration.</string>
+    <string name="settings_custom_fields_migrate_apply_error">The migration failed and nothing was changed.</string>
+    <string name="settings_custom_fields_migrate_applied_summary">Created “%1$s”. Migrated: %2$d. Dropped: %3$d.</string>
+    <string name="settings_custom_fields_migrate_retire_offer_body">“%1$s” still has its values. Retire it now to hide it, or keep it for reference.</string>
+    <string name="settings_custom_fields_migrate_retire_old">Retire old field</string>
+    <string name="settings_custom_fields_migrate_keep_old">Keep old field</string>
+    <plurals name="settings_custom_fields_migrate_existing_values">
+        <item quantity="one">%1$d existing value uses this field.</item>
+        <item quantity="other">%1$d existing values use this field.</item>
+    </plurals>
+    <plurals name="settings_custom_fields_migrate_drop_reason_line">
+        <item quantity="one">%1$d value dropped: %2$s</item>
+        <item quantity="other">%1$d values dropped: %2$s</item>
+    </plurals>
     <string name="settings_custom_fields_edit_named">Edit %1$s</string>
     <string name="settings_custom_fields_move_up_named">Move %1$s up</string>
     <string name="settings_custom_fields_move_down_named">Move %1$s down</string>

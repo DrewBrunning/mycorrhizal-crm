@@ -45,5 +45,140 @@
       "external_activity": "Externe Aktivität",
       "gift": "Geschenk"
     }
+  },
+  "contactMarkdown": {
+    "unnamed": "Unbenannter Kontakt",
+    "statusLabel": "Status",
+    "status": {
+      "me": "Das bin ich",
+      "favourite": "Favorit",
+      "archived": "Archiviert",
+      "deceased": "Verstorben"
+    },
+    "notes": "Notizen",
+    "section": {
+      "names": "Namen",
+      "contactMethods": "Kontaktmöglichkeiten",
+      "addresses": "Adressen",
+      "work": "Beruf",
+      "organisations": "Organisationen",
+      "places": "Orte",
+      "pets": "Haustiere",
+      "dates": "Wichtige Daten",
+      "profile": "Profil",
+      "interests": "Interessen und Fachwissen",
+      "customFields": "Benutzerdefinierte Felder",
+      "relationships": "Beziehungen",
+      "timeline": "Zeitleiste",
+      "reminders": "Erinnerungen",
+      "cadence": "Kontaktrhythmus",
+      "preferences": "Vorlieben",
+      "gifts": "Geschenke",
+      "occasions": "Anlässe",
+      "attachments": "Anhänge"
+    },
+    "name": {
+      "full": "Vollständiger Name",
+      "nickname": "Spitzname",
+      "title": "Titel",
+      "given": "Vorname",
+      "given2": "Zweiter Vorname",
+      "surname": "Nachname",
+      "surname2": "Zweiter Nachname",
+      "credential": "Titel/Abschlüsse",
+      "generation": "Namenszusatz",
+      "other": "Name"
+    },
+    "context": {
+      "private": "Privat",
+      "work": "Arbeit",
+      "billing": "Rechnung",
+      "delivery": "Lieferung"
+    },
+    "method": {
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "messaging": "Messaging",
+      "social": "Social-Media-Profil",
+      "online": "Online",
+      "link": "Link"
+    },
+    "work": {
+      "title": "Position",
+      "role": "Rolle"
+    },
+    "entity": {
+      "primary": "primär",
+      "species": "Art",
+      "breed": "Rasse",
+      "born": "Geboren",
+      "died": "Gestorben",
+      "address": "Adresse",
+      "website": "Webseite"
+    },
+    "anniversary": {
+      "birth": "Geburtstag",
+      "wedding": "Hochzeitstag",
+      "death": "Todesdatum",
+      "other": "Datum"
+    },
+    "profile": {
+      "gender": "Geschlecht",
+      "pronouns": "Pronomen",
+      "languages": "Sprachen",
+      "howWeMet": "Wie wir uns kennengelernt haben",
+      "workInformation": "Berufliche Informationen",
+      "contactInformation": "Kontaktinformationen",
+      "circles": "Kreise",
+      "tags": "Tags",
+      "keywords": "Schlagwörter"
+    },
+    "interest": {
+      "hobby": "Hobby",
+      "interest": "Interesse",
+      "expertise": "Fachwissen",
+      "other": "Interesse"
+    },
+    "level": {
+      "high": "hoch",
+      "medium": "mittel",
+      "low": "niedrig"
+    },
+    "timeline": {
+      "note": "Notiz",
+      "activity": "Aktivität",
+      "lifeEvent": "Lebensereignis",
+      "location": "Ort",
+      "with": "Mit"
+    },
+    "recurrence": {
+      "weekly": "wöchentlich",
+      "monthly": "monatlich",
+      "quarterly": "vierteljährlich",
+      "six-months": "halbjährlich",
+      "yearly": "jährlich"
+    },
+    "reminder": {
+      "completed": "erledigt"
+    },
+    "cadence": {
+      "every": "Alle {{days}} Tage",
+      "qualifying": "Zählt für den Rhythmus"
+    },
+    "gift": {
+      "idea": "Idee",
+      "purchased": "Gekauft",
+      "given": "Verschenkt",
+      "received": "Erhalten"
+    },
+    "occasion": {
+      "anchor": "jedes Jahr am {{date}}",
+      "lead": "Erinnerung {{days}} Tage vorher",
+      "inactive": "inaktiv"
+    },
+    "value": {
+      "yes": "Ja",
+      "no": "Nein"
+    }
   }
 }

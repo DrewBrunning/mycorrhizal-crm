@@ -45,5 +45,140 @@
       "external_activity": "External activity",
       "gift": "Gift"
     }
+  },
+  "contactMarkdown": {
+    "unnamed": "Unnamed contact",
+    "statusLabel": "Status",
+    "status": {
+      "me": "This is me",
+      "favourite": "Favourite",
+      "archived": "Archived",
+      "deceased": "Deceased"
+    },
+    "notes": "Notes",
+    "section": {
+      "names": "Names",
+      "contactMethods": "Contact methods",
+      "addresses": "Addresses",
+      "work": "Work",
+      "organisations": "Organisations",
+      "places": "Places",
+      "pets": "Pets",
+      "dates": "Important dates",
+      "profile": "Profile",
+      "interests": "Interests and expertise",
+      "customFields": "Custom fields",
+      "relationships": "Relationships",
+      "timeline": "Timeline",
+      "reminders": "Reminders",
+      "cadence": "Contact cadence",
+      "preferences": "Preferences",
+      "gifts": "Gifts",
+      "occasions": "Occasions",
+      "attachments": "Attachments"
+    },
+    "name": {
+      "full": "Full name",
+      "nickname": "Nickname",
+      "title": "Title",
+      "given": "Given name",
+      "given2": "Middle name",
+      "surname": "Family name",
+      "surname2": "Second family name",
+      "credential": "Credentials",
+      "generation": "Generation",
+      "other": "Name"
+    },
+    "context": {
+      "private": "Home",
+      "work": "Work",
+      "billing": "Billing",
+      "delivery": "Delivery"
+    },
+    "method": {
+      "email": "Email",
+      "phone": "Phone",
+      "messaging": "Messaging",
+      "social": "Social profile",
+      "online": "Online",
+      "link": "Link"
+    },
+    "work": {
+      "title": "Job title",
+      "role": "Role"
+    },
+    "entity": {
+      "primary": "primary",
+      "species": "Species",
+      "breed": "Breed",
+      "born": "Born",
+      "died": "Died",
+      "address": "Address",
+      "website": "Website"
+    },
+    "anniversary": {
+      "birth": "Birthday",
+      "wedding": "Wedding anniversary",
+      "death": "Date of death",
+      "other": "Date"
+    },
+    "profile": {
+      "gender": "Gender",
+      "pronouns": "Pronouns",
+      "languages": "Languages",
+      "howWeMet": "How we met",
+      "workInformation": "Work information",
+      "contactInformation": "Contact information",
+      "circles": "Circles",
+      "tags": "Tags",
+      "keywords": "Keywords"
+    },
+    "interest": {
+      "hobby": "Hobby",
+      "interest": "Interest",
+      "expertise": "Expertise",
+      "other": "Interest"
+    },
+    "level": {
+      "high": "high",
+      "medium": "medium",
+      "low": "low"
+    },
+    "timeline": {
+      "note": "Note",
+      "activity": "Activity",
+      "lifeEvent": "Life event",
+      "location": "Location",
+      "with": "With"
+    },
+    "recurrence": {
+      "weekly": "weekly",
+      "monthly": "monthly",
+      "quarterly": "quarterly",
+      "six-months": "every six months",
+      "yearly": "yearly"
+    },
+    "reminder": {
+      "completed": "completed"
+    },
+    "cadence": {
+      "every": "Every {{days}} days",
+      "qualifying": "Counts toward the cadence"
+    },
+    "gift": {
+      "idea": "Idea",
+      "purchased": "Purchased",
+      "given": "Given",
+      "received": "Received"
+    },
+    "occasion": {
+      "anchor": "every year on {{date}}",
+      "lead": "reminder {{days}} days ahead",
+      "inactive": "inactive"
+    },
+    "value": {
+      "yes": "Yes",
+      "no": "No"
+    }
   }
 }

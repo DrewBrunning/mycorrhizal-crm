@@ -159,6 +159,51 @@ data class FieldDefinitionInput(
 @JsonClass(generateAdapter = true)
 data class FieldDefinitionReorderInput(val order: List<String>)
 
+/**
+ * POST /field-definitions/{id}/migrate/preview and /migrate request body (ADR 0046 decision 2).
+ * [mapping] keys are the old value's string form (strings unquoted, other scalars as JSON text);
+ * values are the raw JSON to write under [newDefinition]. A value absent from the mapping is
+ * attempted unchanged. Null omits the key.
+ */
+@JsonClass(generateAdapter = true)
+data class FieldDefinitionMigrationInput(
+    @Json(name = "new_definition") val newDefinition: FieldDefinitionInput,
+    val mapping: Map<String, Any?>? = null
+)
+
+/**
+ * Read-only migration preview: counts, reason buckets and bounded entity-id samples. The server
+ * never returns stored values, and neither does this model.
+ */
+@JsonClass(generateAdapter = true)
+data class FieldDefinitionMigrationPreview(
+    @Json(name = "total_values") val totalValues: Int = 0,
+    val migrated: Int = 0,
+    val dropped: Int = 0,
+    @Json(name = "drop_reasons") val dropReasons: Map<String, Int>? = null,
+    @Json(name = "sample_migrated_entity_ids") val sampleMigratedEntityIds: List<String>? = null,
+    @Json(name = "sample_dropped_entity_ids") val sampleDroppedEntityIds: List<String>? = null
+)
+
+/** POST /field-definitions/{id}/migrate/preview response envelope. */
+@JsonClass(generateAdapter = true)
+data class FieldDefinitionMigrationPreviewResponse(
+    @Json(name = "migration_preview") val migrationPreview: FieldDefinitionMigrationPreview? = null
+)
+
+/** The applied migration: the created definition plus what moved and what was dropped. */
+@JsonClass(generateAdapter = true)
+data class FieldDefinitionMigrationResult(
+    @Json(name = "new_definition") val newDefinition: FieldDefinition? = null,
+    val migrated: Int = 0,
+    val dropped: Int = 0,
+    @Json(name = "drop_reasons") val dropReasons: Map<String, Int>? = null
+)
+
+/** POST /field-definitions/{id}/migrate response envelope (201). */
+@JsonClass(generateAdapter = true)
+data class FieldDefinitionMigrationResponse(val migration: FieldDefinitionMigrationResult? = null)
+
 /** POST /field-definitions response — wrapped `{ message, field_definition }`, unlike
  *  Get/Update's raw-object responses (see `field_definition_controller.go`'s CreateFieldDefinition). */
 @JsonClass(generateAdapter = true)

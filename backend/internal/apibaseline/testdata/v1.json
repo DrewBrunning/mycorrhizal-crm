@@ -3796,6 +3796,40 @@
       ]
     },
     {
+      "method": "GET",
+      "path": "/contacts/{id}/export.md",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        },
+        {
+          "name": "include_sensitive",
+          "in": "query",
+          "required": false
+        }
+      ],
+      "responses": [
+        {
+          "status": "200",
+          "schema": ""
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "500",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
       "method": "POST",
       "path": "/contacts/{id}/favorite",
       "parameters": [
@@ -8210,6 +8244,37 @@
         {
           "status": "200",
           "schema": ""
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/health",
+      "parameters": null,
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:UserNotificationHealth"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/health/reenable",
+      "parameters": null,
+      "request_body": "ref:ReenableNotificationChannelRequest",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "object"
         },
         {
           "status": "400",
@@ -22759,6 +22824,77 @@
       ]
     },
     {
+      "name": "NotificationChannelUserHealth",
+      "properties": [
+        {
+          "name": "channel",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "email",
+            "ntfy",
+            "gotify",
+            "push"
+          ]
+        },
+        {
+          "name": "consecutive_failures",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "devices",
+          "type": "array\u003cobject\u003e",
+          "required": true
+        },
+        {
+          "name": "disabled_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "last_failure_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "last_success_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "only_enabled_channel",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason_params",
+          "type": "object",
+          "required": true
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "ok",
+            "failing",
+            "disabled"
+          ]
+        }
+      ]
+    },
+    {
       "name": "NotificationConfigInput",
       "properties": [
         {
@@ -22855,6 +22991,70 @@
           "name": "vapid_public_key",
           "type": "string",
           "required": false
+        }
+      ]
+    },
+    {
+      "name": "NotificationDeviceHealth",
+      "properties": [
+        {
+          "name": "consecutive_failures",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "disabled_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "web",
+            "fcm"
+          ]
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "last_failure_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "last_success_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason_params",
+          "type": "object",
+          "required": true
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "ok",
+            "failing",
+            "disabled"
+          ]
         }
       ]
     },
@@ -24127,6 +24327,36 @@
           "enum": [
             "ready",
             "not_ready"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ReenableNotificationChannelRequest",
+      "properties": [
+        {
+          "name": "channel",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "email",
+            "ntfy",
+            "gotify",
+            "push"
+          ]
+        },
+        {
+          "name": "target_id",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "target_kind",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "web",
+            "fcm"
           ]
         }
       ]
@@ -26214,6 +26444,39 @@
             "12h",
             "24h"
           ]
+        }
+      ]
+    },
+    {
+      "name": "UserNotificationHealth",
+      "properties": [
+        {
+          "name": "auto_disable_enabled",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "channels",
+          "type": "array\u003cobject\u003e",
+          "required": true
+        },
+        {
+          "name": "disable_threshold",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "email_bounce_handling",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "unavailable"
+          ]
+        },
+        {
+          "name": "failing_threshold",
+          "type": "integer",
+          "required": true
         }
       ]
     },

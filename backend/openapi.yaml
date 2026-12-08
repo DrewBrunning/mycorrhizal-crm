@@ -3347,6 +3347,92 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /contacts/{id}/export.md:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      summary: Export one contact as a Markdown document (issue #3154)
+      operationId: exportContactMarkdown
+      tags:
+        - Exports
+      description: >
+        One person's record as a single readable Markdown document: names,
+        contact methods, addresses, work, organisations/places/pets,
+        important dates, profile, interests, custom fields (grouped as the
+        contact page groups them; retired definitions excluded), confirmed
+        relationships, the full timeline (notes, activities, life events),
+        reminders, cadence, preferences, gifts, occasions, and attachments
+        (named, never embedded). A section with nothing to say is omitted.
+        Headings and labels are in the signed-in user's stored language
+        (en, de, it, es, fr); user content is never translated. Partial dates
+        keep their precision (`2001-02`, `--02-29`). No internal identifiers
+        appear, and every user value is escaped so Markdown syntax in it
+        renders as literal text. The body is deterministic: the same contact,
+        reader language and `include_sensitive` value always produce the same
+        bytes. Share links never offer this export. The route is owner-scoped:
+        another account's contact, an unknown id and a deleted contact all
+        answer 404 with no document. A successful export is written to the
+        operator log (contact id and scope only); it is not yet recorded in the
+        user-visible audit journal.
+      parameters:
+        - name: include_sensitive
+          in: query
+          description: >
+            The shared outward-copy rule. By default private/secret rows
+            (custom fields, relationships, preferences, occasions, linked
+            organisations/places/pets, addresses, hobby interests) are left
+            out, filtered in the query. `true` or `1` includes them; any other
+            value is treated as absent. A client exporting the owner's own data
+            for the owner (the web download) passes `true`; a client acting
+            under a restricted scope (Android default, MCP) omits it.
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: The Markdown document.
+          headers:
+            Content-Disposition:
+              description: >
+                `attachment` with an ASCII fallback `filename` and the full
+                UTF-8 `filename*` (RFC 6266/8187), `<name>.md`. The name is
+                made safe for common filesystems: path separators and
+                `\/:*?"<>|` become `-`, control and bidirectional-override
+                characters are dropped, leading/trailing dots, spaces and
+                dashes are trimmed, Windows device names are prefixed
+                `contact-`, it is capped at 80 bytes, and an empty result is
+                `contact`.
+              schema: { type: string }
+            Content-Language:
+              description: The language of the headings and labels.
+              schema: { type: string, enum: [en, de, it, es, fr] }
+            Cache-Control:
+              description: Always `no-store`.
+              schema: { type: string }
+          content:
+            text/markdown:
+              schema:
+                type: string
+              example: "# Ada Lovelace\n\n- **Status:** Favourite\n\n## Contact methods\n\n- **Email:** ada@example.com (Work)\n"
+        "400":
+          description: The id is not an integer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Contact not found (or not the caller's).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The document could not be built.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /contacts/{id}/score:
     parameters:
       - name: id
@@ -14289,6 +14375,71 @@ paths:
                 properties:
                   ok: { type: boolean }
                   error: { type: string, description: "Present only when ok is false." }
+  /notifications/health:
+    get:
+      summary: Per-channel delivery health for the caller
+      operationId: getNotificationHealth
+      tags:
+        - Notifications
+      description: >
+        The caller's own delivery health (issue #3157): for email, ntfy, Gotify
+        and each browser/mobile push device that is set up, the last success and
+        failure, the consecutive failed delivery runs, a translated-reason code
+        and its params, and the state `ok`, `failing` (3 or more consecutive
+        failures) or `disabled` (switched off after repeated failures; only when
+        the server runs with NOTIFICATION_AUTO_DISABLE). Counters and reason
+        classes only: never a token, endpoint, address or message body. Email
+        bounce/complaint handling is unavailable for every provider
+        (`email_bounce_handling: unavailable`).
+      responses:
+        "200":
+          description: The caller's health.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserNotificationHealth"
+  /notifications/health/reenable:
+    post:
+      summary: Re-enable a failing or disabled channel and send a test
+      operationId: reenableNotificationChannel
+      tags:
+        - Notifications
+      description: >
+        Clears the channel's (or one push device's) failure state and sends a test
+        through it, recording the test as its first outcome. A failed test is a
+        200 with ok:false and `error`; the state is cleared either way. For push,
+        omit target_kind/target_id to re-enable every device.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReenableNotificationChannelRequest"
+      responses:
+        "200":
+          description: The test result and the refreshed health.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, health]
+                properties:
+                  ok: { type: boolean }
+                  error: { type: string, description: "Present only when ok is false." }
+                  health:
+                    $ref: "#/components/schemas/UserNotificationHealth"
+        "400":
+          description: Unknown channel, or a malformed or mismatched target.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The named push device is not the caller's.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /notifications/push-subscriptions:
     get:
       summary: List the user's push devices
@@ -22234,6 +22385,51 @@ components:
         notify_gotify: { type: boolean }
         notify_push: { type: boolean }
         vapid_public_key: { type: string, description: "The server's Web Push VAPID public key, for the browser subscription call." }
+    ReenableNotificationChannelRequest:
+      type: object
+      required: [channel]
+      properties:
+        channel: { type: string, enum: [email, ntfy, gotify, push] }
+        target_kind: { type: string, enum: [web, fcm], description: "Push only: the device kind. Give together with target_id." }
+        target_id: { type: integer, description: "Push only: the push subscription (web) or device registration (fcm) id." }
+    NotificationDeviceHealth:
+      type: object
+      required: [kind, id, label, state, consecutive_failures, last_success_at, last_failure_at, reason, reason_params, disabled_at]
+      properties:
+        kind: { type: string, enum: [web, fcm] }
+        id: { type: integer }
+        label: { type: string, description: "The user-chosen device label" }
+        state: { type: string, enum: [ok, failing, disabled] }
+        consecutive_failures: { type: integer }
+        last_success_at: { type: string, format: date-time, nullable: true }
+        last_failure_at: { type: string, format: date-time, nullable: true }
+        reason: { type: string, description: "Failure class (auth_rejected, endpoint_not_found, rate_limited, provider_unavailable, request_rejected, unreachable, blocked_address, not_configured, unknown); empty when there are no consecutive failures" }
+        reason_params: { type: object, additionalProperties: true, description: "{status} for an HTTP rejection; otherwise empty" }
+        disabled_at: { type: string, format: date-time, nullable: true }
+    NotificationChannelUserHealth:
+      type: object
+      required: [channel, enabled, state, consecutive_failures, last_success_at, last_failure_at, reason, reason_params, disabled_at, only_enabled_channel, devices]
+      properties:
+        channel: { type: string, enum: [email, ntfy, gotify, push] }
+        enabled: { type: boolean, description: "The per-user toggle is on (email is always on once the server can send it)" }
+        state: { type: string, enum: [ok, failing, disabled], description: "ok below 3 consecutive failures; failing from 3; disabled only when the server auto-disables and the channel (every device, for push) was switched off" }
+        consecutive_failures: { type: integer, description: "Consecutive failed delivery runs (one daily run counts once); the worst device for push" }
+        last_success_at: { type: string, format: date-time, nullable: true }
+        last_failure_at: { type: string, format: date-time, nullable: true }
+        reason: { type: string, description: "Failure class, as on a device; empty when there are no consecutive failures" }
+        reason_params: { type: object, additionalProperties: true }
+        disabled_at: { type: string, format: date-time, nullable: true }
+        only_enabled_channel: { type: boolean, description: "Email only: no other usable channel exists, so a failing email is warned about but never auto-disabled" }
+        devices: { type: array, items: { $ref: "#/components/schemas/NotificationDeviceHealth" }, description: "Push only: one row per web subscription and FCM device; empty otherwise" }
+    UserNotificationHealth:
+      type: object
+      required: [auto_disable_enabled, failing_threshold, disable_threshold, email_bounce_handling, channels]
+      properties:
+        auto_disable_enabled: { type: boolean, description: "The server runs with NOTIFICATION_AUTO_DISABLE; when false no channel is ever disabled" }
+        failing_threshold: { type: integer }
+        disable_threshold: { type: integer }
+        email_bounce_handling: { type: string, enum: [unavailable], description: "Bounce/complaint signals are not consumed for any email provider" }
+        channels: { type: array, items: { $ref: "#/components/schemas/NotificationChannelUserHealth" } }
     PushSubscriptionInput:
       type: object
       required: [endpoint, p256dh, auth]

@@ -228,6 +228,7 @@ func TestEmbedded_SingleUserRoutesJobsHealth(t *testing.T) {
 		models.JobNameCalendarSync,
 		models.JobNameImmichSync,
 		models.JobNameDailyReminders,
+		models.JobNameNotificationDeliveryPurge,
 	} {
 		require.Falsef(t, registered[job], "embedded must not register the %q job", job)
 	}

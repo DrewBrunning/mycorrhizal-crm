@@ -3,6 +3,7 @@ import ArchiveIcon from '@mui/icons-material/Archive';
 import AutoModeIcon from '@mui/icons-material/AutoMode';
 import CameraAltIcon from '@mui/icons-material/CameraAlt';
 import CloseIcon from '@mui/icons-material/Close';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import GroupIcon from '@mui/icons-material/Group';
@@ -124,6 +125,9 @@ interface ContactHeaderProps {
   // Issue #1276: opens the create-feed dialog pre-set to this contact.
   onSubscribeFeed?: () => void;
   onExportContact: (format: string) => void;
+  // Issue #3154: copy the contact's Markdown document; omitted where the
+  // export is not offered (share views).
+  onCopyContactMarkdown?: () => void;
   // T90: whether this contact is the caller's "Me" contact, and the handler to
   // set/clear that pointer from the header's overflow menu.
   isMe?: boolean;
@@ -161,6 +165,7 @@ export default function ContactHeader({
   onShareContact,
   onSubscribeFeed,
   onExportContact,
+  onCopyContactMarkdown,
   isMe,
   onToggleMe,
 }: ContactHeaderProps) {
@@ -325,6 +330,34 @@ export default function ContactHeader({
             </ListItemIcon>
             <ListItemText>{t('contactDetail.exportAs', { format: 'JSContact' })}</ListItemText>
           </MenuItem>,
+          <MenuItem
+            key="markdown"
+            onClick={() => {
+              setActionsMenuAnchor(null);
+              onExportContact('markdown');
+            }}
+          >
+            <ListItemIcon>
+              <SvgIcon fontSize="small">
+                <path d={mdiDownloadOutline} />
+              </SvgIcon>
+            </ListItemIcon>
+            <ListItemText>{t('contactDetail.exportAs', { format: 'Markdown' })}</ListItemText>
+          </MenuItem>,
+          onCopyContactMarkdown && (
+            <MenuItem
+              key="copy-markdown"
+              onClick={() => {
+                setActionsMenuAnchor(null);
+                onCopyContactMarkdown();
+              }}
+            >
+              <ListItemIcon>
+                <ContentCopyIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText>{t('contactDetail.copyAsMarkdown')}</ListItemText>
+            </MenuItem>
+          ),
           onArchiveContact && (
             <MenuItem
               key="archive"
