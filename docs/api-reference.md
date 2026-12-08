@@ -272,6 +272,13 @@ pasting into a note, or handing to an assistant.
   or UIDs appear; retired custom-field definitions are excluded; attachments are listed by name,
   type and size and never embedded; every user value is escaped so Markdown syntax renders as
   literal text. The timeline is complete (not the 5-item preview of the detail composite).
+- **Sensitivity ceiling (for other surfaces):** the renderer takes a ceiling (`normal`, `private`,
+  `secret`) that admits every tier up to itself, applied in each query and to the Card projection.
+  This route follows the vCard/JSContact pattern: `include_sensitive` maps to `secret` (every
+  above-normal tier), its absence to `normal`. The future MCP tool must use
+  `services.BuildContactMarkdownForMCP`, whose only input is "include private" (the token/scope
+  grant); it cannot express `secret`, so secret rows never reach MCP output
+  (`TestBuildContactMarkdownForMCP_NeverIncludesSecret`). An unknown ceiling fails closed to `normal`.
 - **Same bytes everywhere:** the renderer is one shared package (`backend/contactmarkdown`), so the
   same contact, reader language and `include_sensitive` value produce the same text for every
   surface that returns it.
