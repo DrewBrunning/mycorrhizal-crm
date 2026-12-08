@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Activity } from './api/activities';
 import type { Attachment } from './api/attachments';
 import type { CadencePolicy } from './api/cadencePolicies';
@@ -305,8 +305,11 @@ function mockFetch({
   listNextCursor = '',
   attachmentItems = [],
   photoItems = [],
+  markdownStatus = 200,
 }: {
   record?: ContactRecordResponse;
+  // GET /contacts/1/export.md (issue #3154): 200 serves the document, else that error status.
+  markdownStatus?: number;
   // GET /gifts (seeds an in-memory list POST /gifts appends to, issue #3165).
   giftItems?: Gift[];
   // next_cursor for the cursor-paged lists the jump nav counts (gifts,
@@ -560,6 +563,17 @@ function mockFetch({
             return get('entityLinks', () => ({ links: entityLinks }));
           case '/export/vcf':
             return errorResponse('export failed');
+          case '/contacts/1/export.md':
+            return markdownStatus === 200
+              ? {
+                  ok: true,
+                  status: 200,
+                  headers: new Headers({
+                    'Content-Disposition': `attachment; filename="Alice.md"; filename*=UTF-8''Alice.md`,
+                  }),
+                  text: async () => '# Alice\n',
+                }
+              : errorResponse('export failed', markdownStatus);
           default:
             if (path.startsWith('/contacts/1/timeline')) {
               return json({ items: [], next_cursor: '', total: 0 });
@@ -2188,6 +2202,68 @@ test('a failed export surfaces an error toast', async () => {
   expect(
     await screen.findByText('Failed to export contact. Please try again.'),
   ).toBeInTheDocument();
+});
+
+describe('Markdown export (issue #3154)', () => {
+  const writeText = vi.fn();
+  beforeEach(() => {
+    writeText.mockReset().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(() => {});
+    URL.createObjectURL = vi.fn(() => 'blob:md');
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  test('Copy as Markdown puts the document on the clipboard and announces it', async () => {
+    const calls = mockFetch();
+    await renderLoaded();
+    fireEvent.click(headerMenuItem('Copy as Markdown'));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('# Alice\n'));
+    expect(await screen.findByText('Markdown copied to the clipboard.')).toBeInTheDocument();
+    const call = calls.find((c) => c.url.includes('/contacts/1/export.md'));
+    expect(call?.url).not.toContain('include_sensitive');
+  });
+
+  test('a clipboard failure announces an error', async () => {
+    consoleError.mockImplementation(() => {});
+    writeText.mockRejectedValue(new Error('denied'));
+    mockFetch();
+    await renderLoaded();
+    fireEvent.click(headerMenuItem('Copy as Markdown'));
+    expect(
+      await screen.findByText('Could not copy the Markdown. Please try again.'),
+    ).toBeInTheDocument();
+  });
+
+  test('Export as Markdown downloads the file and announces it', async () => {
+    mockFetch();
+    await renderLoaded();
+    fireEvent.click(headerMenuItem('Export as Markdown'));
+    expect(await screen.findByText('Markdown downloaded.')).toBeInTheDocument();
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  test('a download failure announces an error and saves nothing', async () => {
+    consoleError.mockImplementation(() => {});
+    mockFetch({ markdownStatus: 500 });
+    await renderLoaded();
+    fireEvent.click(headerMenuItem('Export as Markdown'));
+    expect(
+      await screen.findByText('Failed to export contact. Please try again.'),
+    ).toBeInTheDocument();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  test('a not-found contact announces an error on copy and writes nothing', async () => {
+    consoleError.mockImplementation(() => {});
+    mockFetch({ markdownStatus: 404 });
+    await renderLoaded();
+    fireEvent.click(headerMenuItem('Copy as Markdown'));
+    expect(
+      await screen.findByText('Could not copy the Markdown. Please try again.'),
+    ).toBeInTheDocument();
+    expect(writeText).not.toHaveBeenCalled();
+  });
 });
 
 const cadencePolicy: CadencePolicy = {

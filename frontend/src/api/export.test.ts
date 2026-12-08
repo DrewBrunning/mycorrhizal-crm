@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
+  copyContactMarkdown,
+  downloadContactMarkdown,
   EXPORT_FIELD_SECTIONS,
   type ExportLossPreflightResponse,
   exportAccountBundle,
@@ -8,6 +10,7 @@ import {
   exportContactsAsVcf,
   exportDataAsCsv,
   exportLossPreflight,
+  filenameFromContentDisposition,
   PREFLIGHT_FORMAT,
   parseExportLossHeader,
 } from './export';
@@ -409,5 +412,113 @@ describe('parseExportLossHeader', () => {
       headers: new Headers({ 'X-Mycorrhizal-Export-Loss-Report': 'not-json' }),
     } as Response;
     expect(parseExportLossHeader(response)).toBeNull();
+  });
+});
+
+function markdownResponse(text: string, disposition?: string): Record<string, unknown> {
+  return {
+    ok: true,
+    headers: new Headers(disposition ? { 'Content-Disposition': disposition } : {}),
+    text: async () => text,
+  };
+}
+
+describe('filenameFromContentDisposition', () => {
+  test('prefers the UTF-8 filename* over the ASCII fallback', () => {
+    expect(
+      filenameFromContentDisposition(
+        `attachment; filename="Zoe.md"; filename*=UTF-8''Zo%C3%AB.md`,
+        'x.md',
+      ),
+    ).toBe('Zoë.md');
+  });
+
+  test('falls back to filename, then to the default', () => {
+    expect(filenameFromContentDisposition('attachment; filename="a.md"', 'x.md')).toBe('a.md');
+    expect(filenameFromContentDisposition(null, 'x.md')).toBe('x.md');
+  });
+
+  test('ignores a malformed filename* and uses the fallback', () => {
+    expect(
+      filenameFromContentDisposition(
+        `attachment; filename="a.md"; filename*=UTF-8''%E0%A4%A`,
+        'x.md',
+      ),
+    ).toBe('a.md');
+  });
+});
+
+describe('contact Markdown export', () => {
+  test('download GETs /contacts/:id/export.md without include_sensitive and saves the header filename', async () => {
+    const { createObjectURL, click } = stubDownloadEnvironment();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        markdownResponse('# Ada\n', `attachment; filename="Ada.md"; filename*=UTF-8''Ada.md`),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await downloadContactMarkdown(42);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/api/v1/contacts/42/export.md');
+    expect(url).not.toContain('include_sensitive');
+    expect(init.method).toBe('GET');
+    expect(capturedLink?.download).toBe('Ada.md');
+    expect(click).toHaveBeenCalledTimes(1);
+    const blob = createObjectURL.mock.calls[0][0] as Blob;
+    expect(await blob.text()).toBe('# Ada\n');
+    expect(blob.type).toContain('text/markdown');
+  });
+
+  test('download falls back to a default filename', async () => {
+    stubDownloadEnvironment();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(markdownResponse('x')));
+    await downloadContactMarkdown(7);
+    expect(capturedLink?.download).toBe('contact-7.md');
+  });
+
+  test('passes include_sensitive only when explicitly requested', async () => {
+    stubDownloadEnvironment();
+    const fetchMock = vi.fn().mockResolvedValueOnce(markdownResponse('x'));
+    vi.stubGlobal('fetch', fetchMock);
+    await downloadContactMarkdown(7, { includeSensitive: true });
+    expect(fetchMock.mock.calls[0][0]).toContain('include_sensitive=true');
+  });
+
+  test('copy writes the exact response text to the clipboard', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(markdownResponse('# Ada\n\nbody')));
+
+    await copyContactMarkdown(42);
+
+    expect(writeText).toHaveBeenCalledWith('# Ada\n\nbody');
+  });
+
+  test('copy rejects when the clipboard write fails', async () => {
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(markdownResponse('x')));
+    await expect(copyContactMarkdown(42)).rejects.toThrow('denied');
+  });
+
+  test('copy rejects when no clipboard is available', async () => {
+    vi.stubGlobal('navigator', {});
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(markdownResponse('x')));
+    await expect(copyContactMarkdown(42)).rejects.toThrow();
+  });
+
+  test('a 404 (other account / unknown contact) rejects and writes nothing', async () => {
+    const writeText = vi.fn();
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const click = vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ...errorResponse(), status: 404 }));
+
+    await expect(copyContactMarkdown(9)).rejects.toMatchObject({ status: 404 });
+    await expect(downloadContactMarkdown(9)).rejects.toMatchObject({ status: 404 });
+    expect(writeText).not.toHaveBeenCalled();
+    expect(click).not.toHaveBeenCalled();
   });
 });

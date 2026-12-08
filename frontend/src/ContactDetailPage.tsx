@@ -39,7 +39,7 @@ import type { ConversationAgenda } from './api/conversationAgenda';
 import type { DataDecayPolicy, DataDecayPolicyInput } from './api/dataDecayPolicies';
 import { suggestContactAddresses } from './api/dataSuggestions';
 import { isProjectedElementId } from './api/entities';
-import { exportContact } from './api/export';
+import { copyContactMarkdown, downloadContactMarkdown, exportContact } from './api/export';
 import type { Gift, GiftInput, GiftStatus } from './api/gifts';
 import { getImmichPeople } from './api/immich';
 import type { LifeEvent } from './api/lifeEvents';
@@ -1396,9 +1396,20 @@ export default function ContactDetailPage() {
         isMe={isMe}
         onToggleMe={(...args) => void handleToggleMe(...args)}
         onExportContact={(format) => {
+          if (format === 'markdown') {
+            downloadContactMarkdown(record.id)
+              .then(() => showSuccess(t('contactDetail.markdownDownloaded')))
+              .catch(() => showError(t('contactDetail.exportContactError')));
+            return;
+          }
           exportContact(format as 'vcf3' | 'vcf4' | 'jscontact', record.uid).catch(() =>
             showError(t('contactDetail.exportContactError')),
           );
+        }}
+        onCopyContactMarkdown={() => {
+          copyContactMarkdown(record.id)
+            .then(() => showSuccess(t('contactDetail.markdownCopied')))
+            .catch(() => showError(t('contactDetail.copyMarkdownError')));
         }}
       />
 

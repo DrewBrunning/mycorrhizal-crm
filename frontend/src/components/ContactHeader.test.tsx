@@ -1106,3 +1106,32 @@ test('the score is refetched when crm.ambient changes', () => {
 
   expect(useContactScore).toHaveBeenCalledWith(expect.anything(), true);
 });
+
+// --- Issue #3154: Markdown export / copy -----------------------------------
+
+test.each([
+  ['wide', false],
+  ['compact', true],
+])('%s layout: the Markdown download and copy actions report their clicks', async (_n, compact) => {
+  mockMatchMedia(compact);
+  const onExportContact = vi.fn();
+  const onCopyContactMarkdown = vi.fn();
+  renderHeader({ onExportContact, onCopyContactMarkdown });
+
+  fireEvent.click(screen.getByRole('button', { name: compact ? 'Actions' : 'More' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Export as Markdown' }));
+  expect(onExportContact).toHaveBeenCalledWith('markdown');
+
+  fireEvent.click(screen.getByRole('button', { name: compact ? 'Actions' : 'More' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy as Markdown' }));
+  expect(onCopyContactMarkdown).toHaveBeenCalledTimes(1);
+});
+
+test('the Copy as Markdown action is absent when no handler is wired (e.g. share views)', async () => {
+  mockMatchMedia(false);
+  renderHeader({});
+
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  await screen.findByText('Export as vCard 4.0');
+  expect(screen.queryByText('Copy as Markdown')).not.toBeInTheDocument();
+});
