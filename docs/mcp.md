@@ -6,8 +6,8 @@ nav_order: 2
 
 # MCP Server
 
-Mycorrhizal CRM exposes a read-only [Model Context Protocol](https://modelcontextprotocol.io) server so an
-external AI assistant (Claude, Cursor, and similar) can read your CRM data. The endpoint is the
+Mycorrhizal CRM exposes a [Model Context Protocol](https://modelcontextprotocol.io) server so an
+external AI assistant (Claude, Cursor, and similar) can read, and with a write-scoped token update, your CRM data. The endpoint is the
 streamable-HTTP URL:
 
 ```
@@ -53,18 +53,53 @@ server lists only the entries marked *served*. The table below is checked agains
 | `list_timeline` | read | served | `getContactTimeline` |
 | `run_cadence_report` | read | served | `listOverdueCadences` |
 | `export_contact_markdown` | read | served | `exportContactMarkdown` |
-| `create_contact` | write | planned | `createContact` |
-| `update_contact` | write | planned | `updateContact` |
-| `favourite_contact` | write | planned | `favoriteContact` |
-| `unfavourite_contact` | write | planned | `unfavoriteContact` |
+| `create_contact` | write | served | `createContact` |
+| `update_contact` | write | served | `updateContact` |
+| `favourite_contact` | write | served | `favoriteContact` |
+| `unfavourite_contact` | write | served | `unfavoriteContact` |
 | `create_note` | write | planned | `createContactNote`, `createUnassignedNote` |
 | `update_note` | write | planned | `updateNote` |
 | `create_activity` | write | planned | `createActivity` |
 | `update_activity` | write | planned | `updateActivity` |
 
-The five served tools are read-only and match `GET /api/v1/search`, `/contacts/:id/detail`,
-`/contacts/:id/timeline`, `/cadence-policies/overdue` and `/contacts/:id/export.md`. Write tools will require the `api:write` scope
-as well as `mcp` when they ship.
+The five read tools match `GET /api/v1/search`, `/contacts/:id/detail`, `/contacts/:id/timeline`,
+`/cadence-policies/overdue` and `/contacts/:id/export.md`.
+
+### Contact write tools
+
+`create_contact`, `update_contact`, `favourite_contact` and `unfavourite_contact` call the same shared
+write services as `POST /contacts`, `PUT /contacts/:id` and `POST /contacts/:id/(un)favorite`, so
+ownership, validation, quota and 404-not-403 behave exactly as on REST. They are the only write tools
+that ship so far; **there is no delete, archive, merge or bulk tool** and none is planned for this
+surface.
+
+- **Authorization.** A write tool needs the `api:write` scope **in addition to** `mcp` (there is no
+  `mcp:write` scope). A token with only `mcp` can read but a write call is refused (recorded as
+  `refused` with reason `auth_token_scope_required`); a token without `mcp` cannot reach `/mcp` at all.
+  To keep an assistant read-only, issue its token without `api:write`. A browser session is not
+  scope-limited, as on REST.
+- **Retries.** `create_contact` accepts `idempotency_key`. The same key with the same input replays the
+  first result instead of creating a duplicate; the same key with different input is refused with
+  `common_idempotency_key_reused`; a key whose first call is still running is refused with
+  `common_request_in_progress` (ADR 0010).
+- **Stale writes.** `update_contact` accepts `if_match` (the contact's `revision`, passed as a string such
+  as `"3"`). If the contact changed since it was read the write is refused with
+  `common_precondition_failed` and `expected_revision` in the error details; nothing is changed (ADR 0008).
+- **Full replacement, with sensitive data preserved.** `update_contact` sends the whole record like
+  `PUT`: ordinary fields you omit are cleared, so read the contact first. Private and secret postal
+  addresses and personal-info entries that you did not send are kept. **An assistant cannot delete a
+  private or secret element**; that stays a web/REST action. Relationships are separate records and are
+  never touched by a contact update.
+- **Response.** The tool returns the REST contact record. `include_sensitive` (default `false`) only
+  changes what the response shows, never what is written.
+- **Errors** are tool errors (`isError`) whose text is a JSON object with the REST `code`, `reason_code`,
+  `reason_params` and `details`, so the assistant can correct the call.
+- **When not to write.** Only create or change what the user asked for. Search before creating to avoid
+  duplicates, do not record guesses or sensitive details the user did not ask to store, and do not
+  rewrite a contact to "tidy" it.
+
+Every write is recorded in the call history like a read, with the changed field names and the contact id
+but never the values.
 
 Limits are clamped server-side, never rejected. `search_contacts` returns
 contacts, notes and activities only: reusable entities (organisations, places, pets), which `GET /api/v1/search`

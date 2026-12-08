@@ -79,7 +79,7 @@ const (
 	reasonAction       = "per-row action endpoint on a non-revisioned surface (undo / rotate / test / sync / discuss / accept / dismiss / restore)"
 	reasonAuth         = "authentication / account endpoint — no domain row with a revision"
 	reasonAdmin        = "admin endpoint — operates on users/system, not a revision-bearing domain row"
-	reasonMCPReadOnly  = "MCP JSON-RPC endpoint (ADR 0032) — v1 exposes read-only tools, so no row is ever replaced"
+	reasonMCPReadOnly  = "MCP JSON-RPC endpoint (ADR 0032/0047) — the conditional write is the update tools' own if_match input (shared services.CheckIfMatch), not an If-Match header on POST /mcp; pinned by controllers/mcp_contact_write_test.go"
 	reasonDavProtocol  = "CardDAV/CalDAV protocol handler — keeps its own If-Match path (carddav/backend.go), covered by carddav tests"
 )
 

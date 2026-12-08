@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"mycorrhizal/config"
+	"mycorrhizal/contactmodel"
+	apperrors "mycorrhizal/errors"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
 
@@ -118,6 +120,17 @@ type MCPServices interface {
 	// ExportContactMarkdown renders the contact through the shared Markdown
 	// renderer. Its signature cannot express the secret tier (issue #3154).
 	ExportContactMarkdown(userID uint, contact *models.Contact, photoDir string, includePrivate bool) (*services.ContactMarkdownExport, error)
+
+	// Contact write tools (issue #3352). Each calls the shared write service
+	// the REST controller also calls; every one is scoped by userID.
+	CreateContact(ctx context.Context, userID uint, cfg config.Config, in models.ContactRecordInput) (*models.Contact, *apperrors.AppError)
+	UpdateContact(ctx context.Context, userID uint, cfg config.Config, id uint, ifMatch string, in models.ContactRecordInput) (*models.Contact, *apperrors.AppError)
+	SetContactFavorite(userID, id uint, favourite bool) (*models.Contact, *apperrors.AppError)
+	// ContactRecord is the REST contact entity shape, projected by
+	// includeSensitive (default-deny of private/secret copies).
+	ContactRecord(contact *models.Contact, cfg config.Config, includeSensitive bool) models.ContactRecordResponse
+	// RunIdempotent is the shared ADR 0010 claim/replay/settle service.
+	RunIdempotent(now func() time.Time, userID uint, key, tool string, input []byte, fn func() (string, error)) (result string, replayed bool, err error)
 }
 
 // MCPToolEnv is the per-request context handed to Invoke: the already
@@ -128,6 +141,22 @@ type MCPToolEnv struct {
 	Cfg      config.Config
 	Now      func() time.Time
 	Services MCPServices
+	// HasScope reports whether the calling credential holds a scope. nil means
+	// a session credential, which passes like REST's cookie sessions do.
+	HasScope func(scope string) bool
+}
+
+// mcpMissingScope returns the first required scope the credential lacks, or "".
+func (e MCPToolEnv) mcpMissingScope(required []string) string {
+	if e.HasScope == nil {
+		return ""
+	}
+	for _, scope := range required {
+		if !e.HasScope(scope) {
+			return scope
+		}
+	}
+	return ""
 }
 
 // ToolSpec describes one MCP tool. Construct with newMCPToolSpec.
@@ -175,6 +204,14 @@ func newMCPToolSpec[In any](s ToolSpec, fn func(ctx context.Context, env MCPTool
 	s.register = func(server *mcp.Server, spec ToolSpec, env MCPToolEnv) {
 		mcp.AddTool(server, &mcp.Tool{Name: spec.Name, Description: spec.Description},
 			func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
+				// The /mcp route enforces only the mcp scope; a write tool also
+				// needs api:write (ADR 0047 section 2). Checked here, before
+				// the tool runs, so a refusal is recorded as such.
+				if missing := env.mcpMissingScope(spec.RequiredScopes); missing != "" {
+					terr := mcpRefusedf(MCPReasonScope, "this token does not have the %s scope required for %s", missing, spec.Name)
+					mcpNoteToolOutcome(ctx, nil, terr)
+					return mcpToolError("%s", terr.Message)
+				}
 				out, terr := spec.Invoke(ctx, env, in)
 				mcpNoteToolOutcome(ctx, out, terr) // call history (issue #3351)
 				if terr != nil {
@@ -215,10 +252,10 @@ var (
 	mcpScopesWrite = []string{models.TokenScopeMCP, models.TokenScopeAPIWrite}
 )
 
-// Planned write-tool inputs (ADR 0047 section 3): the REST body plus
-// idempotency_key on creates, if_match on updates and include_sensitive on
-// all. They are provisional until the phase that serves each tool finalises
-// them; they are not published while Served is false.
+// Write-tool inputs (ADR 0047 section 3): the REST body plus idempotency_key
+// on creates, if_match on updates and include_sensitive on all. The note and
+// activity inputs are provisional until the phase that serves those tools
+// finalises them; they are not published while Served is false.
 
 type mcpWriteOptions struct {
 	IncludeSensitive bool `json:"include_sensitive,omitempty" audit:"flag" jsonschema:"include private/secret data in the response projection; default false. Does not change the write rules"`
@@ -234,15 +271,31 @@ type mcpUpdateOptions struct {
 	IfMatch string `json:"if_match,omitempty" jsonschema:"expected revision (ADR 0008); a stale value is refused with the REST 412 reason"`
 }
 
+// mcpContactRecordBody is models.ContactRecordInput with every key optional in
+// the published schema: the REST body's keys have no omitempty, which the SDK
+// would publish as "required" (gender, crm, passthrough), but REST accepts a
+// body with only card. The JSON wire shape is identical.
+type mcpContactRecordBody struct {
+	Gender      string                   `json:"gender,omitempty" jsonschema:"legacy top-level gender sibling; max 100 characters"`
+	Card        contactmodel.Card        `json:"card,omitempty" jsonschema:"the neutral contact card (RFC 9553 shape); at least one given name or name.full is required"`
+	CRM         contactmodel.CRMEnvelope `json:"crm,omitempty" jsonschema:"CRM-only fields (circles, how we met, periods, ...)"`
+	Passthrough contactmodel.Passthrough `json:"passthrough,omitempty" jsonschema:"lossless carry-through of unmapped vCard/JSContact properties"`
+}
+
+// record converts the body to the REST input the shared service takes.
+func (b mcpContactRecordBody) record() models.ContactRecordInput {
+	return models.ContactRecordInput{Gender: b.Gender, Card: b.Card, CRM: b.CRM, Passthrough: b.Passthrough}
+}
+
 type mcpCreateContactInput struct {
 	mcpCreateOptions
-	models.ContactRecordInput
+	mcpContactRecordBody
 }
 
 type mcpUpdateContactInput struct {
 	mcpUpdateOptions
 	ID int `json:"id" audit:"id" jsonschema:"numeric contact id (required)"`
-	models.ContactRecordInput
+	mcpContactRecordBody
 }
 
 type mcpContactStateInput struct {
@@ -292,6 +345,12 @@ func mcpToolRegistry() []ToolSpec {
 	}
 	planned := func(name, desc string, ops []MCPOperation) ToolSpec {
 		return ToolSpec{Name: name, Description: desc, Kind: MCPToolWrite, Operations: ops, RequiredScopes: mcpScopesWrite, Sensitivity: MCPSensitivityOptIn}
+	}
+	// writeSpec is a served write tool; planned (below) is not served yet.
+	writeSpec := func(name, desc string, ops []MCPOperation) ToolSpec {
+		s := planned(name, desc, ops)
+		s.Served = true
+		return s
 	}
 	return []ToolSpec{
 		newMCPToolSpec(ToolSpec{
@@ -346,14 +405,24 @@ func mcpToolRegistry() []ToolSpec {
 
 		// Planned write tools (ADR 0047 section 1). Not served until the
 		// write phases complete.
-		newMCPToolSpec(planned("create_contact", "Create a contact (same as POST /contacts).", op("createContact", "POST", "/contacts")),
-			(func(context.Context, MCPToolEnv, mcpCreateContactInput) (any, *MCPToolError))(nil)),
-		newMCPToolSpec(planned("update_contact", "Replace a contact, preserving hidden private/secret data (same as PUT /contacts/:id).", op("updateContact", "PUT", "/contacts/{id}")),
-			(func(context.Context, MCPToolEnv, mcpUpdateContactInput) (any, *MCPToolError))(nil)),
-		newMCPToolSpec(planned("favourite_contact", "Mark a contact as a favourite (same as POST /contacts/:id/favorite).", op("favoriteContact", "POST", "/contacts/{id}/favorite")),
-			(func(context.Context, MCPToolEnv, mcpContactStateInput) (any, *MCPToolError))(nil)),
-		newMCPToolSpec(planned("unfavourite_contact", "Remove a contact's favourite mark (same as POST /contacts/:id/unfavorite).", op("unfavoriteContact", "POST", "/contacts/{id}/unfavorite")),
-			(func(context.Context, MCPToolEnv, mcpContactStateInput) (any, *MCPToolError))(nil)),
+		newMCPToolSpec(writeSpec("create_contact",
+			"Create a contact (same as POST /contacts; body is the REST card/crm record, at least one given name or card.name.full is required). "+
+				"Pass idempotency_key so a retried call replays instead of creating a duplicate. Does not check for existing duplicates: search_contacts first. "+
+				"Only write what the user asked for; do not store speculation or sensitive details they did not ask you to record. "+
+				"include_sensitive only changes what the response shows, not what is written.",
+			op("createContact", "POST", "/contacts")), invokeCreateContact),
+		newMCPToolSpec(writeSpec("update_contact",
+			"Replace a contact (same as PUT /contacts/:id): send the whole record, so omitted ordinary fields are cleared; read the contact with get_contact first and send back what should stay. "+
+				"Hidden private/secret addresses and personal info you did not send are preserved, and this tool can never delete a private/secret element (use the web app). "+
+				"Pass if_match (the contact's revision, as a string such as \"3\") to refuse the write if the contact changed since you read it. "+
+				"There is no delete or merge tool. Only change what the user asked for.",
+			op("updateContact", "PUT", "/contacts/{id}")), invokeUpdateContact),
+		newMCPToolSpec(writeSpec("favourite_contact",
+			"Mark a contact as a favourite (same as POST /contacts/:id/favorite). Idempotent; only when the user asks.",
+			op("favoriteContact", "POST", "/contacts/{id}/favorite")), invokeSetFavourite(true)),
+		newMCPToolSpec(writeSpec("unfavourite_contact",
+			"Remove a contact's favourite mark (same as POST /contacts/:id/unfavorite). Idempotent; only when the user asks.",
+			op("unfavoriteContact", "POST", "/contacts/{id}/unfavorite")), invokeSetFavourite(false)),
 		newMCPToolSpec(planned("create_note", "Create a note, optionally attached to a contact.", []MCPOperation{
 			{ID: "createContactNote", Method: "POST", Path: "/contacts/{id}/notes"},
 			{ID: "createUnassignedNote", Method: "POST", Path: "/notes"},
@@ -411,12 +480,7 @@ func invokeGetContact(ctx context.Context, env MCPToolEnv, in mcpGetContactInput
 	// geo: coordinate just as the export/sync surfaces do, and opt in to them
 	// with the same flag (issue #1433).
 	if !in.IncludeSensitive {
-		detail.Contact.Card.Addresses = models.FilterSensitiveAddresses(detail.Contact.Card.Addresses)
-		// The owner-facing detail record also keeps every personalInfo entry
-		// (and its CRM metadata). MCP is a copy out, so apply the same
-		// default-deny here (issue #2053).
-		detail.Contact.Card.PersonalInfo, detail.Contact.CRM.PersonalInfoMeta =
-			models.FilterSensitivePersonalInfo(detail.Contact.Card.PersonalInfo, detail.Contact.CRM.PersonalInfoMeta)
+		mcpWithholdSensitive(&detail.Contact)
 	}
 	return detail, nil
 }

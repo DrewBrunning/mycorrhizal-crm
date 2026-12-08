@@ -3,7 +3,6 @@ package controllers
 import (
 	"errors"
 	"fmt"
-	"mycorrhizal/contactmodel"
 	apperrors "mycorrhizal/errors"
 	"mycorrhizal/internal/clock"
 	"mycorrhizal/logger"
@@ -58,23 +57,6 @@ var contactInfoClause = `(
 	OR (json_valid(urls) AND EXISTS (SELECT 1 FROM json_each(contacts.urls) WHERE length(trim(json_extract(json_each.value, '$.value'))) > 0))
  )`
 
-// rejectInvalidPeriods aborts with a 400 and returns true when the submitted
-// CRMEnvelope carries a period that cannot be stored: both endpoints absent, a
-// reversed range, or an EntryID that does not resolve to an entry of its Kind
-// on the submitted Card (docs/adrs/0025-temporal-periods.md). A reference that
-// cannot resolve is a caller error, never a silent drop — the degradation
-// policy's drop-with-warning applies to export formats, not to user input.
-func rejectInvalidPeriods(c *gin.Context, card contactmodel.Card, crm contactmodel.CRMEnvelope) bool {
-	bad := crm.InvalidPeriods(card)
-	if len(bad) == 0 {
-		return false
-	}
-	apperrors.AbortWithError(c, apperrors.ErrValidation("Request validation failed").WithReason(apperrors.ReasonValidationRequestFailed, nil).
-		WithDetails("crm.periods", fmt.Sprintf(
-			"%d period(s) reference a missing entry, are empty, or end before they start", len(bad))))
-	return true
-}
-
 func CreateContact(c *gin.Context) {
 	// Save to the database
 	db := c.MustGet("db").(*gorm.DB)
@@ -93,43 +75,15 @@ func CreateContact(c *gin.Context) {
 		return
 	}
 
-	if rejectInvalidPeriods(c, input.Card, input.CRM) {
+	// services.CreateContactFromRecord is shared with the MCP create_contact
+	// tool (issue #3352): validation, the name invariant, the quota check and
+	// services.SaveContact (shared with the CardDAV PUT, issue #2255).
+	created, appErr := services.CreateContactFromRecord(c.Request.Context(), db, currentConfig(c), userID, *input)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
-	if rejectInvalidAddressMapFields(c, input.Card) {
-		return
-	}
-
-	contact := models.Contact{UserID: userID, Gender: input.Gender}
-	models.ApplyRecordToContact(&contact, input.ToRecord(), currentConfig(c).ProfilePhotoDir)
-
-	// Firstname is checked here (not via a struct tag on the nested input —
-	// see ContactRecordInput's doc comment for why) because it's an
-	// app-level invariant on Contact itself (existing `validate:"required"`
-	// tag on models.Contact.Firstname, previously enforced indirectly by the
-	// old flat ContactInput requiring it directly) that the new nested shape
-	// has no simple field-level equivalent for: "at least one given-name
-	// component, or a Name.Full, is present" is a derived condition, not a
-	// single field.
-	if contact.Firstname == "" {
-		apperrors.AbortWithError(c, apperrors.ErrValidation("Request validation failed").WithReason(apperrors.ReasonValidationRequestFailed, nil).WithDetails("card.name", "at least one name component (kind=given) or name.full is required"))
-		return
-	}
-
-	// services.SaveContact is shared with the CardDAV PUT (issue #2255): the
-	// opt-in contact quota (issue #2261), the write, the wedding-anniversary
-	// -> married LifeEvent mirror (services/wedding_sync.go) and the
-	// contact.created webhook.
-	if err := services.SaveContact(c.Request.Context(), db, currentConfig(c), userID, &contact, false); err != nil {
-		var appErr *apperrors.AppError
-		if errors.As(err, &appErr) {
-			apperrors.AbortWithError(c, appErr)
-			return
-		}
-		logger.FromContext(c).Error().Err(err).Msg("Error saving contact to database")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save contact").WithError(err))
-		return
-	}
+	contact := *created
 	c.JSON(http.StatusCreated, gin.H{"message": "Contact created successfully", "contact": models.NewContactRecordResponse(&contact, currentConfig(c).ProfilePhotoDir, db)})
 }
 
@@ -861,78 +815,25 @@ func UpdateContact(c *gin.Context) {
 		return
 	}
 
-	var contact models.Contact
-	if err := db.Where("user_id = ?", userID).First(&contact, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact").WithDetails("id", id))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve contact").WithError(err))
-		}
-		return
-	}
-
-	// CON-01 (issue #456, ADR 0008): reject a stale conditional write before
-	// touching the row. No-op when the client sent no If-Match header.
-	if !checkIfMatch(c, contact.Revision) {
-		return
-	}
-
-	// Get validated input from validation middleware (new nested shape, see
-	// CreateContact's comment).
+	// Validated input comes from the validation middleware (new nested shape,
+	// see CreateContact's comment).
 	input, err := middleware.GetValidated[models.ContactRecordInput](c)
 	if err != nil {
 		apperrors.AbortWithError(c, err)
 		return
 	}
 
-	if rejectInvalidPeriods(c, input.Card, input.CRM) {
+	// services.UpdateContactFromRecord is shared with the MCP update_contact
+	// tool (issue #3352). Order: 404, CON-01 If-Match 412 (ADR 0008; no-op
+	// without the header), record validation, UID immutability (#2054),
+	// services.SaveContact (shared with the CardDAV PUT, issue #2255).
+	idNum, _ := strconv.ParseUint(id, 10, 64) // requirePathUintID validated it
+	updated, appErr := services.UpdateContactFromRecord(c.Request.Context(), db, currentConfig(c), userID, uint(idNum), c.GetHeader("If-Match"), *input, services.ContactUpdateOptions{})
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
-	if rejectInvalidAddressMapFields(c, input.Card) {
-		return
-	}
-
-	record := input.ToRecord()
-	// Contact.VCardUID is the permanent RFC 6350 UID every UID-keyed graph row
-	// (relationship edges, memberships, tags, field values, ...) references.
-	// ApplyRecordToContact would copy a client-supplied card.uid straight over
-	// it without remapping those rows, silently orphaning the contact's
-	// relationships (issue #2054). An omitted UID preserves the stored one; an
-	// echoed UID is a no-op; anything else is rejected before any save. CardDAV
-	// and import have their own UID semantics and do not use this guard.
-	if record.Card.UID != "" && record.Card.UID != contact.VCardUID {
-		apperrors.AbortWithError(c, apperrors.ErrConflict("Contact UID cannot be changed").WithReason(apperrors.ReasonContactUIDImmutable, nil).
-			WithDetails("field", "card.uid"))
-		return
-	}
-
-	contact.Gender = input.Gender
-	ambientBefore := contact.Ambient
-	// Echo suppression for a client that stripped the projected ORG/ADR's
-	// element ID (issue #2298); ent- IDs are dropped in ApplyRecordToContact.
-	if err := models.SuppressEntityProjectionEcho(db, &contact, record); err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to check entity links").WithError(err))
-		return
-	}
-	models.ApplyRecordToContact(&contact, record, currentConfig(c).ProfilePhotoDir)
-
-	if contact.Firstname == "" {
-		apperrors.AbortWithError(c, apperrors.ErrValidation("Request validation failed").WithReason(apperrors.ReasonValidationRequestFailed, nil).WithDetails("card.name", "at least one name component (kind=given) or name.full is required"))
-		return
-	}
-
-	// services.SaveContact is shared with the CardDAV PUT (issue #2255): the
-	// write (with the Me-contact ambient provenance reset, issues
-	// #2192/#2193), the wedding-anniversary -> married LifeEvent mirror
-	// (services/wedding_sync.go; the reverse direction is the life-event
-	// controller's) and the contact.updated webhook.
-	if err := services.SaveContact(c.Request.Context(), db, currentConfig(c), userID, &contact, ambientBefore); err != nil {
-		if handleRevisionConflict(c, "Contact", err) {
-			return
-		}
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to update contact").WithError(err))
-		return
-	}
+	contact := *updated
 	c.JSON(http.StatusOK, models.NewContactRecordResponse(&contact, currentConfig(c).ProfilePhotoDir, db))
 }
 
@@ -1150,22 +1051,12 @@ func FavoriteContact(c *gin.Context) {
 		return
 	}
 
-	var contact models.Contact
-	if err := db.Where("user_id = ?", userID).First(&contact, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact").WithDetails("id", id))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve contact").WithError(err))
-		}
+	idNum, _ := strconv.ParseUint(id, 10, 64) // requirePathUintID validated it
+	contact, appErr := services.SetContactFavorite(db, userID, uint(idNum), true)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
-
-	if err := db.Model(&contact).Update("is_favorite", true).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to favorite contact").WithError(err))
-		return
-	}
-
-	contact.IsFavorite = true
 	c.JSON(http.StatusOK, contact)
 }
 
@@ -1183,21 +1074,11 @@ func UnfavoriteContact(c *gin.Context) {
 		return
 	}
 
-	var contact models.Contact
-	if err := db.Where("user_id = ?", userID).First(&contact, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact").WithDetails("id", id))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve contact").WithError(err))
-		}
+	idNum, _ := strconv.ParseUint(id, 10, 64) // requirePathUintID validated it
+	contact, appErr := services.SetContactFavorite(db, userID, uint(idNum), false)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
-
-	if err := db.Model(&contact).Update("is_favorite", false).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to unfavorite contact").WithError(err))
-		return
-	}
-
-	contact.IsFavorite = false
 	c.JSON(http.StatusOK, contact)
 }

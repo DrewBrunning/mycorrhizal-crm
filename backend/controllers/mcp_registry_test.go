@@ -102,8 +102,9 @@ func TestMCPRegistry_CorrespondsToOpenAPI(t *testing.T) {
 	assert.Empty(t, mcpSpecProblems(mcpToolRegistry(), loadMCPOpenAPI(t)))
 }
 
-func TestMCPRegistry_ServedSetIsTheFiveReadTools(t *testing.T) {
-	assert.Equal(t, []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown"},
+func TestMCPRegistry_ServedSet(t *testing.T) {
+	assert.Equal(t, []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown",
+		"create_contact", "update_contact", "favourite_contact", "unfavourite_contact"},
 		mcpServedToolNames(mcpToolRegistry()))
 	var names []string
 	for _, s := range mcpToolRegistry() {
@@ -115,7 +116,8 @@ func TestMCPRegistry_ServedSetIsTheFiveReadTools(t *testing.T) {
 		"create_note", "update_note", "create_activity", "update_activity",
 	}, names)
 	for _, s := range mcpToolRegistry() {
-		if s.Kind == MCPToolWrite {
+		// Note/activity writes ship in issue #3353.
+		if s.Kind == MCPToolWrite && !strings.HasSuffix(s.Name, "_contact") {
 			assert.Falsef(t, s.Served, "%s must stay unserved until its phase ships", s.Name)
 		}
 	}
@@ -233,6 +235,7 @@ type fakeMCPServices struct {
 	failWith  error
 	overdue   []services.OverdueCadence
 	mdPrivate bool
+	write     fakeContactWrites
 }
 
 func (f *fakeMCPServices) rec(name string, uid uint) {
@@ -405,14 +408,10 @@ func TestMCPRegistry_ServedToolsInvokeSharedServicesAsOwner(t *testing.T) {
 // refuse to run, call no service, and a wrong input type is rejected.
 func TestMCPRegistry_UnservedSpecsRefuseToInvoke(t *testing.T) {
 	inputs := map[string]any{
-		"create_contact":      mcpCreateContactInput{},
-		"update_contact":      mcpUpdateContactInput{},
-		"favourite_contact":   mcpContactStateInput{},
-		"unfavourite_contact": mcpContactStateInput{},
-		"create_note":         mcpCreateNoteInput{},
-		"update_note":         mcpUpdateNoteInput{},
-		"create_activity":     mcpCreateActivityInput{},
-		"update_activity":     mcpUpdateActivityInput{},
+		"create_note":     mcpCreateNoteInput{},
+		"update_note":     mcpUpdateNoteInput{},
+		"create_activity": mcpCreateActivityInput{},
+		"update_activity": mcpUpdateActivityInput{},
 	}
 	n := 0
 	for _, s := range mcpToolRegistry() {
@@ -437,7 +436,7 @@ func TestMCPRegistry_UnservedSpecsRefuseToInvoke(t *testing.T) {
 // Unserved tools are neither listed nor callable through the real endpoint.
 func TestMCP_UnservedRegisteredToolsAreNotCallable(t *testing.T) {
 	f := newMCPFixture(t)
-	for _, name := range []string{"create_contact", "update_note"} {
+	for _, name := range []string{"create_note", "update_note"} {
 		status, out := f.rpc(t, f.alice.ID, "tools/call", map[string]any{"name": name, "arguments": map[string]any{}})
 		require.Equal(t, 200, status)
 		assert.Contains(t, out, "error", name)

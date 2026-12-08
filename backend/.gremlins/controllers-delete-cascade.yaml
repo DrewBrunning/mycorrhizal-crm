@@ -69,6 +69,7 @@ unleash:
         - ^link_field_type_controller\.go$
         - ^mcp_call_controller\.go$
         - ^mcp_call_recorder\.go$
+        - ^mcp_contact_write\.go$
         - ^mcp_controller\.go$
         - ^mcp_registry\.go$
         - ^meerkat_import_controller\.go$

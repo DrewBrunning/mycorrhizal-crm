@@ -219,6 +219,15 @@ var outwardProjectionSites = []outwardSiteRow{
 			"and applies its own address filter; any other outward caller " +
 			"must filter the returned Card before sending it out.",
 	},
+	{
+		file: "controllers/mcp_contact_write.go", fn: "dbMCPServices.ContactRecord",
+		class: outwardSiteFiltered,
+		reason: "MCP contact write tools' response (issue #3352): a copy out " +
+			"to the caller's model, so include_sensitive=false withholds " +
+			"private/secret addresses and personalInfo via mcpWithholdSensitive " +
+			"(the same default-deny as get_contact) on top of the filtered " +
+			"builder's edge filtering.",
+	},
 
 	// ── not outward copies: read-modify-write / migrations / restore ──────
 	{

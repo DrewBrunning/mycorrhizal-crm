@@ -56,6 +56,9 @@ type mcpCaller struct {
 	TokenID   *uint
 	Kind      string // models.MCPCredentialAPIToken or MCPCredentialSession
 	RequestID string
+	// HasScope reports whether the credential holds a scope; nil for a
+	// session credential (which, like REST, is not scope-limited).
+	HasScope func(scope string) bool
 }
 
 // Summary caps. Chosen so a worst-case row stays a few KiB.
