@@ -159,6 +159,7 @@ var embeddedRouteRows = []embeddedRouteRow{
 		"GET /api/v1/contacts/:id/photos",
 		"GET /api/v1/contacts/:id/attachments",
 		"GET /api/v1/contacts/:id/briefing",
+		"GET /api/v1/contacts/:id/export.md",
 		"GET /api/v1/contacts/:id/detail",
 		"GET /api/v1/contacts/:id/field-values",
 		"GET /api/v1/contacts/:id/field-visibility",

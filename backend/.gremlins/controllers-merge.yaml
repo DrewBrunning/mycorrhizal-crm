@@ -26,6 +26,7 @@ unleash:
         - ^contact_field_visibility_controller\.go$
         - ^contact_image_controller\.go$
         - ^contact_map_controller\.go$
+        - ^contact_markdown_export_controller\.go$
         - ^contact_score_controller\.go$
         - ^contact_share_controller\.go$
         - ^contact_subscription_controller\.go$

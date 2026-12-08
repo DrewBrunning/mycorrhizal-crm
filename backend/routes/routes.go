@@ -268,6 +268,9 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			// GET /contacts/:id so the literal /briefing path is never
 			// captured as a contact ID.
 			protected.GET("/contacts/:id/briefing", controllers.GetContactBriefing)
+			// Issue #3154: one contact as a Markdown document. Literal suffix on the
+			// :id route, so it cannot collide with the literal paths above.
+			protected.GET("/contacts/:id/export.md", controllers.ExportContactMarkdown)
 			// M4 contact-detail composite (M4): everything the contact
 			// detail screen renders, in one call. Same ordering note as
 			// /briefing above — registered after GET /contacts/:id so the

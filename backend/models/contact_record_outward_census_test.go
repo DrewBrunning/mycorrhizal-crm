@@ -122,6 +122,15 @@ var outwardProjectionSites = []outwardSiteRow{
 			"with PreserveSensitiveAddresses on the write path.",
 	},
 	{
+		file: "services/contact_markdown_export.go", fn: "BuildContactMarkdown",
+		class: outwardSiteFiltered,
+		reason: "The per-contact Markdown export (issue #3154) is an outward " +
+			"copy. It builds its Card through RecordForContactFiltered with " +
+			"IncludeSensitive set only by the explicit include_sensitive flag, " +
+			"and filters every non-Card source (custom fields, edges, entities, " +
+			"preferences, occasions) in its own query.",
+	},
+	{
 		file: "controllers/export_loss.go", fn: "renderContactExport",
 		class: outwardSiteFiltered,
 		reason: "The single shared computation behind the vCard3/vCard4/" +

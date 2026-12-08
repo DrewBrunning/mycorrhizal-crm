@@ -42,6 +42,7 @@ var entitySurfaceFiles = map[string]string{
 	"services/account_bundle.go":                    "account bundle export (#2300), read-only",
 	"services/contact_delete.go":                    "contact delete cascade registry",
 	"services/contact_entity_link.go":               "link writes (#2297)",
+	"services/contact_markdown_export.go":           "per-contact Markdown export (#3154), read-only",
 	"services/entity_csv.go":                        "CSV backup restore (#2300)",
 	"services/entity_delete.go":                     "entity delete/restore cascade",
 	"services/entity_trash.go":                      "entity trash listing (read-only)",
