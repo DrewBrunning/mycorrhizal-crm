@@ -233,7 +233,14 @@ test('push devices are listed under the channel and re-enabled individually', as
 test('every disabled button has a 44px minimum target', async () => {
   mockFetch([
     () =>
-      health([{ ...base, state: 'disabled', consecutive_failures: 10, reason: 'rate_limited' }]),
+      health([
+        {
+          ...base,
+          state: 'disabled',
+          consecutive_failures: 10,
+          reason: 'rate_limited',
+        },
+      ]),
   ]);
   renderIt();
   const button = await screen.findByRole('button', { name: 'Re-enable ntfy' });
@@ -244,7 +251,14 @@ test('every disabled button has a 44px minimum target', async () => {
 test('an unknown reason class from a newer server falls back to generic text', async () => {
   mockFetch([
     () =>
-      health([{ ...base, state: 'failing', consecutive_failures: 5, reason: 'brand_new_class' }]),
+      health([
+        {
+          ...base,
+          state: 'failing',
+          consecutive_failures: 5,
+          reason: 'brand_new_class',
+        },
+      ]),
   ]);
   renderIt();
   expect(await screen.findByText(/an unexpected error/)).toBeInTheDocument();
@@ -289,4 +303,18 @@ test('a failing re-enable request surfaces an error and keeps the row', async ()
   fireEvent.click(await screen.findByRole('button', { name: 'Re-enable ntfy' }));
   await waitFor(() => expect(n).toBe(2));
   expect(await screen.findByRole('button', { name: 'Re-enable ntfy' })).toBeInTheDocument();
+});
+
+test('every list holds only <li> children, with the group role on an inner element (axe "list")', async () => {
+  mockFetch([() => health([base])]);
+  const { container } = renderIt();
+  const row = await screen.findByRole('group', { name: 'ntfy' });
+  expect(row.tagName).toBe('DIV');
+  expect(row.parentElement?.tagName).toBe('LI');
+  for (const list of container.querySelectorAll('ul')) {
+    for (const child of Array.from(list.children)) {
+      expect(child.tagName).toBe('LI');
+      expect(child.getAttribute('role')).toBeNull();
+    }
+  }
 });

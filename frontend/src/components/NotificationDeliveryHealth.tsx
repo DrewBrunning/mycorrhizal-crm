@@ -78,7 +78,11 @@ function deviceName(t: TFn, device: DeviceHealth): string {
     : t('notifications.health.deviceBrowser');
 }
 
-const chipColor = { ok: 'success', failing: 'warning', disabled: 'error' } as const;
+const chipColor = {
+  ok: 'success',
+  failing: 'warning',
+  disabled: 'error',
+} as const;
 
 interface RowProps {
   name: string;
@@ -112,59 +116,63 @@ function HealthRow({
   return (
     // The row is one labelled group, so a screen reader announces the channel
     // name and its state together before the details.
-    <Box
-      component="li"
-      role="group"
-      aria-labelledby={headingId}
-      sx={{ listStyle: 'none', py: 1, pl: nested ? 3 : 0 }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        <Typography id={headingId} variant="body2" sx={{ fontWeight: 500 }}>
-          {name}
-        </Typography>
-        <Chip size="small" color={chipColor[item.state]} label={stateText} />
-      </Box>
-      <Typography variant="caption" component="div" sx={{ color: 'text.secondary' }}>
-        {lastSuccess
-          ? t('notifications.health.lastSuccess', { when: lastSuccess })
-          : t('notifications.health.neverDelivered')}
-        {lastFailure && ` · ${t('notifications.health.lastFailure', { when: lastFailure })}`}
-        {item.consecutive_failures > 0 &&
-          ` · ${t('notifications.health.failuresInRow', { count: item.consecutive_failures })}`}
-      </Typography>
-      {item.state === 'failing' && reason && (
-        <Typography variant="caption" component="div" sx={{ color: 'warning.main' }}>
-          {t('notifications.health.failingReason', { reason })}
-        </Typography>
-      )}
-      {item.state === 'failing' && onlyChannel && (
-        <Alert severity="warning" sx={{ py: 0, mt: 0.5 }}>
-          {t('notifications.health.onlyChannelWarning')}
-        </Alert>
-      )}
-      {item.state === 'disabled' && (
-        <Alert
-          severity="error"
-          sx={{ py: 0, mt: 0.5 }}
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={onReenable}
-              disabled={busy}
-              aria-label={t('notifications.health.reenableNamed', { name })}
-              sx={{ minHeight: 44, minWidth: 44 }}
-            >
-              {busy ? t('notifications.health.reenabling') : t('notifications.health.reenable')}
-            </Button>
-          }
+    <Box component="li" sx={{ listStyle: 'none', py: 1, pl: nested ? 3 : 0 }}>
+      <Box role="group" aria-labelledby={headingId}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            flexWrap: 'wrap',
+          }}
         >
-          {t('notifications.health.disabledNotice', {
-            count: disableThreshold,
-            reason: reason || reasonLabel(t, 'unknown'),
-          })}
-        </Alert>
-      )}
+          <Typography id={headingId} variant="body2" sx={{ fontWeight: 500 }}>
+            {name}
+          </Typography>
+          <Chip size="small" color={chipColor[item.state]} label={stateText} />
+        </Box>
+        <Typography variant="caption" component="div" sx={{ color: 'text.secondary' }}>
+          {lastSuccess
+            ? t('notifications.health.lastSuccess', { when: lastSuccess })
+            : t('notifications.health.neverDelivered')}
+          {lastFailure && ` · ${t('notifications.health.lastFailure', { when: lastFailure })}`}
+          {item.consecutive_failures > 0 &&
+            ` · ${t('notifications.health.failuresInRow', { count: item.consecutive_failures })}`}
+        </Typography>
+        {item.state === 'failing' && reason && (
+          <Typography variant="caption" component="div" sx={{ color: 'warning.main' }}>
+            {t('notifications.health.failingReason', { reason })}
+          </Typography>
+        )}
+        {item.state === 'failing' && onlyChannel && (
+          <Alert severity="warning" sx={{ py: 0, mt: 0.5 }}>
+            {t('notifications.health.onlyChannelWarning')}
+          </Alert>
+        )}
+        {item.state === 'disabled' && (
+          <Alert
+            severity="error"
+            sx={{ py: 0, mt: 0.5 }}
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                onClick={onReenable}
+                disabled={busy}
+                aria-label={t('notifications.health.reenableNamed', { name })}
+                sx={{ minHeight: 44, minWidth: 44 }}
+              >
+                {busy ? t('notifications.health.reenabling') : t('notifications.health.reenable')}
+              </Button>
+            }
+          >
+            {t('notifications.health.disabledNotice', {
+              count: disableThreshold,
+              reason: reason || reasonLabel(t, 'unknown'),
+            })}
+          </Alert>
+        )}
+      </Box>
     </Box>
   );
 }
