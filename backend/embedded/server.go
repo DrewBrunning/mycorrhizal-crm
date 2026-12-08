@@ -603,6 +603,9 @@ func dispatchInitialTriggers(db *gorm.DB, cfg *config.Config, spawn func(func())
 			safeGo(db, models.JobNameSystemEventPurge, models.JobTriggerInitial, systemEventPurgeTask(db, *cfg))
 		}},
 		{models.JobNameJobRunPurge, func() { safeGo(db, models.JobNameJobRunPurge, models.JobTriggerInitial, jobRunPurgeTask(db, *cfg)) }},
+		{models.JobNameNotificationDeliveryPurge, func() {
+			safeGo(db, models.JobNameNotificationDeliveryPurge, models.JobTriggerInitial, notificationDeliveryPurgeTask(db, *cfg))
+		}},
 		{models.JobNameWebhookDeliveryPurge, func() {
 			safeGo(db, models.JobNameWebhookDeliveryPurge, models.JobTriggerInitial, webhookDeliveryPurgeTask(db, *cfg))
 		}},

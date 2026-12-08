@@ -51,21 +51,24 @@ var manualJobReasons = map[string]string{
 //     calendars, an Immich server, notification channels); the embedded server
 //     is storage only (ADR 0028 Decision 2 amendment, issue #1367) and
 //     registers none of the routes that configure them;
+//   - notification_delivery_purge bounds the history of outbound reminder
+//     deliveries, which embedded mode never makes (daily_reminders above);
 //   - share_grant_lifecycle serves standing shares between users (ADR 0042);
 //     a single-user device has no one to share with and the surface is absent.
 //
 // Everything else — cadence, reach-out, the data purges, the integrity check —
 // is registered in both deployments.
 var embeddedDisabledJobs = map[string]bool{
-	models.JobNameRestoreDrill:         true,
-	models.JobNameAlertEval:            true,
-	models.JobNameWebhookRetries:       true,
-	models.JobNameWebhookDeliveryPurge: true,
-	models.JobNameStorageSample:        true,
-	models.JobNameCalendarSync:         true,
-	models.JobNameImmichSync:           true,
-	models.JobNameDailyReminders:       true,
-	models.JobNameShareGrantLifecycle:  true,
+	models.JobNameRestoreDrill:              true,
+	models.JobNameAlertEval:                 true,
+	models.JobNameWebhookRetries:            true,
+	models.JobNameWebhookDeliveryPurge:      true,
+	models.JobNameStorageSample:             true,
+	models.JobNameCalendarSync:              true,
+	models.JobNameImmichSync:                true,
+	models.JobNameDailyReminders:            true,
+	models.JobNameNotificationDeliveryPurge: true,
+	models.JobNameShareGrantLifecycle:       true,
 }
 
 // reminderTask builds the daily reminder digest + push-style channel send.
@@ -200,6 +203,10 @@ func scheduledJobRegistrations(db *gorm.DB, cfg *config.Config) []scheduledJobRe
 		{models.JobNameJobRunPurge, func(s *gocron.Scheduler) (*gocron.Job, error) {
 			return s.Every(24).Hours().Do(
 				recoverJob(db, models.JobNameJobRunPurge, models.JobTriggerScheduled, jobRunPurgeTask(db, *cfg)))
+		}},
+		{models.JobNameNotificationDeliveryPurge, func(s *gocron.Scheduler) (*gocron.Job, error) {
+			return s.Every(24).Hours().Do(
+				recoverJob(db, models.JobNameNotificationDeliveryPurge, models.JobTriggerScheduled, notificationDeliveryPurgeTask(db, *cfg)))
 		}},
 		{models.JobNameWebhookDeliveryPurge, func(s *gocron.Scheduler) (*gocron.Job, error) {
 			return s.Every(24).Hours().Do(

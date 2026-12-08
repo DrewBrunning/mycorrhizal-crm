@@ -75,6 +75,7 @@ unleash:
         - ^note_image_controller\.go$
         - ^notification_controller\.go$
         - ^notification_health_controller\.go$
+        - ^notification_user_health_controller\.go$
         - ^occasion_controller\.go$
         - ^occasion_event_controller\.go$
         - ^occasion_obligation_controller\.go$

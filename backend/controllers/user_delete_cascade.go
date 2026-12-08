@@ -350,6 +350,12 @@ func deleteUserCascade(tx *gorm.DB, userID uint) error {
 		return err
 	}
 
+	// Per-channel delivery health (issue #3157 — counters and error classes
+	// only; hard, account gone).
+	if err := tx.Unscoped().Where("user_id = ?", userID).Delete(&models.NotificationChannelState{}).Error; err != nil {
+		return err
+	}
+
 	// Mobile push device registrations (M2 — account gone, no tombstoning
 	// needed; matches PushSubscription above)
 	if err := tx.Unscoped().Where("user_id = ?", userID).Delete(&models.DeviceRegistration{}).Error; err != nil {

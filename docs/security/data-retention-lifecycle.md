@@ -320,6 +320,13 @@ phones, addresses). Surfaced by the #510 privacy/data-minimization review as the
   Account deletion and webhook deletion still cascade as before.
 - **Backups**: yes — a delivery (including any still-untrimmed failed row) sits in every snapshot
   taken before the purge; restoring such a backup resurrects it.
+- **Notification delivery history (issue #3157)**: `notification_deliveries` rows carry a status and a
+  bounded error string — never a message body, token or address — and are purged by
+  `PurgeExpiredNotificationDeliveries` (`backend/services/notification_delivery_purge_service.go`,
+  job `notification_delivery_purge`, daily) after `NOTIFICATION_DELIVERY_RETENTION_DAYS` (default 90;
+  `<=0` disables). A `sent` row of a still-open reminder is never purged: it is what keeps
+  `SendReminders` from re-delivering. The per-user health counters (`notification_channel_health`)
+  are replaced in place, not accumulated, and are removed with their device and with the account.
 - **Verification**: `backend/services/webhook_delivery_purge_service_test.go`
   (`TestPurgeExpiredWebhookDeliveries_*` — window-pinned, failed-row policy, disabled-when-zero,
   idempotent, scheduled-lock) plus the trim pins in `backend/services/webhook_delivery_test.go`.

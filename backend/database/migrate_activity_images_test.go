@@ -46,6 +46,7 @@ func TestMigrationsAddActivityImages(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, sqlDB.Close())
+	require.NoError(t, MigrateDown(dbPath)) // 000100_notification_channel_health
 	require.NoError(t, MigrateDown(dbPath)) // 000099_custom_field_retired_state
 	require.NoError(t, MigrateDown(dbPath)) // 000098_relationship_edge_current_key
 	require.NoError(t, MigrateDown(dbPath)) // 000097_user_favorite_countries

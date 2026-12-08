@@ -172,10 +172,11 @@ type emailNotificationSender struct{}
 
 func (emailNotificationSender) Channel() models.NotificationChannel { return models.ChannelEmail }
 
-func (emailNotificationSender) Enabled(_ *gorm.DB, cfg config.Config, user models.User) bool {
+func (emailNotificationSender) Enabled(db *gorm.DB, cfg config.Config, user models.User) bool {
 	// Email is configured server-side (Resend/SMTP env vars) and gated
 	// per-reminder by Reminder.ByMail; the per-user email address is required.
-	return cfg.EmailEnabled() && user.Email != ""
+	return cfg.EmailEnabled() && user.Email != "" &&
+		!isChannelDisabled(db, cfg, user.ID, models.ChannelEmail, ChannelTarget{})
 }
 
 // Send delivers the daily email digest for the user's eligible reminders
@@ -195,7 +196,13 @@ func (emailNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg config
 		for _, r := range eligible {
 			recordNotificationDelivery(ctx, db, r.ID, models.ChannelEmail, false, err.Error())
 		}
+		recordChannelOutcome(ctx, db, cfg, user, models.ChannelEmail, ChannelTarget{}, err)
 		return err
+	}
+	if len(eligible) > 0 {
+		// A digest that carried nothing (no eligible reminder) proves nothing
+		// about delivery, so it neither resets nor counts.
+		recordChannelOutcome(ctx, db, cfg, user, models.ChannelEmail, ChannelTarget{}, nil)
 	}
 
 	for _, r := range eligible {
@@ -218,7 +225,7 @@ type ntfyNotificationSender struct{}
 
 func (ntfyNotificationSender) Channel() models.NotificationChannel { return models.ChannelNtfy }
 
-func (ntfyNotificationSender) Enabled(db *gorm.DB, _ config.Config, user models.User) bool {
+func (ntfyNotificationSender) Enabled(db *gorm.DB, cfg config.Config, user models.User) bool {
 	if !user.NotifyNtfy {
 		return false
 	}
@@ -227,7 +234,8 @@ func (ntfyNotificationSender) Enabled(db *gorm.DB, _ config.Config, user models.
 		logger.Warn().Err(err).Uint("user_id", user.ID).Msg("Failed to load notification config for ntfy enablement")
 		return false
 	}
-	return nc != nil && nc.NtfyURL != "" && nc.NtfyTopic != ""
+	return nc != nil && nc.NtfyURL != "" && nc.NtfyTopic != "" &&
+		!isChannelDisabled(db, cfg, user.ID, models.ChannelNtfy, ChannelTarget{})
 }
 
 // sendNtfyMessage publishes a single ntfy message to the user's configured
@@ -284,6 +292,9 @@ func (ntfyNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg config.
 		}
 		recordNotificationDelivery(ctx, db, r.ID, models.ChannelNtfy, true, "")
 	}
+	if len(reminders) > 0 {
+		recordChannelOutcome(ctx, db, cfg, user, models.ChannelNtfy, ChannelTarget{}, sendErr)
+	}
 	return sendErr
 }
 
@@ -295,7 +306,7 @@ type gotifyNotificationSender struct{}
 
 func (gotifyNotificationSender) Channel() models.NotificationChannel { return models.ChannelGotify }
 
-func (gotifyNotificationSender) Enabled(db *gorm.DB, _ config.Config, user models.User) bool {
+func (gotifyNotificationSender) Enabled(db *gorm.DB, cfg config.Config, user models.User) bool {
 	if !user.NotifyGotify {
 		return false
 	}
@@ -304,7 +315,8 @@ func (gotifyNotificationSender) Enabled(db *gorm.DB, _ config.Config, user model
 		logger.Warn().Err(err).Uint("user_id", user.ID).Msg("Failed to load notification config for Gotify enablement")
 		return false
 	}
-	return nc != nil && nc.GotifyURL != "" && nc.HasGotifyToken()
+	return nc != nil && nc.GotifyURL != "" && nc.HasGotifyToken() &&
+		!isChannelDisabled(db, cfg, user.ID, models.ChannelGotify, ChannelTarget{})
 }
 
 // sendGotifyMessage posts a single message to the user's Gotify instance.
@@ -349,6 +361,9 @@ func (gotifyNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg confi
 			continue
 		}
 		recordNotificationDelivery(ctx, db, r.ID, models.ChannelGotify, true, "")
+	}
+	if len(reminders) > 0 {
+		recordChannelOutcome(ctx, db, cfg, user, models.ChannelGotify, ChannelTarget{}, sendErr)
 	}
 	return sendErr
 }
@@ -576,6 +591,12 @@ func (pushNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg config.
 
 	var sendErr error
 	for _, sub := range subs {
+		target := ChannelTarget{Kind: TargetKindWeb, ID: sub.ID}
+		if isChannelDisabled(db, cfg, user.ID, models.ChannelPush, target) {
+			continue
+		}
+		var deviceErr error
+		var attempted, removed bool
 		for _, r := range reminders {
 			body := notificationShortBody(r, contactMap)
 			stale, err := sendPushMessage(db, cfg, user, sub, vapidPublic, vapidPrivate, title, body, reminderWebPath(r))
@@ -584,17 +605,27 @@ func (pushNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg config.
 				if sendErr == nil {
 					sendErr = err
 				}
+				if deviceErr == nil {
+					deviceErr = err
+				}
+				attempted = true
 				continue
 			}
 			if stale {
 				if delErr := db.Delete(&sub).Error; delErr != nil {
 					logger.Warn().Err(delErr).Uint("subscription_id", sub.ID).Msg("Failed to delete stale push subscription")
 				} else {
+					deleteChannelState(db, user.ID, target)
+					removed = true
 					logger.Info().Uint("subscription_id", sub.ID).Msg("Removed stale push subscription (404/410 from push service)")
 				}
 				continue
 			}
+			attempted = true
 			recordNotificationDelivery(ctx, db, r.ID, models.ChannelPush, true, "")
+		}
+		if attempted && !removed {
+			recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, target, deviceErr)
 		}
 	}
 
@@ -612,6 +643,12 @@ func (pushNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg config.
 				continue
 			}
 		}
+		target := ChannelTarget{Kind: TargetKindFCM, ID: device.ID}
+		if isChannelDisabled(db, cfg, user.ID, models.ChannelPush, target) {
+			continue
+		}
+		var deviceErr error
+		var attempted, removed bool
 		for _, r := range reminders {
 			body := notificationShortBody(r, contactMap)
 			stale, err := sendFCMMessage(ctx, cfg, fcmAccount, device.Token, title, body, fcmReminderData(r))
@@ -620,17 +657,27 @@ func (pushNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg config.
 				if sendErr == nil {
 					sendErr = err
 				}
+				if deviceErr == nil {
+					deviceErr = err
+				}
+				attempted = true
 				continue
 			}
 			if stale {
 				if delErr := db.Delete(&device).Error; delErr != nil {
 					logger.Warn().Err(delErr).Uint("device_id", device.ID).Msg("Failed to delete stale FCM device registration")
 				} else {
+					deleteChannelState(db, user.ID, target)
+					removed = true
 					logger.Info().Uint("device_id", device.ID).Msg("Removed stale FCM device registration (404 from FCM)")
 				}
 				continue
 			}
+			attempted = true
 			recordNotificationDelivery(ctx, db, r.ID, models.ChannelPush, true, "")
+		}
+		if attempted && !removed {
+			recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, target, deviceErr)
 		}
 	}
 
@@ -890,6 +937,11 @@ func ListDeviceRegistrations(db *gorm.DB, userID uint) ([]models.DeviceRegistrat
 func CreateDeviceRegistration(db *gorm.DB, userID uint, input models.DeviceRegistrationInput) (*models.DeviceRegistration, error) {
 	var existing models.DeviceRegistration
 	if err := db.Where("client = ? AND token = ?", input.Client, input.Token).First(&existing).Error; err == nil {
+		if existing.UserID != userID {
+			// The row moves to a new owner: the previous owner's health
+			// record for it must not follow (or leak into) the new one.
+			deleteChannelState(db, existing.UserID, ChannelTarget{Kind: TargetKindFCM, ID: existing.ID})
+		}
 		existing.UserID = userID
 		existing.DeviceLabel = input.DeviceLabel
 		if err := db.Save(&existing).Error; err != nil {
@@ -921,6 +973,7 @@ func DeleteDeviceRegistration(db *gorm.DB, userID uint, id uint) error {
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
+	deleteChannelState(db, userID, ChannelTarget{Kind: TargetKindFCM, ID: id})
 	return nil
 }
 
@@ -1188,6 +1241,8 @@ func deliverPushToUser(ctx context.Context, db *gorm.DB, cfg config.Config, user
 			if stale {
 				if delErr := db.Delete(&sub).Error; delErr != nil {
 					logger.Warn().Err(delErr).Uint("subscription_id", sub.ID).Msg("Failed to delete stale push subscription")
+				} else {
+					deleteChannelState(db, user.ID, ChannelTarget{Kind: TargetKindWeb, ID: sub.ID})
 				}
 			}
 		}
@@ -1217,6 +1272,8 @@ func deliverPushToUser(ctx context.Context, db *gorm.DB, cfg config.Config, user
 				if stale {
 					if delErr := db.Delete(&device).Error; delErr != nil {
 						logger.Warn().Err(delErr).Uint("device_id", device.ID).Msg("Failed to delete stale FCM device registration")
+					} else {
+						deleteChannelState(db, user.ID, ChannelTarget{Kind: TargetKindFCM, ID: device.ID})
 					}
 				}
 			}
@@ -1326,5 +1383,6 @@ func DeletePushSubscription(db *gorm.DB, userID uint, id uint) error {
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
+	deleteChannelState(db, userID, ChannelTarget{Kind: TargetKindWeb, ID: id})
 	return nil
 }

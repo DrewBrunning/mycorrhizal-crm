@@ -200,6 +200,9 @@ func TestPurgeTaskWrappers_PropagateFailureToJobRuns(t *testing.T) {
 		{models.JobNameJobRunPurge, func(db *gorm.DB) func() error {
 			return jobRunPurgeTask(db, config.Config{JobRunRetentionDays: 30})
 		}},
+		{models.JobNameNotificationDeliveryPurge, func(db *gorm.DB) func() error {
+			return notificationDeliveryPurgeTask(db, config.Config{NotificationDeliveryRetentionDays: 90})
+		}},
 		{models.JobNameWebhookDeliveryPurge, func(db *gorm.DB) func() error {
 			return webhookDeliveryPurgeTask(db, config.Config{WebhookDeliveryRetentionDays: 30})
 		}},

@@ -93,6 +93,8 @@ unleash:
         - ^monica_import\.go$
         - ^monica_import_session\.go$
         - ^mycorrhizal_import_session\.go$
+        - ^notification_channel_state\.go$
+        - ^notification_delivery_purge_service\.go$
         - ^notification_health\.go$
         - ^notification_service\.go$
         - ^occasion_service\.go$
