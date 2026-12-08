@@ -134,9 +134,5 @@ func NoteImageUploadBodyLimit(cfg *config.Config) int64 { return ImageUploadBody
 // left with neither text nor a live image. A refused delete is a conflict with
 // the note's current state; a refused write is an unprocessable body.
 func errNoteRequiresContentOrImage(conflict bool) *apperrors.AppError {
-	const msg = "a note needs text or at least one image"
-	if conflict {
-		return apperrors.ErrConflict(msg).WithReason(apperrors.ReasonNoteRequiresContentOrImage, nil)
-	}
-	return apperrors.ErrBusinessLogic(msg).WithReason(apperrors.ReasonNoteRequiresContentOrImage, nil)
+	return services.ErrNoteRequiresContentOrImage(conflict)
 }

@@ -3993,6 +3993,7 @@
       "share_grant_lifecycle": "Share grant lifecycle",
       "search_index_rebuild": "Search index rebuild",
       "derived_columns_rebuild": "Derived columns rebuild",
+      "mcp_call_purge": "MCP call history purge",
       "notification_delivery_purge": "Notification delivery history purge"
     }
   },

@@ -4119,6 +4119,7 @@
       "share_grant_lifecycle": "Ciclo de vida de los recursos compartidos",
       "search_index_rebuild": "Reconstrucción del índice de búsqueda",
       "derived_columns_rebuild": "Reconstrucción de columnas derivadas",
+      "mcp_call_purge": "Purga del historial de llamadas MCP",
       "notification_delivery_purge": "Purga del historial de entregas de notificaciones"
     }
   },

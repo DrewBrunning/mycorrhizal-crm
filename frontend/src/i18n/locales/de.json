@@ -3993,6 +3993,7 @@
       "share_grant_lifecycle": "Freigaben-Lebenszyklus",
       "search_index_rebuild": "Suchindex neu aufbauen",
       "derived_columns_rebuild": "Abgeleitete Spalten neu aufbauen",
+      "mcp_call_purge": "Bereinigung des MCP-Aufrufverlaufs",
       "notification_delivery_purge": "Zustellungsverlauf der Benachrichtigungen bereinigen"
     }
   },

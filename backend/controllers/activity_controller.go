@@ -15,107 +15,30 @@ import (
 	"gorm.io/gorm"
 )
 
-// activityEndBeforeStartError is the 400 field error on end_date (issue #2006).
-func activityEndBeforeStartError() *apperrors.AppError {
-	return apperrors.ErrInvalidInput("end_date", "end date precedes the start date").WithReason(apperrors.ReasonActivityEndBeforeStart, nil)
-}
-
 func CreateActivity(c *gin.Context) {
-	// Get validated input from validation middleware
 	activityInput, err := middleware.GetValidated[models.ActivityInput](c)
 	if err != nil {
 		apperrors.AbortWithError(c, err)
 		return
 	}
 
-	if models.ActivityEndBeforeStart(activityInput.Date, activityInput.EndDate.Value) {
-		apperrors.AbortWithError(c, activityEndBeforeStartError())
-		return
-	}
-
-	// Fetch the contacts from the database using the ContactIDs
 	db := c.MustGet("db").(*gorm.DB)
 
 	userID, ok := currentUserID(c)
 	if !ok {
 		return
 	}
-	var contacts []models.Contact
-	if len(activityInput.ContactIDs) > 0 {
-		if err := db.Where("user_id = ? AND id IN ?", userID, activityInput.ContactIDs).Find(&contacts).Error; err != nil {
-			logger.FromContext(c).Error().Err(err).Uints("contact_ids", activityInput.ContactIDs).Msg("Error finding contacts with IDs")
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-			return
-		}
 
-		if len(contacts) != len(activityInput.ContactIDs) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-			return
-		}
-	}
-
-	// Confirming a GeoPulse stay (ADR 0033) is idempotent: a repeat confirm of
-	// the same stay returns the Activity it already created instead of a second
-	// one. Application-level lookup-before-create scoped to user_id — no unique
-	// index, no schema change to Activity.
-	activityType := ""
-	if activityInput.Type != nil {
-		activityType = *activityInput.Type
-	}
-	externalRef := ""
-	if activityInput.ExternalRef != nil {
-		externalRef = *activityInput.ExternalRef
-	}
-	if strings.HasPrefix(externalRef, services.GeoPulseStayRefPrefix) {
-		existing, err := services.FindActivityByExternalRef(db, userID, externalRef)
-		if err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to check for an existing activity").WithError(err))
-			return
-		}
-		if existing != nil {
-			c.JSON(http.StatusOK, gin.H{"message": "Activity already exists", "activity": existing})
-			return
-		}
-	}
-
-	// Create a new activity without the associations initially
-	activity := models.Activity{
-		UserID:      userID,
-		Title:       activityInput.Title,
-		Date:        activityInput.Date,
-		EndDate:     activityInput.EndDate.Value,
-		Description: activityInput.Description,
-		Location:    activityInput.Location,
-		Type:        activityType,
-		ExternalRef: externalRef,
-	}
-	// The activity row and its contact associations commit together: a failed
-	// association must not leave an orphan contact-less activity behind (a
-	// client retry after the 500 would then create a duplicate).
-	txErr := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&activity).Error; err != nil {
-			logger.FromContext(c).Error().Err(err).Msg("Error saving activity to database")
-			return apperrors.ErrDatabase("Failed to save activity").WithError(err)
-		}
-		if len(contacts) > 0 {
-			if err := tx.Model(&activity).Association("Contacts").Append(contacts); err != nil {
-				logger.FromContext(c).Error().Err(err).Msg("Error creating relationship between activity and contacts")
-				return apperrors.ErrDatabase("Failed to associate contacts with activity").WithError(err)
-			}
-		}
-		return nil
-	})
-	if txErr != nil {
-		var appErr *apperrors.AppError
-		if errors.As(txErr, &appErr) {
-			apperrors.AbortWithError(c, appErr)
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save activity").WithError(txErr))
-		}
+	// Shared write service (issue #3349): REST and MCP call the same function.
+	activity, existed, appErr := services.CreateActivity(c.Request.Context(), db, currentConfig(c), userID, *activityInput)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
-
-	services.TriggerWebhooksAsync(c.Request.Context(), db, currentConfig(c), userID, "activity.created", activity)
+	if existed {
+		c.JSON(http.StatusOK, gin.H{"message": "Activity already exists", "activity": activity})
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"message": "Activity created successfully", "activity": activity})
 }
 
@@ -324,7 +247,7 @@ func GetActivities(c *gin.Context) {
 }
 
 func UpdateActivity(c *gin.Context) {
-	id, ok := requirePathUintID(c, "id")
+	id, ok := requirePathUint(c, "id")
 	if !ok {
 		return
 	}
@@ -335,99 +258,19 @@ func UpdateActivity(c *gin.Context) {
 		return
 	}
 
-	var activity models.Activity
-	if err := db.Preload("Contacts", "contacts.user_id = ?", userID).Where("user_id = ?", userID).First(&activity, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Activity").WithDetails("id", id))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve activity").WithError(err))
-		}
-		return
-	}
-
-	// CON-01 (issue #456, ADR 0008): reject a stale conditional write before
-	// touching the row. No-op when the client sent no If-Match header.
-	if !checkIfMatch(c, activity.Revision) {
-		return
-	}
-
-	// Get validated input from validation middleware
 	activityInput, err := middleware.GetValidated[models.ActivityInput](c)
 	if err != nil {
 		apperrors.AbortWithError(c, err)
 		return
 	}
 
-	// Updateable fields
-	activity.Title = activityInput.Title
-	activity.Description = activityInput.Description
-	activity.Location = activityInput.Location
-	activity.Date = activityInput.Date
-	// Omitted end_date keeps the stored value; null or "" clears it. A start
-	// moved past a kept end is rejected, never cleared silently (issue #2006).
-	if activityInput.EndDate.Set {
-		activity.EndDate = activityInput.EndDate.Value
-	}
-	if models.ActivityEndBeforeStart(activity.Date, activity.EndDate) {
-		apperrors.AbortWithError(c, activityEndBeforeStartError())
+	// CON-01 (ADR 0008): the shared service enforces If-Match before touching
+	// the row (issue #3349).
+	activity, appErr := services.UpdateActivity(c.Request.Context(), db, currentConfig(c), userID, id, c.GetHeader("If-Match"), *activityInput)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
-	// Omitted/null type keeps the stored value; an explicit "" clears it.
-	if activityInput.Type != nil {
-		activity.Type = *activityInput.Type
-	}
-	// Omitted/null external_ref keeps the stored value; an explicit "" clears it.
-	if activityInput.ExternalRef != nil {
-		activity.ExternalRef = *activityInput.ExternalRef
-	}
-
-	// Update contacts association if contact_ids are provided
-	if activityInput.ContactIDs != nil {
-		// Fetch the new contacts from the database
-		var contacts []models.Contact
-		if len(activityInput.ContactIDs) > 0 {
-			if err := db.Where("user_id = ? AND id IN ?", userID, activityInput.ContactIDs).Find(&contacts).Error; err != nil {
-				logger.FromContext(c).Error().Err(err).Uints("contact_ids", activityInput.ContactIDs).Msg("Error finding contacts with IDs")
-				apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-				return
-			}
-
-			if len(contacts) != len(activityInput.ContactIDs) {
-				apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-				return
-			}
-		}
-
-		// Replace the existing contacts association
-		if err := db.Model(&activity).Association("Contacts").Replace(contacts); err != nil {
-			logger.FromContext(c).Error().Err(err).Msg("Error updating contacts association")
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to update contacts association").WithError(err))
-			return
-		}
-	}
-
-	// Save the activity
-	if err := db.Save(&activity).Error; err != nil {
-		if handleRevisionConflict(c, "Activity", err) {
-			return
-		}
-		logger.FromContext(c).Error().Err(err).Msg("Error saving activity")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save activity").WithError(err))
-		return
-	}
-
-	// Reload the activity with contacts to return complete data. The write is
-	// already committed, so a failed re-read must not answer 5xx (a client
-	// retry would be told the change did not happen): fall back to the
-	// in-memory committed entity (issue #1663).
-	var reloaded models.Activity
-	if err := db.Preload("Contacts", "contacts.user_id = ?", userID).Where("user_id = ?", userID).First(&reloaded, id).Error; err != nil {
-		logger.FromContext(c).Warn().Err(err).Uint("activity_id", activity.ID).Msg("Activity updated but response reload failed; returning the committed in-memory entity")
-	} else {
-		activity = reloaded
-	}
-
-	services.TriggerWebhooksAsync(c.Request.Context(), db, currentConfig(c), userID, "activity.updated", activity)
 	c.JSON(http.StatusOK, activity)
 }
 

@@ -129,8 +129,8 @@ func TestMCP_ListsExactlyTheFourV1Tools(t *testing.T) {
 		tool := raw.(map[string]any)
 		names[tool["name"].(string)] = tool
 	}
-	require.Len(t, names, 4)
-	for _, name := range []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report"} {
+	require.Len(t, names, 5)
+	for _, name := range []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown"} {
 		tool, ok := names[name]
 		require.Truef(t, ok, "tool %s missing", name)
 		props := tool["inputSchema"].(map[string]any)["properties"].(map[string]any)
@@ -186,7 +186,7 @@ func TestMCP_ProxiedNonLocalhostHostIsNotForbiddenBySDKHostCheck(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out))
 	result, ok := out["result"].(map[string]any)
 	require.True(t, ok, "tools/list must reach the MCP layer: %s", w.Body.String())
-	require.Len(t, result["tools"].([]any), 4)
+	require.Len(t, result["tools"].([]any), 5)
 }
 
 // ADR 0043 section 4: entities are not an MCP surface, so search_contacts keeps
