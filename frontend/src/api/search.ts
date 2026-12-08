@@ -21,7 +21,12 @@ export interface SearchContactHit {
   snippet?: string;
   // Issue #2744: which of the contact's own fields the query matched, in the server's
   // fixed order. Omitted when the server reports nothing. Mirror of the openapi enum.
-  matched_on?: ('name' | 'organization' | 'email' | 'phone' | 'address')[];
+  matched_on?: ('name' | 'organization' | 'email' | 'phone' | 'address' | 'custom_field')[];
+  // Issue #3158: custom-field match. matched_field_sensitivity 'private' means label only
+  // (no excerpt). Secret values never match. Absent on older servers.
+  matched_field?: string;
+  matched_field_sensitivity?: 'normal' | 'private';
+  excerpt?: string;
 }
 
 export interface SearchNoteHit {
@@ -50,8 +55,11 @@ export interface SearchEntityHit {
   kind: EntityKind;
   name: string;
   sensitivity: EntitySensitivity;
-  // Issue #2744: always ["name"] when present (the only indexed entity text).
-  matched_on?: 'name'[];
+  // Issue #2744/#3158: ["name"], gaining "custom_field" when a custom-field value matched.
+  matched_on?: ('name' | 'custom_field')[];
+  matched_field?: string;
+  matched_field_sensitivity?: 'normal' | 'private';
+  excerpt?: string;
 }
 
 export interface SearchResult {

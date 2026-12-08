@@ -42,6 +42,9 @@
   },
   "globalSearch": {
     "matchedOn": "Coincide en: {{fields}}",
+    "matchedCustomField": "Coincide en {{field}}: {{excerpt}}",
+    "matchedCustomFieldLabelOnly": "Coincide en {{field}}",
+    "matchedCustomFieldPrivate": "Coincide en {{field}} (campo privado)",
     "matchedField": {
       "name": "nombre",
       "organization": "organización",
