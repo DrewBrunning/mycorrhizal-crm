@@ -245,6 +245,7 @@
     <string name="contacts_search_activities_group">Interactions</string>
     <string name="contacts_search_entities_group">Organisations, lieux et animaux</string>
     <string name="contacts_search_matched_on">Correspond à : %1$s</string>
+    <string name="contacts_search_matched_in_field">Correspond au champ : %1$s</string>
     <string name="contacts_search_matched_field_name">nom</string>
     <string name="contacts_search_matched_field_organization">organisation</string>
     <string name="contacts_search_matched_field_email">e-mail</string>

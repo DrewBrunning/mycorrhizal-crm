@@ -622,7 +622,9 @@ function AppContent({
           zIndex: (theme) => theme.zIndex.drawer + 1,
         }}
       >
-        <Toolbar>
+        {/* #3356: every bar control is a 44px touch target (the MUI default
+            icon button is 40px). */}
+        <Toolbar sx={{ '& .MuiIconButton-root': { minWidth: 44, minHeight: 44 } }}>
           {isMobile && (
             <IconButton
               edge="start"
@@ -668,13 +670,15 @@ function AppContent({
               sx={{
                 flexGrow: 1,
                 // #2874: the title is branding, not an action. Below `md` the
-                // AppBar also holds the search box and the labelled Logout
-                // button; under a 40%-expanded locale (~German/French) the row
+                // AppBar also holds the search box and the account
+                // menu button; under a 40%-expanded locale (~German/French) the row
                 // is a couple of pixels too tight at the `sm` edge, and without
-                // `minWidth: 0` the flex row squeezes Logout below its content
+                // `minWidth: 0` the flex row squeezes the controls below their content
                 // width instead of ellipsizing the brand.
                 minWidth: 0,
-                display: { xs: 'none', sm: 'block' },
+                display: { xs: 'none', sm: 'flex' },
+                alignItems: 'center',
+                minHeight: 44,
                 textDecoration: 'none',
                 color: 'inherit',
                 fontFamily: '"EB Garamond", serif',

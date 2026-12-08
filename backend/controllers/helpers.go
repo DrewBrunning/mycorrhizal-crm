@@ -7,7 +7,7 @@ import (
 	"mycorrhizal/config"
 	apperrors "mycorrhizal/errors"
 	"mycorrhizal/internal/clock"
-	"mycorrhizal/models"
+	"mycorrhizal/services"
 	"strconv"
 	"strings"
 	"time"
@@ -96,35 +96,17 @@ func currentConfig(c *gin.Context) config.Config {
 // CardDAV keeps its own separate If-Match path (carddav/backend.go), which
 // compares against the `etag` string column — this helper is REST-only.
 func checkIfMatch(c *gin.Context, currentRevision int64) bool {
-	if ifMatchSatisfied(c.GetHeader("If-Match"), currentRevision) {
-		return true
+	if err := services.CheckIfMatch(c.GetHeader("If-Match"), currentRevision); err != nil {
+		apperrors.AbortWithError(c, err)
+		return false
 	}
-	apperrors.AbortWithError(c, apperrors.ErrPreconditionFailed("").WithReason(apperrors.ReasonCommonPreconditionFailed, nil).
-		WithDetails("expected_revision", currentRevision).
-		WithDetails("if_match", c.GetHeader("If-Match")))
-	return false
+	return true
 }
 
-// ifMatchSatisfied is the pure predicate behind checkIfMatch: it reports
-// whether the raw If-Match header value permits a write against a row
-// currently at currentRevision. An empty header is "no precondition" and
-// always permits the write; "*" permits it (the row exists); otherwise at
-// least one list member must equal the decimal revision.
+// ifMatchSatisfied delegates to the shared predicate (issue #3349): the REST
+// header and the MCP if_match input use one implementation.
 func ifMatchSatisfied(header string, currentRevision int64) bool {
-	header = strings.TrimSpace(header)
-	if header == "" {
-		return true
-	}
-	want := strconv.FormatInt(currentRevision, 10)
-	for _, tok := range strings.Split(header, ",") {
-		tok = strings.TrimSpace(tok)
-		tok = strings.TrimPrefix(tok, "W/")
-		tok = strings.Trim(tok, `"`)
-		if tok == "*" || tok == want {
-			return true
-		}
-	}
-	return false
+	return services.IfMatchSatisfied(header, currentRevision)
 }
 
 // handleRevisionConflict classifies an error from a revision-bearing
@@ -138,17 +120,11 @@ func ifMatchSatisfied(header string, currentRevision int64) bool {
 // aborted the request; a false return means err is some other failure and
 // the caller should handle it as before.
 func handleRevisionConflict(c *gin.Context, entityName string, err error) bool {
-	var conflict *models.ErrRevisionConflict
-	if !errors.As(err, &conflict) {
+	appErr := services.ClassifyRevisionConflict(entityName, err)
+	if appErr == nil {
 		return false
 	}
-	if conflict.Deleted {
-		apperrors.AbortWithError(c, apperrors.ErrNotFound(entityName).WithDetails("id", fmt.Sprint(conflict.ID)))
-		return true
-	}
-	apperrors.AbortWithError(c, apperrors.ErrPreconditionFailed("").WithReason(apperrors.ReasonCommonPreconditionFailed, nil).
-		WithDetails("expected_revision", conflict.ExpectedRevision).
-		WithDetails("reason", "revision changed concurrently"))
+	apperrors.AbortWithError(c, appErr)
 	return true
 }
 
@@ -803,4 +779,19 @@ func parseUintID(raw string) (uint, bool) {
 		return 0, false
 	}
 	return uint(id), true
+}
+
+// requirePathUint is requirePathUintID for callers that hand the id to a
+// shared write service (issue #3349), which takes a numeric id.
+func requirePathUint(c *gin.Context, param string) (uint, bool) {
+	raw, ok := requirePathUintID(c, param)
+	if !ok {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(raw, 10, strconv.IntSize)
+	if err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrInvalidInput(param, "must be a positive integer").WithReason(apperrors.ReasonIntegrationIdInvalid, nil).WithDetails(param, raw))
+		return 0, false
+	}
+	return uint(n), true
 }

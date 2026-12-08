@@ -6,6 +6,7 @@ unleash:
         - ^account_bundle\.go$
         - ^account_bundle_images\.go$
         - ^account_bundle_import\.go$
+        - ^activity_write\.go$
         - ^address_suggestion_service\.go$
         - ^alerting_conditions\.go$
         - ^alerting_service\.go$
@@ -17,6 +18,7 @@ unleash:
         - ^capacity_preflight\.go$
         - ^carddav_sync_scope\.go$
         - ^clock\.go$
+        - ^conditional_write\.go$
         - ^contact_dav_delete_repair\.go$
         - ^contact_delete\.go$
         - ^contact_entity_link\.go$
@@ -95,6 +97,7 @@ unleash:
         - ^monica_import\.go$
         - ^monica_import_session\.go$
         - ^mycorrhizal_import_session\.go$
+        - ^note_write\.go$
         - ^notification_channel_state\.go$
         - ^notification_delivery_purge_service\.go$
         - ^notification_health\.go$
