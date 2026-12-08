@@ -59,8 +59,23 @@ function fieldRow(page: Page, label: string): Locator {
   return page.getByText(label, { exact: true }).locator('..').locator('..');
 }
 
+// DELETE retires (ADR 0046); a test that must free its key retires then purges.
+async function purgeDefinition(
+  request: import('@playwright/test').APIRequestContext,
+  id: string,
+  key: string,
+) {
+  await request.delete(`${API_BASE_URL}/field-definitions/${id}`).catch(() => {});
+  await request
+    .delete(`${API_BASE_URL}/field-definitions/${id}/purge?confirm=${encodeURIComponent(key)}`)
+    .catch(() => {});
+}
+
 test.describe('Custom field definitions (Settings -> Data)', () => {
-  test('create, edit, and delete a custom field definition', async ({ page, request }) => {
+  test('create, edit, retire, restore, and purge a custom field definition', async ({
+    page,
+    request,
+  }) => {
     const label = `E2E Custom Field ${Date.now()}`;
     const key = `e2e_custom_field_${Date.now()}`;
     const updatedLabel = `${label} (renamed)`;
@@ -100,25 +115,52 @@ test.describe('Custom field definitions (Settings -> Data)', () => {
       await expect(page.getByText(updatedLabel, { exact: true })).toBeVisible();
       await expect(page.getByText(label, { exact: true })).toHaveCount(0);
 
-      // Delete: confirm dialog, then it's gone.
-      const updatedRow = page.getByText(updatedLabel, { exact: true }).locator('..').locator('..');
-      await updatedRow.getByRole('button', { name: 'Delete' }).click();
-      const confirmDialog = page.getByRole('dialog');
+      // Retire: confirm dialog, then it moves to the Retired fields section.
+      await customFieldsCard(page)
+        .getByRole('button', { name: `Retire ${updatedLabel}` })
+        .click();
+      const confirmDialog = page.getByRole('dialog', { name: 'Retire field' });
       await expect(confirmDialog).toBeVisible();
-      await confirmDialog.getByRole('button', { name: 'Delete' }).click();
+      await confirmDialog.getByRole('button', { name: 'Retire' }).click();
       await expect(confirmDialog).toBeHidden();
+      const retired = page.getByRole('region', { name: 'Retired fields' });
+      await expect(retired.getByText(updatedLabel, { exact: true })).toBeVisible();
+
+      // Restore brings it back to the active list.
+      await retired.getByRole('button', { name: `Restore ${updatedLabel}` }).click();
+      await expect(page.getByRole('region', { name: 'Retired fields' })).toHaveCount(0);
+      await expect(page.getByText(updatedLabel, { exact: true })).toBeVisible();
+
+      // Retire again, then purge: needs the exact key typed.
+      await customFieldsCard(page)
+        .getByRole('button', { name: `Retire ${updatedLabel}` })
+        .click();
+      await page
+        .getByRole('dialog', { name: 'Retire field' })
+        .getByRole('button', { name: 'Retire' })
+        .click();
+      await page
+        .getByRole('region', { name: 'Retired fields' })
+        .getByRole('button', { name: `Delete ${updatedLabel} permanently` })
+        .click();
+      const purgeDialog = page.getByRole('dialog', { name: 'Delete field permanently' });
+      const purgeButton = purgeDialog.getByRole('button', { name: 'Delete permanently' });
+      await expect(purgeButton).toBeDisabled();
+      await purgeDialog.getByLabel(/Type .* to confirm/).fill(key);
+      await purgeButton.click();
+      await expect(purgeDialog).toBeHidden();
       await expect(page.getByText(updatedLabel, { exact: true })).toHaveCount(0);
       created = false;
     } finally {
       // Best-effort cleanup if the test failed before the UI delete step.
       if (created) {
-        const resp = await request.get(`${API_BASE_URL}/field-definitions`);
+        const resp = await request.get(`${API_BASE_URL}/field-definitions?include_retired=true`);
         if (resp.ok()) {
           const body = await resp.json();
           const defs = body.field_definitions ?? body.definitions ?? [];
           const match = defs.find((d: { key: string; id: string }) => d.key === key);
           if (match) {
-            await request.delete(`${API_BASE_URL}/field-definitions/${match.id}`).catch(() => {});
+            await purgeDefinition(request, match.id, key);
           }
         }
       }
@@ -157,7 +199,9 @@ test.describe('Custom field definitions (Settings -> Data)', () => {
     const keyB = `e2e_reorder_b_${suffix}`;
 
     async function rank(label: string): Promise<number> {
-      const resp = await request.get(`${API_BASE_URL}/field-definitions?limit=100`);
+      const resp = await request.get(
+        `${API_BASE_URL}/field-definitions?limit=100&include_retired=true`,
+      );
       expect(resp.ok(), `GET field-definitions failed: ${resp.status()}`).toBeTruthy();
       const defs: Array<{ label: string }> = (await resp.json()).field_definitions ?? [];
       return defs.findIndex((d) => d.label === label);
@@ -200,13 +244,15 @@ test.describe('Custom field definitions (Settings -> Data)', () => {
       expect(await rank(labelA)).toBe(before);
     } finally {
       for (const key of [keyA, keyB]) {
-        const resp = await request.get(`${API_BASE_URL}/field-definitions?limit=100`);
+        const resp = await request.get(
+          `${API_BASE_URL}/field-definitions?limit=100&include_retired=true`,
+        );
         if (resp.ok()) {
           const defs: Array<{ key: string; id: string }> =
             (await resp.json()).field_definitions ?? [];
           const match = defs.find((d) => d.key === key);
           if (match) {
-            await request.delete(`${API_BASE_URL}/field-definitions/${match.id}`).catch(() => {});
+            await purgeDefinition(request, match.id, key);
           }
         }
       }

@@ -406,9 +406,9 @@
     },
     "src/api/fieldDefinitions.ts": {
       "lines": 100,
-      "linesTotal": 55,
-      "branches": 92.18,
-      "branchesTotal": 64
+      "linesTotal": 70,
+      "branches": 91.2,
+      "branchesTotal": 91
     },
     "src/api/geopulse.ts": {
       "lines": 100,
@@ -951,10 +951,10 @@
       "branchesTotal": 16
     },
     "src/components/CustomFieldsSettings.tsx": {
-      "lines": 95.34,
-      "linesTotal": 43,
-      "branches": 88.88,
-      "branchesTotal": 27
+      "lines": 100,
+      "linesTotal": 58,
+      "branches": 86.2,
+      "branchesTotal": 29
     },
     "src/components/DAVPasswordSettings.tsx": {
       "lines": 96.87,
@@ -1526,6 +1526,12 @@
       "branches": 100,
       "branchesTotal": 6
     },
+    "src/components/PurgeFieldDialog.tsx": {
+      "lines": 100,
+      "linesTotal": 8,
+      "branches": 100,
+      "branchesTotal": 8
+    },
     "src/components/ReachOutSuggestionsList.tsx": {
       "lines": 90.9,
       "linesTotal": 11,
@@ -1573,6 +1579,18 @@
       "linesTotal": 41,
       "branches": 94.11,
       "branchesTotal": 17
+    },
+    "src/components/RetireFieldDialog.tsx": {
+      "lines": 100,
+      "linesTotal": 2,
+      "branches": 100,
+      "branchesTotal": 2
+    },
+    "src/components/RetiredCustomFields.tsx": {
+      "lines": 100,
+      "linesTotal": 6,
+      "branches": 100,
+      "branchesTotal": 5
     },
     "src/components/ReviewDuplicatesDialog.tsx": {
       "lines": 100,
@@ -2050,9 +2068,9 @@
     },
     "src/hooks/useFieldDefinitions.ts": {
       "lines": 100,
-      "linesTotal": 68,
+      "linesTotal": 84,
       "branches": 100,
-      "branchesTotal": 14
+      "branchesTotal": 16
     },
     "src/hooks/useFocusAfterRemoval.ts": {
       "lines": 100,

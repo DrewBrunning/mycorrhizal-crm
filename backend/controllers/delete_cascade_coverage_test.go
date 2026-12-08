@@ -168,30 +168,36 @@ var declaredCascadeCoverage = map[string]cascadeBucket{
 	"audit_events":                    fkCascadeUser, // FK user_id → users CASCADE, not in DeleteUser
 	"dismissed_household_suggestions": fkCascadeUser, // FK user_id → users CASCADE, not in DeleteUser
 	// --- exempt: FTS5 shadow tables --------------------------------------
-	"activities_fts":         exempt,
-	"activities_fts_config":  exempt,
-	"activities_fts_content": exempt,
-	"activities_fts_data":    exempt,
-	"activities_fts_docsize": exempt,
-	"activities_fts_idx":     exempt,
-	"contacts_fts":           exempt,
-	"contacts_fts_config":    exempt,
-	"contacts_fts_content":   exempt,
-	"contacts_fts_data":      exempt,
-	"contacts_fts_docsize":   exempt,
-	"contacts_fts_idx":       exempt,
-	"entities_fts":           exempt, // issue #2472: keyed by entity_id, cleared by the entities AFTER DELETE trigger
-	"entities_fts_config":    exempt,
-	"entities_fts_content":   exempt,
-	"entities_fts_data":      exempt,
-	"entities_fts_docsize":   exempt,
-	"entities_fts_idx":       exempt,
-	"notes_fts":              exempt,
-	"notes_fts_config":       exempt,
-	"notes_fts_content":      exempt,
-	"notes_fts_data":         exempt,
-	"notes_fts_docsize":      exempt,
-	"notes_fts_idx":          exempt,
+	"activities_fts":           exempt,
+	"activities_fts_config":    exempt,
+	"activities_fts_content":   exempt,
+	"activities_fts_data":      exempt,
+	"activities_fts_docsize":   exempt,
+	"activities_fts_idx":       exempt,
+	"contacts_fts":             exempt,
+	"contacts_fts_config":      exempt,
+	"contacts_fts_content":     exempt,
+	"contacts_fts_data":        exempt,
+	"contacts_fts_docsize":     exempt,
+	"contacts_fts_idx":         exempt,
+	"entities_fts":             exempt, // issue #2472: keyed by entity_id, cleared by the entities AFTER DELETE trigger
+	"entities_fts_config":      exempt,
+	"entities_fts_content":     exempt,
+	"entities_fts_data":        exempt,
+	"entities_fts_docsize":     exempt,
+	"entities_fts_idx":         exempt,
+	"field_values_fts":         exempt, // issue #3158: rowid = field_values.id, cleared by the field_values AFTER DELETE trigger
+	"field_values_fts_config":  exempt,
+	"field_values_fts_content": exempt,
+	"field_values_fts_data":    exempt,
+	"field_values_fts_docsize": exempt,
+	"field_values_fts_idx":     exempt,
+	"notes_fts":                exempt,
+	"notes_fts_config":         exempt,
+	"notes_fts_content":        exempt,
+	"notes_fts_data":           exempt,
+	"notes_fts_docsize":        exempt,
+	"notes_fts_idx":            exempt,
 	// --- exempt: infrastructure / operational, no user-data parent --------
 	"alert_states":              exempt, // alerting state (issue #427/#428), no user FK
 	"data_backfills":            exempt, // one-shot maintenance-backfill ledger (issue #485), no user FK, no user data
@@ -679,7 +685,8 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 		scopedCount("share_blocks", &models.ShareBlock{}, "blocker_user_id = ? OR blocked_user_id = ?", target.ID, target.ID),
 		scopedCount("contact_entity_links", &models.ContactEntityLink{}, "user_id = ?", target.ID),
 		scopedCount("entities", &models.Entity{}, "user_id = ?", target.ID),
-		rawCount("entities_fts", "user_id = ?", target.ID), // issue #2472: cleared by the entities AFTER DELETE trigger
+		rawCount("entities_fts", "user_id = ?", target.ID),     // issue #2472: cleared by the entities AFTER DELETE trigger
+		rawCount("field_values_fts", "user_id = ?", target.ID), // issue #3158: cleared by the field_values AFTER DELETE trigger
 		scopedCount("entity_deletion_snapshots", &models.EntityDeletionSnapshot{}, "user_id = ?", target.ID),
 		scopedCount("dismissed_entity_pairs", &models.DismissedEntityPair{}, "user_id = ?", target.ID),
 		scopedCount("activities", &models.Activity{}, "user_id = ?", target.ID),

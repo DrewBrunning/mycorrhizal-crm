@@ -136,13 +136,13 @@
       "expected_memory_growth": "constant",
       "profiles": {
         "smoke": {
-          "rows_touched": 580,
+          "rows_touched": 630,
           "row_scale": 350,
           "probe_stalled_out": false,
           "output_present": false
         },
         "typical": {
-          "rows_touched": 1566,
+          "rows_touched": 1701,
           "row_scale": 945,
           "probe_stalled_out": false,
           "output_present": false

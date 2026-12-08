@@ -145,11 +145,11 @@ known gap owned by #380, out of scope here.
 The stores a conventional privacy review forgets, because nobody *decided* to keep the data —
 it accumulated as a side effect.
 
-### 3.1 Full-text search index (`contacts_fts`, `notes_fts`, `activities_fts`, `entities_fts`)
+### 3.1 Full-text search index (`contacts_fts`, `notes_fts`, `activities_fts`, `entities_fts`, `field_values_fts`)
 
 - **Contents**: tokenized copy of contact names/emails/phones/addresses, note bodies, and activity
   text, plus the **name** of each organisation, place or pet (`entities_fts`, keyed by `entity_id`;
-  the encrypted `entities.core` and entity field values are never indexed) — held **independently of the source rows**, and **in plaintext even when at-rest
+  the encrypted `entities.core` is never indexed). `field_values_fts` (keyed by `field_values.id`, issue #3158) holds the text of custom-field **values** of active definitions whose sensitivity is `normal` or `private` — a `secret` value is never indexed; a private value is matched only on surfaces that may see private data and returned as a label only. Retiring a definition, a sensitivity change, a value delete and a purge remove the rows via triggers — held **independently of the source rows**, and **in plaintext even when at-rest
   encryption is armed** (the FTS5 index cannot be encrypted column-wise; documented in
   `data-retention-lifecycle.md` §6/§10).
 - **Scope**: per-user (`user_id UNINDEXED` column scopes every query).

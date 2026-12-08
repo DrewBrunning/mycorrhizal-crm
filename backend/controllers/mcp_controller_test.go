@@ -20,6 +20,7 @@ import (
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/middleware"
 	"mycorrhizal/models"
+	"mycorrhizal/services"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -753,4 +754,55 @@ func TestMCP_RealAuthMiddlewareCredentialMatrix(t *testing.T) {
 	assert.Equal(t, http.StatusOK, post(func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+mcpOnly) }), "mcp-scoped token")
 	assert.Equal(t, http.StatusOK, post(func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+full) }), "full-scope bearer token")
 	assert.Equal(t, http.StatusOK, post(func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "auth_token", Value: full}) }), "the auth_token session cookie is also a credential source")
+}
+
+// Issue #3158: custom-field values are searchable through search_contacts with
+// the same answer as GET /search, scoped by include_sensitive.
+func TestMCP_SearchContacts_CustomFieldSensitivity(t *testing.T) {
+	f := newMCPFixture(t)
+	c := seedMCPContacts(t, f.db, f.alice.ID, 1, "Cfhit")[0]
+	other := seedMCPContacts(t, f.db, f.bob.ID, 1, "Cfbob")[0]
+	mk := func(owner uint, key, sens, entity, value string) {
+		def := models.FieldDefinition{UserID: owner, Label: "L-" + key, Key: key, Target: "contact", Type: "string", Sensitivity: sens}
+		require.NoError(t, f.db.Create(&def).Error)
+		require.NoError(t, f.db.Create(&models.FieldValue{FieldDefinitionID: def.ID, UserID: owner, EntityID: entity, Value: []byte(value)}).Error)
+	}
+	mk(f.alice.ID, "school", "normal", c.VCardUID, `"Narwhalton Academy"`)
+	mk(f.alice.ID, "diet", "private", c.VCardUID, `"quokkacodeword hiddenpayload"`)
+	mk(f.alice.ID, "pin", "secret", c.VCardUID, `"zebracodeword"`)
+	mk(f.bob.ID, "school", "normal", other.VCardUID, `"Narwhalton Academy"`)
+
+	hits := func(r mcpCallResult) []map[string]any {
+		require.False(t, r.isError, r.text)
+		out := []map[string]any{}
+		for _, h := range r.structured["contacts"].([]any) {
+			out = append(out, h.(map[string]any))
+		}
+		return out
+	}
+
+	got := hits(f.call(t, f.alice.ID, "search_contacts", map[string]any{"query": "narwhalton"}))
+	require.Len(t, got, 1, "cross-account value is not returned")
+	assert.Equal(t, "L-school", got[0]["matched_field"])
+	assert.Equal(t, "Narwhalton Academy", got[0]["excerpt"])
+
+	// Same answer as the REST search for the same query.
+	res, err := services.Search(f.db, f.alice.ID, "narwhalton", 20, nil)
+	require.NoError(t, err)
+	require.Len(t, res.Contacts, 1)
+	assert.Equal(t, got[0]["matched_field"], res.Contacts[0].MatchedField)
+	assert.Equal(t, got[0]["excerpt"], res.Contacts[0].Excerpt)
+
+	// Private: invisible by default, label-only with include_sensitive.
+	assert.Empty(t, hits(f.call(t, f.alice.ID, "search_contacts", map[string]any{"query": "quokkacodeword"})))
+	got = hits(f.call(t, f.alice.ID, "search_contacts", map[string]any{"query": "quokkacodeword", "include_sensitive": true}))
+	require.Len(t, got, 1)
+	assert.Equal(t, "L-diet", got[0]["matched_field"])
+	assert.Equal(t, "private", got[0]["matched_field_sensitivity"])
+	assert.NotContains(t, got[0], "excerpt")
+	r := f.call(t, f.alice.ID, "search_contacts", map[string]any{"query": "quokkacodeword", "include_sensitive": true})
+	assert.NotContains(t, r.text, "hiddenpayload")
+
+	// Secret: never, even with include_sensitive.
+	assert.Empty(t, hits(f.call(t, f.alice.ID, "search_contacts", map[string]any{"query": "zebracodeword", "include_sensitive": true})))
 }

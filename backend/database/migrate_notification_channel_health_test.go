@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestMigrationsAddNotificationChannelHealth covers 000100 (issue #3157): the
+// TestMigrationsAddNotificationChannelHealth covers 000101 (issue #3157): the
 // table is created empty beside existing delivery data, its unique key and
 // check constraints hold, and the down migration drops only that table.
 func TestMigrationsAddNotificationChannelHealth(t *testing.T) {
@@ -48,7 +48,7 @@ func TestMigrationsAddNotificationChannelHealth(t *testing.T) {
 	assert.Zero(t, n, "deleting the user removes its health rows")
 	require.NoError(t, sqlDB.Close())
 
-	require.NoError(t, MigrateDown(dbPath)) // 000100
+	require.NoError(t, MigrateDown(dbPath)) // 000101
 	db2, err := sql.Open("sqlite", openDSN(dbPath))
 	require.NoError(t, err)
 	defer db2.Close()

@@ -146,6 +146,7 @@ var tablesWithoutModel = map[string]string{
 	"notes_fts":            "FTS5 virtual table maintained by migration triggers; queried with raw SQL only",
 	"activities_fts":       "FTS5 virtual table maintained by migration triggers; queried with raw SQL only",
 	"entities_fts":         "FTS5 virtual table maintained by migration triggers (issue #2472), keyed by entity_id; queried with raw SQL only",
+	"field_values_fts":     "FTS5 virtual table maintained by migration triggers (issue #3158), rowid = field_values.id; queried with raw SQL only",
 	"data_backfills":       "startup-backfill bookkeeping written with raw SQL by atrest/ and services/unicode_nfc_backfill.go",
 	"data_encryption_keys": "at-rest DEK envelope store, raw SQL only in atrest/ (kept out of GORM on purpose)",
 }

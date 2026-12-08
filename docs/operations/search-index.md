@@ -8,8 +8,8 @@ description: Rebuild the full-text search index.
 # Rebuilding the full-text search index
 
 Full-text search (`GET /api/v1/search`, and `GET /contacts?search=`) is served
-by four SQLite FTS5 virtual tables — `contacts_fts`, `notes_fts`,
-`activities_fts`, `entities_fts` — kept in sync with the base tables by SQL
+by five SQLite FTS5 virtual tables — `contacts_fts`, `notes_fts`,
+`activities_fts`, `entities_fts`, `field_values_fts` — kept in sync with the base tables by SQL
 triggers (migrations `000007`, `000010`, `000020`, and `000094` for entities).
 The index is **derived data**: it holds nothing that is not reconstructable
 from `contacts`, `notes`, `activities`, and `entities`, so it can be rebuilt at any time and a rebuild always converges
@@ -28,12 +28,44 @@ Reusable entities (organisations, places, pets; issue
 [#2472](https://github.com/DrewBrunning/mycorrhizal-crm/issues/2472)) are the
 fourth category. `entities_fts` indexes the entity **name only**: `entities.core`
 is encrypted at rest, so a trigger could only see ciphertext, and custom field
-values are never indexed. It is keyed by `entity_id` rather than rowid (the
+values are indexed separately (`field_values_fts`, below). It is keyed by `entity_id` rather than rowid (the
 entity id is a TEXT UUID and its rowid is not stable across `VACUUM`).
 Migration `000094` backfills it from the existing live entities, so no rebuild
 is needed when upgrading. The owner's search returns entities of every
 sensitivity (ADR 0043 decision 4); the MCP `search_contacts` tool never returns
 them.
+
+## Custom-field values (issue #3158)
+
+`field_values_fts` (migration `000100`) indexes custom-field **values** so a
+contact or entity is found by "which school" or "vegetarian". What is indexed,
+and what a search may return, depends on the field definition's sensitivity:
+
+| Definition | Indexed? | Hit returned | Never returned |
+|---|---|---|---|
+| `normal` | yes | contact/entity, `matched_field` (the field's current label), `matched_field_sensitivity: "normal"`, `excerpt` (≤160 characters of the matching element) | — |
+| `private` | yes, but only matched on surfaces that may see private values (REST owner view, MCP `include_sensitive=true`) | contact/entity with `matched_field` and `matched_field_sensitivity: "private"` — label only | the value, an excerpt, a snippet; on a surface without private access the contact is not returned at all and nothing reveals the value exists |
+| `secret` | **never** — the value is not in the index | nothing | everything |
+| retired (ADR 0046) | no — retiring removes the rows, restoring re-adds them | nothing | — |
+
+Typed values: an enum is found by its label; a date by its stored form and its
+written form (`2024-03-05`, `March 5 2024`; a year-less `--12-25` by `December
+25`); a number by its digits; a boolean by `yes`/`true` or `no`/`false`; every
+element of a multi-value is indexed. Both contacts (REST `GET /search`, MCP
+`search_contacts`) and entities (REST only) are covered. Hits found only
+through a custom field follow the name/email/phone hits in the same section and
+paginate with the same `limit`/`offset`.
+
+The index is trigger-maintained like the others (a value write, and a
+definition's sensitivity/retired/type change, re-derive the rows in the same
+transaction), so there is no window in which a value that just became `secret`
+is still searchable. A rename needs no reindex: the label is read live at query
+time, and so are the definition's current sensitivity and retired state — a
+stale row cannot widen what a surface sees. `CheckSearchIndexConsistency`
+reports an index row for a value the source view would not index (a secret or
+retired value) as an `orphan_in_index` divergence. The rebuild (below) repopulates
+it from the same view and reports `field_values` in `indexed`. Upgrading needs no
+rebuild: migration `000100` backfills existing values.
 
 This document is the operator procedure for that rebuild (SEARCH-01, issue
 [#461](https://github.com/DrewBrunning/mycorrhizal-crm/issues/461)).
@@ -85,7 +117,7 @@ curl -fsS -X POST https://<host>/api/v1/admin/search/rebuild \
 ```json
 {
   "message": "Search index rebuilt",
-  "indexed": { "contacts": 1284, "notes": 4021, "activities": 903, "entities": 37 }
+  "indexed": { "contacts": 1284, "notes": 4021, "activities": 903, "entities": 37, "field_values": 212 }
 }
 ```
 
@@ -105,7 +137,7 @@ terminal open.
 
 ```sh
 cd backend && go run ./cmd/backfill-search-index -db "$SQLITE_DB_PATH"
-# → Search index rebuilt successfully: contacts=1284 notes=4021 activities=903 entities=37
+# → Search index rebuilt successfully: contacts=1284 notes=4021 activities=903 entities=37 field_values=212
 ```
 
 Same rebuild, same guarantees. This path is for a developer or an operator who
@@ -113,8 +145,8 @@ runs the binary directly rather than in the shipped container.
 
 ## Guarantees
 
-- **All four indexes, every time.** `contacts_fts`, `notes_fts`,
-  `activities_fts`, and `entities_fts` are rebuilt together. A zero count means "no live rows of
+- **All five indexes, every time.** `contacts_fts`, `notes_fts`,
+  `activities_fts`, `entities_fts`, and `field_values_fts` are rebuilt together. A zero count means "no live rows of
   that kind", never "that index was skipped".
 
 - **Atomic — never a partial index.** The whole rebuild (clear + repopulate

@@ -3092,11 +3092,14 @@ export type SearchActivityHit = {
 export type SearchContactHit = {
   archived?: boolean;
   birthday?: string;
+  excerpt?: string;
   firstname?: string;
   fn?: string;
   id?: number;
   lastname?: string;
-  matched_on?: ('name' | 'organization' | 'email' | 'phone' | 'address')[];
+  matched_field?: string;
+  matched_field_sensitivity?: 'normal' | 'private';
+  matched_on?: ('name' | 'organization' | 'email' | 'phone' | 'address' | 'custom_field')[];
   nickname?: string;
   org?: string;
   photo?: string;
@@ -3108,9 +3111,12 @@ export type SearchContactHit = {
 };
 
 export type SearchEntityHit = {
+  excerpt?: string;
   id?: string;
   kind?: 'organisation' | 'place' | 'pet';
-  matched_on?: 'name'[];
+  matched_field?: string;
+  matched_field_sensitivity?: 'normal' | 'private';
+  matched_on?: ('name' | 'custom_field')[];
   name?: string;
   sensitivity?: 'normal' | 'private' | 'secret';
 };

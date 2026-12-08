@@ -37,7 +37,7 @@ What each colour theme is for, and which system settings the app follows: [Acces
 
 ## Custom Field Names
 
-Define custom fields that appear on all your contacts for tracking information that doesn't fit into the standard contact fields. You can change the order of the custom fields, though they will always be displayed after the standard fields. Deleting a custom field retires it and keeps its data, so you can restore it later; permanently deleting (purging) a retired field destroys its values and cannot be undone.
+Define custom fields that appear on all your contacts for tracking information that doesn't fit into the standard contact fields. You can change the order of the custom fields, though they will always be displayed after the standard fields. **Retire** a custom field to hide it from forms, search and exports while keeping its data; it moves to the **Retired fields** list, where you can **Restore** it later. **Delete permanently** (purge) destroys a retired field's values and cannot be undone; you must type the field key to confirm.
 
 Give related fields the same optional **Group** (for example "Travel profile") and the contact page shows them together under that heading; on Android each group is its own drill-down. A group is only a shared label: renaming or clearing it moves no data, and fields with no group appear under "Custom fields".
 

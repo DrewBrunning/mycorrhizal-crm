@@ -8,8 +8,10 @@ import {
   fieldValueToDisplay,
   getFieldDefinitions,
   isEditorValueEmpty,
+  purgeFieldDefinition,
   reorderFieldDefinitions,
   replaceContactFieldValues,
+  restoreFieldDefinition,
   wireToEditorValue,
 } from './fieldDefinitions';
 
@@ -216,5 +218,59 @@ describe('field definition API calls', () => {
     expect(url).toContain('/contacts/42/field-values');
     expect(init.method).toBe('PUT');
     expect(result[0].value).toBe('x');
+  });
+  test('getFieldDefinitions drops retired rows unless include_retired is requested', async () => {
+    const active = def({ type: 'string', id: 'a' });
+    const retired = def({ type: 'string', id: 'r', retired_at: '2026-02-01T00:00:00Z' });
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ field_definitions: [active, retired], total: 2, limit: 100 }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const activeOnly = await getFieldDefinitions(100);
+    expect(activeOnly.field_definitions.map((d) => d.id)).toEqual(['a']);
+    expect(fetchMock.mock.calls[0][0]).not.toContain('include_retired');
+
+    const all = await getFieldDefinitions(100, { includeRetired: true });
+    expect(all.field_definitions.map((d) => d.id)).toEqual(['a', 'r']);
+    expect(fetchMock.mock.calls[1][0]).toContain('include_retired=true');
+  });
+
+  test('restoreFieldDefinition POSTs to /restore and unwraps the definition', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ message: 'ok', field_definition: { id: 'f1' } }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(restoreFieldDefinition('f1')).resolves.toEqual({ id: 'f1' });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/field-definitions/f1/restore');
+    expect(init.method).toBe('POST');
+  });
+
+  test('purgeFieldDefinition DELETEs /purge with the confirm key and returns the count', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ message: 'ok', values_deleted: 3 }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(purgeFieldDefinition('f1', 'my key&x')).resolves.toBe(3);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/field-definitions/f1/purge?confirm=my+key%26x');
+    expect(init.method).toBe('DELETE');
+  });
+
+  test('restore and purge reject with the parsed error on a failed response', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({ error: { code: 'CONFLICT', message: 'nope' } }),
+      }),
+    );
+    await expect(restoreFieldDefinition('f1')).rejects.toThrow('nope');
+    await expect(purgeFieldDefinition('f1', 'k')).rejects.toThrow('nope');
   });
 });

@@ -250,12 +250,12 @@
       "expected_growth": "constant",
       "profiles": {
         "smoke": {
-          "queries": 4,
+          "queries": 6,
           "result_size": 10,
           "row_scale": 350
         },
         "typical": {
-          "queries": 4,
+          "queries": 6,
           "result_size": 10,
           "row_scale": 945
         }

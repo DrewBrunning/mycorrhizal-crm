@@ -1992,11 +1992,29 @@
       "add": "Aggiungi",
       "moveUp": "Sposta {{name}} in alto",
       "moveDown": "Sposta {{name}} in basso",
-      "deleteDialog": {
-        "title": "Elimina Campo Personalizzato",
-        "message": "Sei sicuro di voler eliminare il campo \"{{fieldName}}\"? Questo elimina definitivamente i valori salvati in questo campo per tutti i contatti e non può essere annullato.",
+      "retire": "Ritira",
+      "retireAria": "Ritira {{name}}",
+      "retireDialog": {
+        "title": "Ritira campo",
+        "message": "Ritirare «{{fieldName}}»? Scompare da moduli, ricerca ed esportazioni, ma tutti i valori vengono conservati. Puoi ripristinarlo in qualsiasi momento da Campi ritirati.",
         "cancel": "Annulla",
-        "confirm": "Elimina"
+        "confirm": "Ritira"
+      },
+      "retired": {
+        "title": "Campi ritirati",
+        "description": "I campi ritirati sono nascosti ovunque ma mantengono i loro valori. Ripristinane uno per riaverlo, oppure eliminalo definitivamente.",
+        "restore": "Ripristina",
+        "restoreAria": "Ripristina {{name}}",
+        "purge": "Elimina definitivamente",
+        "purgeAria": "Elimina {{name}} definitivamente"
+      },
+      "purgeDialog": {
+        "title": "Elimina campo definitivamente",
+        "warning": "Eliminando «{{fieldName}}» definitivamente si cancellano il campo e tutti i valori salvati al suo interno, su tutti i record. L’operazione non si può annullare.",
+        "backupHint": "Valuta di esportare prima i dati del tuo account. Poi digita la chiave del campo per confermare.",
+        "confirmLabel": "Digita {{key}} per confermare",
+        "cancel": "Annulla",
+        "confirm": "Elimina definitivamente"
       }
     },
     "contactFields": {
@@ -2970,12 +2988,17 @@
     "sensitivitySecret": "Segreta",
     "createSuccess": "Campo personalizzato creato.",
     "updateSuccess": "Campo personalizzato aggiornato.",
-    "deleteSuccess": "Campo personalizzato eliminato.",
     "saveError": "Salvataggio del campo personalizzato non riuscito.",
     "appliesTo": "Si applica a",
     "targets": {
       "contact": "Contatto"
-    }
+    },
+    "retireSuccess": "Campo personalizzato ritirato.",
+    "restoreSuccess": "Campo personalizzato ripristinato.",
+    "purgeSuccess": "Campo eliminato definitivamente.",
+    "purgeSuccessCount_one": "Campo eliminato definitivamente insieme a {{count}} valore.",
+    "purgeSuccessCount_many": "Campo eliminato definitivamente insieme a {{count}} di valori.",
+    "purgeSuccessCount_other": "Campo eliminato definitivamente insieme a {{count}} valori."
   },
   "preference": {
     "title": "Preferenze",
