@@ -5,6 +5,7 @@ import com.mycorrhizal.crm.model.network.ContactFieldValuesInput
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldDefinitionInput
 import com.mycorrhizal.crm.model.network.FieldValue
+import com.mycorrhizal.crm.model.network.activeOnly
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.network.toApiError
 import javax.inject.Inject
@@ -13,8 +14,10 @@ import javax.inject.Inject
 class FieldDefinitionRepositoryImpl @Inject constructor(private val apiClient: ApiClient) :
     FieldDefinitionRepository {
 
-    override suspend fun list(limit: Int?): Result<List<FieldDefinition>> =
-        apiClient.listFieldDefinitions(limit).mapError().map { it.definitions }
+    override suspend fun list(limit: Int?, includeRetired: Boolean): Result<List<FieldDefinition>> =
+        apiClient.listFieldDefinitions(limit, includeRetired).mapError().map { response ->
+            if (includeRetired) response.definitions else response.definitions.activeOnly()
+        }
 
     override suspend fun get(id: String): Result<FieldDefinition> =
         apiClient.getFieldDefinition(id).mapError()
@@ -27,6 +30,12 @@ class FieldDefinitionRepositoryImpl @Inject constructor(private val apiClient: A
 
     override suspend fun delete(id: String): Result<Unit> =
         apiClient.deleteFieldDefinition(id).mapError()
+
+    override suspend fun restore(id: String): Result<FieldDefinition> =
+        apiClient.restoreFieldDefinition(id).mapError()
+
+    override suspend fun purge(id: String, confirm: String): Result<Unit> =
+        apiClient.purgeFieldDefinition(id, confirm).mapError()
 
     override suspend fun reorder(order: List<String>): Result<List<FieldDefinition>> =
         apiClient.reorderFieldDefinitions(order).mapError().map { it.definitions }

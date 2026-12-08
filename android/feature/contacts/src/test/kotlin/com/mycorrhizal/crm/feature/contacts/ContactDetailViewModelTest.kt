@@ -911,6 +911,47 @@ class ContactDetailViewModelTest {
     }
 
     @Test
+    fun `a retired custom field never reaches the contact page even if the server sent it`() =
+        runTest(
+            mainDispatcherRule.testDispatcher
+        ) {
+            val record =
+                ContactRecordResponse(id = 5, card = Card(name = Name(full = "Dana White")))
+            coEvery { contactRepository.getContact(5) } returns Result.success(record)
+            coEvery { contactRepository.getDeviceLookupKey(5) } returns null
+            every { authRepository.observeSession() } returns flowOf(SessionState())
+            coEvery { fieldDefinitionRepository.list() } returns Result.success(
+                listOf(
+                    FieldDefinition(id = "d1", label = "Coffee order", type = "string"),
+                    FieldDefinition(
+                        id = "d2",
+                        label = "Old",
+                        type = "string",
+                        retiredAt = "2026-12-01T00:00:00Z"
+                    )
+                )
+            )
+            coEvery { fieldDefinitionRepository.contactValues(5) } returns
+                Result.success(emptyList())
+            coEvery { reminderRepository.listCompletions(any()) } returns
+                Result.success(emptyList())
+            stubExternalLinks()
+            stubScore()
+            stubCounts()
+
+            val vm =
+                ContactDetailViewModel(
+                    contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
+                    occasionObligationRepository,
+                    contactImageRepository,
+                    SavedStateHandle(mapOf("contactId" to 5))
+                )
+            advanceUntilIdle()
+
+            assertEquals(listOf("d1"), vm.uiState.value.fieldDefinitions.map { it.id })
+        }
+
+    @Test
     fun `a field-definitions fetch failure does not fail the contact load`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {

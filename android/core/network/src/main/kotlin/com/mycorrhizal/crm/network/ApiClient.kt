@@ -1618,10 +1618,17 @@ class ApiClient(
     suspend fun deleteAttachment(attachmentId: Int): Result<Unit> =
         executeDelete("$PLACEHOLDER_ORIGIN$ATTACHMENTS_PATH/$attachmentId")
 
-    /** GET /api/v1/field-definitions (T84). */
-    suspend fun listFieldDefinitions(limit: Int? = null): Result<FieldDefinitionsResponse> {
+    /**
+     * GET /api/v1/field-definitions (T84). [includeRetired] adds `include_retired=true` (ADR 0046,
+     * the Settings view); it is omitted otherwise, so an older server sees the request it always did.
+     */
+    suspend fun listFieldDefinitions(
+        limit: Int? = null,
+        includeRetired: Boolean = false
+    ): Result<FieldDefinitionsResponse> {
         val urlBuilder = "$PLACEHOLDER_ORIGIN$FIELD_DEFINITIONS_PATH".toHttpUrl().newBuilder()
         limit?.let { urlBuilder.addQueryParameter("limit", it.toString()) }
+        if (includeRetired) urlBuilder.addQueryParameter("include_retired", "true")
         return executeGet(urlBuilder.build().toString()) { _, body ->
             moshi.adapter(FieldDefinitionsResponse::class.java).fromJson(body)
         }
@@ -1657,9 +1664,31 @@ class ApiClient(
             moshi.adapter(FieldDefinition::class.java).fromJson(body)
         }
 
-    /** DELETE /api/v1/field-definitions/{id} (issue #830) — FieldValues cascade server-side. */
+    /**
+     * DELETE /api/v1/field-definitions/{id} — ADR 0046: this now RETIRES the definition; its values
+     * are kept and the key stays reserved. [purgeFieldDefinition] is the destructive path.
+     */
     suspend fun deleteFieldDefinition(id: String): Result<Unit> =
         executeDelete("$PLACEHOLDER_ORIGIN$FIELD_DEFINITIONS_PATH/$id")
+
+    /** POST /api/v1/field-definitions/{id}/restore (ADR 0046) — wrapped `{ message, field_definition }`. */
+    suspend fun restoreFieldDefinition(id: String): Result<FieldDefinition> =
+        executePostEmpty("$FIELD_DEFINITIONS_PATH/$id/restore") { _, body ->
+            moshi.adapter(CreateFieldDefinitionResponse::class.java).fromJson(body)?.fieldDefinition
+        }
+
+    /**
+     * DELETE /api/v1/field-definitions/{id}/purge?confirm=<key> (ADR 0046) — permanently deletes a
+     * RETIRED definition and all its values. [confirm] must equal the definition's key (a mismatch
+     * is a 400, an active definition a 409). The key is URL-encoded by the query builder.
+     */
+    suspend fun purgeFieldDefinition(id: String, confirm: String): Result<Unit> {
+        val url = "$PLACEHOLDER_ORIGIN$FIELD_DEFINITIONS_PATH/$id/purge".toHttpUrl().newBuilder()
+            .addQueryParameter("confirm", confirm)
+            .build()
+            .toString()
+        return executeDelete(url)
+    }
 
     /**
      * PUT /api/v1/field-definitions/reorder (issue #1210) — persists the user's display order.

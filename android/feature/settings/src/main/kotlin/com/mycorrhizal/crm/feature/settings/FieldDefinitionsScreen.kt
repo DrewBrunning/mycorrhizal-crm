@@ -2,14 +2,19 @@ package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -17,6 +22,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.DragHandle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,12 +44,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -56,7 +66,9 @@ import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import kotlin.math.roundToInt
@@ -69,7 +81,8 @@ import kotlin.math.roundToInt
  *
  * Issue #1775: a row is now tap-to-edit with one visible action (a drag handle). Reordering is
  * by drag, with move up/down as visible buttons (WCAG 2.5.7, #3213) and TalkBack custom
- * actions; delete moved into the edit screen. The metadata is plain readable text, not disabled chips, and the raw vCard property
+ * actions; retire (formerly delete) moved into the edit screen; retired definitions (ADR 0046, issue #3375) sit in a
+ * separate section with Restore and Delete permanently. The metadata is plain readable text, not disabled chips, and the raw vCard property
  * name is no longer shown here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,6 +95,7 @@ fun FieldDefinitionsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var purging by remember { mutableStateOf<FieldDefinition?>(null) }
 
     // Reload when the screen re-enters composition, so a delete performed on the edit screen
     // (issue #1775) is reflected when we come back.
@@ -126,7 +140,7 @@ fun FieldDefinitionsScreen(
                 when {
                     state.isLoading && state.definitions.isEmpty() -> LoadingSkeleton()
 
-                    state.definitions.isEmpty() && state.error == null ->
+                    state.definitions.isEmpty() && state.retired.isEmpty() && state.error == null ->
                         EmptyState(
                             title = stringResource(R.string.settings_custom_fields_empty),
                             body = stringResource(R.string.settings_custom_fields_empty_body),
@@ -134,7 +148,7 @@ fun FieldDefinitionsScreen(
                             onAction = onCreate
                         )
 
-                    state.definitions.isEmpty() && state.error != null ->
+                    state.definitions.isEmpty() && state.retired.isEmpty() && state.error != null ->
                         state.error?.let { error ->
                             ErrorState(error = error, onRetry = viewModel::load)
                         }
@@ -159,10 +173,54 @@ fun FieldDefinitionsScreen(
                                     onEdit = { onEdit(definition.id) }
                                 )
                             }
+                            if (state.retired.isNotEmpty()) {
+                                item(key = "retired-header") { RetiredSectionHeader() }
+                                items(state.retired, key = { "retired-${it.id}" }) { definition ->
+                                    RetiredFieldRow(
+                                        definition = definition,
+                                        busy = state.busyId != null,
+                                        onRestore = { viewModel.restore(definition.id) },
+                                        onPurge = { purging = definition }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    purging?.let { definition ->
+        // Re-resolve from state so the dialog closes if the row is gone (purged or restored).
+        if (state.retired.none { it.id == definition.id }) {
+            purging = null
+        } else {
+            PurgeFieldDialog(
+                definition = definition,
+                busy = state.busyId != null,
+                onConfirm = { typed ->
+                    viewModel.purge(definition.id, typed)
+                    purging = null
+                },
+                onDismiss = { purging = null }
+            )
+        }
+    }
+
+    val noticeMessage = when (val notice = state.notice) {
+        is FieldLifecycleNotice.Restored ->
+            stringResource(R.string.settings_custom_fields_restored_notice, notice.label)
+
+        is FieldLifecycleNotice.Purged ->
+            stringResource(R.string.settings_custom_fields_purged_notice, notice.label)
+
+        null -> null
+    }
+    noticeMessage?.let { message ->
+        LaunchedEffect(message) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.onNoticeShown()
         }
     }
 
@@ -175,6 +233,169 @@ fun FieldDefinitionsScreen(
             viewModel.onErrorShown()
         }
     }
+}
+
+/** ADR 0046: the "Retired fields" section heading, announced as a heading to TalkBack. */
+@Composable
+private fun RetiredSectionHeader() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)
+            .testTag("retired-fields-header")
+    ) {
+        Text(
+            text = stringResource(R.string.settings_custom_fields_retired_section),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() }
+        )
+        Text(
+            text = stringResource(R.string.settings_custom_fields_retired_section_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
+ * A retired definition (ADR 0046): no edit, no reordering — only Restore and Delete permanently,
+ * each a 48dp target with the field's name in its TalkBack label. The row announces its state.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RetiredFieldRow(
+    definition: FieldDefinition,
+    busy: Boolean,
+    onRestore: () -> Unit,
+    onPurge: () -> Unit
+) {
+    val label = definition.label.orEmpty()
+    val retiredState = stringResource(R.string.settings_custom_fields_retired_state)
+    val restoreLabel = stringResource(R.string.settings_custom_fields_restore_named, label)
+    val purgeLabel = stringResource(R.string.settings_custom_fields_purge_named, label)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("retired-field-${definition.id}")
+    ) {
+        Column(
+            modifier = Modifier.semantics(mergeDescendants = true) {
+                stateDescription = retiredState
+            }
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = metadataSummary(definition),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(
+                onClick = onRestore,
+                enabled = !busy,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = restoreLabel }
+                    .focusRing()
+            ) {
+                Text(stringResource(R.string.settings_custom_fields_restore))
+            }
+            TextButton(
+                onClick = onPurge,
+                enabled = !busy,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = purgeLabel }
+                    .focusRing()
+            ) {
+                Text(
+                    stringResource(R.string.settings_custom_fields_purge),
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}
+
+/**
+ * ADR 0046 decision 3: permanent deletion needs a deliberate second step. The irreversible
+ * warning is always visible and the destructive button stays disabled until the user has typed
+ * the field's key exactly (trimmed), so a stray tap can never purge.
+ */
+@Composable
+private fun PurgeFieldDialog(
+    definition: FieldDefinition,
+    busy: Boolean,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val key = definition.key.orEmpty()
+    var typed by remember(definition.id) { mutableStateOf("") }
+    val matches = key.isNotEmpty() && typed.trim() == key
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_custom_fields_purge_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(
+                        R.string.settings_custom_fields_purge_warning,
+                        definition.label.orEmpty()
+                    )
+                )
+                ThemedOutlinedTextField(
+                    value = typed,
+                    onValueChange = { typed = it },
+                    singleLine = true,
+                    label = {
+                        Text(stringResource(R.string.settings_custom_fields_purge_confirm_field))
+                    },
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                R.string.settings_custom_fields_purge_confirm_prompt,
+                                key
+                            )
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("purge-confirm-input")
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = matches && !busy,
+                onClick = { onConfirm(typed) },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("purge-confirm").focusRing()
+            ) {
+                Text(
+                    stringResource(R.string.settings_custom_fields_purge),
+                    color = if (matches) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    }
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp).focusRing()
+            ) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
 }
 
 @Composable

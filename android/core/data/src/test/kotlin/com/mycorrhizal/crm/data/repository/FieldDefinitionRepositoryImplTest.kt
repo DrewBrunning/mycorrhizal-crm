@@ -25,7 +25,7 @@ class FieldDefinitionRepositoryImplTest {
 
     @Test
     fun `list unwraps the definitions list on success`() = runTest {
-        coEvery { apiClient.listFieldDefinitions(null) } returns Result.success(
+        coEvery { apiClient.listFieldDefinitions(null, false) } returns Result.success(
             FieldDefinitionsResponse(
                 fieldDefinitions = listOf(FieldDefinition(id = "d1", label = "Coffee order"))
             )
@@ -38,11 +38,53 @@ class FieldDefinitionRepositoryImplTest {
     }
 
     @Test
+    fun `list drops a retired row a server sent anyway so forms never see it`() = runTest {
+        coEvery { apiClient.listFieldDefinitions(null, false) } returns Result.success(
+            FieldDefinitionsResponse(
+                fieldDefinitions = listOf(
+                    FieldDefinition(id = "a"),
+                    FieldDefinition(id = "r", retiredAt = "2026-12-01T00:00:00Z")
+                )
+            )
+        )
+
+        assertEquals(listOf("a"), repository.list().getOrThrow().map { it.id })
+    }
+
+    @Test
+    fun `list with includeRetired keeps retired rows for Settings`() = runTest {
+        coEvery { apiClient.listFieldDefinitions(null, true) } returns Result.success(
+            FieldDefinitionsResponse(
+                fieldDefinitions = listOf(
+                    FieldDefinition(id = "a"),
+                    FieldDefinition(id = "r", retiredAt = "2026-12-01T00:00:00Z")
+                )
+            )
+        )
+
+        val result = repository.list(includeRetired = true).getOrThrow()
+
+        assertEquals(listOf("a", "r"), result.map { it.id })
+    }
+
+    @Test
+    fun `restore and purge delegate and normalize errors`() = runTest {
+        coEvery { apiClient.restoreFieldDefinition("d1") } returns
+            Result.success(FieldDefinition(id = "d1"))
+        coEvery { apiClient.purgeFieldDefinition("d1", "k") } returns Result.success(Unit)
+        coEvery { apiClient.purgeFieldDefinition("d2", "k") } returns
+            Result.failure(ApiError.Server(500, "boom"))
+
+        assertEquals("d1", repository.restore("d1").getOrThrow().id)
+        assertTrue(repository.purge("d1", "k").isSuccess)
+        assertTrue(repository.purge("d2", "k").exceptionOrNull() is ApiError)
+        coVerify { apiClient.purgeFieldDefinition("d1", "k") }
+    }
+
+    @Test
     fun `list failure is normalized through mapError`() = runTest {
         coEvery {
-            apiClient.listFieldDefinitions(
-                null
-            )
+            apiClient.listFieldDefinitions(null, false)
         } returns Result.failure(ApiError.Server(500, "boom"))
 
         val result = repository.list()

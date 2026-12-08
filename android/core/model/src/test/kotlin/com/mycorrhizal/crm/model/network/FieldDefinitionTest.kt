@@ -241,4 +241,19 @@ class FieldDefinitionTest {
         )
         assertEquals(true, set.contains(""""group":"Travel""""))
     }
+
+    @Test
+    fun `a definition without retiredAt is active and activeOnly drops only retired ones`() {
+        val active = FieldDefinition(id = "a")
+        val retired = FieldDefinition(id = "r", retiredAt = "2026-12-01T00:00:00Z")
+        val blank = FieldDefinition(id = "b", retiredAt = "")
+
+        org.junit.Assert.assertFalse(active.isRetired)
+        org.junit.Assert.assertTrue(retired.isRetired)
+        org.junit.Assert.assertFalse(blank.isRetired)
+        org.junit.Assert.assertEquals(
+            listOf("a", "b"),
+            listOf(active, retired, blank).activeOnly().map { it.id }
+        )
+    }
 }

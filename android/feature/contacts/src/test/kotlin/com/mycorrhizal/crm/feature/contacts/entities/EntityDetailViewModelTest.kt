@@ -114,6 +114,25 @@ class EntityDetailViewModelTest {
         }
 
     @Test
+    fun `a retired custom field never reaches the entity page`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { definitions.list(any()) } returns Result.success(
+                listOf(
+                    FieldDefinition(id = "d1", label = "Industry", target = "organisation"),
+                    FieldDefinition(
+                        id = "d2",
+                        label = "Old",
+                        target = "organisation",
+                        retiredAt = "2026-12-01T00:00:00Z"
+                    )
+                )
+            )
+            val vm = vm()
+            advanceUntilIdle()
+            assertEquals(listOf("d1"), vm.uiState.value.fieldDefinitions.map { it.id })
+        }
+
+    @Test
     fun `a missing entity is reported as not found`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { repository.get("e1") } returns
             Result.failure(ApiError.Client(404, "gone"))
