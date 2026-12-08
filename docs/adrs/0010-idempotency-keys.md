@@ -51,6 +51,9 @@ It is **one** thing, installed once on the whole authenticated group
 every current and future keyed `POST` is covered with no per-route wiring, and an un-keyed request is
 byte-for-byte unaffected.
 
+- **Shared implementation** — the claim/replay/settle logic lives in `backend/internal/idempotency`
+  (issue #3349, ADR 0047 §3); the middleware and the MCP write tools both call it, so the 422/409
+  semantics below are one code path.
 - **Claim** — `INSERT ... ON CONFLICT DO NOTHING` into `idempotency_keys`, keyed by
   `(user_id, idempotency_key)` (unique index — the claim is race-safe, no error-string sniffing).
 - **First caller** — runs the handler, captures the response, and on a 2xx stores

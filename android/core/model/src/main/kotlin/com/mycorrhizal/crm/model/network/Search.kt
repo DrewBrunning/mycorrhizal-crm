@@ -8,7 +8,7 @@ import com.squareup.moshi.JsonClass
  * search across notes, activities and (#2472) reusable entities. The response's `contacts` group
  * is deliberately never rendered — T87 discards it as a list, since the contact list's own
  * `?search=` query (T85, FTS) is the sole authority for contact results; rendering both would show
- * two disagreeing contact lists on one screen. Only each hit's id and `matched_on` (#2630) are
+ * two disagreeing contact lists on one screen. Only each hit's id and `matched_on` (#2630) and custom-field match (#3360) are
  * read, to label the contact list's own rows with why they matched ([matchedOnByContactId]).
  */
 @JsonClass(generateAdapter = true)
@@ -30,6 +30,38 @@ data class SearchResult(
     fun matchedOnByContactId(): Map<Int, List<String>> = contacts
         .filter { it.id != 0 && !it.matchedOn.isNullOrEmpty() }
         .associate { it.id to it.matchedOn.orEmpty() }
+
+    /** Contact id -> the custom field the query matched (#3360); only displayable matches. */
+    fun customFieldMatchByContactId(): Map<Int, CustomFieldMatch> = contacts
+        .filter { it.id != 0 }
+        .mapNotNull { hit -> hit.customFieldMatch()?.let { hit.id to it } }
+        .toMap()
+}
+
+/**
+ * A search hit's custom-field match, already reduced to what may be displayed (#3158 / #3360):
+ * [label] is the field definition's current label; [excerpt] is set only for a `normal` field.
+ */
+data class CustomFieldMatch(val label: String, val excerpt: String?)
+
+/** Wire token of a `normal` custom field (the only one whose value may be excerpted). */
+private const val CUSTOM_FIELD_NORMAL = "normal"
+private const val CUSTOM_FIELD_SECRET = "secret"
+
+/**
+ * Fail-safe reduction of the wire triple: secret never shows (the server never sends it; this is
+ * defence in depth), the excerpt shows only for an explicit `normal`, so a missing or unknown
+ * sensitivity degrades to label-only.
+ */
+private fun customFieldMatchOf(
+    field: String?,
+    sensitivity: String?,
+    excerpt: String?
+): CustomFieldMatch? {
+    val label = field?.trim().orEmpty()
+    if (label.isEmpty() || sensitivity == CUSTOM_FIELD_SECRET) return null
+    val shown = excerpt?.trim()?.takeIf { it.isNotEmpty() && sensitivity == CUSTOM_FIELD_NORMAL }
+    return CustomFieldMatch(label, shown)
 }
 
 /**
@@ -41,8 +73,17 @@ data class SearchResult(
 @JsonClass(generateAdapter = true)
 data class SearchContactHit(
     val id: Int = 0,
-    @Json(name = "matched_on") val matchedOn: List<String>? = null
-)
+    @Json(name = "matched_on") val matchedOn: List<String>? = null,
+    /** Custom field the query matched (#3158): its current label; null from an older server. */
+    @Json(name = "matched_field") val matchedField: String? = null,
+    /** `normal` or `private`; absent from an older server. */
+    @Json(name = "matched_field_sensitivity") val matchedFieldSensitivity: String? = null,
+    /** Excerpt of the matched value, sent only for a `normal` field. */
+    val excerpt: String? = null
+) {
+    fun customFieldMatch(): CustomFieldMatch? =
+        customFieldMatchOf(matchedField, matchedFieldSensitivity, excerpt)
+}
 
 /** One matched reusable entity; `kind` and `sensitivity` are the wire tokens (see [EntityKind]). */
 @JsonClass(generateAdapter = true)
@@ -52,8 +93,15 @@ data class SearchEntityHit(
     val name: String = "",
     val sensitivity: String = "normal",
     /** Always `["name"]` from a server that reports it (#2630); null from an older one. */
-    @Json(name = "matched_on") val matchedOn: List<String>? = null
-)
+    @Json(name = "matched_on") val matchedOn: List<String>? = null,
+    /** See [SearchContactHit.matchedField] (#3158). */
+    @Json(name = "matched_field") val matchedField: String? = null,
+    @Json(name = "matched_field_sensitivity") val matchedFieldSensitivity: String? = null,
+    val excerpt: String? = null
+) {
+    fun customFieldMatch(): CustomFieldMatch? =
+        customFieldMatchOf(matchedField, matchedFieldSensitivity, excerpt)
+}
 
 /** One matched note (backend embeds `models.Note`, gorm.Model identity keys serialize PascalCase). */
 @JsonClass(generateAdapter = true)

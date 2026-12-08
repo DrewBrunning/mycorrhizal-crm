@@ -92,6 +92,7 @@ import com.mycorrhizal.crm.model.network.BulkActions
 import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactSummary
+import com.mycorrhizal.crm.model.network.CustomFieldMatch
 import com.mycorrhizal.crm.model.network.SearchActivityHit
 import com.mycorrhizal.crm.model.network.SearchEntityHit
 import com.mycorrhizal.crm.model.network.SearchNoteHit
@@ -249,6 +250,9 @@ fun ContactListScreenContent(
     var search by rememberSaveable { mutableStateOf(uiState.searchQuery) }
     val matchedOnByContact = remember(uiState.searchResult, uiState.searchQuery) {
         uiState.matchedOnByContact()
+    }
+    val customFieldByContact = remember(uiState.searchResult, uiState.searchQuery) {
+        uiState.customFieldMatchByContact()
     }
     // M23: inline bulk-selection mode (web parity). The selection *set* lives in the
     // ViewModel so filter changes can clear it; this flag is pure screen chrome.
@@ -523,6 +527,7 @@ fun ContactListScreenContent(
                             isMe = uiState.selfContactVCardUid != null &&
                                 contact.uid == uiState.selfContactVCardUid,
                             matchedOn = matchedOnByContact[contact.id].orEmpty(),
+                            customFieldMatch = customFieldByContact[contact.id],
                             onToggleFavorite = { onToggleFavorite(contact) },
                             onClick = {
                                 if (selectMode) {
@@ -1222,6 +1227,8 @@ fun ContactListItem(
     // #2630: the fields the active search matched on this contact (backend `matched_on`);
     // empty when not searching or the server did not say.
     matchedOn: List<String> = emptyList(),
+    // #3360: the custom field the search matched (label, plus an excerpt only for a normal field).
+    customFieldMatch: CustomFieldMatch? = null,
     // Issue #212: the per-row favorite toggle (web #173). Tapping the star
     // must never navigate into the detail page — the nested clickable's own
     // handler consumes the tap before the row's combinedClickable sees it
@@ -1361,6 +1368,7 @@ fun ContactListItem(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            SearchCustomFieldMatchLines(customFieldMatch)
         }
         // Issue #212: the always-visible star toggle. Filled when favorite,
         // outlined otherwise; labeled with the contact's name so TalkBack
@@ -1514,6 +1522,7 @@ private fun SearchEntitiesSection(entities: List<SearchEntityHit>, onOpenEntity:
                         Column {
                             Text(stringResource(entityKindOneRes(hit.kind)))
                             searchMatchedOnLabel(hit.matchedOn)?.let { Text(it) }
+                            SearchCustomFieldMatchLines(hit.customFieldMatch())
                         }
                     },
                     modifier = Modifier.clickable { onOpenEntity(hit.id) }
@@ -1597,6 +1606,35 @@ private fun SearchActivityRow(activity: SearchActivityHit, onContactClick: (Int)
                 text = date,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * "Matched in <field label>" plus, for a normal field only, the excerpt (#3360). The lines sit in
+ * the clickable row, which merges its descendants, so TalkBack reads the reason with the row.
+ */
+@Composable
+internal fun SearchCustomFieldMatchLines(match: CustomFieldMatch?) {
+    if (match == null) return
+    Column {
+        Text(
+            text = stringResource(R.string.contacts_search_matched_in_field, match.label),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("search-custom-field-label")
+        )
+        match.excerpt?.let { excerpt ->
+            Text(
+                text = excerpt,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("search-custom-field-excerpt")
             )
         }
     }

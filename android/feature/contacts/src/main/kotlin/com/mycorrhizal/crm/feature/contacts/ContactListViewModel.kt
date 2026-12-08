@@ -16,6 +16,7 @@ import com.mycorrhizal.crm.model.network.BulkOperationResult
 import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactSummary
+import com.mycorrhizal.crm.model.network.CustomFieldMatch
 import com.mycorrhizal.crm.model.network.SearchResult
 import com.mycorrhizal.crm.model.network.Tag
 import com.mycorrhizal.crm.network.ApiClient
@@ -131,6 +132,13 @@ data class ContactListUiState(
         val result = searchResult ?: return emptyMap()
         if (result.query?.trim() != searchQuery.trim()) return emptyMap()
         return result.matchedOnByContactId()
+    }
+
+    /** #3360: the custom field each row matched; same stale-query guard as [matchedOnByContact]. */
+    fun customFieldMatchByContact(): Map<Int, CustomFieldMatch> {
+        val result = searchResult ?: return emptyMap()
+        if (result.query?.trim() != searchQuery.trim()) return emptyMap()
+        return result.customFieldMatchByContactId()
     }
 }
 

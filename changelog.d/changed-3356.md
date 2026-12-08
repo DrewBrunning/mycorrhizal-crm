@@ -1,0 +1,1 @@
+- **Menu and top bar match across screen sizes** ([#3356](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3356)): the phone and tablet menu lists the same pages in the same order and groups as the desktop sidebar, and the top-bar buttons are now at least 44 pixels so they are easier to tap.

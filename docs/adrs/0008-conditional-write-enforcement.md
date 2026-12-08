@@ -128,7 +128,9 @@ for CardDAV requests.
   counter has no clock input, so the second writer's `If-Match` against the pre-first-write revision
   fails. This is the concrete bug the old `etag`-from-`UpdatedAt.Unix()` token could not catch.
 - A tokenless client is exactly as safe (or unsafe) as before — no regression, no new protection.
-- `checkIfMatch` is one shared helper (`backend/controllers/helpers.go`); a new revision-bearing
+- `checkIfMatch` is one shared helper (`backend/controllers/helpers.go`), a thin adapter over
+  `services.CheckIfMatch` (`backend/services/conditional_write.go`, issue #3349) that the MCP write
+  tools call with their `if_match` input so both surfaces return the identical 412; a new revision-bearing
   write handler that forgets to call it silently has no protection. CON-02 (#457) is where a
   router-derived test makes that omission fail CI, the way #371 does for authorization.
 - Concurrency limitation inherited from ADR 0006: two genuinely simultaneous last-writer-wins writers

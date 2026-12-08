@@ -9,6 +9,7 @@ import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
 import { expectValidAriaReferences } from './testSupport/a11y';
+import { expectNoA11yViolations } from './testSupport/axe';
 import { DEFAULT_THEME_ID, getThemeDefinition } from './themes';
 
 // Stub the lazy-load target so these tests exercise only App's wiring to it
@@ -904,4 +905,93 @@ test('below sm Ctrl+K opens the search page (#3048)', async () => {
   fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
   expect(await screen.findByRole('searchbox', { name: 'Search everything' })).toBeInTheDocument();
   expect(window.location.pathname).toBe('/search');
+});
+
+// --- #3356: mobile drawer and bar parity ------------------------------------
+
+// The drawer's destinations in document order, with each section divider as a
+// `---` entry, so order, dividers and labels are all compared.
+function drawerOutline(nav: HTMLElement): string[] {
+  return Array.from(nav.querySelectorAll('li')).flatMap((li) => {
+    if (li.getAttribute('role') === 'separator' || li.querySelector(':scope > hr')) return ['---'];
+    const link = li.querySelector(':scope > a');
+    return link ? [`${link.textContent}|${link.getAttribute('href')}`] : [];
+  });
+}
+
+function openMobileDrawerNav(): HTMLElement {
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+  const paper = document.getElementById('mobile-nav-drawer') as HTMLElement;
+  return within(paper).getByRole('navigation', { name: 'Main navigation', hidden: true });
+}
+
+test.each([375, 600])(
+  'the %ipx drawer lists the same destinations, order and dividers as the 1280px sidebar (#3356)',
+  (width) => {
+    vi.mocked(isAdmin).mockReturnValue(true);
+    setViewportWidth(1280);
+    visit('/settings');
+    const desktop = drawerOutline(screen.getByRole('navigation', { name: 'Main navigation' }));
+    cleanup();
+
+    setViewportWidth(width);
+    visit('/settings');
+    const mobile = drawerOutline(openMobileDrawerNav());
+    expect(desktop.length).toBeGreaterThan(8);
+    expect(desktop).toContain('---');
+    expect(mobile).toEqual(desktop);
+  },
+);
+
+test.each([375, 600, 1280])(
+  'no standalone Logout in the %ipx bar; the account menu carries it (#3356)',
+  (width) => {
+    vi.mocked(isAdmin).mockReturnValue(false);
+    setViewportWidth(width);
+    visit('/');
+    const banner = screen.getByRole('banner');
+    expect(within(banner).queryByRole('button', { name: i18n.t('app.logout') })).toBeNull();
+    fireEvent.click(within(banner).getByRole('button', { name: i18n.t('app.accountMenu') }));
+    expect(screen.getByRole('menuitem', { name: i18n.t('app.logout') })).toBeInTheDocument();
+  },
+);
+
+test('at 375px the bar keeps Contacts and Notes as the only primary icon links, with no section title (#3356)', () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  setViewportWidth(375);
+  visit('/contacts');
+  const banner = screen.getByRole('banner');
+  const names = within(banner)
+    .getAllByRole('link')
+    .map((a) => a.getAttribute('aria-label'))
+    // The brand link is unnamed by aria-label and hidden below `sm` by CSS.
+    .filter((n) => n !== null);
+  expect(names).toEqual(['Contacts', 'Notes', 'Search']);
+  // The bar names no current section: no heading inside it.
+  expect(within(banner).queryByRole('heading')).toBeNull();
+});
+
+test('the mobile drawer adds no second navigation landmark or heading (#3356)', async () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  setViewportWidth(375);
+  visit('/');
+  const before = screen.getAllByRole('heading', { hidden: true }).length;
+  openMobileDrawerNav();
+  expect(screen.getAllByRole('navigation', { hidden: true })).toHaveLength(1);
+  expect(screen.getAllByRole('heading', { hidden: true })).toHaveLength(before);
+  expectValidAriaReferences(document.body);
+  await expectNoA11yViolations(document.getElementById('mobile-nav-drawer') as HTMLElement);
+});
+
+test('closing the mobile drawer with Escape returns focus to the hamburger (#3356)', async () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  setViewportWidth(375);
+  visit('/');
+  const trigger = screen.getByRole('button', { name: 'Open navigation' });
+  trigger.focus();
+  fireEvent.click(trigger);
+  const paper = document.getElementById('mobile-nav-drawer') as HTMLElement;
+  fireEvent.keyDown(paper, { key: 'Escape', code: 'Escape' });
+  await waitFor(() => expect(document.getElementById('mobile-nav-drawer')).toBeNull());
+  await waitFor(() => expect(trigger).toHaveFocus());
 });
