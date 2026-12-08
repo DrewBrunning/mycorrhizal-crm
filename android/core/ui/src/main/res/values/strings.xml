@@ -321,6 +321,11 @@
     <string name="contact_tags_empty">No tags yet</string>
     <string name="contact_tags_add">Add tag</string>
     <string name="contact_export_share_title">Export contact</string>
+    <string name="contact_export_markdown_share">Share as Markdown</string>
+    <string name="contact_export_markdown_save">Save as Markdown</string>
+    <string name="contact_export_markdown_saved">Contact saved as Markdown.</string>
+    <string name="contact_export_markdown_save_failed">Couldn’t save the Markdown file.</string>
+    <string name="contact_export_markdown_share_failed">No app is available to share the Markdown file.</string>
     <!-- Issue #219: client-side pre-check for the profile-photo upload; the
          wording mirrors the backend's AddPhotoToContact rejection. -->
     <string name="profile_picture_error_too_large">Photo is too large. Maximum size is 10 MB.</string>

@@ -1920,6 +1920,100 @@ class ContactDetailViewModelTest {
         io.mockk.coVerify(exactly = 0) { contactRepository.exportContactVcf(any(), any()) }
     }
 
+    // --- Issue #3358: Markdown export ---
+
+    @Test
+    fun `exportMarkdown share emits MarkdownReady with the document and default scope`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val record = ContactRecordResponse(id = 5, card = Card(name = Name(full = "Dana White")))
+        val document = com.mycorrhizal.crm.model.network.ContactMarkdownDocument(
+            "Dana White.md",
+            "# Dana White\n".toByteArray()
+        )
+        coEvery { contactRepository.getContact(5) } returns Result.success(record)
+        coEvery {
+            contactRepository.exportContactMarkdown(
+                5,
+                false
+            )
+        } returns Result.success(document)
+
+        val vm = viewModel(5)
+        advanceUntilIdle()
+        vm.exportMarkdown(MarkdownExportMode.Share)
+        advanceUntilIdle()
+
+        assertEquals(
+            ContactDetailEvent.MarkdownReady(MarkdownExportMode.Share, document),
+            vm.events.value
+        )
+        assertEquals(false, vm.uiState.value.isMutating)
+        // Same default as the vCard export: no sensitive flag, ever.
+        io.mockk.coVerify(exactly = 1) { contactRepository.exportContactMarkdown(5, false) }
+    }
+
+    @Test
+    fun `exportMarkdown save carries the save mode`() = runTest(mainDispatcherRule.testDispatcher) {
+        val record = ContactRecordResponse(id = 5, card = Card(name = Name(full = "Dana White")))
+        val document = com.mycorrhizal.crm.model.network.ContactMarkdownDocument(
+            "d.md",
+            byteArrayOf(1)
+        )
+        coEvery { contactRepository.getContact(5) } returns Result.success(record)
+        coEvery {
+            contactRepository.exportContactMarkdown(
+                5,
+                false
+            )
+        } returns Result.success(document)
+
+        val vm = viewModel(5)
+        advanceUntilIdle()
+        vm.exportMarkdown(MarkdownExportMode.Save)
+        advanceUntilIdle()
+
+        assertEquals(
+            ContactDetailEvent.MarkdownReady(MarkdownExportMode.Save, document),
+            vm.events.value
+        )
+    }
+
+    @Test
+    fun `exportMarkdown not found emits no document and surfaces the error`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val record = ContactRecordResponse(id = 5, card = Card(name = Name(full = "Dana White")))
+        coEvery { contactRepository.getContact(5) } returns Result.success(record)
+        coEvery { contactRepository.exportContactMarkdown(5, false) } returns
+            Result.failure(ApiError.Client(404, "not found"))
+
+        val vm = viewModel(5)
+        advanceUntilIdle()
+        vm.exportMarkdown(MarkdownExportMode.Save)
+        advanceUntilIdle()
+
+        assertEquals(null, vm.events.value)
+        assertEquals("not found", vm.uiState.value.error?.message)
+        assertEquals(false, vm.uiState.value.isMutating)
+    }
+
+    @Test
+    fun `exportMarkdown before the contact loads is a no-op`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { contactRepository.getContact(5) } returns
+            Result.failure(ApiError.Client(404, "not found"))
+
+        val vm = viewModel(5)
+        advanceUntilIdle()
+        vm.exportMarkdown(MarkdownExportMode.Share)
+        advanceUntilIdle()
+
+        assertEquals(null, vm.events.value)
+        io.mockk.coVerify(exactly = 0) { contactRepository.exportContactMarkdown(any(), any()) }
+    }
+
     // --- Issue #219: profile-photo upload ---
 
     @Test

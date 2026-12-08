@@ -67,6 +67,7 @@ import com.mycorrhizal.crm.model.network.ContactFieldVisibilityInput
 import com.mycorrhizal.crm.model.network.ContactImage
 import com.mycorrhizal.crm.model.network.ContactImagesResponse
 import com.mycorrhizal.crm.model.network.ContactMapResponse
+import com.mycorrhizal.crm.model.network.ContactMarkdownDocument
 import com.mycorrhizal.crm.model.network.ContactMergeCommitResponse
 import com.mycorrhizal.crm.model.network.ContactMergePreviewResponse
 import com.mycorrhizal.crm.model.network.ContactMergeRequest
@@ -1477,6 +1478,30 @@ class ApiClient(
         urlBuilder.addQueryParameter("vcard_uid", vcardUid)
         if (version == 3) urlBuilder.addQueryParameter("version", "3")
         return executeGetBytes(urlBuilder.build().toString())
+    }
+
+    /**
+     * GET /api/v1/contacts/{id}/export.md — one contact as a Markdown document (issue #3358,
+     * part of #3154). Follows the single-contact vCard export's sensitivity pattern: private and
+     * secret rows are excluded unless [includeSensitive] sets the same explicit
+     * `include_sensitive=true` flag the bulk exports use. The body is returned verbatim; the
+     * filename comes from the server's `Content-Disposition` (see
+     * [parseContentDispositionFilename]). A foreign or missing contact is a 404 failure with no
+     * document.
+     */
+    suspend fun exportContactMarkdown(
+        id: Int,
+        includeSensitive: Boolean = false
+    ): Result<ContactMarkdownDocument> {
+        val urlBuilder = "$PLACEHOLDER_ORIGIN$CONTACTS_PATH/$id/export.md".toHttpUrl().newBuilder()
+        if (includeSensitive) urlBuilder.addQueryParameter("include_sensitive", "true")
+        return executeGetBytesWithHeaders(urlBuilder.build().toString()).map { (bytes, headers) ->
+            ContactMarkdownDocument(
+                filename = parseContentDispositionFilename(headers["Content-Disposition"])
+                    ?: ContactMarkdownDocument.FALLBACK_FILENAME,
+                bytes = bytes
+            )
+        }
     }
 
     /**
@@ -4448,29 +4473,34 @@ class ApiClient(
     // failure to Result; IOException (network), Moshi (serialization) and any
     // other runtime error all funnel through toApiError(). Narrowing the catch
     // would drop failure modes.
-    @Suppress("TooGenericExceptionCaught")
     private suspend fun executeGetBytes(url: String): Result<ByteArray> =
-        withContext(Dispatchers.IO) {
-            try {
-                val request = Request.Builder().url(url.toHttpUrl()).get().build()
-                val response = okHttpClient.newCall(request).execute()
-                response.use {
-                    val body = it.body
-                    if (!it.isSuccessful) {
-                        val errorBody = body?.string().orEmpty()
-                        return@withContext Result.failure(parseError(it.code, errorBody))
-                    }
-                    val bytes = body?.bytes()
-                    if (bytes == null || bytes.isEmpty()) {
-                        Result.failure(ApiError.Parse("Empty response body"))
-                    } else {
-                        Result.success(bytes)
-                    }
+        executeGetBytesWithHeaders(url).map { it.first }
+
+    /** [executeGetBytes] plus the response headers (issue #3358 reads `Content-Disposition`). */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun executeGetBytesWithHeaders(
+        url: String
+    ): Result<Pair<ByteArray, okhttp3.Headers>> = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder().url(url.toHttpUrl()).get().build()
+            val response = okHttpClient.newCall(request).execute()
+            response.use {
+                val body = it.body
+                if (!it.isSuccessful) {
+                    val errorBody = body?.string().orEmpty()
+                    return@withContext Result.failure(parseError(it.code, errorBody))
                 }
-            } catch (e: Exception) {
-                Result.failure(e.toApiError())
+                val bytes = body?.bytes()
+                if (bytes == null || bytes.isEmpty()) {
+                    Result.failure(ApiError.Parse("Empty response body"))
+                } else {
+                    Result.success(bytes to it.headers)
+                }
             }
+        } catch (e: Exception) {
+            Result.failure(e.toApiError())
         }
+    }
 
     /**
      * Extracts `ceremony_token` and the raw `publicKey` object from the

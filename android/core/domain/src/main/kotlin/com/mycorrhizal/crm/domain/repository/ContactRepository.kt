@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.domain.repository
 import com.mycorrhizal.crm.model.network.ApplyContactAddressSuggestionInput
 import com.mycorrhizal.crm.model.network.ContactAddressSuggestion
 import com.mycorrhizal.crm.model.network.ContactCounts
+import com.mycorrhizal.crm.model.network.ContactMarkdownDocument
 import com.mycorrhizal.crm.model.network.ContactRecordInput
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
 import com.mycorrhizal.crm.model.network.ContactSummary
@@ -154,6 +155,15 @@ interface ContactRepository {
      * selection: all sections, private/secret sensitivity excluded). Not cached.
      */
     suspend fun exportContactVcf(vcardUid: String, version: Int? = null): Result<ByteArray>
+
+    /**
+     * Issue #3358: one contact as a Markdown document (`GET /contacts/{id}/export.md`). Private
+     * and secret rows are excluded unless [includeSensitive] is set, like the vCard exports.
+     */
+    suspend fun exportContactMarkdown(
+        id: Int,
+        includeSensitive: Boolean
+    ): Result<ContactMarkdownDocument>
 
     /**
      * Upload a profile photo — a multipart `POST /contacts/{id}/profile_picture`

@@ -9,6 +9,7 @@ import com.mycorrhizal.crm.domain.repository.ContactsPage
 import com.mycorrhizal.crm.model.network.ApplyContactAddressSuggestionInput
 import com.mycorrhizal.crm.model.network.ContactAddressSuggestion
 import com.mycorrhizal.crm.model.network.ContactCounts
+import com.mycorrhizal.crm.model.network.ContactMarkdownDocument
 import com.mycorrhizal.crm.model.network.ContactRecordInput
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
 import com.mycorrhizal.crm.model.network.ContactSummary
@@ -343,6 +344,11 @@ class ContactRepositoryImpl @Inject constructor(
 
     override suspend fun exportContactVcf(vcardUid: String, version: Int?): Result<ByteArray> =
         apiClient.exportContactVcf(vcardUid, version)
+
+    override suspend fun exportContactMarkdown(
+        id: Int,
+        includeSensitive: Boolean
+    ): Result<ContactMarkdownDocument> = apiClient.exportContactMarkdown(id, includeSensitive)
 
     override suspend fun uploadPhoto(id: Int, bytes: ByteArray, mimeType: String): Result<Unit> =
         apiClient.uploadContactPhoto(id, bytes, mimeType)
