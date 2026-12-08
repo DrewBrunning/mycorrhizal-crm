@@ -18,15 +18,20 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { FieldDefinition, FieldDefinitionInput } from '../api/fieldDefinitions';
+import type {
+  FieldDefinition,
+  FieldDefinitionInput,
+  FieldDefinitionMigrationResult,
+} from '../api/fieldDefinitions';
 import { useSnackbar } from '../context/SnackbarContext';
 import { useFieldDefinitions } from '../hooks/useFieldDefinitions';
 import { distinctGroups } from '../utils/customFieldGroups';
 import { ENTITY_KIND_KEYS } from '../utils/entityLabels';
 import FieldDefinitionDialog from './FieldDefinitionDialog';
 import LoadError from './LoadError';
+import MigrateFieldDialog from './MigrateFieldDialog';
 import PurgeFieldDialog from './PurgeFieldDialog';
 import RetiredCustomFields from './RetiredCustomFields';
 import RetireFieldDialog from './RetireFieldDialog';
@@ -40,6 +45,8 @@ import RetireFieldDialog from './RetireFieldDialog';
 //   CustomFieldsSettings   container: data hook + active list + dialog state
 //   RetiredCustomFields    the separate retired section (Restore / purge)
 //   RetireFieldDialog      the "Retire field" confirmation (values are kept)
+//   MigrateFieldDialog     review/confirm/apply of a breaking-change migration
+//                          (reached only from a refused guarded edit, never on save)
 //   PurgeFieldDialog       irreversible purge, gated on typing the field key
 export default function CustomFieldsSettings() {
   const { t, i18n } = useTranslation();
@@ -73,6 +80,44 @@ export default function CustomFieldsSettings() {
   const [retireBusy, setRetireBusy] = useState(false);
   const [purgeTarget, setPurgeTarget] = useState<FieldDefinition | null>(null);
   const [purgeBusy, setPurgeBusy] = useState(false);
+
+  // Breaking-change migration (ADR 0046 decision 2, #3376): the refused edit's
+  // definition, the attempted input that seeds the new definition, and the
+  // confirmed new-definition input handed to the review dialog.
+  const [migrateFrom, setMigrateFrom] = useState<FieldDefinition | null>(null);
+  const [migrateSeed, setMigrateSeed] = useState<FieldDefinitionInput | null>(null);
+  const [migrateInput, setMigrateInput] = useState<FieldDefinitionInput | null>(null);
+  const [defineOpen, setDefineOpen] = useState(false);
+
+  // Stable identity: the define dialog re-seeds its form when this changes.
+  const migration = useMemo(
+    () => (migrateFrom && migrateSeed ? { from: migrateFrom, seed: migrateSeed } : null),
+    [migrateFrom, migrateSeed],
+  );
+
+  const startMigration = (attempted: FieldDefinitionInput) => {
+    setMigrateFrom(editingDefinition);
+    setMigrateSeed(attempted);
+    setMigrateInput(null);
+    setDefineOpen(true);
+  };
+
+  const endMigration = () => {
+    setDefineOpen(false);
+    setMigrateFrom(null);
+    setMigrateSeed(null);
+    setMigrateInput(null);
+  };
+
+  const handleMigrationApplied = (result: FieldDefinitionMigrationResult) => {
+    showSuccess(
+      t('customFields.migrate.appliedToast', {
+        migrated: result.migrated,
+        name: result.new_definition.label,
+      }),
+    );
+    void refresh();
+  };
 
   const openCreate = () => {
     setEditingDefinition(null);
@@ -318,6 +363,31 @@ export default function CustomFieldsSettings() {
         onSave={handleSave}
         definition={editingDefinition}
         groupSuggestions={distinctGroups(definitions, i18n.language)}
+        onMigrate={startMigration}
+      />
+
+      <FieldDefinitionDialog
+        open={defineOpen}
+        onClose={() => {
+          // A successful save closes this dialog too; only a real cancel (no
+          // input confirmed yet) abandons the migration.
+          setDefineOpen(false);
+        }}
+        onSave={async (input) => {
+          setMigrateInput(input);
+        }}
+        migration={migration}
+      />
+
+      <MigrateFieldDialog
+        from={migrateInput ? migrateFrom : null}
+        newDefinition={migrateInput}
+        onClose={endMigration}
+        onApplied={handleMigrationApplied}
+        onRetireOld={(old) => {
+          endMigration();
+          setRetireTarget(old);
+        }}
       />
 
       <RetireFieldDialog

@@ -1,6 +1,7 @@
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import {
+  Alert,
   Autocomplete,
   Box,
   Button,
@@ -27,7 +28,14 @@ import {
 } from '../api/fieldDefinitions';
 import { useDirtyDialog } from '../hooks/useDirtyDialog';
 import { useRowKeys } from '../hooks/useRowKeys';
+import { localizeReason } from '../i18n/reason';
 import { groupLength, MAX_GROUP_LENGTH } from '../utils/customFieldGroups';
+import {
+  type GuardedEditRefusal,
+  parseGuardedEditRefusal,
+  REASON_SHAPE_IMMUTABLE,
+  suggestMigrationKey,
+} from '../utils/customFieldMigration';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import AppDialog from './AppDialog';
 
@@ -38,6 +46,14 @@ interface FieldDefinitionDialogProps {
   definition?: FieldDefinition | null; // null/undefined = create mode
   // Existing group labels offered as suggestions for the Group field.
   groupSuggestions?: string[];
+  // Migration mode (ADR 0046 decision 2, #3376): defines the NEW definition a
+  // breaking change migrates into. The form is seeded from `seed` (what the
+  // refused edit asked for), the key must be new, the target is fixed, and
+  // saving only hands the input to `onSave` -- nothing is written here.
+  migration?: { from: FieldDefinition; seed: FieldDefinitionInput } | null;
+  // Offered when an edit is refused by a guarded-edit rule. Receives the
+  // attempted input so the migration starts from what the user wanted.
+  onMigrate?: (attempted: FieldDefinitionInput) => void;
 }
 
 interface FormState {
@@ -74,6 +90,34 @@ const emptyForm: FormState = {
   group: '',
 };
 
+type FormFields = Pick<FieldDefinitionInput, 'label' | 'key' | 'type'> &
+  Partial<
+    Pick<FieldDefinitionInput, 'target' | 'constraints' | 'projection' | 'sensitivity' | 'group'>
+  >;
+
+// Seeds the form from a stored definition or from an input payload (both carry
+// the same editable fields).
+function formFromFields(source: FormFields): FormState {
+  const constraints = source.constraints || {};
+  const projection = source.projection || 'internal-only';
+  return {
+    target: source.target ?? 'contact',
+    label: source.label,
+    key: source.key,
+    type: source.type,
+    multi: !!constraints.multi,
+    min: constraints.min != null ? String(constraints.min) : '',
+    max: constraints.max != null ? String(constraints.max) : '',
+    maxLength: constraints.maxLength != null ? String(constraints.maxLength) : '',
+    pattern: constraints.pattern || '',
+    enumValues: constraints.values ? [...constraints.values] : [],
+    projectionMode: projection.startsWith('vcard:') ? 'vcard' : 'internal',
+    vcardName: projection.replace(/^vcard:X-/, ''),
+    sensitivity: source.sensitivity ?? 'normal',
+    group: source.group ?? '',
+  };
+}
+
 // FieldDefinitionDialog creates and edits a FieldDefinition (T7's replacement
 // for v1's name-only editor). Key is read-only in edit mode: it is the stable
 // machine name and the backend rejects changes to it on update.
@@ -83,41 +127,38 @@ export default function FieldDefinitionDialog({
   onSave,
   definition,
   groupSuggestions = [],
+  migration = null,
+  onMigrate,
 }: FieldDefinitionDialogProps) {
   const { t } = useTranslation();
   const isEditing = !!definition;
   const [form, setForm] = useState<FormState>(emptyForm);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  // Set when the server refuses a guarded edit; drives the migrate offer.
+  const [refusal, setRefusal] = useState<{
+    detail: GuardedEditRefusal;
+    attempted: FieldDefinitionInput;
+  } | null>(null);
   const enumRowKeys = useRowKeys(form.enumValues.length);
 
   useEffect(() => {
     if (open) {
-      if (definition) {
-        const constraints = definition.constraints || {};
-        const projection = definition.projection || 'internal-only';
+      if (migration) {
         setForm({
-          target: definition.target ?? 'contact',
-          label: definition.label,
-          key: definition.key,
-          type: definition.type,
-          multi: !!constraints.multi,
-          min: constraints.min != null ? String(constraints.min) : '',
-          max: constraints.max != null ? String(constraints.max) : '',
-          maxLength: constraints.maxLength != null ? String(constraints.maxLength) : '',
-          pattern: constraints.pattern || '',
-          enumValues: constraints.values ? [...constraints.values] : [],
-          projectionMode: projection.startsWith('vcard:') ? 'vcard' : 'internal',
-          vcardName: projection.replace(/^vcard:X-/, ''),
-          sensitivity: definition.sensitivity,
-          group: definition.group ?? '',
+          ...formFromFields(migration.seed),
+          target: migration.from.target ?? 'contact',
+          key: suggestMigrationKey(migration.from.key),
         });
+      } else if (definition) {
+        setForm(formFromFields(definition));
       } else {
         setForm(emptyForm);
       }
       setError('');
+      setRefusal(null);
     }
-  }, [open, definition]);
+  }, [open, definition, migration]);
 
   const set = (patch: Partial<FormState>) => {
     markDirty();
@@ -198,11 +239,17 @@ export default function FieldDefinitionDialog({
 
     setSaving(true);
     setError('');
+    setRefusal(null);
     try {
       await onSave(input);
       handleClose();
     } catch (err) {
-      setError(getErrorMessageOr(err, t('customFields.saveError')));
+      const detail = isEditing ? parseGuardedEditRefusal(err) : null;
+      if (detail && onMigrate) {
+        setRefusal({ detail, attempted: input });
+      } else {
+        setError(getErrorMessageOr(err, t('customFields.saveError')));
+      }
     } finally {
       setSaving(false);
     }
@@ -217,14 +264,61 @@ export default function FieldDefinitionDialog({
   return (
     <AppDialog open={open} onClose={requestClose} maxWidth="sm" fullWidth>
       <DialogTitle>
-        {isEditing ? t('customFields.editTitle') : t('customFields.addTitle')}
+        {migration
+          ? t('customFields.migrate.defineTitle')
+          : isEditing
+            ? t('customFields.editTitle')
+            : t('customFields.addTitle')}
       </DialogTitle>
       <DialogContent>
         <Box sx={{ pt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {migration && (
+            <Alert severity="info">
+              {t('customFields.migrate.defineHint', { name: migration.from.label })}
+            </Alert>
+          )}
           {error && (
             <Typography color="error" sx={{ fontSize: '0.875rem' }}>
               {error}
             </Typography>
+          )}
+          {refusal && (
+            <Alert
+              severity="warning"
+              role="alert"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  sx={{ minHeight: 44 }}
+                  onClick={() => {
+                    const attempted = refusal.attempted;
+                    handleClose();
+                    onMigrate?.(attempted);
+                  }}
+                >
+                  {t('customFields.migrate.action')}
+                </Button>
+              }
+            >
+              <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                {localizeReason(refusal.detail.reasonCode, { count: refusal.detail.count }) ??
+                  t('customFields.saveError')}
+              </Typography>
+              {refusal.detail.reasonCode === REASON_SHAPE_IMMUTABLE && refusal.detail.count > 0 && (
+                <Typography variant="body2">
+                  {t('customFields.migrate.existingValues', { count: refusal.detail.count })}
+                </Typography>
+              )}
+              <Typography variant="body2">{t('customFields.migrate.refusalHint')}</Typography>
+              {refusal.detail.entityIds.length > 0 && (
+                <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
+                  {t('customFields.migrate.sampleIds', {
+                    ids: refusal.detail.entityIds.join(', '),
+                  })}
+                </Typography>
+              )}
+            </Alert>
           )}
 
           <TextField
@@ -232,7 +326,7 @@ export default function FieldDefinitionDialog({
             label={t('customFields.appliesTo')}
             value={form.target}
             onChange={(e) => set({ target: e.target.value as FieldDefinitionTarget })}
-            disabled={isEditing}
+            disabled={isEditing || !!migration}
             fullWidth
           >
             <MenuItem value="contact">{t('customFields.targets.contact')}</MenuItem>
@@ -414,7 +508,11 @@ export default function FieldDefinitionDialog({
           {t('common.cancel')}
         </Button>
         <Button onClick={() => void handleSave()} variant="contained" disabled={saving}>
-          {saving ? t('common.saving') : t('common.save')}
+          {saving
+            ? t('common.saving')
+            : migration
+              ? t('customFields.migrate.continue')
+              : t('common.save')}
         </Button>
       </DialogActions>
       {guardElement}

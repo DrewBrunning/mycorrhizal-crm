@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
+import { ApiError } from '../api/client';
 import type { FieldDefinition } from '../api/fieldDefinitions';
 import { UserFacingError } from '../utils/userFacingError';
 import FieldDefinitionDialog from './FieldDefinitionDialog';
@@ -317,4 +318,92 @@ test('the target of an existing field is shown but cannot change', () => {
   renderDialog({ definition: existingDef({ target: 'place' }) });
   const applies = screen.getByLabelText('Applies to');
   expect(applies).toHaveAttribute('aria-disabled', 'true');
+});
+
+function refusal(reasonCode: string, details: Record<string, unknown>) {
+  return new ApiError(
+    'refused',
+    'INVALID_INPUT',
+    400,
+    details as unknown as Record<string, string>,
+    undefined,
+    reasonCode,
+    {},
+  );
+}
+
+test('a guarded-edit refusal shows reason, count and ids with a Migrate action', async () => {
+  const onMigrate = vi.fn();
+  const onClose = vi.fn();
+  const onSave = vi.fn().mockRejectedValue(
+    refusal('contact_field_definition_constraints_incompatible', {
+      incompatible_count: 7,
+      incompatible_entity_ids: ['e1', 'e2'],
+    }),
+  );
+  renderDialog({
+    definition: existingDef({ type: 'string', constraints: {} }),
+    onSave,
+    onMigrate,
+    onClose,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(
+    '7 existing values would no longer be valid under the new constraints',
+  );
+  expect(alert).toHaveTextContent('Examples (record IDs): e1, e2');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Migrate to a new field' }));
+  expect(onClose).toHaveBeenCalled();
+  expect(onMigrate).toHaveBeenCalledWith(
+    expect.objectContaining({ key: 'pronouns', type: 'string', label: 'Pronouns' }),
+  );
+});
+
+test('a type/multi refusal shows the existing value count', async () => {
+  const onSave = vi
+    .fn()
+    .mockRejectedValue(refusal('contact_field_definition_shape_immutable', { value_count: 1 }));
+  renderDialog({ definition: existingDef(), onSave, onMigrate: vi.fn() });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('1 existing value uses this field.');
+  expect(alert).toHaveTextContent('type and multi setting cannot be changed');
+});
+
+test('a refusal without a migrate handler keeps the plain error message', async () => {
+  const onSave = vi
+    .fn()
+    .mockRejectedValue(refusal('contact_field_definition_shape_immutable', { value_count: 1 }));
+  renderDialog({ definition: existingDef(), onSave });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText(/cannot be changed once values exist/);
+  expect(screen.queryByRole('button', { name: 'Migrate to a new field' })).toBeNull();
+});
+
+test('migration mode seeds the form from the attempted edit and only hands back the input', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const from = existingDef({ type: 'string', key: 'level', label: 'Level', constraints: {} });
+  renderDialog({
+    migration: {
+      from,
+      seed: { label: 'Level (number)', key: 'level', type: 'number', constraints: { min: 1 } },
+    },
+    onSave,
+  });
+  expect(screen.getByText('Migrate to a new field')).toBeInTheDocument();
+  expect((screen.getByLabelText(/^Label/) as HTMLInputElement).value).toBe('Level (number)');
+  // The key is pre-suggested as a NEW key and stays editable; the target is fixed.
+  const key = screen.getByLabelText(/^Key/) as HTMLInputElement;
+  expect(key.value).toBe('level_v2');
+  expect(key).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Review migration' }));
+  await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+  expect(onSave.mock.calls[0][0]).toMatchObject({
+    key: 'level_v2',
+    type: 'number',
+    constraints: { min: 1 },
+  });
 });
