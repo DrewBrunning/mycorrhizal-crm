@@ -244,7 +244,7 @@ describe('retired section', () => {
     expect(within(retired).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(within(retired).getByRole('button', { name: 'Restore Old nickname' })).toBeVisible();
     expect(
-      within(retired).getByRole('button', { name: 'Delete Old nickname permanently' }),
+      within(retired).getByRole('button', { name: 'Delete permanently: Old nickname' }),
     ).toBeVisible();
   });
 
@@ -298,7 +298,9 @@ describe('retired section', () => {
     vi.mocked(purgeFieldDefinition).mockResolvedValue(3);
     renderSettings();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete Old nickname permanently' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Delete permanently: Old nickname' }),
+    );
     const dialog = screen.getByRole('dialog', { name: 'Delete field permanently' });
     expect(dialog).toHaveTextContent('cannot be undone');
     const confirm = within(dialog).getByRole('button', { name: 'Delete permanently' });
@@ -323,13 +325,15 @@ describe('retired section', () => {
     vi.mocked(getFieldDefinitions).mockResolvedValue(response([retiredDef()]));
     renderSettings();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete Old nickname permanently' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Delete permanently: Old nickname' }),
+    );
     fireEvent.change(screen.getByLabelText(/old_nickname/), { target: { value: 'old_nickname' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(purgeFieldDefinition).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Old nickname permanently' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently: Old nickname' }));
     expect(screen.getByLabelText(/old_nickname/)).toHaveValue('');
   });
 
@@ -337,7 +341,9 @@ describe('retired section', () => {
     vi.mocked(getFieldDefinitions).mockResolvedValue(response([retiredDef()]));
     vi.mocked(purgeFieldDefinition).mockRejectedValue(new Error('boom'));
     renderSettings();
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete Old nickname permanently' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Delete permanently: Old nickname' }),
+    );
     fireEvent.change(screen.getByLabelText(/old_nickname/), { target: { value: 'old_nickname' } });
     fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -353,7 +359,7 @@ describe('retired section', () => {
       'Field permanently deleted.',
     ]) {
       fireEvent.click(
-        await screen.findByRole('button', { name: 'Delete Old nickname permanently' }),
+        await screen.findByRole('button', { name: 'Delete permanently: Old nickname' }),
       );
       fireEvent.change(screen.getByLabelText(/old_nickname/), {
         target: { value: 'old_nickname' },
@@ -545,7 +551,7 @@ describe('accessibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Old nickname permanently' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently: Old nickname' }));
     await screen.findByRole('dialog', { name: 'Delete field permanently' });
     expect(await axeViolations()).toEqual([]);
   });
