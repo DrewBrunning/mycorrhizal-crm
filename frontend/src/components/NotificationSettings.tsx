@@ -41,6 +41,7 @@ import { useSnackbar } from '../context/SnackbarContext';
 import { browserSupportsPush, subscribeBrowserPush } from '../pushSubscription';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
+import NotificationDeliveryHealth from './NotificationDeliveryHealth';
 
 // isPrivateAddressURL does a lightweight client-side check for the most
 // common private/loopback targets so the Settings card can warn BEFORE the
@@ -697,6 +698,9 @@ export default function NotificationSettings() {
                 {saving ? t('common.saving') : t('notifications.settings.saveButton')}
               </Button>
             </Box>
+
+            <Divider />
+            <NotificationDeliveryHealth />
           </Stack>
         )}
       </CardContent>

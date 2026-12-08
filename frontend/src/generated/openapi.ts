@@ -2570,6 +2570,20 @@ export type NotificationChannelHealth = {
   status?: 'unconfigured' | 'no_devices' | 'healthy' | 'failing';
 };
 
+export type NotificationChannelUserHealth = {
+  channel: 'email' | 'ntfy' | 'gotify' | 'push';
+  consecutive_failures: number;
+  devices: NotificationDeviceHealth[];
+  disabled_at: string | null;
+  enabled: boolean;
+  last_failure_at: string | null;
+  last_success_at: string | null;
+  only_enabled_channel: boolean;
+  reason: string;
+  reason_params: Record<string, unknown>;
+  state: 'ok' | 'failing' | 'disabled';
+};
+
 export type NotificationConfigInput = {
   clear_ntfy_token?: boolean;
   gotify_token?: string;
@@ -2592,6 +2606,19 @@ export type NotificationConfigResponse = {
   ntfy_topic?: string;
   ntfy_url?: string;
   vapid_public_key?: string;
+};
+
+export type NotificationDeviceHealth = {
+  consecutive_failures: number;
+  disabled_at: string | null;
+  id: number;
+  kind: 'web' | 'fcm';
+  label: string;
+  last_failure_at: string | null;
+  last_success_at: string | null;
+  reason: string;
+  reason_params: Record<string, unknown>;
+  state: 'ok' | 'failing' | 'disabled';
 };
 
 export type OIDCConfigResponse = {
@@ -2901,6 +2928,12 @@ export type ReadinessResponse = {
     status?: 'ok' | 'failed';
   }>;
   status?: 'ready' | 'not_ready';
+};
+
+export type ReenableNotificationChannelRequest = {
+  channel: 'email' | 'ntfy' | 'gotify' | 'push';
+  target_id?: number;
+  target_kind?: 'web' | 'fcm';
 };
 
 export type Relation = {
@@ -3492,6 +3525,14 @@ export type UpdateLanguageInput = {
 
 export type UpdateTimeFormatInput = {
   time_format: 'auto' | '12h' | '24h';
+};
+
+export type UserNotificationHealth = {
+  auto_disable_enabled: boolean;
+  channels: NotificationChannelUserHealth[];
+  disable_threshold: number;
+  email_bounce_handling: 'unavailable';
+  failing_threshold: number;
 };
 
 export type UserRegistrationInput = {

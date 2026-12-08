@@ -3519,6 +3519,46 @@
       "deleteDeviceConfirm": "Dieses Gerät ({{label}}) entfernen? Sie erhalten hier keine Push-Benachrichtigungen mehr.",
       "deviceDeleted": "Gerät entfernt",
       "deviceDeleteFailed": "Das Gerät konnte nicht entfernt werden."
+    },
+    "health": {
+      "title": "Zustellungsstatus",
+      "description": "Ob Ihre Erinnerungen tatsächlich ankommen, Kanal für Kanal.",
+      "loadFailed": "Der Zustellungsstatus konnte nicht geladen werden.",
+      "empty": "Es ist noch kein Kanal eingerichtet.",
+      "state": {
+        "ok": "Funktioniert",
+        "failing": "Fehlerhaft",
+        "disabled": "Deaktiviert"
+      },
+      "lastSuccess": "Zuletzt zugestellt {{when}}",
+      "lastFailure": "zuletzt fehlgeschlagen {{when}}",
+      "neverDelivered": "Noch nichts zugestellt",
+      "failuresInRow_one": "{{count}} fehlgeschlagene Zustellung in Folge",
+      "failuresInRow_other": "{{count}} fehlgeschlagene Zustellungen in Folge",
+      "failingReason": "Grund: {{reason}}",
+      "onlyChannelWarning": "E-Mail ist Ihr einziger Kanal und bleibt deshalb aktiv, aber Erinnerungen kommen nicht an. Richten Sie ntfy, Gotify oder Browser-Push ein, damit Sie nichts verpassen.",
+      "disabledNotice_one": "Nach {{count}} fehlgeschlagenen Zustellung in Folge ausgeschaltet ({{reason}}). Hierüber werden keine Erinnerungen mehr gesendet.",
+      "disabledNotice_other": "Nach {{count}} fehlgeschlagenen Zustellungen in Folge ausgeschaltet ({{reason}}). Hierüber werden keine Erinnerungen mehr gesendet.",
+      "reenable": "Wieder aktivieren",
+      "reenableNamed": "{{name}} wieder aktivieren",
+      "reenabling": "Wird aktiviert …",
+      "reenableSuccess": "{{name}} wurde wieder aktiviert und eine Testbenachrichtigung gesendet.",
+      "reenableTestFailed": "{{name}} wurde wieder aktiviert, aber der Test ist fehlgeschlagen: {{error}}",
+      "reenableFailed": "Der Kanal konnte nicht wieder aktiviert werden.",
+      "deviceBrowser": "Browser",
+      "deviceMobile": "Mobilgerät",
+      "emailBounceNote": "Rückläufer- und Beschwerdemeldungen des E-Mail-Anbieters sind nicht verfügbar, daher werden für E-Mail nur Sendefehler angezeigt.",
+      "reasons": {
+        "auth_rejected": "der Dienst hat die Zugangsdaten abgelehnt (HTTP {{status}})",
+        "endpoint_not_found": "die Adresse existiert nicht mehr (HTTP {{status}})",
+        "rate_limited": "der Dienst begrenzt die Anfragen",
+        "provider_unavailable": "beim Dienst ist ein Fehler aufgetreten (HTTP {{status}})",
+        "request_rejected": "der Dienst hat die Anfrage abgelehnt (HTTP {{status}})",
+        "unreachable": "der Dienst war nicht erreichbar",
+        "blocked_address": "die Adresse wird von der Ausgangsrichtlinie dieses Servers blockiert",
+        "not_configured": "der Kanal ist nicht vollständig eingerichtet",
+        "unknown": "ein unerwarteter Fehler"
+      }
     }
   },
   "audit": {
@@ -3825,7 +3865,8 @@
       "image_sweep": "Bilddateien bereinigen",
       "share_grant_lifecycle": "Freigaben-Lebenszyklus",
       "search_index_rebuild": "Suchindex neu aufbauen",
-      "derived_columns_rebuild": "Abgeleitete Spalten neu aufbauen"
+      "derived_columns_rebuild": "Abgeleitete Spalten neu aufbauen",
+      "notification_delivery_purge": "Zustellungsverlauf der Benachrichtigungen bereinigen"
     }
   },
   "errorAggregation": {

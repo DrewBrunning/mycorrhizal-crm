@@ -3639,6 +3639,48 @@
       "deleteDeviceConfirm": "Retirer cet appareil ({{label}}) ? Vous ne recevrez plus de notifications push ici.",
       "deviceDeleted": "Appareil retiré",
       "deviceDeleteFailed": "Impossible de retirer l'appareil."
+    },
+    "health": {
+      "title": "État des envois",
+      "description": "Vos rappels arrivent-ils vraiment ? Canal par canal.",
+      "loadFailed": "Impossible de charger l'état des envois.",
+      "empty": "Aucun canal n'est encore configuré.",
+      "state": {
+        "ok": "Fonctionne",
+        "failing": "En échec",
+        "disabled": "Désactivé"
+      },
+      "lastSuccess": "Dernier envoi réussi {{when}}",
+      "lastFailure": "dernier échec {{when}}",
+      "neverDelivered": "Rien n'a encore été envoyé",
+      "failuresInRow_one": "{{count}} envoi échoué d'affilée",
+      "failuresInRow_many": "{{count}} envois échoués d'affilée",
+      "failuresInRow_other": "{{count}} envois échoués d'affilée",
+      "failingReason": "Raison : {{reason}}",
+      "onlyChannelWarning": "L'e-mail est votre seul canal, il reste donc activé, mais les rappels n'arrivent pas. Ajoutez ntfy, Gotify ou les notifications du navigateur pour ne rien manquer.",
+      "disabledNotice_one": "Désactivé après {{count}} envoi échoué d'affilée ({{reason}}). Les rappels ne sont plus envoyés ici.",
+      "disabledNotice_many": "Désactivé après {{count}} envois échoués d'affilée ({{reason}}). Les rappels ne sont plus envoyés ici.",
+      "disabledNotice_other": "Désactivé après {{count}} envois échoués d'affilée ({{reason}}). Les rappels ne sont plus envoyés ici.",
+      "reenable": "Réactiver",
+      "reenableNamed": "Réactiver {{name}}",
+      "reenabling": "Réactivation…",
+      "reenableSuccess": "{{name}} réactivé et une notification de test a été envoyée.",
+      "reenableTestFailed": "{{name}} réactivé, mais le test a échoué : {{error}}",
+      "reenableFailed": "Impossible de réactiver le canal.",
+      "deviceBrowser": "Navigateur",
+      "deviceMobile": "Appareil mobile",
+      "emailBounceNote": "Les rapports de rebond et de plainte du fournisseur d'e-mail ne sont pas disponibles : seuls les échecs d'envoi sont affichés pour l'e-mail.",
+      "reasons": {
+        "auth_rejected": "le service a refusé les identifiants (HTTP {{status}})",
+        "endpoint_not_found": "l'adresse n'existe plus (HTTP {{status}})",
+        "rate_limited": "le service limite le nombre de requêtes",
+        "provider_unavailable": "le service a renvoyé une erreur (HTTP {{status}})",
+        "request_rejected": "le service a refusé la requête (HTTP {{status}})",
+        "unreachable": "le service est injoignable",
+        "blocked_address": "l'adresse est bloquée par la politique de sortie de ce serveur",
+        "not_configured": "le canal n'est pas entièrement configuré",
+        "unknown": "une erreur inattendue"
+      }
     }
   },
   "audit": {
@@ -3945,7 +3987,8 @@
       "image_sweep": "Nettoyage des fichiers d’images",
       "share_grant_lifecycle": "Cycle de vie des partages",
       "search_index_rebuild": "Reconstruction de l'index de recherche",
-      "derived_columns_rebuild": "Reconstruction des colonnes dérivées"
+      "derived_columns_rebuild": "Reconstruction des colonnes dérivées",
+      "notification_delivery_purge": "Purge de l'historique des envois de notifications"
     }
   },
   "errorAggregation": {

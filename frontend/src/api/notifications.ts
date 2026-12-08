@@ -151,3 +151,76 @@ export async function deleteDeviceRegistration(id: number): Promise<void> {
   });
   if (!response.ok) throw await parseErrorResponse(response);
 }
+
+// Per-user delivery health (issue #3157). The state strings, reason classes and
+// device kinds below mirror the backend's services.ChannelState* /
+// FailureReason* / TargetKind* constants and must stay in sync with them (and
+// with the Android copy) — there is no dynamic type-list endpoint, by design.
+export type ChannelHealthState = 'ok' | 'failing' | 'disabled';
+export type DeviceKind = 'web' | 'fcm';
+
+export interface DeviceHealth {
+  kind: DeviceKind;
+  id: number;
+  label: string;
+  state: ChannelHealthState;
+  consecutive_failures: number;
+  last_success_at: string | null;
+  last_failure_at: string | null;
+  reason: string;
+  reason_params: { status?: number };
+  disabled_at: string | null;
+}
+
+export interface ChannelHealth {
+  channel: NotificationChannel;
+  enabled: boolean;
+  state: ChannelHealthState;
+  consecutive_failures: number;
+  last_success_at: string | null;
+  last_failure_at: string | null;
+  reason: string;
+  reason_params: { status?: number };
+  disabled_at: string | null;
+  only_enabled_channel: boolean;
+  devices: DeviceHealth[];
+}
+
+export interface NotificationHealth {
+  auto_disable_enabled: boolean;
+  failing_threshold: number;
+  disable_threshold: number;
+  email_bounce_handling: 'unavailable';
+  channels: ChannelHealth[];
+}
+
+export interface ReenableResult {
+  ok: boolean;
+  error?: string;
+  health: NotificationHealth;
+}
+
+export async function getNotificationHealth(): Promise<NotificationHealth> {
+  const response = await apiFetch(`${API_BASE_URL}/notifications/health`, {
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json();
+}
+
+// Clears a channel's (or one push device's) failure state and sends a test. A
+// failed test is still a 200 with ok:false.
+export async function reenableNotificationChannel(
+  channel: NotificationChannel,
+  target?: { kind: DeviceKind; id: number },
+): Promise<ReenableResult> {
+  const response = await apiFetch(`${API_BASE_URL}/notifications/health/reenable`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(
+      target ? { channel, target_kind: target.kind, target_id: target.id } : { channel },
+    ),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json();
+}
