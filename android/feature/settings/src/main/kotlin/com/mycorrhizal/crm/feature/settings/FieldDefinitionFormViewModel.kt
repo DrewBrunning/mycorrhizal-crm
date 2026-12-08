@@ -10,6 +10,7 @@ import com.mycorrhizal.crm.model.network.FIELD_GROUP_MAX_LENGTH
 import com.mycorrhizal.crm.model.network.FieldConstraints
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldDefinitionInput
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationInput
 import com.mycorrhizal.crm.model.network.fieldGroupSuggestions
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
@@ -69,10 +70,19 @@ data class FieldDefinitionFormState(
      * code and the incompatible count, never a value.
      */
     val guardedEditRefusal: ApiError? = null,
+    /**
+     * Issue #3377 (ADR 0046 decision 2): the breaking-change migration in progress, or null.
+     * While set, [key] and [target] are editable (they seed the NEW definition) and [isEdit] still
+     * names the old one.
+     */
+    val migration: FieldMigrationState? = null,
     /** Issue #1751: the editable state the form opened with, for [isDirty]. */
     val baseline: FieldDefinitionFormState? = null
 ) {
     val isEdit: Boolean get() = fieldDefinitionId != null
+
+    /** The key (and target) are fixed once a definition exists, except for a migration's new one. */
+    val isKeyLocked: Boolean get() = isEdit && migration == null
 
     /** Only a contact definition may project into a vCard (ADR 0043 decision 5). */
     val canProject: Boolean get() = target == FIELD_TARGET_CONTACT
@@ -87,6 +97,7 @@ data class FieldDefinitionFormState(
         errorRes = null,
         error = null,
         guardedEditRefusal = null,
+        migration = null,
         baseline = null
     )
 
@@ -98,7 +109,7 @@ data class FieldDefinitionFormState(
 
         group.trim().length > FIELD_GROUP_MAX_LENGTH -> R.string.settings_custom_fields_error_group_too_long
 
-        !isEdit && key.isBlank() -> R.string.settings_custom_fields_error_key_required
+        !isKeyLocked && key.isBlank() -> R.string.settings_custom_fields_error_key_required
 
         type == "enum" && enumValues.none {
             it.isNotBlank()
@@ -140,7 +151,7 @@ data class FieldDefinitionFormState(
             label = label.trim(),
             key = key.trim(),
             // Immutable server-side (rejected when changed), so an edit never sends it.
-            target = if (isEdit) null else target,
+            target = if (isKeyLocked) null else target,
             type = type,
             constraints = constraints,
             projection = projection,
@@ -258,9 +269,10 @@ class FieldDefinitionFormViewModel @Inject constructor(
     }
 
     fun onLabelChange(value: String) = _uiState.update { it.copy(label = value) }
-    fun onKeyChange(value: String) = _uiState.update { if (it.isEdit) it else it.copy(key = value) }
+    fun onKeyChange(value: String) =
+        _uiState.update { if (it.isKeyLocked) it else it.copy(key = value) }
     fun onTargetChange(value: String) =
-        _uiState.update { if (it.isEdit) it else it.copy(target = value) }
+        _uiState.update { if (it.isKeyLocked) it else it.copy(target = value) }
     fun onTypeChange(value: String) = _uiState.update { it.copy(type = value) }
     fun onMultiChange(value: Boolean) = _uiState.update { it.copy(multi = value) }
     fun onMinChange(value: String) = _uiState.update { it.copy(min = value) }
@@ -285,6 +297,12 @@ class FieldDefinitionFormViewModel @Inject constructor(
     fun save() {
         val state = _uiState.value
         if (state.isSaving) return
+        when (state.migration?.step) {
+            MigrationStep.Define -> return reviewMigration()
+            MigrationStep.Review -> return applyMigration()
+            MigrationStep.Done -> return
+            null -> Unit
+        }
 
         val problem = state.validate()
         if (problem != null) {
@@ -340,6 +358,195 @@ class FieldDefinitionFormViewModel @Inject constructor(
                 }
             )
         }
+    }
+
+    // --- Issue #3377: breaking-change migration (ADR 0046 decision 2) -------------------------
+
+    private fun updateMigration(transform: (FieldMigrationState) -> FieldMigrationState) =
+        _uiState.update { state ->
+            state.migration?.let { state.copy(migration = transform(it)) } ?: state
+        }
+
+    /**
+     * Enters the define step from a refused guarded edit: the form keeps what the user typed, with
+     * a suggested new key. Writes nothing.
+     */
+    fun startMigration() {
+        val state = _uiState.value
+        val oldId = state.fieldDefinitionId ?: return
+        if (state.guardedEditRefusal == null || state.migration != null) return
+        _uiState.update {
+            it.copy(
+                key = suggestMigrationKey(it.key),
+                error = null,
+                errorRes = null,
+                migration = FieldMigrationState(
+                    oldId = oldId,
+                    oldLabel = state.label,
+                    oldKey = state.key
+                )
+            )
+        }
+    }
+
+    /**
+     * Backs out one step, writing nothing. From review it returns to the define step; from define
+     * it restores the old key and drops the migration, leaving the refused edit on screen.
+     */
+    fun cancelMigration() {
+        val migration = _uiState.value.migration ?: return
+        if (migration.isApplying || migration.isRetiring) return
+        when (migration.step) {
+            MigrationStep.Review -> updateMigration {
+                it.copy(
+                    step = MigrationStep.Define,
+                    preview = null,
+                    previewCurrent = false,
+                    confirmed = false,
+                    error = null
+                )
+            }
+
+            MigrationStep.Define -> _uiState.update {
+                it.copy(key = migration.oldKey, migration = null)
+            }
+
+            MigrationStep.Done -> Unit
+        }
+    }
+
+    /** Validates the new definition, moves to review, and computes the first preview. */
+    fun reviewMigration() {
+        val state = _uiState.value
+        if (state.migration?.step != MigrationStep.Define) return
+        val problem = state.validate()
+        if (problem != null) {
+            _uiState.update { it.copy(errorRes = problem, error = null) }
+            return
+        }
+        updateMigration { it.copy(step = MigrationStep.Review, error = null) }
+        refreshPreview()
+    }
+
+    fun addMappingRow() = updateMigration {
+        it.copy(
+            rows = it.rows + MigrationMappingRow(it.nextRowId, "", ""),
+            nextRowId = it.nextRowId + 1,
+            previewCurrent = false,
+            confirmed = false
+        )
+    }
+
+    fun updateMappingRow(id: Int, from: String, to: String) = updateMigration {
+        it.copy(
+            rows = it.rows.map { row -> if (row.id == id) row.copy(from = from, to = to) else row },
+            previewCurrent = false,
+            confirmed = false
+        )
+    }
+
+    fun removeMappingRow(id: Int) = updateMigration {
+        it.copy(
+            rows = it.rows.filterNot { row -> row.id == id },
+            previewCurrent = false,
+            confirmed = false
+        )
+    }
+
+    fun onMigrationConfirmChange(confirmed: Boolean) = updateMigration {
+        it.copy(confirmed = confirmed && it.previewCurrent)
+    }
+
+    private fun migrationInput(state: FieldDefinitionFormState): FieldDefinitionMigrationInput {
+        val rows = state.migration?.rows.orEmpty()
+        return FieldDefinitionMigrationInput(
+            newDefinition = state.toInput(),
+            mapping = buildMigrationMapping(
+                rows,
+                state.type,
+                state.multi
+            ).takeIf { it.isNotEmpty() }
+        )
+    }
+
+    /** Read-only: asks the server what the migration would do. Never writes. */
+    fun refreshPreview() {
+        val state = _uiState.value
+        val migration = state.migration ?: return
+        if (migration.step != MigrationStep.Review || migration.isPreviewing ||
+            migration.isApplying
+        ) {
+            return
+        }
+        val input = migrationInput(state)
+        updateMigration {
+            it.copy(isPreviewing = true, error = null, confirmed = false, previewCurrent = false)
+        }
+        viewModelScope.launch {
+            repository.previewMigration(migration.oldId, input).foldApiError(
+                onSuccess = { preview ->
+                    updateMigration {
+                        it.copy(isPreviewing = false, preview = preview, previewCurrent = true)
+                    }
+                },
+                onError = { error ->
+                    updateMigration {
+                        it.copy(isPreviewing = false, error = error, errorIsApply = false)
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Applies the migration. Only reachable after an explicit confirmation of a current preview;
+     * a failure (including a server rollback) is shown and nothing is reported as applied.
+     */
+    fun applyMigration() {
+        val state = _uiState.value
+        val migration = state.migration ?: return
+        if (!migration.canApply) return
+        val input = migrationInput(state)
+        updateMigration { it.copy(isApplying = true, error = null) }
+        viewModelScope.launch {
+            repository.migrate(migration.oldId, input).foldApiError(
+                onSuccess = { result ->
+                    updateMigration {
+                        it.copy(isApplying = false, step = MigrationStep.Done, result = result)
+                    }
+                },
+                onError = { error ->
+                    updateMigration {
+                        it.copy(isApplying = false, error = error, errorIsApply = true)
+                    }
+                }
+            )
+        }
+    }
+
+    /** After a successful apply: retire the old definition (the #3378 retire flow), then close. */
+    fun retireOldField() {
+        val migration = _uiState.value.migration ?: return
+        if (migration.step != MigrationStep.Done || migration.isRetiring) return
+        updateMigration { it.copy(isRetiring = true) }
+        viewModelScope.launch {
+            repository.delete(migration.oldId).foldApiError(
+                onSuccess = {
+                    updateMigration { it.copy(isRetiring = false) }
+                    _events.value = FieldDefinitionFormEvent.Saved
+                },
+                onError = { error ->
+                    updateMigration { it.copy(isRetiring = false) }
+                    _uiState.update { it.copy(error = error) }
+                }
+            )
+        }
+    }
+
+    /** After a successful apply: leave the old field as it is and close. */
+    fun keepOldField() {
+        if (_uiState.value.migration?.step != MigrationStep.Done) return
+        _events.value = FieldDefinitionFormEvent.Saved
     }
 
     fun onEventShown() {

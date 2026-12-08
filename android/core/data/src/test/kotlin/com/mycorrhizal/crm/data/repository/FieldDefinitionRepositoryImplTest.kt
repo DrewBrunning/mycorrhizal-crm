@@ -151,6 +151,37 @@ class FieldDefinitionRepositoryImplTest {
         coVerify { apiClient.deleteFieldDefinition("d1") }
     }
 
+    private val migrationInput = com.mycorrhizal.crm.model.network.FieldDefinitionMigrationInput(
+        newDefinition = com.mycorrhizal.crm.model.network.FieldDefinitionInput(
+            label = "Size",
+            key = "size_v2",
+            type = "number"
+        )
+    )
+
+    @Test
+    fun `previewMigration forwards the input and returns the preview`() = runTest {
+        val preview = com.mycorrhizal.crm.model.network.FieldDefinitionMigrationPreview(
+            totalValues = 2,
+            migrated = 1,
+            dropped = 1
+        )
+        coEvery { apiClient.previewFieldDefinitionMigration("d1", migrationInput) } returns
+            Result.success(preview)
+
+        assertEquals(preview, repository.previewMigration("d1", migrationInput).getOrThrow())
+    }
+
+    @Test
+    fun `migrate forwards the input and maps a failure to an ApiError`() = runTest {
+        coEvery { apiClient.migrateFieldDefinitionValues("d1", migrationInput) } returns
+            Result.failure(java.io.IOException("boom"))
+
+        val error = repository.migrate("d1", migrationInput).exceptionOrNull()
+
+        assertTrue(error is com.mycorrhizal.crm.network.ApiError.Network)
+    }
+
     @Test
     fun `reorder forwards the full order and returns the reordered definitions`() = runTest {
         coEvery { apiClient.reorderFieldDefinitions(listOf("b", "a")) } returns Result.success(

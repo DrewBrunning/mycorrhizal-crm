@@ -3,6 +3,9 @@ package com.mycorrhizal.crm.domain.repository
 import com.mycorrhizal.crm.model.network.ContactFieldValuesInput
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldDefinitionInput
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationInput
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationPreview
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationResult
 import com.mycorrhizal.crm.model.network.FieldValue
 
 /**
@@ -46,6 +49,21 @@ interface FieldDefinitionRepository {
      * key; the server rejects a mismatch (400) or an active definition (409). Irreversible.
      */
     suspend fun purge(id: String, confirm: String): Result<Unit>
+
+    /** ADR 0046 decision 2: what migrating [id]'s values would do. Writes nothing; never values. */
+    suspend fun previewMigration(
+        id: String,
+        input: FieldDefinitionMigrationInput
+    ): Result<FieldDefinitionMigrationPreview>
+
+    /**
+     * ADR 0046 decision 2: create the new definition and move the mapped values in one server
+     * transaction. The old definition is left as is; retire it separately with [delete].
+     */
+    suspend fun migrate(
+        id: String,
+        input: FieldDefinitionMigrationInput
+    ): Result<FieldDefinitionMigrationResult>
 
     /**
      * Persist the full display order (issue #1210). [order] must be every one of the user's

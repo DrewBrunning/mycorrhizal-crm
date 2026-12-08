@@ -290,7 +290,8 @@ class FieldDefinitionFormScreenTest {
         composeTestRule.onNodeWithTag("guarded-edit-refusal").assertIsDisplayed()
         composeTestRule.onNodeWithText("type and multi setting cannot be changed", substring = true)
             .assertIsDisplayed()
-        composeTestRule.onNodeWithText("create a new field", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Migrate the values to a new field", substring = true)
+            .assertIsDisplayed()
         composeTestRule.onNodeWithText("english fallback").assertDoesNotExist()
     }
 

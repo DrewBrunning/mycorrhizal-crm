@@ -4,6 +4,9 @@ import com.mycorrhizal.crm.domain.repository.FieldDefinitionRepository
 import com.mycorrhizal.crm.model.network.ContactFieldValuesInput
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldDefinitionInput
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationInput
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationPreview
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationResult
 import com.mycorrhizal.crm.model.network.FieldValue
 import com.mycorrhizal.crm.model.network.activeOnly
 import com.mycorrhizal.crm.network.ApiClient
@@ -36,6 +39,18 @@ class FieldDefinitionRepositoryImpl @Inject constructor(private val apiClient: A
 
     override suspend fun purge(id: String, confirm: String): Result<Unit> =
         apiClient.purgeFieldDefinition(id, confirm).mapError()
+
+    override suspend fun previewMigration(
+        id: String,
+        input: FieldDefinitionMigrationInput
+    ): Result<FieldDefinitionMigrationPreview> =
+        apiClient.previewFieldDefinitionMigration(id, input).mapError()
+
+    override suspend fun migrate(
+        id: String,
+        input: FieldDefinitionMigrationInput
+    ): Result<FieldDefinitionMigrationResult> =
+        apiClient.migrateFieldDefinitionValues(id, input).mapError()
 
     override suspend fun reorder(order: List<String>): Result<List<FieldDefinition>> =
         apiClient.reorderFieldDefinitions(order).mapError().map { it.definitions }
