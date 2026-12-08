@@ -3347,6 +3347,92 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /contacts/{id}/export.md:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      summary: Export one contact as a Markdown document (issue #3154)
+      operationId: exportContactMarkdown
+      tags:
+        - Exports
+      description: >
+        One person's record as a single readable Markdown document: names,
+        contact methods, addresses, work, organisations/places/pets,
+        important dates, profile, interests, custom fields (grouped as the
+        contact page groups them; retired definitions excluded), confirmed
+        relationships, the full timeline (notes, activities, life events),
+        reminders, cadence, preferences, gifts, occasions, and attachments
+        (named, never embedded). A section with nothing to say is omitted.
+        Headings and labels are in the signed-in user's stored language
+        (en, de, it, es, fr); user content is never translated. Partial dates
+        keep their precision (`2001-02`, `--02-29`). No internal identifiers
+        appear, and every user value is escaped so Markdown syntax in it
+        renders as literal text. The body is deterministic: the same contact,
+        reader language and `include_sensitive` value always produce the same
+        bytes. Share links never offer this export. The route is owner-scoped:
+        another account's contact, an unknown id and a deleted contact all
+        answer 404 with no document. A successful export is written to the
+        operator log (contact id and scope only); it is not yet recorded in the
+        user-visible audit journal.
+      parameters:
+        - name: include_sensitive
+          in: query
+          description: >
+            The shared outward-copy rule. By default private/secret rows
+            (custom fields, relationships, preferences, occasions, linked
+            organisations/places/pets, addresses, hobby interests) are left
+            out, filtered in the query. `true` or `1` includes them; any other
+            value is treated as absent. A client exporting the owner's own data
+            for the owner (the web download) passes `true`; a client acting
+            under a restricted scope (Android default, MCP) omits it.
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: The Markdown document.
+          headers:
+            Content-Disposition:
+              description: >
+                `attachment` with an ASCII fallback `filename` and the full
+                UTF-8 `filename*` (RFC 6266/8187), `<name>.md`. The name is
+                made safe for common filesystems: path separators and
+                `\/:*?"<>|` become `-`, control and bidirectional-override
+                characters are dropped, leading/trailing dots, spaces and
+                dashes are trimmed, Windows device names are prefixed
+                `contact-`, it is capped at 80 bytes, and an empty result is
+                `contact`.
+              schema: { type: string }
+            Content-Language:
+              description: The language of the headings and labels.
+              schema: { type: string, enum: [en, de, it, es, fr] }
+            Cache-Control:
+              description: Always `no-store`.
+              schema: { type: string }
+          content:
+            text/markdown:
+              schema:
+                type: string
+              example: "# Ada Lovelace\n\n- **Status:** Favourite\n\n## Contact methods\n\n- **Email:** ada@example.com (Work)\n"
+        "400":
+          description: The id is not an integer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Contact not found (or not the caller's).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The document could not be built.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /contacts/{id}/score:
     parameters:
       - name: id

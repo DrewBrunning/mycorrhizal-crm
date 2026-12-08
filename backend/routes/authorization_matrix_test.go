@@ -368,6 +368,7 @@ func buildTable(s seeded) map[string]authzRow {
 		"PUT /api/v1/contacts/:id":                               {class: classItem, probe: "/api/v1/contacts/" + contact},
 		"DELETE /api/v1/contacts/:id":                            {class: classItem, probe: "/api/v1/contacts/" + contact},
 		"GET /api/v1/contacts/:id/briefing":                      {class: classItem, probe: "/api/v1/contacts/" + contact + "/briefing"},
+		"GET /api/v1/contacts/:id/export.md":                     {class: classItem, probe: "/api/v1/contacts/" + contact + "/export.md"},
 		"GET /api/v1/contacts/:id/detail":                        {class: classItem, probe: "/api/v1/contacts/" + contact + "/detail"},
 		"GET /api/v1/contacts/:id/timeline":                      {class: classItem, probe: "/api/v1/contacts/" + contact + "/timeline"},
 		"GET /api/v1/contacts/:id/score":                         {class: classItem, probe: "/api/v1/contacts/" + contact + "/score"},
