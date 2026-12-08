@@ -41,16 +41,32 @@ An MCP client should use a dedicated full-scope API token so it can be revoked o
 
 ## Tools
 
-Four read-only tools, matching the REST read endpoints:
+Tools are declared in one registry (`backend/controllers/mcp_registry.go`, ADR 0047 section 6) and the
+server lists only the entries marked *served*. The table below is checked against the registry by
+`TestMCPRegistry_DocsToolTableMatchesRegistry`, and every operation id is checked against
+`backend/openapi.yaml`. A *planned* tool is registered but is neither listed nor callable yet.
 
-| Tool | Equivalent REST endpoint |
-|---|---|
-| `search_contacts` | `GET /api/v1/search` |
-| `get_contact` | `GET /api/v1/contacts/:id/detail` |
-| `list_timeline` | `GET /api/v1/contacts/:id/timeline` |
-| `run_cadence_report` | `GET /api/v1/cadence-policies/overdue` |
+| Tool | Kind | Status | REST operation id |
+|---|---|---|---|
+| `search_contacts` | read | served | `searchAll` |
+| `get_contact` | read | served | `getContactDetail` |
+| `list_timeline` | read | served | `getContactTimeline` |
+| `run_cadence_report` | read | served | `listOverdueCadences` |
+| `export_contact_markdown` | read | planned | `exportContactMarkdown` |
+| `create_contact` | write | planned | `createContact` |
+| `update_contact` | write | planned | `updateContact` |
+| `favourite_contact` | write | planned | `favoriteContact` |
+| `unfavourite_contact` | write | planned | `unfavoriteContact` |
+| `create_note` | write | planned | `createContactNote`, `createUnassignedNote` |
+| `update_note` | write | planned | `updateNote` |
+| `create_activity` | write | planned | `createActivity` |
+| `update_activity` | write | planned | `updateActivity` |
 
-There are no write tools in v1. Limits are clamped server-side, never rejected. `search_contacts` returns
+The four served tools are read-only and match `GET /api/v1/search`, `/contacts/:id/detail`,
+`/contacts/:id/timeline` and `/cadence-policies/overdue`. Write tools will require the `api:write` scope
+as well as `mcp` when they ship.
+
+Limits are clamped server-side, never rejected. `search_contacts` returns
 contacts, notes and activities only: reusable entities (organisations, places, pets), which `GET /api/v1/search`
 returns as a fourth section, are not an MCP surface (ADR 0043 section 4).
 

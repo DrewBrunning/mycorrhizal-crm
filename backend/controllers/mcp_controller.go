@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -191,120 +190,8 @@ func newMCPServer(db *gorm.DB, userID uint, cfg config.Config, clk clock.Clock) 
 	server := mcp.NewServer(&mcp.Implementation{Name: "mycorrhizal-crm", Version: buildinfo.Get().Version}, nil)
 	now := func() time.Time { return clk.Now().In(cfg.GetReminderLocation()) }
 
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "search_contacts",
-		Description: "Full-text search across the user's contacts, notes and interactions (same as GET /search). Results are grouped into contacts, notes and activities.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, in mcpSearchContactsInput) (*mcp.CallToolResult, any, error) {
-		term := strings.TrimSpace(in.Query)
-		if term == "" {
-			return mcpToolError("query (a search term) is required")
-		}
-		if len([]rune(term)) > services.MaxSearchTermLen {
-			return mcpToolError("query must be at most %d characters", services.MaxSearchTermLen)
-		}
-		limit := mcpClampLimit(in.Limit, mcpSearchDefaultLimit, mcpSearchMaxLimit)
-		result, err := services.SearchPageScoped(db, userID, term, limit, mcpClampOffset(in.Offset), nil, in.IncludeSensitive)
-		if err != nil {
-			return mcpToolError("search failed")
-		}
-		// Entities are not an MCP surface (ADR 0043 section 4): copy the three
-		// sections the tool has always returned, leaving the entities key out.
-		return mcpJSONResult(mcpSearchResult{
-			Query: result.Query, ResolvedRelation: result.ResolvedRelation,
-			Contacts: result.Contacts, Notes: result.Notes, Activities: result.Activities,
-		})
-	})
-
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "get_contact",
-		Description: "Everything known about one contact in a single call (same as GET /contacts/:id/detail): the record plus notes, activities, reminders, relationships, life events, gifts and more.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in mcpGetContactInput) (*mcp.CallToolResult, any, error) {
-		contact, ok := mcpOwnedContact(db, userID, in.ID)
-		if !ok {
-			return mcpToolError("contact %d not found", in.ID)
-		}
-		excluded := []string{models.RelationshipSensitivityPrivate, models.RelationshipSensitivitySecret}
-		if in.IncludeSensitive {
-			excluded = nil
-		}
-		detail, err := buildContactDetailScoped(ctx, db, userID, contact, cfg, in.IncludeSensitive, excluded)
-		if err != nil {
-			return mcpToolError("failed to compose contact detail")
-		}
-		// buildContactDetailScoped builds the owner-facing record, which keeps
-		// postal addresses (the REST detail needs them so a full-overwrite
-		// edit cannot drop them). MCP is a copy out to the caller's model, so
-		// the default include_sensitive=false must withhold an above-normal
-		// address and its geo: coordinate just as the export/sync surfaces do,
-		// and opt in to them with the same flag (issue #1433).
-		if !in.IncludeSensitive {
-			detail.Contact.Card.Addresses = models.FilterSensitiveAddresses(detail.Contact.Card.Addresses)
-			// The owner-facing detail record also keeps every personalInfo
-			// entry (and its CRM metadata). MCP is a copy out, so apply the
-			// same default-deny here (issue #2053).
-			detail.Contact.Card.PersonalInfo, detail.Contact.CRM.PersonalInfoMeta =
-				models.FilterSensitivePersonalInfo(detail.Contact.Card.PersonalInfo, detail.Contact.CRM.PersonalInfoMeta)
-		}
-		return mcpJSONResult(detail)
-	})
-
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "list_timeline",
-		Description: "A page of one contact's merged timeline — notes, activities, completions, external activities, gifts and life events — newest first (same as GET /contacts/:id/timeline).",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, in mcpListTimelineInput) (*mcp.CallToolResult, any, error) {
-		contact, ok := mcpOwnedContact(db, userID, in.ContactID)
-		if !ok {
-			return mcpToolError("contact %d not found", in.ContactID)
-		}
-		current := now()
-		cutoff, notAfter, err := mcpTimelineWindow(in.Since, in.Until, current)
-		if err != nil {
-			return mcpToolError("%v", err)
-		}
-		limit := mcpClampLimit(in.Limit, mcpTimelineDefaultLimit, mcpTimelineMaxLimit)
-		offset := mcpClampOffset(in.Offset)
-
-		contactID := contact.ID
-		items, _, err := services.ComposeTimeline(db, userID, services.TimelineQuery{
-			ContactID:         &contactID,
-			Limit:             offset + limit,
-			Desc:              true,
-			Types:             models.TimelineTypes,
-			Cutoff:            &cutoff,
-			NotAfter:          &notAfter,
-			FilterSensitivity: !in.IncludeSensitive,
-			Now:               current,
-		})
-		if err != nil {
-			return mcpToolError("failed to retrieve contact timeline")
-		}
-		if offset >= len(items) {
-			items = []models.TimelineItem{}
-		} else {
-			items = items[offset:]
-		}
-		return mcpJSONResult(gin.H{"items": items, "limit": limit, "offset": offset})
-	})
-
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "run_cadence_report",
-		Description: "Contacts the user is overdue to reach out to, most overdue first (same as GET /cadence-policies/overdue). \"Overdue\" is evaluated as of now.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, in mcpRunCadenceReportInput) (*mcp.CallToolResult, any, error) {
-		overdue, err := services.ListOverdueCadences(db, userID, now())
-		if err != nil {
-			return mcpToolError("failed to compute overdue cadences")
-		}
-		limit := mcpClampLimit(in.Limit, mcpCadenceDefaultLimit, mcpCadenceMaxLimit)
-		offset := mcpClampOffset(in.Offset)
-		page := []services.OverdueCadence{}
-		if offset < len(overdue) {
-			end := offset + limit
-			if end > len(overdue) {
-				end = len(overdue)
-			}
-			page = overdue[offset:end]
-		}
-		return mcpJSONResult(gin.H{"overdue": page, "total": len(overdue), "limit": limit, "offset": offset})
+	registerMCPTools(server, mcpToolRegistry(), MCPToolEnv{
+		UserID: userID, Cfg: cfg, Now: now, Services: dbMCPServices{db: db},
 	})
 
 	return server
