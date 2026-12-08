@@ -3038,6 +3038,89 @@ class ApiClientTest {
         assertTrue(result.exceptionOrNull() is ApiError.Client)
     }
 
+    private fun migrationInput() = com.mycorrhizal.crm.model.network.FieldDefinitionMigrationInput(
+        newDefinition = com.mycorrhizal.crm.model.network.FieldDefinitionInput(
+            label = "Size",
+            key = "size_v2",
+            type = "number"
+        ),
+        mapping = mapOf("small" to 1.0, "true" to true)
+    )
+
+    @Test
+    fun `previewFieldDefinitionMigration POSTs the input and decodes counts and samples only`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"migration_preview": {"total_values": 5, "migrated": 3, "dropped": 2,
+                        "drop_reasons": {"invalid_value": 2},
+                        "sample_migrated_entity_ids": ["a", "b"],
+                        "sample_dropped_entity_ids": ["c"]}}"""
+                )
+            )
+
+            val result = client.previewFieldDefinitionMigration("d1", migrationInput())
+
+            val preview = result.getOrThrow()
+            assertEquals(5, preview.totalValues)
+            assertEquals(3, preview.migrated)
+            assertEquals(2, preview.dropped)
+            assertEquals(mapOf("invalid_value" to 2), preview.dropReasons)
+            assertEquals(listOf("a", "b"), preview.sampleMigratedEntityIds)
+            assertEquals(listOf("c"), preview.sampleDroppedEntityIds)
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertEquals("/api/v1/field-definitions/d1/migrate/preview", request.path)
+            val body = request.body.readUtf8()
+            assertTrue(body, body.contains("\"new_definition\""))
+            assertTrue(body, body.contains("\"key\":\"size_v2\""))
+            assertTrue(body, body.contains("\"mapping\":{\"small\":1.0,\"true\":true}"))
+        }
+
+    @Test
+    fun `previewFieldDefinitionMigration tolerates absent counts and sample lists`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"migration_preview": {}}"""))
+
+        val preview = client.previewFieldDefinitionMigration("d1", migrationInput()).getOrThrow()
+
+        assertEquals(0, preview.totalValues)
+        assertNull(preview.sampleDroppedEntityIds)
+    }
+
+    @Test
+    fun `migrateFieldDefinitionValues POSTs to migrate and unwraps the 201 result`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(201).setBody(
+                """{"migration": {"new_definition": {"id": "n1", "key": "size_v2", "type": "number"},
+                    "migrated": 4, "dropped": 1, "drop_reasons": {"invalid_value": 1}}}"""
+            )
+        )
+
+        val result = client.migrateFieldDefinitionValues("d1", migrationInput()).getOrThrow()
+
+        assertEquals("n1", result.newDefinition?.id)
+        assertEquals(4, result.migrated)
+        assertEquals(1, result.dropped)
+        assertEquals("/api/v1/field-definitions/d1/migrate", server.takeRequest().path)
+    }
+
+    @Test
+    fun `migrateFieldDefinitionValues surfaces a key conflict`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(409).setBody(
+                """{"error": "conflict", "code": "CONFLICT",
+                    "reason_code": "contact_field_definition_already_exists", "reason_params": {}}"""
+            )
+        )
+
+        val error = client.migrateFieldDefinitionValues("d1", migrationInput()).exceptionOrNull()
+
+        assertEquals(
+            "contact_field_definition_already_exists",
+            (error as ApiError.Client).reason?.code
+        )
+    }
+
     @Test
     fun `reorderFieldDefinitions sends a PUT of the full order and parses the response`() =
         runBlocking {

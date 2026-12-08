@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.feature.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,6 +41,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -97,29 +100,63 @@ fun FieldDefinitionFormScreen(
         }
     }
 
+    val migration = state.migration
+    val inReviewOrDone = migration != null && migration.step != MigrationStep.Define
     FormScaffold(
-        title = if (state.isEdit) {
-            stringResource(
-                R.string.settings_custom_fields_edit_title
+        title = when {
+            migration?.step == MigrationStep.Review ->
+                stringResource(R.string.settings_custom_fields_migrate_review_title)
+
+            migration?.step == MigrationStep.Done ->
+                stringResource(R.string.settings_custom_fields_migrate_done_title)
+
+            migration != null -> stringResource(
+                R.string.settings_custom_fields_migrate_define_title
             )
-        } else {
-            stringResource(R.string.settings_custom_fields_new_title)
+
+            state.isEdit -> stringResource(R.string.settings_custom_fields_edit_title)
+
+            else -> stringResource(R.string.settings_custom_fields_new_title)
         },
-        onBack = onBack,
-        saveLabel = if (state.isEdit) {
-            stringResource(
-                R.string.action_save
-            )
-        } else {
-            stringResource(R.string.action_create)
+        // Back from a migration step only steps back (or, once applied, closes); it never writes.
+        onBack = when (migration?.step) {
+            MigrationStep.Done -> viewModel::keepOldField
+            null -> onBack
+            else -> viewModel::cancelMigration
         },
-        isSaving = state.isSaving,
+        saveLabel = when (migration?.step) {
+            MigrationStep.Define -> stringResource(R.string.settings_custom_fields_migrate_continue)
+
+            MigrationStep.Review -> stringResource(R.string.settings_custom_fields_migrate_apply)
+
+            else -> if (state.isEdit) {
+                stringResource(R.string.action_save)
+            } else {
+                stringResource(R.string.action_create)
+            }
+        },
+        isSaving = state.isSaving || migration?.isApplying == true,
         onSave = viewModel::save,
         snackbarHostState = snackbarHostState,
-        isDirty = state.isDirty,
+        saveEnabled = migration?.step != MigrationStep.Review || migration.canApply,
+        isDirty = state.isDirty && migration == null,
         entityLabel = stringResource(R.string.entity_custom_field),
-        showSaveBar = true
+        showSaveBar = migration?.step != MigrationStep.Done
     ) { padding ->
+        if (inReviewOrDone) {
+            FieldMigrationContent(
+                state = state,
+                onAddMapping = viewModel::addMappingRow,
+                onUpdateMapping = viewModel::updateMappingRow,
+                onRemoveMapping = viewModel::removeMappingRow,
+                onRefreshPreview = viewModel::refreshPreview,
+                onConfirmChange = viewModel::onMigrationConfirmChange,
+                onRetireOld = viewModel::retireOldField,
+                onKeepOld = viewModel::keepOldField,
+                modifier = Modifier.padding(padding)
+            )
+            return@FormScaffold
+        }
         FieldDefinitionFormContent(
             state = state,
             onLabelChange = viewModel::onLabelChange,
@@ -139,6 +176,7 @@ fun FieldDefinitionFormScreen(
             onSensitivityChange = viewModel::onSensitivityChange,
             onGroupChange = viewModel::onGroupChange,
             onDelete = viewModel::delete,
+            onMigrate = viewModel::startMigration,
             modifier = Modifier.padding(padding)
         )
     }
@@ -173,7 +211,8 @@ fun FieldDefinitionFormContent(
     modifier: Modifier = Modifier,
     onTargetChange: (String) -> Unit = {},
     onGroupChange: (String) -> Unit = {},
-    onDelete: () -> Unit = {}
+    onDelete: () -> Unit = {},
+    onMigrate: () -> Unit = {}
 ) {
     if (state.isLoading) {
         LoadingSkeleton(modifier = modifier.fillMaxSize())
@@ -201,21 +240,24 @@ fun FieldDefinitionFormContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        state.guardedEditRefusal?.let { GuardedEditRefusalCard(it) }
+        state.migration?.let { MigrationDefineBanner(it.oldLabel) }
+        if (state.migration == null) {
+            state.guardedEditRefusal?.let { GuardedEditRefusalCard(it, onMigrate) }
+        }
         // Issue #2527: entity-targeted fields need `/entities` (v1.7.0). Older servers only know
         // contact fields, so there is nothing to choose.
         if (isServerFeatureSupported(ServerFeature.ENTITIES)) {
             ExposedDropdownMenuBox(
                 expanded = targetExpanded,
-                onExpandedChange = { targetExpanded = it && !state.isEdit }
+                onExpandedChange = { targetExpanded = it && !state.isKeyLocked }
             ) {
                 ThemedOutlinedTextField(
                     value = stringResource(fieldTargetLabelRes(state.target)),
                     onValueChange = {},
                     readOnly = true,
-                    enabled = !state.isEdit,
+                    enabled = !state.isKeyLocked,
                     label = { Text(stringResource(R.string.settings_custom_fields_applies_to)) },
-                    supportingText = if (state.isEdit) {
+                    supportingText = if (state.isKeyLocked) {
                         { Text(stringResource(R.string.settings_custom_fields_applies_to_hint)) }
                     } else {
                         null
@@ -253,7 +295,7 @@ fun FieldDefinitionFormContent(
         ThemedOutlinedTextField(
             value = state.key,
             onValueChange = onKeyChange,
-            enabled = !state.isEdit,
+            enabled = !state.isKeyLocked,
             label = { Text(stringResource(R.string.settings_custom_fields_key)) },
             supportingText = { Text(stringResource(R.string.settings_custom_fields_key_hint)) },
             singleLine = true,
@@ -509,7 +551,7 @@ fun FieldDefinitionFormContent(
                 }
             }
         }
-        if (state.isEdit) {
+        if (state.isEdit && state.migration == null) {
             OutlinedButton(
                 onClick = { confirmingDelete = true },
                 enabled = !state.isDeleting,
@@ -577,7 +619,8 @@ fun FieldDefinitionFormContent(
  * Announced politely so TalkBack reads it when a save is refused.
  */
 @Composable
-private fun GuardedEditRefusalCard(refusal: ApiError) {
+private fun GuardedEditRefusalCard(refusal: ApiError, onMigrate: () -> Unit) {
+    val details = refusal.guardedEditDetails()
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -593,11 +636,50 @@ private fun GuardedEditRefusalCard(refusal: ApiError) {
         ) {
             Text(text = refusal.localizedMessage(), style = MaterialTheme.typography.bodyMedium)
             Text(
-                text = stringResource(R.string.settings_custom_fields_refusal_hint),
+                text = stringResource(R.string.settings_custom_fields_migrate_refusal_hint),
                 style = MaterialTheme.typography.bodyMedium
             )
+            if (details.count > 0) {
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.settings_custom_fields_migrate_existing_values,
+                        details.count,
+                        details.count
+                    ),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            if (details.entityIds.isNotEmpty()) {
+                Text(
+                    text = stringResource(
+                        R.string.settings_custom_fields_migrate_sample_ids,
+                        details.entityIds.joinToString(", ")
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Button(
+                onClick = onMigrate,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("migrate-to-new-field")
+                    .focusRing()
+            ) {
+                Text(stringResource(R.string.settings_custom_fields_migrate_action))
+            }
         }
     }
+}
+
+/** The define step's banner: what is being migrated and that nothing changes until confirmed. */
+@Composable
+private fun MigrationDefineBanner(oldLabel: String) {
+    Text(
+        text = stringResource(R.string.settings_custom_fields_migrate_define_hint, oldLabel),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.testTag("migration-define-hint")
+    )
 }
 
 /**

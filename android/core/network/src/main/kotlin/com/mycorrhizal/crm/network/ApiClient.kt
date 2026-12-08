@@ -147,6 +147,11 @@ import com.mycorrhizal.crm.model.network.ExternalIdentitiesPage
 import com.mycorrhizal.crm.model.network.FavoriteCountriesResponse
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldDefinitionInput
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationInput
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationPreview
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationPreviewResponse
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationResponse
+import com.mycorrhizal.crm.model.network.FieldDefinitionMigrationResult
 import com.mycorrhizal.crm.model.network.FieldDefinitionReorderInput
 import com.mycorrhizal.crm.model.network.FieldDefinitionsResponse
 import com.mycorrhizal.crm.model.network.GeoPulseConfigInput
@@ -1719,6 +1724,32 @@ class ApiClient(
     suspend fun restoreFieldDefinition(id: String): Result<FieldDefinition> =
         executePostEmpty("$FIELD_DEFINITIONS_PATH/$id/restore") { _, body ->
             moshi.adapter(CreateFieldDefinitionResponse::class.java).fromJson(body)?.fieldDefinition
+        }
+
+    /**
+     * POST /api/v1/field-definitions/{id}/migrate/preview (ADR 0046 decision 2) — writes nothing;
+     * unwraps `{ migration_preview }`. A missing envelope is a parse error, never an empty preview.
+     */
+    suspend fun previewFieldDefinitionMigration(
+        id: String,
+        input: FieldDefinitionMigrationInput
+    ): Result<FieldDefinitionMigrationPreview> =
+        executePost("$FIELD_DEFINITIONS_PATH/$id/migrate/preview", input) { _, body ->
+            moshi.adapter(FieldDefinitionMigrationPreviewResponse::class.java).fromJson(body)
+                ?.migrationPreview
+        }
+
+    /**
+     * POST /api/v1/field-definitions/{id}/migrate (ADR 0046 decision 2) — creates the new
+     * definition and writes the mapped values in one server transaction; the old definition is
+     * untouched. Unwraps `{ migration }`.
+     */
+    suspend fun migrateFieldDefinitionValues(
+        id: String,
+        input: FieldDefinitionMigrationInput
+    ): Result<FieldDefinitionMigrationResult> =
+        executePost("$FIELD_DEFINITIONS_PATH/$id/migrate", input) { _, body ->
+            moshi.adapter(FieldDefinitionMigrationResponse::class.java).fromJson(body)?.migration
         }
 
     /**
