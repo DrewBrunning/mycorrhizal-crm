@@ -54,6 +54,7 @@ import com.mycorrhizal.crm.model.network.SeafileLibrary
 import com.mycorrhizal.crm.model.network.SeafileLinkRequest
 import com.mycorrhizal.crm.model.network.Tag
 import com.mycorrhizal.crm.model.network.WebDAVItem
+import com.mycorrhizal.crm.model.network.activeOnly
 import com.mycorrhizal.crm.model.network.isProjectedElementId
 import com.mycorrhizal.crm.model.network.resolveEnabledFields
 import com.mycorrhizal.crm.model.registry.PreferenceCategory
@@ -529,7 +530,8 @@ class ContactDetailViewModel @Inject constructor(
                 // Issue #2302: entity-targeted definitions (organisation/place/pet) belong on the
                 // entity page, never on a contact.
                 onSuccess = { defs ->
-                    val contactDefs = defs.filter {
+                    // ADR 0046: a retired definition never reaches a form or the detail view.
+                    val contactDefs = defs.activeOnly().filter {
                         it.target.isNullOrBlank() ||
                             it.target == "contact"
                     }

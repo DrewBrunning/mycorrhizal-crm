@@ -26,6 +26,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,13 +40,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.model.network.FIELD_TYPES
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.FormScaffold
@@ -196,6 +201,7 @@ fun FieldDefinitionFormContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        state.guardedEditRefusal?.let { GuardedEditRefusalCard(it) }
         // Issue #2527: entity-targeted fields need `/entities` (v1.7.0). Older servers only know
         // contact fields, so there is nothing to choose.
         if (isServerFeatureSupported(ServerFeature.ENTITIES)) {
@@ -524,7 +530,7 @@ fun FieldDefinitionFormContent(
                     )
                 }
                 Text(
-                    stringResource(R.string.settings_custom_fields_delete_button),
+                    stringResource(R.string.settings_custom_fields_retire_button),
                     color = MaterialTheme.colorScheme.error
                 )
             }
@@ -534,9 +540,9 @@ fun FieldDefinitionFormContent(
     if (confirmingDelete) {
         AlertDialog(
             onDismissRequest = { confirmingDelete = false },
-            title = { Text(stringResource(R.string.settings_custom_fields_delete_title)) },
+            title = { Text(stringResource(R.string.settings_custom_fields_retire_title)) },
             text = {
-                Text(stringResource(R.string.settings_custom_fields_delete_confirm, state.label))
+                Text(stringResource(R.string.settings_custom_fields_retire_confirm, state.label))
             },
             confirmButton = {
                 TextButton(
@@ -548,7 +554,7 @@ fun FieldDefinitionFormContent(
                     modifier = Modifier.focusRing()
                 ) {
                     Text(
-                        stringResource(R.string.action_delete),
+                        stringResource(R.string.settings_custom_fields_retire_action),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -562,6 +568,35 @@ fun FieldDefinitionFormContent(
                 }
             }
         )
+    }
+}
+
+/**
+ * ADR 0046 guarded-edit refusal: the translated reason (with the incompatible count where the
+ * server sent one, never a value) plus the way forward — create a new field, then retire this one.
+ * Announced politely so TalkBack reads it when a save is refused.
+ */
+@Composable
+private fun GuardedEditRefusalCard(refusal: ApiError) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("guarded-edit-refusal")
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(text = refusal.localizedMessage(), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = stringResource(R.string.settings_custom_fields_refusal_hint),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }
 

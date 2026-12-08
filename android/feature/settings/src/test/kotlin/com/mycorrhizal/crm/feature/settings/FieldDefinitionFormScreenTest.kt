@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -239,31 +240,78 @@ class FieldDefinitionFormScreenTest {
     }
 
     @Test
-    fun `delete is shown in edit mode only`() {
+    fun `retire is shown in edit mode only`() {
         setContent(FieldDefinitionFormState(fieldDefinitionId = "d1"))
-        composeTestRule.onNodeWithText("Delete custom field").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Retire custom field").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun `delete is absent in create mode`() {
+    fun `retire is absent in create mode`() {
         setContent(FieldDefinitionFormState(fieldDefinitionId = null))
-        composeTestRule.onNodeWithText("Delete custom field").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Retire custom field").assertDoesNotExist()
     }
 
     @Test
-    fun `delete asks for confirmation before invoking onDelete`() {
+    fun `retire asks for confirmation that says values are kept before invoking onDelete`() {
         var deleted = false
         setContent(
             FieldDefinitionFormState(fieldDefinitionId = "d1", label = "Coffee order"),
             onDelete = { deleted = true }
         )
 
-        composeTestRule.onNodeWithText("Delete custom field").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Retire custom field").performScrollTo().performClick()
         assertEquals(false, deleted)
 
-        composeTestRule.onNodeWithText("Delete custom field?").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Delete").performClick()
+        composeTestRule.onNodeWithText("Retire custom field?").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "saved values are kept",
+            substring = true
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Retire").performClick()
         assertEquals(true, deleted)
+    }
+
+    private fun refusalState(code: String, params: Map<String, Any?> = emptyMap()) =
+        FieldDefinitionFormState(
+            fieldDefinitionId = "d1",
+            label = "Size",
+            key = "size",
+            guardedEditRefusal = ApiError.Client(
+                400,
+                "english fallback",
+                reason = com.mycorrhizal.crm.model.network.ErrorReason(code, params)
+            )
+        )
+
+    @Test
+    fun `a shape-immutable refusal shows translated copy and points to creating a new field`() {
+        setContent(refusalState("contact_field_definition_shape_immutable"))
+
+        composeTestRule.onNodeWithTag("guarded-edit-refusal").assertIsDisplayed()
+        composeTestRule.onNodeWithText("type and multi setting cannot be changed", substring = true)
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("create a new field", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("english fallback").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a constraints refusal shows the incompatible count and no values`() {
+        setContent(
+            refusalState("contact_field_definition_constraints_incompatible", mapOf("count" to 3))
+        )
+
+        composeTestRule.onNodeWithText(
+            "3 existing values would no longer be valid",
+            substring = true
+        )
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `no refusal card appears without a guarded-edit refusal`() {
+        setContent(FieldDefinitionFormState(fieldDefinitionId = "d1", label = "Size"))
+
+        composeTestRule.onNodeWithTag("guarded-edit-refusal").assertDoesNotExist()
     }
 
     // --- The real top-level FieldDefinitionFormScreen (ViewModel + nav + snackbar wiring) ---
@@ -413,8 +461,8 @@ class FieldDefinitionFormScreenTest {
         var deletedCalled = false
         val repository = setScreen(fieldDefinitionId = "d1", onDeleted = { deletedCalled = true })
 
-        composeTestRule.onNodeWithText("Delete custom field").performScrollTo().performClick()
-        composeTestRule.onNodeWithText("Delete").performClick()
+        composeTestRule.onNodeWithText("Retire custom field").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Retire").performClick()
         composeTestRule.waitForIdle()
 
         coVerify { repository.delete("d1") }
@@ -431,8 +479,8 @@ class FieldDefinitionFormScreenTest {
             )
         } returns Result.failure(ApiError.Client(500, "delete failed"))
 
-        composeTestRule.onNodeWithText("Delete custom field").performScrollTo().performClick()
-        composeTestRule.onNodeWithText("Delete").performClick()
+        composeTestRule.onNodeWithText("Retire custom field").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Retire").performClick()
 
         composeTestRule.onNodeWithText("delete failed").assertIsDisplayed()
         assertEquals(false, deletedCalled)

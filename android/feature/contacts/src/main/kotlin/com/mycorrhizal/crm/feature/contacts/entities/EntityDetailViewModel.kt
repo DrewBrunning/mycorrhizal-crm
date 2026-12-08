@@ -13,6 +13,7 @@ import com.mycorrhizal.crm.model.network.EntityKind
 import com.mycorrhizal.crm.model.network.EntityMergeResponse
 import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.FieldValueInput
+import com.mycorrhizal.crm.model.network.activeOnly
 import com.mycorrhizal.crm.model.network.projectsToday
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
@@ -139,7 +140,7 @@ class EntityDetailViewModel @Inject constructor(
         // Custom fields are best-effort, like the contact page: a failure leaves the section out.
         fieldDefinitionRepository.list().foldApiError(
             onSuccess = { defs ->
-                val ofKind = defs.filter { it.target == entity.kind }
+                val ofKind = defs.activeOnly().filter { it.target == entity.kind }
                 _uiState.update { it.copy(fieldDefinitions = ofKind) }
             },
             onError = {}

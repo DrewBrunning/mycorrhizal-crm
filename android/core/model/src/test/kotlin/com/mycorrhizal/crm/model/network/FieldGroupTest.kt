@@ -130,4 +130,24 @@ class FieldGroupTest {
         assertEquals(3, s.size)
         assertEquals("Food", s.first())
     }
+
+    @Test
+    fun `a retired definition is never bucketed or counted`() {
+        val groups = groupFieldDefinitions(
+            listOf(
+                def("a", "Travel"),
+                FieldDefinition(
+                    id = "r",
+                    label = "r",
+                    group = "Travel",
+                    retiredAt = "2026-12-01T00:00:00Z"
+                )
+            ),
+            mapOf("a" to "x", "r" to "secret"),
+            Locale.ENGLISH
+        )
+        assertEquals(1, groups.size)
+        assertEquals(listOf("a"), groups.single().definitions.map { it.id })
+        assertEquals(1, groups.single().filledCount)
+    }
 }
