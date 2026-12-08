@@ -871,8 +871,8 @@
     <string name="settings_api_tokens_scope_full">Accesso completo</string>
     <string name="settings_api_tokens_scope_calendar">Calendario (CalDAV)</string>
     <string name="settings_api_tokens_scope_both">Contatti + calendario</string>
-    <string name="settings_api_tokens_scope_api">API / automazione</string>
-    <string name="settings_api_tokens_scope_mcp">MCP / assistente IA</string>
+    <string name="settings_api_tokens_scope_api">API (lettura e scrittura)</string>
+    <string name="settings_api_tokens_scope_mcp">MCP (sola lettura)</string>
     <string name="settings_api_tokens_scope_preset_help">Solo gli ambiti selezionati. La gestione delle credenziali richiede sempre una sessione attiva.</string>
     <string name="settings_api_tokens_scope_custom">Accesso personalizzato</string>
     <string name="settings_api_tokens_scope_carddav">Solo CardDAV</string>
@@ -891,7 +891,7 @@
         <item quantity="other">%1$d giorni</item>
     </plurals>
     <string name="settings_api_tokens_scope_label">Accesso</string>
-    <string name="settings_api_tokens_scope_full_help">Può essere usato per accedere ai dati, inclusa la sincronizzazione CardDAV. La gestione delle credenziali richiede una sessione attiva.</string>
+    <string name="settings_api_tokens_scope_full_help">Può essere usato per accedere ai dati, inclusa la sincronizzazione CardDAV. Un assistente IA collegato tramite MCP può leggere e apportare modifiche. La gestione delle credenziali richiede una sessione attiva.</string>
     <string name="settings_api_tokens_scope_carddav_help">Funziona solo per la sincronizzazione dei contatti CardDAV. Una credenziale del dispositivo trapelata non può essere usata contro il resto dell\'API.</string>
     <string name="settings_api_tokens_created_title">Token creato</string>
     <string name="settings_api_tokens_created_warning">Questo token non verrà mostrato di nuovo. Copialo ora e conservalo in modo sicuro.</string>
@@ -4179,4 +4179,63 @@
     </plurals>
     <!-- #3107: spoken as the field's error state when no specific error is supplied (M3's own default). -->
     <string name="text_field_invalid_input">Input non valido</string>
+    <string name="assistant_activity_title">Attività dell\'assistente</string>
+    <string name="assistant_activity_description">Ciò che gli assistenti IA collegati tramite MCP hanno fatto con il tuo account, dal più recente. Vengono conservati solo riepiloghi mascherati: conteggi, limiti, date e nomi dei campi, mai dati di contatto, token o note. Le voci vengono rimosse al termine del periodo di conservazione.</string>
+    <string name="assistant_activity_filters">Filtra l\'attività dell\'assistente</string>
+    <string name="assistant_activity_filter_tool">Strumento</string>
+    <string name="assistant_activity_filter_result">Risultato</string>
+    <string name="assistant_activity_filter_from">Dal (AAAA-MM-GG)</string>
+    <string name="assistant_activity_filter_to">Al (AAAA-MM-GG)</string>
+    <string name="assistant_activity_date_invalid">Usa il formato AAAA-MM-GG</string>
+    <string name="assistant_activity_apply">Applica filtri</string>
+    <string name="assistant_activity_clear">Reimposta filtri</string>
+    <string name="assistant_activity_loading">Caricamento dell\'attività dell\'assistente</string>
+    <string name="assistant_activity_empty">Nessuna attività dell\'assistente per ora</string>
+    <string name="assistant_activity_empty_filtered">Nessuna chiamata corrisponde a questi filtri</string>
+    <string name="assistant_activity_load_more">Carica altro</string>
+    <string name="assistant_activity_view">Mostra dettagli</string>
+    <string name="assistant_activity_close">Chiudi</string>
+    <string name="assistant_activity_credential_session">Sessione web</string>
+    <string name="assistant_activity_credential_deleted">Token eliminato</string>
+    <string name="assistant_activity_row_description">%1$s, %2$s, tramite %3$s, %4$s</string>
+    <string name="assistant_activity_detail_title">Dettagli della chiamata dell\'assistente</string>
+    <string name="assistant_activity_detail_privacy">Riepilogo mascherato: solo id, conteggi, limiti, date e nomi dei campi.</string>
+    <string name="assistant_activity_tool">Strumento</string>
+    <string name="assistant_activity_operation">Operazione</string>
+    <string name="assistant_activity_result">Risultato</string>
+    <string name="assistant_activity_reason">Motivo</string>
+    <string name="assistant_activity_credential">Credenziale</string>
+    <string name="assistant_activity_when">Quando</string>
+    <string name="assistant_activity_duration">Durata</string>
+    <string name="assistant_activity_duration_ms">%1$d ms</string>
+    <string name="assistant_activity_request_id">ID richiesta</string>
+    <string name="assistant_activity_params">Parametri</string>
+    <string name="assistant_activity_response">Risposta</string>
+    <string name="assistant_activity_params_truncated">Parametri troncati</string>
+    <string name="assistant_activity_response_truncated">Risposta troncata</string>
+    <string name="assistant_activity_nothing_recorded">Nulla registrato</string>
+    <string name="assistant_activity_result_all">Tutti i risultati</string>
+    <string name="assistant_activity_result_succeeded">Riuscita</string>
+    <string name="assistant_activity_result_refused">Rifiutata</string>
+    <string name="assistant_activity_result_invalid">Non valida</string>
+    <string name="assistant_activity_result_error">Errore</string>
+    <string name="assistant_activity_result_interrupted">Interrotta</string>
+    <string name="assistant_activity_reason_unknown">Codice motivo: %1$s</string>
+    <string name="assistant_activity_reason_invalid_arguments">Gli argomenti dello strumento non erano validi</string>
+    <string name="assistant_activity_reason_unknown_tool">Lo strumento non esiste</string>
+    <string name="assistant_activity_reason_not_served">Lo strumento non è disponibile per questa credenziale</string>
+    <string name="assistant_activity_reason_not_found">Elemento non trovato</string>
+    <string name="assistant_activity_reason_tool_error">Lo strumento ha segnalato un errore</string>
+    <string name="assistant_activity_reason_internal_error">Il server ha avuto un errore interno</string>
+    <string name="assistant_activity_reason_cancelled">Il client ha annullato la chiamata</string>
+    <string name="assistant_activity_reason_deadline_exceeded">La chiamata ha richiesto troppo tempo</string>
+    <string name="settings_api_tokens_mcp_read_only">MCP: sola lettura</string>
+    <string name="settings_api_tokens_mcp_read_write">MCP: lettura e scrittura</string>
+    <string name="settings_api_tokens_scope_api_help">Accesso in lettura e scrittura all\'API per script e automazione. Non può essere usato tramite MCP. La gestione delle credenziali richiede sempre una sessione attiva.</string>
+    <string name="settings_api_tokens_scope_mcp_help">Consente a un assistente IA di leggere i tuoi dati tramite MCP. Non può apportare modifiche; per scrivere serve il preset «API (lettura e scrittura)» o l\'accesso completo. La gestione delle credenziali richiede sempre una sessione attiva.</string>
+    <plurals name="assistant_activity_showing">
+        <item quantity="one">%d chiamata mostrata</item>
+        <item quantity="many">%d di chiamate mostrate</item>
+        <item quantity="other">%d chiamate mostrate</item>
+    </plurals>
 </resources>

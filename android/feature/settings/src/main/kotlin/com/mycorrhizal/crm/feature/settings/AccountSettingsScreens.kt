@@ -43,6 +43,7 @@ fun AccountSettingsScreen(
     onTwoFactor: () -> Unit = {},
     onPasskeys: () -> Unit = {},
     onApiTokens: () -> Unit = {},
+    onAssistantActivity: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -57,6 +58,7 @@ fun AccountSettingsScreen(
             onTwoFactor = onTwoFactor,
             onPasskeys = onPasskeys,
             onApiTokens = onApiTokens,
+            onAssistantActivity = onAssistantActivity,
             modifier = padding
         )
     }
@@ -70,7 +72,8 @@ fun AccountSettingsContent(
     onChangePassword: () -> Unit = {},
     onTwoFactor: () -> Unit = {},
     onPasskeys: () -> Unit = {},
-    onApiTokens: () -> Unit = {}
+    onApiTokens: () -> Unit = {},
+    onAssistantActivity: () -> Unit = {}
 ) {
     val gating = rememberSettingsGating()
     SettingsColumn(modifier = modifier) {
@@ -120,6 +123,13 @@ fun AccountSettingsContent(
             SettingsNavigationRow(
                 stringResource(R.string.settings_api_tokens_title),
                 onClick = onApiTokens
+            )
+        }
+        // #3354 / ADR 0047 section 5: read-only history of what MCP assistants did.
+        if (gating.assistantActivitySupported) {
+            SettingsNavigationRow(
+                stringResource(R.string.assistant_activity_title),
+                onClick = onAssistantActivity
             )
         }
     }

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -376,6 +378,7 @@ internal fun ApiTokenRow(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            McpAccessLine(token.mcpAccess())
             Text(
                 text = stringResource(
                     R.string.settings_api_tokens_created,
@@ -444,6 +447,24 @@ internal fun ApiTokenRow(
     }
 }
 
+/**
+ * One line saying what the token can do over MCP, or nothing when it cannot reach MCP at all
+ * (#3354). A read-only token is stated as read-only; it never reads as a write-capable one.
+ */
+@Composable
+private fun McpAccessLine(access: McpAccess) {
+    val textRes = when (access) {
+        McpAccess.NONE -> return
+        McpAccess.READ_ONLY -> R.string.settings_api_tokens_mcp_read_only
+        McpAccess.READ_WRITE -> R.string.settings_api_tokens_mcp_read_write
+    }
+    Text(
+        text = stringResource(textRes),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
 private fun presetLabelRes(preset: String): Int = when (preset) {
     "contacts" -> R.string.settings_api_tokens_scope_carddav
     "calendar" -> R.string.settings_api_tokens_scope_calendar
@@ -481,7 +502,14 @@ internal fun CreateApiTokenDialog(
     }
     val presetHelp = when (preset) {
         "full" -> R.string.settings_api_tokens_scope_full_help
+
         "contacts" -> R.string.settings_api_tokens_scope_carddav_help
+
+        // #3354: the two presets that touch the API/MCP say plainly whether they can write.
+        "api" -> R.string.settings_api_tokens_scope_api_help
+
+        "mcp" -> R.string.settings_api_tokens_scope_mcp_help
+
         else -> R.string.settings_api_tokens_scope_preset_help
     }
 
@@ -489,7 +517,12 @@ internal fun CreateApiTokenDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_api_tokens_create_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Scrollable: the per-preset help (#3354) is longer than the old one-liner and must
+            // stay reachable on a small screen or at a large font scale.
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
                 ThemedOutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -614,6 +647,7 @@ internal fun RevealedTokenDialog(
                         if (isRotation) R.string.settings_api_tokens_rotated_warning else R.string.settings_api_tokens_created_warning
                     )
                 )
+                McpAccessLine(revealed.mcpAccess())
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)

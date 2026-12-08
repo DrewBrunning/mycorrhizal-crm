@@ -207,6 +207,9 @@ import com.mycorrhizal.crm.model.network.LoginRequest
 import com.mycorrhizal.crm.model.network.LoginResponse
 import com.mycorrhizal.crm.model.network.MainImageResponse
 import com.mycorrhizal.crm.model.network.MapConfig
+import com.mycorrhizal.crm.model.network.McpCallDetail
+import com.mycorrhizal.crm.model.network.McpCallFilters
+import com.mycorrhizal.crm.model.network.McpCallList
 import com.mycorrhizal.crm.model.network.MeerkatConnectRequest
 import com.mycorrhizal.crm.model.network.MeerkatConnectResponse
 import com.mycorrhizal.crm.model.network.MeerkatFetchRequest
@@ -1098,6 +1101,36 @@ class ApiClient(
     suspend fun listApiTokens(): Result<List<ApiToken>> =
         executeGet("$PLACEHOLDER_ORIGIN$API_TOKENS_PATH") { _, body ->
             moshi.adapter(ApiTokensResponse::class.java).fromJson(body)?.tokens
+        }
+
+    /** GET /api/v1/mcp-calls — the caller's MCP call history, newest first (#3351). */
+    suspend fun listMcpCalls(filters: McpCallFilters = McpCallFilters()): Result<McpCallList> {
+        val urlBuilder = "$PLACEHOLDER_ORIGIN$MCP_CALLS_PATH".toHttpUrl().newBuilder()
+        filters.tool.takeIf { it.isNotBlank() }?.let { urlBuilder.addQueryParameter("tool", it) }
+        filters.result.takeIf { it.isNotBlank() }?.let {
+            urlBuilder.addQueryParameter(
+                "result",
+                it
+            )
+        }
+        filters.since.takeIf { it.isNotBlank() }?.let { urlBuilder.addQueryParameter("since", it) }
+        filters.until.takeIf { it.isNotBlank() }?.let { urlBuilder.addQueryParameter("until", it) }
+        filters.limit?.let { urlBuilder.addQueryParameter("limit", it.toString()) }
+        filters.cursor.takeIf { it.isNotBlank() }?.let {
+            urlBuilder.addQueryParameter(
+                "cursor",
+                it
+            )
+        }
+        return executeGet(urlBuilder.build().toString()) { _, body ->
+            moshi.adapter(McpCallList::class.java).fromJson(body)
+        }
+    }
+
+    /** GET /api/v1/mcp-calls/{id} — one call with its masked params/response summaries. */
+    suspend fun getMcpCall(id: Int): Result<McpCallDetail> =
+        executeGet("$PLACEHOLDER_ORIGIN$MCP_CALLS_PATH/$id") { _, body ->
+            moshi.adapter(McpCallDetail::class.java).fromJson(body)
         }
 
     /** POST /api/v1/api-tokens — 201; the only response that carries the plaintext token. */
@@ -4774,6 +4807,7 @@ class ApiClient(
         private const val ADMIN_USERS_PATH = "$API_V1/admin/users"
         private const val WEBHOOKS_PATH = "$API_V1/webhooks"
         private const val API_TOKENS_PATH = "$API_V1/api-tokens"
+        private const val MCP_CALLS_PATH = "$API_V1/mcp-calls"
         private const val CALENDARS_PATH = "$API_V1/calendars"
         private const val CONTACT_SUBSCRIPTIONS_PATH = "$API_V1/contact-subscriptions"
         private const val DEVICE_GRANTS_PATH = "$API_V1/auth/device/grants"

@@ -871,8 +871,8 @@
     <string name="settings_api_tokens_scope_full">Acceso completo</string>
     <string name="settings_api_tokens_scope_calendar">Calendario (CalDAV)</string>
     <string name="settings_api_tokens_scope_both">Contactos + calendario</string>
-    <string name="settings_api_tokens_scope_api">API / automatización</string>
-    <string name="settings_api_tokens_scope_mcp">MCP / asistente de IA</string>
+    <string name="settings_api_tokens_scope_api">API (lectura y escritura)</string>
+    <string name="settings_api_tokens_scope_mcp">MCP (solo lectura)</string>
     <string name="settings_api_tokens_scope_preset_help">Solo los ámbitos seleccionados. La gestión de credenciales siempre requiere una sesión iniciada.</string>
     <string name="settings_api_tokens_scope_custom">Acceso personalizado</string>
     <string name="settings_api_tokens_scope_carddav">Solo CardDAV</string>
@@ -891,7 +891,7 @@
         <item quantity="other">%1$d días</item>
     </plurals>
     <string name="settings_api_tokens_scope_label">Acceso</string>
-    <string name="settings_api_tokens_scope_full_help">Se puede usar para acceder a los datos, incluida la sincronización de CardDAV. La gestión de credenciales requiere una sesión iniciada.</string>
+    <string name="settings_api_tokens_scope_full_help">Se puede usar para acceder a los datos, incluida la sincronización CardDAV. Un asistente de IA conectado mediante MCP puede leer y hacer cambios. La gestión de credenciales requiere una sesión iniciada.</string>
     <string name="settings_api_tokens_scope_carddav_help">Solo funciona para la sincronización de contactos CardDAV. Una credencial de dispositivo filtrada no se puede usar contra el resto de la API.</string>
     <string name="settings_api_tokens_created_title">Token creado</string>
     <string name="settings_api_tokens_created_warning">Este token no se mostrará de nuevo. Cópialo ahora y guárdalo de forma segura.</string>
@@ -4179,4 +4179,63 @@
     </plurals>
     <!-- #3107: spoken as the field's error state when no specific error is supplied (M3's own default). -->
     <string name="text_field_invalid_input">Entrada no válida</string>
+    <string name="assistant_activity_title">Actividad del asistente</string>
+    <string name="assistant_activity_description">Lo que los asistentes de IA conectados mediante MCP hicieron con tu cuenta, del más reciente al más antiguo. Solo se guardan resúmenes enmascarados: recuentos, límites, fechas y nombres de campos, nunca datos de contacto, tokens ni notas. Las entradas se eliminan al terminar el periodo de retención.</string>
+    <string name="assistant_activity_filters">Filtrar la actividad del asistente</string>
+    <string name="assistant_activity_filter_tool">Herramienta</string>
+    <string name="assistant_activity_filter_result">Resultado</string>
+    <string name="assistant_activity_filter_from">Desde (AAAA-MM-DD)</string>
+    <string name="assistant_activity_filter_to">Hasta (AAAA-MM-DD)</string>
+    <string name="assistant_activity_date_invalid">Usa el formato AAAA-MM-DD</string>
+    <string name="assistant_activity_apply">Aplicar filtros</string>
+    <string name="assistant_activity_clear">Restablecer filtros</string>
+    <string name="assistant_activity_loading">Cargando la actividad del asistente</string>
+    <string name="assistant_activity_empty">Aún no hay actividad del asistente</string>
+    <string name="assistant_activity_empty_filtered">Ninguna llamada coincide con estos filtros</string>
+    <string name="assistant_activity_load_more">Cargar más</string>
+    <string name="assistant_activity_view">Ver detalles</string>
+    <string name="assistant_activity_close">Cerrar</string>
+    <string name="assistant_activity_credential_session">Sesión web</string>
+    <string name="assistant_activity_credential_deleted">Token eliminado</string>
+    <string name="assistant_activity_row_description">%1$s, %2$s, mediante %3$s, %4$s</string>
+    <string name="assistant_activity_detail_title">Detalles de la llamada del asistente</string>
+    <string name="assistant_activity_detail_privacy">Resumen enmascarado: solo ids, recuentos, límites, fechas y nombres de campos.</string>
+    <string name="assistant_activity_tool">Herramienta</string>
+    <string name="assistant_activity_operation">Operación</string>
+    <string name="assistant_activity_result">Resultado</string>
+    <string name="assistant_activity_reason">Motivo</string>
+    <string name="assistant_activity_credential">Credencial</string>
+    <string name="assistant_activity_when">Cuándo</string>
+    <string name="assistant_activity_duration">Duración</string>
+    <string name="assistant_activity_duration_ms">%1$d ms</string>
+    <string name="assistant_activity_request_id">ID de solicitud</string>
+    <string name="assistant_activity_params">Parámetros</string>
+    <string name="assistant_activity_response">Respuesta</string>
+    <string name="assistant_activity_params_truncated">Parámetros truncados</string>
+    <string name="assistant_activity_response_truncated">Respuesta truncada</string>
+    <string name="assistant_activity_nothing_recorded">Nada registrado</string>
+    <string name="assistant_activity_result_all">Todos los resultados</string>
+    <string name="assistant_activity_result_succeeded">Correcta</string>
+    <string name="assistant_activity_result_refused">Rechazada</string>
+    <string name="assistant_activity_result_invalid">No válida</string>
+    <string name="assistant_activity_result_error">Error</string>
+    <string name="assistant_activity_result_interrupted">Interrumpida</string>
+    <string name="assistant_activity_reason_unknown">Código de motivo: %1$s</string>
+    <string name="assistant_activity_reason_invalid_arguments">Los argumentos de la herramienta no eran válidos</string>
+    <string name="assistant_activity_reason_unknown_tool">La herramienta no existe</string>
+    <string name="assistant_activity_reason_not_served">La herramienta no está disponible para esta credencial</string>
+    <string name="assistant_activity_reason_not_found">No se encontró el elemento</string>
+    <string name="assistant_activity_reason_tool_error">La herramienta informó de un error</string>
+    <string name="assistant_activity_reason_internal_error">El servidor tuvo un error interno</string>
+    <string name="assistant_activity_reason_cancelled">El cliente canceló la llamada</string>
+    <string name="assistant_activity_reason_deadline_exceeded">La llamada tardó demasiado</string>
+    <string name="settings_api_tokens_mcp_read_only">MCP: solo lectura</string>
+    <string name="settings_api_tokens_mcp_read_write">MCP: lectura y escritura</string>
+    <string name="settings_api_tokens_scope_api_help">Acceso de lectura y escritura a la API para scripts y automatización. No se puede usar mediante MCP. La gestión de credenciales siempre requiere una sesión iniciada.</string>
+    <string name="settings_api_tokens_scope_mcp_help">Permite que un asistente de IA lea tus datos mediante MCP. No puede hacer cambios; escribir requiere el ajuste «API (lectura y escritura)» o acceso completo. La gestión de credenciales siempre requiere una sesión iniciada.</string>
+    <plurals name="assistant_activity_showing">
+        <item quantity="one">Mostrando %d llamada</item>
+        <item quantity="many">Mostrando %d de llamadas</item>
+        <item quantity="other">Mostrando %d llamadas</item>
+    </plurals>
 </resources>

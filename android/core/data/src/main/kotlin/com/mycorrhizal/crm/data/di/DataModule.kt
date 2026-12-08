@@ -62,6 +62,7 @@ import com.mycorrhizal.crm.data.repository.ImmichRepositoryImpl
 import com.mycorrhizal.crm.data.repository.LifeEventRepositoryImpl
 import com.mycorrhizal.crm.data.repository.LocalAuthSettingsRepositoryImpl
 import com.mycorrhizal.crm.data.repository.MapRepositoryImpl
+import com.mycorrhizal.crm.data.repository.McpCallRepositoryImpl
 import com.mycorrhizal.crm.data.repository.MergeRepositoryImpl
 import com.mycorrhizal.crm.data.repository.NextcloudRepositoryImpl
 import com.mycorrhizal.crm.data.repository.NoteRepositoryImpl
@@ -127,6 +128,7 @@ import com.mycorrhizal.crm.domain.repository.LifeEventRepository
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.MapRepository
+import com.mycorrhizal.crm.domain.repository.McpCallRepository
 import com.mycorrhizal.crm.domain.repository.MergeRepository
 import com.mycorrhizal.crm.domain.repository.NextcloudRepository
 import com.mycorrhizal.crm.domain.repository.NoteRepository
@@ -722,6 +724,10 @@ abstract class DataBindsModule {
     abstract fun bindContactSubscriptionRepository(
         impl: ContactSubscriptionRepositoryImpl
     ): ContactSubscriptionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMcpCallRepository(impl: McpCallRepositoryImpl): McpCallRepository
 
     @Binds
     @Singleton

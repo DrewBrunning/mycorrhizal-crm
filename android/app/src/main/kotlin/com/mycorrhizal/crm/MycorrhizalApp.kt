@@ -151,6 +151,7 @@ import com.mycorrhizal.crm.feature.settings.AccountSettingsScreen
 import com.mycorrhizal.crm.feature.settings.AdministrationSettingsScreen
 import com.mycorrhizal.crm.feature.settings.ApiTokensScreen
 import com.mycorrhizal.crm.feature.settings.AppearanceSettingsScreen
+import com.mycorrhizal.crm.feature.settings.AssistantActivityScreen
 import com.mycorrhizal.crm.feature.settings.AttachToRemoteScreen
 import com.mycorrhizal.crm.feature.settings.CalendarSyncScreen
 import com.mycorrhizal.crm.feature.settings.ChangePasswordScreen
@@ -2104,7 +2105,9 @@ private fun AppNavGraph(
                 // Issue #1293: passkey enrollment/management (entry shown only when the gate is open).
                 onPasskeys = { navController.navigate("passkeys") },
                 // Issue #413's Android follow-up (#573): API token management.
-                onApiTokens = { navController.navigate("api-tokens") }
+                onApiTokens = { navController.navigate("api-tokens") },
+                // Issue #3354: read-only MCP assistant activity.
+                onAssistantActivity = { navController.navigate("assistant-activity") }
             )
         }
         composable(SettingsRoutes.CHANGE_PASSWORD) {
@@ -2278,6 +2281,12 @@ private fun AppNavGraph(
         // Issue #413's Android follow-up (#573): API token management.
         composable("api-tokens") {
             ApiTokensScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        // Issue #3354: read-only MCP assistant activity.
+        composable("assistant-activity") {
+            AssistantActivityScreen(
                 onBack = { navController.popBackStack() }
             )
         }

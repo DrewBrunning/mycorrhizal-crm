@@ -851,8 +851,8 @@
     <string name="settings_api_tokens_scope_full">Voller Zugriff</string>
     <string name="settings_api_tokens_scope_calendar">Kalender (CalDAV)</string>
     <string name="settings_api_tokens_scope_both">Kontakte + Kalender</string>
-    <string name="settings_api_tokens_scope_api">API / Automatisierung</string>
-    <string name="settings_api_tokens_scope_mcp">MCP / KI-Assistent</string>
+    <string name="settings_api_tokens_scope_api">API (lesen und schreiben)</string>
+    <string name="settings_api_tokens_scope_mcp">MCP (nur lesen)</string>
     <string name="settings_api_tokens_scope_preset_help">Nur die ausgewählten Berechtigungen. Die Verwaltung von Anmeldedaten erfordert immer eine angemeldete Sitzung.</string>
     <string name="settings_api_tokens_scope_custom">Benutzerdefinierter Zugriff</string>
     <string name="settings_api_tokens_scope_carddav">Nur CardDAV</string>
@@ -870,7 +870,7 @@
         <item quantity="other">%1$d Tage</item>
     </plurals>
     <string name="settings_api_tokens_scope_label">Zugriff</string>
-    <string name="settings_api_tokens_scope_full_help">Kann für den Datenzugriff verwendet werden, einschließlich CardDAV-Synchronisierung. Die Verwaltung von Anmeldedaten erfordert eine angemeldete Sitzung.</string>
+    <string name="settings_api_tokens_scope_full_help">Kann für den Datenzugriff genutzt werden, auch für die CardDAV-Synchronisierung. Ein über MCP verbundener KI-Assistent kann lesen und Änderungen vornehmen. Die Verwaltung von Anmeldedaten erfordert eine angemeldete Sitzung.</string>
     <string name="settings_api_tokens_scope_carddav_help">Funktioniert nur für die CardDAV-Kontaktsynchronisierung. Ein durchgesickertes Geräte-Credential kann nicht für den Rest der API verwendet werden.</string>
     <string name="settings_api_tokens_created_title">Token erstellt</string>
     <string name="settings_api_tokens_created_warning">Dieser Token wird nicht erneut angezeigt. Kopieren Sie ihn jetzt und bewahren Sie ihn sicher auf.</string>
@@ -4036,4 +4036,62 @@
     </plurals>
     <!-- #3107: spoken as the field's error state when no specific error is supplied (M3's own default). -->
     <string name="text_field_invalid_input">Ungültige Eingabe</string>
+    <string name="assistant_activity_title">Assistentenaktivität</string>
+    <string name="assistant_activity_description">Was KI-Assistenten, die über MCP verbunden sind, mit Ihrem Konto getan haben, neueste zuerst. Es werden nur maskierte Zusammenfassungen gespeichert: Anzahlen, Limits, Daten und Feldnamen, niemals Kontaktdaten, Tokens oder Notizen. Einträge werden nach Ablauf der Aufbewahrungsfrist entfernt.</string>
+    <string name="assistant_activity_filters">Assistentenaktivität filtern</string>
+    <string name="assistant_activity_filter_tool">Werkzeug</string>
+    <string name="assistant_activity_filter_result">Ergebnis</string>
+    <string name="assistant_activity_filter_from">Von (JJJJ-MM-TT)</string>
+    <string name="assistant_activity_filter_to">Bis (JJJJ-MM-TT)</string>
+    <string name="assistant_activity_date_invalid">Format JJJJ-MM-TT verwenden</string>
+    <string name="assistant_activity_apply">Filter anwenden</string>
+    <string name="assistant_activity_clear">Filter zurücksetzen</string>
+    <string name="assistant_activity_loading">Assistentenaktivität wird geladen</string>
+    <string name="assistant_activity_empty">Noch keine Assistentenaktivität</string>
+    <string name="assistant_activity_empty_filtered">Keine Aufrufe entsprechen diesen Filtern</string>
+    <string name="assistant_activity_load_more">Mehr laden</string>
+    <string name="assistant_activity_view">Details anzeigen</string>
+    <string name="assistant_activity_close">Schließen</string>
+    <string name="assistant_activity_credential_session">Web-Sitzung</string>
+    <string name="assistant_activity_credential_deleted">Gelöschtes Token</string>
+    <string name="assistant_activity_row_description">%1$s, %2$s, über %3$s, %4$s</string>
+    <string name="assistant_activity_detail_title">Details zum Assistentenaufruf</string>
+    <string name="assistant_activity_detail_privacy">Maskierte Zusammenfassung: nur IDs, Anzahlen, Limits, Daten und Feldnamen.</string>
+    <string name="assistant_activity_tool">Werkzeug</string>
+    <string name="assistant_activity_operation">Vorgang</string>
+    <string name="assistant_activity_result">Ergebnis</string>
+    <string name="assistant_activity_reason">Grund</string>
+    <string name="assistant_activity_credential">Zugangsdaten</string>
+    <string name="assistant_activity_when">Zeitpunkt</string>
+    <string name="assistant_activity_duration">Dauer</string>
+    <string name="assistant_activity_duration_ms">%1$d ms</string>
+    <string name="assistant_activity_request_id">Anfrage-ID</string>
+    <string name="assistant_activity_params">Parameter</string>
+    <string name="assistant_activity_response">Antwort</string>
+    <string name="assistant_activity_params_truncated">Parameter gekürzt</string>
+    <string name="assistant_activity_response_truncated">Antwort gekürzt</string>
+    <string name="assistant_activity_nothing_recorded">Nichts aufgezeichnet</string>
+    <string name="assistant_activity_result_all">Alle Ergebnisse</string>
+    <string name="assistant_activity_result_succeeded">Erfolgreich</string>
+    <string name="assistant_activity_result_refused">Abgelehnt</string>
+    <string name="assistant_activity_result_invalid">Ungültig</string>
+    <string name="assistant_activity_result_error">Fehler</string>
+    <string name="assistant_activity_result_interrupted">Unterbrochen</string>
+    <string name="assistant_activity_reason_unknown">Grundcode: %1$s</string>
+    <string name="assistant_activity_reason_invalid_arguments">Die Argumente des Werkzeugs waren ungültig</string>
+    <string name="assistant_activity_reason_unknown_tool">Das Werkzeug existiert nicht</string>
+    <string name="assistant_activity_reason_not_served">Das Werkzeug ist für diese Zugangsdaten nicht verfügbar</string>
+    <string name="assistant_activity_reason_not_found">Der Eintrag wurde nicht gefunden</string>
+    <string name="assistant_activity_reason_tool_error">Das Werkzeug meldete einen Fehler</string>
+    <string name="assistant_activity_reason_internal_error">Der Server hatte einen internen Fehler</string>
+    <string name="assistant_activity_reason_cancelled">Der Client hat den Aufruf abgebrochen</string>
+    <string name="assistant_activity_reason_deadline_exceeded">Der Aufruf hat zu lange gedauert</string>
+    <string name="settings_api_tokens_mcp_read_only">MCP: nur lesen</string>
+    <string name="settings_api_tokens_mcp_read_write">MCP: lesen und schreiben</string>
+    <string name="settings_api_tokens_scope_api_help">Lese- und Schreibzugriff auf die API für Skripte und Automatisierung. Über MCP nutzbar ist es nicht. Die Verwaltung von Anmeldedaten erfordert immer eine angemeldete Sitzung.</string>
+    <string name="settings_api_tokens_scope_mcp_help">Erlaubt einem KI-Assistenten, Ihre Daten über MCP zu lesen. Änderungen sind damit nicht möglich; Schreiben erfordert die Voreinstellung „API (lesen und schreiben)“ oder vollen Zugriff. Die Verwaltung von Anmeldedaten erfordert immer eine angemeldete Sitzung.</string>
+    <plurals name="assistant_activity_showing">
+        <item quantity="one">%d Aufruf angezeigt</item>
+        <item quantity="other">%d Aufrufe angezeigt</item>
+    </plurals>
 </resources>

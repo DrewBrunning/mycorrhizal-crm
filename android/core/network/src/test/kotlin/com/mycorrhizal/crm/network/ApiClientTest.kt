@@ -4558,6 +4558,113 @@ class ApiClientTest {
     }
 
     @Test
+    fun `list mcp calls sends only the set filters and parses the page`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"items":[{"id":12,"api_token_id":3,"token_name":"Claude Desktop",
+                "credential_kind":"api_token","tool":"search_contacts","operation":"searchAll",
+                "result":"refused","reason_code":"a_future_code","duration_ms":18,
+                "request_id":"r1","params_truncated":true,"response_truncated":false,
+                "created_at":"2026-12-08T10:15:00Z","a_future_field":{"x":1}},{"id":11}],
+                "next_cursor":"abc","limit":25}"""
+            )
+        )
+
+        val page = client.listMcpCalls(
+            com.mycorrhizal.crm.model.network.McpCallFilters(
+                tool = "search_contacts",
+                result = "refused",
+                since = "2026-12-01",
+                limit = 25,
+                cursor = "c0"
+            )
+        ).getOrThrow()
+
+        assertEquals("abc", page.nextCursor)
+        val first = page.items[0]
+        assertEquals("refused", first.result)
+        assertEquals("a_future_code", first.reasonCode)
+        assertTrue(first.paramsTruncated)
+        assertEquals(3, first.apiTokenId)
+        // A sparse row still parses with safe defaults (null token id = deleted token).
+        assertEquals(null, page.items[1].apiTokenId)
+        assertEquals("", page.items[1].reasonCode)
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/api/v1/mcp-calls", request.requestUrl?.encodedPath)
+        assertEquals("search_contacts", request.requestUrl?.queryParameter("tool"))
+        assertEquals("refused", request.requestUrl?.queryParameter("result"))
+        assertEquals("2026-12-01", request.requestUrl?.queryParameter("since"))
+        assertEquals(null, request.requestUrl?.queryParameter("until"))
+        assertEquals("25", request.requestUrl?.queryParameter("limit"))
+        assertEquals("c0", request.requestUrl?.queryParameter("cursor"))
+    }
+
+    @Test
+    fun `list mcp calls with no filters sends no query`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(
+                200
+            ).setBody("""{"items":[],"next_cursor":"","limit":25}""")
+        )
+        client.listMcpCalls().getOrThrow()
+        assertEquals("/api/v1/mcp-calls", server.takeRequest().path)
+    }
+
+    @Test
+    fun `get mcp call parses the masked summaries and ignores unknown fields`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"id":12,"tool":"search_contacts","result":"succeeded","duration_ms":18,
+                "params":{"query":"Alice","limit":5},
+                "response":{"keys":["contacts"],"counts":{"contacts":2}},"zzz":1}"""
+            )
+        )
+
+        val detail = client.getMcpCall(12).getOrThrow()
+
+        assertEquals("Alice", detail.params?.get("query"))
+        assertEquals(listOf("contacts"), detail.response?.get("keys"))
+        assertEquals("/api/v1/mcp-calls/12", server.takeRequest().path)
+    }
+
+    @Test
+    fun `get mcp call tolerates absent params and response`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":12}"""))
+        val detail = client.getMcpCall(12).getOrThrow()
+        assertEquals(null, detail.params)
+        assertEquals(null, detail.response)
+    }
+
+    @Test
+    fun `mcp calls against an older server and a missing call fail cleanly`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(
+                404
+            ).setBody("""{"error":{"code":"NOT_FOUND","message":"x"}}""")
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(
+                404
+            ).setBody("""{"error":{"code":"NOT_FOUND","message":"x"}}""")
+        )
+        assertTrue(client.listMcpCalls().isFailure)
+        assertTrue(client.getMcpCall(1).isFailure)
+    }
+
+    @Test
+    fun `api token list parses explicit scopes and tolerates their absence`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"tokens":[{"id":1,"name":"a","scope":"custom","scopes":["mcp"]},{"id":2,"name":"b","scope":"full"}]}"""
+            )
+        )
+        val tokens = client.listApiTokens().getOrThrow()
+        assertEquals(listOf("mcp"), tokens[0].scopes)
+        assertEquals(null, tokens[1].scopes)
+    }
+
+    @Test
     fun `get notification health parses the model and tolerates absent and unknown fields`() =
         runBlocking {
             server.enqueue(

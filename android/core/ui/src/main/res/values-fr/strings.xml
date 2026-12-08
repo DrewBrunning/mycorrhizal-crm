@@ -871,8 +871,8 @@
     <string name="settings_api_tokens_scope_full">Accès complet</string>
     <string name="settings_api_tokens_scope_calendar">Calendrier (CalDAV)</string>
     <string name="settings_api_tokens_scope_both">Contacts + calendrier</string>
-    <string name="settings_api_tokens_scope_api">API / automatisation</string>
-    <string name="settings_api_tokens_scope_mcp">MCP / assistant IA</string>
+    <string name="settings_api_tokens_scope_api">API (lecture et écriture)</string>
+    <string name="settings_api_tokens_scope_mcp">MCP (lecture seule)</string>
     <string name="settings_api_tokens_scope_preset_help">Uniquement les portées sélectionnées. La gestion des identifiants nécessite toujours une session ouverte.</string>
     <string name="settings_api_tokens_scope_custom">Accès personnalisé</string>
     <string name="settings_api_tokens_scope_carddav">CardDAV uniquement</string>
@@ -891,7 +891,7 @@
         <item quantity="other">%1$d jours</item>
     </plurals>
     <string name="settings_api_tokens_scope_label">Accès</string>
-    <string name="settings_api_tokens_scope_full_help">Peut être utilisé pour accéder aux données, y compris la synchronisation CardDAV. La gestion des identifiants nécessite une session ouverte.</string>
+    <string name="settings_api_tokens_scope_full_help">Peut servir à accéder aux données, y compris à la synchronisation CardDAV. Un assistant IA connecté via MCP peut lire et modifier. La gestion des identifiants nécessite une session ouverte.</string>
     <string name="settings_api_tokens_scope_carddav_help">Fonctionne uniquement pour la synchronisation des contacts CardDAV. Un identifiant d\'appareil compromis ne peut pas être utilisé contre le reste de l\'API.</string>
     <string name="settings_api_tokens_created_title">Jeton créé</string>
     <string name="settings_api_tokens_created_warning">Ce jeton ne sera plus affiché. Copiez-le maintenant et conservez-le en lieu sûr.</string>
@@ -4181,4 +4181,63 @@
     </plurals>
     <!-- #3107: spoken as the field's error state when no specific error is supplied (M3's own default). -->
     <string name="text_field_invalid_input">Saisie non valide</string>
+    <string name="assistant_activity_title">Activité des assistants</string>
+    <string name="assistant_activity_description">Ce que les assistants IA connectés via MCP ont fait avec votre compte, du plus récent au plus ancien. Seuls des résumés masqués sont conservés : nombres, limites, dates et noms de champs, jamais de coordonnées, de jetons ni de notes. Les entrées sont supprimées à la fin de la période de conservation.</string>
+    <string name="assistant_activity_filters">Filtrer l\'activité des assistants</string>
+    <string name="assistant_activity_filter_tool">Outil</string>
+    <string name="assistant_activity_filter_result">Résultat</string>
+    <string name="assistant_activity_filter_from">Du (AAAA-MM-JJ)</string>
+    <string name="assistant_activity_filter_to">Au (AAAA-MM-JJ)</string>
+    <string name="assistant_activity_date_invalid">Utilisez le format AAAA-MM-JJ</string>
+    <string name="assistant_activity_apply">Appliquer les filtres</string>
+    <string name="assistant_activity_clear">Réinitialiser les filtres</string>
+    <string name="assistant_activity_loading">Chargement de l\'activité des assistants</string>
+    <string name="assistant_activity_empty">Aucune activité d\'assistant pour le moment</string>
+    <string name="assistant_activity_empty_filtered">Aucun appel ne correspond à ces filtres</string>
+    <string name="assistant_activity_load_more">Charger plus</string>
+    <string name="assistant_activity_view">Voir les détails</string>
+    <string name="assistant_activity_close">Fermer</string>
+    <string name="assistant_activity_credential_session">Session web</string>
+    <string name="assistant_activity_credential_deleted">Jeton supprimé</string>
+    <string name="assistant_activity_row_description">%1$s, %2$s, via %3$s, %4$s</string>
+    <string name="assistant_activity_detail_title">Détails de l\'appel de l\'assistant</string>
+    <string name="assistant_activity_detail_privacy">Résumé masqué : uniquement identifiants, nombres, limites, dates et noms de champs.</string>
+    <string name="assistant_activity_tool">Outil</string>
+    <string name="assistant_activity_operation">Opération</string>
+    <string name="assistant_activity_result">Résultat</string>
+    <string name="assistant_activity_reason">Motif</string>
+    <string name="assistant_activity_credential">Identifiant</string>
+    <string name="assistant_activity_when">Quand</string>
+    <string name="assistant_activity_duration">Durée</string>
+    <string name="assistant_activity_duration_ms">%1$d ms</string>
+    <string name="assistant_activity_request_id">ID de requête</string>
+    <string name="assistant_activity_params">Paramètres</string>
+    <string name="assistant_activity_response">Réponse</string>
+    <string name="assistant_activity_params_truncated">Paramètres tronqués</string>
+    <string name="assistant_activity_response_truncated">Réponse tronquée</string>
+    <string name="assistant_activity_nothing_recorded">Rien d\'enregistré</string>
+    <string name="assistant_activity_result_all">Tous les résultats</string>
+    <string name="assistant_activity_result_succeeded">Réussi</string>
+    <string name="assistant_activity_result_refused">Refusé</string>
+    <string name="assistant_activity_result_invalid">Invalide</string>
+    <string name="assistant_activity_result_error">Erreur</string>
+    <string name="assistant_activity_result_interrupted">Interrompu</string>
+    <string name="assistant_activity_reason_unknown">Code de motif : %1$s</string>
+    <string name="assistant_activity_reason_invalid_arguments">Les arguments de l\'outil n\'étaient pas valides</string>
+    <string name="assistant_activity_reason_unknown_tool">L\'outil n\'existe pas</string>
+    <string name="assistant_activity_reason_not_served">L\'outil n\'est pas disponible pour cet identifiant</string>
+    <string name="assistant_activity_reason_not_found">L\'élément est introuvable</string>
+    <string name="assistant_activity_reason_tool_error">L\'outil a signalé une erreur</string>
+    <string name="assistant_activity_reason_internal_error">Le serveur a rencontré une erreur interne</string>
+    <string name="assistant_activity_reason_cancelled">Le client a annulé l\'appel</string>
+    <string name="assistant_activity_reason_deadline_exceeded">L\'appel a pris trop de temps</string>
+    <string name="settings_api_tokens_mcp_read_only">MCP : lecture seule</string>
+    <string name="settings_api_tokens_mcp_read_write">MCP : lecture et écriture</string>
+    <string name="settings_api_tokens_scope_api_help">Accès en lecture et en écriture à l\'API pour les scripts et l\'automatisation. Il ne peut pas être utilisé via MCP. La gestion des identifiants nécessite toujours une session ouverte.</string>
+    <string name="settings_api_tokens_scope_mcp_help">Permet à un assistant IA de lire vos données via MCP. Il ne peut pas les modifier ; l\'écriture nécessite le préréglage « API (lecture et écriture) » ou l\'accès complet. La gestion des identifiants nécessite toujours une session ouverte.</string>
+    <plurals name="assistant_activity_showing">
+        <item quantity="one">%d appel affiché</item>
+        <item quantity="many">%d d\'appels affichés</item>
+        <item quantity="other">%d appels affichés</item>
+    </plurals>
 </resources>
