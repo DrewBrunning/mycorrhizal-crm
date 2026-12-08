@@ -2007,7 +2007,7 @@
         "restore": "Restore",
         "restoreAria": "Restore {{name}}",
         "purge": "Delete permanently",
-        "purgeAria": "Delete {{name}} permanently"
+        "purgeAria": "Delete permanently: {{name}}"
       },
       "purgeDialog": {
         "title": "Delete field permanently",

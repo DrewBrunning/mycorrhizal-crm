@@ -2013,7 +2013,7 @@
         "restore": "Restaurer",
         "restoreAria": "Restaurer {{name}}",
         "purge": "Supprimer définitivement",
-        "purgeAria": "Supprimer {{name}} définitivement"
+        "purgeAria": "Supprimer définitivement : {{name}}"
       },
       "purgeDialog": {
         "title": "Supprimer le champ définitivement",
