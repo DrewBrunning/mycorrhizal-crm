@@ -109,6 +109,9 @@ type MCPServices interface {
 	ContactDetail(ctx context.Context, userID uint, contact *models.Contact, cfg config.Config, includeSensitive bool, excludedEdgeSensitivities []string) (*models.ContactDetailResponse, error)
 	ComposeTimeline(userID uint, q services.TimelineQuery) ([]models.TimelineItem, error)
 	OverdueCadences(userID uint, now time.Time) ([]services.OverdueCadence, error)
+	// ExportContactMarkdown renders the contact through the shared Markdown
+	// renderer. Its signature cannot express the secret tier (issue #3154).
+	ExportContactMarkdown(userID uint, contact *models.Contact, photoDir string, includePrivate bool) (*services.ContactMarkdownExport, error)
 }
 
 // MCPToolEnv is the per-request context handed to Invoke: the already
@@ -169,6 +172,9 @@ func newMCPToolSpec[In any](s ToolSpec, fn func(ctx context.Context, env MCPTool
 				out, terr := spec.Invoke(ctx, env, in)
 				if terr != nil {
 					return mcpToolError("%s", terr.Message)
+				}
+				if text, ok := out.(mcpMarkdownText); ok {
+					return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(text)}}}, nil, nil
 				}
 				return mcpJSONResult(out)
 			})
@@ -259,11 +265,17 @@ type mcpUpdateActivityInput struct {
 	models.ActivityInput
 }
 
-// mcpExportContactMarkdownInput carries no include_sensitive: the ceiling is
-// derived from the token scope (private only when allowed, never secret).
+// mcpExportContactMarkdownInput: include_sensitive is the same opt-in the other
+// read tools use, but here it raises the ceiling to private only. No input can
+// reach the secret tier.
 type mcpExportContactMarkdownInput struct {
-	ID int `json:"id" jsonschema:"numeric contact id (required)"`
+	ID               int  `json:"id" jsonschema:"numeric contact id (required)"`
+	IncludeSensitive bool `json:"include_sensitive,omitempty" jsonschema:"include private data; default false. Secret data is never returned by this tool"`
 }
+
+// mcpMarkdownText is a tool result returned as raw text (not JSON-encoded), so
+// the content is byte-identical to the REST body.
+type mcpMarkdownText string
 
 // mcpToolRegistry returns the complete capability registry in served order.
 // It is a function, not a package variable, so a test can build variants.
@@ -314,16 +326,16 @@ func mcpToolRegistry() []ToolSpec {
 			Served:         true,
 		}, invokeRunCadenceReport),
 
-		// Planned read tool (issue #3154): wraps the Markdown renderer behind
-		// GET /contacts/{id}/export.md. Not served yet.
 		newMCPToolSpec(ToolSpec{
 			Name:           "export_contact_markdown",
-			Description:    "One contact as a readable Markdown document (same as GET /contacts/:id/export.md).",
+			Description:    "One contact as a single readable Markdown document (same text as GET /contacts/:id/export.md): names, details, custom fields, relationships, timeline, reminders, gifts and attachment names (names only, never file contents). Use it to hand one person's whole record to an assistant. Private data is left out unless include_sensitive is true; secret data is never returned by this tool.",
 			Kind:           MCPToolRead,
 			Operations:     op("exportContactMarkdown", "GET", "/contacts/{id}/export.md"),
 			RequiredScopes: mcpScopesRead,
 			Sensitivity:    MCPSensitivityPrivateCeiling,
-		}, (func(context.Context, MCPToolEnv, mcpExportContactMarkdownInput) (any, *MCPToolError))(nil)),
+			Output:         reflect.TypeFor[mcpMarkdownText](),
+			Served:         true,
+		}, invokeExportContactMarkdown),
 
 		// Planned write tools (ADR 0047 section 1). Not served until the
 		// write phases complete.
@@ -437,6 +449,18 @@ func invokeListTimeline(_ context.Context, env MCPToolEnv, in mcpListTimelineInp
 	return mcpJSONObject{"items": items, "limit": limit, "offset": offset}, nil
 }
 
+func invokeExportContactMarkdown(_ context.Context, env MCPToolEnv, in mcpExportContactMarkdownInput) (any, *MCPToolError) {
+	contact, ok := env.Services.OwnedContact(env.UserID, in.ID)
+	if !ok {
+		return nil, mcpErrorf("contact %d not found", in.ID)
+	}
+	doc, err := env.Services.ExportContactMarkdown(env.UserID, contact, env.Cfg.ProfilePhotoDir, in.IncludeSensitive)
+	if err != nil {
+		return nil, mcpErrorf("failed to build the Markdown export")
+	}
+	return mcpMarkdownText(doc.Markdown), nil
+}
+
 func invokeRunCadenceReport(_ context.Context, env MCPToolEnv, in mcpRunCadenceReportInput) (any, *MCPToolError) {
 	overdue, err := env.Services.OverdueCadences(env.UserID, env.Now())
 	if err != nil {
@@ -482,4 +506,8 @@ func (s dbMCPServices) ComposeTimeline(userID uint, q services.TimelineQuery) ([
 
 func (s dbMCPServices) OverdueCadences(userID uint, now time.Time) ([]services.OverdueCadence, error) {
 	return services.ListOverdueCadences(s.db, userID, now)
+}
+
+func (s dbMCPServices) ExportContactMarkdown(userID uint, contact *models.Contact, photoDir string, includePrivate bool) (*services.ContactMarkdownExport, error) {
+	return services.BuildContactMarkdownForMCP(s.db, userID, contact, photoDir, includePrivate)
 }

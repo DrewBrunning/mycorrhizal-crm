@@ -52,7 +52,7 @@ server lists only the entries marked *served*. The table below is checked agains
 | `get_contact` | read | served | `getContactDetail` |
 | `list_timeline` | read | served | `getContactTimeline` |
 | `run_cadence_report` | read | served | `listOverdueCadences` |
-| `export_contact_markdown` | read | planned | `exportContactMarkdown` |
+| `export_contact_markdown` | read | served | `exportContactMarkdown` |
 | `create_contact` | write | planned | `createContact` |
 | `update_contact` | write | planned | `updateContact` |
 | `favourite_contact` | write | planned | `favoriteContact` |
@@ -62,8 +62,8 @@ server lists only the entries marked *served*. The table below is checked agains
 | `create_activity` | write | planned | `createActivity` |
 | `update_activity` | write | planned | `updateActivity` |
 
-The four served tools are read-only and match `GET /api/v1/search`, `/contacts/:id/detail`,
-`/contacts/:id/timeline` and `/cadence-policies/overdue`. Write tools will require the `api:write` scope
+The five served tools are read-only and match `GET /api/v1/search`, `/contacts/:id/detail`,
+`/contacts/:id/timeline`, `/cadence-policies/overdue` and `/contacts/:id/export.md`. Write tools will require the `api:write` scope
 as well as `mcp` when they ship.
 
 Limits are clamped server-side, never rejected. `search_contacts` returns
@@ -80,6 +80,9 @@ Every tool accepts an optional `include_sensitive` boolean, **default `false`**.
   index covers every address, so returning it would confirm that such an address exists). A contact
   that carries a private/secret address is still found by its name, email, phone or organisation, but
   not by its normal-sensitivity address text.
+- `export_contact_markdown` returns the same Markdown text as `GET /contacts/:id/export.md`. Here
+  `include_sensitive: true` raises the ceiling to **private** only; **secret** data is never returned
+  through MCP, whatever the input. The tool takes no input that can reach the secret tier.
 - `run_cadence_report` carries no sensitivity-tiered fields (contact display fields and dates only), so
   the flag is accepted for uniformity and changes nothing.
 The token already belongs to you, so this is the same opt-in the REST API offers — not a new trust
