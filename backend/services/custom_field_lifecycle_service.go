@@ -1,0 +1,378 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	apperrors "mycorrhizal/errors"
+	"mycorrhizal/models"
+
+	"gorm.io/gorm"
+)
+
+// CustomFieldService is the single lifecycle boundary for custom-field
+// definitions (ADR 0046 decision 5). Controllers validate request shape and
+// translate HTTP; this service owns ownership scoping, guarded edits,
+// transactions and audit recording.
+type CustomFieldService struct {
+	db *gorm.DB
+}
+
+// NewCustomFieldService builds the service over the caller's request DB.
+func NewCustomFieldService(db *gorm.DB) *CustomFieldService {
+	return &CustomFieldService{db: db}
+}
+
+// Create appends a new definition at the end of the active display order. A
+// key held by a retired definition is a checked conflict naming that
+// definition (ADR 0046 decision 1): the caller can restore or purge it.
+func (s *CustomFieldService) Create(ctx context.Context, userID uint, input models.FieldDefinitionInput) (*models.FieldDefinition, *apperrors.AppError) {
+	db := s.db.WithContext(ctx)
+	target := input.Target
+	if target == "" {
+		target = models.FieldDefinitionTargetContact
+	}
+	if err := validateFieldDefinitionTargetProjection(target, input.Projection); err != nil {
+		return nil, err
+	}
+
+	var existing models.FieldDefinition
+	lookupErr := db.Where("user_id = ? AND target = ? AND key = ?", userID, target, input.Key).First(&existing).Error
+	switch {
+	case lookupErr == nil:
+		appErr := apperrors.ErrAlreadyExists("Field definition").
+			WithDetails("key", input.Key).
+			WithDetails("target", target)
+		if existing.IsRetired() {
+			appErr = appErr.
+				WithDetails("retired", true).
+				WithDetails("retired_definition_id", existing.ID)
+		}
+		return nil, appErr
+	case !errors.Is(lookupErr, gorm.ErrRecordNotFound):
+		return nil, apperrors.ErrDatabase("Failed to check existing field definition").WithError(lookupErr)
+	}
+
+	position, posErr := nextActiveFieldDefinitionPosition(db, userID)
+	if posErr != nil {
+		return nil, apperrors.ErrDatabase("Failed to compute field definition position").WithError(posErr)
+	}
+
+	def := models.FieldDefinition{
+		UserID:      userID,
+		Label:       input.Label,
+		Key:         input.Key,
+		Target:      target,
+		Type:        input.Type,
+		Constraints: input.Constraints,
+		Projection:  orDefault(input.Projection, "internal-only"),
+		Sensitivity: orDefault(input.Sensitivity, models.RelationshipSensitivityNormal),
+		Position:    position,
+		Group:       trimmedGroup(input.Group),
+	}
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&def).Error; err != nil {
+			return err
+		}
+		models.RecordAuditEvent(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpCreate, userID)
+		return nil
+	})
+	if txErr != nil {
+		return nil, apperrors.ErrDatabase("Failed to save field definition").WithError(txErr)
+	}
+	return &def, nil
+}
+
+// Update applies a guarded edit (ADR 0046 decision 2). Key and target are
+// immutable; type and multi are immutable once values exist; after every
+// accepted change every existing value must still validate. A refusal names
+// the incompatible count and a bounded sample of entity ids, never values.
+func (s *CustomFieldService) Update(ctx context.Context, userID uint, id string, input models.FieldDefinitionInput) (*models.FieldDefinition, *apperrors.AppError) {
+	db := s.db.WithContext(ctx)
+	def, appErr := loadOwnedFieldDefinition(db, userID, id)
+	if appErr != nil {
+		return nil, appErr
+	}
+	if def.IsRetired() {
+		return nil, apperrors.ErrConflict("This field definition is retired; restore it before editing").
+			WithReason(apperrors.ReasonContactFieldDefinitionRetired, nil)
+	}
+	if input.Target != "" && input.Target != def.Target {
+		return nil, apperrors.ErrInvalidInput("target", "a field definition's target cannot be changed").
+			WithReason(apperrors.ReasonContactFieldDefinitionTargetImmutable, nil)
+	}
+	if err := validateFieldDefinitionTargetProjection(def.Target, input.Projection); err != nil {
+		return nil, err
+	}
+	// Key is the stable machine name and is deliberately never assigned.
+
+	valueCount, countErr := fieldValueCount(db, def.ID)
+	if countErr != nil {
+		return nil, apperrors.ErrDatabase("Failed to count field values").WithError(countErr)
+	}
+	if valueCount > 0 && (input.Type != def.Type || input.Constraints.Multi != def.Constraints.Multi) {
+		return nil, apperrors.ErrInvalidInput("type", "a field definition's type and multi setting cannot be changed once values exist").
+			WithReason(apperrors.ReasonContactFieldDefinitionShapeImmutable, nil).
+			WithDetails("value_count", valueCount)
+	}
+
+	updated := *def
+	updated.Label = input.Label
+	updated.Type = input.Type
+	updated.Constraints = input.Constraints
+	if input.Projection != "" {
+		updated.Projection = input.Projection
+	}
+	if input.Sensitivity != "" {
+		updated.Sensitivity = input.Sensitivity
+	}
+	if input.Group != nil {
+		updated.Group = trimmedGroup(input.Group)
+	}
+
+	if err := revalidateFieldValues(db, updated); err != nil {
+		return nil, err
+	}
+
+	before := *def
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&updated).Error; err != nil {
+			return err
+		}
+		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, updated.ID, models.AuditOpUpdate, userID, &before)
+		return nil
+	})
+	if txErr != nil {
+		return nil, apperrors.ErrDatabase("Failed to save field definition").WithError(txErr)
+	}
+	return &updated, nil
+}
+
+// Retire hides the definition from the active set without touching its
+// FieldValue rows (ADR 0046 decisions 1 and 3).
+func (s *CustomFieldService) Retire(ctx context.Context, userID uint, id string) (*models.FieldDefinition, *apperrors.AppError) {
+	db := s.db.WithContext(ctx)
+	def, appErr := loadOwnedFieldDefinition(db, userID, id)
+	if appErr != nil {
+		return nil, appErr
+	}
+	if def.IsRetired() {
+		return def, nil
+	}
+	before := *def
+	retiredAt := Now().UTC()
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.FieldDefinition{}).
+			Where("id = ? AND user_id = ?", def.ID, userID).
+			Update("retired_at", retiredAt).Error; err != nil {
+			return err
+		}
+		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpRetire, userID, &before)
+		return nil
+	})
+	if txErr != nil {
+		return nil, apperrors.ErrDatabase("Failed to retire field definition").WithError(txErr)
+	}
+	def.RetiredAt = &retiredAt
+	return def, nil
+}
+
+// Restore clears retired_at and appends the definition to the end of the
+// active display order (ADR 0046 decision 1).
+func (s *CustomFieldService) Restore(ctx context.Context, userID uint, id string) (*models.FieldDefinition, *apperrors.AppError) {
+	db := s.db.WithContext(ctx)
+	def, appErr := loadOwnedFieldDefinition(db, userID, id)
+	if appErr != nil {
+		return nil, appErr
+	}
+	if !def.IsRetired() {
+		return def, nil
+	}
+	position, posErr := nextActiveFieldDefinitionPosition(db, userID)
+	if posErr != nil {
+		return nil, apperrors.ErrDatabase("Failed to compute field definition position").WithError(posErr)
+	}
+	before := *def
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.FieldDefinition{}).
+			Where("id = ? AND user_id = ?", def.ID, userID).
+			Updates(map[string]any{"retired_at": nil, "position": position}).Error; err != nil {
+			return err
+		}
+		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpRestore, userID, &before)
+		return nil
+	})
+	if txErr != nil {
+		return nil, apperrors.ErrDatabase("Failed to restore field definition").WithError(txErr)
+	}
+	def.RetiredAt = nil
+	def.Position = position
+	return def, nil
+}
+
+// Purge permanently deletes a retired definition and its values. It is a
+// checked conflict on an active definition, requires confirm == key, and
+// records the value count in the audit snapshot (ADR 0046 decision 3).
+func (s *CustomFieldService) Purge(ctx context.Context, userID uint, id, confirm string) (int64, *apperrors.AppError) {
+	db := s.db.WithContext(ctx)
+	def, appErr := loadOwnedFieldDefinition(db, userID, id)
+	if appErr != nil {
+		return 0, appErr
+	}
+	if !def.IsRetired() {
+		return 0, apperrors.ErrConflict("Only a retired field definition can be purged; retire it first").
+			WithReason(apperrors.ReasonContactFieldDefinitionNotRetired, nil)
+	}
+	if confirm != def.Key {
+		return 0, apperrors.ErrInvalidInput("confirm", "must match the field definition's key").
+			WithReason(apperrors.ReasonContactFieldDefinitionConfirmMismatch, nil)
+	}
+
+	valueCount, countErr := fieldValueCount(db, def.ID)
+	if countErr != nil {
+		return 0, apperrors.ErrDatabase("Failed to count field values").WithError(countErr)
+	}
+	snapshot := map[string]any{
+		"field_definition_id": def.ID,
+		"key":                 def.Key,
+		"target":              def.Target,
+		"value_count":         valueCount,
+	}
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpPurge, userID, snapshot)
+		return tx.Delete(&models.FieldDefinition{}, "id = ? AND user_id = ?", def.ID, userID).Error
+	})
+	if txErr != nil {
+		return 0, apperrors.ErrDatabase("Failed to purge field definition").WithError(txErr)
+	}
+	return valueCount, nil
+}
+
+// Reorder renumbers the user's active definitions 0..N-1. The payload must
+// contain every active definition exactly once; retired rows are outside the
+// set (ADR 0046 decision 6).
+func (s *CustomFieldService) Reorder(ctx context.Context, userID uint, order []string) ([]models.FieldDefinition, *apperrors.AppError) {
+	db := s.db.WithContext(ctx)
+	var total int64
+	if err := models.ActiveFieldDefinitionsForUser(db.Model(&models.FieldDefinition{}), userID).Count(&total).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to verify field definitions").WithError(err)
+	}
+	var count int64
+	if err := models.ActiveFieldDefinitionsForUser(db.Model(&models.FieldDefinition{}), userID).
+		Where("id IN ?", order).Count(&count).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to verify field definitions").WithError(err)
+	}
+	if int(count) != len(order) || int(total) != len(order) {
+		return nil, apperrors.ErrInvalidInput("order", "must include every one of the user's active field definitions exactly once, with no duplicates").
+			WithReason(apperrors.ReasonContactFieldOrderIncomplete, nil)
+	}
+
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		for i, id := range order {
+			if err := tx.Model(&models.FieldDefinition{}).
+				Where("id = ? AND user_id = ? AND retired_at IS NULL", id, userID).
+				Update("position", i).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if txErr != nil {
+		return nil, apperrors.ErrDatabase("Failed to reorder field definitions").WithError(txErr)
+	}
+
+	var defs []models.FieldDefinition
+	if err := models.ActiveFieldDefinitionsForUser(db, userID).Order("position, id").Find(&defs).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve field definitions").WithError(err)
+	}
+	return defs, nil
+}
+
+func loadOwnedFieldDefinition(db *gorm.DB, userID uint, id string) (*models.FieldDefinition, *apperrors.AppError) {
+	var def models.FieldDefinition
+	if err := db.Where("id = ? AND user_id = ?", id, userID).First(&def).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, apperrors.ErrNotFound("Field definition").WithDetails("id", id)
+		}
+		return nil, apperrors.ErrDatabase("Failed to retrieve field definition").WithError(err)
+	}
+	return &def, nil
+}
+
+func fieldValueCount(db *gorm.DB, definitionID string) (int64, error) {
+	var count int64
+	err := db.Model(&models.FieldValue{}).Where("field_definition_id = ?", definitionID).Count(&count).Error
+	return count, err
+}
+
+// revalidateFieldValues applies the invariant "after any change, every
+// existing value must validate against the new definition". A breaking change
+// returns a 400 with the count and up to five affected entity ids (never the
+// values).
+func revalidateFieldValues(db *gorm.DB, def models.FieldDefinition) *apperrors.AppError {
+	var values []models.FieldValue
+	if err := db.Where("field_definition_id = ?", def.ID).Order("entity_id").Find(&values).Error; err != nil {
+		return apperrors.ErrDatabase("Failed to revalidate field values").WithError(err)
+	}
+	var incompatible []string
+	total := 0
+	for _, v := range values {
+		if err := ValidateFieldValue(def, v.Value); err != nil {
+			total++
+			if len(incompatible) < 5 {
+				incompatible = append(incompatible, v.EntityID)
+			}
+		}
+	}
+	if total == 0 {
+		return nil
+	}
+	return apperrors.ErrInvalidInput("constraints", "existing values would no longer be valid under the new constraints").
+		WithReason(apperrors.ReasonContactFieldDefinitionConstraintsIncompatible, map[string]any{"count": total}).
+		WithDetails("incompatible_count", total).
+		WithDetails("incompatible_entity_ids", incompatible)
+}
+
+func nextActiveFieldDefinitionPosition(db *gorm.DB, userID uint) (int, error) {
+	var result struct {
+		MaxPosition *int
+	}
+	if err := models.ActiveFieldDefinitions(db.Model(&models.FieldDefinition{})).
+		Where("user_id = ?", userID).
+		Select("MAX(position) as max_position").Scan(&result).Error; err != nil {
+		return 0, err
+	}
+	if result.MaxPosition == nil {
+		return 0, nil
+	}
+	return *result.MaxPosition + 1, nil
+}
+
+// validateFieldDefinitionTargetProjection enforces ADR 0043 decision 5: only a
+// contact definition may project into a vCard (vcard:X-...); an entity-target
+// definition must be internal-only (an omitted projection defaults to it).
+func validateFieldDefinitionTargetProjection(target, projection string) *apperrors.AppError {
+	if models.FieldDefinitionTargetIsEntity(target) && projection != "" && projection != "internal-only" {
+		return apperrors.ErrInvalidInput("projection", "only contact field definitions can use a vcard projection").
+			WithReason(apperrors.ReasonContactFieldDefinitionProjectionTargetInvalid, nil)
+	}
+	return nil
+}
+
+// orDefault returns def when s is empty, else s.
+func orDefault(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
+}
+
+// trimmedGroup normalises the optional group label: nil and whitespace-only
+// both mean ungrouped ("").
+func trimmedGroup(g *string) string {
+	if g == nil {
+		return ""
+	}
+	return strings.TrimSpace(*g)
+}

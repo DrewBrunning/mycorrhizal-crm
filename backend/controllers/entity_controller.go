@@ -454,8 +454,18 @@ func ListEntityFieldValues(c *gin.Context) {
 	if !ok {
 		return
 	}
+	includeRetired, appErr := includeRetiredParam(c)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
+		return
+	}
 	values := []models.FieldValue{}
-	if err := db.Where("entity_id = ? AND user_id = ?", e.ID, userID).Find(&values).Error; err != nil {
+	q := db.Where("entity_id = ? AND user_id = ?", e.ID, userID)
+	if !includeRetired {
+		q = q.Where("field_definition_id IN (?)",
+			models.ActiveFieldDefinitionsForUser(db.Model(&models.FieldDefinition{}), userID).Select("id"))
+	}
+	if err := q.Find(&values).Error; err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve field values").WithError(err))
 		return
 	}

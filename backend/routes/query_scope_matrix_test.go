@@ -744,6 +744,8 @@ func buildQueryScopeRows() []qsRow {
 var qsAllow = map[string]string{
 	"GetGraph:include_entities":                   "response-shape flag (#2298): adds display-only entity nodes/edges from a user_id-scoped join (links AND entities owned by the caller); cross-user and scoping covered by controllers/graph_entities_test.go",
 	"GetContacts:include_total":                   "response-shape flag (#2188): adds a COUNT over the already user-scoped query; scoping is covered by controllers/contact_offset_paging_test.go",
+	"ListFieldDefinitions:include_retired":        "response-shape flag (ADR 0046): toggles retired rows inside the already user_id-scoped definition list; cross-user scoping is covered by controllers/field_definition_lifecycle_test.go",
+	"includeRetiredParam:include_retired":         "shared boolean parser for the definition and field-value list handlers; it selects active-vs-include-retired, never a user scope (controllers/field_definition_lifecycle_test.go)",
 	"includeSensitiveRequested:include_sensitive": "only reached from the POST geocode handlers (no GET route reads it); sensitive-address filtering is covered by controllers/contact_address_controller_test.go",
 	"ListSystemEvents:ids":                        "admin-only route (non-admins get 403 in authorization_matrix_test.go); system events are instance-wide by design",
 	"ListSystemEvents:since":                      "admin-only route, instance-wide by design (see ListSystemEvents:ids)",
@@ -768,6 +770,9 @@ var qsAllow = map[string]string{
 var qsAllowSpec = map[string]string{
 	"/graph|include_entities":                                   "response-shape flag (#2298): display-only entity nodes/edges from a user_id-scoped join (qsAllow GetGraph:include_entities)",
 	"/contacts|include_total":                                   "response-shape flag (#2188): a COUNT over the already user-scoped query (qsAllow GetContacts:include_total)",
+	"/field-definitions|include_retired":                        "response-shape flag (ADR 0046): active-vs-retired rows inside the caller's own definition list (qsAllow ListFieldDefinitions:include_retired)",
+	"/contacts/{id}/field-values|include_retired":               "response-shape flag (ADR 0046): includes retired definitions' values after the handler resolves the caller's own contact (controllers/field_definition_lifecycle_test.go)",
+	"/entities/{id}/field-values|include_retired":               "response-shape flag (ADR 0046): same rule on the caller's own entity (controllers/field_definition_lifecycle_test.go)",
 	"/contacts/counts|circle":                                   "counts-only response (#3255): no identifiers to probe; the counts handler reuses parseContactListFilters/applyContactBaseFilters from the probed /contacts rows, and cross-user isolation is covered by controllers/contact_counts_test.go",
 	"/contacts/counts|include_archived":                         "counts-only response (#3255): same shared filter builder as the probed /contacts?include_archived= row; cross-user isolation covered by controllers/contact_counts_test.go",
 	"/contacts/counts|include_sensitive":                        "counts-only response (#3255): contact rows have no sensitivity tier (sensitivity belongs to addresses/links), so this flag cannot select rows; owner-view parity and isolation covered by controllers/contact_counts_test.go",
@@ -803,8 +808,9 @@ var qsNonScope = map[string]string{
 	"email": "auth flow", "skip": "pagination offset", "offset": "pagination offset (#2188; row position, not a scope)", "url": "image proxy target URL (SSRF-guarded, not a row scope)",
 	"path": "WebDAV path in the caller's configured remote", "thumbnail": "boolean image variant", "window_hours": "admin aggregation window",
 	"component": "admin filter", "severity": "admin filter", "event_type": "admin filter", "job_name": "admin filter",
-	"mode":   "suggestions mode switch (pairs of the caller's entities, or groups of the caller's own contact values; both user_id-scoped)",
-	"result": "admin filter", "sensitivity": "sensitivity filter value on the caller's own rows", "date": "geopulse day", "timezone": "geopulse zone",
+	"mode":    "suggestions mode switch (pairs of the caller's entities, or groups of the caller's own contact values; both user_id-scoped)",
+	"confirm": "purge confirmation echo of the definition's own key; not a scope selector",
+	"result":  "admin filter", "sensitivity": "sensitivity filter value on the caller's own rows", "date": "geopulse day", "timezone": "geopulse zone",
 	"tz": "viewer IANA zone for the display day boundary (#2762, ADR 0015 Rule 4); never selects rows",
 }
 

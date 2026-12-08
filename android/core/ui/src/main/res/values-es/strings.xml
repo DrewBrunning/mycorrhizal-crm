@@ -3425,6 +3425,15 @@
     <string name="error_reason_feed_not_found">No se encontró: feed</string>
     <string name="error_reason_contact_field_definition_not_found">No se encontró: definición de campo</string>
     <string name="error_reason_contact_field_definition_already_exists">Ya existe: definición de campo</string>
+    <string name="error_reason_contact_field_definition_shape_immutable">El tipo y la opción de varios valores de una definición de campo no se pueden cambiar una vez que existen valores</string>
+    <plurals name="error_reason_contact_field_definition_constraints_incompatible">
+        <item quantity="one">%1$d valor existente ya no sería válido con las nuevas restricciones</item>
+        <item quantity="other">%1$d valores existentes ya no serían válidos con las nuevas restricciones</item>
+        <item quantity="many">%1$d valores existentes ya no serían válidos con las nuevas restricciones</item>
+    </plurals>
+    <string name="error_reason_contact_field_definition_retired">Esta definición de campo está retirada; restáurala antes de editarla</string>
+    <string name="error_reason_contact_field_definition_not_retired">Solo se puede purgar una definición de campo retirada; retírala primero</string>
+    <string name="error_reason_contact_field_definition_confirm_mismatch">La confirmación de purga debe coincidir con la clave de la definición de campo</string>
     <string name="error_reason_geopulse_resource_not_found">No se encontró: recurso de GeoPulse</string>
     <string name="error_reason_contact_gift_not_found">No se encontró: regalo</string>
     <string name="error_reason_household_not_found">No se encontró: hogar</string>

@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.mycorrhizal.crm.model.network.ErrorReason
 import com.mycorrhizal.crm.model.network.ErrorReasonCode
@@ -601,6 +602,31 @@ private fun localizedReason(reason: ErrorReason?): String? {
 
         ErrorReasonCode.CONTACT_FIELD_DEFINITION_ALREADY_EXISTS -> stringResource(
             R.string.error_reason_contact_field_definition_already_exists
+        )
+
+        ErrorReasonCode.CONTACT_FIELD_DEFINITION_SHAPE_IMMUTABLE -> stringResource(
+            R.string.error_reason_contact_field_definition_shape_immutable
+        )
+
+        ErrorReasonCode.CONTACT_FIELD_DEFINITION_CONSTRAINTS_INCOMPATIBLE ->
+            reason.int("count")?.let {
+                pluralStringResource(
+                    R.plurals.error_reason_contact_field_definition_constraints_incompatible,
+                    it,
+                    it
+                )
+            }
+
+        ErrorReasonCode.CONTACT_FIELD_DEFINITION_RETIRED -> stringResource(
+            R.string.error_reason_contact_field_definition_retired
+        )
+
+        ErrorReasonCode.CONTACT_FIELD_DEFINITION_NOT_RETIRED -> stringResource(
+            R.string.error_reason_contact_field_definition_not_retired
+        )
+
+        ErrorReasonCode.CONTACT_FIELD_DEFINITION_CONFIRM_MISMATCH -> stringResource(
+            R.string.error_reason_contact_field_definition_confirm_mismatch
         )
 
         ErrorReasonCode.GEOPULSE_RESOURCE_NOT_FOUND -> stringResource(

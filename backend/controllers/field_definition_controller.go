@@ -8,7 +8,6 @@ import (
 	"mycorrhizal/services"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -43,7 +42,8 @@ import (
 // custom fields impossible to view or edit at all, defeating their purpose.
 
 // CreateFieldDefinition creates a new FieldDefinition (field_definition.go)
-// for the authenticated user.
+// for the authenticated user. The lifecycle/service boundary owns duplicate
+// detection, position and the audit event (ADR 0046 decision 5).
 func CreateFieldDefinition(c *gin.Context) {
 	input, err := middleware.GetValidated[models.FieldDefinitionInput](c)
 	if err != nil {
@@ -57,79 +57,13 @@ func CreateFieldDefinition(c *gin.Context) {
 		return
 	}
 
-	// Check-then-create, matching AddCircleMember's idiom (circle_controller.go):
-	// a duplicate (user_id, key) is a clear checked 409, not a sniffed
-	// constraint error, so the client gets the right status and a precise
-	// detail instead of a database-error string.
-	target := orDefault(input.Target, models.FieldDefinitionTargetContact)
-	if projErr := validateFieldDefinitionTargetProjection(target, input.Projection); projErr != nil {
-		apperrors.AbortWithError(c, projErr)
-		return
-	}
-
-	var existing models.FieldDefinition
-	lookupErr := db.Where("user_id = ? AND target = ? AND key = ?", userID, target, input.Key).First(&existing).Error
-	if lookupErr == nil {
-		apperrors.AbortWithError(c, apperrors.ErrAlreadyExists("Field definition").WithDetails("key", input.Key))
-		return
-	}
-	if !errors.Is(lookupErr, gorm.ErrRecordNotFound) {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to check existing field definition").WithError(lookupErr))
-		return
-	}
-
-	position, posErr := nextFieldDefinitionPosition(db, userID)
-	if posErr != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to compute field definition position").WithError(posErr))
-		return
-	}
-
-	def := models.FieldDefinition{
-		UserID:      userID,
-		Label:       input.Label,
-		Key:         input.Key,
-		Target:      target,
-		Type:        input.Type,
-		Constraints: input.Constraints,
-		Projection:  orDefault(input.Projection, "internal-only"),
-		Sensitivity: orDefault(input.Sensitivity, models.RelationshipSensitivityNormal),
-		Position:    position,
-		Group:       trimmedGroup(input.Group),
-	}
-	if err := db.Create(&def).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save field definition").WithError(err))
+	def, appErr := services.NewCustomFieldService(db).Create(c.Request.Context(), userID, *input)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
 
 	c.JSON(http.StatusCreated, gin.H{"message": "Field definition created successfully", "field_definition": def})
-}
-
-// validateFieldDefinitionTargetProjection enforces ADR 0043 decision 5: only a
-// contact definition may project into a vCard (vcard:X-...); an entity-target
-// definition must be internal-only (an omitted projection defaults to it).
-func validateFieldDefinitionTargetProjection(target, projection string) *apperrors.AppError {
-	if models.FieldDefinitionTargetIsEntity(target) && projection != "" && projection != "internal-only" {
-		return apperrors.ErrInvalidInput("projection", "only contact field definitions can use a vcard projection").
-			WithReason(apperrors.ReasonContactFieldDefinitionProjectionTargetInvalid, nil)
-	}
-	return nil
-}
-
-// nextFieldDefinitionPosition returns one past the user's current highest
-// Position, so a newly created definition appends at the end of the custom
-// order rather than jumping to the front (issue #1210). No rows is 0.
-func nextFieldDefinitionPosition(db *gorm.DB, userID uint) (int, error) {
-	var result struct {
-		MaxPosition *int
-	}
-	if err := db.Model(&models.FieldDefinition{}).Where("user_id = ?", userID).
-		Select("MAX(position) as max_position").Scan(&result).Error; err != nil {
-		return 0, err
-	}
-	if result.MaxPosition == nil {
-		return 0, nil
-	}
-	return *result.MaxPosition + 1, nil
 }
 
 // GetFieldDefinition returns one FieldDefinition owned by the authenticated user.
@@ -175,9 +109,24 @@ func ListFieldDefinitions(c *gin.Context) {
 	var defs []models.FieldDefinition
 	var total int64
 
-	// Active definitions only (ADR 0046 decision 6); ?include_retired lands with
-	// the retire/restore routes. GetFieldDefinition still returns one by id.
+	// Active definitions only by default (ADR 0046 decision 6); the owner's
+	// Settings/restore view opts in to retired rows. GetFieldDefinition still
+	// returns one by id.
+	includeRetired := false
+	if raw := c.Query("include_retired"); raw != "" {
+		parsed, parseErr := strconv.ParseBool(raw)
+		if parseErr != nil {
+			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("include_retired", "must be a boolean").
+				WithReason(apperrors.ReasonValidationInvalid, map[string]any{"field": "include_retired"}))
+			return
+		}
+		includeRetired = parsed
+	}
+
 	baseQuery := models.ActiveFieldDefinitionsForUser(db.Model(&models.FieldDefinition{}), userID)
+	if includeRetired {
+		baseQuery = db.Model(&models.FieldDefinition{}).Where("user_id = ?", userID)
+	}
 	if err := baseQuery.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to count field definitions").WithError(err))
 		return
@@ -210,28 +159,15 @@ func ListFieldDefinitions(c *gin.Context) {
 	})
 }
 
-// UpdateFieldDefinition replaces a FieldDefinition's editable fields. Key is
-// deliberately immutable: it is the stable machine name ("the map key /
-// API field name"), so changing it would silently orphan every FieldValue's
-// key-based identity and break the "upgrade type/constraints in place, never
-// rename" migration story. Label is editable (it is display), as are
-// Type/Constraints/Projection/Sensitivity -- a user can upgrade a migrated
-// definition's type/constraints/projection in place exactly promises.
+// UpdateFieldDefinition replaces a FieldDefinition's editable fields through
+// the lifecycle service. Key and target stay immutable; type/multi and
+// constraint changes are guarded against existing values (ADR 0046
+// decision 2).
 func UpdateFieldDefinition(c *gin.Context) {
 	id := c.Param("id")
 	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := currentUserID(c)
 	if !ok {
-		return
-	}
-
-	var def models.FieldDefinition
-	if err := db.Where("id = ? AND user_id = ?", id, userID).First(&def).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Field definition").WithDetails("id", id))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve field definition").WithError(err))
-		}
 		return
 	}
 
@@ -241,79 +177,76 @@ func UpdateFieldDefinition(c *gin.Context) {
 		return
 	}
 
-	if input.Target != "" && input.Target != def.Target {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("target", "a field definition's target cannot be changed").WithReason(apperrors.ReasonContactFieldDefinitionTargetImmutable, nil))
-		return
-	}
-	if projErr := validateFieldDefinitionTargetProjection(def.Target, input.Projection); projErr != nil {
-		apperrors.AbortWithError(c, projErr)
-		return
-	}
-	def.Label = input.Label
-	def.Type = input.Type
-	def.Constraints = input.Constraints
-	if input.Projection != "" {
-		def.Projection = input.Projection
-	}
-	if input.Sensitivity != "" {
-		def.Sensitivity = input.Sensitivity
-	}
-	if input.Group != nil {
-		def.Group = trimmedGroup(input.Group)
-	}
-	// Key is intentionally not assigned -- see the doc comment above.
-
-	if err := db.Save(&def).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save field definition").WithError(err))
+	def, appErr := services.NewCustomFieldService(db).Update(c.Request.Context(), userID, id, *input)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
 
 	c.JSON(http.StatusOK, def)
 }
 
-// DeleteFieldDefinition deletes a FieldDefinition. Its FieldValues cascade at
-// the DB level (migrations/000033's field_values.field_definition_id ON
-// DELETE CASCADE) -- values are join-shaped rows keyed by their definition,
-// so deleting the schema half removes the data half with it, rather than
-// blocking the delete or orphaning values.
+// DeleteFieldDefinition retires a FieldDefinition (ADR 0046 decision 3). This
+// is a deliberate semantic change from the old hard delete: the definition and
+// every FieldValue stay, and the row can be restored or purged explicitly.
 func DeleteFieldDefinition(c *gin.Context) {
-	id := c.Param("id")
 	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := currentUserID(c)
 	if !ok {
 		return
 	}
 
-	var def models.FieldDefinition
-	if err := db.Where("id = ? AND user_id = ?", id, userID).First(&def).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Field definition").WithDetails("id", id))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve field definition").WithError(err))
-		}
+	def, appErr := services.NewCustomFieldService(db).Retire(c.Request.Context(), userID, c.Param("id"))
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
 
-	if err := db.Delete(&def).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete field definition").WithError(err))
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Field definition deleted"})
+	c.JSON(http.StatusOK, gin.H{"message": "Field definition retired", "field_definition": def})
 }
 
-// ReorderFieldDefinitions persists a new display order for the authenticated
-// user's FieldDefinitions (issue #1210). The payload must contain every one
-// of the user's definitions exactly once — a partial list would leave the
-// un-listed rows colliding with the newly assigned positions, and a foreign
-// ID is an ownership violation. Two counts enforce this, mirroring
-// ReorderLinkFieldTypes: COUNT of matching owned rows must equal the list
-// length (catches foreign IDs and duplicates), AND must equal the user's
-// total row count (catches an incomplete list of otherwise-valid IDs).
-//
-// Positions are renumbered 0..N-1 in one transaction. GORM's Update bumps
-// updated_at on each row, which moves it in any updated_at-ordered feed — the
-// reorder is a real change, so that is intended.
+// RestoreFieldDefinition clears a retired definition's retired_at and appends
+// it to the end of the active display order (POST /field-definitions/:id/restore).
+func RestoreFieldDefinition(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+
+	def, appErr := services.NewCustomFieldService(db).Restore(c.Request.Context(), userID, c.Param("id"))
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Field definition restored", "field_definition": def})
+}
+
+// PurgeFieldDefinition permanently deletes a retired definition and its
+// values. The caller must echo the machine key in ?confirm= (ADR 0046
+// decision 3); the response reports the purged value count.
+func PurgeFieldDefinition(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+
+	valueCount, appErr := services.NewCustomFieldService(db).
+		Purge(c.Request.Context(), userID, c.Param("id"), c.Query("confirm"))
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Field definition purged", "values_deleted": valueCount})
+}
+
+// ReorderFieldDefinitions persists a new display order for the user's active
+// FieldDefinitions (issue #1210, ADR 0046 decision 6). The payload must
+// contain every active definition exactly once; retired rows are outside the
+// set. The service owns validation and the transaction.
 func ReorderFieldDefinitions(c *gin.Context) {
 	input, err := middleware.GetValidated[models.FieldDefinitionReorderInput](c)
 	if err != nil {
@@ -327,51 +260,18 @@ func ReorderFieldDefinitions(c *gin.Context) {
 		return
 	}
 
-	var total int64
-	if err := db.Model(&models.FieldDefinition{}).Where("user_id = ?", userID).Count(&total).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to verify field definitions").WithError(err))
-		return
-	}
-
-	var count int64
-	if err := db.Model(&models.FieldDefinition{}).Where("user_id = ? AND id IN ?", userID, input.Order).Count(&count).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to verify field definitions").WithError(err))
-		return
-	}
-	if int(count) != len(input.Order) || int(total) != len(input.Order) {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("order", "must include every one of the user's field definitions exactly once, with no duplicates").WithReason(apperrors.ReasonContactFieldOrderIncomplete, nil))
-		return
-	}
-
-	txErr := db.Transaction(func(tx *gorm.DB) error {
-		for i, id := range input.Order {
-			if err := tx.Model(&models.FieldDefinition{}).Where("id = ? AND user_id = ?", id, userID).
-				Update("position", i).Error; err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if txErr != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to reorder field definitions").WithError(txErr))
-		return
-	}
-
-	var defs []models.FieldDefinition
-	if err := db.Where("user_id = ?", userID).Order("position, id").Find(&defs).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve field definitions").WithError(err))
+	defs, appErr := services.NewCustomFieldService(db).Reorder(c.Request.Context(), userID, input.Order)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{"field_definitions": defs})
 }
 
-// ListContactFieldValues returns every FieldValue on the contact referenced
-// by:id, owned by the authenticated user. The:id is the contact's numeric
-// ID (the same path parameter every /contacts/:id/<subresource> route uses);
-// values are stored against the contact's VCardUID (the graph invariant, see
-// FieldValue.EntityID's doc comment), resolved here. All sensitivities are
-// returned -- this is the owner's own CRM surface, see the file doc comment.
+// ListContactFieldValues returns the contact's FieldValues. By default it
+// returns values of active definitions only; ?include_retired=true is the
+// owner's Settings/restore view (ADR 0046 decision 6).
 func ListContactFieldValues(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := currentUserID(c)
@@ -384,8 +284,19 @@ func ListContactFieldValues(c *gin.Context) {
 		return
 	}
 
+	includeRetired, appErr := includeRetiredParam(c)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
+		return
+	}
+
+	q := db.Where("entity_id = ? AND user_id = ?", contact.VCardUID, userID)
+	if !includeRetired {
+		q = q.Where("field_definition_id IN (?)",
+			models.ActiveFieldDefinitionsForUser(db.Model(&models.FieldDefinition{}), userID).Select("id"))
+	}
 	var values []models.FieldValue
-	if err := db.Where("entity_id = ? AND user_id = ?", contact.VCardUID, userID).Find(&values).Error; err != nil {
+	if err := q.Find(&values).Error; err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve field values").WithError(err))
 		return
 	}
@@ -557,21 +468,24 @@ func resolveOwnedContactByID(c *gin.Context, db *gorm.DB, userID uint, id string
 	return &contact, true
 }
 
-// orDefault returns def when s is empty, else s -- the tiny helper the
-// defaults-on-omitted DTO fields above use. Kept local to this controller
-// until a second caller appears.
+func includeRetiredParam(c *gin.Context) (bool, *apperrors.AppError) {
+	raw := c.Query("include_retired")
+	if raw == "" {
+		return false, nil
+	}
+	parsed, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, apperrors.ErrInvalidInput("include_retired", "must be a boolean").
+			WithReason(apperrors.ReasonValidationInvalid, map[string]any{"field": "include_retired"})
+	}
+	return parsed, nil
+}
+
+// orDefault returns def when s is empty, else s -- the defaults-on-omitted
+// DTO fields use it.
 func orDefault(s, def string) string {
 	if s == "" {
 		return def
 	}
 	return s
-}
-
-// trimmedGroup normalises the optional group label (issue #1730): nil and
-// whitespace-only both mean ungrouped (""). Length is validated on the DTO.
-func trimmedGroup(g *string) string {
-	if g == nil {
-		return ""
-	}
-	return strings.TrimSpace(*g)
 }

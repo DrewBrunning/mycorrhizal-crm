@@ -169,6 +169,19 @@ func RecordAuditEvent(db *gorm.DB, entityType, entityID, operation string, userI
 	recordAudit(db, entityType, entityID, operation, userID, "")
 }
 
+// RecordAuditEventWithSnapshot appends a lifecycle event whose redacted
+// before/context snapshot the caller supplies (ADR 0046 uses it for
+// field-definition retire/restore/purge metadata such as the purged value
+// count). The snapshot goes through the same deny-list redaction as model
+// hooks; values are never passed here.
+func RecordAuditEventWithSnapshot(db *gorm.DB, entityType, entityID, operation string, userID uint, snapshot any) {
+	raw, err := redactedJSONForAudit(snapshot)
+	if err != nil {
+		raw = ""
+	}
+	recordAudit(db, entityType, entityID, operation, userID, raw)
+}
+
 // auditState is carried across a single save's hook chain (BeforeSave →
 // AfterSave) via the shared *gorm.Statement.Context. GORM's InstanceSet is
 // unreliable here: getInstance() clones the statement, so the stored value
