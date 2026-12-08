@@ -169,7 +169,9 @@ func (s *CustomFieldService) Retire(ctx context.Context, userID uint, id string)
 			return err
 		}
 		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpRetire, userID, &before)
-		return nil
+		retired := *def
+		retired.RetiredAt = &retiredAt
+		return reindexFieldDefinition(ctx, tx, retired)
 	})
 	if txErr != nil {
 		return nil, apperrors.ErrDatabase("Failed to retire field definition").WithError(txErr)
@@ -201,7 +203,10 @@ func (s *CustomFieldService) Restore(ctx context.Context, userID uint, id string
 			return err
 		}
 		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpRestore, userID, &before)
-		return nil
+		restored := *def
+		restored.RetiredAt = nil
+		restored.Position = position
+		return reindexFieldDefinition(ctx, tx, restored)
 	})
 	if txErr != nil {
 		return nil, apperrors.ErrDatabase("Failed to restore field definition").WithError(txErr)

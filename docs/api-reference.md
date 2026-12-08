@@ -104,12 +104,14 @@ These routes, and everything else under `/webauthn/*`, are absent from an embedd
 | `PATCH` | `/users/time-format` | Update time format (auto/12h/24h) preference |
 | `GET` | `/users/favorite-countries` | Get the account's ordered favourite countries (ISO 3166-1 alpha-2 codes; empty until chosen) |
 | `PATCH` | `/users/favorite-countries` | Replace the account's favourite countries (up to 20 upper-case ISO codes, no duplicates; order preserved). Display-only: it changes no stored address |
-| `GET` | `/field-definitions` | List custom field definitions |
+| `GET` | `/field-definitions` | List custom field definitions; retired definitions are excluded unless `?include_retired=true` |
 | `POST` | `/field-definitions` | Create a custom field definition |
-| `GET` | `/field-definitions/:id` | Get one custom field definition |
-| `PUT` | `/field-definitions/:id` | Update a custom field definition |
-| `PUT` | `/field-definitions/reorder` | Reorder custom field definitions |
-| `DELETE` | `/field-definitions/:id` | Delete a custom field definition |
+| `GET` | `/field-definitions/:id` | Get one custom field definition (including a retired one) |
+| `PUT` | `/field-definitions/:id` | Update a custom field definition (guarded while values exist) |
+| `PUT` | `/field-definitions/reorder` | Reorder the active custom field definitions |
+| `DELETE` | `/field-definitions/:id` | Retire a custom field definition; its values are kept |
+| `POST` | `/field-definitions/:id/restore` | Restore a retired definition and its values |
+| `DELETE` | `/field-definitions/:id/purge?confirm=<key>` | Permanently delete a retired definition and its values |
 
 ### Contacts
 

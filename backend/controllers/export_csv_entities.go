@@ -85,7 +85,8 @@ func writeExportEntities(c *gin.Context, log *zerolog.Logger, buf *bytes.Buffer,
 		return fail("database", "Failed to fetch entity links for export", err)
 	}
 	var defs []models.FieldDefinition
-	if err := db.Where("user_id = ? AND target <> ?", userID, models.FieldDefinitionTargetContact).Find(&defs).Error; err != nil {
+	if err := models.ActiveFieldDefinitions(db).
+		Where("user_id = ? AND target <> ?", userID, models.FieldDefinitionTargetContact).Find(&defs).Error; err != nil {
 		return fail("database", "Failed to fetch entity field definitions for export", err)
 	}
 	defKey := make(map[string]string, len(defs))

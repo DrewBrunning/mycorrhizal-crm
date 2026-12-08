@@ -31,6 +31,7 @@ unleash:
         - ^contact_write\.go$
         - ^credential_crypto\.go$
         - ^custom_field_lifecycle_service\.go$
+        - ^custom_field_reindex\.go$
         - ^custom_field_service\.go$
         - ^data_decay_service\.go$
         - ^data_integrity_repair\.go$

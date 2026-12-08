@@ -1,0 +1,1 @@
+- **Retired custom fields disappear from contact views and exports** ([#3347](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3347)): retired fields no longer appear in contact cards, vCard/JSContact/CardDAV, shares or contact/entity CSV, and restoring a field brings its values back.
