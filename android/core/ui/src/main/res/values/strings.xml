@@ -234,6 +234,7 @@
     <string name="contacts_search_activities_group">Interactions</string>
     <string name="contacts_search_entities_group">Organisations, places &amp; pets</string>
     <string name="contacts_search_matched_on">Matched on %1$s</string>
+    <string name="contacts_search_matched_in_field">Matched in %1$s</string>
     <string name="contacts_search_matched_field_name">name</string>
     <string name="contacts_search_matched_field_organization">organisation</string>
     <string name="contacts_search_matched_field_email">email</string>
