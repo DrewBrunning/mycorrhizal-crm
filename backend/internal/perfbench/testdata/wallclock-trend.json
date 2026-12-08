@@ -3,134 +3,134 @@
   "generated_on": "linux/amd64",
   "core": {
     "cadence.list_overdue": {
-      "smoke": 716031,
-      "typical": 2393181
+      "smoke": 1001133,
+      "typical": 2189153
     },
     "contact_create": {
-      "smoke": 826117,
-      "typical": 1151662
+      "smoke": 653315,
+      "typical": 1074680
     },
     "contact_detail": {
-      "smoke": 1894523,
-      "typical": 3064841
+      "smoke": 1775343,
+      "typical": 3347528
     },
     "contact_detail.pathological": {
-      "smoke": 990222,
-      "typical": 1312211
+      "smoke": 928166,
+      "typical": 1413720
     },
     "contact_list.filtered_sorted": {
-      "smoke": 492626,
-      "typical": 8000982
+      "smoke": 463021,
+      "typical": 5970467
     },
     "contact_list.plain": {
-      "smoke": 622999,
-      "typical": 426924
+      "smoke": 598062,
+      "typical": 413950
     },
     "contact_map": {
-      "smoke": 218857,
-      "typical": 847797
+      "smoke": 131194,
+      "typical": 450728
     },
     "contact_merge": {
-      "smoke": 9397630,
-      "typical": 13073227
+      "smoke": 8715153,
+      "typical": 10384770
     },
     "contact_update": {
-      "smoke": 1100968,
-      "typical": 1232593
+      "smoke": 974303,
+      "typical": 1070171
     },
     "dashboard": {
-      "smoke": 2589446,
-      "typical": 8628138
+      "smoke": 3298857,
+      "typical": 7096713
     },
     "delete_cascade": {
-      "smoke": 6157914,
-      "typical": 8811340
+      "smoke": 5302544,
+      "typical": 6512896
     },
     "duplicates.find_pairs": {
-      "smoke": 2535836,
-      "typical": 20088525
+      "smoke": 2221733,
+      "typical": 16704997
     },
     "feed.aggregate": {
-      "smoke": 2098633,
-      "typical": 6916204
+      "smoke": 2454357,
+      "typical": 5409513
     },
     "feed.contact": {
-      "smoke": 539614,
-      "typical": 791322
+      "smoke": 634350,
+      "typical": 786633
     },
     "fts.contact_list_search": {
-      "smoke": 703498,
-      "typical": 1959816
+      "smoke": 608262,
+      "typical": 1889465
     },
     "fts.search_all": {
-      "smoke": 846816,
-      "typical": 1272156
+      "smoke": 2324434,
+      "typical": 2595088
     },
     "graph.ego": {
-      "smoke": 2145791,
-      "typical": 3370489
+      "smoke": 2405786,
+      "typical": 3414783
     },
     "graph.full": {
-      "smoke": 6276264,
-      "typical": 36910254
+      "smoke": 6566496,
+      "typical": 31849391
     },
     "graph.traverse_deep": {
-      "smoke": 2248112,
-      "typical": 392026758
+      "smoke": 1885378,
+      "typical": 324428061
     },
     "graph.traverse_hub": {
-      "smoke": 1384676,
-      "typical": 32351615
+      "smoke": 1333251,
+      "typical": 24534373
     },
     "graph.traverse_shallow": {
-      "smoke": 234406,
-      "typical": 416074
+      "smoke": 243683,
+      "typical": 445118
     },
     "reachout.detect": {
-      "smoke": 1073316,
-      "typical": 2287896
+      "smoke": 461398,
+      "typical": 828732
     }
   },
   "data_movement": {
     "backup.vacuum_into": {
-      "smoke": 43393353,
-      "typical": 64225973
+      "smoke": 29880168,
+      "typical": 45756964
     },
     "delete_cascade.hub": {
-      "smoke": 8562857,
-      "typical": 11579068
+      "smoke": 7695206,
+      "typical": 10677253
     },
     "duplicates.find_pairs": {
-      "smoke": 4601529,
-      "typical": 24420222
+      "smoke": 3963624,
+      "typical": 22591729
     },
     "export.account_bundle": {
-      "smoke": 39884677,
-      "typical": 345806506
+      "smoke": 40319619,
+      "typical": 375255237
     },
     "export.bundle": {
-      "smoke": 11722404,
-      "typical": 60933039
+      "smoke": 11463466,
+      "typical": 64826150
     },
     "export.jscontact": {
-      "smoke": 37960919,
-      "typical": 355635548
+      "smoke": 53054429,
+      "typical": 382872869
     },
     "export.vcard4": {
-      "smoke": 42100409,
-      "typical": 361240074
+      "smoke": 52583393,
+      "typical": 450119782
     },
     "fts.rebuild": {
-      "smoke": 8233064,
-      "typical": 19309928
+      "smoke": 9839184,
+      "typical": 24419779
     },
     "import.vcf": {
-      "smoke": 575707934,
-      "typical": 14800305129
+      "smoke": 532881798,
+      "typical": 13643338515
     },
     "restore.snapshot": {
-      "smoke": 19869408,
-      "typical": 35776416
+      "smoke": 15733400,
+      "typical": 33338101
     }
   }
 }

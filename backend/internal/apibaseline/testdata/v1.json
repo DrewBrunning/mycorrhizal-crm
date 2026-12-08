@@ -24797,6 +24797,11 @@
           "required": false
         },
         {
+          "name": "excerpt",
+          "type": "string",
+          "required": false
+        },
+        {
           "name": "firstname",
           "type": "string",
           "required": false
@@ -24815,6 +24820,20 @@
           "name": "lastname",
           "type": "string",
           "required": false
+        },
+        {
+          "name": "matched_field",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "matched_field_sensitivity",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "normal",
+            "private"
+          ]
         },
         {
           "name": "matched_on",
@@ -24867,6 +24886,11 @@
       "name": "SearchEntityHit",
       "properties": [
         {
+          "name": "excerpt",
+          "type": "string",
+          "required": false
+        },
+        {
           "name": "id",
           "type": "string",
           "required": false
@@ -24879,6 +24903,20 @@
             "organisation",
             "place",
             "pet"
+          ]
+        },
+        {
+          "name": "matched_field",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "matched_field_sensitivity",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "normal",
+            "private"
           ]
         },
         {

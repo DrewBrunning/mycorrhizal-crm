@@ -197,6 +197,13 @@ func CheckSearchIndexConsistency(db *gorm.DB) (FTSConsistencyResult, error) {
 	res.Truncated = res.Truncated || capped
 	res.Divergences = append(res.Divergences, ents...)
 
+	fvs, capped, err := checkFieldValuesFTSConsistency(db)
+	if err != nil {
+		return res, err
+	}
+	res.Truncated = res.Truncated || capped
+	res.Divergences = append(res.Divergences, fvs...)
+
 	return res, nil
 }
 
@@ -304,4 +311,53 @@ func ftsContentMismatches(db *gorm.DB, spec ftsConsistencySpec) ([]FTSDivergence
 		})
 	}
 	return out, capped, nil
+}
+
+// checkFieldValuesFTSConsistency is the field_values_fts leg of INV-D9 (issue
+// #3158). The canonical side is the field_values_search_source view (migration
+// 000100): active definitions, non-secret, valid JSON. It reports a value the
+// view yields that the index lacks (missing), an index row the view does NOT
+// yield (orphan - this is the class a secret, retired or deleted value present
+// in the index falls into, so it doubles as a leakage check), a user/entity/
+// definition mismatch (scope), and differing indexed text (content). Read-only;
+// never carries a value, only the field_values id.
+func checkFieldValuesFTSConsistency(db *gorm.DB) ([]FTSDivergence, bool, error) {
+	const index = "field_values_fts"
+	var out []FTSDivergence
+	truncated := false
+	checks := []struct {
+		class string
+		query string
+	}{
+		{FTSDivergenceMissingFromIndex, `SELECT s.field_value_id FROM field_values_search_source s
+			LEFT JOIN field_values_fts f ON f.rowid = s.field_value_id
+			WHERE s.text IS NOT NULL AND f.rowid IS NULL ORDER BY s.field_value_id LIMIT ?`},
+		{FTSDivergenceOrphanInIndex, `SELECT f.rowid FROM field_values_fts f
+			LEFT JOIN field_values_search_source s ON s.field_value_id = f.rowid AND s.text IS NOT NULL
+			WHERE s.field_value_id IS NULL ORDER BY f.rowid LIMIT ?`},
+		{FTSDivergenceScopeMismatch, `SELECT f.rowid FROM field_values_fts f
+			JOIN field_values_search_source s ON s.field_value_id = f.rowid
+			WHERE f.user_id IS NOT s.user_id OR f.entity_id IS NOT s.entity_id OR f.field_definition_id IS NOT s.field_definition_id
+			ORDER BY f.rowid LIMIT ?`},
+		{FTSDivergenceContentMismatch, `SELECT f.rowid FROM field_values_fts f
+			JOIN field_values_search_source s ON s.field_value_id = f.rowid
+			WHERE f.text IS NOT s.text ORDER BY f.rowid LIMIT ?`},
+	}
+	for _, c := range checks {
+		var ids []int64
+		if err := db.Raw(c.query, ftsDivergenceCapPerClass+1).Scan(&ids).Error; err != nil {
+			return nil, false, fmt.Errorf("fts consistency (%s %s): %w", index, c.class, err)
+		}
+		if len(ids) > ftsDivergenceCapPerClass {
+			ids, truncated = ids[:ftsDivergenceCapPerClass], true
+		}
+		for _, id := range ids {
+			d := FTSDivergence{Index: index, RowID: id, Class: c.class}
+			if c.class == FTSDivergenceContentMismatch {
+				d.Columns = []string{"text"}
+			}
+			out = append(out, d)
+		}
+	}
+	return out, truncated, nil
 }

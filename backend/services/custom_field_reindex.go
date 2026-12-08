@@ -9,7 +9,13 @@ import (
 	"gorm.io/gorm"
 )
 
-// FieldDefinitionReindexer is the seam #3158 (custom-field search) installs.
+// FieldDefinitionReindexer is an in-transaction seam for retire/restore.
+// #3158's custom-field search index (field_values_fts) does NOT use it: the
+// index is maintained by triggers on field_definitions and field_values
+// (migration 000100), so retire/restore reindex in the same statement. The
+// seam stays for any future non-SQL derived data.
+//
+// Original contract:
 // It runs inside the same transaction as a retire or restore, after
 // retired_at has been written, so an implementation can see the new state:
 // remove the definition's search rows when def.IsRetired(), re-index its

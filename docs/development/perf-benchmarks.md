@@ -18,56 +18,56 @@ are gated behind `MYCORRHIZAL_LARGE_TESTS=1`; `stress` is projection-only and is
 never populated. Regenerate with `make gen-perf-baseline` (add `-large` for the
 `large` column).
 
-_Last generated: 2026-11-06._
+_Last generated: 2026-12-08._
 
 ## Measurements
 
 | Operation | Kind | Profile | Contacts | Queries | Result size | Median |
 |---|---|---|--:|--:|--:|--:|
-| `contact_list.plain` | read | smoke | 350 | 1 | 50 | 444.0µs |
-| `contact_list.plain` | read | typical | 945 | 1 | 50 | 452.1µs |
-| `contact_list.filtered_sorted` | read | smoke | 350 | 1 | 2 | 513.2µs |
-| `contact_list.filtered_sorted` | read | typical | 945 | 1 | 2 | 7.9ms |
-| `contact_detail` | read | smoke | 350 | 25 | 0 | 1.7ms |
-| `contact_detail` | read | typical | 945 | 25 | 0 | 3.4ms |
-| `contact_detail.pathological` | read | smoke | 350 | 20 | 0 | 854.3µs |
-| `contact_detail.pathological` | read | typical | 945 | 20 | 0 | 1.4ms |
-| `fts.search_all` | read | smoke | 350 | 3 | 10 | 801.9µs |
-| `fts.search_all` | read | typical | 945 | 3 | 10 | 888.3µs |
-| `fts.contact_list_search` | read | smoke | 350 | 1 | 10 | 647.6µs |
-| `fts.contact_list_search` | read | typical | 945 | 1 | 50 | 2.6ms |
-| `graph.traverse_shallow` | read | smoke | 350 | 2 | 8 | 241.2µs |
-| `graph.traverse_shallow` | read | typical | 945 | 2 | 29 | 476.9µs |
+| `contact_list.plain` | read | smoke | 350 | 1 | 50 | 598.1µs |
+| `contact_list.plain` | read | typical | 945 | 1 | 50 | 413.9µs |
+| `contact_list.filtered_sorted` | read | smoke | 350 | 1 | 2 | 463.0µs |
+| `contact_list.filtered_sorted` | read | typical | 945 | 1 | 2 | 6.0ms |
+| `contact_detail` | read | smoke | 350 | 26 | 0 | 1.8ms |
+| `contact_detail` | read | typical | 945 | 26 | 0 | 3.3ms |
+| `contact_detail.pathological` | read | smoke | 350 | 21 | 0 | 928.2µs |
+| `contact_detail.pathological` | read | typical | 945 | 21 | 0 | 1.4ms |
+| `fts.search_all` | read | smoke | 350 | 6 | 10 | 2.3ms |
+| `fts.search_all` | read | typical | 945 | 6 | 10 | 2.6ms |
+| `fts.contact_list_search` | read | smoke | 350 | 1 | 10 | 608.3µs |
+| `fts.contact_list_search` | read | typical | 945 | 1 | 50 | 1.9ms |
+| `graph.traverse_shallow` | read | smoke | 350 | 2 | 8 | 243.7µs |
+| `graph.traverse_shallow` | read | typical | 945 | 2 | 29 | 445.1µs |
 | `graph.traverse_deep` | read | smoke | 350 | 2 | 24 | 1.9ms |
-| `graph.traverse_deep` | read | typical | 945 | 2 | 134 | 371.0ms |
-| `graph.traverse_hub` | read | smoke | 350 | 2 | 24 | 950.0µs |
-| `graph.traverse_hub` | read | typical | 945 | 2 | 134 | 27.1ms |
-| `graph.ego` | read | smoke | 350 | 14 | 10 | 2.1ms |
-| `graph.ego` | read | typical | 945 | 14 | 10 | 3.6ms |
-| `graph.full` | read | smoke | 350 | 13 | 195 | 6.2ms |
-| `graph.full` | read | typical | 945 | 13 | 1053 | 33.8ms |
-| `contact_map` | read | smoke | 350 | 1 | 0 | 167.1µs |
-| `contact_map` | read | typical | 945 | 1 | 0 | 554.6µs |
-| `dashboard` | read | smoke | 350 | 17 | 0 | 2.6ms |
-| `dashboard` | read | typical | 945 | 17 | 0 | 8.1ms |
-| `feed.contact` | read | smoke | 350 | 9 | 3 | 604.4µs |
-| `feed.contact` | read | typical | 945 | 9 | 3 | 909.7µs |
-| `feed.aggregate` | read | smoke | 350 | 8 | 50 | 1.9ms |
-| `feed.aggregate` | read | typical | 945 | 8 | 50 | 5.8ms |
-| `cadence.list_overdue` | read | smoke | 350 | 5 | 5 | 899.0µs |
-| `cadence.list_overdue` | read | typical | 945 | 5 | 27 | 2.5ms |
-| `reachout.detect` | read | smoke | 350 | 7 | 0 | 623.4µs |
-| `reachout.detect` | read | typical | 945 | 7 | 0 | 876.1µs |
-| `duplicates.find_pairs` | read | smoke | 350 | 5 | 275 | 2.6ms |
-| `duplicates.find_pairs` | read | typical | 945 | 5 | 9504 | 17.5ms |
-| `contact_create` | write | smoke | 350 | 8 | 0 | 624.5µs |
-| `contact_create` | write | typical | 945 | 8 | 0 | 916.9µs |
-| `contact_update` | write | smoke | 350 | 11 | 0 | 849.2µs |
-| `contact_update` | write | typical | 945 | 11 | 0 | 960.5µs |
-| `contact_merge` | write, 1x | smoke | 350 | 129 | 0 | 6.6ms |
-| `contact_merge` | write, 1x | typical | 945 | 129 | 0 | 11.6ms |
-| `delete_cascade` | write, 1x | smoke | 350 | 76 | 0 | 5.3ms |
-| `delete_cascade` | write, 1x | typical | 945 | 76 | 0 | 7.5ms |
+| `graph.traverse_deep` | read | typical | 945 | 2 | 134 | 324.4ms |
+| `graph.traverse_hub` | read | smoke | 350 | 2 | 24 | 1.3ms |
+| `graph.traverse_hub` | read | typical | 945 | 2 | 134 | 24.5ms |
+| `graph.ego` | read | smoke | 350 | 14 | 10 | 2.4ms |
+| `graph.ego` | read | typical | 945 | 14 | 10 | 3.4ms |
+| `graph.full` | read | smoke | 350 | 13 | 195 | 6.6ms |
+| `graph.full` | read | typical | 945 | 13 | 1053 | 31.8ms |
+| `contact_map` | read | smoke | 350 | 1 | 0 | 131.2µs |
+| `contact_map` | read | typical | 945 | 1 | 0 | 450.7µs |
+| `dashboard` | read | smoke | 350 | 19 | 0 | 3.3ms |
+| `dashboard` | read | typical | 945 | 19 | 0 | 7.1ms |
+| `feed.contact` | read | smoke | 350 | 9 | 3 | 634.4µs |
+| `feed.contact` | read | typical | 945 | 9 | 3 | 786.6µs |
+| `feed.aggregate` | read | smoke | 350 | 8 | 50 | 2.5ms |
+| `feed.aggregate` | read | typical | 945 | 8 | 50 | 5.4ms |
+| `cadence.list_overdue` | read | smoke | 350 | 5 | 5 | 1.0ms |
+| `cadence.list_overdue` | read | typical | 945 | 5 | 27 | 2.2ms |
+| `reachout.detect` | read | smoke | 350 | 7 | 0 | 461.4µs |
+| `reachout.detect` | read | typical | 945 | 7 | 0 | 828.7µs |
+| `duplicates.find_pairs` | read | smoke | 350 | 5 | 275 | 2.2ms |
+| `duplicates.find_pairs` | read | typical | 945 | 5 | 9504 | 16.7ms |
+| `contact_create` | write | smoke | 350 | 9 | 0 | 653.3µs |
+| `contact_create` | write | typical | 945 | 9 | 0 | 1.1ms |
+| `contact_update` | write | smoke | 350 | 13 | 0 | 974.3µs |
+| `contact_update` | write | typical | 945 | 13 | 0 | 1.1ms |
+| `contact_merge` | write, 1x | smoke | 350 | 132 | 0 | 8.7ms |
+| `contact_merge` | write, 1x | typical | 945 | 132 | 0 | 10.4ms |
+| `delete_cascade` | write, 1x | smoke | 350 | 78 | 0 | 5.3ms |
+| `delete_cascade` | write, 1x | typical | 945 | 78 | 0 | 6.5ms |
 
 (Result size 0 = the operation returns a single record or is a write, not a collection.)
 
@@ -86,33 +86,33 @@ wall-clock legitimately grow faster than 3x between `smoke` and `typical` — it
 
 | Operation | Scales | Row x | Query x | Result x | Median x | Class | Expected |
 |---|---|--:|--:|--:|--:|---|---|
-| `cadence.list_overdue` | smoke→typical | 2.70 | 1.00 | 5.40 | 2.75 | constant | constant |
-| `contact_create` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.47 | constant | constant |
-| `contact_detail` | smoke→typical | 2.70 | 1.00 | 1.00 | 2.00 | constant | constant |
-| `contact_detail.pathological` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.69 | constant | constant |
-| `contact_list.filtered_sorted` | smoke→typical | 2.70 | 1.00 | 1.00 | 15.41 ⏱ | constant | constant |
-| `contact_list.plain` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.02 | constant | constant |
-| `contact_map` | smoke→typical | 2.70 | 1.00 | 1.00 | 3.32 | constant | constant |
-| `contact_merge` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.75 | constant | constant |
-| `contact_update` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.13 | constant | constant |
-| `dashboard` | smoke→typical | 2.70 | 1.00 | 1.00 | 3.08 | constant | constant |
-| `delete_cascade` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.42 | constant | constant |
-| `duplicates.find_pairs` | smoke→typical | 2.70 | 1.00 | 34.56 | 6.76 | superlinear | superlinear |
-| `feed.aggregate` | smoke→typical | 2.70 | 1.00 | 1.00 | 3.10 | constant | constant |
-| `feed.contact` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.51 | constant | constant |
-| `fts.contact_list_search` | smoke→typical | 2.70 | 1.00 | 5.00 | 3.94 | constant | constant |
-| `fts.search_all` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.11 | constant | constant |
-| `graph.ego` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.73 | constant | constant |
-| `graph.full` | smoke→typical | 2.70 | 1.00 | 5.40 | 5.42 | constant | constant |
-| `graph.traverse_deep` | smoke→typical | 2.70 | 1.00 | 5.58 | 193.40 ⏱ | constant | constant |
-| `graph.traverse_hub` | smoke→typical | 2.70 | 1.00 | 5.58 | 28.50 ⏱ | constant | constant |
-| `graph.traverse_shallow` | smoke→typical | 2.70 | 1.00 | 3.63 | 1.98 | constant | constant |
-| `reachout.detect` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.41 | constant | constant |
+| `cadence.list_overdue` | smoke→typical | 2.70 | 1.00 | 5.40 | 2.19 | constant | constant |
+| `contact_create` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.64 | constant | constant |
+| `contact_detail` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.89 | constant | constant |
+| `contact_detail.pathological` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.52 | constant | constant |
+| `contact_list.filtered_sorted` | smoke→typical | 2.70 | 1.00 | 1.00 | 12.89 ⏱ | constant | constant |
+| `contact_list.plain` | smoke→typical | 2.70 | 1.00 | 1.00 | 0.69 | constant | constant |
+| `contact_map` | smoke→typical | 2.70 | 1.00 | 1.00 | 3.44 | constant | constant |
+| `contact_merge` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.19 | constant | constant |
+| `contact_update` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.10 | constant | constant |
+| `dashboard` | smoke→typical | 2.70 | 1.00 | 1.00 | 2.15 | constant | constant |
+| `delete_cascade` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.23 | constant | constant |
+| `duplicates.find_pairs` | smoke→typical | 2.70 | 1.00 | 34.56 | 7.52 ⏱ | superlinear | superlinear |
+| `feed.aggregate` | smoke→typical | 2.70 | 1.00 | 1.00 | 2.20 | constant | constant |
+| `feed.contact` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.24 | constant | constant |
+| `fts.contact_list_search` | smoke→typical | 2.70 | 1.00 | 5.00 | 3.11 | constant | constant |
+| `fts.search_all` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.12 | constant | constant |
+| `graph.ego` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.42 | constant | constant |
+| `graph.full` | smoke→typical | 2.70 | 1.00 | 5.40 | 4.85 | constant | constant |
+| `graph.traverse_deep` | smoke→typical | 2.70 | 1.00 | 5.58 | 172.08 ⏱ | constant | constant |
+| `graph.traverse_hub` | smoke→typical | 2.70 | 1.00 | 5.58 | 18.40 ⏱ | constant | constant |
+| `graph.traverse_shallow` | smoke→typical | 2.70 | 1.00 | 3.63 | 1.83 | constant | constant |
+| `reachout.detect` | smoke→typical | 2.70 | 1.00 | 1.00 | 1.80 | constant | constant |
 
 **Super-linear operations (hard findings):** `duplicates.find_pairs`. Recorded, not necessarily
 bugs — PERF-04 (issue #471) records a budget or a waiver-with-reason for each in `budgets.json`.
 
-**Wall-clock grew super-linearly (advisory, ⏱):** `contact_list.filtered_sorted`, `graph.traverse_deep`, `graph.traverse_hub`. Not gated (hardware-
+**Wall-clock grew super-linearly (advisory, ⏱):** `contact_list.filtered_sorted`, `duplicates.find_pairs`, `graph.traverse_deep`, `graph.traverse_hub`. Not gated (hardware-
 variable), but these are the "fast at the typical profile, slow at large"
 candidates worth a closer look under `MYCORRHIZAL_LARGE_TESTS=1`.
 

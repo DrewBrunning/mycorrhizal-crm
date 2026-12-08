@@ -21,6 +21,9 @@ import (
 // See docs/development/fault-injection.md.
 const faultSearchRebuild = "services.search.rebuild"
 
+// Custom-field values (issue #3158) are searched through field_values_fts; see
+// search_custom_fields.go for the sensitivity rules.
+//
 // Full-text search over contacts, notes, and interactions (T11,
 // T11; addresses added by T38,
 // T38; phones added by T69,
@@ -73,8 +76,13 @@ type SearchEntityHit struct {
 	Kind        string `json:"kind"`
 	Name        string `json:"name"`
 	Sensitivity string `json:"sensitivity"`
-	// MatchedOn is always ["name"]: the name is the only indexed entity text.
+	// MatchedOn is ["name"] for a name match and gains "custom_field" when a
+	// custom-field value matched (issue #3158).
 	MatchedOn []string `json:"matched_on,omitempty"`
+	// MatchedField, MatchedFieldSensitivity and Excerpt: see SearchContactHit.
+	MatchedField            string `json:"matched_field,omitempty"`
+	MatchedFieldSensitivity string `json:"matched_field_sensitivity,omitempty"`
+	Excerpt                 string `json:"excerpt,omitempty"`
 }
 
 // The matched_on vocabulary of a contact hit (issue #2744): which of the
@@ -98,6 +106,14 @@ type SearchContactHit struct {
 	// values), in a fixed order. Omitted when unknown, and always omitted on
 	// the scoped path that serves copies leaving the owner's view.
 	MatchedOn []string `json:"matched_on,omitempty"`
+	// MatchedField, MatchedFieldSensitivity and Excerpt explain a custom-field
+	// match (issue #3158): the field's current label, "normal" or "private",
+	// and (normal only) a short excerpt of the matching value. A private
+	// match carries the label only, never the value; a secret value is never
+	// matched. All three are omitted when no custom field matched.
+	MatchedField            string `json:"matched_field,omitempty"`
+	MatchedFieldSensitivity string `json:"matched_field_sensitivity,omitempty"`
+	Excerpt                 string `json:"excerpt,omitempty"`
 }
 
 // SearchNoteHit is a matched note with its owning contact's name when one is
@@ -289,7 +305,7 @@ func SearchPage(db *gorm.DB, userID uint, term string, limit, offset int, househ
 	if offset < 0 {
 		offset = 0
 	}
-	result.Entities, err = searchEntityHits(db, userID, ftsQuery(result.Query), clampSearchLimit(limit), offset)
+	result.Entities, err = searchEntitiesWithFields(db, userID, result.Query, clampSearchLimit(limit), offset)
 	if err != nil {
 		return nil, err
 	}
@@ -470,16 +486,69 @@ func SearchPageScoped(db *gorm.DB, userID uint, term string, limit, offset int, 
 	if err != nil {
 		return nil, fmt.Errorf("search contacts: %w", err)
 	}
+
+	// Custom-field-only matches fill the rest of the page after the
+	// contacts_fts matches (issue #3158): the page is a window over the ordered
+	// union "name/email/... hits, then field-only hits".
+	var fieldOnly []models.Contact
+	if len(contactHits) < limit {
+		aSelect := `SELECT c.id FROM contacts_fts JOIN contacts c ON c.id = contacts_fts.rowid
+			WHERE contacts_fts MATCH ? AND contacts_fts.user_id = ? AND c.user_id = ? AND c.deleted_at IS NULL` + sensitiveClause
+		aArgs := []interface{}{contactMatch, userID, userID}
+		if !includeSensitive {
+			aArgs = append(aArgs, "{"+contactFTSNonAddressColumns+"} : ("+contactMatch+")", userID)
+		}
+		aTotal := offset + len(contactHits)
+		if len(contactHits) == 0 && offset > 0 {
+			aTotal, err = countSearchHitRows(db, aSelect+householdClause, append(append([]interface{}{}, aArgs...), householdArgs...))
+			if err != nil {
+				return nil, err
+			}
+		}
+		fieldOffset := offset - aTotal
+		if fieldOffset < 0 {
+			fieldOffset = 0
+		}
+		fieldOnly, err = fillFromFieldOnlyContacts(db, userID, term, includeSensitive, householdClause, householdArgs, aSelect, aArgs, limit-len(contactHits), fieldOffset)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for _, c := range fieldOnly {
+		contactHits = append(contactHits, struct {
+			models.Contact
+			Snippet string
+			MName   int `gorm:"column:m_name"`
+			MOrg    int `gorm:"column:m_org"`
+			MEmail  int `gorm:"column:m_email"`
+			MPhone  int `gorm:"column:m_phone"`
+			MAddr   int `gorm:"column:m_addr"`
+		}{Contact: c})
+	}
+	uids := make([]string, 0, len(contactHits))
+	for i := range contactHits {
+		uids = append(uids, contactHits[i].VCardUID)
+	}
+	fieldMatches, err := customFieldMatches(db, userID, term, includeSensitive, uids, customFieldContactTargets)
+	if err != nil {
+		return nil, err
+	}
 	for i := range contactHits {
 		h := &contactHits[i]
 		hit := SearchContactHit{
 			ContactSummary: models.NewContactSummary(&h.Contact),
 			Snippet:        h.Snippet,
 		}
+		if m, ok := fieldMatches[h.VCardUID]; ok {
+			hit.MatchedField, hit.MatchedFieldSensitivity, hit.Excerpt = m.Field, m.Sensitivity, m.Excerpt
+		}
 		for j, on := range [...]int{h.MName, h.MOrg, h.MEmail, h.MPhone, h.MAddr} {
 			if on != 0 {
 				hit.MatchedOn = append(hit.MatchedOn, contactMatchFields[j].value)
 			}
+		}
+		if includeSensitive && hit.MatchedField != "" {
+			hit.MatchedOn = append(hit.MatchedOn, SearchMatchCustomField)
 		}
 		result.Contacts = append(result.Contacts, hit)
 	}
@@ -557,12 +626,15 @@ type SearchIndexRebuildStats struct {
 	Notes      int64 `json:"notes"`
 	Activities int64 `json:"activities"`
 	Entities   int64 `json:"entities"`
+	// FieldValues counts the custom-field values indexed (issue #3158):
+	// active, non-secret definitions only.
+	FieldValues int64 `json:"field_values"`
 }
 
 // Total is the row count across all four indexes — the single number the
 // job-run record uses for items_processed.
 func (s SearchIndexRebuildStats) Total() int64 {
-	return s.Contacts + s.Notes + s.Activities + s.Entities
+	return s.Contacts + s.Notes + s.Activities + s.Entities + s.FieldValues
 }
 
 // searchIndexRebuildMu serialises RebuildSearchIndexExclusive within a single
@@ -628,6 +700,7 @@ func RebuildSearchIndexReport(db *gorm.DB) (SearchIndexRebuildStats, error) {
 			"DELETE FROM notes_fts",
 			"DELETE FROM activities_fts",
 			"DELETE FROM entities_fts",
+			"DELETE FROM field_values_fts",
 		} {
 			if err := tx.Exec(stmt).Error; err != nil {
 				return fmt.Errorf("rebuild search index (clear): %w", err)
@@ -651,6 +724,12 @@ func RebuildSearchIndexReport(db *gorm.DB) (SearchIndexRebuildStats, error) {
 			{"entities_fts", &stats.Entities, `INSERT INTO entities_fts(name, entity_id, user_id, kind)
 			 SELECT name, id, user_id, kind
 			 FROM entities WHERE deleted_at IS NULL`},
+			// Custom-field values (issue #3158): read through the same view the
+			// triggers use, so a secret value or a retired definition's value is
+			// never written here.
+			{"field_values_fts", &stats.FieldValues, `INSERT INTO field_values_fts(rowid, text, user_id, field_definition_id, entity_id)
+			 SELECT field_value_id, text, user_id, field_definition_id, entity_id
+			 FROM field_values_search_source WHERE text IS NOT NULL`},
 		}
 		for _, s := range steps {
 			res := tx.Exec(s.stmt)
@@ -676,6 +755,7 @@ func RebuildSearchIndexReport(db *gorm.DB) (SearchIndexRebuildStats, error) {
 		Int64("notes", stats.Notes).
 		Int64("activities", stats.Activities).
 		Int64("entities", stats.Entities).
+		Int64("field_values", stats.FieldValues).
 		Int64("duration_ms", time.Since(start).Milliseconds()). // rawtime:allow elapsed-duration measurement for a latency/duration log or metric; the value is never compared to a stored instant, so a pinned clock adds nothing
 		Msg("search index rebuilt")
 	return stats, nil
