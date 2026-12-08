@@ -514,9 +514,9 @@
     },
     "src/api/notifications.ts": {
       "lines": 100,
-      "linesTotal": 24,
+      "linesTotal": 30,
       "branches": 100,
-      "branchesTotal": 20
+      "branchesTotal": 26
     },
     "src/api/occasionEvents.ts": {
       "lines": 100,
@@ -1381,6 +1381,12 @@
       "linesTotal": 3,
       "branches": 100,
       "branchesTotal": 0
+    },
+    "src/components/NotificationDeliveryHealth.tsx": {
+      "lines": 92.06,
+      "linesTotal": 63,
+      "branches": 87.09,
+      "branchesTotal": 62
     },
     "src/components/NotificationHealthPanel.tsx": {
       "lines": 100,

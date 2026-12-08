@@ -189,6 +189,7 @@ func TestCapabilities_NoTokenCollidesWithAJobName(t *testing.T) {
 		"webhook_delivery_purge", "idempotency_key_purge", "session_purge",
 		"alert_eval", "job_run_purge", "storage_sample", "search_index_rebuild",
 		"derived_columns_rebuild", "image_sweep", "share_grant_lifecycle",
+		"notification_delivery_purge",
 	}
 	var server Config
 	for _, token := range server.Capabilities() {

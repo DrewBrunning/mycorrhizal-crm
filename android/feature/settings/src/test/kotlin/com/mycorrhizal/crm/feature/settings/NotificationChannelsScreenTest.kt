@@ -4,13 +4,22 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.model.network.NotificationChannelHealth
+import com.mycorrhizal.crm.model.network.NotificationDeviceHealth
+import com.mycorrhizal.crm.model.network.NotificationHealth
+import com.mycorrhizal.crm.model.network.NotificationReasonParams
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import org.junit.Assert.assertEquals
@@ -198,5 +207,209 @@ class NotificationChannelsScreenTest {
                     LiveRegionMode.Assertive
                 )
             )
+    }
+
+    private fun healthState(
+        vararg channels: NotificationChannelHealth,
+        reenabling: String? = null
+    ) = NotificationChannelsUiState(
+        isLoading = false,
+        health = NotificationHealth(autoDisableEnabled = true, channels = channels.toList()),
+        reenablingKey = reenabling
+    )
+
+    private fun setHealth(
+        state: NotificationChannelsUiState,
+        onReenable: (String, String?, Int?) -> Unit = { _, _, _ -> }
+    ) {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(state = state, onReenable = onReenable)
+            }
+        }
+    }
+
+    @Test
+    fun `no health section against a server without the endpoint`() {
+        setHealth(NotificationChannelsUiState(isLoading = false))
+        composeTestRule.onAllNodesWithText("Delivery health").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a failing channel shows its count and translated reason without a re-enable`() {
+        setHealth(
+            healthState(
+                NotificationChannelHealth(
+                    channel = "ntfy",
+                    state = "failing",
+                    consecutiveFailures = 4,
+                    lastFailureAt = "2026-12-02T06:00:00Z",
+                    reason = "auth_rejected",
+                    reasonParams = NotificationReasonParams(status = 401)
+                )
+            )
+        )
+        composeTestRule.onNodeWithText("Delivery health").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "Failed deliveries in a row: 4",
+            substring = true
+        ).assertExists()
+        composeTestRule.onNodeWithText(
+            "rejected the credentials (HTTP 401)",
+            substring = true
+        ).assertExists()
+        composeTestRule.onAllNodesWithText("Re-enable").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a disabled channel explains why and re-enable calls back`() {
+        var called: Triple<String, String?, Int?>? = null
+        setHealth(
+            healthState(
+                NotificationChannelHealth(
+                    channel = "gotify",
+                    state = "disabled",
+                    consecutiveFailures = 10,
+                    reason = "unreachable"
+                )
+            )
+        ) { c, k, i -> called = Triple(c, k, i) }
+
+        composeTestRule.onNodeWithText(
+            "Turned off after repeated delivery failures",
+            substring = true
+        )
+            .assertExists()
+        composeTestRule.onNodeWithContentDescription(
+            "Re-enable Gotify"
+        ).performScrollTo().performClick()
+        assertEquals(Triple("gotify", null, null), called)
+    }
+
+    @Test
+    fun `the re-enable button is at least 48dp high`() {
+        setHealth(
+            healthState(
+                NotificationChannelHealth(
+                    channel = "ntfy",
+                    state = "disabled",
+                    reason = "rate_limited"
+                )
+            )
+        )
+        composeTestRule.onNodeWithContentDescription("Re-enable ntfy").performScrollTo()
+            .assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `a push device row re-enables that device and the row reads name and state together`() {
+        var called: Triple<String, String?, Int?>? = null
+        setHealth(
+            healthState(
+                NotificationChannelHealth(
+                    channel = "push",
+                    state = "failing",
+                    consecutiveFailures = 10,
+                    reason = "endpoint_not_found",
+                    devices = listOf(
+                        NotificationDeviceHealth(
+                            kind = "web",
+                            id = 7,
+                            label = "Laptop",
+                            state = "ok"
+                        ),
+                        NotificationDeviceHealth(
+                            kind = "fcm",
+                            id = 9,
+                            state = "disabled",
+                            consecutiveFailures = 10,
+                            reason = "endpoint_not_found"
+                        )
+                    )
+                )
+            )
+        ) { c, k, i -> called = Triple(c, k, i) }
+
+        // The row text carries the name and state in one node (TalkBack reads them together).
+        composeTestRule.onNodeWithText("Laptop: Working", useUnmergedTree = false).assertExists()
+        composeTestRule.onNodeWithText(
+            "Mobile device: Disabled",
+            substring = true,
+            useUnmergedTree = false
+        )
+            .assertExists()
+        composeTestRule.onNodeWithContentDescription(
+            "Re-enable Mobile device"
+        ).performScrollTo().performClick()
+        assertEquals(Triple("push", "fcm", 9), called)
+    }
+
+    @Test
+    fun `an unknown reason class and state from a newer server degrade gracefully`() {
+        setHealth(
+            healthState(
+                NotificationChannelHealth(
+                    channel = "ntfy",
+                    state = "failing",
+                    consecutiveFailures = 5,
+                    reason = "brand_new"
+                ),
+                NotificationChannelHealth(channel = "gotify", state = "who_knows")
+            )
+        )
+        composeTestRule.onNodeWithText("an unexpected error", substring = true).assertExists()
+        composeTestRule.onNodeWithText("Gotify: Working", substring = true).assertExists()
+    }
+
+    @Test
+    fun `email as the only channel shows the warning and the bounce note`() {
+        setHealth(
+            healthState(
+                NotificationChannelHealth(
+                    channel = "email",
+                    state = "failing",
+                    consecutiveFailures = 12,
+                    reason = "provider_unavailable",
+                    reasonParams = NotificationReasonParams(status = 503),
+                    onlyEnabledChannel = true
+                )
+            )
+        )
+        composeTestRule.onNodeWithText(
+            "Email is your only channel",
+            substring = true
+        ).assertExists()
+        composeTestRule.onNodeWithText(
+            "Bounce and complaint reports",
+            substring = true
+        ).assertExists()
+    }
+
+    @Test
+    fun `a re-enable result is announced`() {
+        setHealth(
+            healthState(NotificationChannelHealth(channel = "ntfy", state = "ok")).copy(
+                reenableOutcome = ReenableOutcome(key = "ntfy", ok = true)
+            )
+        )
+        composeTestRule.onNodeWithText(
+            "ntfy re-enabled and a test notification was sent."
+        ).assertExists()
+    }
+
+    @Test
+    fun `a failed re-enable test shows the server detail`() {
+        setHealth(
+            healthState(NotificationChannelHealth(channel = "ntfy", state = "ok")).copy(
+                reenableOutcome = ReenableOutcome(
+                    key = "ntfy",
+                    ok = false,
+                    detail = "connection refused"
+                )
+            )
+        )
+        composeTestRule.onNodeWithText(
+            "ntfy re-enabled, but the test failed: connection refused"
+        ).assertExists()
     }
 }

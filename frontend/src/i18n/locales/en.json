@@ -3545,6 +3545,46 @@
       "deleteDeviceConfirm": "Remove this device ({{label}})? You will stop receiving push notifications here.",
       "deviceDeleted": "Device removed",
       "deviceDeleteFailed": "Failed to remove the device."
+    },
+    "health": {
+      "title": "Delivery health",
+      "description": "Whether your reminders are actually arriving, channel by channel.",
+      "loadFailed": "Could not load delivery health.",
+      "empty": "No channels are set up yet.",
+      "state": {
+        "ok": "Working",
+        "failing": "Failing",
+        "disabled": "Disabled"
+      },
+      "lastSuccess": "Last delivered {{when}}",
+      "lastFailure": "last failed {{when}}",
+      "neverDelivered": "Nothing delivered yet",
+      "failuresInRow_one": "{{count}} failed delivery in a row",
+      "failuresInRow_other": "{{count}} failed deliveries in a row",
+      "failingReason": "Why: {{reason}}",
+      "onlyChannelWarning": "Email is your only channel, so it stays on, but reminders are not getting through. Add ntfy, Gotify or browser push so you do not miss them.",
+      "disabledNotice_one": "Turned off after {{count}} failed delivery in a row ({{reason}}). Reminders are no longer sent here.",
+      "disabledNotice_other": "Turned off after {{count}} failed deliveries in a row ({{reason}}). Reminders are no longer sent here.",
+      "reenable": "Re-enable",
+      "reenableNamed": "Re-enable {{name}}",
+      "reenabling": "Re-enabling…",
+      "reenableSuccess": "{{name}} re-enabled and a test notification was sent.",
+      "reenableTestFailed": "{{name}} re-enabled, but the test failed: {{error}}",
+      "reenableFailed": "Could not re-enable the channel.",
+      "deviceBrowser": "Browser",
+      "deviceMobile": "Mobile device",
+      "emailBounceNote": "Bounce and complaint reports from the email provider are not available, so only send failures are shown for email.",
+      "reasons": {
+        "auth_rejected": "the service rejected the credentials (HTTP {{status}})",
+        "endpoint_not_found": "the address no longer exists (HTTP {{status}})",
+        "rate_limited": "the service is rate limiting requests",
+        "provider_unavailable": "the service had an error (HTTP {{status}})",
+        "request_rejected": "the service rejected the request (HTTP {{status}})",
+        "unreachable": "the service could not be reached",
+        "blocked_address": "the address is blocked by this server's outbound policy",
+        "not_configured": "the channel is not fully configured",
+        "unknown": "an unexpected error"
+      }
     }
   },
   "audit": {
@@ -3851,7 +3891,8 @@
       "image_sweep": "Image file cleanup",
       "share_grant_lifecycle": "Share grant lifecycle",
       "search_index_rebuild": "Search index rebuild",
-      "derived_columns_rebuild": "Derived columns rebuild"
+      "derived_columns_rebuild": "Derived columns rebuild",
+      "notification_delivery_purge": "Notification delivery history purge"
     }
   },
   "errorAggregation": {

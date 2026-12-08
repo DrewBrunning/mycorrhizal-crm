@@ -823,6 +823,9 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 				protected.GET("/notifications/config", controllers.GetNotificationConfig)
 				protected.PUT("/notifications/config", middleware.ValidateJSONMiddleware(&models.NotificationConfigInput{}), controllers.SaveNotificationConfig)
 				protected.POST("/notifications/config/test", controllers.TestNotificationChannel)
+				// Per-user delivery health + re-enable (issue #3157).
+				protected.GET("/notifications/health", controllers.GetUserNotificationHealth)
+				protected.POST("/notifications/health/reenable", controllers.ReenableNotificationChannel)
 			}
 			// Web Push is a server-mediated delivery channel (a push service
 			// the operator configures), so its subscriptions are absent in

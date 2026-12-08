@@ -211,6 +211,7 @@ func buildIdemTable() map[string]idemRow {
 		"POST /api/v1/feeds/revoke-all",
 		"POST /api/v1/auth/device/grants/revoke-all",
 		"POST /api/v1/notifications/config/test",
+		"POST /api/v1/notifications/health/reenable",
 		"POST /api/v1/audit/:id/undo",
 		"POST /api/v1/immich/test-connection",
 		"POST /api/v1/paperless/test-connection",

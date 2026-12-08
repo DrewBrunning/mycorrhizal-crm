@@ -1062,6 +1062,40 @@
     <string name="settings_notifications_test_success">Test notification sent via %1$s</string>
     <string name="settings_notifications_test_failed">Test failed: %1$s</string>
     <string name="settings_notifications_save">Save notification settings</string>
+    <string name="notif_health_title">Delivery health</string>
+    <string name="notif_health_description">Whether your reminders are actually arriving, channel by channel.</string>
+    <string name="notif_health_state_ok">Working</string>
+    <string name="notif_health_state_failing">Failing</string>
+    <string name="notif_health_state_disabled">Disabled</string>
+    <string name="notif_health_last_success">Last delivered %1$s</string>
+    <string name="notif_health_never">Nothing delivered yet</string>
+    <string name="notif_health_last_failure">Last failed %1$s</string>
+    <string name="notif_health_failures">Failed deliveries in a row: %1$d</string>
+    <string name="notif_health_why">Why: %1$s</string>
+    <string name="notif_health_only_channel">Email is your only channel, so it stays on, but reminders are not getting through. Add ntfy, Gotify or browser push so you do not miss them.</string>
+    <string name="notif_health_disabled_notice">Turned off after repeated delivery failures (%1$s). Reminders are no longer sent here.</string>
+    <string name="notif_health_reenable">Re-enable</string>
+    <string name="notif_health_reenable_named">Re-enable %1$s</string>
+    <string name="notif_health_reenabling">Re-enabling…</string>
+    <string name="notif_health_reenable_success">%1$s re-enabled and a test notification was sent.</string>
+    <string name="notif_health_reenable_test_failed">%1$s re-enabled, but the test failed: %2$s</string>
+    <string name="notif_health_channel_email">Email</string>
+    <string name="notif_health_channel_ntfy">ntfy</string>
+    <string name="notif_health_channel_gotify">Gotify</string>
+    <string name="notif_health_channel_push">Browser push</string>
+    <string name="notif_health_device_browser">Browser</string>
+    <string name="notif_health_device_mobile">Mobile device</string>
+    <string name="notif_health_email_bounce_note">Bounce and complaint reports from the email provider are not available, so only send failures are shown for email.</string>
+    <string name="notif_health_row_description">%1$s: %2$s</string>
+    <string name="notif_health_reason_auth_rejected">the service rejected the credentials (HTTP %1$d)</string>
+    <string name="notif_health_reason_endpoint_not_found">the address no longer exists (HTTP %1$d)</string>
+    <string name="notif_health_reason_rate_limited">the service is rate limiting requests</string>
+    <string name="notif_health_reason_provider_unavailable">the service had an error (HTTP %1$d)</string>
+    <string name="notif_health_reason_request_rejected">the service rejected the request (HTTP %1$d)</string>
+    <string name="notif_health_reason_unreachable">the service could not be reached</string>
+    <string name="notif_health_reason_blocked_address">the address is blocked by this server\'s outbound policy</string>
+    <string name="notif_health_reason_not_configured">the channel is not fully configured</string>
+    <string name="notif_health_reason_unknown">an unexpected error</string>
 
     <!-- Settings: Immich connection config (issue #236) — the person-link and
          profile-photo flows (#219/#220) already exist; this is the missing

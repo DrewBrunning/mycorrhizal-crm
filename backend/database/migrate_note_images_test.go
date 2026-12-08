@@ -46,6 +46,7 @@ func TestMigrationsAddNoteImages(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, sqlDB.Close())
+	require.NoError(t, MigrateDown(dbPath)) // 000101_notification_channel_health
 	require.NoError(t, MigrateDown(dbPath)) // 000100_custom_field_search_fts
 	require.NoError(t, MigrateDown(dbPath)) // 000099_custom_field_retired_state
 	require.NoError(t, MigrateDown(dbPath)) // 000098_relationship_edge_current_key

@@ -775,7 +775,7 @@ func TestValidate_APIRateLimitInterval(t *testing.T) {
 func TestValidate_ExtraRetentionDaysFields(t *testing.T) {
 	for _, field := range []string{
 		"AUDIT_RETENTION_DAYS", "CONTACT_SHARE_RETENTION_DAYS", "SHARE_GRANT_RETENTION_DAYS", "SYSTEM_EVENT_RETENTION_DAYS",
-		"WEBHOOK_DELIVERY_RETENTION_DAYS", "JOB_RUN_RETENTION_DAYS",
+		"WEBHOOK_DELIVERY_RETENTION_DAYS", "JOB_RUN_RETENTION_DAYS", "NOTIFICATION_DELIVERY_RETENTION_DAYS",
 	} {
 		t.Run(field, func(t *testing.T) {
 			cfg := validConfig()
@@ -806,6 +806,8 @@ func setRetentionField(cfg *Config, field string, days int) {
 		cfg.WebhookDeliveryRetentionDays = days
 	case "JOB_RUN_RETENTION_DAYS":
 		cfg.JobRunRetentionDays = days
+	case "NOTIFICATION_DELIVERY_RETENTION_DAYS":
+		cfg.NotificationDeliveryRetentionDays = days
 	}
 }
 
@@ -1697,4 +1699,23 @@ func TestLoadConfig_ShareDirectoryMode(t *testing.T) {
 	assert.Equal(t, "all", LoadConfig().ShareDirectoryMode, "default keeps today's behaviour")
 	t.Setenv("SHARE_DIRECTORY_MODE", "search")
 	assert.Equal(t, "search", LoadConfig().ShareDirectoryMode)
+}
+
+// Issue #3157: delivery-health retention and the auto-disable flag. The flag
+// must default OFF -- it may not ship enabled until web and Android both show
+// the disabled state and a re-enable (issue #3359).
+func TestLoadConfig_NotificationHealthDefaultsAndOverrides(t *testing.T) {
+	t.Setenv("JWT_SECRET_KEY", strings.Repeat("k", 40))
+	t.Setenv("PROFILE_PHOTO_DIR", "/tmp/photos")
+	t.Setenv("SQLITE_DB_PATH", "/tmp/test.db")
+	t.Setenv("FRONTEND_URL", "http://localhost:5173")
+	cfg := LoadConfig()
+	assert.Equal(t, 90, cfg.NotificationDeliveryRetentionDays)
+	assert.False(t, cfg.NotificationAutoDisable, "auto-disable must default off")
+
+	t.Setenv("NOTIFICATION_DELIVERY_RETENTION_DAYS", "14")
+	t.Setenv("NOTIFICATION_AUTO_DISABLE", "true")
+	cfg = LoadConfig()
+	assert.Equal(t, 14, cfg.NotificationDeliveryRetentionDays)
+	assert.True(t, cfg.NotificationAutoDisable)
 }

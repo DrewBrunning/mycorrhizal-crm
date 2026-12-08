@@ -15,6 +15,7 @@ const KNOWN_JOB_KEYS = [
   'audit_purge',
   'system_event_purge',
   'webhook_delivery_purge',
+  'notification_delivery_purge',
   'idempotency_key_purge',
   'session_purge',
   'cadence_overdue',

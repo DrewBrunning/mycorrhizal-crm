@@ -115,6 +115,7 @@ var KnownJobNames = []string{
 	JobNameStorageSample,
 	JobNameImageSweep,
 	JobNameShareGrantLifecycle,
+	JobNameNotificationDeliveryPurge,
 	// Operator-triggered, not scheduled (SEARCH-01, issue #461).
 	JobNameSearchIndexRebuild,
 	// Operator-triggered, not scheduled (issue #497).

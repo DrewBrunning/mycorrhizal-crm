@@ -57,6 +57,28 @@ There is nothing to configure on the server. The VAPID keypair that identifies t
 
 A registration can lapse — if you clear site data, or the browser's push service drops the subscription, that device stops receiving notifications and is removed from the list automatically the next time a delivery fails. Re-enable it from the same screen.
 
+## Delivery health
+
+**Settings → Notifications → Delivery health** (web and Android) shows, for every channel you have set up and for each browser or mobile push device, whether reminders are actually arriving: the last successful delivery, the last failure, how many daily runs in a row have failed, and why.
+
+- **Working** — the last delivery went out, or fewer than three runs in a row have failed.
+- **Failing** — three or more daily runs in a row failed. The reason is one of: the service rejected the credentials, the address no longer exists, the service is rate limiting or erroring, the request was rejected, the service could not be reached, the address is blocked by the server's outbound policy, or the channel is not fully configured. One run counts once however many reminders it carried, and one success resets the count.
+- **Disabled** — the channel was switched off after repeated failures (see below). Reminders are no longer sent through it until you press **Re-enable**, which clears the state and sends a test notification right away; a failing test is reported and starts a fresh count.
+
+Only counters and the failure *class* are stored — never a token, topic, push endpoint, address or message body.
+
+### Automatic disabling (`NOTIFICATION_AUTO_DISABLE`)
+
+An operator can let the server switch a channel off after **10 consecutive failed delivery runs**. It is **off by default**: with it off, health is still recorded and shown, but nothing is ever disabled. A browser/mobile push device is disabled on its own; the push channel as a whole counts as disabled only when every device is. Email is never disabled while it is your only usable channel — it stays on and the screen warns you instead. Turning the flag back off resumes every disabled channel on the next run. Enable it only once your web and Android clients are both updated, so users can see the disabled state and re-enable.
+
+### Email bounces and complaints
+
+**Not available for any provider.** Resend reports bounces and complaints through signed webhooks, and SMTP reports them as later asynchronous bounce mail; consuming either would need an inbound endpoint this server does not expose. The health view therefore covers what the send call itself reports — a rejected or unreachable send — and the screen says so. A message accepted by the provider and bounced later is not seen.
+
+### History retention
+
+Each delivery attempt is also recorded (status and a bounded error, no message body) and purged after `NOTIFICATION_DELIVERY_RETENTION_DAYS` (default 90; `0` keeps it forever). A "sent" record of a reminder that is still open is kept regardless of age, because it is what prevents the reminder being sent again.
+
 ## Testing a channel
 
 Each configured channel has a **Send test notification** button. It delivers immediately, without waiting for the daily run and without touching reminder delivery state, and reports the server's actual reason on failure rather than failing quietly — which is the fastest way to find a wrong URL, a bad token, or a blocked address.

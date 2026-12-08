@@ -225,6 +225,14 @@ var requestBodyBindings = map[string]requestBodyBinding{
 		}{}),
 		validated: true, // notification_controller.go TestNotificationChannel calls middleware.ValidateStruct
 	},
+	"POST /notifications/health/reenable": {
+		structType: reflect.TypeOf(struct {
+			Channel    string `json:"channel"`
+			TargetKind string `json:"target_kind"`
+			TargetID   uint   `json:"target_id"`
+		}{}),
+		validated: true, // notification_user_health_controller.go ReenableNotificationChannel calls middleware.ValidateStruct
+	},
 	"POST /calendars":                 bindingFor(models.CalendarSubscriptionInput{}),
 	"PUT /calendars/{id}":             bindingFor(models.CalendarSubscriptionInput{}),
 	"POST /contact-subscriptions":     bindingFor(models.ContactSubscriptionInput{}),

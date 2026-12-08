@@ -3666,6 +3666,48 @@
       "deleteDeviceConfirm": "¿Eliminar este dispositivo ({{label}})? Dejarás de recibir notificaciones push aquí.",
       "deviceDeleted": "Dispositivo eliminado",
       "deviceDeleteFailed": "No se pudo eliminar el dispositivo."
+    },
+    "health": {
+      "title": "Estado de entrega",
+      "description": "Si tus recordatorios realmente llegan, canal por canal.",
+      "loadFailed": "No se pudo cargar el estado de entrega.",
+      "empty": "Todavía no hay ningún canal configurado.",
+      "state": {
+        "ok": "Funciona",
+        "failing": "Con fallos",
+        "disabled": "Desactivado"
+      },
+      "lastSuccess": "Última entrega {{when}}",
+      "lastFailure": "último fallo {{when}}",
+      "neverDelivered": "Aún no se ha entregado nada",
+      "failuresInRow_one": "{{count}} entrega fallida seguida",
+      "failuresInRow_many": "{{count}} entregas fallidas seguidas",
+      "failuresInRow_other": "{{count}} entregas fallidas seguidas",
+      "failingReason": "Motivo: {{reason}}",
+      "onlyChannelWarning": "El correo es tu único canal, así que sigue activo, pero los recordatorios no llegan. Añade ntfy, Gotify o notificaciones del navegador para no perderlos.",
+      "disabledNotice_one": "Desactivado tras {{count}} entrega fallida seguida ({{reason}}). Ya no se envían recordatorios por aquí.",
+      "disabledNotice_many": "Desactivado tras {{count}} entregas fallidas seguidas ({{reason}}). Ya no se envían recordatorios por aquí.",
+      "disabledNotice_other": "Desactivado tras {{count}} entregas fallidas seguidas ({{reason}}). Ya no se envían recordatorios por aquí.",
+      "reenable": "Reactivar",
+      "reenableNamed": "Reactivar {{name}}",
+      "reenabling": "Reactivando…",
+      "reenableSuccess": "{{name}} reactivado y se envió una notificación de prueba.",
+      "reenableTestFailed": "{{name}} reactivado, pero la prueba falló: {{error}}",
+      "reenableFailed": "No se pudo reactivar el canal.",
+      "deviceBrowser": "Navegador",
+      "deviceMobile": "Dispositivo móvil",
+      "emailBounceNote": "Los informes de rebotes y quejas del proveedor de correo no están disponibles, por lo que para el correo solo se muestran los fallos de envío.",
+      "reasons": {
+        "auth_rejected": "el servicio rechazó las credenciales (HTTP {{status}})",
+        "endpoint_not_found": "la dirección ya no existe (HTTP {{status}})",
+        "rate_limited": "el servicio está limitando las solicitudes",
+        "provider_unavailable": "el servicio devolvió un error (HTTP {{status}})",
+        "request_rejected": "el servicio rechazó la solicitud (HTTP {{status}})",
+        "unreachable": "no se pudo contactar con el servicio",
+        "blocked_address": "la política de salida de este servidor bloquea la dirección",
+        "not_configured": "el canal no está del todo configurado",
+        "unknown": "un error inesperado"
+      }
     }
   },
   "audit": {
@@ -3972,7 +4014,8 @@
       "image_sweep": "Limpieza de archivos de imágenes",
       "share_grant_lifecycle": "Ciclo de vida de los recursos compartidos",
       "search_index_rebuild": "Reconstrucción del índice de búsqueda",
-      "derived_columns_rebuild": "Reconstrucción de columnas derivadas"
+      "derived_columns_rebuild": "Reconstrucción de columnas derivadas",
+      "notification_delivery_purge": "Purga del historial de entregas de notificaciones"
     }
   },
   "errorAggregation": {

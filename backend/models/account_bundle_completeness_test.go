@@ -88,6 +88,7 @@ var bundleExcluded = map[string]string{
 	"JobRun":                        "scheduler bookkeeping",
 	"LifeEventSuggestionResolution": "per-instance suggestion review state; not portable data",
 	"LinkFieldType":                 "per-user field-type registry configured on the destination",
+	"NotificationChannelState":      "operational delivery-health counters for this instance's channels; meaningless on another instance",
 	"NotificationConfig":            "per-instance notification configuration",
 	"NotificationDelivery":          "notification delivery bookkeeping",
 	"PaperlessConfig":               "per-instance integration configuration/credential",

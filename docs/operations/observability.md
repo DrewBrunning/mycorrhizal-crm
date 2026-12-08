@@ -328,6 +328,8 @@ Filtering the log stream on `operation=export:*` or `category=` covers every exp
 | `LOG_PRETTY` | off in `release` | human-readable console output instead of JSON (dev) |
 | `SYSTEM_EVENT_RETENTION_DAYS` | `30` | how long `system_events` rows survive |
 | `WEBHOOK_DELIVERY_RETENTION_DAYS` | `30` | how long `webhook_deliveries` rows survive |
+| `NOTIFICATION_DELIVERY_RETENTION_DAYS` | `90` | how long `notification_deliveries` history survives; failed rows by age, sent rows only once their reminder is completed or deleted (issue #3157) |
+| `NOTIFICATION_AUTO_DISABLE` | `false` | auto-disable a failing notification channel/device after 10 consecutive failed delivery runs (issue #3157; see [Notifications](../notifications.html#delivery-health)) |
 | `STORAGE_WARN_PERCENT` / `STORAGE_CRITICAL_PERCENT` | `75` / `90` | the `/admin/system-status` storage block's `ok`→`warning`→`critical` tiers, with -5% hysteresis; a warning/critical tier elevates `overall` to at least `degraded` (issue #652) |
 | `STORAGE_WARN_MIN_FREE_GB` / `STORAGE_CRITICAL_MIN_FREE_GB` | `10` / `2` | absolute free-space floors (issue #2182): a tier is entered only when its percentage is reached **and** free space is below its floor, so a large, mostly-empty disk is not `degraded`. `0` = percentage only (the old behaviour) |
 | `STORAGE_SAMPLE_RETENTION_DAYS` | `180` | how long the daily `storage_samples` rows (the storage-growth trend history) survive before the sampler prunes them |

@@ -85,51 +85,53 @@ type Config struct {
 	// set. It is deliberately NOT read from the environment: an operator who
 	// set DEPLOYMENT=embedded on a network server would lose every way to log
 	// in to it, so it is only ever set programmatically via config.New.
-	Deployment                   string   `cfgreg:"derived=true;desc=deployment shape (server or embedded); set programmatically by the embedding host, never from the environment"`
-	TrustedProxies               []string `cfgreg:"env=TRUSTED_PROXIES;type=stringlist;range=IP or CIDR, no 0.0.0.0/0 or ::/0;default=(loopback 127.0.0.1/32, ::1/128);required=false;restart=true;desc=Reverse-proxy addresses trusted for X-Forwarded-For"`
-	UseResend                    bool     `cfgreg:"derived=true;desc=true when RESEND_API_KEY and RESEND_FROM_EMAIL are both set"`
-	ResendAPIKey                 string   `cfgreg:"env=RESEND_API_KEY;type=string;default=;required=false;restart=true;desc=Resend email API key"`
-	ResendFromEmail              string   `cfgreg:"env=RESEND_FROM_EMAIL;type=string;default=;required=false;restart=true;desc=Resend sender address"`
-	UseSMTP                      bool     `cfgreg:"derived=true;desc=true when SMTP_HOST and SMTP_FROM_EMAIL are both set"`
-	SMTPHost                     string   `cfgreg:"env=SMTP_HOST;type=string;default=;required=false;restart=true;desc=SMTP server hostname"`
-	SMTPPort                     int      `cfgreg:"env=SMTP_PORT;type=int;range=1..65535 when SMTP enabled;default=587;required=false;restart=true;desc=SMTP server port"`
-	SMTPUsername                 string   `cfgreg:"env=SMTP_USERNAME;type=string;default=;required=false;restart=true;desc=SMTP auth username"`
-	SMTPPassword                 string   `cfgreg:"env=SMTP_PASSWORD;type=string;default=;required=false;restart=true;desc=SMTP auth password"`
-	SMTPFromEmail                string   `cfgreg:"env=SMTP_FROM_EMAIL;type=string;default=;required=false;restart=true;desc=SMTP sender address"`
-	SMTPUseTLS                   bool     `cfgreg:"env=SMTP_USE_TLS;type=bool;default=false;required=false;restart=true;desc=Use implicit TLS (e.g. port 465) instead of STARTTLS"` // implicit TLS (e.g. port 465); otherwise STARTTLS is used when available
-	JWTSecretKey                 string   `cfgreg:"env=JWT_SECRET_KEY;type=string;range=>=32 bytes, not a known placeholder, sufficient entropy;default=;required=true;restart=true;desc=Secret key signing auth JWTs"`
-	JWTExpiryHours               int      `cfgreg:"env=JWT_EXPIRY_HOURS;type=int;range=1..8760;default=96;required=false;restart=true;desc=JWT absolute expiry, in hours"`
-	ReadTimeout                  int      `cfgreg:"env=HTTP_READ_TIMEOUT;type=int;range=1..300;default=15;required=false;restart=true;desc=HTTP server read timeout, in seconds"`                                                      // HTTP server read timeout in seconds
-	WriteTimeout                 int      `cfgreg:"env=HTTP_WRITE_TIMEOUT;type=int;range=1..300;default=15;required=false;restart=true;desc=HTTP server write timeout, in seconds"`                                                    // HTTP server write timeout in seconds
-	IdleTimeout                  int      `cfgreg:"env=HTTP_IDLE_TIMEOUT;type=int;range=1..300;default=60;required=false;restart=true;desc=HTTP server idle timeout, in seconds"`                                                      // HTTP server idle timeout in seconds
-	ProfilePhotoDir              string   `cfgreg:"env=PROFILE_PHOTO_DIR;type=string;range=absolute path;default=;required=true;restart=true;desc=Directory storing profile photos"`                                                   // Directory for storing profile photos (must be absolute path)
-	AttachmentsDir               string   `cfgreg:"env=ATTACHMENTS_DIR;type=string;range=absolute path;default=(PROFILE_PHOTO_DIR's parent)/attachments;required=false;restart=true;desc=Directory storing contact attachments"`       // Directory for storing contact attachments (N7; alongside the photo dir, must be absolute path)
-	ImagesDir                    string   `cfgreg:"env=IMAGES_DIR;type=string;range=absolute path;default=(PROFILE_PHOTO_DIR's parent)/images;required=false;restart=true;desc=Directory storing gallery images and their thumbnails"` // Directory for storing gallery images (ADR 0040; alongside the photo dir, must be absolute path)
-	ImageMaxUploadMB             int      `cfgreg:"env=IMAGE_MAX_UPLOAD_MB;type=int;range=>=1, invalid value refuses to boot;default=20;required=false;restart=true;desc=Maximum size of one uploaded gallery image, in MiB (0 = default 20)"`
-	ImageMaxPixels               int      `cfgreg:"env=IMAGE_MAX_PIXELS;type=int;range=>=1, invalid value refuses to boot;default=50000000;required=false;restart=true;desc=Maximum decoded pixel count of one gallery image, 0 uses the default 50,000,000 (decompression-bomb guard)"`
-	ImageMaxPerActivity          int      `cfgreg:"env=IMAGE_MAX_PER_ACTIVITY;type=int;range=>=0, 0 disables the cap;default=10;required=false;restart=true;desc=Maximum live images on one activity (0 = unlimited)"`
-	ImageMaxPerNote              int      `cfgreg:"env=IMAGE_MAX_PER_NOTE;type=int;range=>=0, 0 disables the cap;default=10;required=false;restart=true;desc=Maximum live images on one note (0 = unlimited)"`
-	ImageMaxPerContact           int      `cfgreg:"env=IMAGE_MAX_PER_CONTACT;type=int;range=>=0, 0 disables the cap;default=50;required=false;restart=true;desc=Maximum live images in one contact gallery (0 = unlimited)"`
-	ImageProcessConcurrency      int      `cfgreg:"env=IMAGE_PROCESS_CONCURRENCY;type=int;range=>=0, 0 uses the default;default=0;required=false;restart=true;desc=Maximum concurrent image decode/encode operations (0 = min(2, GOMAXPROCS))"`
-	CardDAVEnabled               bool     `cfgreg:"env=CARDDAV_ENABLED;type=bool;default=false;required=false;restart=true;desc=Enable the CardDAV contact-sync server"`                        // Enable CardDAV server for contact sync
-	CalDAVEnabled                bool     `cfgreg:"env=CALDAV_ENABLED;type=bool;default=false;required=false;restart=true;desc=Enable the CalDAV interaction/life-event sync server"`           // Enable CalDAV server for Interaction/LifeEvent sync (T12b)
-	CalDAVTwoWayEnabled          bool     `cfgreg:"env=CALDAV_TWO_WAY_ENABLED;type=bool;default=false;required=false;restart=true;desc=Allow calendar sync to push local edits back out"`       // Allow calendar sync to push local edits back out (T13)
-	CookieSecure                 bool     `cfgreg:"env=COOKIE_SECURE;type=bool;default=false;required=false;restart=true;desc=Set Secure flag on the auth cookie (requires HTTPS)"`             // Set Secure flag on auth cookie (requires HTTPS)
-	CookieDomain                 string   `cfgreg:"env=COOKIE_DOMAIN;type=string;range=hostname, optionally dot-prefixed;default=;required=false;restart=true;desc=Domain for the auth cookie"` // Domain for auth cookie (empty = current domain only)
-	RegistrationDisabled         bool     `cfgreg:"env=DISABLE_REGISTRATION;type=bool;default=false;required=false;restart=true;desc=Disable new user registration"`
-	ShareDirectoryMode           string   `cfgreg:"env=SHARE_DIRECTORY_MODE;type=enum;enum=all|search;default=all;required=false;restart=true;desc=Share-recipient directory: all lists every user; search returns only username-prefix matches for a query of 3+ characters (becomes the default in v2.0.0)"`
-	WebhookBlockPrivateURLs      bool     `cfgreg:"env=WEBHOOK_BLOCK_PRIVATE_URLS;type=bool;default=false;required=false;restart=true;desc=Block webhook deliveries to private/loopback addresses"`
-	CalDAVSyncIntervalHours      int      `cfgreg:"env=CALDAV_SYNC_INTERVAL_HOURS;type=int;range=>=1, invalid value refuses to boot;default=6;required=false;restart=true;desc=Interval for the scheduled calendar sync job, in hours"`
-	CalDAVBlockPrivateURLs       bool     `cfgreg:"env=CALDAV_BLOCK_PRIVATE_URLS;type=bool;default=false;required=false;restart=true;desc=Block calendar sync requests to private/loopback addresses"`
-	DeleteRetentionDays          int      `cfgreg:"env=DELETED_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days soft-deleted rows survive before the purge job hard-deletes them"`
-	AuditRetentionDays           int      `cfgreg:"env=AUDIT_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=90;required=false;restart=true;desc=Days audit events survive before the retention purge removes them"`
-	ContactShareRetentionDays    int      `cfgreg:"env=CONTACT_SHARE_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days a ContactShare snapshot survives before the purge job hard-deletes it"`
-	ShareGrantRetentionDays      int      `cfgreg:"env=SHARE_GRANT_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days a terminal (declined, revoked, expired) standing-share grant survives before the lifecycle job hard-deletes it; active and pending grants are never purged"`
-	SystemEventRetentionDays     int      `cfgreg:"env=SYSTEM_EVENT_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days system_events rows survive before the retention purge removes them"`
-	WebhookDeliveryRetentionDays int      `cfgreg:"env=WEBHOOK_DELIVERY_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days webhook_deliveries rows survive before the purge job hard-deletes them"`
-	JobRunRetentionDays          int      `cfgreg:"env=JOB_RUN_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days job_runs rows survive before the retention purge removes them"`
-	IdempotencyKeyRetentionHours int      `cfgreg:"env=IDEMPOTENCY_KEY_RETENTION_HOURS;type=int;range=any integer, <=0 disables;default=24;required=false;restart=true;desc=Hours idempotency_keys rows survive before the TTL purge removes them"`
-	SessionIdleTimeoutHours      int      `cfgreg:"env=SESSION_IDLE_TIMEOUT_HOURS;type=int;range=0 (disabled) or 1..JWT_EXPIRY_HOURS;default=12;required=false;restart=true;desc=Hours a session may sit unused before AuthMiddleware rejects it"`
+	Deployment                        string   `cfgreg:"derived=true;desc=deployment shape (server or embedded); set programmatically by the embedding host, never from the environment"`
+	TrustedProxies                    []string `cfgreg:"env=TRUSTED_PROXIES;type=stringlist;range=IP or CIDR, no 0.0.0.0/0 or ::/0;default=(loopback 127.0.0.1/32, ::1/128);required=false;restart=true;desc=Reverse-proxy addresses trusted for X-Forwarded-For"`
+	UseResend                         bool     `cfgreg:"derived=true;desc=true when RESEND_API_KEY and RESEND_FROM_EMAIL are both set"`
+	ResendAPIKey                      string   `cfgreg:"env=RESEND_API_KEY;type=string;default=;required=false;restart=true;desc=Resend email API key"`
+	ResendFromEmail                   string   `cfgreg:"env=RESEND_FROM_EMAIL;type=string;default=;required=false;restart=true;desc=Resend sender address"`
+	UseSMTP                           bool     `cfgreg:"derived=true;desc=true when SMTP_HOST and SMTP_FROM_EMAIL are both set"`
+	SMTPHost                          string   `cfgreg:"env=SMTP_HOST;type=string;default=;required=false;restart=true;desc=SMTP server hostname"`
+	SMTPPort                          int      `cfgreg:"env=SMTP_PORT;type=int;range=1..65535 when SMTP enabled;default=587;required=false;restart=true;desc=SMTP server port"`
+	SMTPUsername                      string   `cfgreg:"env=SMTP_USERNAME;type=string;default=;required=false;restart=true;desc=SMTP auth username"`
+	SMTPPassword                      string   `cfgreg:"env=SMTP_PASSWORD;type=string;default=;required=false;restart=true;desc=SMTP auth password"`
+	SMTPFromEmail                     string   `cfgreg:"env=SMTP_FROM_EMAIL;type=string;default=;required=false;restart=true;desc=SMTP sender address"`
+	SMTPUseTLS                        bool     `cfgreg:"env=SMTP_USE_TLS;type=bool;default=false;required=false;restart=true;desc=Use implicit TLS (e.g. port 465) instead of STARTTLS"` // implicit TLS (e.g. port 465); otherwise STARTTLS is used when available
+	JWTSecretKey                      string   `cfgreg:"env=JWT_SECRET_KEY;type=string;range=>=32 bytes, not a known placeholder, sufficient entropy;default=;required=true;restart=true;desc=Secret key signing auth JWTs"`
+	JWTExpiryHours                    int      `cfgreg:"env=JWT_EXPIRY_HOURS;type=int;range=1..8760;default=96;required=false;restart=true;desc=JWT absolute expiry, in hours"`
+	ReadTimeout                       int      `cfgreg:"env=HTTP_READ_TIMEOUT;type=int;range=1..300;default=15;required=false;restart=true;desc=HTTP server read timeout, in seconds"`                                                      // HTTP server read timeout in seconds
+	WriteTimeout                      int      `cfgreg:"env=HTTP_WRITE_TIMEOUT;type=int;range=1..300;default=15;required=false;restart=true;desc=HTTP server write timeout, in seconds"`                                                    // HTTP server write timeout in seconds
+	IdleTimeout                       int      `cfgreg:"env=HTTP_IDLE_TIMEOUT;type=int;range=1..300;default=60;required=false;restart=true;desc=HTTP server idle timeout, in seconds"`                                                      // HTTP server idle timeout in seconds
+	ProfilePhotoDir                   string   `cfgreg:"env=PROFILE_PHOTO_DIR;type=string;range=absolute path;default=;required=true;restart=true;desc=Directory storing profile photos"`                                                   // Directory for storing profile photos (must be absolute path)
+	AttachmentsDir                    string   `cfgreg:"env=ATTACHMENTS_DIR;type=string;range=absolute path;default=(PROFILE_PHOTO_DIR's parent)/attachments;required=false;restart=true;desc=Directory storing contact attachments"`       // Directory for storing contact attachments (N7; alongside the photo dir, must be absolute path)
+	ImagesDir                         string   `cfgreg:"env=IMAGES_DIR;type=string;range=absolute path;default=(PROFILE_PHOTO_DIR's parent)/images;required=false;restart=true;desc=Directory storing gallery images and their thumbnails"` // Directory for storing gallery images (ADR 0040; alongside the photo dir, must be absolute path)
+	ImageMaxUploadMB                  int      `cfgreg:"env=IMAGE_MAX_UPLOAD_MB;type=int;range=>=1, invalid value refuses to boot;default=20;required=false;restart=true;desc=Maximum size of one uploaded gallery image, in MiB (0 = default 20)"`
+	ImageMaxPixels                    int      `cfgreg:"env=IMAGE_MAX_PIXELS;type=int;range=>=1, invalid value refuses to boot;default=50000000;required=false;restart=true;desc=Maximum decoded pixel count of one gallery image, 0 uses the default 50,000,000 (decompression-bomb guard)"`
+	ImageMaxPerActivity               int      `cfgreg:"env=IMAGE_MAX_PER_ACTIVITY;type=int;range=>=0, 0 disables the cap;default=10;required=false;restart=true;desc=Maximum live images on one activity (0 = unlimited)"`
+	ImageMaxPerNote                   int      `cfgreg:"env=IMAGE_MAX_PER_NOTE;type=int;range=>=0, 0 disables the cap;default=10;required=false;restart=true;desc=Maximum live images on one note (0 = unlimited)"`
+	ImageMaxPerContact                int      `cfgreg:"env=IMAGE_MAX_PER_CONTACT;type=int;range=>=0, 0 disables the cap;default=50;required=false;restart=true;desc=Maximum live images in one contact gallery (0 = unlimited)"`
+	ImageProcessConcurrency           int      `cfgreg:"env=IMAGE_PROCESS_CONCURRENCY;type=int;range=>=0, 0 uses the default;default=0;required=false;restart=true;desc=Maximum concurrent image decode/encode operations (0 = min(2, GOMAXPROCS))"`
+	CardDAVEnabled                    bool     `cfgreg:"env=CARDDAV_ENABLED;type=bool;default=false;required=false;restart=true;desc=Enable the CardDAV contact-sync server"`                        // Enable CardDAV server for contact sync
+	CalDAVEnabled                     bool     `cfgreg:"env=CALDAV_ENABLED;type=bool;default=false;required=false;restart=true;desc=Enable the CalDAV interaction/life-event sync server"`           // Enable CalDAV server for Interaction/LifeEvent sync (T12b)
+	CalDAVTwoWayEnabled               bool     `cfgreg:"env=CALDAV_TWO_WAY_ENABLED;type=bool;default=false;required=false;restart=true;desc=Allow calendar sync to push local edits back out"`       // Allow calendar sync to push local edits back out (T13)
+	CookieSecure                      bool     `cfgreg:"env=COOKIE_SECURE;type=bool;default=false;required=false;restart=true;desc=Set Secure flag on the auth cookie (requires HTTPS)"`             // Set Secure flag on auth cookie (requires HTTPS)
+	CookieDomain                      string   `cfgreg:"env=COOKIE_DOMAIN;type=string;range=hostname, optionally dot-prefixed;default=;required=false;restart=true;desc=Domain for the auth cookie"` // Domain for auth cookie (empty = current domain only)
+	RegistrationDisabled              bool     `cfgreg:"env=DISABLE_REGISTRATION;type=bool;default=false;required=false;restart=true;desc=Disable new user registration"`
+	ShareDirectoryMode                string   `cfgreg:"env=SHARE_DIRECTORY_MODE;type=enum;enum=all|search;default=all;required=false;restart=true;desc=Share-recipient directory: all lists every user; search returns only username-prefix matches for a query of 3+ characters (becomes the default in v2.0.0)"`
+	WebhookBlockPrivateURLs           bool     `cfgreg:"env=WEBHOOK_BLOCK_PRIVATE_URLS;type=bool;default=false;required=false;restart=true;desc=Block webhook deliveries to private/loopback addresses"`
+	CalDAVSyncIntervalHours           int      `cfgreg:"env=CALDAV_SYNC_INTERVAL_HOURS;type=int;range=>=1, invalid value refuses to boot;default=6;required=false;restart=true;desc=Interval for the scheduled calendar sync job, in hours"`
+	CalDAVBlockPrivateURLs            bool     `cfgreg:"env=CALDAV_BLOCK_PRIVATE_URLS;type=bool;default=false;required=false;restart=true;desc=Block calendar sync requests to private/loopback addresses"`
+	DeleteRetentionDays               int      `cfgreg:"env=DELETED_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days soft-deleted rows survive before the purge job hard-deletes them"`
+	AuditRetentionDays                int      `cfgreg:"env=AUDIT_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=90;required=false;restart=true;desc=Days audit events survive before the retention purge removes them"`
+	ContactShareRetentionDays         int      `cfgreg:"env=CONTACT_SHARE_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days a ContactShare snapshot survives before the purge job hard-deletes it"`
+	ShareGrantRetentionDays           int      `cfgreg:"env=SHARE_GRANT_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days a terminal (declined, revoked, expired) standing-share grant survives before the lifecycle job hard-deletes it; active and pending grants are never purged"`
+	SystemEventRetentionDays          int      `cfgreg:"env=SYSTEM_EVENT_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days system_events rows survive before the retention purge removes them"`
+	WebhookDeliveryRetentionDays      int      `cfgreg:"env=WEBHOOK_DELIVERY_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days webhook_deliveries rows survive before the purge job hard-deletes them"`
+	JobRunRetentionDays               int      `cfgreg:"env=JOB_RUN_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days job_runs rows survive before the retention purge removes them"`
+	NotificationDeliveryRetentionDays int      `cfgreg:"env=NOTIFICATION_DELIVERY_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=90;required=false;restart=true;desc=Days notification_deliveries rows survive before the purge job removes them (failed rows, and sent rows of completed or deleted reminders; a sent row of a still-due reminder is never purged)"`
+	NotificationAutoDisable           bool     `cfgreg:"env=NOTIFICATION_AUTO_DISABLE;type=bool;default=false;required=false;restart=true;desc=Automatically disable a notification channel (email excepted when it is the only enabled channel) or push device after 10 consecutive failed delivery runs; delivery health is recorded regardless, and a disabled channel is re-enabled from Settings"`
+	IdempotencyKeyRetentionHours      int      `cfgreg:"env=IDEMPOTENCY_KEY_RETENTION_HOURS;type=int;range=any integer, <=0 disables;default=24;required=false;restart=true;desc=Hours idempotency_keys rows survive before the TTL purge removes them"`
+	SessionIdleTimeoutHours           int      `cfgreg:"env=SESSION_IDLE_TIMEOUT_HOURS;type=int;range=0 (disabled) or 1..JWT_EXPIRY_HOURS;default=12;required=false;restart=true;desc=Hours a session may sit unused before AuthMiddleware rejects it"`
 
 	// Per-user resource quotas (issue #950, ASVS V12.1.3). Opt-in: 0 (the
 	// default) means unlimited, preserving today's behavior for existing
@@ -464,65 +466,66 @@ func (c *Config) AndroidPasskeys() androidpasskey.State {
 // about what an unset field means.
 func baseConfig() *Config {
 	return &Config{
-		DBPath:                        "mycorrhizal.db",
-		ReminderTime:                  "06:00",
-		ReminderTimezone:              "UTC",
-		FrontendURL:                   "*",
-		Port:                          "8080",
-		Deployment:                    DeploymentServer,
-		JWTExpiryHours:                96,
-		ReadTimeout:                   15,
-		WriteTimeout:                  15,
-		IdleTimeout:                   60,
-		SMTPPort:                      587,
-		CalDAVSyncIntervalHours:       6,
-		DeleteRetentionDays:           30,
-		AuditRetentionDays:            90,
-		ContactShareRetentionDays:     30,
-		ShareGrantRetentionDays:       30,
-		SystemEventRetentionDays:      30,
-		WebhookDeliveryRetentionDays:  30,
-		JobRunRetentionDays:           30,
-		IdempotencyKeyRetentionHours:  24,
-		SessionIdleTimeoutHours:       12,
-		APIRateLimitInterval:          600 * time.Millisecond,
-		APIRateLimitBurst:             1000,
-		AuthSprayEnabled:              true,
-		AuthSprayWindowSeconds:        60,
-		AuthSprayFailureThreshold:     60,
-		AuthSprayIdentifierThreshold:  15,
-		AuthSprayThrottleSeconds:      300,
-		ImmichSyncIntervalHours:       6,
-		ImageMaxUploadMB:              20,
-		ImageMaxPixels:                50_000_000,
-		ImageMaxPerActivity:           10,
-		ImageMaxPerNote:               10,
-		ImageMaxPerContact:            50,
-		MapTileStyleURL:               DefaultMapTileStyleURL,
-		GeocoderProvider:              GeocoderProviderNone,
-		DBIntegrityCheckEnabled:       true,
-		DBIntegrityCheckIntervalHours: 24,
-		DBRestoreDrillEnabled:         true,
-		DBRestoreDrillIntervalHours:   DefaultDBRestoreDrillIntervalHours,
-		AlertingEnabled:               true,
-		AlertEvalIntervalMinutes:      15,
-		AlertDiskUsagePercent:         90,
-		AlertSyncFailureThreshold:     3,
-		AlertNotifyFailureThreshold:   3,
-		AlertJobStaleMultiplier:       3,
-		AlertIncidentQuietHours:       6,
-		AlertBackupEnabled:            true,
-		AlertDBIntegrityEnabled:       true,
-		AlertJobStoppedEnabled:        true,
-		AlertAuthSprayEnabled:         true,
-		StorageWarnPercent:            DefaultStorageWarnPercent,
-		StorageCriticalPercent:        DefaultStorageCriticalPercent,
-		StorageWarnMinFreeGB:          DefaultStorageWarnMinFreeGB,
-		StorageCriticalMinFreeGB:      DefaultStorageCriticalMinFreeGB,
-		StorageSampleRetentionDays:    DefaultStorageSampleRetentionDays,
-		LogLevel:                      "info",
-		GinMode:                       "debug",
-		ShareDirectoryMode:            ShareDirectoryModeAll,
+		DBPath:                            "mycorrhizal.db",
+		ReminderTime:                      "06:00",
+		ReminderTimezone:                  "UTC",
+		FrontendURL:                       "*",
+		Port:                              "8080",
+		Deployment:                        DeploymentServer,
+		JWTExpiryHours:                    96,
+		ReadTimeout:                       15,
+		WriteTimeout:                      15,
+		IdleTimeout:                       60,
+		SMTPPort:                          587,
+		CalDAVSyncIntervalHours:           6,
+		DeleteRetentionDays:               30,
+		AuditRetentionDays:                90,
+		ContactShareRetentionDays:         30,
+		ShareGrantRetentionDays:           30,
+		SystemEventRetentionDays:          30,
+		WebhookDeliveryRetentionDays:      30,
+		JobRunRetentionDays:               30,
+		NotificationDeliveryRetentionDays: 90,
+		IdempotencyKeyRetentionHours:      24,
+		SessionIdleTimeoutHours:           12,
+		APIRateLimitInterval:              600 * time.Millisecond,
+		APIRateLimitBurst:                 1000,
+		AuthSprayEnabled:                  true,
+		AuthSprayWindowSeconds:            60,
+		AuthSprayFailureThreshold:         60,
+		AuthSprayIdentifierThreshold:      15,
+		AuthSprayThrottleSeconds:          300,
+		ImmichSyncIntervalHours:           6,
+		ImageMaxUploadMB:                  20,
+		ImageMaxPixels:                    50_000_000,
+		ImageMaxPerActivity:               10,
+		ImageMaxPerNote:                   10,
+		ImageMaxPerContact:                50,
+		MapTileStyleURL:                   DefaultMapTileStyleURL,
+		GeocoderProvider:                  GeocoderProviderNone,
+		DBIntegrityCheckEnabled:           true,
+		DBIntegrityCheckIntervalHours:     24,
+		DBRestoreDrillEnabled:             true,
+		DBRestoreDrillIntervalHours:       DefaultDBRestoreDrillIntervalHours,
+		AlertingEnabled:                   true,
+		AlertEvalIntervalMinutes:          15,
+		AlertDiskUsagePercent:             90,
+		AlertSyncFailureThreshold:         3,
+		AlertNotifyFailureThreshold:       3,
+		AlertJobStaleMultiplier:           3,
+		AlertIncidentQuietHours:           6,
+		AlertBackupEnabled:                true,
+		AlertDBIntegrityEnabled:           true,
+		AlertJobStoppedEnabled:            true,
+		AlertAuthSprayEnabled:             true,
+		StorageWarnPercent:                DefaultStorageWarnPercent,
+		StorageCriticalPercent:            DefaultStorageCriticalPercent,
+		StorageWarnMinFreeGB:              DefaultStorageWarnMinFreeGB,
+		StorageCriticalMinFreeGB:          DefaultStorageCriticalMinFreeGB,
+		StorageSampleRetentionDays:        DefaultStorageSampleRetentionDays,
+		LogLevel:                          "info",
+		GinMode:                           "debug",
+		ShareDirectoryMode:                ShareDirectoryModeAll,
 		OIDC: OIDCConfig{
 			Scopes: []string{"openid", "email", "profile"},
 		},
@@ -676,6 +679,8 @@ func LoadConfig() *Config {
 	cfg.SystemEventRetentionDays = getIntEnv("SYSTEM_EVENT_RETENTION_DAYS", cfg.SystemEventRetentionDays)
 	cfg.WebhookDeliveryRetentionDays = getIntEnv("WEBHOOK_DELIVERY_RETENTION_DAYS", cfg.WebhookDeliveryRetentionDays)
 	cfg.JobRunRetentionDays = getIntEnv("JOB_RUN_RETENTION_DAYS", cfg.JobRunRetentionDays)
+	cfg.NotificationDeliveryRetentionDays = getIntEnv("NOTIFICATION_DELIVERY_RETENTION_DAYS", cfg.NotificationDeliveryRetentionDays)
+	cfg.NotificationAutoDisable = getBoolEnv("NOTIFICATION_AUTO_DISABLE", cfg.NotificationAutoDisable)
 	cfg.IdempotencyKeyRetentionHours = getIntEnv("IDEMPOTENCY_KEY_RETENTION_HOURS", cfg.IdempotencyKeyRetentionHours)
 	cfg.SessionIdleTimeoutHours = getIntEnv("SESSION_IDLE_TIMEOUT_HOURS", cfg.SessionIdleTimeoutHours)
 	cfg.PerUserContactLimit = checkedInt("PER_USER_CONTACT_LIMIT", cfg.PerUserContactLimit)
@@ -1526,6 +1531,7 @@ func (c *Config) Validate() []ValidationError {
 		{"SYSTEM_EVENT_RETENTION_DAYS", c.SystemEventRetentionDays},
 		{"WEBHOOK_DELIVERY_RETENTION_DAYS", c.WebhookDeliveryRetentionDays},
 		{"JOB_RUN_RETENTION_DAYS", c.JobRunRetentionDays},
+		{"NOTIFICATION_DELIVERY_RETENTION_DAYS", c.NotificationDeliveryRetentionDays},
 	} {
 		if r.days < 0 {
 			errors = append(errors, ValidationError{
