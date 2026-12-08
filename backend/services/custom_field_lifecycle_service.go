@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 
@@ -400,6 +401,185 @@ func incomingDefinitionIDs(incoming []models.FieldValueInput) []string {
 		ids[i] = fv.FieldDefinitionID
 	}
 	return ids
+}
+
+// PreviewMigration computes the migrate/drop plan for a breaking schema
+// change without writing anything (ADR 0046 decision 2). The response carries
+// counts, reason buckets and bounded entity-id samples, never stored values.
+func (s *CustomFieldService) PreviewMigration(ctx context.Context, userID uint, oldID string, input models.FieldDefinitionMigrationInput) (*models.FieldDefinitionMigrationPreview, *apperrors.AppError) {
+	plan, appErr := s.buildMigrationPlan(s.db.WithContext(ctx), userID, oldID, input)
+	if appErr != nil {
+		return nil, appErr
+	}
+	return &models.FieldDefinitionMigrationPreview{
+		OldDefinition:           plan.old,
+		NewDefinition:           input.NewDefinition,
+		TotalValues:             plan.total,
+		Migrated:                len(plan.entries),
+		Dropped:                 plan.dropped,
+		DropReasons:             plan.dropReasons,
+		SampleMigratedEntityIDs: plan.sampleMigrated,
+		SampleDroppedEntityIDs:  plan.sampleDropped,
+	}, nil
+}
+
+// MigrateValues creates the new definition and writes the mapped values in one
+// transaction, then records an audit event. The old definition and its values
+// are untouched; retire it separately once the result is accepted.
+func (s *CustomFieldService) MigrateValues(ctx context.Context, userID uint, oldID string, input models.FieldDefinitionMigrationInput) (*models.FieldDefinitionMigrationResult, *apperrors.AppError) {
+	db := s.db.WithContext(ctx)
+	var result models.FieldDefinitionMigrationResult
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		plan, appErr := s.buildMigrationPlan(tx, userID, oldID, input)
+		if appErr != nil {
+			return appErr
+		}
+		if err := tx.Create(&plan.newDefinition).Error; err != nil {
+			return err
+		}
+		for _, entry := range plan.entries {
+			if err := tx.Create(&models.FieldValue{
+				FieldDefinitionID: plan.newDefinition.ID,
+				UserID:            userID,
+				EntityID:          entry.EntityID,
+				Value:             entry.Value,
+			}).Error; err != nil {
+				return err
+			}
+		}
+		snapshot := map[string]any{
+			"migration":               true,
+			"old_field_definition_id": plan.old.ID,
+			"new_field_definition_id": plan.newDefinition.ID,
+			"old_key":                 plan.old.Key,
+			"new_key":                 plan.newDefinition.Key,
+			"migrated":                len(plan.entries),
+			"dropped":                 plan.dropped,
+			"drop_reasons":            plan.dropReasons,
+		}
+		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, plan.old.ID, models.AuditOpUpdate, userID, snapshot)
+		result = models.FieldDefinitionMigrationResult{
+			NewDefinition: plan.newDefinition,
+			Migrated:      len(plan.entries),
+			Dropped:       plan.dropped,
+			DropReasons:   plan.dropReasons,
+		}
+		return nil
+	})
+	if txErr != nil {
+		var appErr *apperrors.AppError
+		if errors.As(txErr, &appErr) {
+			return nil, appErr
+		}
+		return nil, apperrors.ErrDatabase("Failed to migrate field values").WithError(txErr)
+	}
+	return &result, nil
+}
+
+type migrationEntry struct {
+	EntityID string
+	Value    json.RawMessage
+}
+
+type migrationPlan struct {
+	old            models.FieldDefinition
+	newDefinition  models.FieldDefinition
+	entries        []migrationEntry
+	total          int
+	dropped        int
+	dropReasons    map[string]int
+	sampleMigrated []string
+	sampleDropped  []string
+}
+
+func (s *CustomFieldService) buildMigrationPlan(db *gorm.DB, userID uint, oldID string, input models.FieldDefinitionMigrationInput) (*migrationPlan, *apperrors.AppError) {
+	old, appErr := loadOwnedFieldDefinition(db, userID, oldID)
+	if appErr != nil {
+		return nil, appErr
+	}
+	if old.IsRetired() {
+		return nil, apperrors.ErrConflict("This field definition is retired; restore it before migrating values").
+			WithReason(apperrors.ReasonContactFieldDefinitionRetired, nil)
+	}
+	if input.NewDefinition.Target != "" && input.NewDefinition.Target != old.Target {
+		return nil, apperrors.ErrInvalidInput("new_definition.target", "must match the old definition's target").
+			WithReason(apperrors.ReasonContactFieldDefinitionTargetMismatch, nil)
+	}
+	if err := validateFieldDefinitionTargetProjection(old.Target, input.NewDefinition.Projection); err != nil {
+		return nil, err
+	}
+
+	var existing models.FieldDefinition
+	lookupErr := db.Where("user_id = ? AND target = ? AND key = ?", userID, old.Target, input.NewDefinition.Key).First(&existing).Error
+	switch {
+	case lookupErr == nil:
+		appErr := apperrors.ErrAlreadyExists("Field definition").WithDetails("key", input.NewDefinition.Key)
+		if existing.IsRetired() {
+			appErr = appErr.WithDetails("retired", true).WithDetails("retired_definition_id", existing.ID)
+		}
+		return nil, appErr
+	case !errors.Is(lookupErr, gorm.ErrRecordNotFound):
+		return nil, apperrors.ErrDatabase("Failed to check the new field definition key").WithError(lookupErr)
+	}
+
+	position, posErr := nextActiveFieldDefinitionPosition(db, userID)
+	if posErr != nil {
+		return nil, apperrors.ErrDatabase("Failed to compute field definition position").WithError(posErr)
+	}
+	plan := &migrationPlan{
+		old: *old,
+		newDefinition: models.FieldDefinition{
+			UserID:      userID,
+			Label:       input.NewDefinition.Label,
+			Key:         input.NewDefinition.Key,
+			Target:      old.Target,
+			Type:        input.NewDefinition.Type,
+			Constraints: input.NewDefinition.Constraints,
+			Projection:  orDefault(input.NewDefinition.Projection, "internal-only"),
+			Sensitivity: orDefault(input.NewDefinition.Sensitivity, models.RelationshipSensitivityNormal),
+			Position:    position,
+			Group:       trimmedGroup(input.NewDefinition.Group),
+		},
+		dropReasons:    map[string]int{},
+		sampleMigrated: []string{},
+		sampleDropped:  []string{},
+	}
+
+	var values []models.FieldValue
+	if err := db.Where("field_definition_id = ?", old.ID).Order("entity_id").Find(&values).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to load field values for migration").WithError(err)
+	}
+	for _, value := range values {
+		plan.total++
+		mapped, ok := input.Mapping[migrationValueKey(value.Value)]
+		if !ok {
+			mapped = value.Value
+		}
+		if err := ValidateFieldValue(plan.newDefinition, mapped); err != nil {
+			plan.dropped++
+			plan.dropReasons["invalid_value"]++
+			if len(plan.sampleDropped) < 5 {
+				plan.sampleDropped = append(plan.sampleDropped, value.EntityID)
+			}
+			continue
+		}
+		plan.entries = append(plan.entries, migrationEntry{EntityID: value.EntityID, Value: mapped})
+		if len(plan.sampleMigrated) < 5 {
+			plan.sampleMigrated = append(plan.sampleMigrated, value.EntityID)
+		}
+	}
+	return plan, nil
+}
+
+// migrationValueKey is the stable mapping key for a stored value: strings use
+// their unquoted form (what a user types in the UI), every other JSON shape
+// uses its compact text.
+func migrationValueKey(raw json.RawMessage) string {
+	var s string
+	if err := json.Unmarshal(raw, &s); err == nil {
+		return s
+	}
+	return strings.TrimSpace(string(raw))
 }
 
 func loadOwnedFieldDefinition(db *gorm.DB, userID uint, id string) (*models.FieldDefinition, *apperrors.AppError) {

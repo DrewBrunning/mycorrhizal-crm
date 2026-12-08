@@ -240,6 +240,8 @@ func buildCWTable(s seeded) map[string]cwRow {
 		"PUT /api/v1/field-definitions/:id":                       exempt(reasonNonRevision),
 		"PUT /api/v1/field-definitions/reorder":                   exempt(reasonNonRevision),
 		"POST /api/v1/field-definitions/:id/restore":              exempt(reasonNonRevision),
+		"POST /api/v1/field-definitions/:id/migrate/preview":      exempt(reasonNonRevision),
+		"POST /api/v1/field-definitions/:id/migrate":              exempt(reasonNonRevision),
 		"DELETE /api/v1/field-definitions/:id/purge":              exempt(reasonNonRevision),
 		"DELETE /api/v1/field-definitions/:id":                    exempt(reasonNonRevision),
 		"PUT /api/v1/link-field-types/:id":                        exempt(reasonNonRevision),

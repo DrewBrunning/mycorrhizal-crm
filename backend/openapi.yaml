@@ -10122,6 +10122,93 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /field-definitions/{id}/migrate/preview:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      summary: Preview a breaking-change custom-field migration
+      operationId: previewFieldDefinitionMigration
+      tags:
+        - Custom Fields
+      description: >
+        Computes how many stored values would migrate to the proposed new
+        definition, how many would be dropped and why, and a bounded sample of
+        entity ids (never stored values). Writes nothing. ADR 0046 decision 2.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FieldDefinitionMigrationInput"
+      responses:
+        "200":
+          description: The migration preview.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  migration_preview:
+                    $ref: "#/components/schemas/FieldDefinitionMigrationPreview"
+        "404":
+          description: Field definition not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The new key already exists, or the old definition is retired.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /field-definitions/{id}/migrate:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      summary: Apply a breaking-change custom-field migration
+      operationId: migrateFieldDefinitionValues
+      tags:
+        - Custom Fields
+      description: >
+        Creates the new definition and writes the mapped values in one
+        transaction, then records an audit event. The old definition and its
+        values are untouched; retire it separately once the result is accepted.
+        It never runs implicitly on save, import or bundle restore.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FieldDefinitionMigrationInput"
+      responses:
+        "201":
+          description: The migration result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  migration:
+                    $ref: "#/components/schemas/FieldDefinitionMigrationResult"
+        "404":
+          description: Field definition not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The new key already exists, or the old definition is retired.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /contacts/{id}/field-visibility:
     parameters:
       - name: id
@@ -21782,6 +21869,51 @@ components:
           type: array
           minItems: 1
           items: { type: string, format: uuid }
+    FieldDefinitionMigrationInput:
+      type: object
+      required: [new_definition]
+      description: >
+        Breaking-change migration request. `mapping` keys are the old value's
+        string form (strings unquoted, other scalars as JSON text); values are
+        the raw JSON value to write under the new definition. A value absent
+        from the mapping is attempted unchanged; values that do not validate
+        under the new definition are reported as dropped.
+      properties:
+        new_definition:
+          $ref: "#/components/schemas/FieldDefinitionInput"
+        mapping:
+          type: object
+          additionalProperties: true
+    FieldDefinitionMigrationPreview:
+      type: object
+      description: Read-only migration preview. Counts, reason buckets and bounded entity-id samples only; never stored values.
+      properties:
+        old_definition:
+          $ref: "#/components/schemas/FieldDefinition"
+        new_definition:
+          $ref: "#/components/schemas/FieldDefinitionInput"
+        total_values: { type: integer }
+        migrated: { type: integer }
+        dropped: { type: integer }
+        drop_reasons:
+          type: object
+          additionalProperties: { type: integer }
+        sample_migrated_entity_ids:
+          type: array
+          items: { type: string, format: uuid }
+        sample_dropped_entity_ids:
+          type: array
+          items: { type: string, format: uuid }
+    FieldDefinitionMigrationResult:
+      type: object
+      properties:
+        new_definition:
+          $ref: "#/components/schemas/FieldDefinition"
+        migrated: { type: integer }
+        dropped: { type: integer }
+        drop_reasons:
+          type: object
+          additionalProperties: { type: integer }
     FieldConstraints:
       type: object
       properties:

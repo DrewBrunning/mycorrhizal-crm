@@ -107,6 +107,7 @@ func buildIdemTable() map[string]idemRow {
 		"POST /api/v1/data-decay-policies",
 		"POST /api/v1/conversation-agenda",
 		"POST /api/v1/field-definitions",
+		"POST /api/v1/field-definitions/:id/migrate",
 		"POST /api/v1/link-field-types",
 		"POST /api/v1/relationship-edges",
 		"POST /api/v1/external-identities",
@@ -166,6 +167,8 @@ func buildIdemTable() map[string]idemRow {
 		// ADR 0031 amendment: the stateless draft lookup answers the same
 		// coordinate for the same text and persists nothing.
 		"POST /api/v1/contacts/:id/addresses/geocode",
+		// ADR 0046: migration preview is a read-only computation.
+		"POST /api/v1/field-definitions/:id/migrate/preview",
 	} {
 		t[k] = exempt(idemReasonQuery)
 	}

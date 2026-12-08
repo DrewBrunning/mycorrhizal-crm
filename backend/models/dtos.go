@@ -324,6 +324,41 @@ type FieldDefinitionReorderInput struct {
 	Order []string `json:"order" validate:"required,min=1,dive,uuid4"`
 }
 
+// FieldDefinitionMigrationInput is the request body for the preview/apply
+// migration operation (ADR 0046 decision 2, #3348). NewDefinition describes
+// the replacement schema (target is inherited from the old definition and may
+// be omitted). Mapping keys are the old value's string representation (a
+// string value unquoted, other scalars as their JSON text); values are the raw
+// JSON value to write under the new definition. A value absent from the
+// mapping is attempted unchanged ("identity"); values that do not validate
+// under NewDefinition are reported as dropped, never silently written.
+type FieldDefinitionMigrationInput struct {
+	NewDefinition FieldDefinitionInput       `json:"new_definition" validate:"required"`
+	Mapping       map[string]json.RawMessage `json:"mapping,omitempty"`
+}
+
+// FieldDefinitionMigrationPreview is the read-only result of PreviewMigration:
+// counts, drop reasons, and bounded entity-id samples. It never carries stored
+// values (which may be private/secret).
+type FieldDefinitionMigrationPreview struct {
+	OldDefinition           FieldDefinition      `json:"old_definition"`
+	NewDefinition           FieldDefinitionInput `json:"new_definition"`
+	TotalValues             int                  `json:"total_values"`
+	Migrated                int                  `json:"migrated"`
+	Dropped                 int                  `json:"dropped"`
+	DropReasons             map[string]int       `json:"drop_reasons"`
+	SampleMigratedEntityIDs []string             `json:"sample_migrated_entity_ids"`
+	SampleDroppedEntityIDs  []string             `json:"sample_dropped_entity_ids"`
+}
+
+// FieldDefinitionMigrationResult is the result of an applied migration.
+type FieldDefinitionMigrationResult struct {
+	NewDefinition FieldDefinition `json:"new_definition"`
+	Migrated      int             `json:"migrated"`
+	Dropped       int             `json:"dropped"`
+	DropReasons   map[string]int  `json:"drop_reasons"`
+}
+
 // PreferenceInput is the DTO for creating/updating a Preference
 // (preference.go). Category is deliberately not `oneof`-validated —
 // it is an open classifier (see Preference's doc comment). Sensitivity
