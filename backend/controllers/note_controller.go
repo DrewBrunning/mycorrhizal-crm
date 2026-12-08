@@ -3,7 +3,6 @@ package controllers
 import (
 	"errors"
 	apperrors "mycorrhizal/errors"
-	"mycorrhizal/logger"
 	"mycorrhizal/middleware"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
@@ -16,7 +15,6 @@ import (
 )
 
 func CreateNote(c *gin.Context) {
-	// Get the database instance from the context
 	db := c.MustGet("db").(*gorm.DB)
 
 	userID, ok := currentUserID(c)
@@ -24,61 +22,29 @@ func CreateNote(c *gin.Context) {
 		return
 	}
 
-	// Get contact ID from the request URL
-	contactID, ok := requirePathUintID(c, "id")
+	// Contact ID comes from the request URL.
+	contactID, ok := requirePathUint(c, "id")
 	if !ok {
 		return
 	}
 
-	// Opt-in per-user quota (issue #950): refuse before any write once the
-	// user's live-note count has reached the operator's limit.
-	if err := services.UserQuotaFromConfig(currentConfig(c)).CheckNoteCreate(db, userID); err != nil {
-		apperrors.AbortWithError(c, err)
-		return
-	}
-
-	// Find the contact by the ID
-	var contact models.Contact
-	if err := db.Where("user_id = ?", userID).First(&contact, contactID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact").WithDetails("id", contactID))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve contact").WithError(err))
-		}
-		return
-	}
-
-	// Get validated input from validation middleware
 	noteInput, err := middleware.GetValidated[models.NoteInput](c)
 	if err != nil {
 		apperrors.AbortWithError(c, err)
 		return
 	}
+	noteInput.ContactID = &contactID
 
-	if strings.TrimSpace(noteInput.Content) == "" && !noteInput.AwaitingImages {
-		apperrors.AbortWithError(c, errNoteRequiresContentOrImage(false))
+	// Shared write service (issue #3349): REST and MCP call the same function.
+	note, appErr := services.CreateNote(c.Request.Context(), db, currentConfig(c), userID, *noteInput, services.NoteCreateOptions{ContactFromPath: true})
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
-
-	// Create note from validated input
-	note := models.Note{
-		UserID:    userID,
-		Content:   noteInput.Content,
-		Date:      noteInput.Date,
-		ContactID: &contact.ID,
-	}
-	if err := db.Create(&note).Error; err != nil {
-		logger.FromContext(c).Error().Err(err).Msg("Error saving note to database")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save note").WithError(err))
-		return
-	}
-
-	services.TriggerWebhooksAsync(c.Request.Context(), db, currentConfig(c), userID, "note.created", note)
 	c.JSON(http.StatusOK, gin.H{"message": "Note created successfully", "note": note})
 }
 
 func CreateUnassignedNote(c *gin.Context) {
-	// Get the database instance from the context
 	db := c.MustGet("db").(*gorm.DB)
 
 	userID, ok := currentUserID(c)
@@ -86,51 +52,17 @@ func CreateUnassignedNote(c *gin.Context) {
 		return
 	}
 
-	// Opt-in per-user quota (issue #950): refuse before any write once the
-	// user's live-note count has reached the operator's limit.
-	if err := services.UserQuotaFromConfig(currentConfig(c)).CheckNoteCreate(db, userID); err != nil {
-		apperrors.AbortWithError(c, err)
-		return
-	}
-
-	// Get validated input from validation middleware
 	noteInput, err := middleware.GetValidated[models.NoteInput](c)
 	if err != nil {
 		apperrors.AbortWithError(c, err)
 		return
 	}
 
-	if strings.TrimSpace(noteInput.Content) == "" && !noteInput.AwaitingImages {
-		apperrors.AbortWithError(c, errNoteRequiresContentOrImage(false))
+	note, appErr := services.CreateNote(c.Request.Context(), db, currentConfig(c), userID, *noteInput, services.NoteCreateOptions{})
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
-
-	// Create note from validated input
-	note := models.Note{
-		UserID:    userID,
-		Content:   noteInput.Content,
-		Date:      noteInput.Date,
-		ContactID: noteInput.ContactID,
-	}
-
-	if note.ContactID != nil {
-		var contact models.Contact
-		if err := db.Where("user_id = ?", userID).First(&contact, *note.ContactID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact"))
-			} else {
-				apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve contact").WithError(err))
-			}
-			return
-		}
-	}
-	if err := db.Create(&note).Error; err != nil {
-		logger.FromContext(c).Error().Err(err).Msg("Error saving unassigned note to database")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save note").WithError(err))
-		return
-	}
-
-	services.TriggerWebhooksAsync(c.Request.Context(), db, currentConfig(c), userID, "note.created", note)
 	c.JSON(http.StatusOK, gin.H{"message": "Note created successfully", "note": note})
 }
 
@@ -356,73 +288,24 @@ func UpdateNote(c *gin.Context) {
 		return
 	}
 
-	id, ok := requirePathUintID(c, "id")
+	id, ok := requirePathUint(c, "id")
 	if !ok {
 		return
 	}
-	var note models.Note
 
-	// Retrieve the existing note from the database
-	if err := db.Where("user_id = ?", userID).First(&note, id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Note").WithDetails("id", id))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve note").WithError(err))
-		}
-		return
-	}
-
-	// CON-01 (issue #456, ADR 0008): reject a stale conditional write before
-	// touching the row. No-op when the client sent no If-Match header.
-	if !checkIfMatch(c, note.Revision) {
-		return
-	}
-
-	// Get validated input from validation middleware
 	updatedNote, err := middleware.GetValidated[models.NoteInput](c)
 	if err != nil {
 		apperrors.AbortWithError(c, err)
 		return
 	}
 
-	if strings.TrimSpace(updatedNote.Content) == "" {
-		var live int64
-		if err := db.Model(&models.NoteImage{}).Where("note_id = ? AND user_id = ?", note.ID, userID).Count(&live).Error; err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to count note images").WithError(err))
-			return
-		}
-		if live == 0 {
-			apperrors.AbortWithError(c, errNoteRequiresContentOrImage(false))
-			return
-		}
-	}
-
-	// Updateable fields
-	note.Content = updatedNote.Content
-	note.Date = updatedNote.Date
-	note.ContactID = updatedNote.ContactID
-
-	if note.ContactID != nil {
-		var contact models.Contact
-		if err := db.Where("user_id = ?", userID).First(&contact, *note.ContactID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact"))
-			} else {
-				apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve contact").WithError(err))
-			}
-			return
-		}
-	}
-
-	if err := db.Save(&note).Error; err != nil {
-		if handleRevisionConflict(c, "Note", err) {
-			return
-		}
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to update note").WithError(err))
+	// CON-01 (ADR 0008): the shared service enforces If-Match before touching
+	// the row (issue #3349).
+	note, appErr := services.UpdateNote(c.Request.Context(), db, currentConfig(c), userID, id, c.GetHeader("If-Match"), *updatedNote)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
 		return
 	}
-
-	services.TriggerWebhooksAsync(c.Request.Context(), db, currentConfig(c), userID, "note.updated", note)
 	c.JSON(http.StatusOK, gin.H{"message": "Note updated successfully", "note": note})
 }
 
