@@ -404,10 +404,13 @@ export default function AssistantActivitySettings() {
           role="status"
           sx={{
             position: 'absolute',
-            width: 1,
-            height: 1,
+            // Literal px: sx `width: 1` means 100%, which made this live
+            // region span the page and overflow Settings at 320px.
+            width: '1px',
+            height: '1px',
             overflow: 'hidden',
             clip: 'rect(0 0 0 0)',
+            whiteSpace: 'nowrap',
           }}
         >
           {!loading && !error ? t('assistantActivity.showing', { count: calls.length }) : ''}
