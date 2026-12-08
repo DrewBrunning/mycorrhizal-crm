@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.FieldDefinitionRepository
+import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.FIELD_GROUP_MAX_LENGTH
 import com.mycorrhizal.crm.model.network.FieldConstraints
 import com.mycorrhizal.crm.model.network.FieldDefinition
@@ -61,6 +62,13 @@ data class FieldDefinitionFormState(
     val isDeleting: Boolean = false,
     @StringRes val errorRes: Int? = null,
     val error: ApiError? = null,
+    /**
+     * ADR 0046 guarded-edit refusal (type/multi locked once values exist, or constraints the
+     * existing values would break). Kept apart from [error] so it stays on screen beside the
+     * "create a new field" pointer instead of vanishing with a snackbar. Carries only the reason
+     * code and the incompatible count, never a value.
+     */
+    val guardedEditRefusal: ApiError? = null,
     /** Issue #1751: the editable state the form opened with, for [isDirty]. */
     val baseline: FieldDefinitionFormState? = null
 ) {
@@ -78,6 +86,7 @@ data class FieldDefinitionFormState(
         isDeleting = false,
         errorRes = null,
         error = null,
+        guardedEditRefusal = null,
         baseline = null
     )
 
@@ -284,7 +293,9 @@ class FieldDefinitionFormViewModel @Inject constructor(
         }
 
         val input = state.toInput()
-        _uiState.update { it.copy(isSaving = true, errorRes = null, error = null) }
+        _uiState.update {
+            it.copy(isSaving = true, errorRes = null, error = null, guardedEditRefusal = null)
+        }
         viewModelScope.launch {
             val result = if (state.fieldDefinitionId != null) {
                 repository.update(state.fieldDefinitionId, input)
@@ -297,7 +308,13 @@ class FieldDefinitionFormViewModel @Inject constructor(
                     _events.value = FieldDefinitionFormEvent.Saved
                 },
                 onError = { error ->
-                    _uiState.update { it.copy(isSaving = false, error = error) }
+                    _uiState.update {
+                        if (error.isGuardedEditRefusal()) {
+                            it.copy(isSaving = false, guardedEditRefusal = error)
+                        } else {
+                            it.copy(isSaving = false, error = error)
+                        }
+                    }
                 }
             )
         }
@@ -328,4 +345,15 @@ class FieldDefinitionFormViewModel @Inject constructor(
     fun onEventShown() {
         _events.value = null
     }
+}
+
+/**
+ * True for the two ADR 0046 refusals of an in-place edit: the type or multi setting is locked
+ * because values exist, or a narrower constraint would invalidate [count] existing values.
+ * Mirrors `ErrorReasonCode.CONTACT_FIELD_DEFINITION_SHAPE_IMMUTABLE` / `..._CONSTRAINTS_INCOMPATIBLE`.
+ */
+internal fun ApiError.isGuardedEditRefusal(): Boolean {
+    val code = (this as? ApiError.Client)?.reason?.code
+    return code == ErrorReasonCode.CONTACT_FIELD_DEFINITION_SHAPE_IMMUTABLE ||
+        code == ErrorReasonCode.CONTACT_FIELD_DEFINITION_CONSTRAINTS_INCOMPATIBLE
 }

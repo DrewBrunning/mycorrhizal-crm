@@ -891,6 +891,10 @@
     "confirmDeleteContact": "Supprimer {{name}} ? Le contact est déplacé dans la Corbeille, où vous pouvez le restaurer jusqu’à sa suppression définitive. Ses notes et rappels le suivent.",
     "deleteContactError": "Échec de la suppression du contact. Veuillez réessayer.",
     "exportContactError": "Échec de l'exportation du contact. Veuillez réessayer.",
+    "copyAsMarkdown": "Copier en Markdown",
+    "markdownCopied": "Markdown copié dans le presse-papiers.",
+    "copyMarkdownError": "Impossible de copier le Markdown. Veuillez réessayer.",
+    "markdownDownloaded": "Markdown téléchargé.",
     "updateError": "Échec de la mise à jour du contact. Veuillez vérifier votre saisie et réessayer.",
     "firstNameRequired": "Le prénom est requis",
     "stayInTouch": "Restez en contact",
@@ -1992,11 +1996,29 @@
       "add": "Ajouter",
       "moveUp": "Déplacer {{name}} vers le haut",
       "moveDown": "Déplacer {{name}} vers le bas",
-      "deleteDialog": {
-        "title": "Supprimer le champ personnalisé",
-        "message": "Êtes-vous sûr de vouloir supprimer le champ \"{{fieldName}}\" ? Cela supprime définitivement les valeurs enregistrées dans ce champ pour tous les contacts et ne peut pas être annulé.",
+      "retire": "Retirer",
+      "retireAria": "Retirer {{name}}",
+      "retireDialog": {
+        "title": "Retirer le champ",
+        "message": "Retirer « {{fieldName}} » ? Il disparaît des formulaires, de la recherche et des exports, mais toutes les valeurs sont conservées. Vous pouvez le restaurer à tout moment depuis Champs retirés.",
         "cancel": "Annuler",
-        "confirm": "Supprimer"
+        "confirm": "Retirer"
+      },
+      "retired": {
+        "title": "Champs retirés",
+        "description": "Les champs retirés sont masqués partout mais gardent leurs valeurs. Restaurez-en un pour le récupérer, ou supprimez-le définitivement.",
+        "restore": "Restaurer",
+        "restoreAria": "Restaurer {{name}}",
+        "purge": "Supprimer définitivement",
+        "purgeAria": "Supprimer {{name}} définitivement"
+      },
+      "purgeDialog": {
+        "title": "Supprimer le champ définitivement",
+        "warning": "Supprimer « {{fieldName}} » définitivement efface le champ et toutes les valeurs qu’il contient, sur tous les enregistrements. Cette action est irréversible.",
+        "backupHint": "Pensez à exporter d’abord les données de votre compte. Saisissez ensuite la clé du champ pour confirmer.",
+        "confirmLabel": "Saisissez {{key}} pour confirmer",
+        "cancel": "Annuler",
+        "confirm": "Supprimer définitivement"
       }
     },
     "contactFields": {
@@ -2970,12 +2992,17 @@
     "sensitivitySecret": "Secrète",
     "createSuccess": "Champ personnalisé créé.",
     "updateSuccess": "Champ personnalisé mis à jour.",
-    "deleteSuccess": "Champ personnalisé supprimé.",
     "saveError": "Échec de l'enregistrement du champ personnalisé.",
     "appliesTo": "S'applique à",
     "targets": {
       "contact": "Contact"
-    }
+    },
+    "retireSuccess": "Champ personnalisé retiré.",
+    "restoreSuccess": "Champ personnalisé restauré.",
+    "purgeSuccess": "Champ supprimé définitivement.",
+    "purgeSuccessCount_one": "Champ supprimé définitivement avec {{count}} valeur.",
+    "purgeSuccessCount_many": "Champ supprimé définitivement avec {{count}} de valeurs.",
+    "purgeSuccessCount_other": "Champ supprimé définitivement avec {{count}} valeurs."
   },
   "preference": {
     "title": "Préférences",

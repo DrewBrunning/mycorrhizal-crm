@@ -16,8 +16,15 @@ import com.mycorrhizal.crm.model.network.FieldValue
  * the same posture `WebhookRepository`/`ApiTokenRepository` take.
  */
 interface FieldDefinitionRepository {
-    /** All of the user's field definitions. */
-    suspend fun list(limit: Int? = null): Result<List<FieldDefinition>>
+    /**
+     * The user's ACTIVE field definitions (ADR 0046) — what forms, pickers and detail views offer.
+     * With [includeRetired] the Settings view also gets retired rows (`retiredAt` set). Without it
+     * a retired row is dropped even if an older/odd server sent one, so no caller can leak it.
+     */
+    suspend fun list(
+        limit: Int? = null,
+        includeRetired: Boolean = false
+    ): Result<List<FieldDefinition>>
 
     /** One field definition by id — used to prefill the edit form. */
     suspend fun get(id: String): Result<FieldDefinition>
@@ -28,8 +35,17 @@ interface FieldDefinitionRepository {
     /** Update a field definition's editable fields (key is immutable; see [FieldDefinitionInput]). */
     suspend fun update(id: String, input: FieldDefinitionInput): Result<FieldDefinition>
 
-    /** Delete a field definition; its FieldValues cascade server-side. */
+    /** Retire a field definition (ADR 0046): hidden from forms, values kept, restorable. */
     suspend fun delete(id: String): Result<Unit>
+
+    /** Restore a retired definition; it returns at the end of the active order, values intact. */
+    suspend fun restore(id: String): Result<FieldDefinition>
+
+    /**
+     * Permanently delete a RETIRED definition and its values. [confirm] must be the definition's
+     * key; the server rejects a mismatch (400) or an active definition (409). Irreversible.
+     */
+    suspend fun purge(id: String, confirm: String): Result<Unit>
 
     /**
      * Persist the full display order (issue #1210). [order] must be every one of the user's

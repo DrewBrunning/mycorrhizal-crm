@@ -51,7 +51,7 @@ fun groupFieldDefinitions(
     locale: Locale = Locale.getDefault()
 ): List<FieldGroup> {
     val collator = Collator.getInstance(locale)
-    val byLabel = definitions.groupBy { fieldGroupKey(it) }
+    val byLabel = definitions.activeOnly().groupBy { fieldGroupKey(it) }
     val groups = byLabel.map { (label, defs) ->
         FieldGroup(label, defs, defs.count { hasFieldValue(values[it.id]) })
     }

@@ -10,20 +10,41 @@ export async function downloadFileFromResponse(
   response: Response,
   defaultFilename: string,
 ): Promise<void> {
-  // Get the filename from Content-Disposition header or use default
-  const contentDisposition = response.headers.get('Content-Disposition');
-  let filename = defaultFilename;
-  if (contentDisposition) {
-    const filenameMatch = contentDisposition.match(/filename=([^;]+)/);
-    if (filenameMatch) {
-      filename = filenameMatch[1].replace(/"/g, '').trim();
+  const filename = filenameFromContentDisposition(
+    response.headers.get('Content-Disposition'),
+    defaultFilename,
+  );
+  saveBlobAsFile(await response.blob(), filename);
+}
+
+/**
+ * Pull the download name out of a Content-Disposition header. Prefers the
+ * RFC 8187 `filename*` (full UTF-8) over the ASCII `filename` fallback, and
+ * falls back to the default when neither parses.
+ */
+export function filenameFromContentDisposition(
+  contentDisposition: string | null,
+  defaultFilename: string,
+): string {
+  if (!contentDisposition) return defaultFilename;
+  const extended = contentDisposition.match(/filename\*=(?:UTF-8|utf-8)'[^']*'([^;]+)/);
+  if (extended) {
+    try {
+      const decoded = decodeURIComponent(extended[1].trim());
+      if (decoded) return decoded;
+    } catch {
+      // Malformed percent-encoding: use the ASCII fallback below.
     }
   }
+  const plain = contentDisposition.match(/filename=([^;]+)/);
+  if (plain) {
+    const name = plain[1].replace(/"/g, '').trim();
+    if (name) return name;
+  }
+  return defaultFilename;
+}
 
-  // Get the blob data
-  const blob = await response.blob();
-
-  // Create a download link and trigger download
+function saveBlobAsFile(blob: Blob, filename: string): void {
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -303,4 +324,54 @@ export async function exportContactsAsVcf(): Promise<void> {
     sections: EXPORT_FIELD_SECTIONS.map((s) => s.token),
     includeSensitive: false,
   });
+}
+
+// --- Issue #3154: one contact as a Markdown document ------------------
+
+export interface ContactMarkdownOptions {
+  // Same explicit opt-in as the vCard export: private/secret rows are left out
+  // unless asked for. The contact page never sends it (same default as vCard).
+  includeSensitive?: boolean;
+}
+
+async function fetchContactMarkdown(
+  contactId: number,
+  options?: ContactMarkdownOptions,
+): Promise<{ text: string; filename: string }> {
+  const query = options?.includeSensitive ? '?include_sensitive=true' : '';
+  const response = await apiFetch(`${API_BASE_URL}/contacts/${contactId}/export.md${query}`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+  return {
+    text: await response.text(),
+    filename: filenameFromContentDisposition(
+      response.headers.get('Content-Disposition'),
+      `contact-${contactId}.md`,
+    ),
+  };
+}
+
+/** Download one contact's Markdown document under the server's filename. */
+export async function downloadContactMarkdown(
+  contactId: number,
+  options?: ContactMarkdownOptions,
+): Promise<void> {
+  const { text, filename } = await fetchContactMarkdown(contactId, options);
+  saveBlobAsFile(new Blob([text], { type: 'text/markdown;charset=utf-8' }), filename);
+}
+
+/** Put the same Markdown document on the clipboard. Rejects if the write fails. */
+export async function copyContactMarkdown(
+  contactId: number,
+  options?: ContactMarkdownOptions,
+): Promise<void> {
+  const { text } = await fetchContactMarkdown(contactId, options);
+  if (!navigator.clipboard?.writeText) {
+    throw new Error('Clipboard is not available');
+  }
+  await navigator.clipboard.writeText(text);
 }

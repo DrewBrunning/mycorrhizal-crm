@@ -17383,6 +17383,7 @@ paths:
                       notes: { type: integer, format: int64, example: 4021 }
                       activities: { type: integer, format: int64, example: 903 }
                       entities: { type: integer, format: int64, example: 37 }
+                      field_values: { type: integer, format: int64, example: 212, description: "Custom-field values indexed: active, non-secret definitions only (issue #3158)." }
   /admin/contacts/rebuild-derived:
     post:
       summary: Rebuild the denormalized contact columns (admin)
@@ -22450,12 +22451,12 @@ components:
             $ref: "#/components/schemas/SearchActivityHit"
         entities:
           type: array
-          description: Reusable entities whose name matches (issue #2472).
+          description: Reusable entities whose name, or a custom-field value, matches (issues #2472, #3158).
           items:
             $ref: "#/components/schemas/SearchEntityHit"
     SearchEntityHit:
       type: object
-      description: A matched reusable entity (matched on its name only).
+      description: A matched reusable entity (matched on its name or a custom-field value).
       properties:
         id: { type: string, format: uuid }
         kind: { type: string, enum: [organisation, place, pet] }
@@ -22463,8 +22464,21 @@ components:
         sensitivity: { type: string, enum: [normal, private, secret] }
         matched_on:
           type: array
-          description: "Always [name] (the only indexed entity text). Issue #2744."
-          items: { type: string, enum: [name] }
+          description: "[name] for a name match; gains custom_field when a custom-field value matched (issues #2744, #3158)."
+          items: { type: string, enum: [name, custom_field] }
+        matched_field:
+          type: string
+          description: >
+            Custom-field match (issue #3158): the field's current label. Present when a custom-field
+            value matched the query. A secret value is never matched; a private value is matched only
+            for callers that may see private values (the REST owner view, MCP include_sensitive=true).
+        matched_field_sensitivity:
+          type: string
+          enum: [normal, private]
+          description: Sensitivity of the matched field. `private` means the match is label-only - there is no excerpt.
+        excerpt:
+          type: string
+          description: Short excerpt of the matching value (at most 160 characters). Present only when matched_field_sensitivity is `normal`; never for a private match.
     SearchContactHit:
       type: object
       description: A matched contact (the slim ContactSummary shape) plus a snippet.
@@ -22491,7 +22505,20 @@ components:
             any query word prefix-matches in it. Read from the same full-text index as the hit.
             Omitted when unknown. An entity the contact is linked to is not a reason: search does
             not see entity links (ADR 0043).
-          items: { type: string, enum: [name, organization, email, phone, address] }
+          items: { type: string, enum: [name, organization, email, phone, address, custom_field] }
+        matched_field:
+          type: string
+          description: >
+            Custom-field match (issue #3158): the field's current label. Present when a custom-field
+            value matched the query. A secret value is never matched; a private value is matched only
+            for callers that may see private values (the REST owner view, MCP include_sensitive=true).
+        matched_field_sensitivity:
+          type: string
+          enum: [normal, private]
+          description: Sensitivity of the matched field. `private` means the match is label-only - there is no excerpt.
+        excerpt:
+          type: string
+          description: Short excerpt of the matching value (at most 160 characters). Present only when matched_field_sensitivity is `normal`; never for a private match.
     SearchNoteHit:
       type: object
       description: A matched note with its owning contact's name and a snippet.

@@ -2952,6 +2952,93 @@ class ApiClientTest {
     }
 
     @Test
+    fun `listFieldDefinitions decodes retired_at and omits it for an older server payload`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """
+                    {"field_definitions": [
+                      {"id": "old", "label": "Old server", "key": "old", "type": "string"},
+                      {"id": "gone", "label": "Retired", "key": "gone", "type": "string",
+                       "retired_at": "2026-12-01T10:00:00Z"}
+                    ]}
+                    """.trimIndent()
+                )
+            )
+
+            val defs = client.listFieldDefinitions(includeRetired = true).getOrThrow().definitions
+
+            assertEquals(null, defs[0].retiredAt)
+            assertFalse(defs[0].isRetired)
+            assertEquals("2026-12-01T10:00:00Z", defs[1].retiredAt)
+            assertTrue(defs[1].isRetired)
+            assertEquals(
+                "/api/v1/field-definitions?include_retired=true",
+                server.takeRequest().path
+            )
+        }
+
+    @Test
+    fun `listFieldDefinitions never sends include_retired unless asked`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"field_definitions": []}"""))
+
+        client.listFieldDefinitions(limit = 50)
+
+        assertEquals("/api/v1/field-definitions?limit=50", server.takeRequest().path)
+    }
+
+    @Test
+    fun `restoreFieldDefinition POSTs and unwraps the restored definition`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"message": "Field definition restored",
+                    "field_definition": {"id": "d1", "label": "Back", "key": "back", "type": "string"}}"""
+            )
+        )
+
+        val result = client.restoreFieldDefinition("d1")
+
+        assertEquals("Back", result.getOrThrow().label)
+        assertEquals(null, result.getOrThrow().retiredAt)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/field-definitions/d1/restore", request.path)
+    }
+
+    @Test
+    fun `purgeFieldDefinition DELETEs the purge route with the encoded confirm key`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200)
+                    .setBody("""{"message": "Field definition purged", "values_deleted": 3}""")
+            )
+
+            val result = client.purgeFieldDefinition("d1", "coffee order&x")
+
+            assertTrue(result.isSuccess)
+            val request = server.takeRequest()
+            assertEquals("DELETE", request.method)
+            assertEquals(
+                "/api/v1/field-definitions/d1/purge?confirm=coffee%20order%26x",
+                request.path
+            )
+        }
+
+    @Test
+    fun `purgeFieldDefinition surfaces an active-definition conflict`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(409).setBody(
+                """{"error": "conflict", "code": "CONFLICT",
+                    "reason": {"code": "contact_field_definition_not_retired"}}"""
+            )
+        )
+
+        val result = client.purgeFieldDefinition("d1", "k")
+
+        assertTrue(result.exceptionOrNull() is ApiError.Client)
+    }
+
+    @Test
     fun `reorderFieldDefinitions sends a PUT of the full order and parses the response`() =
         runBlocking {
             server.enqueue(

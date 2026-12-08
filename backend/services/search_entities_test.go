@@ -158,9 +158,9 @@ func TestSearchEntities_LimitAndOffsetApplyPerSection(t *testing.T) {
 	assert.Equal(t, []string{"Limitco A", "Limitco B", "Limitco C"}, entNames(res.Entities), "equal ranks are ordered by name")
 }
 
-// Only the plaintext name column is indexed: core text (encrypted at rest),
-// custom field values and the other sensitivity-bearing content are not
-// findable, matching TestSearch_SecretSensitivityNotFindable.
+// Entity core text (encrypted at rest) and secret custom field values are not
+// findable, matching TestSearch_SecretSensitivityNotFindable. (Normal and
+// private custom-field values are searchable since #3158.)
 func TestSearchEntities_OnlyNameIsIndexedAndSecretIsOwnerVisible(t *testing.T) {
 	db := dbtest.New(t)
 	u := entUser(t, db, "ent-sens")

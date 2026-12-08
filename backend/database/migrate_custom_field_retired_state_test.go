@@ -67,6 +67,7 @@ func TestMigrationsAddCustomFieldRetiredState(t *testing.T) {
 	require.NoError(t, err, "the widened CHECK accepts field_definition/retire")
 
 	require.NoError(t, sqlDB.Close())
+	require.NoError(t, MigrateDown(dbPath)) // 000100_custom_field_search_fts
 	require.NoError(t, MigrateDown(dbPath)) // 000099
 
 	sqlDB2, err := sql.Open("sqlite", openDSN(dbPath))

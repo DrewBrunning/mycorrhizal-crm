@@ -771,4 +771,82 @@ class FieldDefinitionFormViewModelTest {
             // The server rejects a changed target; an edit never sends one.
             assertNull(slot.captured.target)
         }
+
+    private fun refusal(code: String, params: Map<String, Any?> = emptyMap()) = ApiError.Client(
+        400,
+        "english fallback",
+        reason = com.mycorrhizal.crm.model.network.ErrorReason(code, params)
+    )
+
+    private suspend fun kotlinx.coroutines.test.TestScope.saveEditExpecting(
+        failure: ApiError
+    ): FieldDefinitionFormViewModel {
+        coEvery { repository.get("d1") } returns Result.success(
+            FieldDefinition(id = "d1", label = "Size", key = "size", type = "string")
+        )
+        coEvery { repository.update(any(), any()) } returns Result.failure(failure)
+        val vm = editViewModel()
+        advanceUntilIdle()
+        vm.save()
+        advanceUntilIdle()
+        return vm
+    }
+
+    @Test
+    fun `a shape-immutable refusal is kept for the form, not flashed as a transient error`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val failure = refusal("contact_field_definition_shape_immutable")
+
+            val vm = saveEditExpecting(failure)
+
+            assertEquals(failure, vm.uiState.value.guardedEditRefusal)
+            assertNull(vm.uiState.value.error)
+            assertFalse(vm.uiState.value.isSaving)
+        }
+
+    @Test
+    fun `a constraints-incompatible refusal is kept and keeps only the count`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val failure = refusal(
+                "contact_field_definition_constraints_incompatible",
+                mapOf("count" to 3)
+            )
+
+            val vm = saveEditExpecting(failure)
+
+            val kept = vm.uiState.value.guardedEditRefusal as ApiError.Client
+            assertEquals(3, kept.reason?.params?.get("count"))
+        }
+
+    @Test
+    fun `other save failures stay transient errors and a retry clears a prior refusal`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = saveEditExpecting(refusal("contact_field_definition_shape_immutable"))
+            coEvery { repository.update(any(), any()) } returns
+                Result.failure(refusal("contact_field_definition_retired"))
+
+            vm.save()
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.guardedEditRefusal)
+            assertEquals(
+                "contact_field_definition_retired",
+                (vm.uiState.value.error as ApiError.Client).reason?.code
+            )
+        }
+
+    @Test
+    fun `a non-client error is never a guarded-edit refusal`() {
+        assertFalse(ApiError.Server(500, "x").isGuardedEditRefusal())
+        assertFalse(ApiError.Client(400, "x").isGuardedEditRefusal())
+    }
+
+    @Test
+    fun `a pending refusal does not make the form dirty`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val vm = saveEditExpecting(refusal("contact_field_definition_shape_immutable"))
+
+        assertFalse(vm.uiState.value.isDirty)
+    }
 }

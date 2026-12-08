@@ -112,6 +112,7 @@ unleash:
         - ^seafile_client\.go$
         - ^seafile_service\.go$
         - ^search_consistency_service\.go$
+        - ^search_custom_fields\.go$
         - ^search_service\.go$
         - ^self_contact\.go$
         - ^session_service\.go$

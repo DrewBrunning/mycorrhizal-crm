@@ -49,8 +49,20 @@ data class FieldDefinition(
      */
     val group: String = "",
     @Json(name = "created_at") val createdAt: String? = null,
-    @Json(name = "updated_at") val updatedAt: String? = null
-)
+    @Json(name = "updated_at") val updatedAt: String? = null,
+    /**
+     * ADR 0046: when the definition was retired, or null while it is active. Defaults to null so a
+     * server that predates the lifecycle (no key on the wire) decodes as all-active. Only the
+     * Settings list asks for retired rows (`include_retired=true`).
+     */
+    @Json(name = "retired_at") val retiredAt: String? = null
+) {
+    /** True once the definition is retired (ADR 0046): hidden from forms, restorable or purgeable. */
+    val isRetired: Boolean get() = !retiredAt.isNullOrBlank()
+}
+
+/** The definitions that forms, pickers and detail views may offer: retired ones never appear. */
+fun List<FieldDefinition>.activeOnly(): List<FieldDefinition> = filterNot { it.isRetired }
 
 /** Server-side limit on [FieldDefinition.group] / [FieldDefinitionInput.group], in characters. */
 const val FIELD_GROUP_MAX_LENGTH = 100

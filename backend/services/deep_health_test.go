@@ -158,3 +158,20 @@ func TestDeepHealthSnapshot_DatabaseDownIsUnhealthy(t *testing.T) {
 	assert.Equal(t, DeepStatusUnhealthy, h.Database.Status)
 	assert.Equal(t, DeepStatusUnhealthy, h.Status)
 }
+
+// A client that aborts /health mid-request (a browser navigating away, a
+// probe timing out) cancels the request context. That says nothing about the
+// database, so it must not read as "database unreachable" (issues #3363,
+// #3373: it 503'd and logged an error that failed the E2E log guard).
+func TestDeepHealthSnapshot_CanceledRequestContextIsNotDatabaseDown(t *testing.T) {
+	ResetDeepHealthCache()
+	defer ResetDeepHealthCache()
+	db := freshDB(t, "deep-canceled-ctx.db")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	h := DeepHealthSnapshot(ctx, db, config.Config{})
+	assert.Equal(t, DeepStatusOK, h.Database.Status)
+	assert.Equal(t, "healthy", h.Status)
+}
