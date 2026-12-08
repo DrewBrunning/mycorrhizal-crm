@@ -2,20 +2,15 @@ package middleware
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"io"
 	"net/http"
-	"time"
 
 	apperrors "mycorrhizal/errors"
 	"mycorrhizal/internal/clock"
-	"mycorrhizal/logger"
-	"mycorrhizal/models"
+	"mycorrhizal/internal/idempotency"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // IdempotencyKeyHeader is the request header a client sets to make a
@@ -28,12 +23,12 @@ const idempotencyReplayedHeader = "Idempotency-Replayed"
 
 // maxIdempotencyKeyLen bounds the client-supplied token. 255 is generous for a
 // UUID/ULID/random string and keeps the row small.
-const maxIdempotencyKeyLen = 255
+const maxIdempotencyKeyLen = idempotency.KeyMaxLen
 
 // maxCachedResponseBytes caps what is stored for replay. A create response is a
 // few KB; anything larger is not cached (the key is marked
 // terminal-but-unreplayable, never re-run) rather than bloating the table.
-const maxCachedResponseBytes = 256 << 10 // 256 KiB
+const maxCachedResponseBytes = idempotency.MaxCachedBytes // 256 KiB
 
 // idempotencyPendingTimeout bounds how long a claimed-but-unfinished key may be
 // reported as "in progress". No live request can outlive the HTTP server's
@@ -42,7 +37,7 @@ const maxCachedResponseBytes = 256 << 10 // 256 KiB
 // be in flight: it is one whose response store never landed. Such a row is
 // terminal (the handler's write already committed) and must not be re-run
 // (issue #995) — see ErrIdempotencyResultUnavailable.
-const idempotencyPendingTimeout = 10 * time.Minute
+const idempotencyPendingTimeout = idempotency.PendingTimeout
 
 // IdempotencyMiddleware implements the one CON-04 mechanism: a client-supplied
 // Idempotency-Key, the stored outcome of the request that first used it, and a
@@ -77,9 +72,8 @@ func IdempotencyMiddleware() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		if len(key) > maxIdempotencyKeyLen {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput(IdempotencyKeyHeader,
-				"must be at most 255 characters").WithReason(apperrors.ReasonCommonIdempotencyKeyTooLong, map[string]any{"max": maxIdempotencyKeyLen}))
+		if tooLong := idempotency.KeyTooLong(key); tooLong != nil {
+			apperrors.AbortWithError(c, tooLong)
 			return
 		}
 
@@ -106,62 +100,22 @@ func IdempotencyMiddleware() gin.HandlerFunc {
 		_ = c.Request.Body.Close()
 		c.Request.Body = io.NopCloser(bytes.NewReader(body))
 
-		requestPath := c.Request.URL.EscapedPath()
-		fingerprint := fingerprintRequest(c.Request.Method, c.Request.URL.RequestURI(), body)
-
+		// The claim/replay/settle logic is the shared idempotency service
+		// (issue #3349); the MCP write tools use the same functions.
 		now := clk.Now().UTC()
-		row := models.IdempotencyKey{
-			UserID:             userID,
-			Key:                key,
-			Method:             c.Request.Method,
-			Path:               requestPath,
-			RequestFingerprint: fingerprint,
-			State:              models.IdempotencyStatePending,
-			CreatedAt:          now,
-			UpdatedAt:          now,
-		}
-		claim := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&row)
-		if claim.Error != nil {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to record idempotency key").WithError(claim.Error))
+		claim, replay, claimErr := idempotency.ClaimKey(db, now, idempotency.Request{
+			UserID:      userID,
+			Key:         key,
+			Method:      c.Request.Method,
+			Path:        c.Request.URL.EscapedPath(),
+			Fingerprint: fingerprintRequest(c.Request.Method, c.Request.URL.RequestURI(), body),
+		})
+		if claimErr != nil {
+			apperrors.AbortWithError(c, claimErr)
 			return
 		}
-
-		if claim.RowsAffected == 0 {
-			// Someone else claimed this key first (an earlier attempt, or a
-			// concurrent retry). Serve from the stored outcome.
-			var existing models.IdempotencyKey
-			if err := db.Where("user_id = ? AND idempotency_key = ?", userID, key).First(&existing).Error; err != nil {
-				apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to load idempotency key").WithError(err))
-				return
-			}
-			if existing.RequestFingerprint != fingerprint {
-				apperrors.AbortWithError(c, apperrors.ErrIdempotencyKeyReused())
-				return
-			}
-			if existing.State != models.IdempotencyStateCompleted {
-				// A pending row is "still being processed" only while it can
-				// plausibly be in flight. Past idempotencyPendingTimeout it
-				// lost its response store (or the process died after
-				// claiming the key); the handler's write may already have
-				// committed, so this is terminal — never 409 "retry shortly"
-				// forever, and never a re-run (issue #995).
-				if existing.State == models.IdempotencyStatePending &&
-					now.Sub(existing.CreatedAt) <= idempotencyPendingTimeout {
-					apperrors.AbortWithError(c, apperrors.ErrIdempotencyInProgress())
-					return
-				}
-				apperrors.AbortWithError(c, apperrors.ErrIdempotencyResultUnavailable())
-				return
-			}
-			if existing.ResponseStatus == 0 {
-				// Completed, but no response was stored for replay: the
-				// terminal-but-unreplayable marker (issue #995). Re-running
-				// the handler would double-apply a write that already
-				// committed, so refuse rather than replay or re-run.
-				apperrors.AbortWithError(c, apperrors.ErrIdempotencyResultUnavailable())
-				return
-			}
-			replayStoredResponse(c, existing)
+		if replay != nil {
+			replayStoredResponse(c, replay)
 			return
 		}
 
@@ -171,61 +125,13 @@ func IdempotencyMiddleware() gin.HandlerFunc {
 		c.Next()
 		c.Writer = rc.ResponseWriter
 
-		status := rc.Status()
-		if status >= 200 && status < 300 {
-			if rc.body.Len() <= maxCachedResponseBytes {
-				upd := db.Model(&models.IdempotencyKey{}).
-					Where("id = ?", row.ID).
-					Updates(map[string]any{
-						"state":           models.IdempotencyStateCompleted,
-						"response_status": status,
-						"response_body":   rc.body.String(),
-						"updated_at":      clk.Now().UTC(),
-					})
-				if upd.Error != nil {
-					logger.FromContext(c).Error().Err(upd.Error).Msg("idempotency: failed to store response for replay")
-					markTerminalUnreplayable(c, db, row.ID, clk.Now())
-				}
-				return
-			}
-			// A 2xx whose body is too large to cache. The handler's write
-			// committed; dropping the key here would let a retry re-run the
-			// handler and double-apply (issue #995), so mark it terminal
-			// instead of caching the oversized body.
-			logger.FromContext(c).Warn().Int("bytes", rc.body.Len()).
-				Msg("idempotency: response too large to cache; marking key terminal")
-			markTerminalUnreplayable(c, db, row.ID, clk.Now())
+		// Only a 2xx is stored; any other status drops the pending claim so a
+		// corrected retry re-runs the handler rather than replaying a failure.
+		if status := rc.Status(); status >= 200 && status < 300 {
+			claim.Complete(db, clk.Now(), status, rc.body.String())
 			return
 		}
-
-		// Non-2xx: drop the pending row so a corrected retry re-runs the
-		// handler rather than replaying a failure (or getting stuck as
-		// permanently "in progress").
-		if err := db.Where("id = ?", row.ID).Delete(&models.IdempotencyKey{}).Error; err != nil {
-			logger.FromContext(c).Error().Err(err).Msg("idempotency: failed to drop pending row after non-2xx")
-		}
-	}
-}
-
-// markTerminalUnreplayable flips a claimed key to the terminal-but-unreplayable
-// outcome: state=completed with response_status=0 and no stored body. A later
-// retry is answered IDEMPOTENCY_RESULT_UNAVAILABLE instead of re-running the
-// handler (whose write already committed) or being told "in progress" until the
-// TTL purge, after which a retry would double-apply (issue #995).
-//
-// It is a raw UPDATE, not a model save: it must repair the row even when the
-// failure was in the GORM response-store path, and it deliberately touches only
-// the state columns. The `response_status = 0` predicate means it can never
-// clobber a response the primary store actually wrote (the ambiguous case where
-// the UPDATE committed but the driver still returned an error). Best-effort: if
-// it also fails the row stays pending, and the bounded pending-timeout read path
-// above still refuses to re-run it.
-func markTerminalUnreplayable(c *gin.Context, db *gorm.DB, id uint, now time.Time) {
-	res := db.Exec(
-		"UPDATE idempotency_keys SET state = ?, response_status = 0, response_body = '', updated_at = ? WHERE id = ? AND response_status = 0",
-		models.IdempotencyStateCompleted, now.UTC(), id)
-	if res.Error != nil {
-		logger.FromContext(c).Error().Err(res.Error).Msg("idempotency: failed to mark key terminal after response-store failure")
+		claim.Release(db)
 	}
 }
 
@@ -234,19 +140,13 @@ func markTerminalUnreplayable(c *gin.Context, db *gorm.DB, id uint, now time.Tim
 // query — never the route template, which erases path parameters), and the raw
 // body.
 func fingerprintRequest(method, path string, body []byte) string {
-	h := sha256.New()
-	h.Write([]byte(method))
-	h.Write([]byte{'\n'})
-	h.Write([]byte(path))
-	h.Write([]byte{'\n'})
-	h.Write(body)
-	return hex.EncodeToString(h.Sum(nil))
+	return idempotency.FingerprintRequest(method, path, body)
 }
 
-func replayStoredResponse(c *gin.Context, row models.IdempotencyKey) {
+func replayStoredResponse(c *gin.Context, row *idempotency.Replay) {
 	c.Header(idempotencyReplayedHeader, "true")
 	c.Header("Content-Type", "application/json; charset=utf-8")
-	c.String(row.ResponseStatus, "%s", row.ResponseBody)
+	c.String(row.Status, "%s", row.Body)
 	c.Abort()
 }
 
