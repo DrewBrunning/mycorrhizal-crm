@@ -45,5 +45,140 @@
       "external_activity": "Actividad externa",
       "gift": "Regalo"
     }
+  },
+  "contactMarkdown": {
+    "unnamed": "Contacto sin nombre",
+    "statusLabel": "Estado",
+    "status": {
+      "me": "Soy yo",
+      "favourite": "Favorito",
+      "archived": "Archivado",
+      "deceased": "Fallecido"
+    },
+    "notes": "Notas",
+    "section": {
+      "names": "Nombres",
+      "contactMethods": "Medios de contacto",
+      "addresses": "Direcciones",
+      "work": "Trabajo",
+      "organisations": "Organizaciones",
+      "places": "Lugares",
+      "pets": "Mascotas",
+      "dates": "Fechas importantes",
+      "profile": "Perfil",
+      "interests": "Intereses y experiencia",
+      "customFields": "Campos personalizados",
+      "relationships": "Relaciones",
+      "timeline": "Cronología",
+      "reminders": "Recordatorios",
+      "cadence": "Frecuencia de contacto",
+      "preferences": "Preferencias",
+      "gifts": "Regalos",
+      "occasions": "Ocasiones",
+      "attachments": "Archivos adjuntos"
+    },
+    "name": {
+      "full": "Nombre completo",
+      "nickname": "Apodo",
+      "title": "Título",
+      "given": "Nombre",
+      "given2": "Segundo nombre",
+      "surname": "Apellido",
+      "surname2": "Segundo apellido",
+      "credential": "Credenciales",
+      "generation": "Generación",
+      "other": "Nombre"
+    },
+    "context": {
+      "private": "Casa",
+      "work": "Trabajo",
+      "billing": "Facturación",
+      "delivery": "Entrega"
+    },
+    "method": {
+      "email": "Correo electrónico",
+      "phone": "Teléfono",
+      "messaging": "Mensajería",
+      "social": "Perfil social",
+      "online": "En línea",
+      "link": "Enlace"
+    },
+    "work": {
+      "title": "Cargo",
+      "role": "Rol"
+    },
+    "entity": {
+      "primary": "principal",
+      "species": "Especie",
+      "breed": "Raza",
+      "born": "Nacimiento",
+      "died": "Fallecimiento",
+      "address": "Dirección",
+      "website": "Sitio web"
+    },
+    "anniversary": {
+      "birth": "Cumpleaños",
+      "wedding": "Aniversario de boda",
+      "death": "Fecha de fallecimiento",
+      "other": "Fecha"
+    },
+    "profile": {
+      "gender": "Género",
+      "pronouns": "Pronombres",
+      "languages": "Idiomas",
+      "howWeMet": "Cómo nos conocimos",
+      "workInformation": "Información laboral",
+      "contactInformation": "Información de contacto",
+      "circles": "Círculos",
+      "tags": "Etiquetas",
+      "keywords": "Palabras clave"
+    },
+    "interest": {
+      "hobby": "Afición",
+      "interest": "Interés",
+      "expertise": "Experiencia",
+      "other": "Interés"
+    },
+    "level": {
+      "high": "alto",
+      "medium": "medio",
+      "low": "bajo"
+    },
+    "timeline": {
+      "note": "Nota",
+      "activity": "Actividad",
+      "lifeEvent": "Evento vital",
+      "location": "Ubicación",
+      "with": "Con"
+    },
+    "recurrence": {
+      "weekly": "semanal",
+      "monthly": "mensual",
+      "quarterly": "trimestral",
+      "six-months": "semestral",
+      "yearly": "anual"
+    },
+    "reminder": {
+      "completed": "completado"
+    },
+    "cadence": {
+      "every": "Cada {{days}} días",
+      "qualifying": "Cuenta para la frecuencia"
+    },
+    "gift": {
+      "idea": "Idea",
+      "purchased": "Comprado",
+      "given": "Regalado",
+      "received": "Recibido"
+    },
+    "occasion": {
+      "anchor": "cada año el {{date}}",
+      "lead": "recordatorio {{days}} días antes",
+      "inactive": "inactivo"
+    },
+    "value": {
+      "yes": "Sí",
+      "no": "No"
+    }
   }
 }

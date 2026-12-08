@@ -1,0 +1,130 @@
+package services
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"mycorrhizal/contactmodel"
+	"mycorrhizal/i18n"
+	"mycorrhizal/internal/dbtest"
+	"mycorrhizal/models"
+)
+
+func mdSeed(t *testing.T) (*markdownBuilder, models.User, models.Contact) {
+	t.Helper()
+	db := dbtest.New(t)
+	user := models.User{Username: "md", Password: "password123", Email: "md@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	c := models.Contact{UserID: user.ID, Firstname: "Ada"}
+	require.NoError(t, db.Create(&c).Error)
+	return &markdownBuilder{db: db, userID: user.ID, contact: &c, lang: "en", includeSensitive: true, doc: nil}, user, c
+}
+
+func TestFieldValueStrings(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	b := &markdownBuilder{lang: "en"}
+	cases := map[string][]string{
+		`"x"`:                {"x"},
+		`""`:                 nil,
+		`null`:               nil,
+		`true`:               {"Yes"},
+		`false`:              {"No"},
+		`3`:                  {"3"},
+		`3.25`:               {"3.25"},
+		`["a", "", 2, null]`: {"a", "2"},
+		`{"k":"v"}`:          {`{"k":"v"}`},
+		`not json`:           nil,
+	}
+	for raw, want := range cases {
+		assert.Equal(t, want, b.fieldValueStrings(json.RawMessage(raw)), raw)
+	}
+	b.lang = "fr"
+	assert.Equal(t, []string{"Oui"}, b.fieldValueStrings(json.RawMessage(`true`)))
+}
+
+func TestBuildContactMarkdown_ShapesEveryScopedSource(t *testing.T) {
+	b, user, c := mdSeed(t)
+	db := b.db
+	uid := c.VCardUID
+
+	// tags + circles
+	tag := models.Tag{UserID: user.ID, Name: "vip"}
+	require.NoError(t, db.Create(&tag).Error)
+	require.NoError(t, db.Create(&models.ContactTag{UserID: user.ID, TagID: tag.ID, ContactVCardUID: uid}).Error)
+
+	// a field definition with no stored value is skipped
+	def := models.FieldDefinition{UserID: user.ID, Label: "Unset", Key: "unset", Target: models.FieldDefinitionTargetContact, Type: models.FieldTypeText, Projection: "internal-only", Sensitivity: "normal"}
+	require.NoError(t, db.Create(&def).Error)
+
+	// an edge whose other endpoint is not a live contact of the owner is skipped
+	require.NoError(t, db.Create(&models.RelationshipEdge{UserID: user.ID, SourceID: uid, TargetID: "00000000-0000-4000-8000-000000000000", Type: "friend_of", Source: "user-confirmed", Status: "confirmed", Confidence: 1}).Error)
+
+	// a link whose entity is hidden by sensitivity is skipped when scope is normal
+	ent := models.Entity{UserID: user.ID, Kind: models.EntityKindOrganisation, Name: "Secret Org", Sensitivity: "secret"}
+	require.NoError(t, ent.SetCore(&models.OrganisationCore{Organization: contactmodel.Organization{Name: "Secret Org"}}))
+	require.NoError(t, db.Create(&ent).Error)
+	require.NoError(t, db.Create(&models.ContactEntityLink{UserID: user.ID, ContactVCardUID: uid, EntityID: ent.ID, Kind: "organisation", Role: "employee", Sensitivity: "normal"}).Error)
+
+	// preferences: hobby (rendered under Interests) is skipped, dislike and level are kept
+	lvl := "high"
+	require.NoError(t, db.Create(&models.Preference{UserID: user.ID, EntityID: uid, Category: models.PreferenceCategoryHobby, Value: "Chess", Sensitivity: "normal"}).Error)
+	require.NoError(t, db.Create(&models.Preference{UserID: user.ID, EntityID: uid, Category: models.PreferenceCategoryHobby, Key: models.PreferenceKeyDislike, Value: "Golf", Sensitivity: "normal"}).Error)
+	require.NoError(t, db.Create(&models.Preference{UserID: user.ID, EntityID: uid, Category: "food", Value: "Tea", Level: &lvl, Sensitivity: "normal"}).Error)
+
+	// occasion anchor is only used when month and day are both set
+	m, d := 12, 25
+	require.NoError(t, db.Create(&models.OccasionObligation{UserID: user.ID, EntityID: uid, Kind: "custom", Label: "Anchored", Active: true, AnchorMonth: &m, AnchorDay: &d, Sensitivity: "normal"}).Error)
+	require.NoError(t, db.Create(&models.OccasionObligation{UserID: user.ID, EntityID: uid, Kind: "custom", Label: "Half", Active: true, AnchorMonth: &m, Sensitivity: "normal"}).Error)
+
+	out, err := BuildContactMarkdown(db, user.ID, &c, "", false)
+	require.NoError(t, err)
+	assert.Equal(t, "en", out.Language)
+	assert.Equal(t, "Ada", out.DisplayName)
+	md := out.Markdown
+	assert.Contains(t, md, "- **Tags:** vip")
+	assert.NotContains(t, md, "Unset")
+	assert.NotContains(t, md, "Secret Org")
+	assert.Equal(t, 1, strings.Count(md, "Chess"), "a hobby appears once, under Interests")
+	assert.NotContains(t, md, "**hobby:**")
+	assert.Contains(t, md, "- **hobby / dislike:** Golf")
+	assert.Equal(t, 1, strings.Count(md, "vip"), "a tag is not repeated as a keyword")
+	assert.Contains(t, md, "- **food:** Tea (high)")
+	assert.Contains(t, md, "- **Anchored** — every year on --12-25")
+	assert.Contains(t, md, "- **Half**\n")
+	assert.NotContains(t, md, "friend of")
+}
+
+func TestBuildContactMarkdown_ContactNamesFailureSurfaces(t *testing.T) {
+	b, _, _ := mdSeed(t)
+	dbtest.HideTable(t, b.db, "contacts")
+	_, err := b.contactNames([]string{"x"})
+	assert.Error(t, err)
+	names, err := b.contactNames(nil)
+	assert.NoError(t, err)
+	assert.Empty(t, names)
+}
+
+func TestBuildContactMarkdown_UnknownUserIsAnError(t *testing.T) {
+	db := dbtest.New(t)
+	_, err := BuildContactMarkdown(db, 424242, &models.Contact{}, "", false)
+	assert.Error(t, err)
+}
+
+func TestBuildContactMarkdown_MeMarkerAndLanguageFallback(t *testing.T) {
+	b, user, c := mdSeed(t)
+	require.NoError(t, b.db.Model(&models.User{}).Where("id = ?", user.ID).Updates(map[string]any{"self_contact_vcard_uid": c.VCardUID, "language": "zz"}).Error)
+	out, err := BuildContactMarkdown(b.db, user.ID, &c, "", false)
+	require.NoError(t, err)
+	assert.Contains(t, out.Markdown, "- **Status:** This is me")
+	assert.Equal(t, "en", out.Language)
+}
+
+func TestMarkdownDisplayName(t *testing.T) {
+	assert.Equal(t, "Dr Ada M Lovelace Jr", markdownDisplayName(&models.Contact{Prefix: "Dr", Firstname: "Ada", MiddleName: "M", Lastname: "Lovelace", Suffix: "Jr"}))
+	assert.Equal(t, "Ada", markdownDisplayName(&models.Contact{Firstname: "Ada"}))
+	assert.Equal(t, "", markdownDisplayName(&models.Contact{}))
+}

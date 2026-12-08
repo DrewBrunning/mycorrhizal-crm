@@ -239,8 +239,45 @@ and the 15-minute expiry are enforced server-side.
 |---|---|---|
 | `GET` | `/export` | Download all data as CSV |
 | `GET` | `/export/vcf` | Download all contacts as VCF (includes photos) |
+| `GET` | `/contacts/:id/export.md` | Download one contact as a Markdown document (`text/markdown`, `Content-Disposition: attachment; filename="<name>.md"`). See [Contact Markdown export](#contact-markdown-export) |
 | `GET` | `/export/account` | Download the full-fidelity, re-importable account bundle (JSON; every sensitivity level and suggested rows included; size limit in the `X-Mycorrhizal-Bundle-Max-Bytes` header) |
 | `POST` | `/import/mycorrhizal/upload` | Upload an account bundle; also `/import/mycorrhizal/fetch`, `/status`, `/preview`, `/confirm`, `/cancel` for the source-import flow |
+
+#### Contact Markdown export
+
+`GET /api/v1/contacts/:id/export.md` renders one contact you own as a self-contained Markdown
+document ([#3154](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3154)) for printing,
+pasting into a note, or handing to an assistant.
+
+- **Query:** `include_sensitive=true` (or `1`) adds private/secret rows. It is the same opt-in as
+  every other outward-copy surface; any other value, or none, excludes them. Exclusion happens in
+  the queries (custom fields, relationships, preferences, occasions, linked organisations/places/
+  pets) and in the Card projection (addresses, hobby interests). The web download sends it for the
+  owner's own copy; a client acting for a restricted scope (the Android default, an MCP tool)
+  omits it.
+- **Response:** `200`, `Content-Type: text/markdown; charset=utf-8`, `Content-Disposition:
+  attachment; filename="<ascii>.md"; filename*=UTF-8''<utf8>.md`, `Content-Language` (the language of
+  the headings), `Cache-Control: no-store`. The filename is made safe for common filesystems
+  (separators and `\/:*?"<>|` become `-`, control characters dropped, dots/spaces trimmed, Windows
+  device names prefixed `contact-`, 80-byte cap, `contact` when nothing is left).
+- **Errors:** `400` for a non-integer id; `404` for another account's contact, an unknown id or a
+  deleted contact, with no document and no `Content-Disposition`. Share links never offer it.
+- **Language:** headings and labels follow the signed-in user's stored language (`en`, `de`, `it`,
+  `es`, `fr`; anything else falls back to English) via the server `i18n` bundle
+  (`backend/i18n/locales`, keys under `contactMarkdown.`). User content is never translated.
+  Relationship type names are the stored role token with underscores replaced by spaces
+  (for example `parent of`); they are not localised.
+- **Content rules:** a section with nothing to say is omitted; partial dates keep their precision
+  (`2001-02`, `--02-29`, `2001`), never an invented day or year; no internal ids, stored file names
+  or UIDs appear; retired custom-field definitions are excluded; attachments are listed by name,
+  type and size and never embedded; every user value is escaped so Markdown syntax renders as
+  literal text. The timeline is complete (not the 5-item preview of the detail composite).
+- **Same bytes everywhere:** the renderer is one shared package (`backend/contactmarkdown`), so the
+  same contact, reader language and `include_sensitive` value produce the same text for every
+  surface that returns it.
+- **Audit:** a successful export is logged for operators (contact id and scope only). Recording it
+  in the user-visible audit journal is tracked separately because it needs an `audit_events`
+  operation migration.
 
 ### Feeds
 

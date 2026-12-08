@@ -45,5 +45,140 @@
       "external_activity": "Attività esterna",
       "gift": "Regalo"
     }
+  },
+  "contactMarkdown": {
+    "unnamed": "Contatto senza nome",
+    "statusLabel": "Stato",
+    "status": {
+      "me": "Sono io",
+      "favourite": "Preferito",
+      "archived": "Archiviato",
+      "deceased": "Deceduto"
+    },
+    "notes": "Note",
+    "section": {
+      "names": "Nomi",
+      "contactMethods": "Recapiti",
+      "addresses": "Indirizzi",
+      "work": "Lavoro",
+      "organisations": "Organizzazioni",
+      "places": "Luoghi",
+      "pets": "Animali domestici",
+      "dates": "Date importanti",
+      "profile": "Profilo",
+      "interests": "Interessi e competenze",
+      "customFields": "Campi personalizzati",
+      "relationships": "Relazioni",
+      "timeline": "Cronologia",
+      "reminders": "Promemoria",
+      "cadence": "Cadenza dei contatti",
+      "preferences": "Preferenze",
+      "gifts": "Regali",
+      "occasions": "Occasioni",
+      "attachments": "Allegati"
+    },
+    "name": {
+      "full": "Nome completo",
+      "nickname": "Soprannome",
+      "title": "Titolo",
+      "given": "Nome",
+      "given2": "Secondo nome",
+      "surname": "Cognome",
+      "surname2": "Secondo cognome",
+      "credential": "Qualifiche",
+      "generation": "Suffisso generazionale",
+      "other": "Nome"
+    },
+    "context": {
+      "private": "Casa",
+      "work": "Lavoro",
+      "billing": "Fatturazione",
+      "delivery": "Consegna"
+    },
+    "method": {
+      "email": "E-mail",
+      "phone": "Telefono",
+      "messaging": "Messaggistica",
+      "social": "Profilo social",
+      "online": "Online",
+      "link": "Link"
+    },
+    "work": {
+      "title": "Qualifica",
+      "role": "Ruolo"
+    },
+    "entity": {
+      "primary": "principale",
+      "species": "Specie",
+      "breed": "Razza",
+      "born": "Nato",
+      "died": "Morto",
+      "address": "Indirizzo",
+      "website": "Sito web"
+    },
+    "anniversary": {
+      "birth": "Compleanno",
+      "wedding": "Anniversario di matrimonio",
+      "death": "Data del decesso",
+      "other": "Data"
+    },
+    "profile": {
+      "gender": "Genere",
+      "pronouns": "Pronomi",
+      "languages": "Lingue",
+      "howWeMet": "Come ci siamo conosciuti",
+      "workInformation": "Informazioni di lavoro",
+      "contactInformation": "Informazioni di contatto",
+      "circles": "Cerchie",
+      "tags": "Tag",
+      "keywords": "Parole chiave"
+    },
+    "interest": {
+      "hobby": "Hobby",
+      "interest": "Interesse",
+      "expertise": "Competenza",
+      "other": "Interesse"
+    },
+    "level": {
+      "high": "alto",
+      "medium": "medio",
+      "low": "basso"
+    },
+    "timeline": {
+      "note": "Nota",
+      "activity": "Attività",
+      "lifeEvent": "Evento di vita",
+      "location": "Luogo",
+      "with": "Con"
+    },
+    "recurrence": {
+      "weekly": "settimanale",
+      "monthly": "mensile",
+      "quarterly": "trimestrale",
+      "six-months": "semestrale",
+      "yearly": "annuale"
+    },
+    "reminder": {
+      "completed": "completato"
+    },
+    "cadence": {
+      "every": "Ogni {{days}} giorni",
+      "qualifying": "Conta per la cadenza"
+    },
+    "gift": {
+      "idea": "Idea",
+      "purchased": "Acquistato",
+      "given": "Regalato",
+      "received": "Ricevuto"
+    },
+    "occasion": {
+      "anchor": "ogni anno il {{date}}",
+      "lead": "promemoria {{days}} giorni prima",
+      "inactive": "non attivo"
+    },
+    "value": {
+      "yes": "Sì",
+      "no": "No"
+    }
   }
 }

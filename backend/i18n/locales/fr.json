@@ -45,5 +45,140 @@
       "external_activity": "Activité externe",
       "gift": "Cadeau"
     }
+  },
+  "contactMarkdown": {
+    "unnamed": "Contact sans nom",
+    "statusLabel": "Statut",
+    "status": {
+      "me": "C'est moi",
+      "favourite": "Favori",
+      "archived": "Archivé",
+      "deceased": "Décédé"
+    },
+    "notes": "Notes",
+    "section": {
+      "names": "Noms",
+      "contactMethods": "Moyens de contact",
+      "addresses": "Adresses",
+      "work": "Travail",
+      "organisations": "Organisations",
+      "places": "Lieux",
+      "pets": "Animaux de compagnie",
+      "dates": "Dates importantes",
+      "profile": "Profil",
+      "interests": "Centres d'intérêt et expertise",
+      "customFields": "Champs personnalisés",
+      "relationships": "Relations",
+      "timeline": "Chronologie",
+      "reminders": "Rappels",
+      "cadence": "Fréquence de contact",
+      "preferences": "Préférences",
+      "gifts": "Cadeaux",
+      "occasions": "Occasions",
+      "attachments": "Pièces jointes"
+    },
+    "name": {
+      "full": "Nom complet",
+      "nickname": "Surnom",
+      "title": "Titre",
+      "given": "Prénom",
+      "given2": "Deuxième prénom",
+      "surname": "Nom de famille",
+      "surname2": "Deuxième nom de famille",
+      "credential": "Titres",
+      "generation": "Génération",
+      "other": "Nom"
+    },
+    "context": {
+      "private": "Domicile",
+      "work": "Travail",
+      "billing": "Facturation",
+      "delivery": "Livraison"
+    },
+    "method": {
+      "email": "E-mail",
+      "phone": "Téléphone",
+      "messaging": "Messagerie",
+      "social": "Profil social",
+      "online": "En ligne",
+      "link": "Lien"
+    },
+    "work": {
+      "title": "Poste",
+      "role": "Rôle"
+    },
+    "entity": {
+      "primary": "principal",
+      "species": "Espèce",
+      "breed": "Race",
+      "born": "Naissance",
+      "died": "Décès",
+      "address": "Adresse",
+      "website": "Site web"
+    },
+    "anniversary": {
+      "birth": "Anniversaire de naissance",
+      "wedding": "Anniversaire de mariage",
+      "death": "Date de décès",
+      "other": "Date"
+    },
+    "profile": {
+      "gender": "Genre",
+      "pronouns": "Pronoms",
+      "languages": "Langues",
+      "howWeMet": "Comment nous nous sommes rencontrés",
+      "workInformation": "Informations professionnelles",
+      "contactInformation": "Informations de contact",
+      "circles": "Cercles",
+      "tags": "Étiquettes",
+      "keywords": "Mots-clés"
+    },
+    "interest": {
+      "hobby": "Loisir",
+      "interest": "Centre d'intérêt",
+      "expertise": "Expertise",
+      "other": "Centre d'intérêt"
+    },
+    "level": {
+      "high": "élevé",
+      "medium": "moyen",
+      "low": "faible"
+    },
+    "timeline": {
+      "note": "Note",
+      "activity": "Activité",
+      "lifeEvent": "Événement de vie",
+      "location": "Lieu",
+      "with": "Avec"
+    },
+    "recurrence": {
+      "weekly": "hebdomadaire",
+      "monthly": "mensuel",
+      "quarterly": "trimestriel",
+      "six-months": "semestriel",
+      "yearly": "annuel"
+    },
+    "reminder": {
+      "completed": "terminé"
+    },
+    "cadence": {
+      "every": "Tous les {{days}} jours",
+      "qualifying": "Compte pour la fréquence"
+    },
+    "gift": {
+      "idea": "Idée",
+      "purchased": "Acheté",
+      "given": "Offert",
+      "received": "Reçu"
+    },
+    "occasion": {
+      "anchor": "chaque année le {{date}}",
+      "lead": "rappel {{days}} jours avant",
+      "inactive": "inactif"
+    },
+    "value": {
+      "yes": "Oui",
+      "no": "Non"
+    }
   }
 }
