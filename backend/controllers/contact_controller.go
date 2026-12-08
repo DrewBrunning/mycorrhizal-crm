@@ -804,7 +804,7 @@ func preloadUserReminders(userID uint) func(*gorm.DB) *gorm.DB {
 }
 
 func UpdateContact(c *gin.Context) {
-	id, ok := requirePathUintID(c, "id")
+	idNum, ok := requirePathUint(c, "id")
 	if !ok {
 		return
 	}
@@ -827,8 +827,7 @@ func UpdateContact(c *gin.Context) {
 	// tool (issue #3352). Order: 404, CON-01 If-Match 412 (ADR 0008; no-op
 	// without the header), record validation, UID immutability (#2054),
 	// services.SaveContact (shared with the CardDAV PUT, issue #2255).
-	idNum, _ := strconv.ParseUint(id, 10, 64) // requirePathUintID validated it
-	updated, appErr := services.UpdateContactFromRecord(c.Request.Context(), db, currentConfig(c), userID, uint(idNum), c.GetHeader("If-Match"), *input, services.ContactUpdateOptions{})
+	updated, appErr := services.UpdateContactFromRecord(c.Request.Context(), db, currentConfig(c), userID, idNum, c.GetHeader("If-Match"), *input, services.ContactUpdateOptions{})
 	if appErr != nil {
 		apperrors.AbortWithError(c, appErr)
 		return
@@ -1040,7 +1039,7 @@ func UnarchiveContact(c *gin.Context) {
 // propagates through the T17 ?since= change feed and CardDAV sync — exactly
 // what ArchiveContact already relies on.
 func FavoriteContact(c *gin.Context) {
-	id, ok := requirePathUintID(c, "id")
+	idNum, ok := requirePathUint(c, "id")
 	if !ok {
 		return
 	}
@@ -1051,8 +1050,7 @@ func FavoriteContact(c *gin.Context) {
 		return
 	}
 
-	idNum, _ := strconv.ParseUint(id, 10, 64) // requirePathUintID validated it
-	contact, appErr := services.SetContactFavorite(db, userID, uint(idNum), true)
+	contact, appErr := services.SetContactFavorite(db, userID, idNum, true)
 	if appErr != nil {
 		apperrors.AbortWithError(c, appErr)
 		return
@@ -1063,7 +1061,7 @@ func FavoriteContact(c *gin.Context) {
 // UnfavoriteContact clears the favorite flag (issue #173). Same `Update`
 // (hooks firing) discipline as FavoriteContact.
 func UnfavoriteContact(c *gin.Context) {
-	id, ok := requirePathUintID(c, "id")
+	idNum, ok := requirePathUint(c, "id")
 	if !ok {
 		return
 	}
@@ -1074,8 +1072,7 @@ func UnfavoriteContact(c *gin.Context) {
 		return
 	}
 
-	idNum, _ := strconv.ParseUint(id, 10, 64) // requirePathUintID validated it
-	contact, appErr := services.SetContactFavorite(db, userID, uint(idNum), false)
+	contact, appErr := services.SetContactFavorite(db, userID, idNum, false)
 	if appErr != nil {
 		apperrors.AbortWithError(c, appErr)
 		return
