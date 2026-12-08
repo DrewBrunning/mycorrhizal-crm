@@ -159,6 +159,7 @@
     "controllers/mcp_call_recorder.go": 94.68,
     "controllers/mcp_contact_write.go": 93.41,
     "controllers/mcp_controller.go": 97.44,
+    "controllers/mcp_note_activity_write.go": 95.89,
     "controllers/mcp_registry.go": 99.05,
     "controllers/meerkat_import_controller.go": 87.5,
     "controllers/metrics_controller.go": 94.74,

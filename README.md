@@ -128,7 +128,7 @@ The optional **GeoPulse** integration turns a day of your self-hosted
 a date, review the places, choose who you were with, and nothing is stored until you confirm - see
 [Settings](https://drewbrunning.github.io/mycorrhizal-crm/settings.html#geopulse-connection).
 
-An **MCP server** at `/mcp` lets an AI assistant such as Claude read your CRM data (and, with a write-scoped token, create and update contacts) with the
+An **MCP server** at `/mcp` lets an AI assistant such as Claude read your CRM data (and, with a write-scoped token, create and update contacts, notes and activities) with the
 same per-user API token as the REST API, with private and secret data withheld unless a call opts in -
 see [MCP server](https://drewbrunning.github.io/mycorrhizal-crm/mcp.html).
 

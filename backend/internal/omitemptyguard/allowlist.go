@@ -68,6 +68,7 @@ var Allowlist = map[string]string{
 	"CadencePolicyInput.QualifyingTypes":    "request-only DTO (POST/PUT cadence-policy body); never returned in a response",
 	"ExternalActivityInput.Payload":         "request-only DTO (POST/PUT external-activity body); never returned in a response",
 	"FieldDefinitionMigrationInput.Mapping": "request-only DTO (POST /field-definitions/{id}/migrate[/preview] body); never returned in a response",
+	"mcpActivityBody.ContactIDs":            "request-only MCP tool input (create_activity/update_activity); never returned in a response",
 
 	// CadencePolicy.QualifyingTypes / LifeEvent.RelatedEntityIDs are a
 	// single record's own persisted JSON-array column (`serializer:json`),

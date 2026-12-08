@@ -71,6 +71,7 @@ unleash:
         - ^mcp_call_recorder\.go$
         - ^mcp_contact_write\.go$
         - ^mcp_controller\.go$
+        - ^mcp_note_activity_write\.go$
         - ^mcp_registry\.go$
         - ^meerkat_import_controller\.go$
         - ^metrics_controller\.go$
