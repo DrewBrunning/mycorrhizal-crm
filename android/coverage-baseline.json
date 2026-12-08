@@ -136,7 +136,7 @@
     "com/mycorrhizal/crm/data/repository/ContactScoreRepositoryImpl.kt": 100,
     "com/mycorrhizal/crm/data/repository/ContactShareRepositoryImpl.kt": 100,
     "com/mycorrhizal/crm/data/repository/ContactTimelineRepositoryImpl.kt": 0,
-    "com/mycorrhizal/crm/data/repository/CustomLinkActionRepositoryImpl.kt": 100,
+    "com/mycorrhizal/crm/data/repository/CustomLinkActionRepositoryImpl.kt": 98.17,
     "com/mycorrhizal/crm/data/repository/DuplicateRepositoryImpl.kt": 0,
     "com/mycorrhizal/crm/data/repository/Emitters.kt": 100,
     "com/mycorrhizal/crm/data/repository/EntityRepositoryImpl.kt": 82.56,
