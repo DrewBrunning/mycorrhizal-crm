@@ -179,8 +179,16 @@ func cachedDeepHealthSection(ctx context.Context, db *gorm.DB, cfg config.Config
 	return val
 }
 
+// deepHealthProbeTimeout bounds the live database read probe.
+const deepHealthProbeTimeout = 5 * time.Second
+
 // liveDatabaseReadCheck is the only facet that can 503 the endpoint.
 func liveDatabaseReadCheck(ctx context.Context, db *gorm.DB) HealthCheckDetail {
+	// A client that aborts the request (navigates away, probe timeout) cancels
+	// ctx; that is not a database fault, so probe on a detached, bounded
+	// context rather than 503ing and logging an error (issues #3363, #3373).
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deepHealthProbeTimeout)
+	defer cancel()
 	sqlDB, err := db.DB()
 	if err != nil {
 		logger.Error().Err(err).Msg("deep health: no database handle")
@@ -191,7 +199,7 @@ func liveDatabaseReadCheck(ctx context.Context, db *gorm.DB) HealthCheckDetail {
 		return HealthCheckDetail{Status: DeepStatusUnhealthy, Reason: "database unreachable"}
 	}
 	var one int
-	if err := db.Raw("SELECT 1").Scan(&one).Error; err != nil {
+	if err := db.WithContext(ctx).Raw("SELECT 1").Scan(&one).Error; err != nil {
 		logger.Error().Err(err).Msg("deep health: database read probe failed")
 		return HealthCheckDetail{Status: DeepStatusUnhealthy, Reason: "database read failed"}
 	}
