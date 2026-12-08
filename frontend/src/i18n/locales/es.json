@@ -1992,11 +1992,29 @@
       "add": "Agregar",
       "moveUp": "Mover {{name}} hacia arriba",
       "moveDown": "Mover {{name}} hacia abajo",
-      "deleteDialog": {
-        "title": "Eliminar Campo Personalizado",
-        "message": "¿Estás seguro de que quieres eliminar el campo \"{{fieldName}}\"? Esto elimina de forma permanente los valores guardados en este campo en todos los contactos y no se puede deshacer.",
+      "retire": "Retirar",
+      "retireAria": "Retirar {{name}}",
+      "retireDialog": {
+        "title": "Retirar campo",
+        "message": "¿Retirar «{{fieldName}}»? Desaparece de los formularios, la búsqueda y las exportaciones, pero se conservan todos los valores. Puedes restaurarlo cuando quieras desde Campos retirados.",
         "cancel": "Cancelar",
-        "confirm": "Eliminar"
+        "confirm": "Retirar"
+      },
+      "retired": {
+        "title": "Campos retirados",
+        "description": "Los campos retirados se ocultan en todas partes, pero conservan sus valores. Restaura uno para recuperarlo o elimínalo definitivamente.",
+        "restore": "Restaurar",
+        "restoreAria": "Restaurar {{name}}",
+        "purge": "Eliminar definitivamente",
+        "purgeAria": "Eliminar {{name}} definitivamente"
+      },
+      "purgeDialog": {
+        "title": "Eliminar campo definitivamente",
+        "warning": "Al eliminar «{{fieldName}}» definitivamente se borran el campo y todos los valores guardados en él, en todos los registros. No se puede deshacer.",
+        "backupHint": "Considera exportar antes los datos de tu cuenta. Después escribe la clave del campo para confirmar.",
+        "confirmLabel": "Escribe {{key}} para confirmar",
+        "cancel": "Cancelar",
+        "confirm": "Eliminar definitivamente"
       }
     },
     "contactFields": {
@@ -2970,12 +2988,17 @@
     "sensitivitySecret": "Secreto",
     "createSuccess": "Campo personalizado creado.",
     "updateSuccess": "Campo personalizado actualizado.",
-    "deleteSuccess": "Campo personalizado eliminado.",
     "saveError": "No se pudo guardar el campo personalizado.",
     "appliesTo": "Se aplica a",
     "targets": {
       "contact": "Contacto"
-    }
+    },
+    "retireSuccess": "Campo personalizado retirado.",
+    "restoreSuccess": "Campo personalizado restaurado.",
+    "purgeSuccess": "Campo eliminado definitivamente.",
+    "purgeSuccessCount_one": "Campo eliminado definitivamente junto con {{count}} valor.",
+    "purgeSuccessCount_many": "Campo eliminado definitivamente junto con {{count}} de valores.",
+    "purgeSuccessCount_other": "Campo eliminado definitivamente junto con {{count}} valores."
   },
   "preference": {
     "title": "Preferencias",

@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { FieldDefinition } from '../api/fieldDefinitions';
 import {
   createFieldDefinition,
-  deleteFieldDefinition,
   getContactFieldValues,
   getFieldDefinitions,
+  purgeFieldDefinition,
   reorderFieldDefinitions,
   replaceContactFieldValues,
+  restoreFieldDefinition,
+  retireFieldDefinition,
   updateFieldDefinition,
 } from '../api/fieldDefinitions';
 import { UserFacingError } from '../utils/userFacingError';
@@ -22,7 +24,9 @@ vi.mock('../api/fieldDefinitions', () => ({
   getFieldDefinitions: vi.fn().mockResolvedValue({ field_definitions: [] }),
   createFieldDefinition: vi.fn(),
   updateFieldDefinition: vi.fn(),
-  deleteFieldDefinition: vi.fn(),
+  retireFieldDefinition: vi.fn(),
+  restoreFieldDefinition: vi.fn(),
+  purgeFieldDefinition: vi.fn(),
   reorderFieldDefinitions: vi.fn(),
 }));
 
@@ -190,7 +194,7 @@ describe('behavior', () => {
       void result.current.refresh();
     });
     await waitFor(() => expect(result.current.loading).toBe(true));
-    expect(getFieldDefinitions).toHaveBeenCalledWith(100);
+    expect(getFieldDefinitions).toHaveBeenCalledWith(100, { includeRetired: false });
     await act(async () => {
       d.resolve(page([definition('a', 'A', 0)]));
     });
@@ -235,22 +239,22 @@ describe('behavior', () => {
   test.each([
     ['handleCreate', 'creating custom field'],
     ['handleUpdate', 'updating custom field'],
-    ['handleDelete', 'deleting custom field'],
+    ['handleRetire', 'retiring custom field'],
   ] as const)('%s calls the API, then reloads the list', async (name, _op) => {
     vi.mocked(createFieldDefinition).mockResolvedValue(definition('n', 'N', 0));
     vi.mocked(updateFieldDefinition).mockResolvedValue(definition('n', 'N', 0));
-    vi.mocked(deleteFieldDefinition).mockResolvedValue(undefined);
+    vi.mocked(retireFieldDefinition).mockResolvedValue(undefined);
     vi.mocked(getFieldDefinitions).mockResolvedValue(page([definition('n', 'N', 0)]));
     const input = { label: 'N' } as never;
     const { result } = renderHook(() => useFieldDefinitions());
     await act(async () => {
       if (name === 'handleCreate') await result.current.handleCreate(input);
       else if (name === 'handleUpdate') await result.current.handleUpdate('n', input);
-      else await result.current.handleDelete('n');
+      else await result.current.handleRetire('n');
     });
     if (name === 'handleCreate') expect(createFieldDefinition).toHaveBeenCalledWith(input);
     if (name === 'handleUpdate') expect(updateFieldDefinition).toHaveBeenCalledWith('n', input);
-    if (name === 'handleDelete') expect(deleteFieldDefinition).toHaveBeenCalledWith('n');
+    if (name === 'handleRetire') expect(retireFieldDefinition).toHaveBeenCalledWith('n');
     expect(getFieldDefinitions).toHaveBeenCalledTimes(1);
     expect(result.current.definitions.map((x) => x.id)).toEqual(['n']);
   });
@@ -258,7 +262,7 @@ describe('behavior', () => {
   test.each([
     ['handleCreate', createFieldDefinition, 'creating custom field'],
     ['handleUpdate', updateFieldDefinition, 'updating custom field'],
-    ['handleDelete', deleteFieldDefinition, 'deleting custom field'],
+    ['handleRetire', retireFieldDefinition, 'retiring custom field'],
   ] as const)(
     '%s notifies, logs its operation, rethrows, and skips the reload on failure',
     async (name, api, op) => {
@@ -271,7 +275,7 @@ describe('behavior', () => {
             ? result.current.handleCreate({} as never)
             : name === 'handleUpdate'
               ? result.current.handleUpdate('x', {} as never)
-              : result.current.handleDelete('x');
+              : result.current.handleRetire('x');
         await expect(call).rejects.toThrow('denied');
       });
       expect(showError).toHaveBeenCalledWith('denied');
@@ -279,6 +283,64 @@ describe('behavior', () => {
       expect(getFieldDefinitions).not.toHaveBeenCalled();
     },
   );
+
+  test('with includeRetired it splits the list into active and retired and asks the API for both', async () => {
+    const retired = { ...definition('r', 'R', 1), retired_at: '2026-02-01T00:00:00Z' };
+    vi.mocked(getFieldDefinitions).mockResolvedValue(page([definition('a', 'A', 0), retired]));
+    const { result } = renderHook(() => useFieldDefinitions(undefined, { includeRetired: true }));
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(getFieldDefinitions).toHaveBeenCalledWith(100, { includeRetired: true });
+    expect(result.current.definitions.map((x) => x.id)).toEqual(['a']);
+    expect(result.current.retiredDefinitions.map((x) => x.id)).toEqual(['r']);
+  });
+
+  test('without includeRetired the retired list stays empty', async () => {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(page([definition('a', 'A', 0)]));
+    const { result } = renderHook(() => useFieldDefinitions());
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(getFieldDefinitions).toHaveBeenCalledWith(100, { includeRetired: false });
+    expect(result.current.retiredDefinitions).toEqual([]);
+  });
+
+  test('handleRestore and handlePurge call the API with the id (and key) then reload', async () => {
+    vi.mocked(restoreFieldDefinition).mockResolvedValue(definition('r', 'R', 0));
+    vi.mocked(purgeFieldDefinition).mockResolvedValue(4);
+    vi.mocked(getFieldDefinitions).mockResolvedValue(page([]));
+    const { result } = renderHook(() => useFieldDefinitions());
+    let count = -1;
+    await act(async () => {
+      await result.current.handleRestore('r');
+      count = await result.current.handlePurge('r', 'the_key');
+    });
+    expect(restoreFieldDefinition).toHaveBeenCalledWith('r');
+    expect(purgeFieldDefinition).toHaveBeenCalledWith('r', 'the_key');
+    expect(count).toBe(4);
+    expect(getFieldDefinitions).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([
+    ['restore', 'restoring custom field'],
+    ['purge', 'purging custom field'],
+  ] as const)('a failed %s notifies, logs, rethrows and skips the reload', async (which, op) => {
+    vi.mocked(restoreFieldDefinition).mockRejectedValue(new UserFacingError('denied'));
+    vi.mocked(purgeFieldDefinition).mockRejectedValue(new UserFacingError('denied'));
+    const showError = vi.fn();
+    const { result } = renderHook(() => useFieldDefinitions({ showError }));
+    await act(async () => {
+      const call =
+        which === 'restore'
+          ? result.current.handleRestore('x')
+          : result.current.handlePurge('x', 'k');
+      await expect(call).rejects.toThrow('denied');
+    });
+    expect(showError).toHaveBeenCalledWith('denied');
+    expect(console.error).toHaveBeenCalledWith(`[${op}] Error:`, expect.anything());
+    expect(getFieldDefinitions).not.toHaveBeenCalled();
+  });
 
   async function loaded(ids: string[]) {
     vi.mocked(getFieldDefinitions).mockResolvedValue(
@@ -344,7 +406,7 @@ describe('behavior', () => {
   test('mutating handlers always use the latest notifier', async () => {
     vi.mocked(createFieldDefinition).mockRejectedValue(new UserFacingError('c'));
     vi.mocked(updateFieldDefinition).mockRejectedValue(new UserFacingError('u'));
-    vi.mocked(deleteFieldDefinition).mockRejectedValue(new UserFacingError('d'));
+    vi.mocked(retireFieldDefinition).mockRejectedValue(new UserFacingError('d'));
     const first = vi.fn();
     const second = vi.fn();
     const { result, rerender } = renderHook(({ n }) => useFieldDefinitions(n), {
@@ -354,7 +416,7 @@ describe('behavior', () => {
     await act(async () => {
       await expect(result.current.handleCreate({} as never)).rejects.toThrow();
       await expect(result.current.handleUpdate('x', {} as never)).rejects.toThrow();
-      await expect(result.current.handleDelete('x')).rejects.toThrow();
+      await expect(result.current.handleRetire('x')).rejects.toThrow();
     });
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(3);

@@ -1,15 +1,19 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import '../i18n/config';
+import { ApiError } from '../api/client';
 import {
   createFieldDefinition,
-  deleteFieldDefinition,
   type FieldDefinition,
   getFieldDefinitions,
+  purgeFieldDefinition,
   reorderFieldDefinitions,
+  restoreFieldDefinition,
+  retireFieldDefinition,
   updateFieldDefinition,
 } from '../api/fieldDefinitions';
 import { SnackbarProvider } from '../context/SnackbarContext';
+import { axeViolations } from '../testSupport/axe';
 import CustomFieldsSettings from './CustomFieldsSettings';
 
 // This codebase's vitest setup has no auto-cleanup and no globals: true.
@@ -22,7 +26,9 @@ vi.mock('../api/fieldDefinitions', async (importOriginal) => {
     getFieldDefinitions: vi.fn(),
     createFieldDefinition: vi.fn(),
     updateFieldDefinition: vi.fn(),
-    deleteFieldDefinition: vi.fn(),
+    retireFieldDefinition: vi.fn(),
+    restoreFieldDefinition: vi.fn(),
+    purgeFieldDefinition: vi.fn(),
     reorderFieldDefinitions: vi.fn(),
   };
 });
@@ -65,7 +71,9 @@ beforeEach(() => {
   vi.mocked(getFieldDefinitions).mockReset();
   vi.mocked(createFieldDefinition).mockReset();
   vi.mocked(updateFieldDefinition).mockReset();
-  vi.mocked(deleteFieldDefinition).mockReset();
+  vi.mocked(retireFieldDefinition).mockReset();
+  vi.mocked(restoreFieldDefinition).mockReset();
+  vi.mocked(purgeFieldDefinition).mockReset();
   vi.mocked(reorderFieldDefinitions).mockReset();
   // The component now fetches on mount (issue #1210), so every test starts
   // from a fetched list; default to none unless a test overrides it.
@@ -154,44 +162,252 @@ test('editing a definition opens the dialog prefilled and saves via update', asy
   await waitFor(() => expect(screen.getByText('Preferred Pronouns')).toBeInTheDocument());
 });
 
-test('deleting a definition requires confirmation and calls delete with the id', async () => {
+test('retiring a definition requires confirmation, says values are kept, and calls retire', async () => {
   vi.mocked(getFieldDefinitions)
     .mockResolvedValueOnce(response([definition()])) // mount
-    .mockResolvedValueOnce(response([])); // refresh after delete
-  vi.mocked(deleteFieldDefinition).mockResolvedValue(undefined);
+    .mockResolvedValueOnce(response([definition({ retired_at: '2026-02-01T00:00:00Z' })]));
+  vi.mocked(retireFieldDefinition).mockResolvedValue(undefined);
 
   renderSettings();
   await waitFor(() => expect(screen.getByText('Pronouns')).toBeInTheDocument());
 
-  fireEvent.click(screen.getByRole('button', { name: /^Delete\b/ }));
-  expect(deleteFieldDefinition).not.toHaveBeenCalled();
-  expect(screen.getByText('Delete Custom Field')).toBeInTheDocument();
-  expect(
-    screen.getByText(
-      'Are you sure you want to delete the field "Pronouns"? This permanently deletes the values stored in this field on every contact and cannot be undone.',
-    ),
-  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Retire Pronouns' }));
+  expect(retireFieldDefinition).not.toHaveBeenCalled();
+  const dialog = screen.getByRole('dialog', { name: 'Retire field' });
+  expect(dialog).toHaveTextContent('Pronouns');
+  expect(dialog).toHaveTextContent('values are kept');
 
-  // Confirm within the dialog (the second "Delete" button, the destructive one).
-  const deleteButtons = screen.getAllByRole('button', { name: /^Delete\b/ });
-  fireEvent.click(deleteButtons[deleteButtons.length - 1]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Retire' }));
 
-  await waitFor(() => expect(deleteFieldDefinition).toHaveBeenCalledWith('def-1'));
-  await waitFor(() => expect(screen.queryByText('Pronouns')).not.toBeInTheDocument());
+  await waitFor(() => expect(retireFieldDefinition).toHaveBeenCalledWith('def-1'));
+  // It leaves the active list and lands in the retired section.
+  const retired = await screen.findByRole('region', { name: 'Retired fields' });
+  expect(within(retired).getByText('Pronouns')).toBeInTheDocument();
+  expect(screen.getByText('Custom field retired.')).toBeInTheDocument();
 });
 
-test('canceling the delete dialog does not delete anything', async () => {
+test('canceling the retire dialog retires nothing', async () => {
   vi.mocked(getFieldDefinitions).mockResolvedValue(response([definition()]));
 
   renderSettings();
   await waitFor(() => expect(screen.getByText('Pronouns')).toBeInTheDocument());
 
-  fireEvent.click(screen.getByRole('button', { name: /^Delete\b/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Retire Pronouns' }));
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-  expect(deleteFieldDefinition).not.toHaveBeenCalled();
-  await waitFor(() => expect(screen.queryByText('Delete Custom Field')).not.toBeInTheDocument());
+  expect(retireFieldDefinition).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByText('Retire field')).not.toBeInTheDocument());
   expect(screen.getByText('Pronouns')).toBeInTheDocument();
+});
+
+test('a failed retire closes the dialog without a success toast', async () => {
+  vi.mocked(getFieldDefinitions).mockResolvedValue(response([definition()]));
+  vi.mocked(retireFieldDefinition).mockRejectedValue(new Error('boom'));
+
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Pronouns')).toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: 'Retire Pronouns' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Retire field' })).getByRole('button', {
+      name: 'Retire',
+    }),
+  );
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(screen.queryByText('Custom field retired.')).not.toBeInTheDocument();
+});
+
+describe('retired section', () => {
+  const retiredDef = () =>
+    definition({
+      id: 'def-r',
+      label: 'Old nickname',
+      key: 'old_nickname',
+      retired_at: '2026-02-01T00:00:00Z',
+    });
+
+  test('lists retired definitions separately from the active list, requesting include_retired', async () => {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(response([definition(), retiredDef()]));
+    renderSettings();
+
+    const retired = await screen.findByRole('region', { name: 'Retired fields' });
+    expect(within(retired).getByText('Old nickname')).toBeInTheDocument();
+    expect(within(retired).queryByText('Pronouns')).not.toBeInTheDocument();
+    expect(getFieldDefinitions).toHaveBeenCalledWith(100, { includeRetired: true });
+    // Retired rows offer no edit/reorder, only Restore and Delete permanently.
+    expect(within(retired).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(within(retired).getByRole('button', { name: 'Restore Old nickname' })).toBeVisible();
+    expect(
+      within(retired).getByRole('button', { name: 'Delete Old nickname permanently' }),
+    ).toBeVisible();
+  });
+
+  test('a retired field for another record kind shows its kind chip', async () => {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(
+      response([{ ...retiredDef(), target: 'pet', type: 'enum' }]),
+    );
+    renderSettings();
+    const retired = await screen.findByRole('region', { name: 'Retired fields' });
+    expect(within(retired).getByText('old_nickname')).toBeInTheDocument();
+    expect(within(retired).getByText('Pet')).toBeInTheDocument();
+  });
+
+  test('no retired section when nothing is retired', async () => {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(response([definition()]));
+    renderSettings();
+    await screen.findByText('Pronouns');
+    expect(screen.queryByRole('region', { name: 'Retired fields' })).not.toBeInTheDocument();
+  });
+
+  test('restoring calls restore and moves the field back to the active list', async () => {
+    vi.mocked(getFieldDefinitions)
+      .mockResolvedValueOnce(response([retiredDef()]))
+      .mockResolvedValueOnce(response([definition({ id: 'def-r', label: 'Old nickname' })]));
+    vi.mocked(restoreFieldDefinition).mockResolvedValue(definition({ id: 'def-r' }));
+    renderSettings();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore Old nickname' }));
+
+    await waitFor(() => expect(restoreFieldDefinition).toHaveBeenCalledWith('def-r'));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Retired fields' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('Old nickname')).toBeInTheDocument();
+    expect(screen.getByText('Custom field restored.')).toBeInTheDocument();
+  });
+
+  test('a failed restore shows no success toast', async () => {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(response([retiredDef()]));
+    vi.mocked(restoreFieldDefinition).mockRejectedValue(new Error('boom'));
+    renderSettings();
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore Old nickname' }));
+    await waitFor(() => expect(restoreFieldDefinition).toHaveBeenCalled());
+    expect(screen.queryByText('Custom field restored.')).not.toBeInTheDocument();
+  });
+
+  test('purge needs the exact key typed before the confirm button enables', async () => {
+    vi.mocked(getFieldDefinitions)
+      .mockResolvedValueOnce(response([retiredDef()]))
+      .mockResolvedValueOnce(response([]));
+    vi.mocked(purgeFieldDefinition).mockResolvedValue(3);
+    renderSettings();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Old nickname permanently' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete field permanently' });
+    expect(dialog).toHaveTextContent('cannot be undone');
+    const confirm = within(dialog).getByRole('button', { name: 'Delete permanently' });
+    expect(confirm).toBeDisabled();
+
+    const input = within(dialog).getByLabelText(/old_nickname/);
+    fireEvent.change(input, { target: { value: 'old_nicknam' } });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(confirm); // disabled: must not purge
+    expect(purgeFieldDefinition).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: 'old_nickname' } });
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(purgeFieldDefinition).toHaveBeenCalledWith('def-r', 'old_nickname'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('Field permanently deleted along with 3 values.')).toBeInTheDocument();
+  });
+
+  test('canceling the purge dialog purges nothing and a reopened dialog starts empty', async () => {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(response([retiredDef()]));
+    renderSettings();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Old nickname permanently' }));
+    fireEvent.change(screen.getByLabelText(/old_nickname/), { target: { value: 'old_nickname' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(purgeFieldDefinition).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Old nickname permanently' }));
+    expect(screen.getByLabelText(/old_nickname/)).toHaveValue('');
+  });
+
+  test('a failed purge closes the dialog without a success toast', async () => {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(response([retiredDef()]));
+    vi.mocked(purgeFieldDefinition).mockRejectedValue(new Error('boom'));
+    renderSettings();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Old nickname permanently' }));
+    fireEvent.change(screen.getByLabelText(/old_nickname/), { target: { value: 'old_nickname' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByText(/permanently deleted/)).not.toBeInTheDocument();
+  });
+
+  test('purge success with one value uses the singular form and none omits the count', async () => {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(response([retiredDef()]));
+    vi.mocked(purgeFieldDefinition).mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    renderSettings();
+    for (const expected of [
+      'Field permanently deleted along with 1 value.',
+      'Field permanently deleted.',
+    ]) {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Delete Old nickname permanently' }),
+      );
+      fireEvent.change(screen.getByLabelText(/old_nickname/), {
+        target: { value: 'old_nickname' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+      expect(await screen.findByText(expected)).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    }
+  });
+});
+
+describe('guarded-edit refusals (ADR 0046 decision 2)', () => {
+  async function saveRefused(error: ApiError) {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(response([definition()]));
+    vi.mocked(updateFieldDefinition).mockRejectedValue(error);
+    renderSettings();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(updateFieldDefinition).toHaveBeenCalled());
+  }
+
+  test('an incompatible-constraints refusal shows the translated count, never values', async () => {
+    await saveRefused(
+      new ApiError(
+        'raw server english',
+        'CONFLICT',
+        409,
+        undefined,
+        undefined,
+        'contact_field_definition_constraints_incompatible',
+        { count: 2 },
+      ),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText(
+        '2 existing values would no longer be valid under the new constraints',
+      ),
+    ).toBeInTheDocument();
+    // The dialog stays open so the user can adjust the constraint.
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  test('a type-change refusal shows its translated reason', async () => {
+    await saveRefused(
+      new ApiError(
+        'raw',
+        'CONFLICT',
+        409,
+        undefined,
+        undefined,
+        'contact_field_definition_shape_immutable',
+      ),
+    );
+    expect(
+      await screen.findByText(
+        "A field definition's type and multi setting cannot be changed once values exist",
+      ),
+    ).toBeInTheDocument();
+  });
 });
 
 test('a validation error in the dialog (missing label) blocks the save call', async () => {
@@ -286,7 +502,7 @@ test('row actions sit in the row flow, not absolutely positioned over the chips'
 
   const row = (await screen.findByText('Pronouns')).closest('li') as HTMLElement;
   expect(row.querySelector('.MuiListItemSecondaryAction-root')).toBeNull();
-  for (const name of ['Move Pronouns up', 'Move Pronouns down', 'Edit', 'Delete']) {
+  for (const name of ['Move Pronouns up', 'Move Pronouns down', 'Edit', 'Retire Pronouns']) {
     const button = screen.getByRole('button', { name });
     expect(row.contains(button)).toBe(true);
     let node: HTMLElement | null = button;
@@ -297,4 +513,34 @@ test('row actions sit in the row flow, not absolutely positioned over the chips'
       node = node.parentElement;
     }
   }
+});
+
+describe('accessibility', () => {
+  const retired = definition({
+    id: 'def-r',
+    label: 'Old nickname',
+    key: 'old_nickname',
+    retired_at: '2026-02-01T00:00:00Z',
+  });
+
+  test('the active list with the retired section has no axe violations', async () => {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(response([definition(), retired]));
+    renderSettings();
+    await screen.findByRole('region', { name: 'Retired fields' });
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  test('the retire and purge dialogs have no axe violations', async () => {
+    vi.mocked(getFieldDefinitions).mockResolvedValue(response([definition(), retired]));
+    renderSettings();
+    fireEvent.click(await screen.findByRole('button', { name: 'Retire Pronouns' }));
+    await screen.findByRole('dialog', { name: 'Retire field' });
+    expect(await axeViolations()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Old nickname permanently' }));
+    await screen.findByRole('dialog', { name: 'Delete field permanently' });
+    expect(await axeViolations()).toEqual([]);
+  });
 });

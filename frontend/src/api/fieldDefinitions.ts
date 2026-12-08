@@ -107,13 +107,30 @@ export interface FieldDefinitionsResponse {
   limit: number;
 }
 
-export async function getFieldDefinitions(limit = 100): Promise<FieldDefinitionsResponse> {
+export interface GetFieldDefinitionsOptions {
+  // Settings -> Custom fields opts in to retired rows (ADR 0046 decision 6).
+  // Every other caller leaves it off and gets active definitions only.
+  includeRetired?: boolean;
+}
+
+export async function getFieldDefinitions(
+  limit = 100,
+  options: GetFieldDefinitionsOptions = {},
+): Promise<FieldDefinitionsResponse> {
   const queryParams = new URLSearchParams({ limit: limit.toString() });
+  if (options.includeRetired) queryParams.set('include_retired', 'true');
   const response = await apiFetch(`${API_BASE_URL}/field-definitions?${queryParams.toString()}`, {
     headers: getAuthHeaders(),
   });
   if (!response.ok) throw await parseErrorResponse(response);
-  return response.json();
+  const body: FieldDefinitionsResponse = await response.json();
+  if (options.includeRetired) return body;
+  // The server already omits retired rows by default; filtering again keeps a
+  // form or picker active-only even if a stale/proxied response includes one.
+  return {
+    ...body,
+    field_definitions: (body.field_definitions || []).filter((d) => !d.retired_at),
+  };
 }
 
 export async function createFieldDefinition(input: FieldDefinitionInput): Promise<FieldDefinition> {
@@ -140,12 +157,40 @@ export async function updateFieldDefinition(
   return response.json();
 }
 
-export async function deleteFieldDefinition(id: string): Promise<void> {
+// DELETE /field-definitions/:id RETIRES the definition (ADR 0046 decision 3):
+// the definition and every value are kept and it can be restored or purged.
+export async function retireFieldDefinition(id: string): Promise<void> {
   const response = await apiFetch(`${API_BASE_URL}/field-definitions/${id}`, {
     method: 'DELETE',
     headers: getAuthHeaders(),
   });
   if (!response.ok) throw await parseErrorResponse(response);
+}
+
+// Clears retired_at; the values reappear unchanged and the definition goes to
+// the end of the active display order.
+export async function restoreFieldDefinition(id: string): Promise<FieldDefinition> {
+  const response = await apiFetch(`${API_BASE_URL}/field-definitions/${id}/restore`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  const result = await response.json();
+  return result.field_definition;
+}
+
+// Permanently deletes a RETIRED definition and its values. `confirmKey` must
+// echo the definition's machine key or the server answers 400. Resolves to the
+// number of values destroyed.
+export async function purgeFieldDefinition(id: string, confirmKey: string): Promise<number> {
+  const query = new URLSearchParams({ confirm: confirmKey });
+  const response = await apiFetch(
+    `${API_BASE_URL}/field-definitions/${id}/purge?${query.toString()}`,
+    { method: 'DELETE', headers: getAuthHeaders() },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  const result = await response.json();
+  return Number(result.values_deleted ?? 0);
 }
 
 // order is the caller's full set of FieldDefinition IDs in the desired
