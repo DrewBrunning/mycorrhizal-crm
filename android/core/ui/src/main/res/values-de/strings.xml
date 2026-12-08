@@ -232,6 +232,7 @@
     <string name="contacts_search_activities_group">Interaktionen</string>
     <string name="contacts_search_entities_group">Organisationen, Orte &amp; Haustiere</string>
     <string name="contacts_search_matched_on">Gefunden in: %1$s</string>
+    <string name="contacts_search_matched_in_field">Gefunden im Datenfeld: %1$s</string>
     <string name="contacts_search_matched_field_name">Name</string>
     <string name="contacts_search_matched_field_organization">Organisation</string>
     <string name="contacts_search_matched_field_email">E-Mail</string>
