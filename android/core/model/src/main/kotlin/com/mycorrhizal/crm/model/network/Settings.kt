@@ -337,7 +337,9 @@ data class ApiToken(
     @Json(name = "revoked_at") val revokedAt: String? = null,
     /** Null only for tokens created before expiry was introduced. */
     @Json(name = "expires_at") val expiresAt: String? = null,
-    val scope: String = DEFAULT_API_TOKEN_SCOPE
+    val scope: String = DEFAULT_API_TOKEN_SCOPE,
+    /** Explicit scopes (v1.5.1+); null from an older server, where [scope] is the only signal. */
+    val scopes: List<String>? = null
 )
 
 /** POST /api-tokens request body. [expiresInDays]/[scope] omitted apply the backend defaults. */
@@ -362,6 +364,7 @@ data class ApiTokenCreateResponse(
     @Json(name = "revoked_at") val revokedAt: String? = null,
     @Json(name = "expires_at") val expiresAt: String? = null,
     val scope: String = DEFAULT_API_TOKEN_SCOPE,
+    val scopes: List<String>? = null,
     val token: String? = null
 )
 

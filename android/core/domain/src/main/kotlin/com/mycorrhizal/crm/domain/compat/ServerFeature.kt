@@ -226,5 +226,12 @@ enum class ServerFeature(val minServerVersion: AppVersion) {
      * imports without it. Gates the date rows in the shared import review's fix form (CSV, VCF and
      * device contacts); against an older server a dropped date stays a warning only.
      */
-    IMPORT_ROW_DATE_EDITS(AppVersion(1, 8, 0))
+    IMPORT_ROW_DATE_EDITS(AppVersion(1, 8, 0)),
+
+    /**
+     * The caller's MCP call history: `GET /mcp-calls[/{id}]` (#3351, ADR 0047; first in the v1.9.0
+     * release, after v1.8.0). Gates Settings > Account > Assistant activity; the embedded
+     * (on-device) server does not serve it either, so that screen is also hidden there.
+     */
+    MCP_CALLS(AppVersion(1, 9, 0))
 }

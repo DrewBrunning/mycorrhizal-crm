@@ -925,8 +925,8 @@
     <string name="settings_api_tokens_scope_full">Full access</string>
     <string name="settings_api_tokens_scope_calendar">Calendar (CalDAV)</string>
     <string name="settings_api_tokens_scope_both">Contacts + calendar</string>
-    <string name="settings_api_tokens_scope_api">API / automation</string>
-    <string name="settings_api_tokens_scope_mcp">MCP / AI assistant</string>
+    <string name="settings_api_tokens_scope_api">API (read and write)</string>
+    <string name="settings_api_tokens_scope_mcp">MCP (read only)</string>
     <string name="settings_api_tokens_scope_preset_help">Only the selected scopes. Credential management always requires a signed-in session.</string>
     <string name="settings_api_tokens_scope_custom">Custom access</string>
     <string name="settings_api_tokens_scope_carddav">CardDAV only</string>
@@ -944,7 +944,7 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <string name="settings_api_tokens_scope_label">Access</string>
-    <string name="settings_api_tokens_scope_full_help">Can be used for data access, including CardDAV sync. Credential management requires a signed-in session.</string>
+    <string name="settings_api_tokens_scope_full_help">Can be used for data access, including CardDAV sync. An AI assistant connected over MCP can read and make changes. Credential management requires a signed-in session.</string>
     <string name="settings_api_tokens_scope_carddav_help">Only works for CardDAV contact sync. A leaked device credential can\'t be used against the rest of the API.</string>
     <string name="settings_api_tokens_created_title">Token created</string>
     <string name="settings_api_tokens_created_warning">This token will not be shown again. Copy it now and store it securely.</string>
@@ -4064,4 +4064,62 @@
     </plurals>
     <!-- #3107: spoken as the field's error state when no specific error is supplied (M3's own default). -->
     <string name="text_field_invalid_input">Invalid input</string>
+    <string name="assistant_activity_title">Assistant activity</string>
+    <string name="assistant_activity_description">What AI assistants connected through MCP did with your account, newest first. Only masked summaries are kept: counts, limits, dates and field names, never contact details, tokens or notes. Entries are removed after the retention window.</string>
+    <string name="assistant_activity_filters">Filter assistant activity</string>
+    <string name="assistant_activity_filter_tool">Tool</string>
+    <string name="assistant_activity_filter_result">Result</string>
+    <string name="assistant_activity_filter_from">From (YYYY-MM-DD)</string>
+    <string name="assistant_activity_filter_to">To (YYYY-MM-DD)</string>
+    <string name="assistant_activity_date_invalid">Use the format YYYY-MM-DD</string>
+    <string name="assistant_activity_apply">Apply filters</string>
+    <string name="assistant_activity_clear">Reset filters</string>
+    <string name="assistant_activity_loading">Loading assistant activity</string>
+    <string name="assistant_activity_empty">No assistant activity yet</string>
+    <string name="assistant_activity_empty_filtered">No calls match these filters</string>
+    <string name="assistant_activity_load_more">Load more</string>
+    <string name="assistant_activity_view">View details</string>
+    <string name="assistant_activity_close">Close</string>
+    <string name="assistant_activity_credential_session">Web session</string>
+    <string name="assistant_activity_credential_deleted">Deleted token</string>
+    <string name="assistant_activity_row_description">%1$s, %2$s, via %3$s, %4$s</string>
+    <string name="assistant_activity_detail_title">Assistant call details</string>
+    <string name="assistant_activity_detail_privacy">Masked summary: ids, counts, limits, dates and field names only.</string>
+    <string name="assistant_activity_tool">Tool</string>
+    <string name="assistant_activity_operation">Operation</string>
+    <string name="assistant_activity_result">Result</string>
+    <string name="assistant_activity_reason">Reason</string>
+    <string name="assistant_activity_credential">Credential</string>
+    <string name="assistant_activity_when">When</string>
+    <string name="assistant_activity_duration">Duration</string>
+    <string name="assistant_activity_duration_ms">%1$d ms</string>
+    <string name="assistant_activity_request_id">Request ID</string>
+    <string name="assistant_activity_params">Parameters</string>
+    <string name="assistant_activity_response">Response</string>
+    <string name="assistant_activity_params_truncated">Parameters truncated</string>
+    <string name="assistant_activity_response_truncated">Response truncated</string>
+    <string name="assistant_activity_nothing_recorded">Nothing recorded</string>
+    <string name="assistant_activity_result_all">All results</string>
+    <string name="assistant_activity_result_succeeded">Succeeded</string>
+    <string name="assistant_activity_result_refused">Refused</string>
+    <string name="assistant_activity_result_invalid">Invalid</string>
+    <string name="assistant_activity_result_error">Error</string>
+    <string name="assistant_activity_result_interrupted">Interrupted</string>
+    <string name="assistant_activity_reason_unknown">Reason code: %1$s</string>
+    <string name="assistant_activity_reason_invalid_arguments">The tool arguments were not valid</string>
+    <string name="assistant_activity_reason_unknown_tool">The tool does not exist</string>
+    <string name="assistant_activity_reason_not_served">The tool is not available to this credential</string>
+    <string name="assistant_activity_reason_not_found">The item was not found</string>
+    <string name="assistant_activity_reason_tool_error">The tool reported an error</string>
+    <string name="assistant_activity_reason_internal_error">The server hit an internal error</string>
+    <string name="assistant_activity_reason_cancelled">The client cancelled the call</string>
+    <string name="assistant_activity_reason_deadline_exceeded">The call took too long</string>
+    <string name="settings_api_tokens_mcp_read_only">MCP: read only</string>
+    <string name="settings_api_tokens_mcp_read_write">MCP: read and write</string>
+    <string name="settings_api_tokens_scope_api_help">Read and write access to the API for scripts and automation. It cannot be used over MCP. Credential management always requires a signed-in session.</string>
+    <string name="settings_api_tokens_scope_mcp_help">Lets an AI assistant read your data over MCP. It cannot make changes; writing needs the API read and write preset or full access. Credential management always requires a signed-in session.</string>
+    <plurals name="assistant_activity_showing">
+        <item quantity="one">Showing %d call</item>
+        <item quantity="other">Showing %d calls</item>
+    </plurals>
 </resources>

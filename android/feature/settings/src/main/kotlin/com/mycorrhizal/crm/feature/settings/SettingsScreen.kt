@@ -75,6 +75,7 @@ internal data class SettingsGating(
     val twoFactorSupported: Boolean,
     val webhooksSupported: Boolean,
     val apiTokensSupported: Boolean,
+    val assistantActivitySupported: Boolean,
     val calendarSyncSupported: Boolean,
     val notificationChannelsSupported: Boolean,
     val integrationsSupported: Boolean
@@ -111,6 +112,10 @@ internal fun rememberSettingsGating(): SettingsGating {
         twoFactorSupported = capabilities.supports(ServerCapability.TWO_FACTOR),
         webhooksSupported = capabilities.supports(ServerCapability.WEBHOOKS),
         apiTokensSupported = capabilities.supports(ServerCapability.API_TOKENS),
+        // #3354: the on-device (embedded) server does not serve /mcp-calls, and a server below
+        // v1.9.0 predates it; an unknown version fails open like every other gate.
+        assistantActivitySupported = !capabilities.isEmbedded &&
+            ServerCapabilities.isSupported(serverVersion, ServerFeature.MCP_CALLS),
         calendarSyncSupported = capabilities.supports(ServerCapability.CALENDAR),
         notificationChannelsSupported = capabilities.supports(ServerCapability.PUSH),
         // Issue #1367 / ADR 0028 Decision 2 amendment: the embedded (on-device) server is storage

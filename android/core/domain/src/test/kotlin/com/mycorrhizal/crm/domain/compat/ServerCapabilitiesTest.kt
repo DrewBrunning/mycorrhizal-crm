@@ -23,11 +23,11 @@ class ServerCapabilitiesTest {
 
     @Test
     fun `a server at or above a feature floor supports it`() {
-        // 1.8.0 is the newest floor in the registry, so a 1.8.0 server supports everything.
-        val newest = v(1, 8, 0)
+        // 1.9.0 is the newest floor in the registry, so a 1.9.0 server supports everything.
+        val newest = v(1, 9, 0)
         ServerFeature.entries.forEach { feature ->
             assertTrue(
-                "server 1.8.0 must support ${feature.name}",
+                "server 1.9.0 must support ${feature.name}",
                 ServerCapabilities.isSupported(newest, feature)
             )
         }
@@ -139,7 +139,8 @@ class ServerCapabilitiesTest {
     @Test
     fun `no feature floor is above the newest released server tag`() {
         // The registry may only name versions that ship (or will ship) as released tags; the
-        // highest floor is the unreleased v1.8.0, which this test pins so a typo (1.80.0) fails.
-        assertEquals(v(1, 8, 0), ServerFeature.entries.maxOf { it.minServerVersion })
+        // highest floor is the unreleased v1.9.0 (MCP_CALLS, #3354), which this test pins so a typo
+        // (1.90.0) fails.
+        assertEquals(v(1, 9, 0), ServerFeature.entries.maxOf { it.minServerVersion })
     }
 }

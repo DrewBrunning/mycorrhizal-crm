@@ -7,6 +7,10 @@ import com.mycorrhizal.crm.model.network.CalendarSubscription
 import com.mycorrhizal.crm.model.network.CalendarSubscriptionInput
 import com.mycorrhizal.crm.model.network.CalendarSyncResult
 import com.mycorrhizal.crm.model.network.ContactSubscription
+import com.mycorrhizal.crm.model.network.McpCallDetail
+import com.mycorrhizal.crm.model.network.McpCallFilters
+import com.mycorrhizal.crm.model.network.McpCallItem
+import com.mycorrhizal.crm.model.network.McpCallList
 import com.mycorrhizal.crm.model.network.NotificationConfig
 import com.mycorrhizal.crm.model.network.NotificationConfigInput
 import com.mycorrhizal.crm.model.network.NotificationTestResult
@@ -410,5 +414,46 @@ class NotificationSettingsRepositoryImplTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is ApiError)
+    }
+}
+
+class McpCallRepositoryImplTest {
+
+    private val apiClient = mockk<ApiClient>()
+    private val repository = McpCallRepositoryImpl(apiClient)
+
+    @Test
+    fun `list forwards the filters and returns the page`() = runTest {
+        val filters = McpCallFilters(tool = "search_contacts", cursor = "c1")
+        coEvery { apiClient.listMcpCalls(filters) } returns Result.success(
+            McpCallList(items = listOf(McpCallItem(id = 3)), nextCursor = "c2", limit = 25)
+        )
+
+        val page = repository.list(filters).getOrThrow()
+
+        assertEquals(listOf(3), page.items.map { it.id })
+        assertEquals("c2", page.nextCursor)
+    }
+
+    @Test
+    fun `list and get failures are normalized through mapError`() = runTest {
+        coEvery {
+            apiClient.listMcpCalls(
+                any()
+            )
+        } returns Result.failure(java.io.IOException("offline"))
+        coEvery { apiClient.getMcpCall(9) } returns Result.failure(ApiError.Server(404, "gone"))
+
+        assertTrue(repository.list(McpCallFilters()).exceptionOrNull() is ApiError)
+        assertTrue(repository.get(9).exceptionOrNull() is ApiError)
+    }
+
+    @Test
+    fun `get returns the masked detail`() = runTest {
+        coEvery { apiClient.getMcpCall(9) } returns Result.success(
+            McpCallDetail(id = 9, params = mapOf("query" to "Alice"))
+        )
+
+        assertEquals("Alice", repository.get(9).getOrThrow().params?.get("query"))
     }
 }

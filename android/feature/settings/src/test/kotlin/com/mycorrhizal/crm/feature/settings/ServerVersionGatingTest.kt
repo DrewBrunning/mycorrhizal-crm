@@ -244,4 +244,32 @@ class ServerVersionGatingTest {
         setContactsFields(serverVersion = null)
         composeTestRule.onNodeWithText("Organisations, places & pets").assertIsDisplayed()
     }
+
+    // --- Account: Assistant activity needs the v1.9.0 /mcp-calls endpoints (#3354) ---
+
+    private fun assistantActivityOn(serverVersion: AppVersion?): Boolean {
+        var offered = false
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalServerVersion provides serverVersion) {
+                offered = rememberSettingsGating().assistantActivitySupported
+            }
+        }
+        composeTestRule.waitForIdle()
+        return offered
+    }
+
+    @Test
+    fun `assistant activity is offered on a v1_9_0 server and when the version is unknown`() {
+        assertTrue(assistantActivityOn(version(1, 9, 0)))
+    }
+
+    @Test
+    fun `assistant activity is offered when the server version is unknown`() {
+        assertTrue(assistantActivityOn(null))
+    }
+
+    @Test
+    fun `assistant activity is hidden on a v1_8_0 server`() {
+        assertFalse(assistantActivityOn(version(1, 8, 0)))
+    }
 }

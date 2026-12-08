@@ -3,6 +3,9 @@ package com.mycorrhizal.crm.domain.repository
 import com.mycorrhizal.crm.model.network.ApiToken
 import com.mycorrhizal.crm.model.network.ApiTokenCreateResponse
 import com.mycorrhizal.crm.model.network.ApiTokenInput
+import com.mycorrhizal.crm.model.network.McpCallDetail
+import com.mycorrhizal.crm.model.network.McpCallFilters
+import com.mycorrhizal.crm.model.network.McpCallList
 import com.mycorrhizal.crm.model.network.NotificationConfig
 import com.mycorrhizal.crm.model.network.NotificationConfigInput
 import com.mycorrhizal.crm.model.network.NotificationHealth
@@ -124,4 +127,13 @@ interface AppSettingsRepository {
      */
     fun contactSortPreference(): Flow<String>
     suspend fun setContactSortPreference(preference: String)
+}
+
+/**
+ * Read-only MCP call history ("assistant activity", #3351/#3354) backed by `GET /mcp-calls`.
+ * Owner-scoped server-side; only masked summaries exist, so nothing here can leak a value.
+ */
+interface McpCallRepository {
+    suspend fun list(filters: McpCallFilters): Result<McpCallList>
+    suspend fun get(id: Int): Result<McpCallDetail>
 }

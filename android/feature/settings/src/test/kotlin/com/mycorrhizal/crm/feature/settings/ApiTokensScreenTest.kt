@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.mycorrhizal.crm.domain.repository.ApiTokenRepository
 import com.mycorrhizal.crm.model.network.ApiToken
@@ -157,6 +158,70 @@ class ApiTokensScreenTest {
         }
 
         composeTestRule.onNodeWithText("Custom access").assertIsDisplayed()
+    }
+
+    private fun rowFor(token: ApiToken) {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                ApiTokenRow(
+                    token = token,
+                    rotating = false,
+                    revoking = false,
+                    onRotate = {},
+                    onRevoke = {}
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `an mcp-only token row says read only and never read and write`() {
+        rowFor(token(scope = "custom").copy(scopes = listOf("mcp")))
+        composeTestRule.onNodeWithText("MCP: read only").assertIsDisplayed()
+        composeTestRule.onNodeWithText("MCP: read and write").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an mcp token with api write says read and write`() {
+        rowFor(token(scope = "custom").copy(scopes = listOf("mcp", "api:write")))
+        composeTestRule.onNodeWithText("MCP: read and write").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a token without mcp shows no MCP line`() {
+        rowFor(token(scope = "custom").copy(scopes = listOf("api:read", "api:write")))
+        composeTestRule.onNodeWithText("MCP: read only").assertDoesNotExist()
+        composeTestRule.onNodeWithText("MCP: read and write").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a legacy full token from an older server reads as read and write`() {
+        rowFor(token(scope = "full"))
+        composeTestRule.onNodeWithText("MCP: read and write").assertIsDisplayed()
+    }
+
+    @Test
+    fun `create dialog explains what each MCP-relevant preset can do`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                CreateApiTokenDialog(
+                    isSaving = false,
+                    onConfirm = { _, _, _, _ -> },
+                    onDismiss = {}
+                )
+            }
+        }
+        // Default preset is full access: it can write over MCP, and says so.
+        composeTestRule.onNodeWithText("can read and make changes", substring = true).assertExists()
+
+        composeTestRule.onNodeWithText("MCP (read only)").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("It cannot make changes", substring = true).assertExists()
+
+        composeTestRule.onNodeWithText("API (read and write)").performScrollTo().performClick()
+        composeTestRule.onNodeWithText(
+            "It cannot be used over MCP",
+            substring = true
+        ).assertExists()
     }
 
     @Test

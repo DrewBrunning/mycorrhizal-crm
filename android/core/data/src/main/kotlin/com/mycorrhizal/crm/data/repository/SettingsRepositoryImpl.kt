@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.data.repository
 import com.mycorrhizal.crm.domain.repository.ApiTokenRepository
 import com.mycorrhizal.crm.domain.repository.CalendarSubscriptionRepository
 import com.mycorrhizal.crm.domain.repository.ContactSubscriptionRepository
+import com.mycorrhizal.crm.domain.repository.McpCallRepository
 import com.mycorrhizal.crm.domain.repository.NotificationSettingsRepository
 import com.mycorrhizal.crm.domain.repository.WebhookRepository
 import com.mycorrhizal.crm.model.network.ApiToken
@@ -12,6 +13,9 @@ import com.mycorrhizal.crm.model.network.CalendarSubscription
 import com.mycorrhizal.crm.model.network.CalendarSubscriptionInput
 import com.mycorrhizal.crm.model.network.CalendarSyncResult
 import com.mycorrhizal.crm.model.network.ContactSubscription
+import com.mycorrhizal.crm.model.network.McpCallDetail
+import com.mycorrhizal.crm.model.network.McpCallFilters
+import com.mycorrhizal.crm.model.network.McpCallList
 import com.mycorrhizal.crm.model.network.NotificationConfig
 import com.mycorrhizal.crm.model.network.NotificationConfigInput
 import com.mycorrhizal.crm.model.network.NotificationHealth
@@ -137,6 +141,20 @@ class NotificationSettingsRepositoryImpl @Inject constructor(private val apiClie
         request: NotificationReenableRequest
     ): Result<NotificationReenableResult> =
         apiClient.reenableNotificationChannel(request).mapError()
+
+    private fun <T> Result<T>.mapError(): Result<T> =
+        fold(onSuccess = { Result.success(it) }, onFailure = { Result.failure(it.toApiError()) })
+}
+
+/** Issue #3351/#3354: read-only MCP call history, thin over [ApiClient]. */
+@Singleton
+class McpCallRepositoryImpl @Inject constructor(private val apiClient: ApiClient) :
+    McpCallRepository {
+
+    override suspend fun list(filters: McpCallFilters): Result<McpCallList> =
+        apiClient.listMcpCalls(filters).mapError()
+
+    override suspend fun get(id: Int): Result<McpCallDetail> = apiClient.getMcpCall(id).mapError()
 
     private fun <T> Result<T>.mapError(): Result<T> =
         fold(onSuccess = { Result.success(it) }, onFailure = { Result.failure(it.toApiError()) })
