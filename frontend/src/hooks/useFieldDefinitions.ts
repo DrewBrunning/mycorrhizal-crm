@@ -1,44 +1,56 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   createFieldDefinition,
-  deleteFieldDefinition,
   type FieldDefinition,
   type FieldDefinitionInput,
   type FieldValue,
   type FieldValueInput,
   getContactFieldValues,
   getFieldDefinitions,
+  purgeFieldDefinition,
   reorderFieldDefinitions,
   replaceContactFieldValues,
+  restoreFieldDefinition,
+  retireFieldDefinition,
   updateFieldDefinition,
 } from '../api/fieldDefinitions';
 import { type ErrorNotifier, handleError, handleFetchError } from '../utils/errorHandler';
 
+export interface UseFieldDefinitionsOptions {
+  // Only the Settings manager sets this (ADR 0046 decision 6): it also needs
+  // the retired rows, exposed separately as `retiredDefinitions`. Forms and
+  // pickers leave it off, so `definitions` is always the ACTIVE set.
+  includeRetired?: boolean;
+}
+
 // useFieldDefinitions drives the definition-management surface (the settings
-// page's create/edit/delete) AND supplies every contact-facing view with the
-// full definition list it needs to render typed editors. Definitions are
-// per-user and few in number, so they are fetched once and cached in state.
-export function useFieldDefinitions(notifier?: ErrorNotifier) {
+// page's create/edit/retire/restore/purge) AND supplies every contact-facing
+// view with the active definition list it needs to render typed editors.
+// Definitions are per-user and few in number, so they are fetched once and
+// cached in state.
+export function useFieldDefinitions(
+  notifier?: ErrorNotifier,
+  { includeRetired = false }: UseFieldDefinitionsOptions = {},
+) {
   const [definitions, setDefinitions] = useState<FieldDefinition[]>([]);
+  const [retiredDefinitions, setRetiredDefinitions] = useState<FieldDefinition[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(
-    async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await getFieldDefinitions(100);
-        setDefinitions(response.field_definitions || []);
-      } catch (err) {
-        setError(handleFetchError(err, 'fetching custom field definitions'));
-      } finally {
-        setLoading(false);
-      }
-    },
-    // Stryker disable next-line ArrayDeclaration: refresh closes over state setters only (stable), so its deps array is equivalent either way
-    [],
-  );
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await getFieldDefinitions(100, { includeRetired });
+      const all = response.field_definitions || [];
+      setDefinitions(all.filter((d) => !d.retired_at));
+      setRetiredDefinitions(all.filter((d) => !!d.retired_at));
+    } catch (err) {
+      setError(handleFetchError(err, 'fetching custom field definitions'));
+    } finally {
+      setLoading(false);
+    }
+  }, [includeRetired]);
 
   const handleCreate = useCallback(
     async (input: FieldDefinitionInput) => {
@@ -66,13 +78,42 @@ export function useFieldDefinitions(notifier?: ErrorNotifier) {
     [refresh, notifier],
   );
 
-  const handleDelete = useCallback(
+  // DELETE /field-definitions/:id retires (ADR 0046): values are kept.
+  const handleRetire = useCallback(
     async (id: string) => {
       try {
-        await deleteFieldDefinition(id);
+        await retireFieldDefinition(id);
         await refresh();
       } catch (err) {
-        handleError(err, { operation: 'deleting custom field' }, notifier);
+        handleError(err, { operation: 'retiring custom field' }, notifier);
+        throw err;
+      }
+    },
+    [refresh, notifier],
+  );
+
+  const handleRestore = useCallback(
+    async (id: string) => {
+      try {
+        await restoreFieldDefinition(id);
+        await refresh();
+      } catch (err) {
+        handleError(err, { operation: 'restoring custom field' }, notifier);
+        throw err;
+      }
+    },
+    [refresh, notifier],
+  );
+
+  // Resolves to the number of values the purge destroyed.
+  const handlePurge = useCallback(
+    async (id: string, confirmKey: string) => {
+      try {
+        const count = await purgeFieldDefinition(id, confirmKey);
+        await refresh();
+        return count;
+      } catch (err) {
+        handleError(err, { operation: 'purging custom field' }, notifier);
         throw err;
       }
     },
@@ -105,12 +146,15 @@ export function useFieldDefinitions(notifier?: ErrorNotifier) {
 
   return {
     definitions,
+    retiredDefinitions,
     loading,
     error,
     refresh,
     handleCreate,
     handleUpdate,
-    handleDelete,
+    handleRetire,
+    handleRestore,
+    handlePurge,
     handleMove,
   };
 }

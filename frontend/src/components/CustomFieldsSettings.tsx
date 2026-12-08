@@ -1,7 +1,7 @@
 import AddIcon from '@mui/icons-material/Add';
+import ArchiveIcon from '@mui/icons-material/Archive';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
-import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import TuneIcon from '@mui/icons-material/Tune';
 import {
@@ -10,11 +10,6 @@ import {
   Card,
   CardContent,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
   Divider,
   IconButton,
   List,
@@ -32,24 +27,36 @@ import { distinctGroups } from '../utils/customFieldGroups';
 import { ENTITY_KIND_KEYS } from '../utils/entityLabels';
 import FieldDefinitionDialog from './FieldDefinitionDialog';
 import LoadError from './LoadError';
+import PurgeFieldDialog from './PurgeFieldDialog';
+import RetiredCustomFields from './RetiredCustomFields';
+import RetireFieldDialog from './RetireFieldDialog';
 
 // T7's replacement for the v1 CustomFieldsSettings (which edited a plain list
 // of names via /users/custom-fields). v2 definitions carry a type,
 // constraints, sensitivity, and standards-projection target, so this is now a
-// typed-definition manager: create/edit/delete a FieldDefinition.
+// typed-definition manager: create/edit/retire a FieldDefinition (ADR 0046).
+//
+// Structure (the migration UI, #3376, extends the same pieces):
+//   CustomFieldsSettings   container: data hook + active list + dialog state
+//   RetiredCustomFields    the separate retired section (Restore / purge)
+//   RetireFieldDialog      the "Retire field" confirmation (values are kept)
+//   PurgeFieldDialog       irreversible purge, gated on typing the field key
 export default function CustomFieldsSettings() {
   const { t, i18n } = useTranslation();
   const { showSuccess } = useSnackbar();
   const {
     definitions,
+    retiredDefinitions,
     loading,
     error,
     refresh,
     handleCreate,
     handleUpdate,
-    handleDelete,
+    handleRetire,
+    handleRestore,
+    handlePurge,
     handleMove,
-  } = useFieldDefinitions();
+  } = useFieldDefinitions(undefined, { includeRetired: true });
 
   // Fetch the existing definitions on mount. Without this the list is always
   // empty until a create/edit/delete happens in the same session, so an
@@ -62,8 +69,10 @@ export default function CustomFieldsSettings() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingDefinition, setEditingDefinition] = useState<FieldDefinition | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<FieldDefinition | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [retireTarget, setRetireTarget] = useState<FieldDefinition | null>(null);
+  const [retireBusy, setRetireBusy] = useState(false);
+  const [purgeTarget, setPurgeTarget] = useState<FieldDefinition | null>(null);
+  const [purgeBusy, setPurgeBusy] = useState(false);
 
   const openCreate = () => {
     setEditingDefinition(null);
@@ -85,18 +94,42 @@ export default function CustomFieldsSettings() {
     }
   };
 
-  const handleDeleteConfirm = async () => {
-    if (!deleteTarget) return;
-    setDeleteBusy(true);
+  const handleRetireConfirm = async () => {
+    if (!retireTarget) return;
+    setRetireBusy(true);
     try {
-      await handleDelete(deleteTarget.id);
-      showSuccess(t('customFields.deleteSuccess'));
-      setDeleteTarget(null);
+      await handleRetire(retireTarget.id);
+      showSuccess(t('customFields.retireSuccess'));
     } catch {
-      // error surfaced by the hook's notifier path; keep the dialog open
-      setDeleteTarget(null);
+      // error surfaced by the hook's notifier path
     } finally {
-      setDeleteBusy(false);
+      setRetireTarget(null);
+      setRetireBusy(false);
+    }
+  };
+
+  const handleRestoreClick = async (def: FieldDefinition) => {
+    try {
+      await handleRestore(def.id);
+      showSuccess(t('customFields.restoreSuccess'));
+    } catch {
+      // error surfaced by the hook's notifier path
+    }
+  };
+
+  const handlePurgeConfirm = async () => {
+    if (!purgeTarget) return;
+    setPurgeBusy(true);
+    try {
+      const count = await handlePurge(purgeTarget.id, purgeTarget.key);
+      showSuccess(
+        count > 0 ? t('customFields.purgeSuccessCount', { count }) : t('customFields.purgeSuccess'),
+      );
+    } catch {
+      // error surfaced by the hook's notifier path
+    } finally {
+      setPurgeTarget(null);
+      setPurgeBusy(false);
     }
   };
 
@@ -158,6 +191,8 @@ export default function CustomFieldsSettings() {
                         <ListItemText
                           sx={{ flex: 1, minWidth: 0, m: 0 }}
                           primary={def.label}
+                          // Chips render <div>s, which a <p> secondary line cannot contain.
+                          slotProps={{ secondary: { component: 'div' } }}
                           secondary={
                             <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.5 }}>
                               {def.target && def.target !== 'contact' && (
@@ -230,11 +265,13 @@ export default function CustomFieldsSettings() {
                           </Button>
                           <Button
                             size="small"
-                            color="error"
-                            startIcon={<DeleteIcon fontSize="small" />}
-                            onClick={() => setDeleteTarget(def)}
+                            color="warning"
+                            startIcon={<ArchiveIcon fontSize="small" />}
+                            onClick={() => setRetireTarget(def)}
+                            aria-label={t('settings.customFields.retireAria', { name: def.label })}
+                            sx={{ minHeight: 44 }}
                           >
-                            {t('common.delete')}
+                            {t('settings.customFields.retire')}
                           </Button>
                         </Box>
                       </ListItem>
@@ -263,6 +300,12 @@ export default function CustomFieldsSettings() {
                     {t('settings.customFields.add')}
                   </Button>
                 </Box>
+
+                <RetiredCustomFields
+                  definitions={retiredDefinitions}
+                  onRestore={(def) => void handleRestoreClick(def)}
+                  onPurge={setPurgeTarget}
+                />
               </>
             )}
           </Stack>
@@ -277,29 +320,19 @@ export default function CustomFieldsSettings() {
         groupSuggestions={distinctGroups(definitions, i18n.language)}
       />
 
-      <Dialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)}>
-        <DialogTitle>{t('settings.customFields.deleteDialog.title')}</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            {t('settings.customFields.deleteDialog.message', {
-              fieldName: deleteTarget?.label || '',
-            })}
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteTarget(null)} disabled={deleteBusy}>
-            {t('settings.customFields.deleteDialog.cancel')}
-          </Button>
-          <Button
-            onClick={() => void handleDeleteConfirm()}
-            color="error"
-            disabled={deleteBusy}
-            autoFocus
-          >
-            {t('settings.customFields.deleteDialog.confirm')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <RetireFieldDialog
+        target={retireTarget}
+        busy={retireBusy}
+        onCancel={() => setRetireTarget(null)}
+        onConfirm={() => void handleRetireConfirm()}
+      />
+
+      <PurgeFieldDialog
+        target={purgeTarget}
+        busy={purgeBusy}
+        onCancel={() => setPurgeTarget(null)}
+        onConfirm={() => void handlePurgeConfirm()}
+      />
     </>
   );
 }

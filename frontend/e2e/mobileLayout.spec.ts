@@ -247,7 +247,7 @@ for (const width of [320, 375] as const) {
         }
         expect(await documentOverflowPx(page), 'page overflows horizontally (px)').toBe(0);
       } finally {
-        await page.request.delete(`${API_BASE_URL}/field-definitions/${id}`).catch(() => {});
+        await page.request.delete(`${API_BASE_URL}/field-definitions/${id}`).catch(() => {}); // retires; unique key per run
       }
     });
 

@@ -1986,11 +1986,29 @@
       "add": "Add",
       "moveUp": "Move {{name}} up",
       "moveDown": "Move {{name}} down",
-      "deleteDialog": {
-        "title": "Delete Custom Field",
-        "message": "Are you sure you want to delete the field \"{{fieldName}}\"? This permanently deletes the values stored in this field on every contact and cannot be undone.",
+      "retire": "Retire",
+      "retireAria": "Retire {{name}}",
+      "retireDialog": {
+        "title": "Retire field",
+        "message": "Retire \"{{fieldName}}\"? It disappears from forms, search and exports, but all values are kept. You can restore it any time from Retired fields.",
         "cancel": "Cancel",
-        "confirm": "Delete"
+        "confirm": "Retire"
+      },
+      "retired": {
+        "title": "Retired fields",
+        "description": "Retired fields are hidden everywhere but keep their values. Restore one to bring it back, or delete it permanently.",
+        "restore": "Restore",
+        "restoreAria": "Restore {{name}}",
+        "purge": "Delete permanently",
+        "purgeAria": "Delete {{name}} permanently"
+      },
+      "purgeDialog": {
+        "title": "Delete field permanently",
+        "warning": "Permanently deleting \"{{fieldName}}\" erases the field and every value stored in it, on all records. This cannot be undone.",
+        "backupHint": "Consider exporting your account data first. Then type the field key to confirm.",
+        "confirmLabel": "Type {{key}} to confirm",
+        "cancel": "Cancel",
+        "confirm": "Delete permanently"
       }
     },
     "contactFields": {
@@ -2864,12 +2882,16 @@
     "sensitivitySecret": "Secret",
     "createSuccess": "Custom field created.",
     "updateSuccess": "Custom field updated.",
-    "deleteSuccess": "Custom field deleted.",
     "saveError": "Failed to save custom field.",
     "appliesTo": "Applies to",
     "targets": {
       "contact": "Contact"
-    }
+    },
+    "retireSuccess": "Custom field retired.",
+    "restoreSuccess": "Custom field restored.",
+    "purgeSuccess": "Field permanently deleted.",
+    "purgeSuccessCount_one": "Field permanently deleted along with {{count}} value.",
+    "purgeSuccessCount_other": "Field permanently deleted along with {{count}} values."
   },
   "preference": {
     "title": "Preferences",

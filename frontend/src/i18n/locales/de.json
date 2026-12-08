@@ -1946,11 +1946,29 @@
       "add": "Hinzufügen",
       "moveUp": "{{name}} nach oben verschieben",
       "moveDown": "{{name}} nach unten verschieben",
-      "deleteDialog": {
-        "title": "Benutzerdefiniertes Feld löschen",
-        "message": "Möchten Sie das Feld \"{{fieldName}}\" wirklich löschen? Dadurch werden die in diesem Feld gespeicherten Werte bei allen Kontakten dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.",
+      "retire": "Archivieren",
+      "retireAria": "{{name}} archivieren",
+      "retireDialog": {
+        "title": "Feld archivieren",
+        "message": "„{{fieldName}}“ archivieren? Das Feld verschwindet aus Formularen, Suche und Exporten, alle Werte bleiben jedoch erhalten. Unter „Archivierte Felder“ können Sie es jederzeit wiederherstellen.",
         "cancel": "Abbrechen",
-        "confirm": "Löschen"
+        "confirm": "Archivieren"
+      },
+      "retired": {
+        "title": "Archivierte Felder",
+        "description": "Archivierte Felder sind überall ausgeblendet, behalten aber ihre Werte. Stellen Sie eines wieder her oder löschen Sie es endgültig.",
+        "restore": "Wiederherstellen",
+        "restoreAria": "{{name}} wiederherstellen",
+        "purge": "Endgültig löschen",
+        "purgeAria": "{{name}} endgültig löschen"
+      },
+      "purgeDialog": {
+        "title": "Feld endgültig löschen",
+        "warning": "Beim endgültigen Löschen von „{{fieldName}}“ werden das Feld und alle darin gespeicherten Werte aller Datensätze gelöscht. Das lässt sich nicht rückgängig machen.",
+        "backupHint": "Exportieren Sie am besten vorher Ihre Kontodaten. Geben Sie zur Bestätigung dann den Feldschlüssel ein.",
+        "confirmLabel": "{{key}} zur Bestätigung eingeben",
+        "cancel": "Abbrechen",
+        "confirm": "Endgültig löschen"
       }
     },
     "contactFields": {
@@ -2864,12 +2882,16 @@
     "sensitivitySecret": "Geheim",
     "createSuccess": "Benutzerdefiniertes Feld erstellt.",
     "updateSuccess": "Benutzerdefiniertes Feld aktualisiert.",
-    "deleteSuccess": "Benutzerdefiniertes Feld gelöscht.",
     "saveError": "Speichern des benutzerdefinierten Felds fehlgeschlagen.",
     "appliesTo": "Gilt für",
     "targets": {
       "contact": "Kontakt"
-    }
+    },
+    "retireSuccess": "Benutzerdefiniertes Feld archiviert.",
+    "restoreSuccess": "Benutzerdefiniertes Feld wiederhergestellt.",
+    "purgeSuccess": "Feld endgültig gelöscht.",
+    "purgeSuccessCount_one": "Feld und {{count}} Wert endgültig gelöscht.",
+    "purgeSuccessCount_other": "Feld und {{count}} Werte endgültig gelöscht."
   },
   "preference": {
     "title": "Vorlieben",
