@@ -8,6 +8,8 @@ import {
   fieldValueToDisplay,
   getFieldDefinitions,
   isEditorValueEmpty,
+  migrateFieldDefinitionValues,
+  previewFieldDefinitionMigration,
   purgeFieldDefinition,
   reorderFieldDefinitions,
   replaceContactFieldValues,
@@ -272,5 +274,57 @@ describe('field definition API calls', () => {
     );
     await expect(restoreFieldDefinition('f1')).rejects.toThrow('nope');
     await expect(purgeFieldDefinition('f1', 'k')).rejects.toThrow('nope');
+  });
+});
+
+describe('migration API (ADR 0046 decision 2)', () => {
+  const input = {
+    new_definition: { label: 'Level', key: 'level', type: 'number' as const },
+    mapping: { high: 3 },
+  };
+
+  test('previewFieldDefinitionMigration POSTs /migrate/preview and unwraps migration_preview', async () => {
+    const preview = {
+      total_values: 2,
+      migrated: 1,
+      dropped: 1,
+      drop_reasons: { invalid_value: 1 },
+      sample_migrated_entity_ids: ['e1'],
+      sample_dropped_entity_ids: ['e2'],
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ migration_preview: preview }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(previewFieldDefinitionMigration('f1', input)).resolves.toEqual(preview);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/field-definitions/f1/migrate/preview');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual(input);
+  });
+
+  test('migrateFieldDefinitionValues POSTs /migrate and unwraps migration', async () => {
+    const result = { new_definition: { id: 'n1' }, migrated: 2, dropped: 0, drop_reasons: {} };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ migration: result }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(migrateFieldDefinitionValues('f1', input)).resolves.toEqual(result);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/field-definitions\/f1\/migrate$/);
+    expect(init.method).toBe('POST');
+  });
+
+  test('both reject with the parsed error on a failed response', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({ error: { code: 'CONFLICT', message: 'key exists' } }),
+      }),
+    );
+    await expect(previewFieldDefinitionMigration('f1', input)).rejects.toThrow('key exists');
+    await expect(migrateFieldDefinitionValues('f1', input)).rejects.toThrow('key exists');
   });
 });

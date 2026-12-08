@@ -193,6 +193,64 @@ export async function purgeFieldDefinition(id: string, confirmKey: string): Prom
   return Number(result.values_deleted ?? 0);
 }
 
+// ADR 0046 decision 2: the breaking-change path. `mapping` keys are the old
+// value's string form (strings unquoted, other scalars as JSON text); values
+// are the raw JSON to write under the new definition. A value absent from the
+// mapping is attempted unchanged.
+export interface FieldDefinitionMigrationInput {
+  new_definition: FieldDefinitionInput;
+  mapping?: Record<string, unknown>;
+}
+
+// Read-only preview: counts, reason buckets and bounded entity-id samples
+// only -- the server never returns stored values.
+export interface FieldDefinitionMigrationPreview {
+  total_values: number;
+  migrated: number;
+  dropped: number;
+  drop_reasons: Record<string, number>;
+  sample_migrated_entity_ids: string[];
+  sample_dropped_entity_ids: string[];
+}
+
+export interface FieldDefinitionMigrationResult {
+  new_definition: FieldDefinition;
+  migrated: number;
+  dropped: number;
+  drop_reasons: Record<string, number>;
+}
+
+// Writes nothing.
+export async function previewFieldDefinitionMigration(
+  id: string,
+  input: FieldDefinitionMigrationInput,
+): Promise<FieldDefinitionMigrationPreview> {
+  const response = await apiFetch(`${API_BASE_URL}/field-definitions/${id}/migrate/preview`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  const result = await response.json();
+  return result.migration_preview;
+}
+
+// Creates the new definition and writes the mapped values in ONE server
+// transaction; the old definition is left untouched (retire it separately).
+export async function migrateFieldDefinitionValues(
+  id: string,
+  input: FieldDefinitionMigrationInput,
+): Promise<FieldDefinitionMigrationResult> {
+  const response = await apiFetch(`${API_BASE_URL}/field-definitions/${id}/migrate`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  const result = await response.json();
+  return result.migration;
+}
+
 // order is the caller's full set of FieldDefinition IDs in the desired
 // display order; the backend rejects anything but a complete, owned,
 // duplicate-free set (issue #1210).
