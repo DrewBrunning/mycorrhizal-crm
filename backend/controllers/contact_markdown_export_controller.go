@@ -46,7 +46,7 @@ func ExportContactMarkdown(c *gin.Context) {
 	}
 	include := includeSensitiveRequested(c)
 
-	doc, err := services.BuildContactMarkdown(db, userID, contact, currentConfig(c).ProfilePhotoDir, include)
+	doc, err := services.BuildContactMarkdown(db, userID, contact, currentConfig(c).ProfilePhotoDir, services.MarkdownCeilingForRESTFlag(include))
 	if err != nil {
 		abortExportError(c, logger.FromContext(c), "export:markdown", exportCatDatabase, "Failed to build the contact Markdown export", err)
 		return

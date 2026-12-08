@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 
 	"mycorrhizal/contactmarkdown"
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/i18n"
 	"mycorrhizal/models"
 )
@@ -35,7 +36,7 @@ type ContactMarkdownExport struct {
 //
 // The document language is the owner's stored language, so the output depends
 // only on (contact, reader, scope) and is identical across every surface.
-func BuildContactMarkdown(db *gorm.DB, userID uint, contact *models.Contact, photoDir string, includeSensitive bool) (*ContactMarkdownExport, error) {
+func BuildContactMarkdown(db *gorm.DB, userID uint, contact *models.Contact, photoDir string, ceiling string) (*ContactMarkdownExport, error) {
 	if err := i18n.Init(); err != nil {
 		return nil, err
 	}
@@ -48,9 +49,13 @@ func BuildContactMarkdown(db *gorm.DB, userID uint, contact *models.Contact, pho
 		lang = i18n.DefaultLanguage
 	}
 
+	allowed := markdownAllowedSensitivities(ceiling)
 	sel := models.FieldSelectionAll()
-	sel.IncludeSensitive = includeSensitive
+	sel.IncludeSensitive = len(allowed) > 1
 	record := models.RecordForContactFiltered(contact, photoDir, db, sel)
+	if len(allowed) > 1 && !markdownAllows(allowed, models.RelationshipSensitivitySecret) {
+		dropSecretFromCard(&record.Card, &record.Envelope)
+	}
 
 	doc := contactmarkdown.Document{
 		DisplayName: markdownDisplayName(contact),
@@ -60,7 +65,7 @@ func BuildContactMarkdown(db *gorm.DB, userID uint, contact *models.Contact, pho
 		IsArchived:  contact.Archived,
 		IsMe:        user.SelfContactVCardUID != nil && *user.SelfContactVCardUID != "" && *user.SelfContactVCardUID == contact.VCardUID,
 	}
-	b := &markdownBuilder{db: db, userID: userID, contact: contact, includeSensitive: includeSensitive, lang: lang, doc: &doc}
+	b := &markdownBuilder{db: db, userID: userID, contact: contact, allowed: allowed, lang: lang, doc: &doc}
 	steps := []func() error{
 		b.circlesAndTags, b.customFields, b.relations, b.entities, b.notes, b.activities,
 		b.lifeEvents, b.reminders, b.cadence, b.preferences, b.gifts, b.occasions, b.attachments,
@@ -77,25 +82,92 @@ func BuildContactMarkdown(db *gorm.DB, userID uint, contact *models.Contact, pho
 	}, nil
 }
 
+// Sensitivity ceilings for the Markdown export. A ceiling admits every tier up
+// to and including itself. An unrecognised value fails closed to normal.
+const (
+	MarkdownCeilingNormal  = models.RelationshipSensitivityNormal
+	MarkdownCeilingPrivate = models.RelationshipSensitivityPrivate
+	MarkdownCeilingSecret  = models.RelationshipSensitivitySecret
+)
+
+// MarkdownCeilingForRESTFlag maps the REST include_sensitive opt-in onto a
+// ceiling, exactly as the vCard/JSContact exports do: the flag re-admits every
+// above-normal tier, its absence admits only normal.
+func MarkdownCeilingForRESTFlag(includeSensitive bool) string {
+	if includeSensitive {
+		return MarkdownCeilingSecret
+	}
+	return MarkdownCeilingNormal
+}
+
+// BuildContactMarkdownForMCP is the entry point for the MCP tool (issue
+// #3154, not yet wired). Its signature cannot express "secret": private is
+// admitted only when the caller's token/scope grants it, and secret rows never
+// reach the renderer through this path.
+func BuildContactMarkdownForMCP(db *gorm.DB, userID uint, contact *models.Contact, photoDir string, includePrivate bool) (*ContactMarkdownExport, error) {
+	ceiling := MarkdownCeilingNormal
+	if includePrivate {
+		ceiling = MarkdownCeilingPrivate
+	}
+	return BuildContactMarkdown(db, userID, contact, photoDir, ceiling)
+}
+
+func markdownAllowedSensitivities(ceiling string) []string {
+	switch ceiling {
+	case MarkdownCeilingSecret:
+		return []string{MarkdownCeilingNormal, MarkdownCeilingPrivate, MarkdownCeilingSecret}
+	case MarkdownCeilingPrivate:
+		return []string{MarkdownCeilingNormal, MarkdownCeilingPrivate}
+	}
+	return []string{MarkdownCeilingNormal}
+}
+
+func markdownAllows(allowed []string, tier string) bool {
+	for _, a := range allowed {
+		if a == tier {
+			return true
+		}
+	}
+	return false
+}
+
+// dropSecretFromCard removes the secret-tier entries that the Card projection
+// carries (addresses, and personalInfo with its metadata). The projection can
+// only admit "all above normal" or "none", so a private ceiling trims the
+// secret tier here.
+func dropSecretFromCard(card *contactmodel.Card, env *contactmodel.CRMEnvelope) {
+	addrs := card.Addresses[:0:0]
+	for _, a := range card.Addresses {
+		if a.Sensitivity != models.RelationshipSensitivitySecret {
+			addrs = append(addrs, a)
+		}
+	}
+	card.Addresses = addrs
+	info := card.PersonalInfo[:0:0]
+	for _, p := range card.PersonalInfo {
+		if env.PersonalInfoMeta[p.ID].NormalizedSensitivity() != models.RelationshipSensitivitySecret {
+			info = append(info, p)
+		}
+	}
+	card.PersonalInfo = info
+}
+
 func markdownDisplayName(c *models.Contact) string {
 	return strings.TrimSpace(strings.TrimSpace(c.Prefix+" "+c.Firstname) + " " + strings.TrimSpace(c.MiddleName+" "+c.Lastname+" "+c.Suffix))
 }
 
 type markdownBuilder struct {
-	db               *gorm.DB
-	userID           uint
-	contact          *models.Contact
-	includeSensitive bool
-	lang             string
-	doc              *contactmarkdown.Document
+	db      *gorm.DB
+	userID  uint
+	contact *models.Contact
+	allowed []string
+	lang    string
+	doc     *contactmarkdown.Document
 }
 
-// sensitivityScope narrows a query to normal rows unless the caller opted in.
+// sensitivityScope narrows a query to the sensitivities the ceiling allows.
 func (b *markdownBuilder) sensitivityScope(q *gorm.DB) *gorm.DB {
-	if b.includeSensitive {
-		return q
-	}
-	return q.Where("sensitivity = ?", models.RelationshipSensitivityNormal)
+	return q.Where("sensitivity IN ?", b.allowed)
 }
 
 func (b *markdownBuilder) circlesAndTags() error {
