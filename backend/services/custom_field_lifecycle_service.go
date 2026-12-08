@@ -289,6 +289,114 @@ func (s *CustomFieldService) Reorder(ctx context.Context, userID uint, order []s
 	return defs, nil
 }
 
+// ReplaceFieldValues is the shared full-replace value writer (ADR 0046
+// decision 5). It may delete values only for ACTIVE definitions of this
+// target that are absent from the payload; a retired definition's values are
+// preserved untouched. Every incoming value must reference an active,
+// owned definition of the matching target.
+func (s *CustomFieldService) ReplaceFieldValues(ctx context.Context, userID uint, entityID, target string, input []models.FieldValueInput) ([]models.FieldValue, *apperrors.AppError) {
+	db := s.db.WithContext(ctx)
+	var defs []models.FieldDefinition
+	if err := db.Where("user_id = ?", userID).Find(&defs).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve field definitions").WithError(err)
+	}
+	defByID := make(map[string]models.FieldDefinition, len(defs))
+	for _, d := range defs {
+		defByID[d.ID] = d
+	}
+
+	seen := make(map[string]bool, len(input))
+	incoming := make([]models.FieldValueInput, len(input))
+	for i, fv := range input {
+		def, ok := defByID[fv.FieldDefinitionID]
+		if !ok {
+			return nil, apperrors.ErrInvalidInput("field_definition_id", "unknown or not-owned field definition").
+				WithReason(apperrors.ReasonContactFieldDefinitionUnknown, nil)
+		}
+		if def.Target != target {
+			return nil, apperrors.ErrInvalidInput("field_definition_id", "field definition does not target this kind of record").
+				WithReason(apperrors.ReasonContactFieldDefinitionTargetMismatch, nil)
+		}
+		if def.IsRetired() {
+			return nil, apperrors.ErrInvalidInput("field_definition_id", "this field definition is retired; restore it before writing values").
+				WithReason(apperrors.ReasonContactFieldDefinitionRetired, nil)
+		}
+		if seen[fv.FieldDefinitionID] {
+			return nil, apperrors.ErrInvalidInput("field_definition_id", "duplicate field definition").
+				WithReason(apperrors.ReasonContactFieldValueInvalid, map[string]any{"reason": "duplicate field definition"})
+		}
+		seen[fv.FieldDefinitionID] = true
+		if err := ValidateFieldValue(def, fv.Value); err != nil {
+			return nil, apperrors.ErrInvalidInput("value", err.Error()).
+				WithReason(apperrors.ReasonContactFieldValueInvalid, map[string]any{"reason": err.Error()})
+		}
+		incoming[i] = fv
+	}
+
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		// Scope the delete to active definitions of this target. Retired
+		// definitions are never in this set, so their values survive even
+		// when the client (which renders active fields only) omits them.
+		del := tx.Where("entity_id = ? AND user_id = ? AND field_definition_id IN (?)",
+			entityID, userID,
+			models.ActiveFieldDefinitions(tx.Model(&models.FieldDefinition{})).
+				Where("user_id = ? AND target = ?", userID, target).
+				Select("id"))
+		if len(incoming) > 0 {
+			del = del.Where("field_definition_id NOT IN ?", incomingDefinitionIDs(incoming))
+		}
+		if err := del.Delete(&models.FieldValue{}).Error; err != nil {
+			return err
+		}
+
+		for _, fv := range incoming {
+			var existing models.FieldValue
+			err := tx.Where("field_definition_id = ? AND entity_id = ? AND user_id = ?", fv.FieldDefinitionID, entityID, userID).
+				First(&existing).Error
+			switch {
+			case err == nil:
+				existing.Value = fv.Value
+				if err := tx.Save(&existing).Error; err != nil {
+					return err
+				}
+			case errors.Is(err, gorm.ErrRecordNotFound):
+				if err := tx.Create(&models.FieldValue{
+					FieldDefinitionID: fv.FieldDefinitionID,
+					UserID:            userID,
+					EntityID:          entityID,
+					Value:             fv.Value,
+				}).Error; err != nil {
+					return err
+				}
+			default:
+				return err
+			}
+		}
+		return nil
+	})
+	if txErr != nil {
+		var appErr *apperrors.AppError
+		if errors.As(txErr, &appErr) {
+			return nil, appErr
+		}
+		return nil, apperrors.ErrDatabase("Failed to save field values").WithError(txErr)
+	}
+
+	var values []models.FieldValue
+	if err := db.Where("entity_id = ? AND user_id = ?", entityID, userID).Find(&values).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve field values").WithError(err)
+	}
+	return values, nil
+}
+
+func incomingDefinitionIDs(incoming []models.FieldValueInput) []string {
+	ids := make([]string, len(incoming))
+	for i, fv := range incoming {
+		ids[i] = fv.FieldDefinitionID
+	}
+	return ids
+}
+
 func loadOwnedFieldDefinition(db *gorm.DB, userID uint, id string) (*models.FieldDefinition, *apperrors.AppError) {
 	var def models.FieldDefinition
 	if err := db.Where("id = ? AND user_id = ?", id, userID).First(&def).Error; err != nil {
