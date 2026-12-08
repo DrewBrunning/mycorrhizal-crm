@@ -230,9 +230,11 @@ func TestSearch_SpecialCharactersDoNotError(t *testing.T) {
 // TestSearch_SecretSensitivityNotFindable pins T11's sensitivity rule:
 // a secret-sensitivity item must never surface through full-text search. The
 // FTS index intentionally covers only non-sensitive columns (contacts' basic
-// fields, notes, activity titles) — relationship edges, tags, and custom-field
-// values are NOT indexed — so a secret edge's type, a secret tag, or a secret
-// custom field's value must not make anything findable.
+// fields, notes, activity titles) — relationship edges and tags are NOT
+// indexed — so a secret edge's type or a secret tag must not make anything
+// findable. Custom-field values ARE indexed since #3158, but never a secret
+// definition's (search_custom_fields_test.go); this test still pins that a
+// secret custom field's value makes nothing findable.
 func TestSearch_SecretSensitivityNotFindable(t *testing.T) {
 	db := newSearchDB(t)
 	user := models.User{Username: "search-sec", Password: "password123!A", Email: "search-sec@example.com"}
