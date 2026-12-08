@@ -19,9 +19,11 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -1668,4 +1670,193 @@ class ContactListScreenTest {
 
         composeTestRule.onNodeWithText("Showing saved data").assertDoesNotExist()
     }
+
+    // #3360 / backend #3158: custom-field search matches.
+    private fun customFieldState(vararg hits: SearchContactHit) = matchedOnState(
+        hits = hits.toList()
+    )
+
+    @Test
+    fun `a normal custom field match shows its label and excerpt`() {
+        setContent(
+            customFieldState(
+                SearchContactHit(
+                    id = 7,
+                    matchedOn = listOf("custom_field"),
+                    matchedField = "School",
+                    matchedFieldSensitivity = "normal",
+                    excerpt = "Hogwarts"
+                )
+            )
+        )
+        composeTestRule.onNodeWithText("Matched in School").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Hogwarts").assertIsDisplayed()
+        // The only reported token is unknown to the field-name line, which stays hidden.
+        composeTestRule.onAllNodesWithText("Matched on", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a private custom field match shows the label and never a value`() {
+        setContent(
+            customFieldState(
+                SearchContactHit(
+                    id = 7,
+                    matchedField = "Diet",
+                    matchedFieldSensitivity = "private",
+                    excerpt = "strictly-vegan-secret-ish"
+                )
+            )
+        )
+        composeTestRule.onNodeWithText("Matched in Diet").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("strictly-vegan-secret-ish", substring = true)
+            .assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("search-custom-field-excerpt").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a secret custom field match renders nothing`() {
+        setContent(
+            customFieldState(
+                SearchContactHit(
+                    id = 7,
+                    matchedField = "PIN",
+                    matchedFieldSensitivity = "secret",
+                    excerpt = "4921"
+                )
+            )
+        )
+        composeTestRule.onAllNodesWithText("Matched in", substring = true).assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("4921", substring = true).assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("PIN", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `an older server payload renders no custom field line`() {
+        setContent(customFieldState(SearchContactHit(id = 7, matchedOn = listOf("name"))))
+        composeTestRule.onNodeWithText("Matched on name").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Matched in", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a custom field match from a superseded query is not shown`() {
+        setContent(
+            matchedOnState(
+                searchQuery = "hogwarts castle",
+                resultQuery = "hogwarts",
+                hits = listOf(
+                    SearchContactHit(
+                        id = 7,
+                        matchedField = "School",
+                        matchedFieldSensitivity = "normal",
+                        excerpt = "Hogwarts"
+                    )
+                )
+            )
+        )
+        composeTestRule.onAllNodesWithText("Matched in", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the match reason is part of the row's merged TalkBack text`() {
+        setContent(
+            customFieldState(
+                SearchContactHit(
+                    id = 7,
+                    matchedField = "School",
+                    matchedFieldSensitivity = "normal",
+                    excerpt = "Hogwarts"
+                )
+            )
+        )
+        // The merged tree is what TalkBack reads: one clickable node carrying every line.
+        val row = composeTestRule.onNode(
+            hasClickAction() and hasText("Matched in School", substring = true)
+        )
+        row.assertTextContains("Matched in School")
+        row.assertTextContains("Hogwarts")
+        row.assertTextContains("Beatrix")
+    }
+
+    @Test
+    fun `an entity hit shows its custom field match`() {
+        setContent(
+            ContactListUiState(
+                isLoading = false,
+                contacts = emptyList(),
+                searchResult = SearchResult(
+                    entities = listOf(
+                        SearchEntityHit(
+                            id = "e1",
+                            kind = "pet",
+                            name = "Rex",
+                            matchedField = "Breed",
+                            matchedFieldSensitivity = "normal",
+                            excerpt = "Corgi"
+                        ),
+                        SearchEntityHit(
+                            id = "e2",
+                            kind = "pet",
+                            name = "Fido",
+                            matchedField = "Vet",
+                            matchedFieldSensitivity = "private",
+                            excerpt = "leak"
+                        ),
+                        SearchEntityHit(
+                            id = "e3",
+                            kind = "pet",
+                            name = "Ghost",
+                            matchedField = "Chip",
+                            matchedFieldSensitivity = "secret",
+                            excerpt = "9999"
+                        )
+                    )
+                )
+            )
+        )
+        composeTestRule.onNodeWithTag("contact-list").performScrollToNode(hasText("Rex"))
+        composeTestRule.onNodeWithText("Matched in Breed").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Corgi").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Matched in Vet").performScrollTo().assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("leak").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Matched in Chip").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("9999").assertCountEquals(0)
+    }
+
+    private fun assertLocalisedMatch(expected: String) {
+        setContent(
+            customFieldState(
+                SearchContactHit(
+                    id = 7,
+                    matchedField = "School",
+                    matchedFieldSensitivity = "normal",
+                    excerpt = "Hogwarts"
+                )
+            )
+        )
+        composeTestRule.onNodeWithText(expected).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun `custom field match is worded in German`() = assertLocalisedMatch(
+        "Gefunden im Datenfeld: School"
+    )
+
+    @Test
+    @Config(qualifiers = "es")
+    fun `custom field match is worded in Spanish`() = assertLocalisedMatch(
+        "Coincide en el campo: School"
+    )
+
+    @Test
+    @Config(qualifiers = "fr")
+    fun `custom field match is worded in French`() = assertLocalisedMatch(
+        "Correspond au champ : School"
+    )
+
+    @Test
+    @Config(qualifiers = "it")
+    fun `custom field match is worded in Italian`() = assertLocalisedMatch(
+        "Corrisponde nel campo: School"
+    )
 }
