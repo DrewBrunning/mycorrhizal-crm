@@ -102,8 +102,8 @@ func TestMCPRegistry_CorrespondsToOpenAPI(t *testing.T) {
 	assert.Empty(t, mcpSpecProblems(mcpToolRegistry(), loadMCPOpenAPI(t)))
 }
 
-func TestMCPRegistry_ServedSetIsTheFourReadTools(t *testing.T) {
-	assert.Equal(t, []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report"},
+func TestMCPRegistry_ServedSetIsTheFiveReadTools(t *testing.T) {
+	assert.Equal(t, []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown"},
 		mcpServedToolNames(mcpToolRegistry()))
 	var names []string
 	for _, s := range mcpToolRegistry() {
@@ -125,9 +125,12 @@ func TestMCPRegistry_MarkdownExportCeiling(t *testing.T) {
 	for _, s := range mcpToolRegistry() {
 		if s.Name == "export_contact_markdown" {
 			assert.Equal(t, MCPSensitivityPrivateCeiling, s.Sensitivity)
-			assert.False(t, s.Served)
-			_, hasFlag := s.Input.FieldByName("IncludeSensitive")
-			assert.False(t, hasFlag, "the ceiling is scope-derived; no include_sensitive input")
+			assert.True(t, s.Served)
+			// include_sensitive raises the ceiling to private only; no field
+			// may name the secret tier.
+			for i := 0; i < s.Input.NumField(); i++ {
+				assert.NotContains(t, strings.ToLower(s.Input.Field(i).Name), "secret")
+			}
 			return
 		}
 	}
@@ -229,6 +232,7 @@ type fakeMCPServices struct {
 	detailExc []string
 	failWith  error
 	overdue   []services.OverdueCadence
+	mdPrivate bool
 }
 
 func (f *fakeMCPServices) rec(name string, uid uint) {
@@ -273,6 +277,15 @@ func (f *fakeMCPServices) ComposeTimeline(uid uint, q services.TimelineQuery) ([
 func (f *fakeMCPServices) OverdueCadences(uid uint, _ time.Time) ([]services.OverdueCadence, error) {
 	f.rec("OverdueCadences", uid)
 	return f.overdue, f.failWith
+}
+
+func (f *fakeMCPServices) ExportContactMarkdown(uid uint, _ *models.Contact, _ string, priv bool) (*services.ContactMarkdownExport, error) {
+	f.rec("ExportContactMarkdown", uid)
+	f.mdPrivate = priv
+	if f.failWith != nil {
+		return nil, f.failWith
+	}
+	return &services.ContactMarkdownExport{Markdown: "# Fake\n"}, nil
 }
 
 func mcpSpecByName(t *testing.T, name string) ToolSpec {
@@ -392,15 +405,14 @@ func TestMCPRegistry_ServedToolsInvokeSharedServicesAsOwner(t *testing.T) {
 // refuse to run, call no service, and a wrong input type is rejected.
 func TestMCPRegistry_UnservedSpecsRefuseToInvoke(t *testing.T) {
 	inputs := map[string]any{
-		"export_contact_markdown": mcpExportContactMarkdownInput{ID: 7},
-		"create_contact":          mcpCreateContactInput{},
-		"update_contact":          mcpUpdateContactInput{},
-		"favourite_contact":       mcpContactStateInput{},
-		"unfavourite_contact":     mcpContactStateInput{},
-		"create_note":             mcpCreateNoteInput{},
-		"update_note":             mcpUpdateNoteInput{},
-		"create_activity":         mcpCreateActivityInput{},
-		"update_activity":         mcpUpdateActivityInput{},
+		"create_contact":      mcpCreateContactInput{},
+		"update_contact":      mcpUpdateContactInput{},
+		"favourite_contact":   mcpContactStateInput{},
+		"unfavourite_contact": mcpContactStateInput{},
+		"create_note":         mcpCreateNoteInput{},
+		"update_note":         mcpUpdateNoteInput{},
+		"create_activity":     mcpCreateActivityInput{},
+		"update_activity":     mcpUpdateActivityInput{},
 	}
 	n := 0
 	for _, s := range mcpToolRegistry() {
@@ -425,7 +437,7 @@ func TestMCPRegistry_UnservedSpecsRefuseToInvoke(t *testing.T) {
 // Unserved tools are neither listed nor callable through the real endpoint.
 func TestMCP_UnservedRegisteredToolsAreNotCallable(t *testing.T) {
 	f := newMCPFixture(t)
-	for _, name := range []string{"create_contact", "export_contact_markdown", "update_note"} {
+	for _, name := range []string{"create_contact", "update_note"} {
 		status, out := f.rpc(t, f.alice.ID, "tools/call", map[string]any{"name": name, "arguments": map[string]any{}})
 		require.Equal(t, 200, status)
 		assert.Contains(t, out, "error", name)
