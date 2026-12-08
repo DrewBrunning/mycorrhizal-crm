@@ -153,6 +153,81 @@ data class NotificationTestChannelRequest(val channel: String)
 @JsonClass(generateAdapter = true)
 data class NotificationTestResult(val ok: Boolean = false, val error: String? = null)
 
+/*
+ * Per-user delivery health (issue #3157 / #3359). Every field has a default and
+ * `devices` is optional, so a payload from an older or newer server still
+ * parses. The state strings and reason classes mirror the backend's
+ * services.ChannelState* / FailureReason* constants (client-mirror rule): an
+ * unknown value is treated as "ok" / the generic reason by the UI, never a
+ * crash. The server returns counters and reason classes only — never a token,
+ * endpoint or message body.
+ */
+const val HEALTH_STATE_OK = "ok"
+const val HEALTH_STATE_FAILING = "failing"
+const val HEALTH_STATE_DISABLED = "disabled"
+
+/** Push device kinds a re-enable can target: a browser subscription or an FCM device. */
+const val HEALTH_DEVICE_WEB = "web"
+const val HEALTH_DEVICE_FCM = "fcm"
+
+/** HTTP status of the last rejection, when the failure was an HTTP one. */
+@JsonClass(generateAdapter = true)
+data class NotificationReasonParams(val status: Int? = null)
+
+@JsonClass(generateAdapter = true)
+data class NotificationDeviceHealth(
+    val kind: String = HEALTH_DEVICE_WEB,
+    val id: Int = 0,
+    val label: String = "",
+    val state: String = HEALTH_STATE_OK,
+    @Json(name = "consecutive_failures") val consecutiveFailures: Int = 0,
+    @Json(name = "last_success_at") val lastSuccessAt: String? = null,
+    @Json(name = "last_failure_at") val lastFailureAt: String? = null,
+    val reason: String = "",
+    @Json(name = "reason_params") val reasonParams: NotificationReasonParams? = null,
+    @Json(name = "disabled_at") val disabledAt: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class NotificationChannelHealth(
+    val channel: String = "",
+    val enabled: Boolean = false,
+    val state: String = HEALTH_STATE_OK,
+    @Json(name = "consecutive_failures") val consecutiveFailures: Int = 0,
+    @Json(name = "last_success_at") val lastSuccessAt: String? = null,
+    @Json(name = "last_failure_at") val lastFailureAt: String? = null,
+    val reason: String = "",
+    @Json(name = "reason_params") val reasonParams: NotificationReasonParams? = null,
+    @Json(name = "disabled_at") val disabledAt: String? = null,
+    @Json(name = "only_enabled_channel") val onlyEnabledChannel: Boolean = false,
+    val devices: List<NotificationDeviceHealth> = emptyList()
+)
+
+/** GET /notifications/health. */
+@JsonClass(generateAdapter = true)
+data class NotificationHealth(
+    @Json(name = "auto_disable_enabled") val autoDisableEnabled: Boolean = false,
+    @Json(name = "failing_threshold") val failingThreshold: Int = 3,
+    @Json(name = "disable_threshold") val disableThreshold: Int = 10,
+    val channels: List<NotificationChannelHealth> = emptyList()
+)
+
+/** POST /notifications/health/reenable request; the target is for one push device. */
+@JsonClass(generateAdapter = true)
+data class NotificationReenableRequest(
+    val channel: String,
+    @Json(name = "target_kind") val targetKind: String? = null,
+    @Json(name = "target_id") val targetId: Int? = null
+)
+
+/** Re-enable response: a failed test is HTTP 200 with `ok:false`; `health` is the refreshed view. */
+@JsonClass(generateAdapter = true)
+data class NotificationReenableResult(
+    val ok: Boolean = false,
+    val error: String? = null,
+    val health: NotificationHealth? = null
+)
+
 /** A single webhook — the `GET/PUT /webhooks` response shape (never contains a secret). */
 @JsonClass(generateAdapter = true)
 data class Webhook(

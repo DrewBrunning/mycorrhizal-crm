@@ -4405,6 +4405,85 @@ class ApiClientTest {
     }
 
     @Test
+    fun `get notification health parses the model and tolerates absent and unknown fields`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"auto_disable_enabled":true,"failing_threshold":3,"disable_threshold":10,
+                    "email_bounce_handling":"unavailable","a_future_field":1,
+                    "channels":[
+                      {"channel":"push","enabled":true,"state":"failing","consecutive_failures":10,
+                       "last_success_at":null,"last_failure_at":"2026-12-02T06:00:00Z",
+                       "reason":"endpoint_not_found","reason_params":{"status":404},
+                       "disabled_at":null,"only_enabled_channel":false,
+                       "devices":[{"kind":"fcm","id":9,"label":"","state":"disabled",
+                                   "consecutive_failures":10,"reason":"endpoint_not_found",
+                                   "reason_params":{"status":404},"disabled_at":"2026-12-02T06:00:00Z"}]},
+                      {"channel":"ntfy"}]}"""
+                )
+            )
+
+            val health = client.getNotificationHealth().getOrThrow()
+
+            assertTrue(health.autoDisableEnabled)
+            assertEquals(10, health.disableThreshold)
+            val push = health.channels[0]
+            assertEquals("failing", push.state)
+            assertEquals(404, push.reasonParams?.status)
+            assertEquals("fcm", push.devices.single().kind)
+            assertEquals("disabled", push.devices.single().state)
+            // A channel row missing every optional field still parses with safe defaults.
+            assertEquals("ok", health.channels[1].state)
+            assertTrue(health.channels[1].devices.isEmpty())
+            assertEquals("/api/v1/notifications/health", server.takeRequest().path)
+        }
+
+    @Test
+    fun `notification health against an older server fails cleanly`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(
+                404
+            ).setBody("""{"error":{"code":"NOT_FOUND","message":"x"}}""")
+        )
+        assertTrue(client.getNotificationHealth().isFailure)
+    }
+
+    @Test
+    fun `re-enable posts the target and parses the refreshed health`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"ok":false,"error":"connection refused","health":{"channels":[{"channel":"ntfy","state":"ok"}]}}"""
+            )
+        )
+
+        val result = client.reenableNotificationChannel(
+            com.mycorrhizal.crm.model.network.NotificationReenableRequest("push", "fcm", 9)
+        ).getOrThrow()
+
+        assertEquals(false, result.ok)
+        assertEquals("connection refused", result.error)
+        assertEquals("ok", result.health?.channels?.single()?.state)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/notifications/health/reenable", request.path)
+        val body = request.body.readUtf8()
+        assertTrue(body.contains("\"channel\":\"push\""))
+        assertTrue(body.contains("\"target_kind\":\"fcm\""))
+        assertTrue(body.contains("\"target_id\":9"))
+    }
+
+    @Test
+    fun `re-enable omits the target for a whole channel`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok":true}"""))
+        client.reenableNotificationChannel(
+            com.mycorrhizal.crm.model.network.NotificationReenableRequest("ntfy")
+        ).getOrThrow()
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(!body.contains("target_kind"))
+        assertTrue(!body.contains("target_id"))
+    }
+
+    @Test
     fun `save notification config sends a PUT and parses the echoed config`() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(200).setBody(

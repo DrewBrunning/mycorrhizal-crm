@@ -1,14 +1,21 @@
 package com.mycorrhizal.crm.feature.settings
 
 import com.mycorrhizal.crm.domain.repository.NotificationSettingsRepository
+import com.mycorrhizal.crm.model.network.NotificationChannelHealth
 import com.mycorrhizal.crm.model.network.NotificationConfig
+import com.mycorrhizal.crm.model.network.NotificationHealth
+import com.mycorrhizal.crm.model.network.NotificationReenableRequest
+import com.mycorrhizal.crm.model.network.NotificationReenableResult
 import com.mycorrhizal.crm.model.network.NotificationTestResult
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.slot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -21,7 +28,10 @@ class NotificationChannelsViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val repository = mockk<NotificationSettingsRepository>()
+    private val repository = mockk<NotificationSettingsRepository>().also {
+        // Delivery health is optional (an older server has no endpoint): default to "absent".
+        coEvery { it.health() } returns Result.failure(IllegalStateException("not found"))
+    }
 
     private fun config(
         ntfyUrl: String = "",
@@ -310,5 +320,110 @@ class NotificationChannelsViewModelTest {
         advanceUntilIdle()
 
         assertTrue(vm.uiState.value.testResult.isEmpty())
+    }
+
+    private fun health(vararg channels: NotificationChannelHealth) =
+        NotificationHealth(autoDisableEnabled = true, channels = channels.toList())
+
+    @Test
+    fun `health loads alongside the config and stays null on an older server`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        val older = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+        assertNull(older.uiState.value.health)
+        assertTrue(!older.uiState.value.isLoading)
+
+        coEvery { repository.health() } returns Result.success(
+            health(
+                NotificationChannelHealth(
+                    channel = "ntfy",
+                    state = "failing",
+                    consecutiveFailures = 4
+                )
+            )
+        )
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+        assertEquals("failing", vm.uiState.value.health?.channels?.single()?.state)
+    }
+
+    @Test
+    fun `reenable sends the target, shows the refreshed health and reports the test`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        val request = slot<NotificationReenableRequest>()
+        coEvery { repository.reenable(capture(request)) } returns Result.success(
+            NotificationReenableResult(
+                ok = true,
+                health = health(NotificationChannelHealth(channel = "push", state = "ok"))
+            )
+        )
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.reenable("push", "fcm", 9)
+        advanceUntilIdle()
+
+        assertEquals(NotificationReenableRequest("push", "fcm", 9), request.captured)
+        val state = vm.uiState.value
+        assertNull(state.reenablingKey)
+        assertEquals("ok", state.health?.channels?.single()?.state)
+        assertTrue(state.reenableOutcome!!.ok)
+        assertEquals("push:fcm:9", state.reenableOutcome.key)
+    }
+
+    @Test
+    fun `a failed re-enable test is reported and a failed request keeps the old health`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        coEvery { repository.health() } returns Result.success(
+            health(NotificationChannelHealth(channel = "ntfy", state = "disabled"))
+        )
+        coEvery { repository.reenable(any()) } returnsMany listOf(
+            Result.success(
+                NotificationReenableResult(ok = false, error = "refused", health = null)
+            ),
+            Result.failure(RuntimeException("offline"))
+        )
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.reenable("ntfy")
+        advanceUntilIdle()
+        assertTrue(!vm.uiState.value.reenableOutcome!!.ok)
+        assertEquals("refused", vm.uiState.value.reenableOutcome!!.detail)
+        assertEquals("disabled", vm.uiState.value.health?.channels?.single()?.state)
+
+        vm.reenable("ntfy")
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.reenableOutcome!!.error != null)
+        assertEquals("disabled", vm.uiState.value.health?.channels?.single()?.state)
+    }
+
+    @Test
+    fun `a second re-enable while one is running is ignored`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(config())
+        val gate = CompletableDeferred<Unit>()
+        coEvery { repository.reenable(any()) } coAnswers {
+            gate.await()
+            Result.success(NotificationReenableResult(ok = true))
+        }
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        vm.reenable("ntfy")
+        runCurrent()
+        vm.reenable("gotify")
+        runCurrent()
+        assertEquals("ntfy", vm.uiState.value.reenablingKey)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { repository.reenable(any()) }
     }
 }

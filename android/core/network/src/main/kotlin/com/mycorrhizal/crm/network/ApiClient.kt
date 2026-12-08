@@ -222,6 +222,9 @@ import com.mycorrhizal.crm.model.network.NoteInput
 import com.mycorrhizal.crm.model.network.NotesPage
 import com.mycorrhizal.crm.model.network.NotificationConfig
 import com.mycorrhizal.crm.model.network.NotificationConfigInput
+import com.mycorrhizal.crm.model.network.NotificationHealth
+import com.mycorrhizal.crm.model.network.NotificationReenableRequest
+import com.mycorrhizal.crm.model.network.NotificationReenableResult
 import com.mycorrhizal.crm.model.network.NotificationTestChannelRequest
 import com.mycorrhizal.crm.model.network.NotificationTestResult
 import com.mycorrhizal.crm.model.network.OccasionCardListSummary
@@ -986,6 +989,22 @@ class ApiClient(
         executePut("$PLACEHOLDER_ORIGIN$NOTIFICATIONS_CONFIG_PATH", input) { _, body ->
             moshi.adapter(NotificationConfig::class.java).fromJson(body)
         }
+
+    /** GET /api/v1/notifications/health — the caller's per-channel delivery health (#3157). */
+    suspend fun getNotificationHealth(): Result<NotificationHealth> =
+        executeGet("$PLACEHOLDER_ORIGIN$NOTIFICATIONS_HEALTH_PATH") { _, body ->
+            moshi.adapter(NotificationHealth::class.java).fromJson(body)
+        }
+
+    /** POST /api/v1/notifications/health/reenable — clear failure state and send a test. */
+    suspend fun reenableNotificationChannel(
+        request: NotificationReenableRequest
+    ): Result<NotificationReenableResult> = executePost(
+        "$NOTIFICATIONS_HEALTH_PATH/reenable",
+        request
+    ) { _, body ->
+        moshi.adapter(NotificationReenableResult::class.java).fromJson(body)
+    }
 
     /** POST /api/v1/notifications/config/test — diagnosed failures are HTTP 200 `{ok:false}`. */
     suspend fun testNotificationChannel(channel: String): Result<NotificationTestResult> =
@@ -4701,6 +4720,7 @@ class ApiClient(
         private const val SESSIONS_PATH = "$API_V1/sessions"
         private const val OIDC_NATIVE_EXCHANGE_PATH = "$API_V1/auth/oidc/native/exchange"
         private const val NOTIFICATIONS_CONFIG_PATH = "$API_V1/notifications/config"
+        private const val NOTIFICATIONS_HEALTH_PATH = "$API_V1/notifications/health"
         private const val NOTIFICATIONS_DEVICES_PATH = "$API_V1/notifications/devices"
         private const val CONTACTS_PATH = "$API_V1/contacts"
         private const val SEARCH_PATH = "$API_V1/search"

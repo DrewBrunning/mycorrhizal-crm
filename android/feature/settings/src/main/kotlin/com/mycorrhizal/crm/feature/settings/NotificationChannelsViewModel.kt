@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.NotificationSettingsRepository
 import com.mycorrhizal.crm.model.network.NotificationConfigInput
+import com.mycorrhizal.crm.model.network.NotificationHealth
+import com.mycorrhizal.crm.model.network.NotificationReenableRequest
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.toApiError
 import com.mycorrhizal.crm.network.toApiErrorOrUnknown
@@ -37,8 +39,28 @@ data class NotificationChannelsUiState(
     val gotifyHasToken: Boolean = false,
     val notifyGotify: Boolean = false,
     /** Write-only: what the user typed this session. Empty on save keeps the stored token. */
-    val gotifyToken: String = ""
+    val gotifyToken: String = "",
+    /**
+     * Delivery health (#3157). Null until loaded, and stays null against a server that
+     * predates the endpoint — the section is simply absent then, never an error.
+     */
+    val health: NotificationHealth? = null,
+    /** Key of the row being re-enabled (channel, or "push:kind:id" for a device). */
+    val reenablingKey: String? = null,
+    val reenableOutcome: ReenableOutcome? = null
 )
+
+/** Result of the last Re-enable. [name] is the channel/device key the UI localizes. */
+data class ReenableOutcome(
+    val key: String,
+    val ok: Boolean,
+    val error: ApiError? = null,
+    val detail: String? = null
+)
+
+/** Row key for [NotificationChannelsUiState.reenablingKey]. */
+fun healthKey(channel: String, kind: String? = null, id: Int? = null): String =
+    if (kind == null) channel else "$channel:$kind:$id"
 
 /** [detail] is server-reported text; [error] is a failed request, localized in the UI. */
 data class NotificationTestOutcome(
@@ -57,6 +79,44 @@ class NotificationChannelsViewModel @Inject constructor(
 
     init {
         load()
+        loadHealth()
+    }
+
+    /** Refresh delivery health. A failure (older server: 404) leaves the section hidden. */
+    fun loadHealth() {
+        viewModelScope.launch {
+            repository.health().onSuccess { h -> _uiState.update { it.copy(health = h) } }
+        }
+    }
+
+    /**
+     * Re-enable a failing/disabled channel (or one push device): the server clears the
+     * failure state, sends a test and returns the refreshed health.
+     */
+    fun reenable(channel: String, deviceKind: String? = null, deviceId: Int? = null) {
+        if (_uiState.value.reenablingKey != null) return
+        val key = healthKey(channel, deviceKind, deviceId)
+        viewModelScope.launch {
+            _uiState.update { it.copy(reenablingKey = key, reenableOutcome = null) }
+            repository.reenable(NotificationReenableRequest(channel, deviceKind, deviceId))
+                .onSuccess { r ->
+                    _uiState.update {
+                        it.copy(
+                            reenablingKey = null,
+                            health = r.health ?: it.health,
+                            reenableOutcome = ReenableOutcome(key, r.ok, detail = r.error)
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            reenablingKey = null,
+                            reenableOutcome = ReenableOutcome(key, false, error = e.toApiError())
+                        )
+                    }
+                }
+        }
     }
 
     fun load() {

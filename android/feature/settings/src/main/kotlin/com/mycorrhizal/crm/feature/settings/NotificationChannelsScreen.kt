@@ -96,6 +96,7 @@ fun NotificationChannelsScreen(
             onNotifyGotifyChange = viewModel::onNotifyGotifyChange,
             onTest = viewModel::test,
             onSave = viewModel::save,
+            onReenable = viewModel::reenable,
             modifier = Modifier.padding(padding)
         )
     }
@@ -115,7 +116,8 @@ fun NotificationChannelsContent(
     onGotifyTokenChange: (String) -> Unit = {},
     onNotifyGotifyChange: (Boolean) -> Unit = {},
     onTest: (String) -> Unit = {},
-    onSave: () -> Unit = {}
+    onSave: () -> Unit = {},
+    onReenable: (channel: String, deviceKind: String?, deviceId: Int?) -> Unit = { _, _, _ -> }
 ) {
     Column(
         modifier = modifier
@@ -298,6 +300,8 @@ fun NotificationChannelsContent(
                 }
                 Text(stringResource(R.string.settings_notifications_save))
             }
+
+            NotificationDeliveryHealthSection(state = state, onReenable = onReenable)
         }
     }
 }
