@@ -663,6 +663,18 @@ export async function loginUser(page: Page, credentials = TEST_USER): Promise<vo
 }
 
 /**
+ * Logs out through the account menu. #3289 replaced the standalone desktop
+ * Logout button with the account menu at every breakpoint, so the trigger is
+ * the only way to reach Logout now. Waits for the login screen afterwards.
+ */
+export async function logoutUser(page: Page): Promise<void> {
+  // Exact: Settings also renders a "Delete my account" button.
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  await page.getByRole('menuitem', { name: /logout/i }).click();
+  await expect(page.getByRole('heading', { name: /login/i })).toBeVisible({ timeout: 10000 });
+}
+
+/**
  * Waits for a page's scrollHeight to hold steady across a few consecutive
  * checks, spaced 50ms apart. A generic "layout has stopped changing" signal.
  */

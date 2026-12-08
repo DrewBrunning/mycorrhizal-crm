@@ -2,6 +2,7 @@ import {
   deleteThrowawayUser,
   expect,
   LOGGED_OUT,
+  logoutUser,
   makeThrowawayUser,
   test,
   waitForLoading,
@@ -85,16 +86,14 @@ test.describe('Passkeys', () => {
       ).toHaveLength(1);
 
       // --- passwordless passkey sign-in (discussion #2355) ---
-      await page.getByRole('button', { name: /logout/i }).click();
-      await expect(page.getByRole('heading', { name: /login/i })).toBeVisible({ timeout: 10000 });
+      await logoutUser(page);
       await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
       await expect(page.getByRole('heading', { name: /dashboard/i })).toBeVisible({
         timeout: 15000,
       });
 
       // --- sign out, then the passkey is also the second factor ---
-      await page.getByRole('button', { name: /logout/i }).click();
-      await expect(page.getByRole('heading', { name: /login/i })).toBeVisible({ timeout: 10000 });
+      await logoutUser(page);
 
       await login();
       await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toBeVisible();

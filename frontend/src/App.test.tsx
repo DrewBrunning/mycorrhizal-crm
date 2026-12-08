@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import App from './App';
 import { AppThemeProvider } from './AppThemeProvider';
 import { searchAll } from './api/search';
-import { isAdmin } from './auth';
+import { isAdmin, logoutAndRedirect } from './auth';
 import { AnnouncerProvider } from './context/AnnouncerContext';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
@@ -36,7 +36,12 @@ afterEach(() => {
 
 vi.mock('./auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./auth')>();
-  return { ...actual, isAdmin: vi.fn(), fetchAndCacheUserInfo: vi.fn().mockResolvedValue(null) };
+  return {
+    ...actual,
+    isAdmin: vi.fn(),
+    fetchAndCacheUserInfo: vi.fn().mockResolvedValue(null),
+    logoutAndRedirect: vi.fn().mockResolvedValue(undefined),
+  };
 });
 
 // This file asserts the shell (routing, nav, layout), not page data. Some
@@ -113,6 +118,14 @@ function setLoggedInUser(isAdminValue: boolean) {
   );
 }
 
+// #3289: the shared account-menu trigger/contents used by every width.
+function openAccountMenu() {
+  const trigger = screen.getByRole('button', { name: i18n.t('app.accountMenu') });
+  trigger.focus();
+  fireEvent.click(trigger);
+  return { trigger, menu: screen.getByRole('menu') };
+}
+
 test('the shell starts with a skip link and exposes one valid main landmark', () => {
   setLoggedInUser(false);
   renderApp();
@@ -131,6 +144,83 @@ test('the shell starts with a skip link and exposes one valid main landmark', ()
 
   expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
   expectValidAriaReferences(document.body);
+});
+
+// #3289: one account menu at every breakpoint; the standalone Logout button is
+// gone. The menu carries Settings, Data, admin Users, Send feedback and Logout.
+test.each([1280, 600, 375])(
+  'the account menu is available at %ipx and no standalone Logout remains (#3289)',
+  (width) => {
+    setViewportWidth(width);
+    vi.mocked(isAdmin).mockReturnValue(false);
+    setLoggedInUser(false);
+    renderApp();
+
+    expect(screen.queryByRole('button', { name: i18n.t('app.logout') })).not.toBeInTheDocument();
+
+    const { trigger, menu } = openAccountMenu();
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu).getByRole('menuitem', { name: i18n.t('nav.profile') })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    expect(within(menu).getByRole('menuitem', { name: i18n.t('nav.data') })).toHaveAttribute(
+      'href',
+      '/settings/data',
+    );
+    expect(
+      within(menu).queryByRole('menuitem', { name: i18n.t('nav.users') }),
+    ).not.toBeInTheDocument();
+
+    const feedback = within(menu).getByRole('menuitem', {
+      name: (accessibleName: string) => accessibleName.startsWith(i18n.t('app.sendFeedback')),
+    });
+    expect(feedback).toHaveAttribute(
+      'href',
+      'https://github.com/DrewBrunning/mycorrhizal-crm/issues/new',
+    );
+    expect(feedback).toHaveAttribute('target', '_blank');
+    expect(feedback).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(within(menu).getByRole('menuitem', { name: i18n.t('app.logout') })).toBeInTheDocument();
+  },
+);
+
+test('the account menu offers Users to an admin at every width (#3289)', () => {
+  setViewportWidth(1280);
+  vi.mocked(isAdmin).mockReturnValue(true);
+  setLoggedInUser(true);
+  renderApp();
+
+  const { menu } = openAccountMenu();
+  expect(within(menu).getByRole('menuitem', { name: i18n.t('nav.users') })).toHaveAttribute(
+    'href',
+    '/users',
+  );
+});
+
+test('Escape closes the account menu and returns focus to its trigger (#3289)', async () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  setLoggedInUser(false);
+  renderApp();
+
+  const { trigger, menu } = openAccountMenu();
+  fireEvent.keyDown(menu, { key: 'Escape', code: 'Escape' });
+
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+  await waitFor(() => expect(trigger).toHaveFocus());
+});
+
+test('Logout in the account menu closes it and clears the session (#3289)', async () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
+  setLoggedInUser(false);
+  renderApp();
+
+  const { menu } = openAccountMenu();
+  fireEvent.click(within(menu).getByRole('menuitem', { name: i18n.t('app.logout') }));
+
+  await waitFor(() => expect(vi.mocked(logoutAndRedirect)).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
 });
 
 // #3355: dividers only. The sidebar is split into four scan groups
@@ -754,7 +844,10 @@ test('at 1280px the permanent navigation landmark holds the search field, above 
   const banner = screen.getByRole('banner');
   expect(within(banner).queryByRole('combobox')).toBeNull();
   expect(within(banner).queryByRole('link', { name: i18n.t('app.title') })).toBeNull();
-  expect(within(banner).getByRole('button', { name: 'Logout' })).toBeInTheDocument();
+  expect(
+    within(banner).getByRole('button', { name: i18n.t('app.accountMenu') }),
+  ).toBeInTheDocument();
+  expect(within(banner).queryByRole('button', { name: i18n.t('app.logout') })).toBeNull();
   expect(screen.getAllByRole('combobox', { name: SEARCH_LABEL })).toHaveLength(1);
 
   // The document model holds: one banner, one navigation, one main.
