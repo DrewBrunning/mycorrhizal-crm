@@ -1,0 +1,1 @@
+- **Assistant activity** ([#3351](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3351)): Settings → Security now lists what AI assistants connected through MCP did with your account, with filters, masked per-call details and truncation notes, and the history is kept for a configurable retention window.

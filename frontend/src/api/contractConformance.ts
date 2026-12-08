@@ -96,6 +96,7 @@ import type { GIFT_STATUSES, Gift } from './gifts';
 import type { HOUSEHOLD_TYPES, Household, HouseholdMember } from './households';
 import type { LIFE_EVENT_CATEGORIES, LifeEvent, LifeEventSuggestion } from './lifeEvents';
 import type { LinkFieldType } from './linkFieldTypes';
+import type { McpCallDetail, McpCallItem, McpCallList } from './mcpCalls';
 import type { Note } from './notes';
 import type { ChannelHealth, DeviceHealth, NotificationHealth } from './notifications';
 import type {
@@ -338,6 +339,9 @@ export type Conformance = [
   NoDrift<ResponseDrift<CardAddress, S.Address>>,
   NoDrift<ResponseDrift<CardAnniversary, S.Anniversary>>,
   NoDrift<ResponseDrift<DeviceGrant, S.DeviceGrantResponse>>,
+  NoDrift<ResponseDrift<McpCallItem, S.McpCallItem>>,
+  NoDrift<ResponseDrift<McpCallDetail, S.McpCallDetail>>,
+  NoDrift<ResponseDrift<McpCallList, S.McpCallList>>,
   NoDrift<ResponseDrift<Feed, S.Feed>>,
   NoDrift<ResponseDrift<FeedCreateResponse, S.FeedCreateResponse>>,
   NoDrift<ResponseDrift<GeoPulseConfigResponse, S.GeoPulseConfigResponse>>,

@@ -69,6 +69,7 @@ import { type Contact, getContacts, getContactsByUid } from './api/contacts';
 import { updateDateFormat, updateLanguage, updateSelfContact, updateTimeFormat } from './api/users';
 import { fetchAndCacheUserInfo, isAdmin } from './auth';
 import AppDialog from './components/AppDialog';
+import AssistantActivitySettings from './components/AssistantActivitySettings';
 import BuildVersionCard from './components/BuildVersionCard';
 import CardDAVSyncScopeSettings from './components/CardDAVSyncScopeSettings';
 import DAVPasswordSettings from './components/DAVPasswordSettings';
@@ -752,6 +753,9 @@ export default function SettingsPage() {
 
       {/* Issue #3301: enrolled biometric devices, revocable from another session */}
       <DeviceGrantsSettings />
+
+      {/* Issue #3351: the user's own MCP call history */}
+      <AssistantActivitySettings />
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
