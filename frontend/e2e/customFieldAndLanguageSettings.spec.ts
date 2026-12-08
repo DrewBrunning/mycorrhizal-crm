@@ -141,7 +141,7 @@ test.describe('Custom field definitions (Settings -> Data)', () => {
         .click();
       await page
         .getByRole('region', { name: 'Retired fields' })
-        .getByRole('button', { name: `Delete ${updatedLabel} permanently` })
+        .getByRole('button', { name: `Delete permanently: ${updatedLabel}` })
         .click();
       const purgeDialog = page.getByRole('dialog', { name: 'Delete field permanently' });
       const purgeButton = purgeDialog.getByRole('button', { name: 'Delete permanently' });
