@@ -138,6 +138,8 @@ tags:
     description: Life events and suggestions.
   - name: Notes
     description: Notes attached to contacts.
+  - name: MCP
+    description: The caller's own assistant (MCP) call history.
   - name: Notifications
     description: Email, push, and device notification configuration.
   - name: Occasions
@@ -14375,6 +14377,128 @@ paths:
                 properties:
                   ok: { type: boolean }
                   error: { type: string, description: "Present only when ok is false." }
+  /mcp-calls:
+    get:
+      summary: List the caller's MCP call history (assistant activity)
+      operationId: listMcpCalls
+      tags:
+        - MCP
+      description: >
+        The caller's own MCP tool-call history (issue #3351, ADR 0047 section 5),
+        newest first. One row per `tools/call` on `POST /mcp` -- reads, writes,
+        refusals, invalid input, errors and interrupted calls -- recorded whichever
+        credential (API token or session) made them. Owner-only: the query is
+        scoped to the authenticated user and there is no admin or cross-account
+        access. Read-only; rows are removed only by the retention window
+        (`MCP_CALL_RETENTION_DAYS`, default 90; 0 disables the purge) or with the
+        account. The list carries row metadata; the masked `params` and `response`
+        summaries are on `GET /mcp-calls/{id}`. Cursor-paginated: pass the previous
+        page's `next_cursor` (empty on the last page).
+      parameters:
+        - name: tool
+          in: query
+          description: Exact tool name (for example `search_contacts`); at most 64 characters.
+          schema: { type: string, maxLength: 64 }
+        - name: result
+          in: query
+          schema: { $ref: "#/components/schemas/McpCallResult" }
+        - name: since
+          in: query
+          description: Inclusive lower bound on `created_at`, RFC 3339 or `YYYY-MM-DD`.
+          schema: { type: string }
+        - name: until
+          in: query
+          description: Inclusive upper bound on `created_at`, RFC 3339 or `YYYY-MM-DD` (a bare date includes that whole day).
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        - name: cursor
+          in: query
+          description: Opaque resume token from the previous page's next_cursor.
+          schema: { type: string }
+      responses:
+        "200":
+          description: A page of the caller's call history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/McpCallList"
+              example:
+                items:
+                  - id: 12
+                    api_token_id: 3
+                    token_name: Claude Desktop
+                    credential_kind: api_token
+                    tool: search_contacts
+                    operation: searchAll
+                    result: succeeded
+                    reason_code: ""
+                    duration_ms: 18
+                    request_id: 7f0c2a64-3e8f-4b53-9d0e-5a1f6c0d9e11
+                    params_truncated: false
+                    response_truncated: false
+                    created_at: "2026-12-08T10:15:00Z"
+                next_cursor: ""
+                limit: 25
+        "400":
+          description: An unknown result value, a malformed time bound or cursor, or an over-long tool filter.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /mcp-calls/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      summary: Get one MCP call with its masked summaries
+      operationId: getMcpCall
+      tags:
+        - MCP
+      description: >
+        One of the caller's history rows with its masked `params` and `response`
+        summaries. The summaries are an allow-listed projection, never the call:
+        ids, counts, limits, dates, boolean flags, the search query and field
+        names -- never a token, header, private/secret value, free text or full
+        body. Another account's id is a 404, indistinguishable from a missing row.
+      responses:
+        "200":
+          description: The call.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/McpCallDetail"
+              example:
+                id: 12
+                api_token_id: 3
+                token_name: Claude Desktop
+                credential_kind: api_token
+                tool: search_contacts
+                operation: searchAll
+                result: succeeded
+                reason_code: ""
+                duration_ms: 18
+                request_id: 7f0c2a64-3e8f-4b53-9d0e-5a1f6c0d9e11
+                params_truncated: false
+                response_truncated: false
+                created_at: "2026-12-08T10:15:00Z"
+                params: { query: Alice, limit: 5 }
+                response: { keys: [activities, contacts, notes, query], counts: { contacts: 2, notes: 0, activities: 1 } }
+        "400":
+          description: The id is not a number.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No such call for the caller (including another account's).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /notifications/health:
     get:
       summary: Per-channel delivery health for the caller
@@ -22421,6 +22545,51 @@ components:
         disabled_at: { type: string, format: date-time, nullable: true }
         only_enabled_channel: { type: boolean, description: "Email only: no other usable channel exists, so a failing email is warned about but never auto-disabled" }
         devices: { type: array, items: { $ref: "#/components/schemas/NotificationDeviceHealth" }, description: "Push only: one row per web subscription and FCM device; empty otherwise" }
+    McpCallResult:
+      type: string
+      enum: [succeeded, refused, invalid, error, interrupted]
+      description: >
+        How the call ended: `succeeded`; `refused` (not found / not served / not
+        permitted); `invalid` (arguments rejected, or an unknown tool); `error`
+        (a server-side failure); `interrupted` (the request was cancelled or timed out).
+    McpCallItem:
+      type: object
+      required: [id, api_token_id, token_name, credential_kind, tool, operation, result, reason_code, duration_ms, request_id, params_truncated, response_truncated, created_at]
+      properties:
+        id: { type: integer }
+        api_token_id: { type: integer, nullable: true, description: "The API token that made the call; null for a session credential. No foreign key: a revoked or deleted token keeps its history." }
+        token_name: { type: string, description: "The token's name, resolved for display; empty for a session credential or a token that no longer exists." }
+        credential_kind: { type: string, enum: [api_token, session] }
+        tool: { type: string, description: "The registry tool name, or `(unknown)` when the caller named a tool the server does not have." }
+        operation: { type: string, description: "The REST operationId(s) the tool mirrors, comma-separated; empty for an unknown tool." }
+        result: { $ref: "#/components/schemas/McpCallResult" }
+        reason_code: { type: string, description: "A stable machine code for a non-succeeded result (`invalid_arguments`, `unknown_tool`, `not_served`, `not_found`, `tool_error`, `internal_error`, `cancelled`, `deadline_exceeded`); empty when succeeded. Never prose." }
+        duration_ms: { type: integer }
+        request_id: { type: string, nullable: true, description: "The HTTP request-correlation id, which also appears in the server logs." }
+        params_truncated: { type: boolean, description: "The stored parameter summary hit its size cap." }
+        response_truncated: { type: boolean, description: "The stored response summary hit its size cap." }
+        created_at: { type: string, format: date-time }
+    McpCallDetail:
+      allOf:
+        - $ref: "#/components/schemas/McpCallItem"
+        - type: object
+          required: [params, response]
+          properties:
+            params:
+              type: object
+              additionalProperties: true
+              description: "Masked parameter summary: allow-listed ids, counts, dates and flags by name, the search query, a `fields` list of the field NAMES a write supplied, and an `unknown_fields` count. Never values of any other field."
+            response:
+              type: object
+              additionalProperties: true
+              description: "Masked response summary: the top-level `keys` returned, list lengths under `counts`, paging counts and the entity id. Empty unless the call succeeded. Never a value."
+    McpCallList:
+      type: object
+      required: [items, next_cursor, limit]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/McpCallItem" } }
+        next_cursor: { type: string, description: "Empty on the last page." }
+        limit: { type: integer }
     UserNotificationHealth:
       type: object
       required: [auto_disable_enabled, failing_threshold, disable_threshold, email_bounce_handling, channels]

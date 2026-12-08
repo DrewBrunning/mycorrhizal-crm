@@ -33,6 +33,7 @@ func TestEncryptedColumns_MatchesSerializerTags(t *testing.T) {
 	collectEncrypted(t, models.ContactDeletionSnapshot{}, got)
 	collectEncrypted(t, models.Entity{}, got)
 	collectEncrypted(t, models.EntityDeletionSnapshot{}, got)
+	collectEncrypted(t, models.MCPToolCall{}, got)
 
 	want := map[string]bool{}
 	for _, spec := range atrest.EncryptedColumns {

@@ -11,6 +11,7 @@ import (
 	"mycorrhizal/buildinfo"
 	"mycorrhizal/config"
 	"mycorrhizal/internal/clock"
+	"mycorrhizal/middleware"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
 
@@ -67,10 +68,10 @@ func mcpClampOffset(requested int) int {
 // Tool inputs. The struct tags are the tool's published JSON schema.
 
 type mcpSearchContactsInput struct {
-	Query            string `json:"query" jsonschema:"search term (required, at least 2 characters)"`
-	Limit            int    `json:"limit,omitempty" jsonschema:"results per section; default 20, max 50 (larger values are clamped)"`
-	Offset           int    `json:"offset,omitempty" jsonschema:"results to skip per section; default 0"`
-	IncludeSensitive bool   `json:"include_sensitive,omitempty" jsonschema:"include private/secret data; default false. When false, a contact is not returned if its only match is a private/secret address"`
+	Query            string `json:"query" audit:"query" jsonschema:"search term (required, at least 2 characters)"`
+	Limit            int    `json:"limit,omitempty" audit:"count" jsonschema:"results per section; default 20, max 50 (larger values are clamped)"`
+	Offset           int    `json:"offset,omitempty" audit:"count" jsonschema:"results to skip per section; default 0"`
+	IncludeSensitive bool   `json:"include_sensitive,omitempty" audit:"flag" jsonschema:"include private/secret data; default false. When false, a contact is not returned if its only match is a private/secret address"`
 }
 
 // mcpSearchResult is the search_contacts output: services.SearchResult without
@@ -84,23 +85,23 @@ type mcpSearchResult struct {
 }
 
 type mcpGetContactInput struct {
-	ID               int  `json:"id" jsonschema:"numeric contact id (required)"`
-	IncludeSensitive bool `json:"include_sensitive,omitempty" jsonschema:"include private/secret data; default false"`
+	ID               int  `json:"id" audit:"id" jsonschema:"numeric contact id (required)"`
+	IncludeSensitive bool `json:"include_sensitive,omitempty" audit:"flag" jsonschema:"include private/secret data; default false"`
 }
 
 type mcpListTimelineInput struct {
-	ContactID        int    `json:"contact_id" jsonschema:"numeric contact id (required)"`
-	Limit            int    `json:"limit,omitempty" jsonschema:"items per page; default 25, max 100 (larger values are clamped)"`
-	Offset           int    `json:"offset,omitempty" jsonschema:"items to skip; default 0"`
-	Since            string `json:"since,omitempty" jsonschema:"inclusive ISO-8601 start date, e.g. 2026-01-31"`
-	Until            string `json:"until,omitempty" jsonschema:"inclusive ISO-8601 end date; the since..until span is capped at 366 days (a wider or absent window is clamped to the 366 days ending at until, default today)"`
-	IncludeSensitive bool   `json:"include_sensitive,omitempty" jsonschema:"include private/secret data; default false"`
+	ContactID        int    `json:"contact_id" audit:"id" jsonschema:"numeric contact id (required)"`
+	Limit            int    `json:"limit,omitempty" audit:"count" jsonschema:"items per page; default 25, max 100 (larger values are clamped)"`
+	Offset           int    `json:"offset,omitempty" audit:"count" jsonschema:"items to skip; default 0"`
+	Since            string `json:"since,omitempty" audit:"date" jsonschema:"inclusive ISO-8601 start date, e.g. 2026-01-31"`
+	Until            string `json:"until,omitempty" audit:"date" jsonschema:"inclusive ISO-8601 end date; the since..until span is capped at 366 days (a wider or absent window is clamped to the 366 days ending at until, default today)"`
+	IncludeSensitive bool   `json:"include_sensitive,omitempty" audit:"flag" jsonschema:"include private/secret data; default false"`
 }
 
 type mcpRunCadenceReportInput struct {
-	Limit            int  `json:"limit,omitempty" jsonschema:"results per page; default 25, max 100 (larger values are clamped)"`
-	Offset           int  `json:"offset,omitempty" jsonschema:"results to skip; default 0"`
-	IncludeSensitive bool `json:"include_sensitive,omitempty" jsonschema:"accepted for interface uniformity; this report carries no sensitivity-tiered fields"`
+	Limit            int  `json:"limit,omitempty" audit:"count" jsonschema:"results per page; default 25, max 100 (larger values are clamped)"`
+	Offset           int  `json:"offset,omitempty" audit:"count" jsonschema:"results to skip; default 0"`
+	IncludeSensitive bool `json:"include_sensitive,omitempty" audit:"flag" jsonschema:"accepted for interface uniformity; this report carries no sensitivity-tiered fields"`
 }
 
 // mcpToolError is a tool-level failure: reported to the client as an
@@ -186,13 +187,16 @@ func mcpTimelineWindow(since, until string, now time.Time) (cutoff, notAfter tim
 // newMCPServer builds the tool set for one request, bound to the already
 // authenticated user. A fresh server per request (stateless transport) keeps
 // the user identity out of any shared state.
-func newMCPServer(db *gorm.DB, userID uint, cfg config.Config, clk clock.Clock) *mcp.Server {
+func newMCPServer(db *gorm.DB, caller mcpCaller, cfg config.Config, clk clock.Clock) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "mycorrhizal-crm", Version: buildinfo.Get().Version}, nil)
 	now := func() time.Time { return clk.Now().In(cfg.GetReminderLocation()) }
 
-	registerMCPTools(server, mcpToolRegistry(), MCPToolEnv{
-		UserID: userID, Cfg: cfg, Now: now, Services: dbMCPServices{db: db},
+	specs := mcpToolRegistry()
+	registerMCPTools(server, specs, MCPToolEnv{
+		UserID: caller.UserID, Cfg: cfg, Now: now, Services: dbMCPServices{db: db},
 	})
+	// Every tools/call is recorded in the owner's call history (issue #3351).
+	server.AddReceivingMiddleware(mcpCallRecorder(db, caller, specs, clk))
 
 	return server
 }
@@ -210,6 +214,25 @@ func mcpOwnedContact(db *gorm.DB, userID uint, id int) (*models.Contact, bool) {
 	return &contact, true
 }
 
+// mcpCallerFromContext describes the authenticated caller for the call history:
+// the API token when AuthMiddleware resolved one, else a session credential.
+// request_id is the HTTP request-correlation id, which also appears in the
+// server logs.
+func mcpCallerFromContext(c *gin.Context, userID uint) mcpCaller {
+	caller := mcpCaller{UserID: userID, Kind: models.MCPCredentialSession}
+	if token, ok := middleware.APITokenFromContext(c); ok && token != nil {
+		id := token.ID
+		caller.TokenID = &id
+		caller.Kind = models.MCPCredentialAPIToken
+	}
+	if id, ok := c.Get("request_id"); ok {
+		if str, ok := id.(string); ok {
+			caller.RequestID = str
+		}
+	}
+	return caller
+}
+
 // MCPHandler serves the MCP streamable-HTTP endpoint (POST /mcp). It must be
 // mounted behind AuthMiddleware: the tools run as the "userID" it sets, with
 // the "db" and "cfg" context values every other handler reads.
@@ -222,8 +245,9 @@ func MCPHandler() gin.HandlerFunc {
 		}
 		cfg := currentConfig(c)
 		clk := clock.FromContext(c)
+		caller := mcpCallerFromContext(c, userID)
 		handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
-			return newMCPServer(db, userID, cfg, clk)
+			return newMCPServer(db, caller, cfg, clk)
 		}, &mcp.StreamableHTTPOptions{
 			Stateless:    true,
 			JSONResponse: true,

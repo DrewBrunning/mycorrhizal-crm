@@ -87,6 +87,12 @@ type MCPOperation struct {
 // A write phase may attach the REST reason code here (ADR 0047 section 3).
 type MCPToolError struct {
 	Message string
+	// Result and Reason classify the failure in the call history (issue
+	// #3351): Result is a models.MCPCall* value ("" records an error) and
+	// Reason a stable machine code ("" records tool_error). The Message is
+	// never stored. Construct with mcpRefusedf / mcpInvalidf.
+	Result string
+	Reason string
 }
 
 func (e *MCPToolError) Error() string { return e.Message }
@@ -170,6 +176,7 @@ func newMCPToolSpec[In any](s ToolSpec, fn func(ctx context.Context, env MCPTool
 		mcp.AddTool(server, &mcp.Tool{Name: spec.Name, Description: spec.Description},
 			func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
 				out, terr := spec.Invoke(ctx, env, in)
+				mcpNoteToolOutcome(ctx, out, terr) // call history (issue #3351)
 				if terr != nil {
 					return mcpToolError("%s", terr.Message)
 				}
@@ -214,7 +221,7 @@ var (
 // them; they are not published while Served is false.
 
 type mcpWriteOptions struct {
-	IncludeSensitive bool `json:"include_sensitive,omitempty" jsonschema:"include private/secret data in the response projection; default false. Does not change the write rules"`
+	IncludeSensitive bool `json:"include_sensitive,omitempty" audit:"flag" jsonschema:"include private/secret data in the response projection; default false. Does not change the write rules"`
 }
 
 type mcpCreateOptions struct {
@@ -234,13 +241,13 @@ type mcpCreateContactInput struct {
 
 type mcpUpdateContactInput struct {
 	mcpUpdateOptions
-	ID int `json:"id" jsonschema:"numeric contact id (required)"`
+	ID int `json:"id" audit:"id" jsonschema:"numeric contact id (required)"`
 	models.ContactRecordInput
 }
 
 type mcpContactStateInput struct {
 	mcpWriteOptions
-	ID int `json:"id" jsonschema:"numeric contact id (required)"`
+	ID int `json:"id" audit:"id" jsonschema:"numeric contact id (required)"`
 }
 
 type mcpCreateNoteInput struct {
@@ -250,7 +257,7 @@ type mcpCreateNoteInput struct {
 
 type mcpUpdateNoteInput struct {
 	mcpUpdateOptions
-	ID int `json:"id" jsonschema:"numeric note id (required)"`
+	ID int `json:"id" audit:"id" jsonschema:"numeric note id (required)"`
 	models.NoteInput
 }
 
@@ -261,7 +268,7 @@ type mcpCreateActivityInput struct {
 
 type mcpUpdateActivityInput struct {
 	mcpUpdateOptions
-	ID int `json:"id" jsonschema:"numeric activity id (required)"`
+	ID int `json:"id" audit:"id" jsonschema:"numeric activity id (required)"`
 	models.ActivityInput
 }
 
@@ -269,8 +276,8 @@ type mcpUpdateActivityInput struct {
 // read tools use, but here it raises the ceiling to private only. No input can
 // reach the secret tier.
 type mcpExportContactMarkdownInput struct {
-	ID               int  `json:"id" jsonschema:"numeric contact id (required)"`
-	IncludeSensitive bool `json:"include_sensitive,omitempty" jsonschema:"include private data; default false. Secret data is never returned by this tool"`
+	ID               int  `json:"id" audit:"id" jsonschema:"numeric contact id (required)"`
+	IncludeSensitive bool `json:"include_sensitive,omitempty" audit:"flag" jsonschema:"include private data; default false. Secret data is never returned by this tool"`
 }
 
 // mcpMarkdownText is a tool result returned as raw text (not JSON-encoded), so
@@ -366,10 +373,10 @@ func mcpToolRegistry() []ToolSpec {
 func invokeSearchContacts(_ context.Context, env MCPToolEnv, in mcpSearchContactsInput) (any, *MCPToolError) {
 	term := strings.TrimSpace(in.Query)
 	if term == "" {
-		return nil, mcpErrorf("query (a search term) is required")
+		return nil, mcpInvalidf("query (a search term) is required")
 	}
 	if len([]rune(term)) > services.MaxSearchTermLen {
-		return nil, mcpErrorf("query must be at most %d characters", services.MaxSearchTermLen)
+		return nil, mcpInvalidf("query must be at most %d characters", services.MaxSearchTermLen)
 	}
 	limit := mcpClampLimit(in.Limit, mcpSearchDefaultLimit, mcpSearchMaxLimit)
 	result, err := env.Services.SearchPage(env.UserID, term, limit, mcpClampOffset(in.Offset), in.IncludeSensitive)
@@ -387,7 +394,7 @@ func invokeSearchContacts(_ context.Context, env MCPToolEnv, in mcpSearchContact
 func invokeGetContact(ctx context.Context, env MCPToolEnv, in mcpGetContactInput) (any, *MCPToolError) {
 	contact, ok := env.Services.OwnedContact(env.UserID, in.ID)
 	if !ok {
-		return nil, mcpErrorf("contact %d not found", in.ID)
+		return nil, mcpRefusedf(MCPReasonNotFound, "contact %d not found", in.ID)
 	}
 	excluded := []string{models.RelationshipSensitivityPrivate, models.RelationshipSensitivitySecret}
 	if in.IncludeSensitive {
@@ -417,12 +424,12 @@ func invokeGetContact(ctx context.Context, env MCPToolEnv, in mcpGetContactInput
 func invokeListTimeline(_ context.Context, env MCPToolEnv, in mcpListTimelineInput) (any, *MCPToolError) {
 	contact, ok := env.Services.OwnedContact(env.UserID, in.ContactID)
 	if !ok {
-		return nil, mcpErrorf("contact %d not found", in.ContactID)
+		return nil, mcpRefusedf(MCPReasonNotFound, "contact %d not found", in.ContactID)
 	}
 	current := env.Now()
 	cutoff, notAfter, err := mcpTimelineWindow(in.Since, in.Until, current)
 	if err != nil {
-		return nil, mcpErrorf("%v", err)
+		return nil, mcpInvalidf("%v", err)
 	}
 	limit := mcpClampLimit(in.Limit, mcpTimelineDefaultLimit, mcpTimelineMaxLimit)
 	offset := mcpClampOffset(in.Offset)

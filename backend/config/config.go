@@ -129,6 +129,7 @@ type Config struct {
 	WebhookDeliveryRetentionDays      int      `cfgreg:"env=WEBHOOK_DELIVERY_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days webhook_deliveries rows survive before the purge job hard-deletes them"`
 	JobRunRetentionDays               int      `cfgreg:"env=JOB_RUN_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=30;required=false;restart=true;desc=Days job_runs rows survive before the retention purge removes them"`
 	NotificationDeliveryRetentionDays int      `cfgreg:"env=NOTIFICATION_DELIVERY_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=90;required=false;restart=true;desc=Days notification_deliveries rows survive before the purge job removes them (failed rows, and sent rows of completed or deleted reminders; a sent row of a still-due reminder is never purged)"`
+	MCPCallRetentionDays              int      `cfgreg:"env=MCP_CALL_RETENTION_DAYS;type=int;range=>=0, 0 disables the purge;default=90;required=false;restart=true;desc=Days mcp_tool_calls (assistant activity) rows survive before the purge job removes them"`
 	NotificationAutoDisable           bool     `cfgreg:"env=NOTIFICATION_AUTO_DISABLE;type=bool;default=false;required=false;restart=true;desc=Automatically disable a notification channel (email excepted when it is the only enabled channel) or push device after 10 consecutive failed delivery runs; delivery health is recorded regardless, and a disabled channel is re-enabled from Settings"`
 	IdempotencyKeyRetentionHours      int      `cfgreg:"env=IDEMPOTENCY_KEY_RETENTION_HOURS;type=int;range=any integer, <=0 disables;default=24;required=false;restart=true;desc=Hours idempotency_keys rows survive before the TTL purge removes them"`
 	SessionIdleTimeoutHours           int      `cfgreg:"env=SESSION_IDLE_TIMEOUT_HOURS;type=int;range=0 (disabled) or 1..JWT_EXPIRY_HOURS;default=12;required=false;restart=true;desc=Hours a session may sit unused before AuthMiddleware rejects it"`
@@ -486,6 +487,7 @@ func baseConfig() *Config {
 		WebhookDeliveryRetentionDays:      30,
 		JobRunRetentionDays:               30,
 		NotificationDeliveryRetentionDays: 90,
+		MCPCallRetentionDays:              90,
 		IdempotencyKeyRetentionHours:      24,
 		SessionIdleTimeoutHours:           12,
 		APIRateLimitInterval:              600 * time.Millisecond,
@@ -680,6 +682,7 @@ func LoadConfig() *Config {
 	cfg.WebhookDeliveryRetentionDays = getIntEnv("WEBHOOK_DELIVERY_RETENTION_DAYS", cfg.WebhookDeliveryRetentionDays)
 	cfg.JobRunRetentionDays = getIntEnv("JOB_RUN_RETENTION_DAYS", cfg.JobRunRetentionDays)
 	cfg.NotificationDeliveryRetentionDays = getIntEnv("NOTIFICATION_DELIVERY_RETENTION_DAYS", cfg.NotificationDeliveryRetentionDays)
+	cfg.MCPCallRetentionDays = getIntEnv("MCP_CALL_RETENTION_DAYS", cfg.MCPCallRetentionDays)
 	cfg.NotificationAutoDisable = getBoolEnv("NOTIFICATION_AUTO_DISABLE", cfg.NotificationAutoDisable)
 	cfg.IdempotencyKeyRetentionHours = getIntEnv("IDEMPOTENCY_KEY_RETENTION_HOURS", cfg.IdempotencyKeyRetentionHours)
 	cfg.SessionIdleTimeoutHours = getIntEnv("SESSION_IDLE_TIMEOUT_HOURS", cfg.SessionIdleTimeoutHours)
@@ -1532,6 +1535,7 @@ func (c *Config) Validate() []ValidationError {
 		{"WEBHOOK_DELIVERY_RETENTION_DAYS", c.WebhookDeliveryRetentionDays},
 		{"JOB_RUN_RETENTION_DAYS", c.JobRunRetentionDays},
 		{"NOTIFICATION_DELIVERY_RETENTION_DAYS", c.NotificationDeliveryRetentionDays},
+		{"MCP_CALL_RETENTION_DAYS", c.MCPCallRetentionDays},
 	} {
 		if r.days < 0 {
 			errors = append(errors, ValidationError{

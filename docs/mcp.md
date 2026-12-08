@@ -88,6 +88,44 @@ Every tool accepts an optional `include_sensitive` boolean, **default `false`**.
 The token already belongs to you, so this is the same opt-in the REST API offers — not a new trust
 boundary.
 
+## Call history
+
+Every `tools/call` on `POST /mcp` leaves exactly one row in your **assistant activity** history
+(`mcp_tool_calls`, ADR 0047 section 5, issue #3351): reads, refusals, invalid input, errors and
+interrupted calls as well as successes, whether the call used an API token or a session. It answers
+"what did my assistant do?" and is separate from the domain audit log. `tools/list` and other
+protocol requests are not tool calls and are not recorded.
+
+Each row stores who and how (your account, the token id and credential kind, the tool and the REST
+operation it mirrors), the `result` (`succeeded`, `refused`, `invalid`, `error`, `interrupted`), a
+machine `reason_code` for anything else (`invalid_arguments`, `unknown_tool`, `not_served`,
+`not_found`, `tool_error`, `internal_error`, `cancelled`, `deadline_exceeded`), the duration and the
+request id (the HTTP request-correlation id that also appears in the server logs).
+
+**What is and is not stored.** Parameters and the response are reduced to an allow-listed summary
+**before** storage, never at render time:
+
+- stored: entity ids, counts, limits and offsets, dates, boolean flags, the **search query**, the
+  names of the top-level fields a write supplied (never their values), the top-level keys a response
+  returned, list lengths and paging counts;
+- never stored: API tokens, auth headers, passwords, private or secret field values, note, activity
+  or contact free text, attachment bytes, full response bodies or a full contact record, the text of
+  an error message, or the name of an argument the tool does not declare (only a count).
+
+The summaries are size-capped (the `params_truncated` / `response_truncated` flags say when a cap
+applied) and the two columns are encrypted at rest with the same key as the other sensitive columns.
+A tool author tags input fields with `audit:"id|count|date|flag|query"`; an untagged field is
+recorded by name only.
+
+**Reading it.** `GET /api/v1/mcp-calls` (filters `tool`, `result`, `since`, `until`, `limit`, `cursor`)
+and `GET /api/v1/mcp-calls/{id}` return only the signed-in user's own rows. Another account's id is a
+404, an admin gets no access to someone else's history, and there is no write or delete route.
+
+**Retention.** Rows older than `MCP_CALL_RETENTION_DAYS` (default `90`; `0` keeps everything) are
+purged by the daily `mcp_call_purge` job. Deleting the account deletes its history. The history is
+**not** part of the account export bundle: it is an instance-local audit trail with its own
+retention window, not portable user content.
+
 ## Availability
 
 The MCP endpoint is a network surface, so it is **omitted in embedded mode** (the on-device, storage-only

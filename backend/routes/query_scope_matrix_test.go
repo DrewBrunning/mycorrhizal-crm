@@ -748,6 +748,7 @@ var qsAllow = map[string]string{
 	"includeRetiredParam:include_retired":         "shared boolean parser for the definition and field-value list handlers; it selects active-vs-include-retired, never a user scope (controllers/field_definition_lifecycle_test.go)",
 	"includeSensitiveRequested:include_sensitive": "reached from the POST geocode handlers and the single-document GET /contacts/:id/export.md (#3154, allowlisted in qsAllowSpec); sensitive-address filtering is covered by controllers/contact_address_controller_test.go and controllers/contact_markdown_export_controller_test.go",
 	"ListSystemEvents:ids":                        "admin-only route (non-admins get 403 in authorization_matrix_test.go); system events are instance-wide by design",
+	"ListMCPCalls:since":                          "created_at lower bound on the caller's own call history; the query is user_id-scoped and cross-account isolation is pinned in controllers/mcp_call_controller_test.go",
 	"ListSystemEvents:since":                      "admin-only route, instance-wide by design (see ListSystemEvents:ids)",
 	"ListSystemEvents:correlation_id":             "admin-only route, instance-wide by design (see ListSystemEvents:ids)",
 	"ListJobRuns:since":                           "admin-only route; job runs are instance-wide by design",
@@ -780,6 +781,7 @@ var qsAllowSpec = map[string]string{
 	"/admin/job-runs|since":                                     "admin-only, instance-wide by design (qsAllow ListJobRuns:since)",
 	"/admin/system-events|correlation_id":                       "admin-only, instance-wide by design (qsAllow ListSystemEvents:correlation_id)",
 	"/admin/system-events|ids":                                  "admin-only, instance-wide by design (qsAllow ListSystemEvents:ids)",
+	"/mcp-calls|since":                                          "created_at lower bound on the caller's own call history (qsAllow ListMCPCalls:since)",
 	"/admin/system-events|since":                                "admin-only, instance-wide by design (qsAllow ListSystemEvents:since)",
 	"/contacts/import/meerkat/preview|session_id":               "in-memory import session keyed by (user_id, session_id); see qsAllow GetMonicaImportStatus:session_id",
 	"/contacts/import/meerkat/status|session_id":                "in-memory import session keyed by (user_id, session_id); see qsAllow GetMonicaImportStatus:session_id",
@@ -812,7 +814,8 @@ var qsNonScope = map[string]string{
 	"mode":    "suggestions mode switch (pairs of the caller's entities, or groups of the caller's own contact values; both user_id-scoped)",
 	"confirm": "purge confirmation echo of the definition's own key; not a scope selector",
 	"result":  "admin filter", "sensitivity": "sensitivity filter value on the caller's own rows", "date": "geopulse day", "timezone": "geopulse zone",
-	"tz": "viewer IANA zone for the display day boundary (#2762, ADR 0015 Rule 4); never selects rows",
+	"tool": "MCP tool-name filter on the caller's own call history (the query is user_id-scoped)",
+	"tz":   "viewer IANA zone for the display day boundary (#2762, ADR 0015 Rule 4); never selects rows",
 }
 
 // ── AST scan of handler query reads ───────────────────────────────────────

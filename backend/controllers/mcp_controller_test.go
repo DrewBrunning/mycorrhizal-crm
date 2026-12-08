@@ -55,6 +55,12 @@ func newMCPFixture(t *testing.T) *mcpFixture {
 			id, _ := strconv.ParseUint(raw, 10, 64)
 			c.Set("userID", uint(id))
 		}
+		// X-Test-Token marks the call as made with an API token (id) so the
+		// call-history credential kind can be asserted (issue #3351).
+		if raw := c.GetHeader("X-Test-Token"); raw != "" {
+			id, _ := strconv.ParseUint(raw, 10, 64)
+			c.Set("apiToken", &models.ApiToken{Model: gorm.Model{ID: uint(id)}})
+		}
 		c.Next()
 	})
 	router.POST("/mcp", MCPHandler())

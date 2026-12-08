@@ -30,6 +30,7 @@ const KNOWN_JOB_KEYS = [
   'share_grant_lifecycle',
   'search_index_rebuild',
   'derived_columns_rebuild',
+  'mcp_call_purge',
 ] as const;
 
 const LOCALES = { en, de, es, fr, it };

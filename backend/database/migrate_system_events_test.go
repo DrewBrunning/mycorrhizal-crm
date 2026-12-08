@@ -69,6 +69,7 @@ func TestMigrationsAddSystemEvents(t *testing.T) {
 	// Down drops the table. 000038 is no longer the migration tip — later
 	// migrations sit on top — so roll each of them back first, then 000038's
 	// own down migration.
+	require.NoError(t, MigrateDown(dbPath)) // 000102_mcp_tool_calls
 	require.NoError(t, MigrateDown(dbPath)) // 000101_notification_channel_health
 	require.NoError(t, MigrateDown(dbPath)) // 000100_custom_field_search_fts
 	require.NoError(t, MigrateDown(dbPath)) // 000099_custom_field_retired_state

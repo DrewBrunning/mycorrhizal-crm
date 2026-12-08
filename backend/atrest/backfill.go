@@ -40,6 +40,8 @@ var EncryptedColumns = []string{
 	"contact_deletion_snapshots.payload",
 	"entities.core",
 	"entity_deletion_snapshots.payload",
+	"mcp_tool_calls.params",
+	"mcp_tool_calls.response",
 }
 
 // auditEventsTable and auditEventsNoUpdateTrigger name the append-only audit

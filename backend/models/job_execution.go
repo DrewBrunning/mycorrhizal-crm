@@ -109,6 +109,10 @@ const (
 	// of notification_deliveries history past its retention window (issue #3157).
 	JobNameNotificationDeliveryPurge = "notification_delivery_purge"
 
+	// JobNameMCPCallPurge is the job name for the periodic removal of
+	// mcp_tool_calls history past its retention window (issue #3351).
+	JobNameMCPCallPurge = "mcp_call_purge"
+
 	// JobNameImageSweep is the daily sweep of unreferenced gallery files, stale
 	// *.tmp files and lapsed empty notes (ADR 0040 decision 5, issue #2004).
 	JobNameImageSweep = "image_sweep"

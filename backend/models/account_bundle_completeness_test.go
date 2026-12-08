@@ -88,6 +88,7 @@ var bundleExcluded = map[string]string{
 	"JobRun":                        "scheduler bookkeeping",
 	"LifeEventSuggestionResolution": "per-instance suggestion review state; not portable data",
 	"LinkFieldType":                 "per-user field-type registry configured on the destination",
+	"MCPToolCall":                   "owner-only assistant-activity audit trail with its own retention window (MCP_CALL_RETENTION_DAYS); an instance-local operational record, not portable user content",
 	"NotificationChannelState":      "operational delivery-health counters for this instance's channels; meaningless on another instance",
 	"NotificationConfig":            "per-instance notification configuration",
 	"NotificationDelivery":          "notification delivery bookkeeping",

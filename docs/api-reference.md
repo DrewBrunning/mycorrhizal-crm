@@ -340,6 +340,17 @@ the RFC 8594 `Deprecation` and `Sunset` headers while it does. The register row 
 send `never_expires: true` instead of `expires_in_days`; API/MCP tokens must expire. Response includes
 `token` (the `mycorrhizal_…` plaintext value) only on creation. Subsequent list responses omit it.
 
+### Assistant activity (MCP call history)
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/mcp-calls` | The caller's MCP tool-call history, newest first. Filters `tool`, `result` (`succeeded`\|`refused`\|`invalid`\|`error`\|`interrupted`), `since`/`until` (RFC 3339 or `YYYY-MM-DD`), `limit` (default 25, max 100), `cursor`. Returns `{items, next_cursor, limit}`; `next_cursor` is empty on the last page |
+| `GET` | `/mcp-calls/:id` | One call with its masked `params` and `response` summaries; another account's id is a 404 |
+
+Owner-only and read-only (no write or delete route, no admin view of another user's history). Rows are
+allow-list-masked before storage and removed after `MCP_CALL_RETENTION_DAYS`; see
+[MCP](mcp.html#call-history).
+
 ### Webhooks
 
 | Method | Path | Description |

@@ -193,6 +193,10 @@ func notificationDeliveryPurgeTask(db *gorm.DB, cfg config.Config) func() error 
 	return func() error { return services.PurgeExpiredNotificationDeliveriesScheduled(db, cfg) }
 }
 
+func mcpCallPurgeTask(db *gorm.DB, cfg config.Config) func() error {
+	return func() error { return services.PurgeExpiredMCPCallsScheduled(db, cfg) }
+}
+
 func webhookDeliveryPurgeTask(db *gorm.DB, cfg config.Config) func() error {
 	return func() error { return services.PurgeExpiredWebhookDeliveriesScheduled(db, cfg) }
 }
