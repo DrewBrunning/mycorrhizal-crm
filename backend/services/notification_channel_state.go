@@ -17,6 +17,7 @@ import (
 	"mycorrhizal/models"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // User-facing notification delivery health (issue #3157).
@@ -148,6 +149,13 @@ func isChannelDisabled(db *gorm.DB, cfg config.Config, userID uint, ch models.No
 // with the flag on and the threshold reached, disables the channel -- except
 // email when it is the user's only usable channel, which is kept and surfaced
 // as a warning instead.
+//
+// The write is an upsert on the unique (user, channel, device_kind, device_id)
+// target, not load-then-Save: two first failures at the same moment both see no
+// row, and a plain Save would have the second INSERT lose to
+// idx_notification_channel_health_target (issue #3416). A failure increments
+// the stored counter atomically, so a concurrent failure can never lose an
+// increment.
 func recordChannelOutcome(ctx context.Context, db *gorm.DB, cfg config.Config, user models.User, ch models.NotificationChannel, t ChannelTarget, deliveryErr error) {
 	st, err := loadChannelState(db, user.ID, ch, t)
 	if err != nil {
@@ -158,18 +166,27 @@ func recordChannelOutcome(ctx context.Context, db *gorm.DB, cfg config.Config, u
 	if st == nil {
 		st = &models.NotificationChannelState{UserID: user.ID, Channel: string(ch), TargetKind: t.Kind, TargetID: t.ID}
 	}
+	updates := map[string]any{"updated_at": now}
 	if deliveryErr == nil {
 		st.ConsecutiveFailures = 0
 		st.LastSuccessAt = &now
 		st.DisabledAt = nil
+		updates["consecutive_failures"] = 0
+		updates["last_success_at"] = st.LastSuccessAt
+		updates["disabled_at"] = nil
 	} else {
 		st.ConsecutiveFailures++
 		st.LastFailureAt = &now
 		st.LastFailureReason, st.LastFailureStatus = classifyDeliveryError(deliveryErr)
+		updates["consecutive_failures"] = gorm.Expr("consecutive_failures + 1")
+		updates["last_failure_at"] = st.LastFailureAt
+		updates["last_failure_reason"] = st.LastFailureReason
+		updates["last_failure_status"] = st.LastFailureStatus
 		if cfg.NotificationAutoDisable && st.DisabledAt == nil &&
 			st.ConsecutiveFailures >= NotificationAutoDisableThreshold &&
 			(ch != models.ChannelEmail || otherChannelUsable(db, cfg, user, ch)) {
 			st.DisabledAt = &now
+			updates["disabled_at"] = now
 			logger.Ctx(ctx).Warn().
 				Str(logger.FieldEvent, "notification_channel_disabled").
 				Str(logger.FieldComponent, logger.ComponentNotify).
@@ -179,8 +196,17 @@ func recordChannelOutcome(ctx context.Context, db *gorm.DB, cfg config.Config, u
 				Msg("notification channel disabled after repeated failures")
 		}
 	}
-	if err := db.Save(st).Error; err != nil {
-		logger.Ctx(ctx).Warn().Err(err).Uint("user_id", user.ID).Msg("Failed to save notification channel state")
+	// The loaded row's ID is deliberately dropped: a fresh row inserts (ID 0)
+	// and an existing row conflicts on the unique target index and takes the
+	// atomic update instead.
+	row := *st
+	row.ID = 0
+	res := db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "user_id"}, {Name: "channel"}, {Name: "device_kind"}, {Name: "device_id"}},
+		DoUpdates: clause.Assignments(updates),
+	}).Create(&row)
+	if res.Error != nil {
+		logger.Ctx(ctx).Warn().Err(res.Error).Uint("user_id", user.ID).Msg("Failed to save notification channel state")
 	}
 }
 
