@@ -224,32 +224,43 @@ test('Logout in the account menu closes it and clears the session (#3289)', asyn
   await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
 });
 
-// #3355: dividers only. The sidebar is split into four scan groups
-// (Daily / Explore / Plan & groups / Manage) without adding provisional labels.
-// Labels are deferred to #3146.
-test('the sidebar has decorative dividers after Notes, Map and Circles & Tags (#3355)', () => {
+// #3355: additive section labels over the existing order (PROVISIONAL grouping,
+// recorded on #3146): Daily / Explore / Plan & groups / Manage.
+test('the sidebar groups destinations under section labels in the existing order (#3355)', () => {
+  vi.mocked(isAdmin).mockReturnValue(false);
   setLoggedInUser(false);
   renderApp();
 
   const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-  const list = nav.querySelector('ul');
-  if (!list) throw new Error('nav list missing');
-
-  const items = Array.from(list.children);
-  const dividerIndexes = items
-    .map((item, index) => (item.classList.contains('MuiDivider-root') ? index : -1))
-    .filter((index) => index >= 0);
-
-  expect(dividerIndexes).toHaveLength(3);
-  expect(dividerIndexes.map((index) => items[index - 1]?.querySelector('a')?.textContent)).toEqual([
-    'Notes',
-    'Map',
-    'Circles & Tags',
+  const sections = within(nav)
+    .getAllByRole('list')
+    .filter((list) => list.hasAttribute('aria-labelledby') && list.closest('li') === null);
+  const outline = sections.map((list) => [
+    document.getElementById(list.getAttribute('aria-labelledby') as string)?.textContent,
+    ...Array.from(list.querySelectorAll(':scope > li > a')).map((a) => a.textContent),
   ]);
+  expect(outline).toEqual([
+    ['Daily', 'Dashboard', 'Contacts', 'Activities', 'Notes'],
+    ['Explore', 'Network', 'Map'],
+    ['Plan & groups', 'Occasions', 'Households', 'Circles & Tags'],
+    ['Manage', 'Trash', 'Settings'],
+  ]);
+});
 
-  for (const index of dividerIndexes) {
-    expect(items[index]).toHaveAttribute('aria-hidden', 'true');
+test('section labels add no heading, no second landmark and no list-semantics break (#3355)', () => {
+  setLoggedInUser(false);
+  renderApp();
+
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+  expect(within(nav).queryAllByRole('heading')).toHaveLength(0);
+  expect(screen.getAllByRole('navigation')).toHaveLength(1);
+  // Labels are plain text, not list children; separators between sections are hidden.
+  for (const list of Array.from(nav.querySelectorAll('ul[aria-labelledby]'))) {
+    for (const child of Array.from(list.children)) expect(child.tagName).toBe('LI');
   }
+  const separators = Array.from(nav.querySelectorAll('hr'));
+  expect(separators).toHaveLength(3);
+  for (const hr of separators) expect(hr).toHaveAttribute('aria-hidden', 'true');
 });
 
 test('an unknown URL renders the not-found page instead of silently landing on the dashboard', () => {
@@ -910,11 +921,13 @@ test('below sm Ctrl+K opens the search page (#3048)', async () => {
 // --- #3356: mobile drawer and bar parity ------------------------------------
 
 // The drawer's destinations in document order, with each section divider as a
-// `---` entry, so order, dividers and labels are all compared.
+// `---` entry and each section label as `# label`, so order, dividers and
+// labels are all compared.
 function drawerOutline(nav: HTMLElement): string[] {
-  return Array.from(nav.querySelectorAll('li')).flatMap((li) => {
-    if (li.getAttribute('role') === 'separator' || li.querySelector(':scope > hr')) return ['---'];
-    const link = li.querySelector(':scope > a');
+  return Array.from(nav.querySelectorAll('hr, [data-nav-section-label], li')).flatMap((el) => {
+    if (el.tagName === 'HR') return ['---'];
+    if (el.hasAttribute('data-nav-section-label')) return [`# ${el.textContent}`];
+    const link = el.querySelector(':scope > a');
     return link ? [`${link.textContent}|${link.getAttribute('href')}`] : [];
   });
 }
@@ -939,6 +952,7 @@ test.each([375, 600])(
     const mobile = drawerOutline(openMobileDrawerNav());
     expect(desktop.length).toBeGreaterThan(8);
     expect(desktop).toContain('---');
+    expect(desktop).toContain('# Daily');
     expect(mobile).toEqual(desktop);
   },
 );

@@ -75,6 +75,22 @@ for (const width of WIDTHS) {
         );
       }
       expect(targets.length).toBeGreaterThan(3);
+      // #3355: the four section labels render, on one line, inside the drawer.
+      const labels = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-nav-section-label]'),
+      ).filter((el) => el.getBoundingClientRect().width > 0);
+      expect(labels.map((el) => el.textContent)).toEqual(
+        ['sectionDaily', 'sectionExplore', 'sectionPlan', 'sectionManage'].map((k) =>
+          i18n.t(`nav.${k}`),
+        ),
+      );
+      for (const el of labels) {
+        const lineHeight = Number.parseFloat(getComputedStyle(el).lineHeight);
+        expect(el.scrollWidth, el.textContent ?? '').toBeLessThanOrEqual(el.clientWidth);
+        expect(el.getBoundingClientRect().height, el.textContent ?? '').toBeLessThan(
+          lineHeight * 1.5 + 8,
+        );
+      }
       for (const el of targets) {
         const r = el.getBoundingClientRect();
         expect(

@@ -432,6 +432,29 @@ func TestMCPRegistry_UnservedSpecsRefuseToInvoke(t *testing.T) {
 	assert.Equal(t, len(inputs), n)
 }
 
+// Every registered tool is served now, so the placeholder mechanism that
+// future planned specs rely on (a nil fn) is pinned with a synthetic spec: it
+// must refuse to run without calling a service, reject a wrong input type, and
+// the tool error is a plain error carrying its message.
+func TestMCPRegistry_PlaceholderSpecMechanism(t *testing.T) {
+	type in struct{}
+	spec := newMCPToolSpec(ToolSpec{Name: "x_planned", Kind: MCPToolWrite, RequiredScopes: mcpScopesWrite, Sensitivity: MCPSensitivityNone},
+		(func(context.Context, MCPToolEnv, in) (any, *MCPToolError))(nil))
+	f := &fakeMCPServices{}
+	out, terr := spec.Invoke(context.Background(), fakeEnv(f), in{})
+	assert.Nil(t, out)
+	assert.Same(t, errMCPToolNotServed, terr)
+	assert.Empty(t, f.calls)
+
+	_, terr = spec.Invoke(context.Background(), fakeEnv(f), "not an input")
+	require.NotNil(t, terr)
+	assert.Contains(t, terr.Message, "x_planned: input must be")
+	assert.Equal(t, terr.Message, terr.Error())
+	var asErr error = terr
+	assert.EqualError(t, asErr, terr.Message)
+	assert.Empty(t, f.calls)
+}
+
 // Unserved tools are neither listed nor callable through the real endpoint.
 func TestMCP_UnservedRegisteredToolsAreNotCallable(t *testing.T) {
 	f := newMCPFixture(t)

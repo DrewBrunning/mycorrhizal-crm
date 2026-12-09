@@ -1,0 +1,1 @@
+- **Section labels in the menu** ([#3355](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3355), [#3356](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3356)): the sidebar and the phone menu now group pages under Daily, Explore, Plan & groups and Manage headings in all five languages. No page moved or was renamed.
