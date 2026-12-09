@@ -149,7 +149,7 @@ jobs:
       # that covers code, docs, and the English UI strings alike. The action
       # is pinned by commit SHA; _typos.toml owns the excludes and allowlist.
       - name: Check spelling (typos)
-        uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
+        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
         with:
           config: ./_typos.toml
 
@@ -206,7 +206,7 @@ jobs:
       # job used to do is required before the generator can run.
       - name: Set up Node.js (third-party notices)
         if: env.RUN_NOTICES == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/package.json
           cache: 'yarn'
@@ -1263,7 +1263,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (#472) / COMPAT-02 (#473): read the floor from
           # package.json's "engines.node" (>=24.15.0, the intersection of
@@ -1447,7 +1447,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # COMPAT-01 (issue #472): floor comes from frontend/package.json's
           # "engines.node" rather than a hardcoded number here.
