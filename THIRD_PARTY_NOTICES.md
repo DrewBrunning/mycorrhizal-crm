@@ -64,7 +64,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `github.com/leodido/go-urn` | `v1.5.0` | MIT | https://pkg.go.dev/github.com/leodido/go-urn@v1.5.0 |
 | `github.com/mattn/go-colorable` | `v0.1.15` | MIT | https://pkg.go.dev/github.com/mattn/go-colorable@v0.1.15 |
 | `github.com/mattn/go-isatty` | `v0.0.24` | MIT | https://pkg.go.dev/github.com/mattn/go-isatty@v0.0.24 |
-| `github.com/modelcontextprotocol/go-sdk` | `v1.8.0` | Apache-2.0, MIT | https://pkg.go.dev/github.com/modelcontextprotocol/go-sdk@v1.8.0 |
+| `github.com/modelcontextprotocol/go-sdk` | `v1.9.1` | Apache-2.0, MIT | https://pkg.go.dev/github.com/modelcontextprotocol/go-sdk@v1.9.1 |
 | `github.com/nfnt/resize` | `v0.0.0-20180221191011-83c6a9932646` | ISC | https://pkg.go.dev/github.com/nfnt/resize@v0.0.0-20180221191011-83c6a9932646 |
 | `github.com/pelletier/go-toml/v2` | `v2.4.3` | MIT | https://pkg.go.dev/github.com/pelletier/go-toml/v2@v2.4.3 |
 | `github.com/philhofer/fwd` | `v1.2.0` | MIT | https://pkg.go.dev/github.com/philhofer/fwd@v1.2.0 |
@@ -98,7 +98,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `modernc.org/libc` | `v1.80.1` | MIT, BSD-3-Clause | https://pkg.go.dev/modernc.org/libc@v1.80.1 |
 | `modernc.org/mathutil` | `v1.7.1` | BSD-2-Clause | https://pkg.go.dev/modernc.org/mathutil@v1.7.1 |
 | `modernc.org/memory` | `v1.12.1` | BSD-3-Clause | https://pkg.go.dev/modernc.org/memory@v1.12.1 |
-| `modernc.org/sqlite` | `v1.62.0` | Apache-2.0, MIT, BSD-3-Clause, GPL-2.0-or-later, GPL-3.0-or-later | https://pkg.go.dev/modernc.org/sqlite@v1.62.0 |
+| `modernc.org/sqlite` | `v1.64.0` | Apache-2.0, MIT, BSD-3-Clause, GPL-2.0-or-later, GPL-3.0-or-later | https://pkg.go.dev/modernc.org/sqlite@v1.64.0 |
 
 ## npm packages
 
