@@ -94,11 +94,11 @@ none is planned for this surface.
 - **Notes and activities.** `create_note` takes an optional `contact_id` (attached note) or none (an
   unassigned note); `update_note` is a full replacement, so an omitted `contact_id` unlinks the note, as
   `PUT` does. `create_activity` links the contacts in `contact_ids`; on `update_activity` an omitted
-  `end_date`, `type` or `contact_ids` keeps the stored value, `""` clears `end_date`/`type` and `[]`
-  unlinks every contact. A contact, note or activity id that is not yours is "not found". Notes and
-  activities have no private/secret tier, so there is nothing to withhold or preserve; free text (note
-  content, titles, descriptions) is never stored in the call history. Images and attachments are not
-  available over MCP.
+  `description`, `location`, `end_date`, `type` or `contact_ids` keeps the stored value, `""` clears
+  `description`/`location`/`end_date`/`type` and `[]` unlinks every contact. A contact, note or
+  activity id that is not yours is "not found". Notes and activities have no private/secret tier, so
+  there is nothing to withhold or preserve; free text (note content, titles, descriptions) is never
+  stored in the call history. Images and attachments are not available over MCP.
 - **Response.** The contact tools return the REST contact record; the note and activity tools return the
   REST note or activity object. `include_sensitive` (default `false`) only
   changes what the response shows, never what is written.

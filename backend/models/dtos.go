@@ -9,10 +9,15 @@ import (
 
 // ActivityInput represents the DTO for creating/updating activities
 type ActivityInput struct {
-	Title       string    `json:"title" validate:"required,min=1,max=200"`
-	Description string    `json:"description" validate:"max=2000"`
-	Location    string    `json:"location" validate:"max=300"`
-	Date        time.Time `json:"date" validate:"required"`
+	Title       string `json:"title" validate:"required,min=1,max=200"`
+	Description string `json:"description" validate:"max=2000"`
+	Location    string `json:"location" validate:"max=300"`
+	// KeepDescription/KeepLocation are MCP-only (issue #3408): when set, an
+	// update keeps the stored value instead of assigning the zero string. They
+	// are never part of the REST wire or the API baseline.
+	KeepDescription bool      `json:"-"`
+	KeepLocation    bool      `json:"-"`
+	Date            time.Time `json:"date" validate:"required"`
 	// EndDate is the optional end of a multi-day activity (issue #2006), same
 	// calendar-day shape as Date. On PUT an absent key keeps the stored end
 	// date; an explicit null or "" clears it.
