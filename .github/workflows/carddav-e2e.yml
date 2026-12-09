@@ -180,6 +180,20 @@ jobs:
           MYCORRHIZAL_CARDDAV_USER: ${{ matrix.user }}
           MYCORRHIZAL_CARDDAV_PASSWORD: ${{ matrix.password }}
 
+      # Issue #3465 item 4: the same containers also serve CalDAV. Reuse them
+      # rather than standing up a second stack. The test creates its own
+      # "interop" calendar with MKCALENDAR, so no provisioning-script change is
+      # needed for Radicale/Baikal/Nextcloud.
+      - name: Run the real-server CalDAV round-trip suite
+        working-directory: backend
+        run: go test ./services/ -run '^TestCalDAVReferenceServer_RoundTrip$' -count=1 -v
+        env:
+          MYCORRHIZAL_CALDAV_SERVER_ID: ${{ matrix.id }}
+          MYCORRHIZAL_CALDAV_SERVER_URL: http://127.0.0.1:${{ matrix.port }}
+          MYCORRHIZAL_CALDAV_USER: ${{ matrix.user }}
+          MYCORRHIZAL_CALDAV_PASSWORD: ${{ matrix.password }}
+          MYCORRHIZAL_REQUIRE_REFERENCES: "1"
+
       - name: Show server logs on failure
         if: failure()
         run: |

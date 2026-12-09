@@ -31,10 +31,8 @@ type realServerEntry struct {
 const minExclusionLen = 60
 
 var realServerCoverage = map[string]realServerEntry{
-	"carddav": {Tests: []string{"services:TestCardDAVReferenceServer_RoundTrip"}}, // carddav-e2e.yml: Radicale, Baikal, Nextcloud
-	"caldav": {Exclusion: "No real CalDAV server job yet: carddav-e2e.yml's Radicale/Baikal/Nextcloud legs already serve CalDAV but only the CardDAV " +
-		"round trip is wired against them. The client's iCalendar parsing is differential-tested against golang-ical in CI; a real calendar-query/PUT " +
-		"round trip is the follow-up."},
+	"carddav":   {Tests: []string{"services:TestCardDAVReferenceServer_RoundTrip"}}, // carddav-e2e.yml: Radicale, Baikal, Nextcloud
+	"caldav":    {Tests: []string{"services:TestCalDAVReferenceServer_RoundTrip"}},  // same carddav-e2e.yml containers, CalDAV collections
 	"immich":    {Tests: []string{"TestImmich_ConnectionAndPickerFlowAgainstRealServer", "TestImmich_ErrorsMapToSentinels"}},
 	"paperless": {Tests: []string{"TestPaperless_PickerFlowAgainstRealServer", "TestPaperless_ErrorsMapToSentinels"}},
 	"seafile":   {Tests: []string{"TestSeafile_ConnectionAndBrowseAgainstRealServer", "TestSeafile_ErrorsMapToSentinels"}},
