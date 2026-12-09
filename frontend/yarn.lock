@@ -1818,15 +1818,15 @@
   dependencies:
     "@babel/runtime" "^7.29.7 || ^8.0.5"
 
-"@mui/lab@^9.0.0-beta.10":
-  version "9.0.0-beta.10"
-  resolved "https://registry.yarnpkg.com/@mui/lab/-/lab-9.0.0-beta.10.tgz#c3eb4b14657a8ff3febb5ae18404717532eed86d"
-  integrity sha512-XLjMJRiOQfD2p5YIorNuymI3CZqrAIAZJsaaeoomMEwAp3p1VwpSmR072VZZr+PfB1r2aUvouxmCXQNGHyw4qw==
+"@mui/lab@^9.0.0-beta.11":
+  version "9.0.0-beta.11"
+  resolved "https://registry.yarnpkg.com/@mui/lab/-/lab-9.0.0-beta.11.tgz#c65a4be1df13df5bfbb4eeac67dd1c931d59ae46"
+  integrity sha512-EOVuXm6pOdx+O7EAGZqPm6nZVLOVn+nwqgucdsf8IK4rhDLvTy6XC2IwLZ7/tsHhJsTkxmpbmzKPOvl7BimVSA==
   dependencies:
     "@babel/runtime" "^7.29.7 || ^8.0.5"
-    "@mui/system" "^9.5.0"
-    "@mui/types" "^9.5.0"
-    "@mui/utils" "^9.5.0"
+    "@mui/system" "^9.6.0"
+    "@mui/types" "^9.6.0"
+    "@mui/utils" "^9.6.0"
     clsx "^2.1.1"
     prop-types "^15.8.1"
 
@@ -1883,14 +1883,14 @@
     csstype "^3.2.3"
     prop-types "^15.8.1"
 
-"@mui/types@^9.5.0", "@mui/types@^9.6.0":
+"@mui/types@^9.6.0":
   version "9.6.0"
   resolved "https://registry.yarnpkg.com/@mui/types/-/types-9.6.0.tgz#1c64e63c569df09e5d9d807ba6b2c0e0a49f2bcb"
   integrity sha512-51w7j6oeH1SC8VosQM/lI0lXxWPiVEMIdYM0TNzpDL8gbBwKMC91nNLgh+1qJxV3cwXchLPllSYMl+NdVe5+hA==
   dependencies:
     "@babel/runtime" "^7.29.7 || ^8.0.5"
 
-"@mui/utils@^9.5.0", "@mui/utils@^9.6.0":
+"@mui/utils@^9.6.0":
   version "9.6.0"
   resolved "https://registry.yarnpkg.com/@mui/utils/-/utils-9.6.0.tgz#5b94515452077237f8713685416bacc5c2535917"
   integrity sha512-npPzDfUoo6f5BweKMmyXgMHJs1JZKn+GhUSJhpolMAlQpjRc8yk+eJbHW2ZRfWEml1kt2ZjDJSoC0TGU3l12yw==
