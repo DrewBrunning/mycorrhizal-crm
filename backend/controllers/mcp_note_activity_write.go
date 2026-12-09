@@ -65,8 +65,21 @@ func (b mcpNoteBody) noteInput() (models.NoteInput, *MCPToolError) {
 
 func (b mcpActivityBody) activityInput() (models.ActivityInput, *MCPToolError) {
 	in := models.ActivityInput{
-		Title: b.Title, Description: b.Description, Location: b.Location, Date: b.Date,
+		Title: b.Title, Date: b.Date,
 		ContactIDs: b.ContactIDs, Type: b.Type,
+	}
+	// Description and location are optional text fields: on update, absent
+	// keeps the stored value and "" clears it (issue #3408). On create the
+	// Keep flags are ignored and absent is the empty string.
+	if b.Description == nil {
+		in.KeepDescription = true
+	} else {
+		in.Description = *b.Description
+	}
+	if b.Location == nil {
+		in.KeepLocation = true
+	} else {
+		in.Location = *b.Location
 	}
 	if b.EndDate != nil {
 		in.EndDate.Set = true

@@ -329,13 +329,14 @@ type mcpUpdateNoteInput struct {
 	mcpNoteBody
 }
 
-// mcpActivityBody is the REST activity body. end_date is a string so the
-// published schema is plain: absent keeps the stored value on update, "" clears
-// it. external_ref is not exposed (it is an integration dedupe key).
+// mcpActivityBody is the REST activity body. description, location, end_date
+// and type are pointers so the published schema is plain: absent keeps the
+// stored value on update, "" clears it. external_ref is not exposed (it is an
+// integration dedupe key).
 type mcpActivityBody struct {
 	Title       string    `json:"title" jsonschema:"activity title, 1-200 characters (required)"`
-	Description string    `json:"description,omitempty" jsonschema:"up to 2000 characters"`
-	Location    string    `json:"location,omitempty" jsonschema:"up to 300 characters"`
+	Description *string   `json:"description,omitempty" jsonschema:"up to 2000 characters; on update omit to keep the stored value, \"\" to clear it"`
+	Location    *string   `json:"location,omitempty" jsonschema:"up to 300 characters; on update omit to keep the stored value, \"\" to clear it"`
 	Date        time.Time `json:"date" jsonschema:"RFC 3339 timestamp the activity starts (required)"`
 	EndDate     *string   `json:"end_date,omitempty" jsonschema:"RFC 3339 end of a multi-day activity; on update omit to keep the stored value, \"\" to clear it"`
 	ContactIDs  []uint    `json:"contact_ids,omitempty" jsonschema:"ids of the contacts the activity is with; on update omit to keep the current links, [] to unlink all"`
@@ -471,7 +472,7 @@ func mcpToolRegistry() []ToolSpec {
 				"Only log what the user told you happened; do not invent interactions, which would also reset cadence reminders. There is no delete tool.",
 			op("createActivity", "POST", "/activities")), invokeCreateActivity),
 		newMCPToolSpec(writeSpec("update_activity",
-			"Update an activity (same as PUT /activities/:id): title and date are required; omitted end_date, type and contact_ids keep their stored values. "+
+			"Update an activity (same as PUT /activities/:id): title and date are required; omitted description, location, end_date, type and contact_ids keep their stored values. "+
 				"Pass if_match (the activity's revision, as a string) to refuse the write if it changed since you read it. "+
 				"Only change what the user asked for. There is no delete tool.",
 			op("updateActivity", "PUT", "/activities/{id}")), invokeUpdateActivity),
