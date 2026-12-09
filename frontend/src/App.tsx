@@ -178,6 +178,17 @@ const SearchResultsPage = lazy(() => import('./SearchResultsPage'));
 
 const drawerWidth = 256;
 
+// #3355: PROVISIONAL section labels over the existing order (recorded on
+// #3146; renamed or regrouped there for v2.0.0). Labels are additive and
+// presentation-only: no destination moves.
+type NavSectionId = 'daily' | 'explore' | 'plan' | 'manage';
+const NAV_SECTION_LABEL_KEYS: Record<NavSectionId, string> = {
+  daily: 'nav.sectionDaily',
+  explore: 'nav.sectionExplore',
+  plan: 'nav.sectionPlan',
+  manage: 'nav.sectionManage',
+};
+
 interface NavItem {
   text: string;
   icon: ReactElement;
@@ -186,8 +197,8 @@ interface NavItem {
   path: string;
   /** Sub-items rendered under this one (a collapsible group). */
   children?: NavItem[];
-  /** #3355: a decorative divider after this top-level item. */
-  dividerAfter?: boolean;
+  /** #3355: the section this top-level item belongs to (labelled in the drawer). */
+  section?: NavSectionId;
 }
 
 // T33 nav classification: which destinations are "primary" (kept as icons in
@@ -393,9 +404,14 @@ function AppContent({
       );
     }
     return [
-      { text: t('nav.dashboard'), icon: <DashboardIcon />, path: '/' },
-      { text: t('nav.contacts'), icon: <ContactsIcon />, path: '/contacts' },
-      { text: t('nav.activities'), icon: <EventNoteIcon />, path: '/activities' },
+      { text: t('nav.dashboard'), icon: <DashboardIcon />, path: '/', section: 'daily' },
+      { text: t('nav.contacts'), icon: <ContactsIcon />, path: '/contacts', section: 'daily' },
+      {
+        text: t('nav.activities'),
+        icon: <EventNoteIcon />,
+        path: '/activities',
+        section: 'daily',
+      },
       {
         text: t('nav.notes'),
         icon: (
@@ -404,10 +420,7 @@ function AppContent({
           </SvgIcon>
         ),
         path: '/notes',
-        // #3355: dividers only. The four groups are Daily / Explore /
-        // Plan & groups / Manage; labels are deferred to #3146 because the
-        // current order interleaves record and view destinations.
-        dividerAfter: true,
+        section: 'daily',
       },
       {
         text: t('nav.network'),
@@ -417,26 +430,40 @@ function AppContent({
           </SvgIcon>
         ),
         path: '/network',
+        section: 'explore',
       },
-      { text: t('nav.map'), icon: <MapIcon />, path: '/map', dividerAfter: true },
-      { text: t('nav.occasions'), icon: <CelebrationIcon />, path: '/occasions' },
-      { text: t('nav.households'), icon: <HomeWorkIcon />, path: '/households' },
+      { text: t('nav.map'), icon: <MapIcon />, path: '/map', section: 'explore' },
+      { text: t('nav.occasions'), icon: <CelebrationIcon />, path: '/occasions', section: 'plan' },
       {
-        text: t('nav.circlesTags'),
-        icon: <GroupIcon />,
-        path: '/circles',
-        dividerAfter: true,
+        text: t('nav.households'),
+        icon: <HomeWorkIcon />,
+        path: '/households',
+        section: 'plan',
       },
-      { text: t('nav.trash'), icon: <DeleteIcon />, path: '/trash' },
+      { text: t('nav.circlesTags'), icon: <GroupIcon />, path: '/circles', section: 'plan' },
+      { text: t('nav.trash'), icon: <DeleteIcon />, path: '/trash', section: 'manage' },
       {
         text: t('nav.profile'),
         icon: <SettingsIcon />,
         collapsedIcon: withPendingBadge(<SettingsIcon />),
         path: '/settings',
+        section: 'manage',
         children: settingsChildren,
       },
     ];
   }, [t, userIsAdmin, pendingShares]);
+
+  // #3355: consecutive top-level items sharing a section render under one label.
+  const navSections = useMemo(() => {
+    const out: { id: NavSectionId; label: string; items: NavItem[] }[] = [];
+    for (const item of navTree) {
+      const id = item.section ?? 'manage';
+      const last = out[out.length - 1];
+      if (last && last.id === id) last.items.push(item);
+      else out.push({ id, label: t(NAV_SECTION_LABEL_KEYS[id]), items: [item] });
+    }
+    return out;
+  }, [navTree, t]);
 
   // Flat view of the tree (parents then their children) for path matching and
   // the phone AppBar / account menu, which do not nest.
@@ -550,9 +577,6 @@ function AppContent({
             <List disablePadding>{children.map((c) => renderNavItem(c, true))}</List>
           </Collapse>
         ) : null}
-        {!nested && item.dividerAfter ? (
-          <Divider component="li" aria-hidden="true" sx={{ my: 0.5 }} />
-        ) : null}
       </Fragment>
     );
   };
@@ -577,7 +601,26 @@ function AppContent({
             <GlobalSearch variant="surface" inputRef={searchInputRef} />
           </Box>
         )}
-        <List>{navTree.map((item) => renderNavItem(item))}</List>
+        {navSections.map((section, index) => (
+          <Fragment key={section.id}>
+            {index > 0 ? <Divider aria-hidden="true" sx={{ my: 0.5 }} /> : null}
+            {/* #3355: the label is plain text that names its own <ul> via
+                aria-labelledby: no heading and no extra landmark. */}
+            <Typography
+              id={`nav-section-${section.id}`}
+              data-nav-section-label=""
+              component="div"
+              variant="overline"
+              color="text.secondary"
+              sx={{ display: 'block', px: 2, pt: 1, lineHeight: 2 }}
+            >
+              {section.label}
+            </Typography>
+            <List aria-labelledby={`nav-section-${section.id}`} sx={{ py: 0 }}>
+              {section.items.map((item) => renderNavItem(item))}
+            </List>
+          </Fragment>
+        ))}
         <Box sx={{ mt: 'auto', py: 2, px: 2 }}>
           <BrandLogo height="auto" width="100%" />
         </Box>
