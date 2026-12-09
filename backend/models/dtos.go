@@ -329,9 +329,11 @@ type FieldDefinitionReorderInput struct {
 // the replacement schema (target is inherited from the old definition and may
 // be omitted). Mapping keys are the old value's string representation (a
 // string value unquoted, other scalars as their JSON text); values are the raw
-// JSON value to write under the new definition. A value absent from the
-// mapping is attempted unchanged ("identity"); values that do not validate
-// under NewDefinition are reported as dropped, never silently written.
+// JSON value to write under the new definition. A whole-value mapping wins;
+// otherwise a value is attempted unchanged ("identity") and then losslessly
+// coerced for a multi/single change or a number/boolean -> string/text type
+// change (#3407). Values that still do not validate under NewDefinition are
+// reported as dropped, never silently written.
 type FieldDefinitionMigrationInput struct {
 	NewDefinition FieldDefinitionInput       `json:"new_definition" validate:"required"`
 	Mapping       map[string]json.RawMessage `json:"mapping,omitempty"`

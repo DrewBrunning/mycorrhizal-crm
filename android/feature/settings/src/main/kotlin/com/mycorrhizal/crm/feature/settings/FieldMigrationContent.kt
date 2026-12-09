@@ -318,6 +318,7 @@ private fun SampleLine(res: Int, ids: List<String>) {
 
 private fun dropReasonRes(code: String): Int = when (code) {
     MIGRATION_DROP_INVALID_VALUE -> R.string.settings_custom_fields_migrate_drop_reason_invalid_value
+    MIGRATION_DROP_MULTIPLE_VALUES -> R.string.settings_custom_fields_migrate_drop_reason_multiple_values
     else -> R.string.settings_custom_fields_migrate_drop_reason_other
 }
 
