@@ -565,7 +565,7 @@ func invokeListTimeline(_ context.Context, env MCPToolEnv, in mcpListTimelineInp
 func invokeExportContactMarkdown(_ context.Context, env MCPToolEnv, in mcpExportContactMarkdownInput) (any, *MCPToolError) {
 	contact, ok := env.Services.OwnedContact(env.UserID, in.ID)
 	if !ok {
-		return nil, mcpErrorf("contact %d not found", in.ID)
+		return nil, mcpRefusedf(MCPReasonNotFound, "contact %d not found", in.ID)
 	}
 	doc, err := env.Services.ExportContactMarkdown(env.UserID, contact, env.Cfg.ProfilePhotoDir, in.IncludeSensitive)
 	if err != nil {
