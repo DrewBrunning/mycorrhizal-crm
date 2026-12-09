@@ -163,6 +163,17 @@ class FieldDefinitionMigrationScreenTest {
     }
 
     @Test
+    fun `review translates the multiple values drop reason`() {
+        val multiPreview = preview.copy(dropReasons = mapOf("multiple_values" to 2))
+        open(repo(previewResult = Result.success(multiPreview)))
+        toReview()
+
+        composeTestRule.onNodeWithText(
+            "2 values dropped: the value is a list that does not fit the new single-value field"
+        ).assertIsDisplayed()
+    }
+
+    @Test
     fun `cancelling at review steps back without applying`() {
         val repository = repo()
         open(repository)
