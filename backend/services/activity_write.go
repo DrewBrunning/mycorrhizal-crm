@@ -108,10 +108,11 @@ func CreateActivity(ctx context.Context, db *gorm.DB, cfg config.Config, userID 
 	return &row, false, nil
 }
 
-// UpdateActivity replaces an activity's fields. Omitted end_date, type,
-// external_ref and contact_ids keep their stored values; explicit empty values
-// clear them. ifMatch is the raw conditional-write value ("" for none); a stale
-// value is a 412 returned before the row or its associations are touched.
+// UpdateActivity replaces an activity's fields. Omitted description, location,
+// end_date, type, external_ref and contact_ids keep their stored values;
+// explicit empty values clear them. ifMatch is the raw conditional-write value
+// ("" for none); a stale value is a 412 returned before the row or its
+// associations are touched.
 func UpdateActivity(ctx context.Context, db *gorm.DB, cfg config.Config, userID uint, activityID uint, ifMatch string, in models.ActivityInput) (*models.Activity, *apperrors.AppError) {
 	var activity models.Activity
 	if err := db.Preload("Contacts", "contacts.user_id = ?", userID).Where("user_id = ?", userID).First(&activity, activityID).Error; err != nil {
@@ -125,8 +126,14 @@ func UpdateActivity(ctx context.Context, db *gorm.DB, cfg config.Config, userID 
 	}
 
 	activity.Title = in.Title
-	activity.Description = in.Description
-	activity.Location = in.Location
+	// MCP omits these to keep the stored value (issue #3408); REST still
+	// assigns the zero string because its Keep flags are never set.
+	if !in.KeepDescription {
+		activity.Description = in.Description
+	}
+	if !in.KeepLocation {
+		activity.Location = in.Location
+	}
 	activity.Date = in.Date
 	// Omitted end_date keeps the stored value; null or "" clears it. A start
 	// moved past a kept end is rejected, never cleared silently (issue #2006).

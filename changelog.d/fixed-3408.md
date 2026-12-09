@@ -1,0 +1,1 @@
+- **Assistant activity edits no longer erase the description or location** ([#3408](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3408)): `update_activity` now keeps omitted text fields and clears them only when sent as an empty string.
