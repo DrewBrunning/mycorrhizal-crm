@@ -472,7 +472,7 @@ func Complete2FALogin(c *gin.Context, cfg *config.Config) {
 // recovery code, or a WebAuthn assertion): mint the session row + JWT, audit
 // the login, clear the one-time 2fa_pending challenge and set auth_token.
 func issueLoginSession(c *gin.Context, cfg *config.Config, db *gorm.DB, user models.User) {
-	tokenString, err := services.IssueSession(db, user, cfg, c.Request.UserAgent(), c.ClientIP())
+	tokenString, err := services.IssueInteractiveSession(db, user, cfg, c.Request.UserAgent(), c.ClientIP())
 	if err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrInternal("Could not generate token").WithError(err))
 		return

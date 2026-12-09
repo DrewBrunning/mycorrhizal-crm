@@ -1548,12 +1548,14 @@ paths:
       description: >
         Authenticated. Returns WebAuthn PublicKeyCredentialCreationOptions for
         `navigator.credentials.create`. Unavailable to OIDC-provisioned
-        accounts. An optional `name` labels the credential. When the account
-        already holds a second factor (TOTP or a passkey) a live proof is
-        required (issue #1337): `code` (TOTP or recovery code) or `assertion`
-        (from /webauthn/assert/begin, made with an existing passkey). The first
-        factor needs no proof. Finish is only reachable through the ceremony this
-        step starts.
+        accounts. An optional `name` labels the credential. Enabling
+        passwordless sign-in needs re-authentication: `current_password`, plus
+        a live proof once the account already holds a second factor (TOTP or a
+        passkey, issue #1337): `code` (TOTP or recovery code) or `assertion`
+        (from /webauthn/assert/begin, made with an existing passkey). A session
+        minted by an interactive sign-in less than five minutes ago may instead
+        send no credentials, once (the post-login enrolment offer). Finish is
+        only reachable through the ceremony this step starts.
       requestBody:
         required: false
         content:
@@ -1569,7 +1571,7 @@ paths:
                 type: object
                 additionalProperties: true
         "400":
-          description: Invalid name, or the account already holds a second factor and the proof is missing or wrong.
+          description: Invalid name, or the re-authentication (password, or second-factor proof) is missing or wrong.
           content:
             application/json:
               schema:
@@ -13777,9 +13779,14 @@ paths:
       tags:
         - Device Grants
       description: >
-        Issue #722: mints a grant for the authenticated caller — the
-        enrollment moment is always right after an interactive login. The
-        plaintext token is returned only here, once.
+        Issue #722: mints a grant for the authenticated caller. A grant is a
+        passwordless sign-in credential, so minting one needs
+        re-authentication: `current_password`, plus `code` (a TOTP or recovery
+        code) when the account has TOTP on. A session minted by an interactive
+        sign-in less than five minutes ago may instead send neither, once (the
+        post-login enrolment offer). OIDC-provisioned accounts have no local
+        password and are exempt. The plaintext token is returned only here,
+        once.
       requestBody:
         required: true
         content:
@@ -13794,7 +13801,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeviceGrantCreateResponse"
         "400":
-          description: Validation failed.
+          description: Validation failed, or the re-authentication (password, or TOTP code) is missing or wrong.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many failed re-authentication attempts on this account; retry after the lockout.
           content:
             application/json:
               schema:
@@ -18301,9 +18314,10 @@ components:
           description: "A 6-digit TOTP code or a recovery code (XXXXX-XXXXX-XXXXX)."
     WebAuthnRegisterBeginInput:
       type: object
-      description: "`code` / `assertion` are required once the account already holds a second factor (issue #1337); at most one is used."
+      description: "`current_password` is required outside the post-login window; `code` / `assertion` are required as well once the account already holds a second factor (issue #1337); at most one of those is used."
       properties:
         name: { type: string, maxLength: 100, description: "User-supplied label, e.g. YubiKey." }
+        current_password: { type: string, description: "The account password (re-authentication)." }
         code: { type: string, description: "A TOTP code or a recovery code." }
         assertion:
           type: object
@@ -22686,6 +22700,8 @@ components:
       type: object
       properties:
         label: { type: string, maxLength: 100, description: "A free-form device name shown in the management list so the user can recognise it." }
+        current_password: { type: string, maxLength: 1024, description: "The account password (re-authentication); required outside the post-login window." }
+        code: { type: string, maxLength: 64, description: "A TOTP or recovery code; required with current_password when the account has TOTP on." }
     DeviceGrantResponse:
       type: object
       properties:

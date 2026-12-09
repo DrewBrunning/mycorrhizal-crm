@@ -1274,6 +1274,8 @@ export type DeviceGrantCreateResponse = DeviceGrantResponse & {
 };
 
 export type DeviceGrantInput = {
+  code?: string;
+  current_password?: string;
   label?: string;
 };
 
@@ -3683,6 +3685,7 @@ export type WebAuthnProofBeginInput = {
 export type WebAuthnRegisterBeginInput = {
   assertion?: Record<string, unknown>;
   code?: string;
+  current_password?: string;
   name?: string;
 };
 
