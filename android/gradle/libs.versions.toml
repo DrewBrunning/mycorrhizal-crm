@@ -73,8 +73,8 @@ zxing = "3.5.3"
 # CodeQL (taint) + mobsfscan (manifest/intent/secret rules) for the Android
 # app. Applied to every module via the build-logic convention plugins.
 # Issue #1858: detekt 2.x is the only line that supports a JDK 25 build JVM
-# (1.23.x rejects it outright), and 2.0.0-alpha.6 is the newest release on the
-# Gradle Plugin Portal as of 2026-10-22 — the major-upgrade policy's
+# (1.23.x rejects it outright), and 2.0.0-alpha.7 is the newest release on the
+# Gradle Plugin Portal as of 2026-12-09 — the major-upgrade policy's
 # deliberate-on-an-alpha call is recorded in the PR that upgraded it. Revisit
 # when a stable 2.0 ships (track https://github.com/detekt/detekt/releases).
 detekt = "2.0.0-alpha.7"
@@ -100,8 +100,8 @@ credentials = "1.6.0"
 # (15.x requires Kotlin 2.4). The Gradle plugin collects the release graph at
 # build time; the core module parses the generated JSON.
 aboutLibraries = "14.2.1"
-# Issue #1908: Compose-specific static analysis. 0.6.3+ is the line built
-# against detekt 2.0.0-alpha.6 (the pinned detekt), so it rides the existing
+# Issue #1908: Compose-specific static analysis. 0.6.10 is built against
+# detekt 2.0.0-alpha.7 (the pinned detekt), so it rides the existing
 # `./gradlew detekt` gate instead of adding the Android Lint variant.
 # Compatibility matrix: https://mrmans0n.github.io/compose-rules/detekt/
 composeRules = "0.6.10"
