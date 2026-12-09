@@ -76,7 +76,7 @@ fun sanitizeUrl(raw: String): String? {
 }
 
 private const val ESCAPABLE = "\\`*_{}[]()#+-.!>~|<"
-private val IMAGE = Regex("^!\\[[^\\]]*]\\([^)]*\\)")
+private val IMAGE = Regex("""^!\[[^\]]*]\([^)]*\)""")
 
 private fun parseInline(src: String, depth: Int = 0): List<Inline> {
     val out = mutableListOf<Inline>()

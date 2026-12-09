@@ -43,6 +43,11 @@ complexity:
     active: false
 
 style:
+  # New in detekt 2.0.0-alpha.7. Test fixtures are JSON fragments whose content
+  # starts and ends with a quote, so the raw-string form is `""""...""""` with
+  # no readability gain. Production findings are fixed instead.
+  StringShouldBeRawString:
+    excludes: ['**/src/test/**', '**/src/androidTest/**']
   # The repo doesn't enforce line length (ktlint/editorconfig are not set up).
   MaxLineLength:
     active: false
