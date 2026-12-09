@@ -219,7 +219,11 @@ func TestUpdateDataDecayPolicyScopedToOwner(t *testing.T) {
 	router.PUT("/data-decay-policies/:id", withValidated(func() any { return &models.DataDecayPolicyInput{} }), UpdateDataDecayPolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
+	// The intruder's own contact so the payload passes the per-contact
+	// ownership check — only the policy's own user_id scoping can reject it.
+	ownContact := models.Contact{UserID: user.ID, Firstname: "Mine"}
+	require.NoError(t, db.Create(&ownContact).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	contact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
@@ -227,10 +231,21 @@ func TestUpdateDataDecayPolicyScopedToOwner(t *testing.T) {
 	policy := models.DataDecayPolicy{UserID: otherUser.ID, EntityID: contact.VCardUID, IntervalDays: 365, Active: true}
 	db.Create(&policy)
 
+	var before models.DataDecayPolicy
+	require.NoError(t, db.First(&before, "id = ?", policy.ID).Error)
+
 	w := doCadenceJSON(t, router, "PUT", "/data-decay-policies/"+policy.ID, models.DataDecayPolicyInput{
-		EntityID: contact.VCardUID, IntervalDays: 90,
+		EntityID: ownContact.VCardUID, IntervalDays: 90,
 	})
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.DataDecayPolicy
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", before.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user update must not change the data decay policy")
+	assert.Equal(t, contact.VCardUID, after.EntityID)
+	assert.Equal(t, 365, after.IntervalDays)
+	assert.True(t, after.Active)
+	assert.Equal(t, otherUser.ID, after.UserID)
 }
 
 func TestUpdateDataDecayPolicyRejectsEntityChangeToExisting(t *testing.T) {

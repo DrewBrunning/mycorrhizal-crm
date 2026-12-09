@@ -314,6 +314,9 @@ func TestDiscussConversationAgendaScopedToUser(t *testing.T) {
 	othersItem := models.ConversationAgenda{UserID: otherUser.ID, EntityID: othersContact.VCardUID, Content: "Secret"}
 	db.Create(&othersItem)
 
+	var before models.ConversationAgenda
+	require.NoError(t, db.First(&before, "id = ?", othersItem.ID).Error)
+
 	payload := models.ConversationAgendaDiscussInput{}
 	jsonValue, _ := json.Marshal(payload)
 	req, _ := http.NewRequest("PATCH", "/conversation-agenda/"+othersItem.ID+"/discuss", bytes.NewBuffer(jsonValue))
@@ -321,5 +324,11 @@ func TestDiscussConversationAgendaScopedToUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code, "another user's agenda item must not be discussable")
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.ConversationAgenda
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", before.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user discuss must not change the agenda item")
+	assert.Nil(t, after.DiscussedAt, "another user's agenda item must not be marked discussed")
+	assert.Equal(t, otherUser.ID, after.UserID)
 }

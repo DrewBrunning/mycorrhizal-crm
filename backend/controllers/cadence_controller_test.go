@@ -243,7 +243,11 @@ func TestUpdateCadencePolicyScopedToOwner(t *testing.T) {
 	router.PUT("/cadence-policies/:id", withValidated(func() any { return &models.CadencePolicyInput{} }), UpdateCadencePolicy)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
+	// The intruder's own contact so the payload passes the per-contact
+	// ownership check — only the policy's own user_id scoping can reject it.
+	ownContact := models.Contact{UserID: user.ID, Firstname: "Mine"}
+	require.NoError(t, db.Create(&ownContact).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	contact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
@@ -251,10 +255,20 @@ func TestUpdateCadencePolicyScopedToOwner(t *testing.T) {
 	policy := models.CadencePolicy{UserID: otherUser.ID, EntityID: contact.VCardUID, TargetIntervalDays: 30}
 	db.Create(&policy)
 
+	var before models.CadencePolicy
+	require.NoError(t, db.First(&before, "id = ?", policy.ID).Error)
+
 	w := doCadenceJSON(t, router, "PUT", "/cadence-policies/"+policy.ID, models.CadencePolicyInput{
-		EntityID: contact.VCardUID, TargetIntervalDays: 90,
+		EntityID: ownContact.VCardUID, TargetIntervalDays: 90,
 	})
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.CadencePolicy
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", before.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user update must not change the cadence policy")
+	assert.Equal(t, contact.VCardUID, after.EntityID)
+	assert.Equal(t, 30, after.TargetIntervalDays)
+	assert.Equal(t, otherUser.ID, after.UserID)
 }
 
 func TestUpdateCadencePolicyRejectsEntityChangeToExisting(t *testing.T) {
