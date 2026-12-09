@@ -471,7 +471,7 @@ func TestRotateApiToken_AlreadyRevoked(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusConflict, w.Code)
+	alAssertError(t, w, http.StatusConflict, "CONFLICT", "")
 }
 
 func TestRotateApiToken_InvalidID(t *testing.T) {

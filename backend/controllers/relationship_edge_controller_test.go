@@ -107,7 +107,10 @@ func TestCreateRelationshipEdge_RejectsSourceFromAnotherUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	var count int64
+	require.NoError(t, db.Model(&models.RelationshipEdge{}).Count(&count).Error)
+	assert.Zero(t, count, "a rejected create must not insert an edge")
 }
 
 func TestCreateRelationshipEdge_RejectsTargetFromAnotherUser(t *testing.T) {
@@ -130,7 +133,10 @@ func TestCreateRelationshipEdge_RejectsTargetFromAnotherUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	var count int64
+	require.NoError(t, db.Model(&models.RelationshipEdge{}).Count(&count).Error)
+	assert.Zero(t, count, "a rejected create must not insert an edge")
 }
 
 func TestCreateRelationshipEdge_SelfEdgeRejected(t *testing.T) {

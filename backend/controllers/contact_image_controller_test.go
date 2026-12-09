@@ -366,11 +366,6 @@ func TestContactImages_ForeignDownloadAndDeleteAre404(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, delRec.Code)
 }
 
-func TestContactContactImageUploadBodyLimit(t *testing.T) {
-	cfg := config.Config{ImageMaxUploadMB: 20}
-	assert.Equal(t, int64(21<<20), ContactImageUploadBodyLimit(&cfg))
-}
-
 func TestContactImageUploadBodyLimit(t *testing.T) {
 	cfg := config.Config{ImageMaxUploadMB: 20}
 	assert.Equal(t, int64(21<<20), ContactImageUploadBodyLimit(&cfg))

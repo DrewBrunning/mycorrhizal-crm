@@ -116,7 +116,7 @@ func TestUndoAuditEvent_RejectsDeleteOperation(t *testing.T) {
 	req, _ := http.NewRequest("POST", "/audit/"+auditItoa(event.ID)+"/undo", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	assert.Equal(t, http.StatusBadRequest, w.Code, "undo of a delete event must be rejected")
+	alAssertError(t, w, http.StatusBadRequest, "INVALID_INPUT", "operation")
 }
 
 func TestUndoAuditEvent_RejectsPastRetention(t *testing.T) {
@@ -145,7 +145,7 @@ func TestUndoAuditEvent_RejectsPastRetention(t *testing.T) {
 	req, _ := http.NewRequest("POST", "/audit/"+auditItoa(event.ID)+"/undo", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	assert.Equal(t, http.StatusGone, w.Code, "undo past retention must be rejected with 410")
+	alAssertError(t, w, http.StatusGone, "GONE", "")
 }
 
 func TestUndoAuditEvent_RejectsAnotherUsersEvent(t *testing.T) {

@@ -370,7 +370,7 @@ func TestLoginUser_SameIP_StillLocksAfterMaxAttempts(t *testing.T) {
 
 	const ip = "203.0.113.8"
 	for i := 0; i < middleware.MaxLoginAttempts-1; i++ {
-		require.Equal(t, http.StatusUnauthorized, loginFrom(router, ip, "bf_target", "nope").Code, "attempt %d", i+1)
+		alAssertError(t, loginFrom(router, ip, "bf_target", "nope"), http.StatusUnauthorized, "INVALID_CREDENTIALS", "")
 	}
 	assert.Equal(t, http.StatusTooManyRequests, loginFrom(router, ip, "bf_target", "nope").Code,
 		"MaxLoginAttempts-th failure from one IP must lock it")

@@ -364,11 +364,6 @@ func TestNoteImages_ForeignDownloadAndDeleteAre404(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, delRec.Code)
 }
 
-func TestNoteNoteImageUploadBodyLimit(t *testing.T) {
-	cfg := config.Config{ImageMaxUploadMB: 20}
-	assert.Equal(t, int64(21<<20), NoteImageUploadBodyLimit(&cfg))
-}
-
 func TestNoteImageUploadBodyLimit(t *testing.T) {
 	cfg := config.Config{ImageMaxUploadMB: 20}
 	assert.Equal(t, int64(21<<20), NoteImageUploadBodyLimit(&cfg))

@@ -204,7 +204,10 @@ func TestAddContactTagRejectsContactFromAnotherUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	var count int64
+	require.NoError(t, db.Model(&models.ContactTag{}).Count(&count).Error)
+	assert.Zero(t, count, "a rejected add must not insert a tag link")
 }
 
 func TestRemoveContactTag(t *testing.T) {

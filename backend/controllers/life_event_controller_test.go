@@ -157,7 +157,10 @@ func TestCreateLifeEventRejectsContactFromAnotherUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	var count int64
+	require.NoError(t, db.Model(&models.LifeEvent{}).Count(&count).Error)
+	assert.Zero(t, count, "a rejected create must not insert a life event")
 }
 
 func TestGetLifeEvent(t *testing.T) {
