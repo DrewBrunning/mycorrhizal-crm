@@ -131,11 +131,42 @@ func TestMCPRegistry_NoteActivityToolsInvokeSharedServicesAsOwner(t *testing.T) 
 		_, terr := mcpSpecByName(t, "create_activity").Invoke(ctx, fakeEnv(f), in)
 		require.Nil(t, terr)
 		assert.Equal(t, []uint{1, 2}, f.noteWrite.activityIn.ContactIDs)
+		assert.Empty(t, f.noteWrite.activityIn.Description, "on create an omitted description is the empty string")
+		assert.Empty(t, f.noteWrite.activityIn.Location, "on create an omitted location is the empty string")
 		in = mcpCreateActivityInput{}
 		in.Date = testNoteDate // no title
 		_, terr = mcpSpecByName(t, "create_activity").Invoke(ctx, fakeEnv(&fakeMCPServices{}), in)
 		require.NotNil(t, terr)
 		assert.Equal(t, models.MCPCallInvalid, terr.Result)
+	})
+	t.Run("update_activity text fields keep semantics", func(t *testing.T) {
+		// Issue #3408: a "rename this activity" call must not erase the
+		// description or location the assistant did not send.
+		f := &fakeMCPServices{}
+		in := mcpUpdateActivityInput{ID: 4}
+		in.Title, in.Date = "T", testNoteDate
+		_, terr := mcpSpecByName(t, "update_activity").Invoke(ctx, fakeEnv(f), in)
+		require.Nil(t, terr)
+		assert.True(t, f.noteWrite.activityIn.KeepDescription, "an omitted description keeps the stored value")
+		assert.True(t, f.noteWrite.activityIn.KeepLocation, "an omitted location keeps the stored value")
+		assert.Empty(t, f.noteWrite.activityIn.Description)
+		assert.Empty(t, f.noteWrite.activityIn.Location)
+
+		empty := ""
+		in.Description, in.Location = &empty, &empty
+		_, terr = mcpSpecByName(t, "update_activity").Invoke(ctx, fakeEnv(f), in)
+		require.Nil(t, terr)
+		assert.False(t, f.noteWrite.activityIn.KeepDescription, `an explicit "" clears the description`)
+		assert.False(t, f.noteWrite.activityIn.KeepLocation, `an explicit "" clears the location`)
+
+		desc, loc := "new description", "new location"
+		in.Description, in.Location = &desc, &loc
+		_, terr = mcpSpecByName(t, "update_activity").Invoke(ctx, fakeEnv(f), in)
+		require.Nil(t, terr)
+		assert.False(t, f.noteWrite.activityIn.KeepDescription)
+		assert.False(t, f.noteWrite.activityIn.KeepLocation)
+		assert.Equal(t, desc, f.noteWrite.activityIn.Description)
+		assert.Equal(t, loc, f.noteWrite.activityIn.Location)
 	})
 	t.Run("update_activity end_date semantics", func(t *testing.T) {
 		f := &fakeMCPServices{}
@@ -466,6 +497,42 @@ func TestMCP_UpdateActivity_IfMatchOwnershipAndKeepSemantics(t *testing.T) {
 	assert.Nil(t, after.EndDate)
 	require.Len(t, after.Contacts, 1)
 	assert.Equal(t, cs[1].ID, after.Contacts[0].ID)
+}
+
+func TestMCP_UpdateActivity_OmittedTextFieldsAreKept(t *testing.T) {
+	f := newMCPFixture(t)
+	act := models.Activity{
+		UserID:      f.alice.ID,
+		Title:       "orig",
+		Description: "remember this",
+		Location:    "Cafe",
+		Date:        testNoteDate,
+	}
+	require.NoError(t, f.db.Create(&act).Error)
+
+	// Issue #3408: only title and date are required, so a rename must not
+	// clear the text fields the assistant left out.
+	args := activityArgs("renamed")
+	delete(args, "contact_ids")
+	args["id"] = act.ID
+	r := f.call(t, f.alice.ID, "update_activity", args)
+	require.False(t, r.isError, r.text)
+	var after models.Activity
+	require.NoError(t, f.db.First(&after, "id = ?", act.ID).Error)
+	assert.Equal(t, "renamed", after.Title)
+	assert.Equal(t, "remember this", after.Description, "an omitted description keeps the stored value")
+	assert.Equal(t, "Cafe", after.Location, "an omitted location keeps the stored value")
+
+	// An explicit "" clears them, as it does on REST.
+	args = activityArgs("again")
+	delete(args, "contact_ids")
+	args["id"], args["description"], args["location"] = act.ID, "", ""
+	r = f.call(t, f.alice.ID, "update_activity", args)
+	require.False(t, r.isError, r.text)
+	after = models.Activity{}
+	require.NoError(t, f.db.First(&after, "id = ?", act.ID).Error)
+	assert.Empty(t, after.Description)
+	assert.Empty(t, after.Location)
 }
 
 func TestMCP_NoteActivityTools_RequireAPIWrite(t *testing.T) {
