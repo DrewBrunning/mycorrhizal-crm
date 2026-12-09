@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "id": 1001,
+      "name": "First edition of the Notes",
+      "comment": "",
+      "url": "",
+      "amount": null,
+      "status": "idea",
+      "date": "2026-12-10",
+      "contact": { "id": 101, "first_name": "Ada", "last_name": "Lovelace", "complete_name": "Ada Lovelace" }
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "total": 1 }
+}

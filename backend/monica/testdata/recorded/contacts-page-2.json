@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "id": 103,
+      "first_name": "Katherine",
+      "last_name": "Johnson",
+      "nickname": "",
+      "gender": "Woman",
+      "gender_type": "F",
+      "is_partial": false,
+      "is_dead": false,
+      "is_starred": false,
+      "description": "",
+      "food_preferences": "",
+      "information": {
+        "dates": {
+          "birthdate": { "date": "1918-08-26", "is_age_based": false, "is_year_unknown": false },
+          "deceased_date": { "date": "2020-02-24", "is_age_based": false, "is_year_unknown": false }
+        },
+        "career": { "job": "Computer", "company": "NASA" },
+        "how_you_met": { "general_information": null }
+      },
+      "tags": [{ "name": "volunteer" }],
+      "addresses": [],
+      "contactFields": []
+    }
+  ],
+  "meta": { "current_page": 2, "last_page": 2, "total": 3 }
+}

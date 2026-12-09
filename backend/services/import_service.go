@@ -16,6 +16,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"golang.org/x/text/unicode/norm"
@@ -1006,6 +1008,38 @@ func (a addrEntry) isEmpty() bool {
 	return strings.TrimSpace(a.street+a.city+a.region+a.postal+a.country) == ""
 }
 
+// csvImportFormulaLeaders mirrors controllers.csvFormulaLeaders. The importer
+// lives in services and cannot import controllers, so the set is repeated here;
+// the shared/csv-formula-vectors.json cross-client contract is what keeps the
+// two in step.
+const csvImportFormulaLeaders = "=+-@\t\r＝"
+
+// unneutralizeCSVFormula reverses the CSV export's formula-injection marker.
+// The export prefixes a value whose first (or first non-space) rune is a
+// spreadsheet formula leader with an apostrophe; a same-instance re-import
+// must strip exactly that prefix, or a legitimate `+44 ...` phone number or
+// `--MM-DD` birthday comes back with a stray apostrophe (issue #3473 found
+// both on the canonical fixture). A leading apostrophe followed by ordinary
+// text is user data and is preserved.
+func unneutralizeCSVFormula(value string) string {
+	if len(value) < 2 || value[0] != '\'' {
+		return value
+	}
+	rest := value[1:]
+	first, _ := utf8.DecodeRuneInString(rest)
+	if strings.ContainsRune(csvImportFormulaLeaders, first) {
+		return rest
+	}
+	trimmed := strings.TrimLeftFunc(rest, unicode.IsSpace)
+	if trimmed != "" && trimmed != rest {
+		next, _ := utf8.DecodeRuneInString(trimmed)
+		if strings.ContainsRune(csvImportFormulaLeaders, next) {
+			return rest
+		}
+	}
+	return value
+}
+
 // BuildContactFromRow assembles a full multi-value Contact from a single CSV row using
 // the column mappings. Scalars are set directly; value/label/part columns sharing a
 // (family, Group) assemble into one ContactEmail/Phone/Address/URL/IMPP entry.
@@ -1021,7 +1055,7 @@ func BuildContactFromRow(userID uint, headers []string, row []string, mappings [
 		if !ok || idx >= len(row) {
 			return ""
 		}
-		return strings.TrimSpace(row[idx])
+		return unneutralizeCSVFormula(strings.TrimSpace(row[idx]))
 	}
 
 	contact := models.Contact{UserID: userID}
