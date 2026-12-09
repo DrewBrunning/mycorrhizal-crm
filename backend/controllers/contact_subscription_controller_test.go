@@ -708,3 +708,100 @@ func TestCreateContactSubscription_RealValidation_MissingRequiredFields(t *testi
 	db.Model(&models.ContactSubscription{}).Count(&count)
 	assert.Equal(t, int64(0), count, "no subscription should be created when validation fails")
 }
+
+// seedOwnedContactSubscriptionWithPassword seeds a real ContactSubscription
+// carrying an encrypted credential, so a handler that skipped the owner check
+// would visibly mutate the URL/name/password rather than fail earlier.
+func seedOwnedContactSubscriptionWithPassword(t *testing.T, db *gorm.DB, userID uint) models.ContactSubscription {
+	t.Helper()
+	encrypted, err := services.EncryptCredential(subscriptionCrossOwnerJWTSecret, "owner-secret")
+	require.NoError(t, err)
+	sub := models.ContactSubscription{
+		UserID:            userID,
+		Name:              "Owner address book",
+		URL:               "https://example.com/addressbooks/owner/",
+		Username:          "owner",
+		PasswordEncrypted: encrypted,
+		SyncEnabled:       true,
+	}
+	require.NoError(t, db.Create(&sub).Error)
+	return sub
+}
+
+func assertContactSubscriptionUnchanged(t *testing.T, db *gorm.DB, original models.ContactSubscription) {
+	t.Helper()
+	var stored models.ContactSubscription
+	require.NoError(t, db.Unscoped().First(&stored, original.ID).Error,
+		"another user's contact subscription must survive the refused write")
+	assert.False(t, stored.DeletedAt.Valid, "the row must not be soft-deleted")
+	assert.Equal(t, original.UserID, stored.UserID)
+	assert.Equal(t, original.Name, stored.Name, "name must be unchanged")
+	assert.Equal(t, original.URL, stored.URL, "URL must be unchanged")
+	assert.Equal(t, original.Username, stored.Username, "username must be unchanged")
+	assert.Equal(t, original.PasswordEncrypted, stored.PasswordEncrypted, "encrypted password must be unchanged")
+
+	var links int64
+	require.NoError(t, db.Model(&models.ContactSyncLink{}).Where("subscription_id = ?", original.ID).Count(&links).Error)
+	assert.EqualValues(t, 1, links, "linked sync rows must be unchanged")
+}
+
+// TestUpdateContactSubscription_NotFoundForOtherUser drives a valid update
+// body as user A against user B's real subscription. The owner scope must
+// refuse it with 404 before any field is written (issue #3482).
+func TestUpdateContactSubscription_NotFoundForOtherUser(t *testing.T) {
+	db, _ := setupRouter(t)
+	var intruder models.User
+	require.NoError(t, db.First(&intruder).Error)
+	owner := seedSubscriptionCrossOwner(t, db, "contact-owner")
+
+	sub := seedOwnedContactSubscriptionWithPassword(t, db, owner.ID)
+	require.NoError(t, db.Create(&models.ContactSyncLink{
+		SubscriptionID: sub.ID, UserID: owner.ID, Href: "/owner.vcf", ContactID: 1, ContentHash: "h",
+	}).Error)
+
+	cfg := config.Config{JWTSecretKey: subscriptionCrossOwnerJWTSecret}
+	router := routerForContactSync(db, intruder.ID, cfg)
+	router.PUT("/contact-subscriptions/:id", withValidated(func() any { return &models.ContactSubscriptionInput{} }), UpdateContactSubscription)
+
+	update := models.ContactSubscriptionInput{
+		Name:     "Hijacked",
+		URL:      "https://attacker.example.net/addressbooks/hijacked/",
+		Username: "attacker",
+		Password: "attacker-secret",
+	}
+	body, err := json.Marshal(update)
+	require.NoError(t, err)
+	req, err := http.NewRequest(http.MethodPut, "/contact-subscriptions/"+strconv.Itoa(int(sub.ID)), bytes.NewBuffer(body))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	assertAppErrorResponse(t, w, http.StatusNotFound, apperrors.ErrCodeNotFound, "")
+	assertContactSubscriptionUnchanged(t, db, sub)
+}
+
+// TestDeleteContactSubscription_NotFoundForOtherUser proves a cross-owner
+// DELETE is refused before the soft delete and the sync-link cleanup run.
+func TestDeleteContactSubscription_NotFoundForOtherUser(t *testing.T) {
+	db, _ := setupRouter(t)
+	var intruder models.User
+	require.NoError(t, db.First(&intruder).Error)
+	owner := seedSubscriptionCrossOwner(t, db, "contact-delete-owner")
+
+	sub := seedOwnedContactSubscriptionWithPassword(t, db, owner.ID)
+	require.NoError(t, db.Create(&models.ContactSyncLink{
+		SubscriptionID: sub.ID, UserID: owner.ID, Href: "/owner.vcf", ContactID: 1, ContentHash: "h",
+	}).Error)
+
+	router := routerForUser(db, intruder.ID)
+	router.DELETE("/contact-subscriptions/:id", DeleteContactSubscription)
+
+	req, err := http.NewRequest(http.MethodDelete, "/contact-subscriptions/"+strconv.Itoa(int(sub.ID)), nil)
+	require.NoError(t, err)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	assertAppErrorResponse(t, w, http.StatusNotFound, apperrors.ErrCodeNotFound, "")
+	assertContactSubscriptionUnchanged(t, db, sub)
+}
