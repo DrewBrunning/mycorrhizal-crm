@@ -77,7 +77,7 @@ zxing = "3.5.3"
 # Gradle Plugin Portal as of 2026-10-22 — the major-upgrade policy's
 # deliberate-on-an-alpha call is recorded in the PR that upgraded it. Revisit
 # when a stable 2.0 ships (track https://github.com/detekt/detekt/releases).
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 # Issue #722: Android local auth. androidx.biometric drives the biometric /
 # device-credential prompt (BiometricPrompt); its host requirement is a
 # FragmentActivity, so the app also carries fragment-ktx (MainActivity is
