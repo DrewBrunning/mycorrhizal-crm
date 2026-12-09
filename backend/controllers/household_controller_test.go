@@ -58,7 +58,7 @@ func TestCreateHousehold(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.Household{}).Count(&count)
+	require.NoError(t, db.Model(&models.Household{}).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 }
 
@@ -87,7 +87,7 @@ func TestGetHouseholdIncludesMembers(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
@@ -121,7 +121,7 @@ func TestGetHouseholdRejectsAnotherUsersHousehold(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	otherHousehold := models.Household{UserID: otherUser.ID, Name: "Not Yours", Type: models.HouseholdTypeFamilyUnit}
@@ -139,7 +139,7 @@ func TestListHouseholds(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}).Error)
 	require.NoError(t, db.Create(&models.Household{UserID: user.ID, Name: "Apt 4B", Type: models.HouseholdTypeRoommates}).Error)
 
@@ -160,7 +160,7 @@ func TestUpdateHousehold(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	household := models.Household{UserID: user.ID, Name: "Old name", Type: models.HouseholdTypeFamilyUnit}
 	require.NoError(t, db.Create(&household).Error)
 
@@ -174,7 +174,7 @@ func TestUpdateHousehold(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.Household
-	db.First(&reloaded, "id = ?", household.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", household.ID).Error)
 	assert.Equal(t, "New name", reloaded.Name)
 	assert.Equal(t, models.HouseholdTypeRoommates, reloaded.Type)
 }
@@ -184,7 +184,7 @@ func TestDeleteHouseholdCascadesMembers(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
@@ -198,7 +198,7 @@ func TestDeleteHouseholdCascadesMembers(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.Household{}).Count(&count)
+	require.NoError(t, db.Model(&models.Household{}).Count(&count).Error)
 	assert.Zero(t, count)
 
 	// Cascade-deletion of members is verified in the real-DB test
@@ -212,7 +212,7 @@ func TestAddHouseholdMember(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
@@ -237,7 +237,7 @@ func TestAddHouseholdMemberRejectsDuplicate(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
@@ -262,7 +262,7 @@ func TestAddHouseholdMemberRejectsContactFromAnotherUser(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
@@ -285,7 +285,7 @@ func TestAddHouseholdMemberRejectsAnotherUsersHousehold(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
@@ -308,7 +308,7 @@ func TestRemoveHouseholdMember(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
@@ -322,7 +322,7 @@ func TestRemoveHouseholdMember(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.HouseholdMember{}).Count(&count)
+	require.NoError(t, db.Model(&models.HouseholdMember{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
 
@@ -331,7 +331,7 @@ func TestRemoveHouseholdMemberNotFound(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
 	require.NoError(t, db.Create(&household).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Bob"}
@@ -357,7 +357,7 @@ func TestSuggestHouseholdRelationships(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	adult1 := createHouseholdTestContact(t, db, user.ID, "Alice", "")
 	adult2 := createHouseholdTestContact(t, db, user.ID, "Bob", "")
 	pet := createHouseholdTestContact(t, db, user.ID, "Fluffy", "animal")
@@ -403,7 +403,7 @@ func TestSuggestHouseholdRelationships(t *testing.T) {
 	assert.Equal(t, 0, second.Total, "re-running the trigger must not duplicate edges")
 
 	var totalEdges int64
-	db.Model(&models.RelationshipEdge{}).Count(&totalEdges)
+	require.NoError(t, db.Model(&models.RelationshipEdge{}).Count(&totalEdges).Error)
 	assert.EqualValues(t, 3, totalEdges)
 }
 
@@ -413,7 +413,7 @@ func TestSuggestHouseholdRelationshipsRejectsAnotherUsersHousehold(t *testing.T)
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	otherHousehold := models.Household{UserID: otherUser.ID, Name: "Not Yours", Type: models.HouseholdTypeFamilyUnit}
@@ -450,7 +450,7 @@ func TestUpdateHouseholdCrossUser(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other-update", Password: "x", Email: "other-update@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	otherHousehold := models.Household{UserID: otherUser.ID, Name: "Not Yours", Type: models.HouseholdTypeFamilyUnit}
@@ -500,7 +500,7 @@ func TestDeleteHouseholdCrossUser(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other-del", Password: "x", Email: "other-del@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	otherHousehold := models.Household{UserID: otherUser.ID, Name: "Not Yours", Type: models.HouseholdTypeFamilyUnit}
@@ -528,7 +528,7 @@ func TestAddHouseholdMemberNonexistentContact(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	household := models.Household{UserID: user.ID, Name: "Test", Type: models.HouseholdTypeFamilyUnit}
 	require.NoError(t, db.Create(&household).Error)
 
@@ -551,7 +551,7 @@ func TestRemoveHouseholdMemberCrossUser(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other-rm", Password: "x", Email: "other-rm@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	otherContact := models.Contact{UserID: otherUser.ID, Firstname: "Theirs"}
@@ -584,7 +584,7 @@ func TestSuggestHouseholdRelationshipsOneMember(t *testing.T) {
 	registerHouseholdRoutes(t, router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Solo"}
 	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Solo", Type: models.HouseholdTypeFamilyUnit}

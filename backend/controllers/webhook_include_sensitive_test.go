@@ -72,7 +72,7 @@ func createWebhookForTest(t *testing.T, router *gin.Engine, includeSensitive *bo
 func TestCreateWebhook_IncludeSensitiveOmittedUsesDefaultAndSignals(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router := routerForUser(db, user.ID)
 	router.POST("/webhooks", middleware.ValidateJSONMiddleware(&models.WebhookInput{}), CreateWebhook)
 
@@ -93,7 +93,7 @@ func TestCreateWebhook_ExplicitIncludeSensitiveDoesNotSignal(t *testing.T) {
 		t.Run(map[bool]string{true: "true", false: "false"}[explicit], func(t *testing.T) {
 			db, _ := setupRouter(t)
 			var user models.User
-			db.First(&user)
+			require.NoError(t, db.First(&user).Error)
 			router := routerForUser(db, user.ID)
 			router.POST("/webhooks", middleware.ValidateJSONMiddleware(&models.WebhookInput{}), CreateWebhook)
 
@@ -117,7 +117,7 @@ func TestCreateWebhook_ExplicitIncludeSensitiveDoesNotSignal(t *testing.T) {
 func TestListWebhooks_SignalsWhileAnyRowUsesTheDefault(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks", ListWebhooks)
 
@@ -145,7 +145,7 @@ func TestListWebhooks_SignalsWhileAnyRowUsesTheDefault(t *testing.T) {
 func TestListWebhooks_SilentWhenEveryRowIsExplicit(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks", ListWebhooks)
 
@@ -163,7 +163,7 @@ func TestListWebhooks_SilentWhenEveryRowIsExplicit(t *testing.T) {
 func TestGetWebhook_SignalsForADefaultWebhook(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks/:id", GetWebhook)
 
@@ -181,7 +181,7 @@ func TestGetWebhook_SignalsForADefaultWebhook(t *testing.T) {
 func TestUpdateWebhook_OmittingResetsToTheDefaultAndSignals(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router := routerForUser(db, user.ID)
 	router.PUT("/webhooks/:id", middleware.ValidateJSONMiddleware(&models.WebhookInput{}), UpdateWebhook)
 

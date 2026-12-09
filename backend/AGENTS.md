@@ -38,7 +38,9 @@ shipped broken at least once. Test against the real migrated schema, never `Auto
    not `error`, so errcheck cannot see a discarded result. `cd backend && go run ./cmd/gormerrcheck ./...`
    (`internal/lint/gormerr`) enforces it in CI and the pre-commit hook. In `controllers/*_test.go`
    it also rejects a bare `db.Create(&x)` seed: a failed insert leaves the id empty and the
-   request under test can 404 for the wrong reason (issue #3477).
+   request under test can 404 for the wrong reason (issue #3477). In `controllers/*_test.go` and
+   `services/*_test.go` it also rejects a discarded `Count`/`Find`/`First` result: a failed read looks
+   like "no rows", so the assertion passes for the wrong reason (issue #3478).
    Likewise `go run ./cmd/reasoncodecheck ./...` (`internal/lint/reasoncode`, ADR 0038): a
    user-facing `apperrors.Err*` must be chained `.WithReason(...)`; unmigrated sites are a per-file
    counted ratchet in `internal/lint/reasoncode/allowlist.txt` (lower it with `-write-allowlist`). It

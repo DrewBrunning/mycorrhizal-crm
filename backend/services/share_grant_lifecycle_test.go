@@ -63,9 +63,10 @@ func (w *lcWorld) status(t *testing.T, id string) string {
 	return g.Status
 }
 
-func (w *lcWorld) exists(id string) bool {
+func (w *lcWorld) exists(t *testing.T, id string) bool {
+	t.Helper()
 	var n int64
-	w.db.Model(&models.ShareGrant{}).Where("id = ?", id).Count(&n)
+	require.NoError(t, w.db.Model(&models.ShareGrant{}).Where("id = ?", id).Count(&n).Error)
 	return n == 1
 }
 
@@ -171,10 +172,10 @@ func TestShareGrantLifecycleJob_PurgesTerminalRowsPastRetentionOnly(t *testing.T
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), res.Purged)
 	for _, g := range []models.ShareGrant{oldDeclined, oldRevoked, oldExpired} {
-		assert.False(t, w.exists(g.ID), "terminal row past retention is hard-deleted: %s", g.Status)
+		assert.False(t, w.exists(t, g.ID), "terminal row past retention is hard-deleted: %s", g.Status)
 	}
 	for _, g := range []models.ShareGrant{recentDeclined, oldActive, oldPending} {
-		assert.True(t, w.exists(g.ID), "must survive: %s", g.Status)
+		assert.True(t, w.exists(t, g.ID), "must survive: %s", g.Status)
 	}
 
 	res, err = RunShareGrantLifecycle(context.Background(), w.db, w.cfg)
@@ -188,7 +189,7 @@ func TestShareGrantLifecycleJob_RetentionUsesInjectedClockAndZeroDisables(t *tes
 
 	_, err := RunShareGrantLifecycle(context.Background(), w.db, w.cfg)
 	require.NoError(t, err)
-	assert.True(t, w.exists(g.ID), "not yet past retention")
+	assert.True(t, w.exists(t, g.ID), "not yet past retention")
 
 	w.fake.Advance(31 * 24 * time.Hour)
 	disabled := w.cfg
@@ -196,12 +197,12 @@ func TestShareGrantLifecycleJob_RetentionUsesInjectedClockAndZeroDisables(t *tes
 	res, err := RunShareGrantLifecycle(context.Background(), w.db, disabled)
 	require.NoError(t, err)
 	assert.Zero(t, res.Purged)
-	assert.True(t, w.exists(g.ID), "retention 0 disables the purge rather than deleting every row")
+	assert.True(t, w.exists(t, g.ID), "retention 0 disables the purge rather than deleting every row")
 
 	res, err = RunShareGrantLifecycle(context.Background(), w.db, w.cfg)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), res.Purged)
-	assert.False(t, w.exists(g.ID))
+	assert.False(t, w.exists(t, g.ID))
 }
 
 func TestShareGrantLifecycleJob_PurgesOldNotices(t *testing.T) {
@@ -217,9 +218,9 @@ func TestShareGrantLifecycleJob_PurgesOldNotices(t *testing.T) {
 	_, err := RunShareGrantLifecycle(context.Background(), w.db, w.cfg)
 	require.NoError(t, err)
 	var n int64
-	w.db.Model(&models.ShareGrantNotification{}).Where("id = ?", old.ID).Count(&n)
+	require.NoError(t, w.db.Model(&models.ShareGrantNotification{}).Where("id = ?", old.ID).Count(&n).Error)
 	assert.Zero(t, n)
-	w.db.Model(&models.ShareGrantNotification{}).Where("id = ?", fresh.ID).Count(&n)
+	require.NoError(t, w.db.Model(&models.ShareGrantNotification{}).Where("id = ?", fresh.ID).Count(&n).Error)
 	assert.Equal(t, int64(1), n)
 }
 
@@ -340,7 +341,7 @@ func TestShareGrantAudit_BlockedGrantNeverAppearsOnTheRecipientTrailAndOwnerSees
 	assert.Len(t, w.audits(t, w.owner.ID, models.AuditOpRevoke), 1)
 	assert.Empty(t, w.audits(t, w.rcpt.ID, models.AuditOpRevoke), "no recipient trail row for a grant they never saw")
 	var all int64
-	w.db.Model(&models.AuditEvent{}).Where("entity_type = ? AND user_id = ?", models.AuditEntityShareGrant, w.rcpt.ID).Count(&all)
+	require.NoError(t, w.db.Model(&models.AuditEvent{}).Where("entity_type = ? AND user_id = ?", models.AuditEntityShareGrant, w.rcpt.ID).Count(&all).Error)
 	assert.Zero(t, all)
 }
 
@@ -509,7 +510,7 @@ func TestAuditRecipientDeletion_OwnerGetsRevokeForLiveIncomingGrants(t *testing.
 	assert.NotContains(t, ids, out.ID)
 	assert.Empty(t, w.audits(t, w.rcpt.ID, models.AuditOpRevoke), "nothing is written to the departing user's own trail")
 	// The helper audits only; the cascade does the delete.
-	assert.True(t, w.exists(live1.ID))
+	assert.True(t, w.exists(t, live1.ID))
 }
 
 // --- pending count and notices scoping -------------------------------------
@@ -575,8 +576,8 @@ func TestShareGrantLifecycle_SingleStatementFailures(t *testing.T) {
 					_, rerr := RunShareGrantLifecycle(context.Background(), w.db, w.cfg)
 					require.NoError(t, rerr, "a clean re-run finishes the half-run (n=%d)", n)
 					var live, terminal int64
-					w.db.Model(&models.ShareGrant{}).Where("status = ?", models.ShareGrantStatusActive).Count(&live)
-					w.db.Model(&models.ShareGrant{}).Where("status = ?", models.ShareGrantStatusRevoked).Count(&terminal)
+					require.NoError(t, w.db.Model(&models.ShareGrant{}).Where("status = ?", models.ShareGrantStatusActive).Count(&live).Error)
+					require.NoError(t, w.db.Model(&models.ShareGrant{}).Where("status = ?", models.ShareGrantStatusRevoked).Count(&terminal).Error)
 					assert.Zero(t, live, "the expired grant ends up expired (n=%d)", n)
 					assert.Zero(t, terminal, "the old revoked row ends up purged (n=%d)", n)
 				}

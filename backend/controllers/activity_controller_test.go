@@ -100,7 +100,7 @@ func TestCreateActivity(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.POST("/activities", withValidated(func() any { return &models.ActivityInput{} }), CreateActivity)
 
@@ -146,7 +146,7 @@ func TestGetActivitiesForContact(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts/:id/activities", GetActivitiesForContact)
 
@@ -218,7 +218,7 @@ func TestGetActivitiesForContactSearchAndDateFilter(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts/:id/activities", GetActivitiesForContact)
 
@@ -259,7 +259,7 @@ func TestGetActivitiesForContactPagination(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts/:id/activities", GetActivitiesForContact)
 
@@ -311,7 +311,7 @@ func TestGetActivitiesForContactNotFound(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts/:id/activities", GetActivitiesForContact)
 
@@ -326,7 +326,7 @@ func TestGetActivities(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/activities", GetActivities)
 
@@ -374,7 +374,7 @@ func TestGetActivitiesSearch_NulByteDoesNotMatchEverything(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/activities", GetActivities)
 
@@ -405,7 +405,7 @@ func TestGetActivitiesSearchByContact(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/activities", GetActivities)
 
@@ -449,7 +449,7 @@ func TestGetActivity(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/activities/:id", GetActivity)
 
@@ -479,7 +479,7 @@ func TestUpdateActivity(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PUT("/activities/:id", withValidated(func() any { return &models.ActivityInput{} }), UpdateActivity)
 
@@ -546,7 +546,7 @@ func TestCreateActivitySetsTypeAndExternalRef(t *testing.T) {
 func TestUpdateActivitySetsTypeAndExternalRef(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.PUT("/activities/:id", withValidated(func() any { return &models.ActivityInput{} }), UpdateActivity)
 
 	activity := models.Activity{UserID: user.ID, Title: "Coffee", Date: time.Now().AddDate(0, 0, 1)}
@@ -566,7 +566,7 @@ func TestUpdateActivitySetsTypeAndExternalRef(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.Activity
-	db.First(&reloaded, activity.ID)
+	require.NoError(t, db.First(&reloaded, activity.ID).Error)
 	assert.Equal(t, models.InteractionTypeVisit, reloaded.Type)
 	assert.Equal(t, "caldav:xyz789", reloaded.ExternalRef)
 }
@@ -575,7 +575,7 @@ func TestDeleteActivity(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.DELETE("/activities/:id", DeleteActivity)
 

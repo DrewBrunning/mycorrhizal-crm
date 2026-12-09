@@ -37,7 +37,7 @@ func seedContactSubscription(t *testing.T, db *gorm.DB, userID uint, url string)
 func TestListContactSubscriptions(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/contact-subscriptions", ListContactSubscriptions)
@@ -58,7 +58,7 @@ func TestListContactSubscriptions(t *testing.T) {
 func TestCreateContactSubscription(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/contact-subscriptions", withValidated(func() any { return &models.ContactSubscriptionInput{} }), CreateContactSubscription)
@@ -92,7 +92,7 @@ func TestCreateContactSubscription(t *testing.T) {
 func TestCreateContactSubscriptionRejectsInvalidURL(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/contact-subscriptions", withValidated(func() any { return &models.ContactSubscriptionInput{} }), CreateContactSubscription)
@@ -114,7 +114,7 @@ func TestCreateContactSubscriptionRejectsInvalidURL(t *testing.T) {
 func TestCreateContactSubscriptionLimit(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/contact-subscriptions", withValidated(func() any { return &models.ContactSubscriptionInput{} }), CreateContactSubscription)
@@ -140,7 +140,7 @@ func TestCreateContactSubscriptionLimit(t *testing.T) {
 func TestUpdateContactSubscription(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.PUT("/contact-subscriptions/:id", withValidated(func() any { return &models.ContactSubscriptionInput{} }), UpdateContactSubscription)
@@ -175,7 +175,7 @@ func TestUpdateContactSubscription(t *testing.T) {
 func TestDeleteContactSubscription(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.DELETE("/contact-subscriptions/:id", DeleteContactSubscription)
@@ -195,14 +195,14 @@ func TestDeleteContactSubscription(t *testing.T) {
 	assert.NotNil(t, deleted.DeletedAt)
 
 	var linkCount int64
-	db.Model(&models.ContactSyncLink{}).Where("subscription_id = ?", sub.ID).Count(&linkCount)
+	require.NoError(t, db.Model(&models.ContactSyncLink{}).Where("subscription_id = ?", sub.ID).Count(&linkCount).Error)
 	assert.Equal(t, int64(0), linkCount, "sync links should be cleaned up on delete")
 }
 
 func TestContactSubscriptionUserIsolation(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user1 models.User
-	db.First(&user1)
+	require.NoError(t, db.First(&user1).Error)
 
 	user2 := models.User{Username: "other", Password: "pass", Email: "other2@example.com"}
 	require.NoError(t, db.Create(&user2).Error)
@@ -295,7 +295,7 @@ func TestSyncContactSubscription_Success(t *testing.T) {
 
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	cfg := config.Config{JWTSecretKey: "test-jwt-secret-key-with-32-chars!!"}
 	sub := models.ContactSubscription{
@@ -338,7 +338,7 @@ func TestSyncContactSubscription_UnauthorizedReflectsFailure(t *testing.T) {
 
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	cfg := config.Config{JWTSecretKey: "test-jwt-secret-key-with-32-chars!!"}
 	encrypted, err := services.EncryptCredential(cfg.JWTSecretKey, "wrongpass")
@@ -375,7 +375,7 @@ func TestSyncContactSubscription_UnauthorizedReflectsFailure(t *testing.T) {
 func TestSyncContactSubscription_NotFoundForOtherUser(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user1 models.User
-	db.First(&user1)
+	require.NoError(t, db.First(&user1).Error)
 
 	user2 := models.User{Username: "other-sync", Password: "pass", Email: "othersync@example.com"}
 	require.NoError(t, db.Create(&user2).Error)
@@ -400,7 +400,7 @@ func TestListContactSubscriptions_DBError(t *testing.T) {
 	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs: Request error")
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/contact-subscriptions", ListContactSubscriptions)
@@ -422,7 +422,7 @@ func TestCreateContactSubscription_DBError(t *testing.T) {
 	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs: Request error")
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/contact-subscriptions", withValidated(func() any { return &models.ContactSubscriptionInput{} }), CreateContactSubscription)
@@ -447,7 +447,7 @@ func TestFindContactSubscription_DBError(t *testing.T) {
 	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs: Request error")
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	sub := seedContactSubscription(t, db, user.ID, "https://example.com/a/")
 
 	router := routerForUser(db, user.ID)
@@ -470,7 +470,7 @@ func TestFindContactSubscription_DBError(t *testing.T) {
 func TestUpdateContactSubscription_RealValidation_MissingRequiredFields(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	sub := seedContactSubscription(t, db, user.ID, "https://example.com/a/")
 
 	router := routerForUser(db, user.ID)
@@ -574,7 +574,7 @@ func mustRequest(t *testing.T, method, path string, body io.Reader) *http.Reques
 func TestFindContactSubscription_NonNumericID_InvalidInput(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.DELETE("/contact-subscriptions/:id", DeleteContactSubscription)
@@ -592,7 +592,7 @@ func TestFindContactSubscription_NonNumericID_InvalidInput(t *testing.T) {
 func TestUpdateContactSubscription_ClearPassword(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	cfg := config.Config{JWTSecretKey: "test-jwt-secret-key-with-32-chars!!"}
 	encrypted, err := services.EncryptCredential(cfg.JWTSecretKey, "hunter2")
@@ -626,7 +626,7 @@ func TestUpdateContactSubscription_ClearPassword(t *testing.T) {
 func TestUpdateContactSubscription_ReplacesPassword(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	cfg := config.Config{JWTSecretKey: "test-jwt-secret-key-with-32-chars!!"}
 	encrypted, err := services.EncryptCredential(cfg.JWTSecretKey, "oldpass")
@@ -661,7 +661,7 @@ func TestUpdateContactSubscription_ReplacesPassword(t *testing.T) {
 func TestUpdateContactSubscription_RejectsInvalidURL(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	sub := seedContactSubscription(t, db, user.ID, "https://example.com/a/")
 
@@ -691,7 +691,7 @@ func TestUpdateContactSubscription_RejectsInvalidURL(t *testing.T) {
 func TestCreateContactSubscription_RealValidation_MissingRequiredFields(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.Use(apperrors.ErrorHandlerMiddleware())
@@ -705,7 +705,7 @@ func TestCreateContactSubscription_RealValidation_MissingRequiredFields(t *testi
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 
 	var count int64
-	db.Model(&models.ContactSubscription{}).Count(&count)
+	require.NoError(t, db.Model(&models.ContactSubscription{}).Count(&count).Error)
 	assert.Equal(t, int64(0), count, "no subscription should be created when validation fails")
 }
 

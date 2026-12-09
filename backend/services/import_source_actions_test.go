@@ -49,7 +49,7 @@ func TestExecuteSourceImportWithActions_SkipExcludesContactAndItsGraph(t *testin
 	assert.True(t, hasCreated)
 
 	var count int64
-	db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count).Error)
 	assert.Equal(t, int64(1), count)
 
 	// The skip and its knock-on drops are all named on the report.
@@ -91,7 +91,7 @@ func TestExecuteSourceImportWithActions_MergeIntoExistingContact(t *testing.T) {
 
 	// No new contact row; the existing one took the mapped surname.
 	var count int64
-	db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count).Error)
 	assert.Equal(t, int64(1), count)
 	var merged models.Contact
 	require.NoError(t, db.First(&merged, existing.ID).Error)
@@ -100,15 +100,15 @@ func TestExecuteSourceImportWithActions_MergeIntoExistingContact(t *testing.T) {
 	// A merge note documents the change; the imported note resolves onto the
 	// merged contact.
 	var mergeNotes int64
-	db.Model(&models.Note{}).Where("contact_id = ? AND content LIKE ?", existing.ID, "Monica%").Count(&mergeNotes)
+	require.NoError(t, db.Model(&models.Note{}).Where("contact_id = ? AND content LIKE ?", existing.ID, "Monica%").Count(&mergeNotes).Error)
 	assert.Equal(t, int64(1), mergeNotes)
 	assert.Equal(t, 1, report.NotesCreated)
 
 	// The idempotency ledger records the merge so a re-run skips it.
 	var links int64
-	db.Model(&models.ImportSourceLink{}).
+	require.NoError(t, db.Model(&models.ImportSourceLink{}).
 		Where("user_id = ? AND system = ? AND external_id = ?", user.ID, "monica", "contact/1").
-		Count(&links)
+		Count(&links).Error)
 	assert.Equal(t, int64(1), links)
 
 	assert.Equal(t, existing.ID, ids["contact/1"])
@@ -134,7 +134,7 @@ func TestExecuteSourceImportWithActions_MergeTargetNotFound(t *testing.T) {
 		assert.Equal(t, 0, report.ContactsUpdated)
 
 		var count int64
-		db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count)
+		require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count).Error)
 		assert.Equal(t, int64(0), count)
 
 		var named bool
@@ -201,10 +201,10 @@ func TestExecuteSourceImportWithActions_CancelledContextPersistsNothing(t *testi
 	require.ErrorIs(t, err, context.Canceled)
 
 	var count int64
-	db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count).Error)
 	assert.Equal(t, int64(0), count, "a cancelled import leaves no partial rows")
 	var links int64
-	db.Model(&models.ImportSourceLink{}).Where("user_id = ?", user.ID).Count(&links)
+	require.NoError(t, db.Model(&models.ImportSourceLink{}).Where("user_id = ?", user.ID).Count(&links).Error)
 	assert.Equal(t, int64(0), links)
 }
 
