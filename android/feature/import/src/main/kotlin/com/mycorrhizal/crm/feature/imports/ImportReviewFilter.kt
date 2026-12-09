@@ -78,7 +78,7 @@ internal fun ImportRowPreview.availableActions(): List<String> = when {
     else -> listOf("add", "skip")
 }
 
-private val FORMULA_START = Regex("^[=+\\-@\\t\\r]")
+private val FORMULA_START = Regex("""^[=+\-@\t\r]""")
 
 private fun csvCell(value: String): String {
     val safe = if (FORMULA_START.containsMatchIn(value)) "'$value" else value
