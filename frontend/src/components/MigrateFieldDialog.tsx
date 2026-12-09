@@ -150,8 +150,11 @@ export default function MigrateFieldDialog({
   const busy = previewing || applying;
   // Only server-defined reason codes are translated; an unknown (newer) code
   // is shown raw rather than hidden.
-  const reasonLabel = (reason: string) =>
-    reason === 'invalid_value' ? t('customFields.migrate.dropReasons.invalid_value') : reason;
+  const reasonLabel = (reason: string) => {
+    if (reason === 'invalid_value') return t('customFields.migrate.dropReasons.invalid_value');
+    if (reason === 'multiple_values') return t('customFields.migrate.dropReasons.multiple_values');
+    return reason;
+  };
 
   return (
     <AppDialog
