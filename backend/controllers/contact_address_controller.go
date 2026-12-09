@@ -9,30 +9,12 @@ import (
 	"gorm.io/gorm"
 
 	"mycorrhizal/config"
-	"mycorrhizal/contactmodel"
 	apperrors "mycorrhizal/errors"
 	"mycorrhizal/logger"
 	"mycorrhizal/middleware"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
 )
-
-// rejectInvalidAddressMapFields aborts with a 400 and returns true when a
-// submitted Card carries an address coordinate, sensitivity or ID that cannot
-// be stored (ADR 0031). Same shape as rejectInvalidPeriods: a reference the
-// server cannot honour is a caller error, never a silent drop.
-func rejectInvalidAddressMapFields(c *gin.Context, card contactmodel.Card) bool {
-	problems := models.ValidateAddressMapFields(card.Addresses)
-	if len(problems) == 0 {
-		return false
-	}
-	appErr := apperrors.ErrValidation("Request validation failed").WithReason(apperrors.ReasonValidationRequestFailed, nil)
-	for field, reason := range problems {
-		appErr = appErr.WithDetails(field, reason)
-	}
-	apperrors.AbortWithError(c, appErr)
-	return true
-}
 
 // MapConfigHandler serves GET /api/v1/config/map: the one unauthenticated
 // bootstrap value the map clients need before they hold a session-scoped call,

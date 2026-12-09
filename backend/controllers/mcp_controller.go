@@ -193,7 +193,7 @@ func newMCPServer(db *gorm.DB, caller mcpCaller, cfg config.Config, clk clock.Cl
 
 	specs := mcpToolRegistry()
 	registerMCPTools(server, specs, MCPToolEnv{
-		UserID: caller.UserID, Cfg: cfg, Now: now, Services: dbMCPServices{db: db},
+		UserID: caller.UserID, Cfg: cfg, Now: now, Services: dbMCPServices{db: db}, HasScope: caller.HasScope,
 	})
 	// Every tools/call is recorded in the owner's call history (issue #3351).
 	server.AddReceivingMiddleware(mcpCallRecorder(db, caller, specs, clk))
@@ -224,6 +224,7 @@ func mcpCallerFromContext(c *gin.Context, userID uint) mcpCaller {
 		id := token.ID
 		caller.TokenID = &id
 		caller.Kind = models.MCPCredentialAPIToken
+		caller.HasScope = token.HasScope
 	}
 	if id, ok := c.Get("request_id"); ok {
 		if str, ok := id.(string); ok {
