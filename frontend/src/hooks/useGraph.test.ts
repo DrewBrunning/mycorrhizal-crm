@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { getGraph } from '../api/graph';
 import i18n from '../i18n/config';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import type { GraphResponse } from '../types/graph';
 import { UserFacingError } from '../utils/userFacingError';
 import { useGraph } from './useGraph';
@@ -19,7 +20,7 @@ vi.mock('../api/graph', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getGraph).mockReset();
 });
 

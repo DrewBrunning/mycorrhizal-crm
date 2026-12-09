@@ -10,6 +10,7 @@ import {
   updateDataDecayPolicy,
   verifyDataDecayPolicy,
 } from '../api/dataDecayPolicies';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useDataDecayPolicy } from './useDataDecayPolicy';
 
@@ -32,7 +33,7 @@ vi.mock('../api/dataDecayPolicies', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getDataDecayPolicies).mockReset();
   vi.mocked(createDataDecayPolicy).mockReset();
   vi.mocked(updateDataDecayPolicy).mockReset();

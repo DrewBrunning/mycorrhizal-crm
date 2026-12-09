@@ -6,6 +6,7 @@ import {
   getAuditEvents,
   undoAuditEvent,
 } from '../api/audit';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useAudit } from './useAudit';
 
@@ -25,7 +26,7 @@ vi.mock('../api/audit', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getAuditEvents).mockReset();
   vi.mocked(undoAuditEvent).mockReset();
 });

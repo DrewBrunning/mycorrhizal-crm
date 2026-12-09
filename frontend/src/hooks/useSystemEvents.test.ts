@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { getSystemEvents, type SystemEvent, type SystemEventsResponse } from '../api/systemEvents';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useSystemEvents } from './useSystemEvents';
 
@@ -19,7 +20,7 @@ vi.mock('../api/systemEvents', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getSystemEvents).mockReset();
 });
 

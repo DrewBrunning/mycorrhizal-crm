@@ -1,6 +1,7 @@
 // Extends Vitest's expect with jest-dom matchers (toBeInTheDocument, etc.)
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
+import { consoleMessageText, FRAMEWORK_WARNING_PATTERNS } from './testSupport/consoleErrors';
 
 // jsdom does not implement scrolling; App calls window.scrollTo on route changes.
 // Guarded because viteConfig.test.ts runs under the node environment (it loads
@@ -45,19 +46,18 @@ if (typeof window !== 'undefined') {
 // before showing a message) is NOT a framework warning and is left alone.
 //
 // A deliberate exception goes in FRAMEWORK_WARNING_ALLOWLIST with a reason.
-const FRAMEWORK_WARNING_PATTERNS: RegExp[] = [
-  /^Warning: /, // React development warnings (keys, act(), DOM nesting, controlled inputs, …)
-  /^MUI: /, // MUI runtime warnings (out-of-range select values, invalid props, …)
-  /not wrapped in act\(/,
-  /validateDOMNesting/,
-];
+//
+// Tests that need to silence an expected application error must use
+// `silenceAppConsoleErrors()` (src/testSupport/consoleErrors.ts), never a bare
+// `mockImplementation(() => {})` -- that would also swallow framework warnings
+// (issue #3468).
 const FRAMEWORK_WARNING_ALLOWLIST: Array<{ pattern: RegExp; reason: string }> = [];
 
 const frameworkWarnings: string[] = [];
 for (const level of ['error', 'warn'] as const) {
   const original = console[level].bind(console);
   console[level] = (...args: unknown[]) => {
-    const text = args.map((a) => (typeof a === 'string' ? a : String(a))).join(' ');
+    const text = consoleMessageText(args);
     if (
       FRAMEWORK_WARNING_PATTERNS.some((p) => p.test(text)) &&
       !FRAMEWORK_WARNING_ALLOWLIST.some((a) => a.pattern.test(text))
@@ -69,9 +69,27 @@ for (const level of ['error', 'warn'] as const) {
 }
 
 afterEach(() => {
-  if (frameworkWarnings.length === 0) return;
+  // A test that replaces console.error with a bare spy and forgets to restore
+  // it would silently disable the guard for the rest of the file (issue
+  // #3468). `restoreMocks: true` in vitest.config.ts makes the *next* test
+  // clean, but the leak still hid warnings in the test that caused it, so
+  // fail loudly here instead of only relying on that safety net.
+  const errorIsMock = vi.isMockFunction(console.error);
+  if (errorIsMock) {
+    // Restore now so this leak cannot poison later files if the runner
+    // aggregates multiple files in one worker.
+    vi.mocked(console.error).mockRestore();
+  }
+
+  if (frameworkWarnings.length === 0 && !errorIsMock) return;
   const found = frameworkWarnings.splice(0);
+  const problems = [...found];
+  if (errorIsMock) {
+    problems.push(
+      'console.error is still a mock after this test; use silenceAppConsoleErrors() and restore it in afterEach',
+    );
+  }
   throw new Error(
-    `Framework warning(s) logged during this test (fix the cause, or allowlist with a reason in setupTests.ts):\n${found.join('\n')}`,
+    `Framework warning(s) logged during this test (fix the cause, or allowlist with a reason in setupTests.ts):\n${problems.join('\n')}`,
   );
 });

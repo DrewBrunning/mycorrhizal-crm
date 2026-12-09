@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import './i18n/config';
 import { AppThemeProvider } from './AppThemeProvider';
 import { getCurrentUser } from './api/admin';
@@ -224,7 +225,7 @@ test('the Time format control offers Automatic / 12-hour / 24-hour and persists 
 test('a failed backend sync keeps the local time-format choice', async () => {
   vi.mocked(updateTimeFormat).mockReset();
   vi.mocked(updateTimeFormat).mockRejectedValue(new UserFacingError('offline'));
-  const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const errorSpy = silenceAppConsoleErrors();
   setTimeFormat('auto');
   try {
     renderPage();

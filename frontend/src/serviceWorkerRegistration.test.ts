@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 
 // serviceWorkerRegistration.ts computes `isLocalhost` once, at module import
 // time, from `window.location.hostname`. To exercise both the localhost and
@@ -298,7 +299,7 @@ describe('register', () => {
       origin: 'http://example.com',
     });
     stubNavigator({ serviceWorker: { register: swRegister } });
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errorSpy = silenceAppConsoleErrors();
 
     const { register } = await import('./serviceWorkerRegistration');
     register();
@@ -474,7 +475,7 @@ describe('unregister', () => {
         }),
       },
     });
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errorSpy = silenceAppConsoleErrors();
 
     const { unregister: unregisterSW } = await import('./serviceWorkerRegistration');
     unregisterSW();

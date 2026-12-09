@@ -24,6 +24,17 @@ describe('parsePartialInput / formatPartialInput', () => {
     }
   });
 
+  test('rejects calendar-invalid and malformed years/months (#3468)', () => {
+    for (const bad of ['2024-13', '2024-00', '2023-02-29', '2024-04-31', '20245', '2024-1-01']) {
+      expect(parsePartialInput(bad)).toBe('invalid');
+    }
+  });
+
+  test('accepts a leap day and a bare year (#3468)', () => {
+    expect(parsePartialInput('2024-02-29')).toEqual({ year: 2024, month: 2, day: 29 });
+    expect(parsePartialInput('2024')).toEqual({ year: 2024 });
+  });
+
   test('round-trips through formatPartialInput', () => {
     expect(formatPartialInput(undefined)).toBe('');
     expect(formatPartialInput({ year: 2019 })).toBe('2019');

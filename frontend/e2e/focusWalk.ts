@@ -18,7 +18,14 @@ const PREV_MARKER = 'data-tabwalk-prev';
  * previous stop.
  */
 export async function describeActiveStop(page: Page): Promise<FocusStop & { tag: string }> {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
+    // Issue #3468: give layout/scroll two frames to settle after focus moves
+    // before probing what covers the control. Checking in the same frame as
+    // the focus change sampled mid-scroll geometry.
+    const afterTwoFrames = () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
     const isObscured = (node: HTMLElement) => {
       const r = node.getBoundingClientRect();
       const x0 = Math.max(r.left, 0);
@@ -76,6 +83,7 @@ export async function describeActiveStop(page: Page): Promise<FocusStop & { tag:
         followsPrevious: null,
       };
     }
+    await afterTwoFrames();
     return { tag: el.tagName.toLowerCase(), ...describe(el), followsPrevious: null };
   });
 }
@@ -122,6 +130,12 @@ export async function walkTabOrder(
       await page.keyboard.press(backward ? 'Shift+Tab' : 'Tab');
       const active = await page.evaluate(
         async ({ elMarker, firstMarker, prevMarker, backward }) => {
+          // Issue #3468: let the browser finish scroll-into-view and the
+          // focus ring transition (two frames) before deciding a control is
+          // covered. The old same-frame probe was the flake.
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          );
           const isObscured = (node: HTMLElement) => {
             const r = node.getBoundingClientRect();
             const x0 = Math.max(r.left, 0);

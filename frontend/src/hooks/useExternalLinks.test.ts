@@ -6,6 +6,7 @@ import {
   getExternalActivities,
   getExternalIdentities,
 } from '../api/externalLinks';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useExternalLinks } from './useExternalLinks';
 
@@ -21,7 +22,7 @@ vi.mock('../api/externalLinks', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getExternalIdentities).mockReset();
   vi.mocked(getExternalActivities).mockReset();
 });

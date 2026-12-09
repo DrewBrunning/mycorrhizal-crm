@@ -83,6 +83,11 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
+        // Issue #3468: a worker-controlled request bypasses `context.route`,
+        // which would let a service worker slip a settings write past the
+        // shared-user guard (isolation.spec.ts). The specs that prove service
+        // worker behaviour opt back in explicitly.
+        serviceWorkers: 'block',
       },
       dependencies: ['setup'],
       testIgnore: [
@@ -120,6 +125,9 @@ export default defineConfig({
       name: 'firefox',
       use: {
         ...devices['Desktop Firefox'],
+        // See the chromium project: blocked so context.route() cannot be
+        // bypassed; serviceWorker.spec/firefoxSmoke opt in explicitly.
+        serviceWorkers: 'block',
       },
       dependencies: ['setup'],
       testMatch: process.env.E2E_ALL_BROWSERS ? /.*\.spec\.ts/ : /firefoxSmoke\.spec\.ts/,

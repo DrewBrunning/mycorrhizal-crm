@@ -2,6 +2,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import '../i18n/config';
 import type { SearchResult } from '../api/search';
 import { buildThemeFor, THEMES } from '../themes';
@@ -161,7 +162,7 @@ test('shows a no-results row when nothing matches, still linking to the results 
 });
 
 test('a failed search leaves the dropdown empty instead of throwing', async () => {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const spy = silenceAppConsoleErrors();
   vi.mocked(searchAll).mockRejectedValue(new Error('boom'));
   renderSearch();
   await type('ali');
@@ -270,7 +271,7 @@ test('Enter submits again after a highlight was dismissed with Escape (#2697)', 
 
 // #2710: a failed request used to leave an empty, silent popup.
 test('a failed search shows an error row that opens the results page (#2710)', async () => {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const spy = silenceAppConsoleErrors();
   vi.mocked(searchAll).mockRejectedValue(new Error('boom'));
   renderSearch();
   await type('ali');
@@ -296,7 +297,7 @@ test('falls back to the formatted name and the description for sparse hits', asy
 });
 
 test('a failure for an abandoned query does not replace the newer results (#960)', async () => {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const spy = silenceAppConsoleErrors();
   let rejectSlow!: (e: Error) => void;
   vi.mocked(searchAll)
     .mockReturnValueOnce(new Promise((_, rej) => (rejectSlow = rej)))

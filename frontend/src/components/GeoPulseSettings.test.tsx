@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import '../i18n/config';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import GeoPulseSettings from './GeoPulseSettings';
@@ -184,7 +185,7 @@ test('a server-side save failure is shown inline', async () => {
           }
         : empty,
   });
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   renderSettings();
 
   await waitFor(() => expect(screen.getByLabelText('Base URL')).toBeInTheDocument());
@@ -207,7 +208,7 @@ test('a failure to load the config is shown', async () => {
       body: { error: { code: 'INTERNAL_ERROR', message: 'database is down' } },
     }),
   });
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   renderSettings();
 
   await waitFor(() => expect(screen.getByText(/database is down/i)).toBeInTheDocument());
@@ -276,7 +277,7 @@ test('a test that cannot run (e.g. the connection vanished) does not crash the c
       body: { error: { code: 'VALIDATION_ERROR', message: 'GeoPulse is not configured' } },
     }),
   });
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   renderSettings();
 
   await waitFor(() =>
@@ -319,7 +320,7 @@ test('removing the connection prompts for confirmation and clears the form on co
 
 test('a failed removal is reported and leaves the form as it was', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true);
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   mockFetchByUrl({
     '/geopulse/config': (init) =>
       init?.method === 'DELETE'

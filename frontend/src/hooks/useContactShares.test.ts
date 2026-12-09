@@ -7,6 +7,7 @@ import {
   getIncomingContactShares,
   getOutgoingContactShares,
 } from '../api/contactShares';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useContactShares } from './useContactShares';
 
@@ -25,7 +26,7 @@ vi.mock('../api/contactShares', () => ({
 }));
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   for (const fn of [
     acceptContactShare,
     confirmContactShare,

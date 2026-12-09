@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import ErrorBoundary from './ErrorBoundary';
 
 // This codebase's vitest setup does not auto-cleanup between tests.
@@ -29,7 +30,7 @@ function stubLocation() {
 beforeEach(() => {
   // React logs every caught render error; the boundary also logs in
   // componentDidCatch. Neither should leak into the test output.
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
 });
 
 test('renders its children when nothing throws', () => {

@@ -126,7 +126,7 @@ func TestOutcomeStringRoundTrip(t *testing.T) {
 	}
 }
 
-const pwFixture = `{"suites":[{"specs":[],"suites":[{"specs":[
+const pwFixture = `{"suites":[{"title":"credentialStorage.spec.ts","file":"credentialStorage.spec.ts","specs":[],"suites":[{"title":"sharing","file":"credentialStorage.spec.ts","specs":[
  {"title":"ok","file":"a.spec.ts","tests":[{"projectName":"chromium","status":"expected"}]},
  {"title":"flaky one","file":"credentialStorage.spec.ts","tests":[{"projectName":"chromium","status":"flaky"}]},
  {"title":"dead","file":"b.spec.ts","tests":[{"status":"unexpected"}]},
@@ -139,9 +139,9 @@ func TestParsePlaywright(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Observations{
-		"a.spec.ts > ok [chromium]":                        Passed,
-		"credentialStorage.spec.ts > flaky one [chromium]": PassedOnRetry,
-		"b.spec.ts > dead":                                 Failed,
+		"a.spec.ts > sharing > ok [chromium]":                        Passed,
+		"credentialStorage.spec.ts > sharing > flaky one [chromium]": PassedOnRetry,
+		"b.spec.ts > sharing > dead":                                 Failed,
 	}
 	if len(obs) != len(want) {
 		t.Fatalf("got %v", obs)
@@ -153,6 +153,45 @@ func TestParsePlaywright(t *testing.T) {
 	}
 	if _, err := ParsePlaywright(strings.NewReader("{")); err == nil {
 		t.Error("want error")
+	}
+}
+
+// Issue #3468: the same spec title in two describes is two different tests.
+func TestParsePlaywrightGroupsByDescribe(t *testing.T) {
+	in := `{"suites":[{"title":"x.spec.ts","file":"x.spec.ts","specs":[],"suites":[
+		{"title":"first","file":"x.spec.ts","specs":[{"title":"same","file":"x.spec.ts","tests":[{"projectName":"chromium","status":"flaky"}]}]},
+		{"title":"second","file":"x.spec.ts","specs":[{"title":"same","file":"x.spec.ts","tests":[{"projectName":"chromium","status":"expected"}]}]}
+	]}]}`
+	obs, err := ParsePlaywright(strings.NewReader(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Observations{
+		"x.spec.ts > first > same [chromium]":  PassedOnRetry,
+		"x.spec.ts > second > same [chromium]": Passed,
+	}
+	if len(obs) != len(want) {
+		t.Fatalf("got %v want %v", obs, want)
+	}
+	for k, v := range want {
+		if obs[k] != v {
+			t.Errorf("%s: got %v want %v (all: %v)", k, obs[k], v, obs)
+		}
+	}
+}
+
+// A file path containing a directory still yields its base name for the
+// "is this suite the file itself?" check (issue #3468).
+func TestParsePlaywrightDescribeWithNestedFilePath(t *testing.T) {
+	in := `{"suites":[{"title":"e2e/x.spec.ts","file":"e2e/x.spec.ts","specs":[],"suites":[
+		{"title":"nested","file":"e2e/x.spec.ts","specs":[{"title":"t","file":"e2e/x.spec.ts","tests":[{"projectName":"firefox","status":"flaky"}]}]}
+	]}]}`
+	obs, err := ParsePlaywright(strings.NewReader(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if obs["e2e/x.spec.ts > nested > t [firefox]"] != PassedOnRetry {
+		t.Fatalf("got %v", obs)
 	}
 }
 
