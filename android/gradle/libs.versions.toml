@@ -104,7 +104,7 @@ aboutLibraries = "14.2.1"
 # against detekt 2.0.0-alpha.6 (the pinned detekt), so it rides the existing
 # `./gradlew detekt` gate instead of adding the Android Lint variant.
 # Compatibility matrix: https://mrmans0n.github.io/compose-rules/detekt/
-composeRules = "0.6.8"
+composeRules = "0.6.10"
 # Issue #1908: per-module dependency hygiene (unused/misdeclared dependencies).
 # 3.19.0+ is explicitly built and tested against AGP 9.5.1; the plugin is
 # applied at the root and gated by `buildHealth`.
