@@ -143,7 +143,7 @@ jobs:
 
       # uvx (mobsfscan is a Python package) is not preinstalled on runners.
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Run mobsfscan -> SARIF
         working-directory: android
@@ -162,7 +162,7 @@ jobs:
         # security-events: write, so it skips the SARIF upload; the native
         # push/PR/schedule run of this workflow still uploads.
         if: always() && github.event_name != 'workflow_call'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: android/results.sarif
           category: mobsfscan
@@ -215,7 +215,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       # Issue #370: custom rules encoding the backend/AGENTS.md "traps" list
       # (config + hand-verification fixtures: backend/.semgrep/). Pinned to
@@ -234,7 +234,7 @@ jobs:
         # security-events: write, so it skips the SARIF upload; the native
         # push/PR/schedule run of this workflow still uploads.
         if: always() && github.event_name != 'workflow_call'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: backend/results.sarif
           category: semgrep
