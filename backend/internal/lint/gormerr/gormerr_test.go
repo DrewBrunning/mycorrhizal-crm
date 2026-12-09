@@ -10,8 +10,10 @@ import (
 
 // TestAnalyzer runs the pass over testdata/src/a, whose `// want` comments
 // are the positive cases; every unannotated line (negatives, a_test.go) must
-// produce no diagnostic. analysistest.Run is itself the assertion — it fails
-// unless the analyzer's diagnostics match those `// want` comments.
+// produce no diagnostic. testdata/src/controllers pins the issue #3477
+// extension: bare Creates in controllers _test.go are flagged while other
+// finishers there stay exempt. analysistest.Run is itself the assertion — it
+// fails unless the analyzer's diagnostics match those `// want` comments.
 func TestAnalyzer(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), gormerr.Analyzer, "a")
+	analysistest.Run(t, analysistest.TestData(), gormerr.Analyzer, "a", "controllers")
 }
