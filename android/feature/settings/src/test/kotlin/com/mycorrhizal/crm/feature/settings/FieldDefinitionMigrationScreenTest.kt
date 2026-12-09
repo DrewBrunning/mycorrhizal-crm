@@ -174,6 +174,17 @@ class FieldDefinitionMigrationScreenTest {
     }
 
     @Test
+    fun `review falls back to the other drop reason for an unknown code`() {
+        // Also exercises the false arm of the multiple_values comparison, which
+        // a map containing only invalid_value/multiple_values never reaches.
+        val futurePreview = preview.copy(dropReasons = mapOf("some_future_reason" to 2))
+        open(repo(previewResult = Result.success(futurePreview)))
+        toReview()
+
+        composeTestRule.onNodeWithText("2 values dropped: another reason").assertIsDisplayed()
+    }
+
+    @Test
     fun `cancelling at review steps back without applying`() {
         val repository = repo()
         open(repository)
