@@ -130,6 +130,12 @@ type MCPServices interface {
 	// includeSensitive (default-deny of private/secret copies).
 	ContactRecord(contact *models.Contact, cfg config.Config, includeSensitive bool) models.ContactRecordResponse
 	// RunIdempotent is the shared ADR 0010 claim/replay/settle service.
+	// Note and activity write tools (issue #3353): the shared note/activity
+	// services (services/note_write.go, activity_write.go), scoped by userID.
+	CreateNote(ctx context.Context, userID uint, cfg config.Config, in models.NoteInput) (*models.Note, *apperrors.AppError)
+	UpdateNote(ctx context.Context, userID uint, cfg config.Config, id uint, ifMatch string, in models.NoteInput) (*models.Note, *apperrors.AppError)
+	CreateActivity(ctx context.Context, userID uint, cfg config.Config, in models.ActivityInput) (*models.Activity, *apperrors.AppError)
+	UpdateActivity(ctx context.Context, userID uint, cfg config.Config, id uint, ifMatch string, in models.ActivityInput) (*models.Activity, *apperrors.AppError)
 	RunIdempotent(now func() time.Time, userID uint, key, tool string, input []byte, fn func() (string, error)) (result string, replayed bool, err error)
 }
 
@@ -303,26 +309,48 @@ type mcpContactStateInput struct {
 	ID int `json:"id" audit:"id" jsonschema:"numeric contact id (required)"`
 }
 
+// mcpNoteBody is the REST note body without awaiting_images (the image flow is
+// out of scope for MCP). Notes carry no sensitivity tier (ADR 0047 section 4).
+// content is free text: untagged, so call history records the name only.
+type mcpNoteBody struct {
+	Content   string    `json:"content" jsonschema:"the note text, 1-5000 characters (required)"`
+	Date      time.Time `json:"date" jsonschema:"RFC 3339 timestamp the note is dated (required)"`
+	ContactID *int      `json:"contact_id,omitempty" audit:"id" jsonschema:"numeric id of the contact to attach the note to; omit for an unassigned note. On update an omitted contact_id UNLINKS the note, as PUT does"`
+}
+
 type mcpCreateNoteInput struct {
 	mcpCreateOptions
-	models.NoteInput
+	mcpNoteBody
 }
 
 type mcpUpdateNoteInput struct {
 	mcpUpdateOptions
 	ID int `json:"id" audit:"id" jsonschema:"numeric note id (required)"`
-	models.NoteInput
+	mcpNoteBody
+}
+
+// mcpActivityBody is the REST activity body. end_date is a string so the
+// published schema is plain: absent keeps the stored value on update, "" clears
+// it. external_ref is not exposed (it is an integration dedupe key).
+type mcpActivityBody struct {
+	Title       string    `json:"title" jsonschema:"activity title, 1-200 characters (required)"`
+	Description string    `json:"description,omitempty" jsonschema:"up to 2000 characters"`
+	Location    string    `json:"location,omitempty" jsonschema:"up to 300 characters"`
+	Date        time.Time `json:"date" jsonschema:"RFC 3339 timestamp the activity starts (required)"`
+	EndDate     *string   `json:"end_date,omitempty" jsonschema:"RFC 3339 end of a multi-day activity; on update omit to keep the stored value, \"\" to clear it"`
+	ContactIDs  []uint    `json:"contact_ids,omitempty" jsonschema:"ids of the contacts the activity is with; on update omit to keep the current links, [] to unlink all"`
+	Type        *string   `json:"type,omitempty" jsonschema:"open label such as call, meeting or note; on update omit to keep the stored type, \"\" to clear it"`
 }
 
 type mcpCreateActivityInput struct {
 	mcpCreateOptions
-	models.ActivityInput
+	mcpActivityBody
 }
 
 type mcpUpdateActivityInput struct {
 	mcpUpdateOptions
 	ID int `json:"id" audit:"id" jsonschema:"numeric activity id (required)"`
-	models.ActivityInput
+	mcpActivityBody
 }
 
 // mcpExportContactMarkdownInput: include_sensitive is the same opt-in the other
@@ -423,16 +451,30 @@ func mcpToolRegistry() []ToolSpec {
 		newMCPToolSpec(writeSpec("unfavourite_contact",
 			"Remove a contact's favourite mark (same as POST /contacts/:id/unfavorite). Idempotent; only when the user asks.",
 			op("unfavoriteContact", "POST", "/contacts/{id}/unfavorite")), invokeSetFavourite(false)),
-		newMCPToolSpec(planned("create_note", "Create a note, optionally attached to a contact.", []MCPOperation{
-			{ID: "createContactNote", Method: "POST", Path: "/contacts/{id}/notes"},
-			{ID: "createUnassignedNote", Method: "POST", Path: "/notes"},
-		}), (func(context.Context, MCPToolEnv, mcpCreateNoteInput) (any, *MCPToolError))(nil)),
-		newMCPToolSpec(planned("update_note", "Update a note (same as PUT /notes/:id).", op("updateNote", "PUT", "/notes/{id}")),
-			(func(context.Context, MCPToolEnv, mcpUpdateNoteInput) (any, *MCPToolError))(nil)),
-		newMCPToolSpec(planned("create_activity", "Create an activity on a contact (same as POST /activities).", op("createActivity", "POST", "/activities")),
-			(func(context.Context, MCPToolEnv, mcpCreateActivityInput) (any, *MCPToolError))(nil)),
-		newMCPToolSpec(planned("update_activity", "Update an activity (same as PUT /activities/:id).", op("updateActivity", "PUT", "/activities/{id}")),
-			(func(context.Context, MCPToolEnv, mcpUpdateActivityInput) (any, *MCPToolError))(nil)),
+		newMCPToolSpec(writeSpec("create_note",
+			"Create a note, optionally attached to a contact (same as POST /contacts/:id/notes, or POST /notes without contact_id). "+
+				"Pass idempotency_key so a retried call replays instead of creating a duplicate. "+
+				"Write only what the user asked you to record, in their words; do not log your own speculation or sensitive details they did not ask to store. "+
+				"Notes and activities have no private/secret tier. Text up to 5000 characters; no images or attachments; there is no delete tool.",
+			[]MCPOperation{
+				{ID: "createContactNote", Method: "POST", Path: "/contacts/{id}/notes"},
+				{ID: "createUnassignedNote", Method: "POST", Path: "/notes"},
+			}), invokeCreateNote),
+		newMCPToolSpec(writeSpec("update_note",
+			"Replace a note (same as PUT /notes/:id): send the whole note; an omitted contact_id unlinks it. "+
+				"Pass if_match (the note's revision, as a string such as \"3\") to refuse the write if it changed since you read it. "+
+				"Only edit a note the user asked you to change. There is no delete tool.",
+			op("updateNote", "PUT", "/notes/{id}")), invokeUpdateNote),
+		newMCPToolSpec(writeSpec("create_activity",
+			"Create an activity (a call, meeting, lunch...) linked to the contacts in contact_ids (same as POST /activities). "+
+				"Pass idempotency_key so a retried call replays instead of creating a duplicate. "+
+				"Only log what the user told you happened; do not invent interactions, which would also reset cadence reminders. There is no delete tool.",
+			op("createActivity", "POST", "/activities")), invokeCreateActivity),
+		newMCPToolSpec(writeSpec("update_activity",
+			"Update an activity (same as PUT /activities/:id): title and date are required; omitted end_date, type and contact_ids keep their stored values. "+
+				"Pass if_match (the activity's revision, as a string) to refuse the write if it changed since you read it. "+
+				"Only change what the user asked for. There is no delete tool.",
+			op("updateActivity", "PUT", "/activities/{id}")), invokeUpdateActivity),
 	}
 }
 

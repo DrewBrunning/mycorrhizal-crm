@@ -64,7 +64,7 @@ const (
 	idemReasonDedup      = "POST is already de-duplicated by its own key (job lock / natural key / delivery key)"
 	idemReasonAuth       = "authentication / account endpoint — no domain row minted; its own anti-replay applies"
 	idemReasonAdmin      = "admin trigger/management endpoint — operator-driven, re-runnable by design"
-	idemReasonMCP        = "MCP JSON-RPC endpoint (ADR 0032/0047) — a JSON-RPC POST has no Idempotency-Key header; the create tools take an idempotency_key input that claims the same idempotency service, pinned by controllers/mcp_contact_write_test.go"
+	idemReasonMCP        = "MCP JSON-RPC endpoint (ADR 0032/0047) — a JSON-RPC POST has no Idempotency-Key header; the create tools take an idempotency_key input that claims the same idempotency service, pinned by controllers/mcp_contact_write_test.go and controllers/mcp_note_activity_write_test.go"
 	idemReasonDav        = "CardDAV/CalDAV protocol handler — its own If-Match / UID semantics, outside the REST idempotency middleware"
 	idemReasonMembership = "membership add guarded by a natural-key unique index — a duplicate is a checked 409 ErrAlreadyExists, never a second row"
 )
