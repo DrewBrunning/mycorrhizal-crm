@@ -171,6 +171,22 @@ purged by the daily `mcp_call_purge` job. Deleting the account deletes its histo
 **not** part of the account export bundle: it is an instance-local audit trail with its own
 retention window, not portable user content.
 
+## Testing
+
+`backend/routes/mcp_e2e_sdk_client_test.go` (`TestMCPE2E_SDKClient`, issue #3404) is the end-to-end test:
+the official MCP Go SDK **client** drives the real `routes.RegisterRoutes` router (rate limit,
+`AuthMiddleware`, `RequireAPIScope("mcp")`) over a localhost `httptest` server with real API tokens and
+the real migrated SQLite schema, under an injected clock. It pins the served tool list against the table
+above, the credential and scope matrix, contact/note/activity round trips, `idempotency_key` replay and
+conflict, stale `if_match`, blind-update preservation of private/secret data, sensitivity canaries
+(including that `export_contact_markdown` never returns the secret tier), cross-account "not found" on
+every id-taking tool, one masked call-history row per tool call, and invalid input leaving the session
+usable. It runs in the ordinary backend suite:
+
+```bash
+cd backend && go test ./routes -run TestMCPE2E -count=1
+```
+
 ## Availability
 
 The MCP endpoint is a network surface, so it is **omitted in embedded mode** (the on-device, storage-only
