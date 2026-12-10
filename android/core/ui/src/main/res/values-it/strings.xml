@@ -3764,6 +3764,16 @@
     <string name="error_reason_audit_event_past_retention">Questo evento di audit ha superato il periodo di conservazione e non può più essere annullato</string>
     <string name="error_reason_audit_undo_entity_unsupported">l’annullamento non è supportato per %1$s</string>
     <string name="error_reason_audit_undo_update_only">l’annullamento supporta solo eventi di aggiornamento</string>
+    <string name="error_reason_auth_device_auth_pending">In attesa dell\'approvazione dell\'accesso</string>
+    <string name="error_reason_auth_device_auth_slow_down">Richieste troppo frequenti; attendi %1$s s tra una richiesta e l\'altra</string>
+    <string name="error_reason_auth_device_auth_denied">La richiesta di accesso è stata rifiutata</string>
+    <string name="error_reason_auth_device_auth_expired">La richiesta di accesso è scaduta; ricomincia</string>
+    <string name="error_reason_auth_device_auth_invalid_grant">Questa richiesta di accesso non è valida o è già stata usata</string>
+    <string name="error_reason_auth_device_auth_user_code_invalid">Questo codice non è valido o è scaduto</string>
+    <string name="error_reason_auth_device_auth_invalid_request">Alla richiesta di accesso manca un parametro, oppure è ripetuto o non valido: %1$s</string>
+    <string name="error_reason_auth_device_auth_invalid_client">Questa app non può autenticarsi come client; invia solo il suo client_id</string>
+    <string name="error_reason_auth_device_auth_invalid_scope">L\'accesso richiesto non è riconosciuto: %1$s</string>
+    <string name="error_reason_auth_device_auth_unsupported_grant_type">Questo metodo di accesso non è supportato</string>
     <string name="error_reason_auth_interactive_session_required">Questo endpoint richiede una sessione interattiva; i token API non possono gestire le credenziali</string>
     <string name="error_reason_auth_login_request_invalid">%1$s</string>
     <string name="error_reason_auth_passkey_removal_verify_other">È la passkey che stai rimuovendo. Verifica con un’altra passkey.</string>

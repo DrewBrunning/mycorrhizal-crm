@@ -3661,6 +3661,16 @@
     <string name="error_reason_audit_event_past_retention">This audit event is past its retention window and can no longer be undone</string>
     <string name="error_reason_audit_undo_entity_unsupported">undo is not supported for %1$s</string>
     <string name="error_reason_audit_undo_update_only">undo supports update events only</string>
+    <string name="error_reason_auth_device_auth_pending">Waiting for the sign-in to be approved</string>
+    <string name="error_reason_auth_device_auth_slow_down">Polling too fast; wait %1$s s between requests</string>
+    <string name="error_reason_auth_device_auth_denied">The sign-in request was denied</string>
+    <string name="error_reason_auth_device_auth_expired">The sign-in request expired; start again</string>
+    <string name="error_reason_auth_device_auth_invalid_grant">This sign-in request is not valid or was already used</string>
+    <string name="error_reason_auth_device_auth_user_code_invalid">That code is not valid or has expired</string>
+    <string name="error_reason_auth_device_auth_invalid_request">The sign-in request has a missing, repeated or malformed parameter: %1$s</string>
+    <string name="error_reason_auth_device_auth_invalid_client">This app cannot authenticate as a client; send only its client_id</string>
+    <string name="error_reason_auth_device_auth_invalid_scope">The requested access is not recognised: %1$s</string>
+    <string name="error_reason_auth_device_auth_unsupported_grant_type">This sign-in method is not supported</string>
     <string name="error_reason_auth_interactive_session_required">This endpoint requires an interactive session; API tokens cannot manage credentials</string>
     <string name="error_reason_auth_login_request_invalid">%1$s</string>
     <string name="error_reason_auth_passkey_removal_verify_other">That is the passkey being removed. Verify with a different passkey.</string>

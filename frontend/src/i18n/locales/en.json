@@ -4479,6 +4479,16 @@
       "audit_event_past_retention": "This audit event is past its retention window and can no longer be undone",
       "audit_undo_entity_unsupported": "undo is not supported for {{entity_type}}",
       "audit_undo_update_only": "undo supports update events only",
+      "auth_device_auth_pending": "Waiting for the sign-in to be approved",
+      "auth_device_auth_slow_down": "Polling too fast; wait {{interval}} s between requests",
+      "auth_device_auth_denied": "The sign-in request was denied",
+      "auth_device_auth_expired": "The sign-in request expired; start again",
+      "auth_device_auth_invalid_grant": "This sign-in request is not valid or was already used",
+      "auth_device_auth_user_code_invalid": "That code is not valid or has expired",
+      "auth_device_auth_invalid_request": "The sign-in request has a missing, repeated or malformed parameter: {{field}}",
+      "auth_device_auth_invalid_client": "This app cannot authenticate as a client; send only its client_id",
+      "auth_device_auth_invalid_scope": "The requested access is not recognised: {{scope}}",
+      "auth_device_auth_unsupported_grant_type": "This sign-in method is not supported",
       "auth_interactive_session_required": "This endpoint requires an interactive session; API tokens cannot manage credentials",
       "auth_login_request_invalid": "{{reason}}",
       "auth_passkey_removal_verify_other": "That is the passkey being removed. Verify with a different passkey.",
@@ -5045,5 +5055,22 @@
       "editGone": "This share is no longer available to edit.",
       "actionFailed": "That did not work: {{message}}"
     }
+  },
+  "deviceAuth": {
+    "title": "Sign in a device",
+    "intro": "Enter the code shown on the device you want to sign in.",
+    "codeLabel": "Code",
+    "continue": "Continue",
+    "asking": "“{{name}}” is asking to sign in to your account.",
+    "checkCode": "Check that this code matches the one on the device:",
+    "access": "If you approve, it gets this access:",
+    "warning": "Only approve a device you are holding and that you just started signing in on. Approving gives it access to your account until you revoke it under Settings > API tokens.",
+    "currentPassword": "Current password",
+    "passwordHelp": "Required to approve. Accounts that sign in only through single sign-on can leave it empty.",
+    "authenticatorCode": "Authenticator code",
+    "approve": "Approve",
+    "deny": "Deny",
+    "approved": "{{name}} is signed in. You can return to the device.",
+    "denied": "Request denied. The device was not signed in."
   }
 }

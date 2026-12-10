@@ -3766,6 +3766,16 @@
     <string name="error_reason_audit_event_past_retention">Cet événement d’audit a dépassé sa période de conservation et ne peut plus être annulé</string>
     <string name="error_reason_audit_undo_entity_unsupported">l’annulation n’est pas prise en charge pour %1$s</string>
     <string name="error_reason_audit_undo_update_only">l’annulation ne prend en charge que les événements de mise à jour</string>
+    <string name="error_reason_auth_device_auth_pending">En attente de l\'approbation de la connexion</string>
+    <string name="error_reason_auth_device_auth_slow_down">Interrogations trop fréquentes ; attendez %1$s s entre les requêtes</string>
+    <string name="error_reason_auth_device_auth_denied">La demande de connexion a été refusée</string>
+    <string name="error_reason_auth_device_auth_expired">La demande de connexion a expiré ; recommencez</string>
+    <string name="error_reason_auth_device_auth_invalid_grant">Cette demande de connexion n\'est pas valide ou a déjà été utilisée</string>
+    <string name="error_reason_auth_device_auth_user_code_invalid">Ce code n\'est pas valide ou a expiré</string>
+    <string name="error_reason_auth_device_auth_invalid_request">Il manque un paramètre à la demande de connexion, ou il est répété ou mal formé : %1$s</string>
+    <string name="error_reason_auth_device_auth_invalid_client">Cette application ne peut pas s\'authentifier comme client ; envoyez seulement son client_id</string>
+    <string name="error_reason_auth_device_auth_invalid_scope">L\'accès demandé n\'est pas reconnu : %1$s</string>
+    <string name="error_reason_auth_device_auth_unsupported_grant_type">Cette méthode de connexion n\'est pas prise en charge</string>
     <string name="error_reason_auth_interactive_session_required">Ce point de terminaison nécessite une session interactive ; les jetons d’API ne peuvent pas gérer les identifiants</string>
     <string name="error_reason_auth_login_request_invalid">%1$s</string>
     <string name="error_reason_auth_passkey_removal_verify_other">C’est la clé d’accès en cours de suppression. Vérifiez avec une autre clé d’accès.</string>

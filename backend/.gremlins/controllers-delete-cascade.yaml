@@ -35,6 +35,7 @@ unleash:
         - ^dashboard_controller\.go$
         - ^data_decay_controller\.go$
         - ^derived_columns_controller\.go$
+        - ^device_auth_controller\.go$
         - ^device_grant_controller\.go$
         - ^diagnostics_controller\.go$
         - ^duplicate_controller\.go$

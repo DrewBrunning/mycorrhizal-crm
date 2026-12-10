@@ -1158,3 +1158,105 @@ type EntityContactLink struct {
 type EntityContactsResponse struct {
 	Contacts []EntityContactLink `json:"contacts"`
 }
+
+// DeviceAuthStartInput is the RFC 8628 §3.1 device authorization request
+// (issue #3440), sent form-encoded (application/x-www-form-urlencoded) as the
+// RFC requires, or as the equivalent JSON object. ClientID identifies the
+// public client and must be repeated on every token request. Scope is the
+// space-delimited API-token scope set to request (RFC 6749 §3.3); empty means
+// the default full set. Name is an optional extension parameter: the label the
+// approver sees and the minted token's name, defaulting to ClientID.
+// ClientSecret exists only to refuse it: these are public clients, so any
+// attempt at client authentication is invalid_client.
+type DeviceAuthStartInput struct {
+	ClientID     string `form:"client_id" json:"client_id" validate:"omitempty,max=100,printascii"`
+	Scope        string `form:"scope" json:"scope" validate:"omitempty,max=200"`
+	Name         string `form:"name" json:"name" validate:"omitempty,max=100"`
+	ClientSecret string `form:"client_secret" json:"client_secret" validate:"omitempty,max=1024"`
+}
+
+// DeviceAuthStartResponse is the RFC 8628 §3.2 device authorization response.
+// DeviceCode is the client's polling secret and UserCode is what the user types
+// on the web approval screen at VerificationURI; VerificationURIComplete
+// carries the code in the URI for a QR code or link. Both codes are returned
+// exactly once.
+type DeviceAuthStartResponse struct {
+	DeviceCode              string `json:"device_code"`
+	UserCode                string `json:"user_code"`
+	VerificationURI         string `json:"verification_uri"`
+	VerificationURIComplete string `json:"verification_uri_complete"`
+	ExpiresIn               int    `json:"expires_in"`
+	Interval                int    `json:"interval"`
+}
+
+// DeviceAuthTokenInput is the client's token request (RFC 8628 §3.4), form
+// encoded or the equivalent JSON. GrantType must be
+// urn:ietf:params:oauth:grant-type:device_code and ClientID must match the
+// flow's. Presence is checked in the handler so a missing parameter is the
+// RFC's invalid_request rather than a generic validation error.
+type DeviceAuthTokenInput struct {
+	GrantType    string `form:"grant_type" json:"grant_type" validate:"omitempty,max=200"`
+	DeviceCode   string `form:"device_code" json:"device_code" validate:"omitempty,max=128"`
+	ClientID     string `form:"client_id" json:"client_id" validate:"omitempty,max=100"`
+	ClientSecret string `form:"client_secret" json:"client_secret" validate:"omitempty,max=1024"`
+}
+
+// DeviceAuthTokenResponse is the RFC 6749 §5.1 access token response a
+// successful poll returns: the one API token the approved flow mints. Scope is
+// the granted scopes, space-delimited. AccessToken is shown exactly once;
+// TokenID (an extension member) is the ApiToken it can be found and revoked
+// under, and Scopes repeats Scope as an array.
+type DeviceAuthTokenResponse struct {
+	AccessToken string   `json:"access_token"`
+	TokenType   string   `json:"token_type"`
+	ExpiresIn   int64    `json:"expires_in"`
+	Scope       string   `json:"scope"`
+	TokenID     uint     `json:"token_id"`
+	Scopes      []string `json:"scopes"`
+}
+
+// DeviceAuthOAuthError is the RFC 6749 §5.2 error response both public
+// device-authorization endpoints return: Error is the RFC error code
+// (invalid_request, invalid_client, invalid_scope, unsupported_grant_type,
+// invalid_grant, or RFC 8628 §3.5's authorization_pending, slow_down,
+// access_denied, expired_token) and ErrorDescription the English text.
+// ReasonCode and ReasonParams are extension members carrying this API's
+// translatable reason (ADR 0038).
+type DeviceAuthOAuthError struct {
+	Error            string         `json:"error"`
+	ErrorDescription string         `json:"error_description"`
+	ReasonCode       string         `json:"reason_code"`
+	ReasonParams     map[string]any `json:"reason_params"`
+}
+
+// DeviceAuthVerifyInput looks up a pending flow by its user code so the web
+// approval screen can show what is asking before the user decides.
+type DeviceAuthVerifyInput struct {
+	UserCode string `json:"user_code" validate:"required,max=32"`
+}
+
+// DeviceAuthVerifyResponse names the pending flow behind a user code.
+type DeviceAuthVerifyResponse struct {
+	Name      string    `json:"name"`
+	ClientID  string    `json:"client_id"`
+	Scopes    []string  `json:"scopes"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// DeviceAuthApproveInput approves or denies a pending flow. Approving mints a
+// long-lived credential from a session, so it needs re-authentication:
+// CurrentPassword, plus Code (a live TOTP or recovery code) when the account
+// has TOTP on. Denying needs neither.
+type DeviceAuthApproveInput struct {
+	UserCode        string `json:"user_code" validate:"required,max=32"`
+	Decision        string `json:"decision" validate:"required,oneof=approve deny"`
+	CurrentPassword string `json:"current_password" validate:"omitempty,max=1024"`
+	Code            string `json:"code" validate:"omitempty,max=64"`
+}
+
+// DeviceAuthApproveResponse reports the decision recorded for the flow.
+type DeviceAuthApproveResponse struct {
+	Status string `json:"status"`
+	Name   string `json:"name"`
+}

@@ -283,6 +283,12 @@ func buildTable(s seeded) map[string]authzRow {
 		// session without a password — public (rate-limited like /login), never
 		// a passwordless back door for a stale API session.
 		"POST /api/v1/auth/device/session": {class: classPublic},
+		// Issue #3440: RFC 8628 device authorization. A native client that
+		// cannot sign in yet starts a flow and polls for its one API token;
+		// both are public (rate-limited like /login). The poll mints nothing
+		// until a signed-in user approves the flow.
+		"POST /api/v1/device-auth":       {class: classPublic},
+		"POST /api/v1/device-auth/token": {class: classPublic},
 		// Issue #382 (ADR 0030 decision 7): the private Atom feed. The token
 		// query value is the only credential; no auth boundary exists.
 		"GET /api/v1/feeds/atom": {class: classPublic},
@@ -714,6 +720,12 @@ func buildTable(s seeded) map[string]authzRow {
 		"POST /api/v1/auth/device/grants":            {class: classProtected},
 		"POST /api/v1/auth/device/grants/revoke-all": {class: classProtected},
 		"DELETE /api/v1/auth/device/grants/:id":      {class: classItem, probe: "/api/v1/auth/device/grants/" + fabricatedNum},
+
+		// --- device authorization (issue #3440): the signed-in side. A flow
+		// is unowned until decided, so there is no cross-user item to probe;
+		// both routes are session-only credential management.
+		"POST /api/v1/device-auth/verify":  {class: classProtected},
+		"POST /api/v1/device-auth/approve": {class: classProtected},
 
 		// --- webhooks -------------------------------------------------------
 		"GET /api/v1/webhooks":                {class: classProtected},

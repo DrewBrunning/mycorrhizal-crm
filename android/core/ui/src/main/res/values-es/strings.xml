@@ -3764,6 +3764,16 @@
     <string name="error_reason_audit_event_past_retention">Este evento de auditoría está fuera de su periodo de retención y ya no se puede deshacer</string>
     <string name="error_reason_audit_undo_entity_unsupported">deshacer no es compatible con %1$s</string>
     <string name="error_reason_audit_undo_update_only">deshacer solo admite eventos de actualización</string>
+    <string name="error_reason_auth_device_auth_pending">Esperando a que se apruebe el inicio de sesión</string>
+    <string name="error_reason_auth_device_auth_slow_down">Consultas demasiado frecuentes; espera %1$s s entre solicitudes</string>
+    <string name="error_reason_auth_device_auth_denied">La solicitud de inicio de sesión fue rechazada</string>
+    <string name="error_reason_auth_device_auth_expired">La solicitud de inicio de sesión ha caducado; vuelve a empezar</string>
+    <string name="error_reason_auth_device_auth_invalid_grant">Esta solicitud de inicio de sesión no es válida o ya se ha usado</string>
+    <string name="error_reason_auth_device_auth_user_code_invalid">Ese código no es válido o ha caducado</string>
+    <string name="error_reason_auth_device_auth_invalid_request">A la solicitud de inicio de sesión le falta un parámetro, o está repetido o mal formado: %1$s</string>
+    <string name="error_reason_auth_device_auth_invalid_client">Esta aplicación no puede autenticarse como cliente; envía solo su client_id</string>
+    <string name="error_reason_auth_device_auth_invalid_scope">No se reconoce el acceso solicitado: %1$s</string>
+    <string name="error_reason_auth_device_auth_unsupported_grant_type">Este método de inicio de sesión no es compatible</string>
     <string name="error_reason_auth_interactive_session_required">Este endpoint requiere una sesión interactiva; los tokens de API no pueden gestionar credenciales</string>
     <string name="error_reason_auth_login_request_invalid">%1$s</string>
     <string name="error_reason_auth_passkey_removal_verify_other">Esa es la clave de acceso que se está eliminando. Verifica con otra clave de acceso.</string>

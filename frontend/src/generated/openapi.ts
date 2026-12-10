@@ -1206,6 +1206,69 @@ export type DeleteAccountInput = {
   totp_code?: string;
 };
 
+export type DeviceAuthApproveInput = {
+  code?: string;
+  current_password?: string;
+  decision: 'approve' | 'deny';
+  user_code: string;
+};
+
+export type DeviceAuthApproveResponse = {
+  name: string;
+  status: 'approved' | 'denied';
+};
+
+export type DeviceAuthOAuthError = {
+  error: 'invalid_request' | 'invalid_client' | 'invalid_scope' | 'unsupported_grant_type' | 'invalid_grant' | 'authorization_pending' | 'slow_down' | 'access_denied' | 'expired_token';
+  error_description: string;
+  reason_code: string;
+  reason_params: Record<string, unknown>;
+};
+
+export type DeviceAuthStartInput = {
+  client_id: string;
+  client_secret?: string;
+  name?: string;
+  scope?: string;
+};
+
+export type DeviceAuthStartResponse = {
+  device_code: string;
+  expires_in: number;
+  interval: number;
+  user_code: string;
+  verification_uri: string;
+  verification_uri_complete: string;
+};
+
+export type DeviceAuthTokenInput = {
+  client_id: string;
+  client_secret?: string;
+  device_code: string;
+  grant_type: 'urn:ietf:params:oauth:grant-type:device_code';
+};
+
+export type DeviceAuthTokenResponse = {
+  access_token: string;
+  expires_in: number;
+  scope: string;
+  scopes: string[];
+  token_id: number;
+  token_type: 'Bearer';
+};
+
+export type DeviceAuthVerifyInput = {
+  user_code: string;
+};
+
+export type DeviceAuthVerifyResponse = {
+  client_id: string;
+  created_at: string;
+  expires_at: string;
+  name: string;
+  scopes: string[];
+};
+
 export type DeviceGrantCreateResponse = DeviceGrantResponse & {
   token?: string;
 };

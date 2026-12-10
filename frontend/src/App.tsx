@@ -170,6 +170,7 @@ import { PendingSharesContext } from './context/PendingSharesContext';
 const MapPage = lazy(() => import('./MapPage'));
 const ShareTargetPage = lazy(() => import('./ShareTargetPage'));
 const TrashPage = lazy(() => import('./TrashPage'));
+const DeviceAuthPage = lazy(() => import('./DeviceAuthPage'));
 const EntitiesPage = lazy(() => import('./entityPages').then((m) => ({ default: m.EntitiesPage })));
 const EntityDetailPage = lazy(() =>
   import('./entityPages').then((m) => ({ default: m.EntityDetailPage })),
@@ -976,6 +977,14 @@ function AppContent({
                 element={
                   <Suspense fallback={<RouteLoadingFallback />}>
                     <SharedByMePage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/device"
+                element={
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                    <DeviceAuthPage />
                   </Suspense>
                 }
               />

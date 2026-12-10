@@ -43,6 +43,7 @@ unleash:
         - ^db_integrity_service\.go$
         - ^deep_health\.go$
         - ^derived_contact_columns_service\.go$
+        - ^device_auth_service\.go$
         - ^device_grant_service\.go$
         - ^diagnostics\.go$
         - ^duplicate_service\.go$

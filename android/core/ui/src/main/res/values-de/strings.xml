@@ -3634,6 +3634,16 @@
     <string name="error_reason_audit_event_past_retention">Dieses Audit-Ereignis liegt außerhalb der Aufbewahrungsfrist und kann nicht mehr rückgängig gemacht werden</string>
     <string name="error_reason_audit_undo_entity_unsupported">Rückgängig machen wird für %1$s nicht unterstützt</string>
     <string name="error_reason_audit_undo_update_only">Rückgängig machen unterstützt nur Aktualisierungsereignisse</string>
+    <string name="error_reason_auth_device_auth_pending">Warten auf die Freigabe der Anmeldung</string>
+    <string name="error_reason_auth_device_auth_slow_down">Zu häufige Abfragen; warten Sie %1$s s zwischen den Anfragen</string>
+    <string name="error_reason_auth_device_auth_denied">Die Anmeldeanfrage wurde abgelehnt</string>
+    <string name="error_reason_auth_device_auth_expired">Die Anmeldeanfrage ist abgelaufen; bitte beginnen Sie erneut</string>
+    <string name="error_reason_auth_device_auth_invalid_grant">Diese Anmeldeanfrage ist ungültig oder wurde bereits verwendet</string>
+    <string name="error_reason_auth_device_auth_user_code_invalid">Dieser Code ist ungültig oder abgelaufen</string>
+    <string name="error_reason_auth_device_auth_invalid_request">Der Anmeldeanfrage fehlt ein Parameter, oder er ist doppelt oder fehlerhaft: %1$s</string>
+    <string name="error_reason_auth_device_auth_invalid_client">Diese App kann sich nicht als Client authentifizieren; senden Sie nur ihre client_id</string>
+    <string name="error_reason_auth_device_auth_invalid_scope">Der angeforderte Zugriff ist unbekannt: %1$s</string>
+    <string name="error_reason_auth_device_auth_unsupported_grant_type">Diese Anmeldemethode wird nicht unterstützt</string>
     <string name="error_reason_auth_interactive_session_required">Dieser Endpunkt erfordert eine interaktive Sitzung; API-Token können keine Anmeldedaten verwalten</string>
     <string name="error_reason_auth_login_request_invalid">%1$s</string>
     <string name="error_reason_auth_passkey_removal_verify_other">Das ist der Passkey, der entfernt wird. Bestätigen Sie mit einem anderen Passkey.</string>

@@ -365,6 +365,12 @@ Session/JWT cookies, TOTP recovery codes, WebAuthn passkey credentials, password
   codes now outlive TOTP: they are deleted on TOTP disable only when no passkey remains, and on
   removal of the last passkey when TOTP is off. In-flight ceremony state (the challenge) lives only in
   process memory for ≤5 minutes and is consumed on use — never persisted, never in a backup.
+  **RFC 8628 device-authorization flows** (issue #3440, migration `000103`) persist as
+  `device_authorizations` rows: SHA-256 hashes of the device and user codes, the client's
+  self-chosen name, status, the deciding user and the minted token's id. A flow lives ten minutes and
+  is single use; rows are hard-deleted (no `deleted_at`) a day after expiry, on the next flow start,
+  and with the account (`DeleteUser`'s cascade list, plus the `user_id` FK). The token a flow mints
+  is an ordinary `api_tokens` row with the API-token lifecycle above.
 - **Deletion / propagation**: logout revokes this device's `sessions` row server-side (`RevokeSession`)
   and clears the cookie + `USER_INFO_KEY` client-side (`frontend/src/auth.ts:224`); a password / 2FA
   change revokes every row (`RevokeAllSessions`) beside the `TokenVersion` bump; revoke-all/rotate

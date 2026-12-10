@@ -4479,6 +4479,16 @@
       "audit_event_past_retention": "Dieses Audit-Ereignis liegt außerhalb der Aufbewahrungsfrist und kann nicht mehr rückgängig gemacht werden",
       "audit_undo_entity_unsupported": "Rückgängig machen wird für {{entity_type}} nicht unterstützt",
       "audit_undo_update_only": "Rückgängig machen unterstützt nur Aktualisierungsereignisse",
+      "auth_device_auth_pending": "Warten auf die Freigabe der Anmeldung",
+      "auth_device_auth_slow_down": "Zu häufige Abfragen; warten Sie {{interval}} s zwischen den Anfragen",
+      "auth_device_auth_denied": "Die Anmeldeanfrage wurde abgelehnt",
+      "auth_device_auth_expired": "Die Anmeldeanfrage ist abgelaufen; bitte beginnen Sie erneut",
+      "auth_device_auth_invalid_grant": "Diese Anmeldeanfrage ist ungültig oder wurde bereits verwendet",
+      "auth_device_auth_user_code_invalid": "Dieser Code ist ungültig oder abgelaufen",
+      "auth_device_auth_invalid_request": "Der Anmeldeanfrage fehlt ein Parameter, oder er ist doppelt oder fehlerhaft: {{field}}",
+      "auth_device_auth_invalid_client": "Diese App kann sich nicht als Client authentifizieren; senden Sie nur ihre client_id",
+      "auth_device_auth_invalid_scope": "Der angeforderte Zugriff ist unbekannt: {{scope}}",
+      "auth_device_auth_unsupported_grant_type": "Diese Anmeldemethode wird nicht unterstützt",
       "auth_interactive_session_required": "Dieser Endpunkt erfordert eine interaktive Sitzung; API-Token können keine Anmeldedaten verwalten",
       "auth_login_request_invalid": "{{reason}}",
       "auth_passkey_removal_verify_other": "Das ist der Passkey, der entfernt wird. Bestätigen Sie mit einem anderen Passkey.",
@@ -5045,5 +5055,22 @@
       "editGone": "Diese Freigabe kann nicht mehr bearbeitet werden.",
       "actionFailed": "Das hat nicht geklappt: {{message}}"
     }
+  },
+  "deviceAuth": {
+    "title": "Gerät anmelden",
+    "intro": "Geben Sie den Code ein, der auf dem Gerät angezeigt wird, das Sie anmelden möchten.",
+    "codeLabel": "Code",
+    "continue": "Weiter",
+    "asking": "„{{name}}“ möchte sich bei Ihrem Konto anmelden.",
+    "checkCode": "Prüfen Sie, ob dieser Code mit dem auf dem Gerät übereinstimmt:",
+    "access": "Wenn Sie zustimmen, erhält es diesen Zugriff:",
+    "warning": "Geben Sie nur ein Gerät frei, das Sie in der Hand halten und auf dem Sie gerade die Anmeldung gestartet haben. Die Freigabe gewährt ihm Zugriff auf Ihr Konto, bis Sie ihn unter Einstellungen > API-Tokens widerrufen.",
+    "currentPassword": "Aktuelles Passwort",
+    "passwordHelp": "Zur Freigabe erforderlich. Konten, die sich nur über Single Sign-On anmelden, können es leer lassen.",
+    "authenticatorCode": "Authentifizierungscode",
+    "approve": "Freigeben",
+    "deny": "Ablehnen",
+    "approved": "{{name}} ist angemeldet. Sie können zum Gerät zurückkehren.",
+    "denied": "Anfrage abgelehnt. Das Gerät wurde nicht angemeldet."
   }
 }

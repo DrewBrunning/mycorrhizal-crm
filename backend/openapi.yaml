@@ -114,6 +114,8 @@ tags:
     description: The dashboard composite.
   - name: Data Decay
     description: Data-decay policies and verification.
+  - name: Device Authorization
+    description: RFC 8628 device authorization grant for native clients.
   - name: Device Grants
     description: Device-grant management for biometric session resume.
   - name: Exports
@@ -775,6 +777,260 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Rate limited.
+  /device-auth:
+    post:
+      summary: Start an RFC 8628 device authorization flow
+      operationId: startDeviceAuth
+      tags:
+        - Device Authorization
+      security: []
+      description: >
+        Issue #3440: a native client that cannot sign in yet starts an OAuth
+        2.0 Device Authorization Grant (RFC 8628 §3.1). Send the parameters
+        application/x-www-form-urlencoded as the RFC requires (the equivalent
+        JSON object is also accepted); query-string parameters are not read.
+        The response carries the client's polling secret (`device_code`) and
+        the short code a signed-in user types on the web approval screen at
+        `verification_uri`. Both codes are returned only here, once, and stored
+        only as hashes. The flow expires after `expires_in` seconds. Errors are
+        RFC 6749 §5.2 bodies, not the API's error envelope. Every client is an
+        unregistered public client: client authentication (a Basic
+        Authorization header or client_secret) is invalid_client. Public and
+        rate-limited per IP like /login.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthStartInput"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthStartInput"
+      responses:
+        "200":
+          description: Flow started (raw response, not wrapped). Sent with Cache-Control no-store and Pragma no-cache.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthStartResponse"
+              example:
+                device_code: "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszEaSk9eS"
+                user_code: "WDJB-MJHT"
+                verification_uri: "https://crm.example.com/device"
+                verification_uri_complete: "https://crm.example.com/device?user_code=WDJB-MJHT"
+                expires_in: 600
+                interval: 5
+        "400":
+          x-lint-ignore: [error-envelope] # RFC 6749 §5.2 error body, which RFC 8628 §3.2/§3.5 clients parse; not the API envelope
+          description: invalid_request (a missing, repeated or malformed parameter, or an unsupported Content-Type) or invalid_scope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthOAuthError"
+              example:
+                error: invalid_scope
+                error_description: "Unknown scope: openid"
+                reason_code: auth_device_auth_invalid_scope
+                reason_params: { scope: openid }
+        "401":
+          x-lint-ignore: [error-envelope] # RFC 6749 §5.2 error body, which RFC 8628 §3.2/§3.5 clients parse; not the API envelope
+          description: invalid_client — the client tried to authenticate. A Basic Authorization header also gets `WWW-Authenticate`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthOAuthError"
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Rate limited.
+  /device-auth/token:
+    post:
+      summary: Poll a device authorization flow for its API token
+      operationId: pollDeviceAuthToken
+      tags:
+        - Device Authorization
+      security: []
+      description: >
+        Issue #3440 (RFC 8628 §3.4-3.5): the client polls with
+        `grant_type=urn:ietf:params:oauth:grant-type:device_code`, its
+        `device_code` and its `client_id`, form-encoded (or the equivalent
+        JSON), no faster than `interval` seconds. Until a signed-in user
+        decides the flow the answer is an RFC 6749 §5.2 error body: 400
+        `authorization_pending`, `slow_down` (the interval grows by 5 seconds;
+        the new value is in `reason_params.interval`), `access_denied`,
+        `expired_token`, or `invalid_grant` (an unknown or already-used code,
+        or a client_id other than the flow's). Once approved, exactly one poll
+        receives an ordinary API token with the scopes the flow requested and
+        the default expiry; it is listed in and revocable from the API-token
+        endpoints. Every later poll is `invalid_grant`. Public and
+        rate-limited per IP; enforces the client-version floor because it
+        issues a credential.
+      parameters:
+        - $ref: "#/components/parameters/ClientVersion"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthTokenInput"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthTokenInput"
+      responses:
+        "200":
+          description: The flow's one API token (raw response, not wrapped). Sent with Cache-Control no-store and Pragma no-cache.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthTokenResponse"
+              example:
+                access_token: "mycorrhizal_<43 base64url characters, shown once>"
+                token_type: Bearer
+                expires_in: 7776000
+                scope: "api:read api:write"
+                token_id: 42
+                scopes: ["api:read", "api:write"]
+        "400":
+          x-lint-ignore: [error-envelope] # RFC 6749 §5.2 error body, which RFC 8628 §3.2/§3.5 clients parse; not the API envelope
+          description: Not (yet) issuable — authorization_pending, slow_down, access_denied, expired_token or invalid_grant — or invalid_request / unsupported_grant_type.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthOAuthError"
+              example:
+                error: authorization_pending
+                error_description: Waiting for the sign-in to be approved
+                reason_code: auth_device_auth_pending
+                reason_params: {}
+        "401":
+          x-lint-ignore: [error-envelope] # RFC 6749 §5.2 error body, which RFC 8628 §3.2/§3.5 clients parse; not the API envelope
+          description: invalid_client — the client tried to authenticate.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthOAuthError"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: The client is below the configured MIN_CLIENT_VERSION floor (CLIENT_NOT_SUPPORTED).
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Rate limited.
+  /device-auth/verify:
+    post:
+      summary: Look up the device behind a user code before deciding
+      operationId: verifyDeviceAuth
+      tags:
+        - Device Authorization
+      description: >
+        Issue #3440: the web approval screen shows which client is asking
+        (the name it started the flow with) before the user approves or
+        denies it (RFC 8628 §5.4). Session only: an API token gets 403.
+        Read-only, but an unknown, expired or already-decided code counts as
+        a wrong guess toward the per-account and per-IP lockout; a correct
+        code never resets it. The user code is case-insensitive and ignores
+        spaces and dashes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthVerifyInput"
+      responses:
+        "200":
+          description: The pending flow (raw response, not wrapped).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthVerifyResponse"
+        "400":
+          description: The code is unknown, expired or already decided (`auth_device_auth_user_code_invalid`), or validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: API tokens cannot approve devices (`auth_interactive_session_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          x-lint-ignore: [error-envelope]
+          description: >
+            Too many incorrect user codes (5 per account and per source IP,
+            with exponential backoff) or too many failed re-authentication
+            attempts. Same body as the login lockout: today the deprecated flat
+            `AccountLockedFlat` shape (removed in v2.0.0, issues #2107, #2108),
+            announced by RFC 8594 `Deprecation`, `Sunset` and `Link` headers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountLocked"
+  /device-auth/approve:
+    post:
+      summary: Approve or deny a device authorization flow
+      operationId: approveDeviceAuth
+      tags:
+        - Device Authorization
+      description: >
+        Issue #3440: the signed-in user decides a pending flow, once.
+        Approving hands a long-lived API token to another device, so it needs
+        re-authentication: `current_password`, plus a live TOTP or recovery
+        `code` when the account has TOTP on (OIDC-provisioned accounts have no
+        local password and are exempt). Denying needs neither. Session only:
+        an API token gets 403. Wrong user codes share the verify lockout.
+        Approve, deny and the later token mint are audited under entity type
+        `device_auth`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceAuthApproveInput"
+      responses:
+        "200":
+          description: Decision recorded (raw response, not wrapped).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAuthApproveResponse"
+        "400":
+          description: >
+            The code is unknown, expired or already decided
+            (`auth_device_auth_user_code_invalid`), the password or code is
+            missing (MISSING_FIELD) or wrong
+            (`account_current_password_incorrect`, `auth_two_factor_code_invalid`),
+            or validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: API tokens cannot approve devices (`auth_interactive_session_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          x-lint-ignore: [error-envelope]
+          description: >
+            Too many incorrect user codes (5 per account and per source IP,
+            with exponential backoff) or too many failed re-authentication
+            attempts. Same body as the login lockout: today the deprecated flat
+            `AccountLockedFlat` shape (removed in v2.0.0, issues #2107, #2108),
+            announced by RFC 8594 `Deprecation`, `Sunset` and `Link` headers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountLocked"
   /check-password-strength:
     post:
       summary: Evaluate a password's strength without changing it
@@ -22401,6 +22657,94 @@ components:
         - type: object
           properties:
             token: { type: string, description: "The plaintext device grant, shown exactly once at enrollment. Never returned again." }
+    DeviceAuthStartInput:
+      type: object
+      description: >
+        RFC 8628 §3.1 device authorization request, sent form-encoded
+        (application/x-www-form-urlencoded) or as the equivalent JSON object.
+        A repeated parameter is invalid_request; an empty one counts as
+        omitted; an unknown one is ignored.
+      required: [client_id]
+      properties:
+        client_id: { type: string, maxLength: 100, description: "REQUIRED. The public client identifier (printable ASCII). There is no client registry; the token request must send the same value." }
+        scope: { type: string, maxLength: 200, description: "Space-delimited API-token scopes (carddav, caldav, api:read, api:write, mcp). Omitted or empty requests all of them; an unknown value is invalid_scope." }
+        name: { type: string, maxLength: 100, description: "Extension parameter: the label the approver sees (\"Pixel 8a\") and the minted token's name. Defaults to client_id." }
+        client_secret: { type: string, maxLength: 1024, description: "Not supported: these are public clients, so any value is invalid_client (401)." }
+    DeviceAuthStartResponse:
+      type: object
+      required: [device_code, user_code, verification_uri, verification_uri_complete, expires_in, interval]
+      properties:
+        device_code: { type: string, description: "The client's polling secret (32 random bytes, base64url). Shown once; keep it private." }
+        user_code: { type: string, pattern: "^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$", description: "What the user types on the approval screen. Case, spaces and dashes are ignored when typed." }
+        verification_uri: { type: string, format: uri, description: "The web approval screen (FRONTEND_URL + /device)." }
+        verification_uri_complete: { type: string, format: uri, description: "verification_uri with the user_code prefilled, for a QR code or a link. The user still confirms the code on the screen." }
+        expires_in: { type: integer, description: "Seconds until the flow expires (600)." }
+        interval: { type: integer, description: "Minimum seconds between polls (5)." }
+    DeviceAuthTokenInput:
+      type: object
+      description: >
+        RFC 8628 §3.4 device access token request, form-encoded or the
+        equivalent JSON object. All three parameters are required; a missing
+        one is invalid_request naming it.
+      required: [grant_type, device_code, client_id]
+      properties:
+        grant_type: { type: string, maxLength: 200, enum: ["urn:ietf:params:oauth:grant-type:device_code"], description: "Any other value is unsupported_grant_type." }
+        device_code: { type: string, maxLength: 128 }
+        client_id: { type: string, maxLength: 100, description: "Must equal the client_id the flow was started with, else invalid_grant." }
+        client_secret: { type: string, maxLength: 1024, description: "Not supported: any value is invalid_client (401)." }
+    DeviceAuthTokenResponse:
+      type: object
+      description: RFC 6749 §5.1 access token response; token_id and scopes are extension members.
+      required: [access_token, token_type, expires_in, scope, token_id, scopes]
+      properties:
+        access_token: { type: string, description: "The API token (mycorrhizal_ prefix). Shown only here, once; send it as `Authorization: Bearer`." }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer, format: int64, description: "Seconds until the token expires." }
+        scope: { type: string, description: "The granted scopes, space-delimited." }
+        token_id: { type: integer, description: "The ApiToken id it is listed and revoked under." }
+        scopes: { type: array, items: { type: string }, description: "The granted scopes as an array." }
+    DeviceAuthOAuthError:
+      type: object
+      description: >
+        RFC 6749 §5.2 error response, returned by POST /device-auth and POST
+        /device-auth/token instead of the API's error envelope. reason_code and
+        reason_params are extension members carrying the translatable reason.
+      required: [error, error_description, reason_code, reason_params]
+      properties:
+        error:
+          type: string
+          enum: [invalid_request, invalid_client, invalid_scope, unsupported_grant_type, invalid_grant, authorization_pending, slow_down, access_denied, expired_token]
+        error_description: { type: string }
+        reason_code: { type: string }
+        reason_params: { type: object, additionalProperties: true, description: "field (invalid_request), scope (invalid_scope) or interval (slow_down, the raised interval in seconds); otherwise empty." }
+    DeviceAuthVerifyInput:
+      type: object
+      required: [user_code]
+      properties:
+        user_code: { type: string, maxLength: 32 }
+    DeviceAuthVerifyResponse:
+      type: object
+      required: [name, client_id, scopes, created_at, expires_at]
+      properties:
+        name: { type: string }
+        client_id: { type: string }
+        scopes: { type: array, items: { type: string }, description: "The API-token scopes the device asked for; approving grants exactly these." }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+    DeviceAuthApproveInput:
+      type: object
+      required: [user_code, decision]
+      properties:
+        user_code: { type: string, maxLength: 32 }
+        decision: { type: string, enum: [approve, deny] }
+        current_password: { type: string, maxLength: 1024, description: "Required to approve (not to deny), except for OIDC-provisioned accounts." }
+        code: { type: string, maxLength: 64, description: "A live TOTP or recovery code; required to approve when the account has TOTP on." }
+    DeviceAuthApproveResponse:
+      type: object
+      required: [status, name]
+      properties:
+        status: { type: string, enum: [approved, denied] }
+        name: { type: string }
     DeviceGrantSessionInput:
       type: object
       required: [device_token]

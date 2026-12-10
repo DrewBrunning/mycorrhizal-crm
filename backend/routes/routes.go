@@ -132,6 +132,16 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			v1.POST("/auth/device/session", middleware.AuthRateLimitMiddleware(), middleware.EnforceMinClientVersion(cfg), middleware.ValidateJSONMiddleware(&models.DeviceGrantSessionInput{}), func(c *gin.Context) {
 				controllers.ExchangeDeviceGrant(c, cfg)
 			})
+			// Issue #3440: RFC 8628 device authorization for native clients. A
+			// client starts a flow anonymously and polls for its one API token;
+			// both are public and rate-limited per IP like /login. The token
+			// poll mints a credential, so it enforces the client-version floor.
+			// Both bind their own form-encoded (or JSON) parameters and answer
+			// RFC 6749 §5.2 errors, so neither uses ValidateJSONMiddleware.
+			v1.POST("/device-auth", middleware.AuthRateLimitMiddleware(), func(c *gin.Context) {
+				controllers.StartDeviceAuth(c, cfg)
+			})
+			v1.POST("/device-auth/token", middleware.AuthRateLimitMiddleware(), middleware.EnforceMinClientVersion(cfg), controllers.DeviceAuthToken)
 			v1.POST("/password-reset/request", middleware.AuthRateLimitMiddleware(), middleware.ValidateJSONMiddleware(&models.PasswordResetRequestInput{}), func(c *gin.Context) {
 				controllers.RequestPasswordReset(c, cfg)
 			})
@@ -795,6 +805,14 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 				protected.POST("/auth/device/grants", middleware.ValidateJSONMiddleware(&models.DeviceGrantInput{}), controllers.CreateDeviceGrant)
 				protected.POST("/auth/device/grants/revoke-all", controllers.RevokeAllDeviceGrants)
 				protected.DELETE("/auth/device/grants/:id", controllers.RevokeDeviceGrant)
+			}
+
+			// Issue #3440: the signed-in side of RFC 8628 device authorization.
+			// Session only (credential-management routes); the per-IP auth
+			// limiter sits on top of the per-account/per-IP user-code lockout.
+			if !cfg.IsEmbedded() {
+				protected.POST("/device-auth/verify", middleware.AuthRateLimitMiddleware(), middleware.ValidateJSONMiddleware(&models.DeviceAuthVerifyInput{}), controllers.VerifyDeviceAuth)
+				protected.POST("/device-auth/approve", middleware.AuthRateLimitMiddleware(), middleware.ValidateJSONMiddleware(&models.DeviceAuthApproveInput{}), controllers.ApproveDeviceAuth)
 			}
 
 			// Webhook routes (absent in embedded mode — no outbound surface).
