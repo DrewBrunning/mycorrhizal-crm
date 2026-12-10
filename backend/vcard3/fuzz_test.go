@@ -55,7 +55,10 @@ func FuzzImportVCard3(f *testing.F) {
 		if err != nil {
 			return
 		}
-		_, _, _ = Adapter{}.Import(out)
+		_, _, reimportErr := Adapter{}.Import(out)
+		if reimportErr != nil {
+			t.Fatalf("re-importing our own export failed: %v", reimportErr)
+		}
 	})
 }
 

@@ -84,6 +84,7 @@ var sessionMintingRoutes = map[string]string{
 	"POST /api/v1/webauthn/login/finish":              "passkey alternative to /login/2fa (#593) — exchanges the 2FA challenge + a WebAuthn assertion for the real session cookie",
 	"POST /api/v1/webauthn/login/passwordless/finish": "passwordless discoverable passkey login (#2355) — a verified assertion resolves the account and mints the session directly",
 	"POST /api/v1/auth/device/session":                "device-grant exchange (#722) — a held grant is traded for a fresh session JWT; possession of a grant is as powerful as a password",
+	"POST /api/v1/device-auth/token":                  "RFC 8628 device-authorization poll (#3440) — an approved flow is traded for a long-lived API token for a native client",
 }
 
 // clientVersionFloorExclusions documents the routes that touch authentication,

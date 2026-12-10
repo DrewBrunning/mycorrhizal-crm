@@ -28,7 +28,7 @@ restating it.
 
 ## How the Docker Setup Works
 
-Mycorrhizal CRM runs as a single all-in-one container. Inside it, nginx serves the React SPA and proxies `/api/`, `/health`, `/mcp`, `/carddav/`, `/caldav/`, `/.well-known/carddav`, and `/.well-known/assetlinks.json` (see [Native Android passkeys](#native-android-passkeys-optional-public-https-only)) to the Go backend on `127.0.0.1:8081`; the backend is never exposed to the host directly. Only the nginx port is published (default `7300`). This same-origin proxy is built in, so nothing extra is required.
+Mycorrhizal CRM runs as a single all-in-one container. Inside it, nginx serves the React SPA and proxies `/api/`, `/health`, `/mcp`, `/carddav/`, `/caldav/`, `/.well-known/carddav`, `/.well-known/assetlinks.json` (see [Native Android passkeys](#native-android-passkeys-optional-public-https-only)) and `/.well-known/oauth-authorization-server` (see [Device sign-in discovery](#device-sign-in-discovery-https-only)) to the Go backend on `127.0.0.1:8081`; the backend is never exposed to the host directly. Only the nginx port is published (default `7300`). This same-origin proxy is built in, so nothing extra is required.
 
 Rate limiters (auth, API, CardDAV, account lockout) are in-memory and per-process; they reset on restart and are not shared across replicas if you run more than one backend instance.
 
@@ -157,6 +157,26 @@ Obtainium (GitHub Releases) build only; until the Google Play and F-Droid signin
 
 If the app reports that the server is not set up for Android passkeys, check the four points above
 first. The server does not call Google, so it cannot tell you whether Google can see the file.
+
+### Device sign-in discovery (HTTPS only)
+
+Apps and command-line tools can sign in with a short code approved on the web at `/device` (the OAuth
+device flow, RFC 8628). Such a client needs only your instance's URL: it reads
+`GET /.well-known/oauth-authorization-server` (RFC 8414 metadata) to find the device and token
+endpoints. The backend serves that document — HTTP 200, `application/json`, no authentication — only
+when `FRONTEND_URL` is an `https://` URL with no path; the issuer it names is that URL. Otherwise the
+path is a plain `404` and clients must be given the endpoints (`/api/v1/device-auth` and
+`/api/v1/device-auth/token`) directly. Any port and any host, including a private one, are fine.
+
+The bundled nginx already forwards the path. **An external reverse proxy that serves its own files or a
+catch-all page for `/.well-known/` must forward `/.well-known/oauth-authorization-server` to the
+container**, or the SPA's `index.html` will answer instead. Check it with
+`curl -i https://<your-host>/.well-known/oauth-authorization-server` — you should see `200` and
+`application/json`, not HTML.
+
+The document advertises no authorization endpoint. An AI assistant connecting to `/mcp` without a
+configured API token may look here for OAuth, find none it can use and stop with an error, just as it
+does when the path is absent; give it an API token with the `mcp` scope instead.
 
 ## Contact map and geocoding
 

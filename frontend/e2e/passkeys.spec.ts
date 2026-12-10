@@ -69,6 +69,11 @@ test.describe('Passkeys', () => {
       await card.getByLabel('Passkey name (optional)').fill('E2E Laptop');
       await card.getByRole('button', { name: 'Add a passkey' }).click();
 
+      // Adding a passkey from Settings re-authenticates with the password (#3557).
+      const reauth = page.getByRole('dialog', { name: "Confirm it's you" });
+      await reauth.getByLabel(/current password/i).fill(user.password);
+      await reauth.getByRole('button', { name: 'Verify and continue' }).click();
+
       // The first second factor mints one-time recovery codes.
       const recovery = page.getByRole('dialog').filter({ hasText: 'Recovery codes' });
       await expect(recovery).toBeVisible({ timeout: 15000 });

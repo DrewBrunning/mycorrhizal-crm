@@ -148,6 +148,8 @@ jobs:
         working-directory: backend
         run: go test ./services/ -run '^TestCardDAVVdirsyncer_ClientRoundTrip$' -count=1 -v
         env:
+          # A missing prerequisite must FAIL the leg, not skip it.
+          MYCORRHIZAL_REQUIRE_REFERENCES: '1'
           MYCORRHIZAL_OUR_CARDDAV_URL: http://127.0.0.1:7300
           MYCORRHIZAL_VDIRSYNCER_CMD: vdirsyncer
 
