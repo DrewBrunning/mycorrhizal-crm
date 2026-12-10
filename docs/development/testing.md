@@ -1752,8 +1752,12 @@ criterion.**
     `thresholds.break` fails the run itself on a score drop below the
     committed baseline. **Baseline measured 2026-10-06: 79.62% overall**
     (7,660 mutants; `src/api` 89.41%, `src/hooks` 66.35%); **`src/utils`
-    measured 2026-10-12: 85.07%** (701 mutants). Static mutants are ignored
-    (`ignoreStatic`: 6% of mutants but 58% of the run time). The ~1h45m
+    measured 2026-10-12: 85.07%** (701 mutants). The `api`/`hooks` legs
+    ignore static mutants (`ignoreStatic`: 6% of mutants but 58% of the run
+    time); the `utils` leg runs them with `coverageAnalysis: "all"` (issue
+    #3503), because per-test coverage attributed a module-load-time mutant to
+    whichever test imported the module first and let real date-suffix mutants
+    survive (localDate.ts 67.35% -> 95.92% with the new tests). The ~1h45m
     figure was a 16-core dev box; on the 4-vCPU CI runner the whole scope
     projects to ~5h (issue #1571: the first nightly at this scope was
     cancelled by the old 180-minute timeout at 53%), so the workflow runs five
