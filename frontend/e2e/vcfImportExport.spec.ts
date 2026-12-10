@@ -179,6 +179,13 @@ test.describe('contact subscription failure banner', () => {
     // account password: DAV deliberately answers 403 for an account password
     // (app passwords only), so no external network is needed. The sync maps
     // 401/403 to the permanent auth-expiry state.
+    // Make the 403 deterministic rather than relying on the account default:
+    // with the DAV account-password policy off the server answers 403 to it.
+    const policy = await request.patch(`${API_BASE_URL}/users/dav-password-policy`, {
+      data: { allow: false },
+    });
+    expect(policy.ok(), `dav-password-policy update failed: ${await policy.text()}`).toBeTruthy();
+
     const created = await request.post(`${API_BASE_URL}/contact-subscriptions`, {
       data: {
         name: `e2e-403-${Date.now()}`,
