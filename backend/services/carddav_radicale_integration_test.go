@@ -13,6 +13,7 @@ import (
 
 	"mycorrhizal/contactmodel"
 	"mycorrhizal/internal/canonicalfixture"
+	"mycorrhizal/internal/citest"
 	"mycorrhizal/internal/semanticequal"
 	"mycorrhizal/models"
 	"mycorrhizal/vcard4"
@@ -62,7 +63,7 @@ func referenceServerEnv(t *testing.T) (serverID, baseURL, user, password string)
 		baseURL = strings.TrimRight(os.Getenv("MYCORRHIZAL_RADICALE_URL"), "/")
 	}
 	if baseURL == "" {
-		t.Skip("MYCORRHIZAL_CARDDAV_SERVER_URL not set — this suite runs against a real CardDAV server via .github/workflows/carddav-e2e.yml")
+		citest.SkipOrRequire(t, "MYCORRHIZAL_CARDDAV_SERVER_URL not set — this suite runs against a real CardDAV server via .github/workflows/carddav-e2e.yml")
 	}
 	user = os.Getenv("MYCORRHIZAL_CARDDAV_USER")
 	if user == "" {

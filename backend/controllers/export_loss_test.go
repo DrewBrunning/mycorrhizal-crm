@@ -14,7 +14,10 @@ import (
 	"mycorrhizal/internal/canonicalfixture"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/internal/logtest"
+	"mycorrhizal/jscontact"
 	"mycorrhizal/models"
+	"mycorrhizal/vcard3"
+	"mycorrhizal/vcard4"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -59,9 +62,9 @@ func preflightReports(t *testing.T, router *gin.Engine, query string) models.Exp
 // unknown-token default (nil), covering the total switch that every export
 // handler and the preflight endpoint route through.
 func TestAdapterForFormat(t *testing.T) {
-	require.NotNil(t, adapterForFormat(exportFormatVCard4))
-	require.NotNil(t, adapterForFormat(exportFormatVCard3))
-	require.NotNil(t, adapterForFormat(exportFormatJSContact))
+	assert.IsType(t, vcard4.Adapter{}, adapterForFormat(exportFormatVCard4))
+	assert.IsType(t, vcard3.Adapter{}, adapterForFormat(exportFormatVCard3))
+	assert.IsType(t, jscontact.Adapter{}, adapterForFormat(exportFormatJSContact))
 	assert.Nil(t, adapterForFormat("bogus"), "an unknown token must not panic or route to a real adapter")
 }
 
