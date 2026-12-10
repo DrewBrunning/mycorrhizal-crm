@@ -2,6 +2,7 @@ plugins {
     id("mycorrhizal.android.library")
     id("mycorrhizal.android.hilt")
     id("com.google.devtools.ksp")
+    id("pl.droidsonroids.pitest")
 }
 
 android {
@@ -69,6 +70,40 @@ dependencies {
     // Issue #1265: the attach coordinator is tested at the wire level against two servers.
     testImplementation(libs.mockwebserver)
     testImplementation(project(":core:testing"))
+}
+
+// Issue #3505: non-gating mutation testing on a bounded target set — the pure
+// normalization/codec/draft helpers with fast JVM tests, not the Room/network
+// repositories (whose Robolectric suites would make a mutant run hour-long).
+// Thresholds stay at 0: the nightly reports a score, it does not gate. See
+// android/AGENTS.md for the recorded baseline and the gating decision.
+pitest {
+    targetClasses.set(
+        setOf(
+            "com.mycorrhizal.crm.data.local.PhoneKey",
+            "com.mycorrhizal.crm.data.local.LocalServerHost",
+            "com.mycorrhizal.crm.data.local.Converters",
+            "com.mycorrhizal.crm.data.share.ShareDraft",
+        ),
+    )
+    targetTests.set(
+        setOf(
+            "com.mycorrhizal.crm.data.local.PhoneKeyTest",
+            "com.mycorrhizal.crm.data.local.LocalServerHostTest",
+            "com.mycorrhizal.crm.data.local.ConvertersTest",
+            "com.mycorrhizal.crm.data.share.ShareDraftTest",
+        ),
+    )
+    threads.set(2)
+    outputFormats.set(setOf("HTML", "XML"))
+    timestampedReports.set(false)
+    exportLineCoverage.set(true)
+    mutationThreshold.set(0)
+    coverageThreshold.set(0)
+    failWhenNoMutations.set(true)
+    // JUnit 4 only; see :core:network's comment on the Gradle 9 detached-
+    // configuration conflict this avoids.
+    addJUnitPlatformLauncher.set(false)
 }
 
 // Issue #385: the sqlcipher-android AAR's native libsqlcipher.so is merged

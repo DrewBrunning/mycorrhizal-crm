@@ -165,7 +165,11 @@ labels: triage owns priority.
   `internal/mutationscope.Scopes` (single source for the workflow matrix and the generated configs).
   `go-mutation.yml` runs `go clean -testcache` immediately before every `gremlins unleash` — a test
   cache hit makes gremlins derive a near-zero per-mutant timeout and misreport everything TIMED OUT.
-  Don't remove it.
+  Don't remove it. Android (issue #3505) has a deliberately **non-gating** pitest leg,
+  `android-mutation` in `android-tests.yml`: `schedule`/`workflow_dispatch` only, bounded targets in
+  `:core:network` and `:core:data`, thresholds at 0 until two weeks of nightly data justify a
+  ratchet. It is not in the `Android (Gradle)` aggregator and must not become a required check
+  without the ruleset/release-gates process above.
 - **`filters.yaml`** is the path-filter map; a docs-only PR maps `docs/**` to nothing, which is why
   the docs/governance checks run unconditionally.
 - **`release.yml`** is the one-tag workflow: it registers the release + schema fixture, commits the
