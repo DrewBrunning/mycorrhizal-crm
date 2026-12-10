@@ -499,17 +499,28 @@ export function passkeyOffer(page: Page): Locator {
   return page.getByRole('dialog', { name: 'Sign in faster with a passkey?' });
 }
 
+/**
+ * Answers "Not now" to the one-time post-sign-in passkey offer
+ * (PasskeyEnrollmentOffer) whenever it opens. It appears only after an async
+ * passkey lookup, so it can land after the dashboard has rendered and block
+ * whatever the page does next.
+ *
+ * The `page` fixture installs this for every test. A spec that builds its own
+ * context with `browser.newContext()` bypasses the fixture, so it must call
+ * this itself. A spec that exercises the offer itself calls
+ * `page.removeLocatorHandler(passkeyOffer(page))` first.
+ */
+export async function dismissPasskeyOffer(page: Page): Promise<void> {
+  await page.addLocatorHandler(passkeyOffer(page), async (dialog) => {
+    await dialog.getByRole('button', { name: 'Not now' }).click();
+  });
+}
+
 export const test = authTest.extend<{ page: Page }>({
   page: async ({ page }, use, testInfo) => {
     // A password sign-in queues the one-time "Sign in faster with a passkey?"
-    // offer (PasskeyEnrollmentOffer). It opens only after an async passkey
-    // lookup, so it can land after the dashboard has rendered and block
-    // whatever the spec does next. Answer "Not now" whenever it appears; a
-    // spec that exercises the offer itself calls
-    // page.removeLocatorHandler(passkeyOffer(page)) first.
-    await page.addLocatorHandler(passkeyOffer(page), async (dialog) => {
-      await dialog.getByRole('button', { name: 'Not now' }).click();
-    });
+    // offer (PasskeyEnrollmentOffer). Answer "Not now" whenever it appears.
+    await dismissPasskeyOffer(page);
 
     await use(page);
 
