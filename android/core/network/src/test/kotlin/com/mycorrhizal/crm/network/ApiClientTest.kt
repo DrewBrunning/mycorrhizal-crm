@@ -5107,6 +5107,23 @@ class ApiClientTest {
     }
 
     @Test
+    fun `create device grant sends the re-authentication fields only when given`() = runBlocking {
+        val created = """{"id":5,"label":"Pixel","token":"grant"}"""
+        server.enqueue(MockResponse().setResponseCode(201).setBody(created))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(created))
+
+        assertTrue(client.createDeviceGrant("Pixel", "hunter22", "123456").isSuccess)
+        val withReauth = server.takeRequest().body.readUtf8()
+        assertTrue(withReauth, withReauth.contains("\"current_password\":\"hunter22\""))
+        assertTrue(withReauth, withReauth.contains("\"code\":\"123456\""))
+
+        assertTrue(client.createDeviceGrant("Pixel").isSuccess)
+        val bare = server.takeRequest().body.readUtf8()
+        assertFalse(bare, bare.contains("current_password"))
+        assertFalse(bare, bare.contains("\"code\""))
+    }
+
+    @Test
     fun `list device grants normalizes an empty array`() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"device_grants":[]}"""))
 

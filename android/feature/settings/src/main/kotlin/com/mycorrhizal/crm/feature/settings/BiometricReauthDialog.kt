@@ -1,0 +1,105 @@
+package com.mycorrhizal.crm.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
+import com.mycorrhizal.crm.ui.components.focusRing
+
+/**
+ * "Confirm it's you" before enabling biometric sign-in from Settings (maintainer spec): the
+ * account password, plus a TOTP or recovery code when [BiometricReauthPrompt.needsCode]. The
+ * server enforces the same re-authentication on the grant request; the post-login offer is the
+ * only enrolment that skips it (it rides the server's single-use post-login window).
+ */
+@Composable
+fun BiometricReauthDialog(
+    prompt: BiometricReauthPrompt,
+    isBusy: Boolean,
+    onSubmit: (password: String, code: String) -> Unit,
+    onCancel: () -> Unit
+) {
+    var password by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    val ready = password.isNotEmpty() && (!prompt.needsCode || code.isNotBlank())
+
+    AlertDialog(
+        onDismissRequest = { if (!isBusy) onCancel() },
+        title = { Text(stringResource(R.string.biometric_reauth_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(
+                        if (prompt.needsCode) {
+                            R.string.biometric_reauth_body_code
+                        } else {
+                            R.string.biometric_reauth_body
+                        }
+                    )
+                )
+                ThemedOutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.biometric_reauth_password)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    enabled = !isBusy,
+                    modifier = Modifier.fillMaxWidth().testTag("biometric-reauth-password")
+                )
+                if (prompt.needsCode) {
+                    ThemedOutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it },
+                        label = { Text(stringResource(R.string.biometric_reauth_code)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                        enabled = !isBusy,
+                        modifier = Modifier.fillMaxWidth().testTag("biometric-reauth-code")
+                    )
+                }
+                prompt.errorRes?.let { res ->
+                    Text(
+                        text = stringResource(res),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSubmit(password, code) },
+                enabled = ready && !isBusy,
+                modifier = Modifier.testTag("biometric-reauth-confirm").focusRing()
+            ) {
+                Text(stringResource(R.string.biometric_reauth_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel, enabled = !isBusy, modifier = Modifier.focusRing()) {
+                Text(stringResource(R.string.settings_cancel))
+            }
+        }
+    )
+}

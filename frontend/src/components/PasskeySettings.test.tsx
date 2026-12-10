@@ -5,6 +5,7 @@ import { SnackbarProvider } from '../context/SnackbarContext';
 import {
   cancelledError,
   creationOptionsWire,
+  fakeAttestation,
   requestOptionsWire,
   stubWebAuthn,
   unstubWebAuthn,
@@ -66,6 +67,23 @@ const yubikey = {
   created_at: '2026-01-06T12:00:00Z',
   last_used_at: null,
 };
+
+// Adding a passkey from Settings re-authenticates first (maintainer spec):
+// Add opens the dialog, which needs the account password even for a first
+// passkey.
+async function addWithPassword(password = 'hunter22') {
+  fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+  const dialog = await screen.findByRole('dialog');
+  const confirm = within(dialog).getByRole('button', { name: 'Verify and continue' });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(within(dialog).getByLabelText('Current password *'), {
+    target: { value: password },
+  });
+  // A first passkey needs no second-factor code.
+  expect(within(dialog).queryByLabelText('Verification code *')).not.toBeInTheDocument();
+  fireEvent.click(confirm);
+  return dialog;
+}
 
 function renderCard() {
   return render(
@@ -135,12 +153,15 @@ test('enrollment: register-begin → create() → register-finish → list refre
   fireEvent.change(screen.getByLabelText('Passkey name (optional)'), {
     target: { value: 'Laptop' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+  await addWithPassword();
 
   expect(await screen.findByText('Passkey added.')).toBeInTheDocument();
   expect(create).toHaveBeenCalledTimes(1);
   const begin = fetchMock.mock.calls.find(([u]) => String(u).includes('register/begin'));
-  expect(JSON.parse(String(begin?.[1]?.body))).toEqual({ name: 'Laptop' });
+  expect(JSON.parse(String(begin?.[1]?.body))).toEqual({
+    name: 'Laptop',
+    current_password: 'hunter22',
+  });
   expect(await screen.findByText('Laptop')).toBeInTheDocument();
   // No recovery codes minted → no recovery dialog.
   expect(screen.queryByText('Recovery codes')).not.toBeInTheDocument();
@@ -163,7 +184,7 @@ test('first second factor: the minted recovery codes are shown once', async () =
   renderCard();
   await screen.findByText('No passkeys yet.');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+  await addWithPassword();
 
   expect(await screen.findByText('AAAA-1111')).toBeInTheDocument();
   expect(screen.getByText('BBBB-2222')).toBeInTheDocument();
@@ -186,13 +207,15 @@ test('a cancelled ceremony shows the cancelled message and never calls finish', 
   renderCard();
   await screen.findByText('No passkeys yet.');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+  await addWithPassword();
 
   expect(
     await screen.findByText('The passkey prompt was cancelled or timed out.'),
   ).toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([u]) => String(u).includes('register/finish'))).toBe(false);
-  // Button is usable again.
+  // Cancel returns to the card with Add usable again.
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(screen.getByRole('button', { name: 'Add a passkey' })).toBeEnabled();
 });
 
@@ -208,7 +231,7 @@ test('a backend failure shows the backend message', async () => {
   renderCard();
   await screen.findByText('No passkeys yet.');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+  await addWithPassword();
 
   expect(await screen.findByText(/OIDC accounts cannot enroll passkeys/)).toBeInTheDocument();
 });
@@ -225,7 +248,7 @@ test('a non-Error rejection falls back to the generic add error', async () => {
   });
   renderCard();
   await screen.findByText('No passkeys yet.');
-  fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+  await addWithPassword();
   expect(await screen.findByText(/couldn't add the passkey/)).toBeInTheDocument();
 });
 
@@ -496,9 +519,41 @@ test('a network failure during enrollment shows the localized network message', 
   });
   renderCard();
   await screen.findByText('No passkeys yet.');
-  fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+  await addWithPassword();
   expect(
     await screen.findByText("Couldn't reach the server. Check your connection and try again."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument();
+});
+
+test('while the device prompt is open, Add is disabled and says it is waiting', async () => {
+  let release: () => void = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  stubWebAuthn({ create: () => pending.then(() => fakeAttestation()) });
+  mockFetch({
+    'GET /webauthn/credentials': () => ({ credentials: [] }),
+    'POST /webauthn/register/begin': () => creationOptionsWire,
+    'POST /webauthn/register/finish': () => ({
+      id: 'p1',
+      name: 'Laptop',
+      created_at: 'x',
+      recovery_codes: [],
+    }),
+  });
+  renderCard();
+  await screen.findByText('No passkeys yet.');
+
+  await addWithPassword();
+
+  const waiting = await screen.findByRole('button', {
+    name: 'Waiting for your device...',
+    hidden: true,
+  });
+  expect(waiting).toBeDisabled();
+
+  release();
+  expect(await screen.findByText('Passkey added.')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Add a passkey' })).toBeEnabled();
 });

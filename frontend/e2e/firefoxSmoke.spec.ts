@@ -4,6 +4,7 @@ import {
   assertNoRepeatedAccessibleNames,
   createTestContact,
   deleteTestContact,
+  dismissPasskeyOffer,
   expect,
   LOGGED_OUT,
   logoutUser,
@@ -36,6 +37,11 @@ test.describe('Firefox smoke (issue #1479)', () => {
     const context = await browser.newContext({ storageState: LOGGED_OUT });
     try {
       const page = await context.newPage();
+      // This test creates its own context to inspect the auth cookie, so it
+      // misses the `page` fixture's passkey-offer handler. Without it the
+      // one-time "Sign in faster with a passkey?" offer can open after the
+      // password sign-in and cover the account menu, timing out logout.
+      await dismissPasskeyOffer(page);
       await page.goto('/');
       await expect(page.getByRole('heading', { name: /login/i })).toBeVisible();
 

@@ -8,6 +8,7 @@ import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
+import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
@@ -18,6 +19,7 @@ import com.mycorrhizal.crm.feature.tracking.PermissionChecker
 import com.mycorrhizal.crm.feature.tracking.TrackingCatchUpScheduler
 import com.mycorrhizal.crm.feature.tracking.TrackingPermissions
 import com.mycorrhizal.crm.model.network.ServerHealth
+import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.MainDispatcherRule
 import com.mycorrhizal.crm.ui.R
@@ -32,6 +34,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -881,33 +884,6 @@ class SettingsViewModelTest {
     // --- Issue #722: fully biometric login ---
 
     @Test
-    fun `enrolling biometric sign-in calls the device grant manager`() = runTest(
-        mainDispatcherRule.testDispatcher
-    ) {
-        coEvery { deviceGrantManager.enroll(any()) } returns Result.success(Unit)
-        val vm = viewModel()
-        advanceUntilIdle()
-
-        vm.performBiometricEnroll()
-
-        coVerify { deviceGrantManager.enroll(any()) }
-        assertFalse(vm.uiState.value.isBiometricBusy)
-        assertEquals(null, vm.uiState.value.biometricErrorRes)
-    }
-
-    @Test
-    fun `a failed enrollment surfaces an error`() = runTest(mainDispatcherRule.testDispatcher) {
-        coEvery { deviceGrantManager.enroll(any()) } returns Result.failure(Exception("network"))
-        val vm = viewModel()
-        advanceUntilIdle()
-
-        vm.performBiometricEnroll()
-
-        assertEquals(R.string.biometric_enroll_error, vm.uiState.value.biometricErrorRes)
-        assertFalse(vm.uiState.value.isBiometricBusy)
-    }
-
-    @Test
     fun `block screenshots defaults to off and setting it persists device-locally`() =
         runTest(mainDispatcherRule.testDispatcher) {
             coEvery { localAuthSettings.setBlockScreenshots(any()) } returns Unit
@@ -938,11 +914,14 @@ class SettingsViewModelTest {
 
     // --- Issue #1759: App lock is one control; biometric sign-in follows it ---
 
+    // Enabling biometric sign-in from Settings re-authenticates (maintainer spec): switching the
+    // lock on asks for the password (plus a code when TOTP is on) before any grant is minted.
     @Test
-    fun `switching app lock on enrolls biometric sign-in when the server offers it`() =
+    fun `switching app lock on asks to re-authenticate before enrolling biometric sign-in`() =
         runTest(mainDispatcherRule.testDispatcher) {
             coEvery { localAuthSettings.setRequireLocalAuth(any()) } returns Unit
-            coEvery { deviceGrantManager.enroll(any()) } returns Result.success(Unit)
+            coEvery { authRepository.getTwoFactorStatus() } returns
+                Result.success(TwoFactorStatusResponse(enabled = false))
             val vm = viewModel()
             advanceUntilIdle()
 
@@ -951,8 +930,87 @@ class SettingsViewModelTest {
 
             assertTrue(vm.uiState.value.requireLocalAuth)
             coVerify { localAuthSettings.setRequireLocalAuth(true) }
-            coVerify(exactly = 1) { deviceGrantManager.enroll(any()) }
+            coVerify(exactly = 0) { deviceGrantManager.enroll(any(), any()) }
+            val prompt = vm.uiState.value.biometricReauth
+            assertNotNull(prompt)
+            assertFalse(prompt!!.needsCode)
         }
+
+    @Test
+    fun `the re-auth prompt asks for a code when TOTP is on`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { localAuthSettings.setRequireLocalAuth(any()) } returns Unit
+            coEvery { authRepository.getTwoFactorStatus() } returns
+                Result.success(TwoFactorStatusResponse(enabled = true))
+            val vm = viewModel()
+            advanceUntilIdle()
+
+            vm.setAppLock(enabled = true, offerBiometricSignIn = true)
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.biometricReauth!!.needsCode)
+        }
+
+    @Test
+    fun `submitting the re-auth enrolls with the password and code`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { localAuthSettings.setRequireLocalAuth(any()) } returns Unit
+            coEvery { authRepository.getTwoFactorStatus() } returns
+                Result.success(TwoFactorStatusResponse(enabled = true))
+            coEvery { deviceGrantManager.enroll(any(), any()) } returns Result.success(Unit)
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.setAppLock(enabled = true, offerBiometricSignIn = true)
+            advanceUntilIdle()
+
+            vm.submitBiometricReauth(password = "hunter22", code = " 123456 ")
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                deviceGrantManager.enroll(any(), DeviceGrantReauth("hunter22", "123456"))
+            }
+            assertNull(vm.uiState.value.biometricReauth)
+        }
+
+    @Test
+    fun `a rejected re-auth keeps the prompt open with an error`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { localAuthSettings.setRequireLocalAuth(any()) } returns Unit
+            coEvery { authRepository.getTwoFactorStatus() } returns
+                Result.success(TwoFactorStatusResponse(enabled = false))
+            coEvery { deviceGrantManager.enroll(any(), any()) } returns
+                Result.failure(Exception("400"))
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.setAppLock(enabled = true, offerBiometricSignIn = true)
+            advanceUntilIdle()
+
+            vm.submitBiometricReauth(password = "wrong", code = "")
+            advanceUntilIdle()
+
+            coVerify { deviceGrantManager.enroll(any(), DeviceGrantReauth("wrong", null)) }
+            assertEquals(
+                R.string.biometric_reauth_error,
+                vm.uiState.value.biometricReauth?.errorRes
+            )
+        }
+
+    @Test
+    fun `cancelling the re-auth mints no grant`() = runTest(mainDispatcherRule.testDispatcher) {
+        coEvery { localAuthSettings.setRequireLocalAuth(any()) } returns Unit
+        coEvery { authRepository.getTwoFactorStatus() } returns
+            Result.success(TwoFactorStatusResponse(enabled = false))
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.setAppLock(enabled = true, offerBiometricSignIn = true)
+        advanceUntilIdle()
+
+        vm.cancelBiometricReauth()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.biometricReauth)
+        coVerify(exactly = 0) { deviceGrantManager.enroll(any(), any()) }
+    }
 
     @Test
     fun `switching app lock on does not enroll when the server predates device grants`() =
@@ -965,7 +1023,7 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             assertTrue(vm.uiState.value.requireLocalAuth)
-            coVerify(exactly = 0) { deviceGrantManager.enroll(any()) }
+            coVerify(exactly = 0) { deviceGrantManager.enroll(any(), any()) }
         }
 
     @Test
@@ -979,7 +1037,7 @@ class SettingsViewModelTest {
         vm.setAppLock(enabled = true, offerBiometricSignIn = true)
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { deviceGrantManager.enroll(any()) }
+        coVerify(exactly = 0) { deviceGrantManager.enroll(any(), any()) }
     }
 
     @Test
@@ -1067,6 +1125,6 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             assertFalse(vm.uiState.value.requireLocalAuth)
-            coVerify(exactly = 0) { deviceGrantManager.enroll(any()) }
+            coVerify(exactly = 0) { deviceGrantManager.enroll(any(), any()) }
         }
 }

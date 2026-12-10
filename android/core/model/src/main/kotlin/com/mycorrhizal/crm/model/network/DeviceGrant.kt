@@ -5,9 +5,17 @@ import com.squareup.moshi.JsonClass
 
 // --- Issue #722 fully-biometric-login device grants (server half) ---
 
-/** POST /api/v1/auth/device/grants body — optional display label. */
+/**
+ * POST /api/v1/auth/device/grants body — optional display label, plus the re-authentication a
+ * grant needs outside the server's post-login window: the account password and, when TOTP is
+ * on, a live code. Null fields are omitted from the JSON.
+ */
 @JsonClass(generateAdapter = true)
-data class DeviceGrantCreateRequest(val label: String? = null)
+data class DeviceGrantCreateRequest(
+    val label: String? = null,
+    @Json(name = "current_password") val currentPassword: String? = null,
+    val code: String? = null
+)
 
 /**
  * POST /api/v1/auth/device/grants response. [token] is the one-time plaintext

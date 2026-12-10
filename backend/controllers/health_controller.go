@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -135,7 +136,7 @@ func readinessDatabase(c *gin.Context) ReadinessCheckDetail {
 	if !ok {
 		return ReadinessCheckDetail{Status: "failed", Reason: "no database handle"}
 	}
-	h := checkDatabaseHealth(db)
+	h := checkDatabaseHealth(c.Request.Context(), db)
 	if h.Status != "healthy" {
 		return ReadinessCheckDetail{Status: "failed", Reason: "database is unreachable"}
 	}
@@ -213,7 +214,7 @@ func HealthCheck(c *gin.Context) {
 	dbHealth := DatabaseHealth{Status: "unhealthy"}
 	var deep services.DeepHealth
 	if db != nil {
-		dbHealth = checkDatabaseHealth(db)
+		dbHealth = checkDatabaseHealth(c.Request.Context(), db)
 		deep = services.DeepHealthSnapshot(c.Request.Context(), db, cfg)
 	} else {
 		deep.Status = services.DeepStatusUnhealthy
@@ -259,7 +260,7 @@ func dbFromContext(c *gin.Context) (*gorm.DB, bool) {
 }
 
 // checkDatabaseHealth checks if the database is accessible and responsive
-func checkDatabaseHealth(db *gorm.DB) DatabaseHealth {
+func checkDatabaseHealth(ctx context.Context, db *gorm.DB) DatabaseHealth {
 	start := time.Now() // rawtime:allow elapsed-duration measurement for a latency/duration log or metric; the value is never compared to a stored instant, so a pinned clock adds nothing
 
 	sqlDB, err := db.DB()
@@ -271,7 +272,7 @@ func checkDatabaseHealth(db *gorm.DB) DatabaseHealth {
 	}
 
 	// Ping the database
-	err = sqlDB.Ping()
+	err = sqlDB.PingContext(ctx)
 	duration := time.Since(start).Milliseconds() // rawtime:allow elapsed-duration measurement for a latency/duration log or metric; the value is never compared to a stored instant, so a pinned clock adds nothing
 
 	if err != nil {

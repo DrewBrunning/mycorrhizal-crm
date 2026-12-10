@@ -443,16 +443,28 @@ const (
 	ReasonFeedEntityIdNotAllowed              ReasonCode = "feed_entity_id_not_allowed"
 
 	// Remaining contact/core-entity and request-validation errors (issue #2105).
-	ReasonAccountAttachmentQuotaReached         ReasonCode = "account_attachment_quota_reached"
-	ReasonAccountResourceQuotaReached           ReasonCode = "account_resource_quota_reached"
-	ReasonAdminErrorWindowInvalid               ReasonCode = "admin_error_window_invalid"
-	ReasonAttachmentFileMissing                 ReasonCode = "attachment_file_missing"
-	ReasonAttachmentFileTooLarge                ReasonCode = "attachment_file_too_large"
-	ReasonAttachmentInvalidID                   ReasonCode = "attachment_invalid_id"
-	ReasonAttachmentUnsupportedType             ReasonCode = "attachment_unsupported_type"
-	ReasonAuditEventPastRetention               ReasonCode = "audit_event_past_retention"
-	ReasonAuditUndoEntityUnsupported            ReasonCode = "audit_undo_entity_unsupported"
-	ReasonAuditUndoUpdateOnly                   ReasonCode = "audit_undo_update_only"
+	ReasonAccountAttachmentQuotaReached ReasonCode = "account_attachment_quota_reached"
+	ReasonAccountResourceQuotaReached   ReasonCode = "account_resource_quota_reached"
+	ReasonAdminErrorWindowInvalid       ReasonCode = "admin_error_window_invalid"
+	ReasonAttachmentFileMissing         ReasonCode = "attachment_file_missing"
+	ReasonAttachmentFileTooLarge        ReasonCode = "attachment_file_too_large"
+	ReasonAttachmentInvalidID           ReasonCode = "attachment_invalid_id"
+	ReasonAttachmentUnsupportedType     ReasonCode = "attachment_unsupported_type"
+	ReasonAuditEventPastRetention       ReasonCode = "audit_event_past_retention"
+	ReasonAuditUndoEntityUnsupported    ReasonCode = "audit_undo_entity_unsupported"
+	ReasonAuditUndoUpdateOnly           ReasonCode = "audit_undo_update_only"
+	// RFC 8628 device authorization (issue #3440). The poll errors carry the
+	// RFC error token in details.error as well.
+	ReasonAuthDeviceAuthPending                 ReasonCode = "auth_device_auth_pending"
+	ReasonAuthDeviceAuthSlowDown                ReasonCode = "auth_device_auth_slow_down"
+	ReasonAuthDeviceAuthDenied                  ReasonCode = "auth_device_auth_denied"
+	ReasonAuthDeviceAuthExpired                 ReasonCode = "auth_device_auth_expired"
+	ReasonAuthDeviceAuthInvalidGrant            ReasonCode = "auth_device_auth_invalid_grant"
+	ReasonAuthDeviceAuthUserCodeInvalid         ReasonCode = "auth_device_auth_user_code_invalid"
+	ReasonAuthDeviceAuthInvalidRequest          ReasonCode = "auth_device_auth_invalid_request"
+	ReasonAuthDeviceAuthInvalidClient           ReasonCode = "auth_device_auth_invalid_client"
+	ReasonAuthDeviceAuthInvalidScope            ReasonCode = "auth_device_auth_invalid_scope"
+	ReasonAuthDeviceAuthUnsupportedGrantType    ReasonCode = "auth_device_auth_unsupported_grant_type"
 	ReasonAuthInteractiveSessionRequired        ReasonCode = "auth_interactive_session_required"
 	ReasonAuthLoginRequestInvalid               ReasonCode = "auth_login_request_invalid"
 	ReasonAuthPasskeyRemovalVerifyOther         ReasonCode = "auth_passkey_removal_verify_other" // #nosec G101 -- reason code, not a credential
@@ -953,6 +965,16 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonAuditEventPastRetention:               {Template: "This audit event is past its retention window and can no longer be undone", Params: nil},
 	ReasonAuditUndoEntityUnsupported:            {Template: "undo is not supported for {entity_type}", Params: []string{"entity_type"}},
 	ReasonAuditUndoUpdateOnly:                   {Template: "undo supports update events only", Params: nil},
+	ReasonAuthDeviceAuthPending:                 {Template: "Waiting for the sign-in to be approved", Params: nil},
+	ReasonAuthDeviceAuthSlowDown:                {Template: "Polling too fast; wait {interval} s between requests", Params: []string{"interval"}},
+	ReasonAuthDeviceAuthDenied:                  {Template: "The sign-in request was denied", Params: nil},
+	ReasonAuthDeviceAuthExpired:                 {Template: "The sign-in request expired; start again", Params: nil},
+	ReasonAuthDeviceAuthInvalidGrant:            {Template: "This sign-in request is not valid or was already used", Params: nil},
+	ReasonAuthDeviceAuthUserCodeInvalid:         {Template: "That code is not valid or has expired", Params: nil},
+	ReasonAuthDeviceAuthInvalidRequest:          {Template: "The sign-in request has a missing, repeated or malformed parameter: {field}", Params: []string{"field"}},
+	ReasonAuthDeviceAuthInvalidClient:           {Template: "This app cannot authenticate as a client; send only its client_id", Params: nil},
+	ReasonAuthDeviceAuthInvalidScope:            {Template: "The requested access is not recognised: {scope}", Params: []string{"scope"}},
+	ReasonAuthDeviceAuthUnsupportedGrantType:    {Template: "This sign-in method is not supported", Params: nil},
 	ReasonAuthInteractiveSessionRequired:        {Template: "This endpoint requires an interactive session; API tokens cannot manage credentials", Params: nil},
 	ReasonAuthLoginRequestInvalid:               {Template: "{reason}", Params: []string{"reason"}},
 	ReasonAuthPasskeyRemovalVerifyOther:         {Template: "That is the passkey being removed. Verify with a different passkey.", Params: nil},

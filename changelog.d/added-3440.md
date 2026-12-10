@@ -1,0 +1,1 @@
+- **Sign in a native app with a short code** ([#3440](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3440)): an app or tool using the standard OAuth device flow (RFC 8628) shows a code you approve at `/device` with your password (and 2FA code); it gets a revocable API token with the access it asked for.
