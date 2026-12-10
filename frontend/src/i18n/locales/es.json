@@ -3102,7 +3102,8 @@
       "dropReasonLine_many": "{{count}} valores descartados: {{reason}}",
       "dropReasonLine_other": "{{count}} valores descartados: {{reason}}",
       "dropReasons": {
-        "invalid_value": "el valor no es válido para el campo nuevo"
+        "invalid_value": "el valor no es válido para el campo nuevo",
+        "multiple_values": "el valor es una lista que no encaja en el nuevo campo de valor único"
       },
       "droppedExamples": "Descartados (ID de registro): {{ids}}",
       "migratedExamples": "Migrados (ID de registro): {{ids}}",

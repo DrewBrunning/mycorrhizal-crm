@@ -22464,9 +22464,15 @@ components:
       description: >
         Breaking-change migration request. `mapping` keys are the old value's
         string form (strings unquoted, other scalars as JSON text); values are
-        the raw JSON value to write under the new definition. A value absent
-        from the mapping is attempted unchanged; values that do not validate
-        under the new definition are reported as dropped.
+        the raw JSON value to write under the new definition. A whole-value
+        mapping wins over coercion. Without one, a value is copied unchanged
+        where possible, or losslessly coerced: list elements are mapped
+        individually, a scalar becomes a one-element list under a multi
+        definition, a one-element list becomes its element under a single
+        definition, and a number/boolean becomes JSON text under a string/text
+        definition. Values that still do not validate are reported as dropped;
+        a multi-to-single change drops lists without exactly one element with
+        reason `multiple_values`.
       properties:
         new_definition:
           $ref: "#/components/schemas/FieldDefinitionInput"

@@ -1607,6 +1607,7 @@
     <string name="settings_custom_fields_migrate_preview_counts">Valeurs au total : %1$d. À migrer : %2$d. À abandonner : %3$d.</string>
     <string name="settings_custom_fields_migrate_preview_stale">La correspondance a changé. Actualisez l’aperçu avant d’appliquer.</string>
     <string name="settings_custom_fields_migrate_drop_reason_invalid_value">la valeur n’est pas valide pour le nouveau champ</string>
+    <string name="settings_custom_fields_migrate_drop_reason_multiple_values">la valeur est une liste qui ne convient pas au nouveau champ à valeur unique</string>
     <string name="settings_custom_fields_migrate_drop_reason_other">une autre raison</string>
     <string name="settings_custom_fields_migrate_dropped_examples">Abandonnés (ID d’enregistrement) : %1$s</string>
     <string name="settings_custom_fields_migrate_migrated_examples">Migrés (ID d’enregistrement) : %1$s</string>

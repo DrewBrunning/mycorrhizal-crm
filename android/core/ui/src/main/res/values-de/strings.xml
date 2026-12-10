@@ -1561,6 +1561,7 @@
     <string name="settings_custom_fields_migrate_preview_counts">Werte insgesamt: %1$d. Zu migrieren: %2$d. Zu verwerfen: %3$d.</string>
     <string name="settings_custom_fields_migrate_preview_stale">Die Zuordnung wurde geändert. Aktualisieren Sie die Vorschau, bevor Sie sie anwenden.</string>
     <string name="settings_custom_fields_migrate_drop_reason_invalid_value">der Wert ist für das neue Feld nicht gültig</string>
+    <string name="settings_custom_fields_migrate_drop_reason_multiple_values">der Wert ist eine Liste, die nicht zum neuen Feld mit einem Einzelwert passt</string>
     <string name="settings_custom_fields_migrate_drop_reason_other">ein anderer Grund</string>
     <string name="settings_custom_fields_migrate_dropped_examples">Verworfen (Datensatz-IDs): %1$s</string>
     <string name="settings_custom_fields_migrate_migrated_examples">Migriert (Datensatz-IDs): %1$s</string>

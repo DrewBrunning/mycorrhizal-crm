@@ -3102,7 +3102,8 @@
       "dropReasonLine_many": "{{count}} valeurs ignorées : {{reason}}",
       "dropReasonLine_other": "{{count}} valeurs ignorées : {{reason}}",
       "dropReasons": {
-        "invalid_value": "la valeur n’est pas valide pour le nouveau champ"
+        "invalid_value": "la valeur n’est pas valide pour le nouveau champ",
+        "multiple_values": "la valeur est une liste qui ne convient pas au nouveau champ à valeur unique"
       },
       "droppedExamples": "Ignorées (ID d’enregistrement) : {{ids}}",
       "migratedExamples": "Migrées (ID d’enregistrement) : {{ids}}",

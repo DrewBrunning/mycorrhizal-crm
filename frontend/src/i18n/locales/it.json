@@ -3102,7 +3102,8 @@
       "dropReasonLine_many": "{{count}} valori scartati: {{reason}}",
       "dropReasonLine_other": "{{count}} valori scartati: {{reason}}",
       "dropReasons": {
-        "invalid_value": "il valore non è valido per il nuovo campo"
+        "invalid_value": "il valore non è valido per il nuovo campo",
+        "multiple_values": "il valore è un elenco che non è adatto al nuovo campo a valore singolo"
       },
       "droppedExamples": "Scartati (ID record): {{ids}}",
       "migratedExamples": "Migrati (ID record): {{ids}}",

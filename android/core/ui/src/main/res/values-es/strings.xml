@@ -1607,6 +1607,7 @@
     <string name="settings_custom_fields_migrate_preview_counts">Valores en total: %1$d. A migrar: %2$d. A descartar: %3$d.</string>
     <string name="settings_custom_fields_migrate_preview_stale">La correspondencia cambió. Actualiza la vista previa antes de aplicar.</string>
     <string name="settings_custom_fields_migrate_drop_reason_invalid_value">el valor no es válido para el campo nuevo</string>
+    <string name="settings_custom_fields_migrate_drop_reason_multiple_values">el valor es una lista que no encaja en el nuevo campo de valor único</string>
     <string name="settings_custom_fields_migrate_drop_reason_other">otro motivo</string>
     <string name="settings_custom_fields_migrate_dropped_examples">Descartados (ID de registro): %1$s</string>
     <string name="settings_custom_fields_migrate_migrated_examples">Migrados (ID de registro): %1$s</string>

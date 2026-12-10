@@ -1,7 +1,7 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
-ksp = "2.3.11"
+ksp = "2.3.14"
 firebaseMessaging = "24.1.2"
 googleServices = "4.4.4"
 coreKtx = "1.15.0"
@@ -73,11 +73,11 @@ zxing = "3.5.3"
 # CodeQL (taint) + mobsfscan (manifest/intent/secret rules) for the Android
 # app. Applied to every module via the build-logic convention plugins.
 # Issue #1858: detekt 2.x is the only line that supports a JDK 25 build JVM
-# (1.23.x rejects it outright), and 2.0.0-alpha.6 is the newest release on the
-# Gradle Plugin Portal as of 2026-10-22 — the major-upgrade policy's
+# (1.23.x rejects it outright), and 2.0.0-alpha.7 is the newest release on the
+# Gradle Plugin Portal as of 2026-12-09 — the major-upgrade policy's
 # deliberate-on-an-alpha call is recorded in the PR that upgraded it. Revisit
 # when a stable 2.0 ships (track https://github.com/detekt/detekt/releases).
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 # Issue #722: Android local auth. androidx.biometric drives the biometric /
 # device-credential prompt (BiometricPrompt); its host requirement is a
 # FragmentActivity, so the app also carries fragment-ktx (MainActivity is
@@ -100,8 +100,8 @@ credentials = "1.6.0"
 # (15.x requires Kotlin 2.4). The Gradle plugin collects the release graph at
 # build time; the core module parses the generated JSON.
 aboutLibraries = "14.2.1"
-# Issue #1908: Compose-specific static analysis. 0.6.3+ is the line built
-# against detekt 2.0.0-alpha.6 (the pinned detekt), so it rides the existing
+# Issue #1908: Compose-specific static analysis. 0.6.10 is built against
+# detekt 2.0.0-alpha.7 (the pinned detekt), so it rides the existing
 # `./gradlew detekt` gate instead of adding the Android Lint variant.
 # Compatibility matrix: https://mrmans0n.github.io/compose-rules/detekt/
 composeRules = "0.6.10"
@@ -228,7 +228,7 @@ androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", ve
 androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "work" }
 androidx-hilt-work = { group = "androidx.hilt", name = "hilt-work", version.ref = "hiltNavigationCompose" }
 androidx-hilt-compiler = { group = "androidx.hilt", name = "hilt-compiler", version.ref = "hiltNavigationCompose" }
-androidx-startup = { group = "androidx.startup", name = "startup-runtime", version = "1.1.1" }
+androidx-startup = { group = "androidx.startup", name = "startup-runtime", version = "1.2.0" }
 # Issue #238: espresso 3.7.0 (androidTest) asks for concurrent-futures 1.2.0 and
 # work-runtime (main) pulls 1.1.0. :app pinned this entry until #2114 dropped the
 # declaration; no module declares it now. AGP aligns the androidTest runtime

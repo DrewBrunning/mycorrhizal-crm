@@ -298,16 +298,41 @@ func (e *e2eEnv) storedContact(id uint) models.Contact {
 	return c
 }
 
+// e2eNum reads an integer-valued JSON number. MCP SDK v1.9 decodes exact
+// integers as int64/json.Number instead of float64, so accept every shape the
+// client has produced across versions.
+func e2eNum(m map[string]any, key string) (int64, bool) {
+	switch v := m[key].(type) {
+	case float64:
+		return int64(v), true
+	case int64:
+		return v, true
+	case int:
+		return int64(v), true
+	case json.Number:
+		n, err := v.Int64()
+		return n, err == nil
+	}
+	return 0, false
+}
+
 // e2eID reads a numeric id. The contact and activity records use "id"; the
 // note record is the bare gorm model and uses "ID" (the REST shape).
 func e2eID(t *testing.T, m map[string]any, key string) uint {
 	t.Helper()
-	f, ok := m[key].(float64)
+	n, ok := e2eNum(m, key)
 	if !ok {
-		f, ok = m[strings.ToUpper(key)].(float64)
+		n, ok = e2eNum(m, strings.ToUpper(key))
 	}
 	require.True(t, ok, "%s missing in %v", key, m)
-	return uint(f)
+	return uint(n)
+}
+
+func e2eInt(t *testing.T, m map[string]any, key string) int64 {
+	t.Helper()
+	n, ok := e2eNum(m, key)
+	require.True(t, ok, "%s missing in %v", key, m)
+	return n
 }
 
 func e2eGiven(first string) map[string]any {
@@ -451,7 +476,7 @@ func TestMCPE2E_SDKClient(t *testing.T) {
 	t.Run("3 contact round trip with the REST entity shape", func(t *testing.T) {
 		created := e.ok(a, &e.userA, "create_contact", map[string]any{"card": e2eGiven("Zephyrine"), "crm": map[string]any{}})
 		contactID = e2eID(t, created.structured, "id")
-		assert.EqualValues(t, 1, created.structured["revision"])
+		assert.Equal(t, int64(1), e2eInt(t, created.structured, "revision"))
 		assert.Contains(t, created.structured, "card")
 		assert.Contains(t, created.structured, "crm")
 		assert.Equal(t, e.userA.ID, e.storedContact(contactID).UserID)
@@ -459,14 +484,14 @@ func TestMCPE2E_SDKClient(t *testing.T) {
 		got := e.ok(a, &e.userA, "get_contact", map[string]any{"id": contactID})
 		rec, _ := got.structured["contact"].(map[string]any)
 		require.NotNil(t, rec, "%v", got.structured)
-		assert.EqualValues(t, contactID, rec["id"])
-		assert.Equal(t, e.storedContact(contactID).Revision, int64(rec["revision"].(float64)))
+		assert.Equal(t, int64(contactID), e2eInt(t, rec, "id"))
+		assert.Equal(t, e.storedContact(contactID).Revision, e2eInt(t, rec, "revision"))
 
 		card := rec["card"].(map[string]any)
 		card["name"] = e2eGiven("Zephyra")["name"]
-		upd := e.ok(a, &e.userA, "update_contact", map[string]any{"id": contactID, "card": card, "crm": rec["crm"], "if_match": strconv.Itoa(int(rec["revision"].(float64)))})
-		assert.Greater(t, upd.structured["revision"], rec["revision"])
-		contactRev = strconv.Itoa(int(upd.structured["revision"].(float64)))
+		upd := e.ok(a, &e.userA, "update_contact", map[string]any{"id": contactID, "card": card, "crm": rec["crm"], "if_match": strconv.FormatInt(e2eInt(t, rec, "revision"), 10)})
+		assert.Greater(t, e2eInt(t, upd.structured, "revision"), e2eInt(t, rec, "revision"))
+		contactRev = strconv.FormatInt(e2eInt(t, upd.structured, "revision"), 10)
 		assert.Equal(t, "Zephyra", e.storedContact(contactID).Firstname)
 
 		fav := e.ok(a, &e.userA, "favourite_contact", map[string]any{"id": contactID})
@@ -484,7 +509,7 @@ func TestMCPE2E_SDKClient(t *testing.T) {
 	t.Run("3b notes and activities round trip", func(t *testing.T) {
 		n := e.ok(a, &e.userA, "create_note", map[string]any{"content": "attached " + e2eNoteCanary, "date": "2026-12-01T10:00:00Z", "contact_id": contactID})
 		attachedNoteID = e2eID(t, n.structured, "id")
-		assert.EqualValues(t, contactID, n.structured["contact_id"])
+		assert.Equal(t, int64(contactID), e2eInt(t, n.structured, "contact_id"))
 		loose := e.ok(a, &e.userA, "create_note", map[string]any{"content": "unassociated " + e2eNoteCanary, "date": "2026-12-02T10:00:00Z"})
 		looseNoteID = e2eID(t, loose.structured, "id")
 		assert.Nil(t, loose.structured["contact_id"], "an unassociated note has no contact")
@@ -672,7 +697,7 @@ func TestMCPE2E_SDKClient(t *testing.T) {
 			}
 		}
 		cad := e.ok(b, &e.userB, "run_cadence_report", map[string]any{})
-		assert.EqualValues(t, 0, cad.structured["total"])
+		assert.Equal(t, int64(0), e2eInt(t, cad.structured, "total"))
 
 		assert.Equal(t, before, e.countRows(), "B's attempts created and changed nothing")
 		assert.Equal(t, beforeContact, e.storedContact(aContact), "A's contact is untouched")
