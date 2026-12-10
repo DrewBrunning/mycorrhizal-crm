@@ -87,6 +87,27 @@ var Pinned = []Pin{
 	{Filename: "graph-connections.json", Method: "GET", Path: "/graph/connections", Status: "200"},
 	{Filename: "households-list.json", Method: "GET", Path: "/households", Status: "200"},
 	{Filename: "entities-list.json", Method: "GET", Path: "/entities", Status: "200"},
+	// Reminders, notes, occasions, shares, system events, notification health
+	// and MCP calls (issue #3509). Each list operation is pinned in both of its
+	// documented shapes — populated and empty — because an empty page is the
+	// case a client is most likely to crash on (absent vs []). Named examples
+	// keep both variants on the same operation.
+	{Filename: "reminders-list.json", Method: "GET", Path: "/reminders", Status: "200", Example: "populated"},
+	{Filename: "reminders-list-empty.json", Method: "GET", Path: "/reminders", Status: "200", Example: "empty"},
+	{Filename: "notes-list.json", Method: "GET", Path: "/notes", Status: "200", Example: "populated"},
+	{Filename: "notes-list-empty.json", Method: "GET", Path: "/notes", Status: "200", Example: "empty"},
+	{Filename: "occasions-upcoming.json", Method: "GET", Path: "/occasions/upcoming", Status: "200", Example: "populated"},
+	{Filename: "occasions-upcoming-empty.json", Method: "GET", Path: "/occasions/upcoming", Status: "200", Example: "empty"},
+	{Filename: "contact-shares-incoming.json", Method: "GET", Path: "/contact-shares/incoming", Status: "200", Example: "populated"},
+	{Filename: "contact-shares-incoming-empty.json", Method: "GET", Path: "/contact-shares/incoming", Status: "200", Example: "empty"},
+	{Filename: "contact-shares-outgoing.json", Method: "GET", Path: "/contact-shares/outgoing", Status: "200", Example: "populated"},
+	{Filename: "contact-shares-outgoing-empty.json", Method: "GET", Path: "/contact-shares/outgoing", Status: "200", Example: "empty"},
+	{Filename: "system-events-list.json", Method: "GET", Path: "/admin/system-events", Status: "200", Example: "populated"},
+	{Filename: "system-events-list-empty.json", Method: "GET", Path: "/admin/system-events", Status: "200", Example: "empty"},
+	{Filename: "notification-health.json", Method: "GET", Path: "/notifications/health", Status: "200", Example: "populated"},
+	{Filename: "notification-health-empty.json", Method: "GET", Path: "/notifications/health", Status: "200", Example: "empty"},
+	{Filename: "mcp-calls-list.json", Method: "GET", Path: "/mcp-calls", Status: "200", Example: "populated"},
+	{Filename: "mcp-calls-list-empty.json", Method: "GET", Path: "/mcp-calls", Status: "200", Example: "empty"},
 }
 
 // ManifestFilename is the generated index of every pinned fixture. The web

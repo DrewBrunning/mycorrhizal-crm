@@ -30,6 +30,18 @@ bug class (null-vs-absent, required-field crashes) this pins.
   (`GET /search`), `graph.json` (`GET /graph`), `graph-connections.json`
   (`GET /graph/connections`), `households-list.json` (`GET /households`),
   `entities-list.json` (`GET /entities`)
+- Reminders, notes, occasions, shares, system events, notification health and
+  MCP calls (issue #3509), each pinned in both its populated and empty shape:
+  `reminders-list.json`/`reminders-list-empty.json` (`GET /reminders`),
+  `notes-list.json`/`notes-list-empty.json` (`GET /notes`),
+  `occasions-upcoming.json`/`occasions-upcoming-empty.json`
+  (`GET /occasions/upcoming`), `contact-shares-incoming.json`
+  and `contact-shares-outgoing.json` (plus their `-empty` variants,
+  `GET /contact-shares/incoming` and `GET /contact-shares/outgoing`),
+  `system-events-list.json`/`system-events-list-empty.json`
+  (`GET /admin/system-events`), `notification-health.json`
+  and `notification-health-empty.json` (`GET /notifications/health`),
+  `mcp-calls-list.json`/`mcp-calls-list-empty.json` (`GET /mcp-calls`)
 - `manifest.json` — the generated index of every pinned fixture filename. It
   is not a response example; the web contract suite reads it to fail a
   generated fixture that has no consumer.

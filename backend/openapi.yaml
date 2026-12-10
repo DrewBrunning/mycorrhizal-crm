@@ -5568,6 +5568,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactShareListResponse"
+              examples:
+                populated:
+                  value:
+                    contact_shares:
+                      - id: 8a1e2c9e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                        created_at: "2026-12-01T10:00:00Z"
+                        updated_at: "2026-12-01T10:00:00Z"
+                        from_user_id: 2
+                        to_user_id: 1
+                        contact_display_name: Fixture Primary
+                        status: accepted
+                        responded_at: "2026-12-01T10:05:00Z"
+                    usernames:
+                      "2": fixture-sender
+                    total: 1
+                    next_cursor: ""
+                    limit: 25
+                empty:
+                  value:
+                    contact_shares: []
+                    usernames: {}
+                    total: 0
+                    next_cursor: ""
+                    limit: 25
   /contact-shares/outgoing:
     get:
       summary: List shares the authenticated user has sent
@@ -5592,6 +5616,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactShareListResponse"
+              examples:
+                populated:
+                  value:
+                    contact_shares:
+                      - id: 3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f
+                        created_at: "2026-12-02T11:00:00Z"
+                        updated_at: "2026-12-02T11:00:00Z"
+                        from_user_id: 1
+                        to_user_id: 2
+                        contact_display_name: Fixture Sibling
+                        status: pending
+                        responded_at: null
+                    usernames:
+                      "2": fixture-recipient
+                    total: 1
+                    next_cursor: ""
+                    limit: 25
+                empty:
+                  value:
+                    contact_shares: []
+                    usernames: {}
+                    total: 0
+                    next_cursor: ""
+                    limit: 25
   /contact-shares/{id}/accept:
     parameters:
       - name: id
@@ -6968,6 +7016,41 @@ paths:
                   limit: { type: integer }
                   sync:
                     $ref: "#/components/schemas/SyncInfo"
+              examples:
+                populated:
+                  value:
+                    notes:
+                      - ID: 24
+                        uuid: 2b6d4c1e-9a8f-4e7d-8c3b-5a1f6c0d9e11
+                        CreatedAt: "2026-12-01T18:00:00Z"
+                        UpdatedAt: "2026-12-01T18:00:00Z"
+                        DeletedAt: null
+                        content: Coffee with the fixture contact
+                        date: "2026-12-01T18:00:00Z"
+                        contact_id: 11
+                        revision: 3
+                      - ID: 25
+                        uuid: 7c2e5d3f-0b4a-4f8e-9d1c-6b2a7e8f9a0b
+                        CreatedAt: "2026-12-02T08:00:00Z"
+                        UpdatedAt: "2026-12-02T08:00:00Z"
+                        DeletedAt: null
+                        content: Unfiled fixture note
+                        date: "2026-12-02T08:00:00Z"
+                        contact_id: null
+                        revision: 1
+                    next_cursor: ""
+                    limit: 25
+                    sync:
+                      mode: incremental
+                      incremental:
+                        - notes
+                      full_resync:
+                        - circles
+                empty:
+                  value:
+                    notes: []
+                    next_cursor: ""
+                    limit: 25
     post:
       summary: Create an unassigned note
       operationId: createUnassignedNote
@@ -11898,6 +11981,28 @@ paths:
                     items:
                       $ref: "#/components/schemas/UpcomingOccasion"
                   days: { type: integer }
+              examples:
+                populated:
+                  value:
+                    occasions:
+                      - contact_id: 11
+                        contact_name: Fixture Primary
+                        source: birthday
+                        label: Birthday
+                        date: "2026-12-15"
+                        days_until: 6
+                      - contact_id: 12
+                        contact_name: Fixture Sibling
+                        source: obligation
+                        label: Holiday card
+                        date: "2026-12-20"
+                        days_until: 11
+                        kind: card
+                    days: 30
+                empty:
+                  value:
+                    occasions: []
+                    days: 30
 
   /occasion-obligations/card-list:
     get:
@@ -13040,6 +13145,42 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Reminder"
+              examples:
+                populated:
+                  value:
+                    reminders:
+                      - ID: 42
+                        CreatedAt: "2026-12-01T09:00:00Z"
+                        UpdatedAt: "2026-12-01T09:00:00Z"
+                        DeletedAt: null
+                        message: Call the fixture contact
+                        by_mail: true
+                        remind_at: "2026-12-15T17:00:00Z"
+                        recurrence: once
+                        reoccur_from_completion: false
+                        completed: false
+                        email_sent: false
+                        last_sent: null
+                        contact_id: 11
+                        revision: 1
+                      - ID: 43
+                        CreatedAt: "2026-12-02T09:00:00Z"
+                        UpdatedAt: "2026-12-02T09:00:00Z"
+                        DeletedAt: null
+                        message: Send the fixture holiday card
+                        by_mail: null
+                        remind_at: "2026-12-20T09:00:00Z"
+                        recurrence: yearly
+                        reoccur_from_completion: true
+                        completed: false
+                        email_sent: true
+                        last_sent: "2026-12-02T09:00:00Z"
+                        contact_id: 11
+                        occasion_obligation_id: 6f1c2c9e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                        revision: 2
+                empty:
+                  value:
+                    reminders: []
   /reminders/upcoming:
     get:
       summary: List upcoming (next 7 days) reminders
@@ -14966,23 +15107,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/McpCallList"
-              example:
-                items:
-                  - id: 12
-                    api_token_id: 3
-                    token_name: Claude Desktop
-                    credential_kind: api_token
-                    tool: search_contacts
-                    operation: searchAll
-                    result: succeeded
-                    reason_code: ""
-                    duration_ms: 18
-                    request_id: 7f0c2a64-3e8f-4b53-9d0e-5a1f6c0d9e11
-                    params_truncated: false
-                    response_truncated: false
-                    created_at: "2026-12-08T10:15:00Z"
-                next_cursor: ""
-                limit: 25
+              examples:
+                populated:
+                  value:
+                    items:
+                      - id: 12
+                        api_token_id: 3
+                        token_name: Claude Desktop
+                        credential_kind: api_token
+                        tool: search_contacts
+                        operation: searchAll
+                        result: succeeded
+                        reason_code: ""
+                        duration_ms: 18
+                        request_id: 7f0c2a64-3e8f-4b53-9d0e-5a1f6c0d9e11
+                        params_truncated: false
+                        response_truncated: false
+                        created_at: "2026-12-08T10:15:00Z"
+                      - id: 13
+                        api_token_id: null
+                        token_name: ""
+                        credential_kind: session
+                        tool: get_contact
+                        operation: getContact
+                        result: refused
+                        reason_code: not_found
+                        duration_ms: 4
+                        request_id: null
+                        params_truncated: false
+                        response_truncated: false
+                        created_at: "2026-12-08T10:20:00Z"
+                    next_cursor: ""
+                    limit: 25
+                empty:
+                  value:
+                    items: []
+                    next_cursor: ""
+                    limit: 25
         "400":
           description: An unknown result value, a malformed time bound or cursor, or an over-long tool filter.
           content:
@@ -15064,6 +15225,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserNotificationHealth"
+              examples:
+                populated:
+                  value:
+                    auto_disable_enabled: true
+                    failing_threshold: 3
+                    disable_threshold: 5
+                    email_bounce_handling: unavailable
+                    channels:
+                      - channel: email
+                        enabled: true
+                        state: ok
+                        consecutive_failures: 0
+                        last_success_at: "2026-12-08T06:00:00Z"
+                        last_failure_at: null
+                        reason: ""
+                        reason_params: {}
+                        disabled_at: null
+                        only_enabled_channel: true
+                        devices: []
+                      - channel: push
+                        enabled: true
+                        state: failing
+                        consecutive_failures: 3
+                        last_success_at: "2026-12-06T06:00:00Z"
+                        last_failure_at: "2026-12-08T06:00:00Z"
+                        reason: provider_unavailable
+                        reason_params: { status: 503 }
+                        disabled_at: null
+                        only_enabled_channel: false
+                        devices:
+                          - kind: web
+                            id: 7
+                            label: Fixture browser
+                            state: failing
+                            consecutive_failures: 3
+                            last_success_at: "2026-12-06T06:00:00Z"
+                            last_failure_at: "2026-12-08T06:00:00Z"
+                            reason: provider_unavailable
+                            reason_params: { status: 503 }
+                            disabled_at: null
+                empty:
+                  value:
+                    auto_disable_enabled: false
+                    failing_threshold: 3
+                    disable_threshold: 5
+                    email_bounce_handling: unavailable
+                    channels: []
   /notifications/health/reenable:
     post:
       summary: Re-enable a failing or disabled channel and send a test
@@ -17207,6 +17415,39 @@ paths:
                     items:
                       $ref: "#/components/schemas/SystemEvent"
                   total: { type: integer }
+              examples:
+                populated:
+                  value:
+                    system_events:
+                      - id: 91
+                        created_at: "2026-12-08T06:00:00Z"
+                        occurred_at: "2026-12-08T06:00:00Z"
+                        event_type: job_completed
+                        severity: info
+                        component: scheduler
+                        operation: reminder_dispatch
+                        duration_ms: 42
+                        result: success
+                        correlation_id: job:reminder_dispatch:9f1c2c9e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                        detail: "delivered=2"
+                      - id: 92
+                        created_at: "2026-12-08T06:05:00Z"
+                        occurred_at: "2026-12-08T06:05:00Z"
+                        event_type: notification_failed
+                        severity: warn
+                        component: notification
+                        operation: push_delivery
+                        duration_ms: 250
+                        result: failure
+                        correlation_id: job:reminder_dispatch:9f1c2c9e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                        error: provider unavailable
+                        detail: "channel=push"
+                        user_id: 1
+                    total: 2
+                empty:
+                  value:
+                    system_events: []
+                    total: 0
         "400":
           description: Invalid since/until timestamp.
           content:

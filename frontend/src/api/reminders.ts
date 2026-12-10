@@ -56,6 +56,20 @@ export interface CompletionsResponse {
   completions: ReminderCompletion[];
 }
 
+// Get all of the user's reminders (the backend returns them unpaginated)
+export async function listAllReminders(): Promise<Reminder[]> {
+  const response = await apiFetch(`${API_BASE_URL}/reminders`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  const data: RemindersResponse = await response.json();
+  return data.reminders || [];
+}
+
 // Get upcoming reminders (next 7 days or at least next 10 reminders)
 export async function getUpcomingReminders(): Promise<Reminder[]> {
   const response = await apiFetch(withViewerTimezone(`${API_BASE_URL}/reminders/upcoming`), {

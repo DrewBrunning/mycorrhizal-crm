@@ -21,6 +21,22 @@
     "graph.json",
     "graph-connections.json",
     "households-list.json",
-    "entities-list.json"
+    "entities-list.json",
+    "reminders-list.json",
+    "reminders-list-empty.json",
+    "notes-list.json",
+    "notes-list-empty.json",
+    "occasions-upcoming.json",
+    "occasions-upcoming-empty.json",
+    "contact-shares-incoming.json",
+    "contact-shares-incoming-empty.json",
+    "contact-shares-outgoing.json",
+    "contact-shares-outgoing-empty.json",
+    "system-events-list.json",
+    "system-events-list-empty.json",
+    "notification-health.json",
+    "notification-health-empty.json",
+    "mcp-calls-list.json",
+    "mcp-calls-list-empty.json"
   ]
 }

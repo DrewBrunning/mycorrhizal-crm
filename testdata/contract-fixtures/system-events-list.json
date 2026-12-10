@@ -1,0 +1,33 @@
+{
+  "system_events": [
+    {
+      "component": "scheduler",
+      "correlation_id": "job:reminder_dispatch:9f1c2c9e-8b3d-4c6a-9e2f-1a2b3c4d5e6f",
+      "created_at": "2026-12-08T06:00:00Z",
+      "detail": "delivered=2",
+      "duration_ms": 42,
+      "event_type": "job_completed",
+      "id": 91,
+      "occurred_at": "2026-12-08T06:00:00Z",
+      "operation": "reminder_dispatch",
+      "result": "success",
+      "severity": "info"
+    },
+    {
+      "component": "notification",
+      "correlation_id": "job:reminder_dispatch:9f1c2c9e-8b3d-4c6a-9e2f-1a2b3c4d5e6f",
+      "created_at": "2026-12-08T06:05:00Z",
+      "detail": "channel=push",
+      "duration_ms": 250,
+      "error": "provider unavailable",
+      "event_type": "notification_failed",
+      "id": 92,
+      "occurred_at": "2026-12-08T06:05:00Z",
+      "operation": "push_delivery",
+      "result": "failure",
+      "severity": "warn",
+      "user_id": 1
+    }
+  ],
+  "total": 2
+}
