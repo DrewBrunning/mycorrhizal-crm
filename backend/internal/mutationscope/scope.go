@@ -18,7 +18,10 @@
 // scope's --threshold-efficacy/--threshold-mcover floor is generated into
 // the same config from Efficacy/MutantCoverage below, so gremlins itself
 // exits non-zero on a regression (go-mutation.yml's per-scope job, not
-// report-only).
+// report-only). Every config also enables gremlins' INVERT_LOGICAL mutator
+// (&& <-> ||), which v0.6.0 disables by default; a decision written with the
+// wrong logical operator is exactly the kind of silent bug these scopes
+// exist to catch.
 //
 // Switch/case rule: every `switch { case cond: }` in a target file needs a
 // direct table test that reaches each clause. Go's cover profile records a
@@ -66,67 +69,57 @@ var Scopes = []Scope{
 		Name:           "atrest",
 		PackageDir:     "atrest",
 		Efficacy:       90,
-		MutantCoverage: 80,
-		Reason: "baseline 2026-09-15 (workers=4, timeout-coefficient=30, " +
-			"fresh test cache — see CLAUDE.md's gremlins-timeout trap): " +
-			"76 killed / 2 lived / 12 not covered / 0 timed out (efficacy " +
-			"97.4%, mcover 86.7%); floor set below the measured value to " +
-			"absorb a weaker CI runner, not because the package is " +
-			"expected to regress",
+		MutantCoverage: 81,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache): 89 killed / 4 " +
+			"lived / 14 not covered / 0 timed out (efficacy 95.7%, mcover 86.9%); " +
+			"floor set below measured to absorb CI-runner timeout variance. The " +
+			"remaining logical survivor is the equivalent `err != nil || master " +
+			"== nil` arm in BackupSigningKey (both branches return nil,nil when " +
+			"no key is configured); the new tests also pin malformed key-id " +
+			"rejection. Case-expression positions stay not covered because " +
+			"gremlins cannot attribute them (issue #3463).",
 	},
 	{
 		Name:           "database",
 		PackageDir:     "database",
-		Efficacy:       85,
-		MutantCoverage: 85,
-		Reason: "baseline 2026-09-15 (workers=4, timeout-coefficient=30): " +
-			"253 killed / 0 lived / 3 not covered / 0 timed out (efficacy " +
-			"100.0%, mcover 98.8%); floor set below measured to absorb " +
-			"CI-runner timeout variance on this package's real-sqlite tests " +
-			"(17m45s locally, all covered mutants killed)",
+		Efficacy:       95,
+		MutantCoverage: 94,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on the " +
+			"migration/upgrade and backup/restore paths: 314 killed / 0 lived / 2 " +
+			"not covered / 0 timed out (efficacy 100.0%, mcover 99.4%); floor " +
+			"ratcheted from the pre-INVERT_LOGICAL 85/85 measurement and set " +
+			"below measured to absorb CI-runner timeout variance",
 	},
 	{
 		Name:           "controllers-delete-cascade",
 		PackageDir:     "controllers",
 		TargetFiles:    []string{"admin_user_controller.go", "user_delete_cascade.go"},
-		Efficacy:       90,
-		MutantCoverage: 90,
-		Reason: "baseline 2026-09-15 (workers=4, timeout-coefficient=30, " +
-			"fresh test cache — see CLAUDE.md's gremlins-timeout trap) on " +
-			"DeleteContact/DeleteUser's two canonical cascade-checklist " +
-			"files (CLAUDE.md backend trap 6): 229 killed / 0 lived / 5 not " +
-			"covered / 0 timed out (efficacy 100.0%, mcover 97.9%); floor " +
-			"set below measured to absorb CI-runner timeout variance " +
-			"(6m26s locally, all covered mutants killed). Issue #972 " +
-			"extracted the shared cascade body itself into " +
-			"user_delete_cascade.go (called from admin_user_controller." +
-			"go's DeleteUser, now also from user_controller.go's " +
-			"DeleteOwnAccount) and added that file here so the checklist " +
-			"this scope targets tracks where the mechanics actually " +
-			"live; a pure extraction with no behavior change, so the " +
-			"floor is carried forward rather than re-measured. Issue #1495 " +
-			"moved the contact half of the checklist (contact_controller." +
-			"go's deleteContactAssociations) into services/contact_delete." +
-			"go behind a declarative registry, so contact_controller.go " +
-			"left this scope; its mutation coverage is the " +
-			"services-delete-cascade scope below",
+		Efficacy:       95,
+		MutantCoverage: 93,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on " +
+			"DeleteContact/DeleteUser's two canonical cascade-checklist files " +
+			"(CLAUDE.md backend trap 6): 156 killed / 0 lived / 2 not covered / 0 " +
+			"timed out (efficacy 100.0%, mcover 98.7%); floor ratcheted from the " +
+			"pre-INVERT_LOGICAL 90/90 measurement and set below measured to " +
+			"absorb CI-runner timeout variance",
 	},
 	{
 		Name:           "services-delete-cascade",
 		PackageDir:     "services",
 		TargetFiles:    []string{"contact_delete.go"},
-		Efficacy:       90,
-		MutantCoverage: 90,
-		Reason: "baseline 2026-10-06 (issue #1495, workers=4, timeout-" +
-			"coefficient=30, cold test cache — see CLAUDE.md's gremlins-" +
-			"timeout trap) on the contact delete-cascade registry runner " +
-			"(services/contact_delete.go, ADR 0035): 6 killed / 0 lived / " +
-			"0 not covered / 0 timed out (efficacy 100.0%, mcover 100.0%); " +
-			"floor set at 90 to match controllers-delete-cascade. Few " +
-			"mutants because the table list is data, not code — the " +
-			"registry's own content is pinned by the completeness, " +
-			"mode-vs-model and per-step failure tests, which mutation " +
-			"testing cannot see",
+		Efficacy:       95,
+		MutantCoverage: 95,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on the contact " +
+			"delete-cascade registry runner (services/contact_delete.go, ADR " +
+			"0035): 18 killed / 0 lived / 0 not covered / 0 timed out (efficacy " +
+			"100.0%, mcover 100.0%); floor set below measured. Few mutants " +
+			"because the table list is data, not code; the registry's content is " +
+			"pinned by the completeness, mode-vs-model and per-step failure " +
+			"tests, which mutation testing cannot see",
 	},
 	{
 		Name:       "services-import",
@@ -142,15 +135,18 @@ var Scopes = []Scope{
 			"monica_import_session.go",
 			"source_import_session.go",
 		},
-		Efficacy:       85,
-		MutantCoverage: 80,
-		Reason: "baseline 2026-09-15 (workers=4, timeout-coefficient=30) on " +
-			"the import-source ingestion files (meerkat/monica/generic " +
-			"source import + field-mapping + grouping): 727 killed / 0 " +
-			"lived / 30 not covered / 0 timed out (efficacy 100.0%, mcover " +
-			"96.0%); floor set below measured to absorb CI-runner timeout " +
-			"variance on this large, slow-compiling file set (31m41s " +
-			"locally, all covered mutants killed)",
+		Efficacy:       95,
+		MutantCoverage: 92,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on the " +
+			"import-source ingestion files (meerkat/monica/generic source import " +
+			"+ field-mapping + grouping): 977 killed / 0 lived / 27 not covered / " +
+			"0 timed out (efficacy 100.0%, mcover 97.3%); floor ratcheted from " +
+			"the pre-INVERT_LOGICAL 85/80 measurement and set below measured to " +
+			"absorb CI-runner timeout variance. The new Meerkat/Monica " +
+			"CountActive tests pin both expiry bounds. The remaining logical " +
+			"mutants sit on `case` expressions, which gremlins coverage cannot " +
+			"attribute (issue #3463)",
 	},
 	{
 		Name:       "services-backfill",
@@ -160,20 +156,19 @@ var Scopes = []Scope{
 			"hobby_preference_backfill.go",
 		},
 		Efficacy:       95,
-		MutantCoverage: 90,
-		Reason: "baseline 2026-10-24 (issue #1946, workers=4, timeout-" +
-			"coefficient=30, cold test cache, gremlins v0.6.0): 62 killed / " +
-			"0 lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover " +
-			"100.0%, 3m4s). The one-shot v1.5.0 startup rewrites that run " +
-			"once and then never again: gift_date_backfill.go normalizes " +
-			"pre-#1823 gift instants to UTC calendar days in the reminder " +
-			"zone (soft-deleted rows included, ledger-gated), and " +
-			"hobby_preference_backfill.go losslessly moves deprecated hobby " +
-			"Preferences into Card.PersonalInfo + PersonalInfoMeta (or " +
-			"recategorizes dislikes in place). A flipped condition here " +
-			"silently rewrites or drops contact data and, because of the " +
-			"ledger, never runs again to repair it. Floor set below " +
-			"measured to absorb CI-runner timeout variance",
+		MutantCoverage: 95,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache): 68 killed / 0 " +
+			"lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover " +
+			"100.0%). The one-shot v1.5.0 startup rewrites that run once and then " +
+			"never again: gift_date_backfill.go normalizes pre-#1823 gift " +
+			"instants to UTC calendar days in the reminder zone (soft-deleted " +
+			"rows included, ledger-gated), and hobby_preference_backfill.go " +
+			"losslessly moves deprecated hobby Preferences into Card.PersonalInfo " +
+			"+ PersonalInfoMeta (or recategorizes dislikes in place). A flipped " +
+			"condition here silently rewrites or drops contact data and, because " +
+			"of the ledger, never runs again to repair it. Floor set below " +
+			"measured",
 	},
 	{
 		Name:           "vcard3",
@@ -236,37 +231,29 @@ var Scopes = []Scope{
 		PackageDir:     "middleware",
 		TargetFiles:    []string{"auth.go", "admin.go", "idempotency.go", "login_lockout.go"},
 		Efficacy:       95,
-		MutantCoverage: 93,
-		Reason: "baseline 2026-10-06 (issue #1491; workers=4, " +
-			"timeout-coefficient=30, cold test cache, gremlins v0.6.0) on " +
-			"auth.go (JWT/API-token/purpose-claim decisions), admin.go, " +
-			"idempotency.go and login_lockout.go: 69 killed / 0 lived / 1 " +
-			"not covered / 0 timed out (efficacy 100.0%, mcover 98.6%, " +
-			"28s). The one uncovered mutant is a const-arithmetic " +
-			"expression in idempotency.go. Measured on main without the " +
-			"open rejection-arm tests of PR #1511, so the number is if " +
-			"anything pessimistic. gremlins v0.6.0 does not delete `if !ok` " +
-			"arms or SQL filters, only comparison/arithmetic/increment " +
-			"mutants; floor set 5+ points below measured to absorb " +
-			"CI-runner timeout variance",
+		MutantCoverage: 95,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on auth.go " +
+			"(JWT/API-token/purpose-claim decisions), admin.go, idempotency.go " +
+			"and login_lockout.go: 71 killed / 0 lived / 0 not covered / 0 timed " +
+			"out (efficacy 100.0%, mcover 100.0%); floor ratcheted from the " +
+			"pre-INVERT_LOGICAL 95/93 measurement and set below measured to " +
+			"absorb CI-runner timeout variance",
 	},
 	{
 		Name:           "ssrf",
 		PackageDir:     "httputil",
 		Efficacy:       95,
-		MutantCoverage: 85,
-		Reason: "baseline 2026-10-06 (issue #1491; workers=4, " +
-			"timeout-coefficient=30, cold test cache, gremlins v0.6.0) on " +
-			"the SSRF guard (httputil: ipguard, safedial, fetch): first run " +
-			"32 killed / 1 lived / 3 not covered / 1 timed out; the " +
-			"survivor (buildImageClient 15s Timeout arithmetic) was killed " +
-			"by httputil/bounds_test.go, leaving 32 killed / 0 lived / 3 " +
-			"not covered / 2 timed out (efficacy 100.0%, mcover 91.4%, " +
-			"10s). The not-covered mutants are const-expression arithmetic " +
-			"(maxImageSize, DialTimeout) gremlins cannot attribute to a " +
-			"covered line; the values are pinned by direct assertions " +
-			"instead; floor set 5+ points below measured to absorb " +
-			"CI-runner timeout variance",
+		MutantCoverage: 88,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on the SSRF " +
+			"guard (httputil: ipguard, safedial, fetch): 40 killed / 0 lived / 3 " +
+			"not covered / 0 timed out (efficacy 100.0%, mcover 93.0%); floor " +
+			"ratcheted from the pre-INVERT_LOGICAL 95/85 measurement and set " +
+			"below measured. The new embeddedIPv4 tests kill every INVERT_LOGICAL " +
+			"survivor (6to4/NAT64 prefix chains); the not-covered mutants are " +
+			"const-expression arithmetic gremlins cannot attribute to a covered " +
+			"line",
 	},
 	{
 		Name:           "services-merge",
@@ -274,15 +261,14 @@ var Scopes = []Scope{
 		TargetFiles:    []string{"contact_merge_service.go", "duplicate_service.go"},
 		Efficacy:       95,
 		MutantCoverage: 82,
-		Reason: "baseline 2026-10-06 (issue #1491; workers=4, " +
-			"timeout-coefficient=30, cold test cache, gremlins v0.6.0) on " +
-			"contact_merge_service.go and duplicate_service.go " +
-			"(irreversible merge): 144 killed / 0 lived / 21 not covered / " +
-			"0 timed out (efficacy 100.0%, mcover 87.3%, 5m19s). The " +
-			"not-covered mutants are sort comparators over short slices, " +
-			"tx.Save/tx.Delete error arms and tie-break arms; no covered " +
-			"mutant survives; floor set 5+ points below measured to absorb " +
-			"CI-runner timeout variance",
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on " +
+			"contact_merge_service.go and duplicate_service.go (irreversible " +
+			"merge): 162 killed / 0 lived / 26 not covered / 0 timed out " +
+			"(efficacy 100.0%, mcover 86.2%); floor set below measured to absorb " +
+			"CI-runner timeout variance. The not-covered mutants are " +
+			"case-expression confidence branches, sort comparators over short " +
+			"slices, and tx.Save/tx.Delete error arms; no covered mutant survives",
 	},
 	{
 		Name:           "controllers-merge",
@@ -290,50 +276,49 @@ var Scopes = []Scope{
 		TargetFiles:    []string{"contact_merge_controller.go"},
 		Efficacy:       95,
 		MutantCoverage: 89,
-		Reason: "baseline 2026-10-06 (issue #1491; workers=4, " +
-			"timeout-coefficient=30, cold test cache, gremlins v0.6.0) on " +
-			"contact_merge_controller.go: 33 killed / 0 lived / 2 not " +
-			"covered / 0 timed out (efficacy 100.0%, mcover 94.3%, 1m25s); " +
-			"floor set 5+ points below measured to absorb CI-runner timeout " +
-			"variance",
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on " +
+			"contact_merge_controller.go: 35 killed / 0 lived / 2 not covered / 0 " +
+			"timed out (efficacy 100.0%, mcover 94.6%); floor set below measured " +
+			"to absorb CI-runner timeout variance",
 	},
 	{
 		Name:           "schedule-math",
 		PackageDir:     "services",
 		TargetFiles:    []string{"cadence_service.go", "reminder_service.go", "data_decay_service.go", "occasion_service.go"},
 		Efficacy:       95,
-		MutantCoverage: 90,
-		Reason: "baseline 2026-10-06 (issue #1491; workers=4, " +
-			"timeout-coefficient=30, cold test cache, gremlins v0.6.0) on " +
-			"cadence, reminder, data-decay and occasion date/threshold " +
-			"arithmetic: 243 killed / 0 lived / 11 not covered / 0 timed " +
-			"out (efficacy 100.0%, mcover 95.7%, 7m48s); floor set 5+ " +
-			"points below measured to absorb CI-runner timeout variance",
+		MutantCoverage: 91,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on cadence, " +
+			"reminder, data-decay and occasion date/threshold arithmetic: 296 " +
+			"killed / 0 lived / 11 not covered / 0 timed out (efficacy 100.0%, " +
+			"mcover 96.4%); floor set below measured to absorb CI-runner timeout " +
+			"variance",
 	},
 	{
 		Name:           "sync-reconcile",
 		PackageDir:     "services",
 		TargetFiles:    []string{"contact_sync_service.go"},
 		Efficacy:       95,
-		MutantCoverage: 80,
-		Reason: "baseline 2026-10-06 (issue #1491; workers=4, " +
-			"timeout-coefficient=30, cold test cache, gremlins v0.6.0) on " +
-			"contact_sync_service.go (reconcileContactSync, full-overwrite " +
-			"by design): 51 killed / 0 lived / 9 not covered / 0 timed out " +
-			"(efficacy 100.0%, mcover 85.0%, 2m27s); floor set 5+ points " +
-			"below measured to absorb CI-runner timeout variance",
+		MutantCoverage: 83,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on " +
+			"contact_sync_service.go (reconcileContactSync, full-overwrite by " +
+			"design): 56 killed / 0 lived / 7 not covered / 0 timed out (efficacy " +
+			"100.0%, mcover 88.9%); floor set below measured to absorb CI-runner " +
+			"timeout variance",
 	},
 	{
 		Name:           "carddav-backend",
 		PackageDir:     "carddav",
 		TargetFiles:    []string{"backend.go"},
 		Efficacy:       95,
-		MutantCoverage: 91,
-		Reason: "baseline 2026-10-06 (issue #1491; workers=4, " +
-			"timeout-coefficient=30, cold test cache, gremlins v0.6.0) on " +
-			"carddav/backend.go: 49 killed / 0 lived / 2 not covered / 0 " +
-			"timed out (efficacy 100.0%, mcover 96.1%, 19s); floor set 5+ " +
-			"points below measured to absorb CI-runner timeout variance",
+		MutantCoverage: 95,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on " +
+			"carddav/backend.go: 79 killed / 0 lived / 0 not covered / 0 timed " +
+			"out (efficacy 100.0%, mcover 100.0%); floor ratcheted from the " +
+			"pre-INVERT_LOGICAL 95/91 measurement and set below measured",
 	},
 	{
 		Name:           "caldav-backend",
@@ -341,11 +326,11 @@ var Scopes = []Scope{
 		TargetFiles:    []string{"backend.go"},
 		Efficacy:       95,
 		MutantCoverage: 85,
-		Reason: "baseline 2026-10-06 (issue #1491; workers=4, " +
-			"timeout-coefficient=30, cold test cache, gremlins v0.6.0) on " +
-			"caldav/backend.go: 56 killed / 0 lived / 6 not covered / 0 " +
-			"timed out (efficacy 100.0%, mcover 90.3%, 12s); floor set 5+ " +
-			"points below measured to absorb CI-runner timeout variance",
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache) on " +
+			"caldav/backend.go: 71 killed / 0 lived / 8 not covered / 0 timed out " +
+			"(efficacy 100.0%, mcover 89.9%); floor set below measured to absorb " +
+			"CI-runner timeout variance",
 	},
 	{
 		Name:       "services-auth",
@@ -358,14 +343,15 @@ var Scopes = []Scope{
 		},
 		Efficacy:       95,
 		MutantCoverage: 82,
-		Reason: "baseline 2026-10-09 (issue #1624, workers=4, timeout-" +
-			"coefficient=30, cold test cache, gremlins v0.6.0): 200 killed " +
-			"/ 0 lived / 29 not covered / 0 timed out (efficacy 100.0%, " +
-			"mcover 87.34%, 8m43s). The security-services leg — TOTP step " +
-			"window/replay, session expiry/rotation, password-reset token " +
-			"expiry/single-use, API-token scoping/expiry, WebAuthn " +
-			"sign-count, OIDC nonce/state, and feed bearer tokens. Floor " +
-			"set below measured to absorb CI-runner timeout variance",
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache): 260 killed / 0 " +
+			"lived / 42 not covered / 0 timed out (efficacy 100.0%, mcover " +
+			"86.1%). The security-services leg covers TOTP step window/replay, " +
+			"session expiry/rotation, password-reset token expiry/single-use, " +
+			"API-token scoping/expiry, WebAuthn sign-count, OIDC nonce/state, and " +
+			"feed bearer tokens. The remaining logical mutants sit on `case` " +
+			"expressions (deriveUsername, webauthn labels), which gremlins " +
+			"coverage cannot attribute (issue #3463). Floor set below measured",
 	},
 	{
 		Name:       "sensitivity-filter",
@@ -376,19 +362,16 @@ var Scopes = []Scope{
 			"contact_sync_service.go",
 		},
 		Efficacy:       95,
-		MutantCoverage: 88,
-		Reason: "baseline 2026-10-09 (issue #1624, workers=4, timeout-" +
-			"coefficient=30, cold test cache, gremlins v0.6.0): 237 killed " +
-			"/ 0 lived / 17 not covered / 0 timed out (efficacy 100.0%, " +
-			"mcover 93.31%, 9m4s). The `sensitivity = normal` / " +
-			"`!= secret` query filters that keep private/secret contacts " +
-			"off shared surfaces, at the services query sites (timeline " +
-			"feed, graph seeding, search, scoring, contact sync). NOTE: " +
-			"export_controller.go/account_bundle.go are the full-fidelity " +
-			"exceptions (they deliberately do NOT filter) so they are not " +
-			"mutation targets here; the share/sync read projections are " +
-			"the sensitivity-filter-records leg below. Floor set below " +
-			"measured to absorb CI-runner timeout variance",
+		MutantCoverage: 89,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache): 320 killed / 0 " +
+			"lived / 18 not covered / 0 timed out (efficacy 100.0%, mcover " +
+			"94.7%). The `sensitivity = normal` / `!= secret` query filters that " +
+			"keep private/secret contacts off shared surfaces, at the services " +
+			"query sites (timeline feed, graph seeding, search, scoring, contact " +
+			"sync). export_controller.go/account_bundle.go are the full-fidelity " +
+			"exceptions and not targets; the share/sync read projections are " +
+			"sensitivity-filter-records. Floor set below measured",
 	},
 	// Issue #3497: safety-critical files the issue #3463 audit found outside
 	// every scope. Each group is one authorization/ownership boundary or one
@@ -509,30 +492,16 @@ var Scopes = []Scope{
 			"contact_personal_info.go",
 		},
 		Efficacy:       95,
-		MutantCoverage: 90,
-		Reason: "baseline 2026-10-24 (issue #1946 re-measure of the " +
-			"issue #1624 §2 follow-up; workers=4, timeout-coefficient=30, " +
-			"cold test cache, gremlins v0.6.0): 122 killed / 0 lived / 0 " +
-			"not covered / 0 timed out (efficacy 100.0%, mcover 100.0%, " +
-			"1m7s). The share/sync read projections " +
-			"that enforce the sensitivity rule where contact shares and the " +
-			"CardDAV/CalDAV sync view actually build their payloads: " +
-			"models/contact_record.go's projectRelationshipEdges / " +
-			"projectPreferences / projectCustomFields (reached from " +
-			"RecordForContactFiltered, the shared path under " +
-			"contact_share_controller.go and RecordForContactForSync), " +
-			"models/field_selection.go's address filter, and — added by " +
-			"issue #1946 — models/contact_personal_info.go's per-entry " +
-			"personalInfo filter (filterSensitivePersonalInfo), its inbound " +
-			"counterpart (MergePersonalInfoFromRemote / " +
-			"matchPersonalInfoIndex, which re-attaches entries the remote " +
-			"never saw) and the stable-ID/dangling-metadata write path " +
-			"(ensurePersonalInfoIDs). The controller " +
-			"share/read entry points only thread an include_sensitive bool " +
-			"into these, so the filters themselves — the thing a flipped " +
-			"comparison would leak — live here. export/account_bundle/" +
-			"contact_map are the full-fidelity exceptions and are not " +
-			"targets. Floor set below measured to absorb CI-runner timeout " +
-			"variance",
+		MutantCoverage: 95,
+		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+			"workers=4, timeout-coefficient=30, cold test cache): 157 killed / 0 " +
+			"lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover " +
+			"100.0%). The share/sync read projections that enforce the " +
+			"sensitivity rule where contact shares and the CardDAV/CalDAV sync " +
+			"view build their payloads: contact_record.go projections, " +
+			"field_selection.go's address filter, and contact_personal_info.go's " +
+			"per-entry personalInfo filter, inbound remote merge, and stable-ID " +
+			"write path. Floor ratcheted from the pre-INVERT_LOGICAL 95/90 " +
+			"measurement and set below measured",
 	},
 }

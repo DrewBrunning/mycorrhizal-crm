@@ -541,6 +541,46 @@ func TestMonicaImportManager_CountActiveIsPerUser(t *testing.T) {
 	require.Positive(t, MaxMonicaImportSessionsPerUser, "the per-user session cap must be a positive number")
 }
 
+// TestMonicaImportSession_CountActiveRequiresBothExpiries mirrors the Meerkat
+// cap test: a session is live only while BOTH its sliding expiry and its
+// absolute hard expiry are in the future, and another user's session never
+// counts toward this user's quota.
+func TestMonicaImportSession_CountActiveRequiresBothExpiries(t *testing.T) {
+	monica.DisableRateLimitForTesting()
+	srv := mockMonica(t, mockMonicaOptions{})
+	defer srv.Close()
+
+	mgr := NewMonicaImportManager()
+	resp, appErr := mgr.Connect(context.Background(), 7,
+		models.MonicaConnectRequest{BaseURL: srv.URL, APIToken: monicaTestToken}, false)
+	require.Nil(t, appErr)
+	other, appErr := mgr.Connect(context.Background(), 8,
+		models.MonicaConnectRequest{BaseURL: srv.URL, APIToken: monicaTestToken}, false)
+	require.Nil(t, appErr)
+
+	now := Now()
+	mgr.mu.Lock()
+	s := mgr.sessions[resp.SessionID]
+	s.expiresAt = now.Add(time.Hour)
+	s.hardExpiry = now.Add(-time.Minute)
+	mgr.mu.Unlock()
+	assert.Equal(t, 0, mgr.CountActive(7), "a hard-expired session must not count even with a future sliding expiry")
+
+	mgr.mu.Lock()
+	s.expiresAt = now.Add(-time.Minute)
+	s.hardExpiry = now.Add(time.Hour)
+	mgr.mu.Unlock()
+	assert.Equal(t, 0, mgr.CountActive(7), "a sliding-expired session must not count even with a future hard expiry")
+
+	mgr.mu.Lock()
+	s.expiresAt = now.Add(time.Hour)
+	s.hardExpiry = now.Add(time.Hour)
+	mgr.mu.Unlock()
+	assert.Equal(t, 1, mgr.CountActive(7), "a fully live session counts once")
+	assert.Equal(t, 1, mgr.CountActive(8), "another user's live session counts only for that user")
+	mgr.Delete(other.SessionID)
+}
+
 func TestMonicaImportSession_CleanupExpiredRemovesSession(t *testing.T) {
 	monica.DisableRateLimitForTesting()
 	srv := mockMonica(t, mockMonicaOptions{})

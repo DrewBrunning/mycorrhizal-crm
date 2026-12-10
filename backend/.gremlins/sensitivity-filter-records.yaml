@@ -115,4 +115,7 @@ unleash:
         - ^webhook\.go$
     threshold:
         efficacy: 95
-        mutant-coverage: 90
+        mutant-coverage: 95
+mutants:
+    invert-logical:
+        enabled: true
