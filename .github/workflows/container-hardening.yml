@@ -33,9 +33,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main, "release/**"]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   schedule:
     - cron: '20 1 * * *' # 01:20 UTC nightly
@@ -69,7 +69,7 @@ permissions:
 
 jobs:
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -115,8 +115,9 @@ jobs:
           INFRA_CHANGED: ${{ steps.filter.outputs.infra }}
           WORKFLOWS_CHANGED: ${{ steps.filter.outputs.workflows }}
 
-      # Draft gate (item 1): image scans are the expensive part. `secret-scan`
-      # stays ungated so every push still gets the fast security scan.
+      # Run-heavy gate for non-draft runs: image scans are the expensive part.
+      # `secret-scan` is not behind this gate. Drafts never reach this `changes`
+      # job at all -- the job-level guard (issue #3551) skips it.
       - name: Resolve heavy-suite gate
         id: heavy
         run: |
@@ -145,7 +146,7 @@ jobs:
       security-events: write
       packages: read
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -228,7 +229,7 @@ jobs:
   # path-gated hardening job would miss. It does not need the built image.
   secret-scan:
     name: Secret scan (working tree)
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -273,7 +274,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository

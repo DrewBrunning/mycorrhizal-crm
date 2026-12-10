@@ -17,6 +17,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
     # A docs-only PR skips this workflow (no `Detect Changes` job queued for nothing);
     # docs/golden-fixtures/** is the one docs path that is test input (filters.yaml).
@@ -39,6 +40,7 @@ permissions:
 
 jobs:
   changes:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     permissions:
       contents: read
       pull-requests: read
@@ -79,7 +81,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.workflows == 'true' || needs.changes.outputs.shell == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.workflows == 'true' || needs.changes.outputs.shell == 'true')
 
     steps:
       - name: Checkout repository
@@ -281,3 +283,9 @@ jobs:
       # published as docs; a tag pushed on an unmerged commit is left out.
       - name: Test docs-release-tags script
         run: bash scripts/tests/docs-release-tags.test.sh
+
+      # Issue #3551: pins the draft-filter regression gate -- an unguarded job
+      # fails by file/job, a gated workflow missing ready_for_review (or a
+      # default event type) fails, and only the reasoned allowlist is exempt.
+      - name: Test draft-filter regression gate
+        run: bash .github/scripts/tests/check-draft-filters.test.sh
