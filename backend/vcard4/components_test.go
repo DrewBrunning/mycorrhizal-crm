@@ -53,6 +53,34 @@ func TestSplitComponentsHonorsEscapedSemicolon(t *testing.T) {
 	}
 }
 
+// TestUnescapeComponentTrailingBackslash covers an unpaired backslash at the
+// very end of a component. There is no following byte to unescape, so it must
+// be preserved rather than read past the end of the string.
+func TestUnescapeComponentTrailingBackslash(t *testing.T) {
+	t.Parallel()
+	cases := map[string]string{
+		`a\`:  `a\`,
+		`\`:   `\`,
+		`a\\`: `a\`,
+	}
+	for in, want := range cases {
+		if got := unescapeComponent(in); got != want {
+			t.Errorf("unescapeComponent(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestSplitComponentsTrailingBackslash(t *testing.T) {
+	t.Parallel()
+	// A trailing unpaired backslash is data, not an escape prefix: it must
+	// not swallow the end of the string or panic.
+	got := splitComponents(`a\`)
+	want := []string{`a\`}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("splitComponents(`a\\`) = %#v, want %#v", got, want)
+	}
+}
+
 func TestSplitComponentsEmptyTrailingFields(t *testing.T) {
 	t.Parallel()
 	value := ";;a;;"
