@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.mycorrhizal.crm.domain.repository.CustomLinkAction
+import com.mycorrhizal.crm.domain.repository.CustomLinkActionRepository
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -108,5 +109,55 @@ class CustomLinkActionsScreenTest {
         composeTestRule.onNodeWithText("Protocol (e.g. matrix)").assertIsDisplayed()
         composeTestRule.onNodeWithText("Cancel").performClick()
         composeTestRule.onNodeWithText("Protocol (e.g. matrix)").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the stateful screen lists, adds and deletes through its view model`() {
+        val repository = InMemoryCustomLinkActionRepository(mutableListOf(action()))
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                CustomLinkActionsScreen(
+                    onBack = {},
+                    viewModel = CustomLinkActionsViewModel(repository)
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("matrix — Open in Matrix").assertIsDisplayed()
+
+        composeTestRule.onNodeWithContentDescription("New action").performClick()
+        composeTestRule.onNodeWithText("Protocol (e.g. matrix)").performTextInput("signal")
+        composeTestRule.onNodeWithText("Label").performTextInput("Open in Signal")
+        composeTestRule.onNodeWithText("MIMETYPE").performTextInput("text/plain")
+        composeTestRule.onNodeWithText("Intent URI ({handle})")
+            .performTextInput("sgnl://open?value={handle}")
+        composeTestRule.onNode(hasText("Add") and hasClickAction()).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("signal — Open in Signal").assertIsDisplayed()
+        assertEquals(listOf("matrix", "signal"), repository.actions.map { it.protocol })
+
+        composeTestRule.onNodeWithContentDescription("Delete matrix — Open in Matrix")
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("matrix — Open in Matrix").assertDoesNotExist()
+        assertEquals(listOf("signal"), repository.actions.map { it.protocol })
+    }
+
+    private class InMemoryCustomLinkActionRepository(val actions: MutableList<CustomLinkAction>) :
+        CustomLinkActionRepository {
+        override suspend fun getForProtocol(protocol: String) =
+            actions.filter { it.protocol == protocol }
+
+        override suspend fun getAll(): List<CustomLinkAction> = actions.toList()
+
+        override suspend fun upsert(action: CustomLinkAction) {
+            actions += action
+        }
+
+        override suspend fun delete(action: CustomLinkAction) {
+            actions.remove(action)
+        }
     }
 }

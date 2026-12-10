@@ -24,6 +24,7 @@ import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.Reminder
 import com.mycorrhizal.crm.model.network.ReminderRecurrence
 import com.mycorrhizal.crm.model.util.DateFormat
+import com.mycorrhizal.crm.ui.LocalToday
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
@@ -423,5 +424,24 @@ class RemindersScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Call Dana").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a list item without an explicit today counts from the provided LocalToday`() {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalToday provides fixedToday) {
+                MycorrhizalTheme {
+                    ReminderListItem(
+                        reminder = Reminder(id = 1, message = "Call Dana", remindAt = dueIn(-1)),
+                        onClick = {},
+                        onComplete = {},
+                        onDelete = {},
+                        isCompleting = false
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("yesterday").assertIsDisplayed()
     }
 }

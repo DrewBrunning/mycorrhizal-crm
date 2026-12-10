@@ -315,6 +315,42 @@ class ReminderFormViewModelTest {
     }
 
     @Test
+    fun `every recurrence offsets the create-mode date from the injected today`() {
+        // Independent oracle (web's getDateForRecurrence), one case per branch:
+        // fixed today = 2026-03-07.
+        val expected = mapOf(
+            ReminderRecurrence.MONTHLY to "2026-04-07",
+            ReminderRecurrence.QUARTERLY to "2026-06-07",
+            ReminderRecurrence.SIX_MONTHS to "2026-09-07",
+            ReminderRecurrence.YEARLY to "2027-03-07"
+        )
+        val vm = createViewModel()
+
+        expected.forEach { (recurrence, date) ->
+            vm.onRecurrenceChange(recurrence)
+            assertEquals(recurrence, "${date}T00:00:00Z", vm.uiState.value.remindAt)
+        }
+    }
+
+    @Test
+    fun `a stay-in-touch prefill seeds the recurrence and its offset date`() {
+        // M24: the detail screen opens the form with message + recurrence prefilled.
+        val handle = SavedStateHandle(
+            mapOf(
+                "contactId" to 5,
+                "message" to "Catch up with Ada",
+                "recurrence" to ReminderRecurrence.QUARTERLY
+            )
+        )
+
+        val state = ReminderFormViewModel(reminderRepository, handle, clock).uiState.value
+
+        assertEquals("Catch up with Ada", state.message)
+        assertEquals(ReminderRecurrence.QUARTERLY, state.recurrence)
+        assertEquals("2026-06-07T00:00:00Z", state.remindAt)
+    }
+
+    @Test
     fun `changing recurrence in edit mode never overwrites the existing date`() = runTest(
         mainDispatcherRule.testDispatcher
     ) {
