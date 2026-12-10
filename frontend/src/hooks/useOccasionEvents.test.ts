@@ -13,6 +13,7 @@ import {
   updateOccasionEvent,
   updateOccasionEventAttendee,
 } from '../api/occasionEvents';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useOccasionEventAttendees, useOccasionEvents } from './useOccasionEvents';
 
@@ -39,7 +40,7 @@ vi.mock('../api/occasionEvents', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   for (const fn of [
     getOccasionEvents,
     getOccasionEvent,

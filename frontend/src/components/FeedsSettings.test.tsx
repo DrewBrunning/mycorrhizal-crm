@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import '../i18n/config';
 import type { Contact } from '../api/contacts';
 import { getContactsByUid } from '../api/contacts';
@@ -52,7 +53,7 @@ function feed(overrides: Partial<Feed> = {}): Feed {
 }
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(listFeeds).mockReset();
   vi.mocked(listFeeds).mockResolvedValue([feed()]);
   vi.mocked(createFeed).mockReset();

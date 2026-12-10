@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { request as apiRequest } from '@playwright/test';
+import type { SystemEventsResponse } from '../src/api/systemEvents';
 import type { SystemStatusResponse } from '../src/api/systemStatus';
 // Used only by the #3041 regression case below to pin a shipped regression palette.
 import { THEME_TOKENS } from '../src/themes/generated/tokens';
@@ -587,24 +588,23 @@ test.describe('status text and landmarks (#1792)', {
         component: 'scheduler',
         correlation_id: 'corr-1',
       };
-      await page.route('**/api/v1/admin/system-events?*', (route) =>
-        route.fulfill({
-          json: {
-            total: 3,
-            system_events: [
-              { ...base, id: 3, event_type: 'job_completed', severity: 'info', result: 'success' },
-              { ...base, id: 2, event_type: 'job_failed', severity: 'warn', result: 'skipped' },
-              {
-                ...base,
-                id: 1,
-                event_type: 'job_failed',
-                severity: 'error',
-                result: 'failure',
-                error: 'boom',
-              },
-            ],
+      const events = {
+        total: 3,
+        system_events: [
+          { ...base, id: 3, event_type: 'job_completed', severity: 'info', result: 'success' },
+          { ...base, id: 2, event_type: 'job_failed', severity: 'warn', result: 'skipped' },
+          {
+            ...base,
+            id: 1,
+            event_type: 'job_failed',
+            severity: 'error',
+            result: 'failure',
+            error: 'boom',
           },
-        }),
+        ],
+      } satisfies SystemEventsResponse;
+      await page.route('**/api/v1/admin/system-events?*', (route) =>
+        route.fulfill({ json: events }),
       );
       await gotoWithTheme(page, '/system-events', theme);
       await expect(page.getByRole('table')).toBeVisible();
@@ -838,15 +838,15 @@ test.describe('keyboard focus', {
     { width: 375, height: 800 },
     { width: 320, height: 256 },
   ];
-  const OBSCURED_ROUTES: Array<[string, string]> = [
-    ['dashboard', '/'],
-    ['settings', '/settings'],
-    ['activities', '/activities'],
-    ['occasions', '/occasions'],
+  const OBSCURED_ROUTES: Array<[string, string, RegExp]> = [
+    ['dashboard', '/', /dashboard/i],
+    ['settings', '/settings', /^settings$/i],
+    ['activities', '/activities', /^activities$/i],
+    ['occasions', '/occasions', /^occasions$/i],
   ];
 
   for (const viewport of OBSCURED_VIEWPORTS) {
-    for (const [name, route] of OBSCURED_ROUTES) {
+    for (const [name, route, readyHeading] of OBSCURED_ROUTES) {
       for (const direction of ['forward', 'backward'] as const) {
         test(`${name} at ${viewport.width}x${viewport.height}: no focused control is hidden under the app bar (${direction})`, async ({
           page,
@@ -854,6 +854,11 @@ test.describe('keyboard focus', {
           await page.setViewportSize(viewport);
           await page.emulateMedia({ reducedMotion: 'reduce' });
           await gotoWithTheme(page, route, 'light');
+          // Per-route readiness (issue #3468): the focus walk must not start
+          // while the route is still hydrating its heading/list, or a
+          // momentarily-covered control looks like a WCAG 2.4.11 failure.
+          await page.waitForLoadState('networkidle');
+          await expect(page.getByRole('heading', { level: 1, name: readyHeading })).toBeVisible();
           const walk = await walkTabOrder(page, MAX_TAB_STEPS, { direction });
           expect(obscuredStops(walk.stops)).toEqual([]);
         });

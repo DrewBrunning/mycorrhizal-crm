@@ -1,5 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { useOIDCConfig } from './useOIDCConfig';
 
 // This codebase's vitest setup does not auto-cleanup between tests.
@@ -12,7 +13,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
 });
 
 function fetchResponse(body: unknown, ok = true): Response {

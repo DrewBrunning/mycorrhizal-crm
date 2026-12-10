@@ -17,10 +17,13 @@
 // comment) in coverage/coverage-summary.json (vitest's `json-summary`
 // reporter, wired in vitest.config.ts) against the committed
 // frontend/coverage-baseline.json. A file whose coverage *drops* by more
-// than a small tolerance fails; a file that gains coverage, a brand-new
-// file, or a removed/renamed file are all fine as-is (a new file's coverage
-// is Codecov's patch-status job, not this ratchet's -- gating it twice would
-// just make the two disagree on some edge case and be confusing).
+// than a small tolerance fails; a removed/renamed file is fine as-is.
+//
+// Issue #3468: a file in coverage-summary.json with no baseline entry also
+// fails. Before this, 31 production files (AssistantActivitySettings.tsx,
+// api/mcpCalls.ts, DeviceGrantsSettings.tsx, utils/phoneFormat.ts, ...) were
+// invisible to the ratchet because "new" was never gated -- so they could sit
+// at 0% forever. Run `yarn coverage:ratchet:update` when adding a file.
 //
 // Baseline: frontend/coverage-baseline.json. Regenerate after an intentional
 // coverage change with `yarn coverage:ratchet:update` and commit the diff --
@@ -33,7 +36,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FRONTEND_ROOT = resolve(HERE, '..');
@@ -97,10 +100,10 @@ export function unitTolerancePct(tolerancePct, total) {
 /**
  * Pure comparison of the current per-file coverage against the committed
  * baseline. A file drops when any gated metric falls by more than
- * unitTolerancePct(tolerancePct, total) below its baseline value. A file with no
- * baseline entry (new) is not gated here -- that is Codecov's patch-status
- * job. A baseline file missing from `current` (deleted/renamed) is dropped
- * silently, not flagged.
+ * unitTolerancePct(tolerancePct, total) below its baseline value. A file in
+ * `current` with no baseline entry (new) is a violation: the baseline must be
+ * regenerated so the ratchet can see it (issue #3468). A baseline file missing
+ * from `current` (deleted/renamed) is dropped silently, not flagged.
  *
  * @param {{ tolerancePct: number, files: Record<string, Record<string, number>> }} baseline
  * @param {Record<string, Record<string, number>>} current
@@ -117,6 +120,9 @@ export function compareCoverage(baseline, current) {
     const now = current[name];
 
     if (base === undefined) {
+      violations.push(
+        `${name}: missing from coverage-baseline.json -- run \`yarn coverage:ratchet:update\` and commit the baseline`,
+      );
       rows.push({ name, status: 'new' });
       continue;
     }
@@ -312,6 +318,9 @@ function readBaselineOrDefault() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Compare through pathToFileURL: a checkout path containing spaces or other
+// URL-special characters makes the raw `file://${argv[1]}` string differ from
+// import.meta.url, which silently skipped main() (issue #3468).
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   main();
 }

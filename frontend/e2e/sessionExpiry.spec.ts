@@ -33,17 +33,11 @@ test.describe('Session expiry', () => {
       await expect(dialog).toBeVisible({ timeout: 10000 });
       await dialog.getByLabel(/content/i).fill(noteContent);
 
-      // Simulate the session having expired server-side: the next POST to
-      // create the note comes back 401, as if the httpOnly auth cookie had
-      // just expired. Every other request (login, etc.) passes through to
-      // the real backend untouched.
-      await page.route('**/api/v1/contacts/*/notes', async (route) => {
-        if (route.request().method() === 'POST') {
-          await route.fulfill({ status: 401, contentType: 'application/json', body: '{}' });
-        } else {
-          await route.continue();
-        }
-      });
+      // Simulate the session having expired server-side by dropping the auth
+      // cookie (issue #3468). The real backend's 401 envelope is what the
+      // client parses -- a hand-stubbed `'{}'` exercised neither its body nor
+      // its Content-Type.
+      await page.context().clearCookies();
 
       await dialog.getByRole('button', { name: /^save$/i }).click();
 
@@ -70,9 +64,7 @@ test.describe('Session expiry', () => {
       await expect(dialog).toBeVisible();
       await expect(dialog.getByLabel(/content/i)).toHaveValue(noteContent);
 
-      // The interception only fails the very first Save attempt; a real
-      // retry now goes to the real (re-authenticated) backend.
-      await page.unroute('**/api/v1/contacts/*/notes');
+      // A real retry now goes to the real (re-authenticated) backend.
       await dialog.getByRole('button', { name: /^save$/i }).click();
       await expect(dialog).toBeHidden();
       await expect(page.getByText(noteContent)).toBeVisible({ timeout: 10000 });
@@ -84,14 +76,18 @@ test.describe('Session expiry', () => {
   test('a 401 on a background load shows a passive banner, not a blocking prompt', async ({
     page,
   }) => {
-    await page.route(
-      (url) => url.pathname === '/api/v1/dashboard',
-      async (route) => {
-        await route.fulfill({ status: 401, contentType: 'application/json', body: '{}' });
-      },
-    );
-
     await page.goto('/');
+    await expect(page.getByRole('heading', { name: /dashboard/i })).toBeVisible();
+
+    // Load the app authenticated, then expire the cookie and re-enter the
+    // dashboard through client-side navigation so its background GET hits the
+    // real backend's 401 envelope (issue #3468). A full reload would run the
+    // app's auth bootstrap instead and land on /login.
+    await page.context().clearCookies();
+    const nav = page.getByRole('navigation');
+    await nav.getByRole('link', { name: /contacts/i }).click();
+    await expect(page.getByRole('heading', { name: /contacts/i }).first()).toBeVisible();
+    await nav.getByRole('link', { name: /dashboard/i }).click();
 
     // A non-modal notice in the main content -- not the re-authentication
     // dialog -- and its Sign in action is right there (issue #1793).

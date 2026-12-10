@@ -9,6 +9,7 @@ import {
   getGifts,
   updateGift,
 } from '../api/gifts';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useGifts } from './useGifts';
 
@@ -30,7 +31,7 @@ vi.mock('../api/gifts', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getGifts).mockReset();
   vi.mocked(createGift).mockReset();
   vi.mocked(updateGift).mockReset();

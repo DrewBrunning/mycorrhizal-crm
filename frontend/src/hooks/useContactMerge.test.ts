@@ -5,6 +5,7 @@ import {
   commitContactMerge,
   previewContactMerge,
 } from '../api/contactMerge';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useContactMerge } from './useContactMerge';
 
@@ -24,7 +25,7 @@ vi.mock('../api/contactMerge', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(previewContactMerge).mockReset();
   vi.mocked(commitContactMerge).mockReset();
 });

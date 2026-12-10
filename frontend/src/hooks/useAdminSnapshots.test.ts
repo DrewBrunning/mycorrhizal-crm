@@ -2,6 +2,7 @@
 // share one shape — a request-id guard against stale responses, a loading flag
 // that only the newest request may clear, and an error string that a refresh
 // resets — so one parameterized suite exercises all of them.
+
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { runDiagnostics } from '../api/diagnostics';
@@ -9,6 +10,7 @@ import { getErrorAggregation } from '../api/errorAggregation';
 import { getNotificationChannelHealth } from '../api/notificationHealth';
 import { getSubsystemHealth } from '../api/subsystemHealth';
 import { getSystemStatus } from '../api/systemStatus';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useDiagnostics } from './useDiagnostics';
 import { useErrorAggregation } from './useErrorAggregation';
@@ -28,7 +30,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   for (const c of cases) c.api.mockReset();
 });
 

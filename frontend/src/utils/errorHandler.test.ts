@@ -2,6 +2,7 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import i18n from '../i18n/config';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { getErrorMessage, getErrorMessageOr, handleError, handleFetchError } from './errorHandler';
 import { UserFacingError } from './userFacingError';
 
@@ -78,7 +79,7 @@ test('returns string errors verbatim and a fallback for non-errors', () => {
 });
 
 test('handleError logs the operation, code and request id, then notifies', () => {
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = silenceAppConsoleErrors();
   const showError = vi.fn();
   const error = new ApiError('Contact not found', 'NOT_FOUND', 404, undefined, 'req-42');
 
@@ -97,7 +98,7 @@ test('handleError logs the operation, code and request id, then notifies', () =>
 });
 
 test('handleError still logs a SESSION_EXPIRED 401 but never raises a second toast', () => {
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = silenceAppConsoleErrors();
   const showError = vi.fn();
   const error = new ApiError('Session expired', 'SESSION_EXPIRED', 401);
 
@@ -110,7 +111,7 @@ test('handleError still logs a SESSION_EXPIRED 401 but never raises a second toa
 });
 
 test('handleError with silent skips logging but still notifies', () => {
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = silenceAppConsoleErrors();
   const showError = vi.fn();
 
   const message = handleError(
@@ -125,7 +126,7 @@ test('handleError with silent skips logging but still notifies', () => {
 });
 
 test('handleError without a notifier still logs and returns the message', () => {
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = silenceAppConsoleErrors();
 
   expect(handleError(new Error('Boom'), { operation: 'loading' })).toBe(
     i18n.t('common.unexpectedError'),
@@ -139,7 +140,7 @@ test('handleError without a notifier still logs and returns the message', () => 
 });
 
 test('handleFetchError logs and returns the user-facing network message', () => {
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = silenceAppConsoleErrors();
   setOnline(true);
 
   const message = handleFetchError(new TypeError('Failed to fetch'), 'fetching contacts');
@@ -176,7 +177,7 @@ test('an empty UserFacingError falls back instead of showing a blank message (#2
 });
 
 test('a non-Error value logs no raw message (#2920)', () => {
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = silenceAppConsoleErrors();
 
   expect(handleError({ detail: 'x' }, { operation: 'loading' })).toBe(
     i18n.t('common.unexpectedError'),

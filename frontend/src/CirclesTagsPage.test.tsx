@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import './i18n/config';
 import { getCardDAVSyncScope } from './api/carddavSyncScope';
 import {
@@ -33,6 +34,9 @@ const getScopeMock = vi.mocked(getCardDAVSyncScope);
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  // The console-error spy installed by silenceAppConsoleErrors() must not
+  // survive the test (issue #3468).
+  vi.restoreAllMocks();
 });
 
 vi.mock('./api/circles', async (importOriginal) => {
@@ -672,7 +676,7 @@ test('circle detail surfaces a timeline load error and can load more', async () 
 test('circle detail shows an error when the timeline fails to load', async () => {
   listCirclesMock.mockResolvedValue(circlesResponse());
   vi.mocked(getCircleTimeline).mockRejectedValue(new UserFacingError('timeline down'));
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
 
   renderPage();
   await screen.findByText('Book Club');

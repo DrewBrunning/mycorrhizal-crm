@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import './i18n/config';
 import ActivitiesPage from './ActivitiesPage';
 import { AnnouncerProvider } from './context/AnnouncerContext';
@@ -19,6 +20,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 interface RouteHandler {
@@ -649,7 +651,7 @@ test('a 412 on delete shows the conflict dialog and keeps the edit open', async 
 
 test('a non-412 failure on save or delete logs and shows no conflict dialog', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true);
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleError = silenceAppConsoleErrors();
   const failure = { error: { code: 'INTERNAL', message: 'boom' } };
   mockFetchRoutes([
     {

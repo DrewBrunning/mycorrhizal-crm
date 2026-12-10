@@ -8,8 +8,10 @@
 // Every API call is replaced by a promise that never settles, so the only
 // values a hook can have shown are its first render and what its mount effect
 // synchronously does.
+
 import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { useActivities } from './useActivities';
 import { useAudit } from './useAudit';
 import { useCircles } from './useCircles';
@@ -36,7 +38,7 @@ afterEach(() => {
 
 // Some hooks log the unauthenticated fetch failure; keep the output quiet.
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
 });
 
 // Replaces every exported function of an API module with one that never settles.

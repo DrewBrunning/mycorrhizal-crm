@@ -227,14 +227,20 @@ test.describe('Shared read-only user guard', () => {
       }
     });
 
-  test('a browser write to an account setting never reaches the server and fails the test', async ({
+  test('a browser write to an account setting never reaches the server and is recorded by the guard', async ({
     page,
+    guardViolations,
   }) => {
-    // test.fail() inverts the verdict: this passes only if the guard in
-    // fixtures.ts' `context` override records the write and fails the test.
-    test.fail();
     await page.goto('/');
+    // The fetch rejects because the guard aborts it before the request leaves
+    // the browser.
     expect(await patchLanguage(page)).toBe('blocked');
+    // Assert the guard's own evidence, not merely "something failed". The
+    // old test.fail() passed on any failure, including a typo in the probe
+    // (issue #3468).
+    expect(guardViolations).toEqual([`PATCH ${API_BASE_URL}/users/language`]);
+    // Clear it so the context fixture's teardown assertion sees a clean guard.
+    guardViolations.length = 0;
   });
 
   test('reads of account settings are unaffected', async ({ page }) => {

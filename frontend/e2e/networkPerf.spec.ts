@@ -1,3 +1,5 @@
+import type { GraphResponse } from '../src/types/graph';
+import { GRAPH_RENDER_NODE_CEILING } from '../src/utils/graphBudget';
 import { expect, test } from './fixtures';
 
 const GRAPH_ROUTE = '**/api/v1/graph*';
@@ -17,8 +19,8 @@ const GRAPH_ROUTE = '**/api/v1/graph*';
  * the real cliff is and keeps the ceiling honest.
  */
 
-// Keep in sync with src/utils/graphBudget.ts.
-const NODE_CEILING = 2000;
+// Imported rather than copied so the spec and the app cannot drift (issue #3468).
+const NODE_CEILING = GRAPH_RENDER_NODE_CEILING;
 
 // Same reasoning as networkGraphScale.spec.ts's DECISION_TIMEOUT: the
 // over-ceiling stub renders the notice *and* the always-mounted list view (one
@@ -44,7 +46,7 @@ interface StubEdge {
   label: string;
 }
 
-function buildGraph(contactCount: number): { nodes: StubNode[]; edges: StubEdge[] } {
+function buildGraph(contactCount: number) {
   const nodes: StubNode[] = [];
   const edges: StubEdge[] = [];
   for (let i = 0; i < contactCount; i++) {
@@ -59,7 +61,9 @@ function buildGraph(contactCount: number): { nodes: StubNode[]; edges: StubEdge[
       });
     }
   }
-  return { nodes, edges };
+  // Ties the synthetic stub to the real wire contract: a changed required
+  // GraphNode/GraphEdge field fails `tsc` here (issue #3468).
+  return { nodes, edges } satisfies GraphResponse;
 }
 
 test.describe('Network graph render ceiling', { tag: '@perf' }, () => {

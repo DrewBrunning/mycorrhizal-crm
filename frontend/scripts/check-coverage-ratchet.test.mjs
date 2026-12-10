@@ -70,7 +70,7 @@ describe('compareCoverage', () => {
     expect(r.violations.join('\n')).toMatch(/AuditPage\.tsx: branches coverage dropped/);
   });
 
-  test('a new file with no baseline entry is not gated', () => {
+  test('a new file with no baseline entry fails and names the update command', () => {
     const current = {
       'src/hooks/useContacts.ts': { lines: 97.9, branches: 88 },
       'src/utils/clipboard.ts': { lines: 94.4, branches: 100 },
@@ -78,7 +78,10 @@ describe('compareCoverage', () => {
       'src/NewFeature.tsx': { lines: 5, branches: 0 },
     };
     const r = compareCoverage(baseline, current);
-    expect(r.ok).toBe(true);
+    expect(r.ok).toBe(false);
+    expect(r.violations.join('\n')).toMatch(
+      /src\/NewFeature\.tsx: missing from coverage-baseline\.json.*coverage:ratchet:update/,
+    );
     const row = r.rows.find((row) => row.name === 'src/NewFeature.tsx');
     expect(row.status).toBe('new');
   });
