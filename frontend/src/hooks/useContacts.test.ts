@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type Contact, type ContactsResponse, getContacts } from '../api/contacts';
 import i18n from '../i18n/config';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useContacts } from './useContacts';
 
@@ -18,7 +19,7 @@ vi.mock('../api/contacts', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getContacts).mockReset();
   localStorage.setItem('user_info', JSON.stringify({ user_id: 1 }));
 });

@@ -1,0 +1,67 @@
+{
+  "data": [
+    {
+      "id": 101,
+      "first_name": "Ada",
+      "last_name": "Lovelace",
+      "nickname": "The Enchantress",
+      "gender": "Woman",
+      "gender_type": "F",
+      "is_partial": false,
+      "is_dead": false,
+      "is_starred": true,
+      "description": "Mathematician",
+      "food_preferences": "vegetarian",
+      "information": {
+        "dates": {
+          "birthdate": { "date": "1815-12-10", "is_age_based": false, "is_year_unknown": false },
+          "deceased_date": { "date": null, "is_age_based": false, "is_year_unknown": false }
+        },
+        "career": { "job": "Mathematician", "company": "Analytical Engine Co." },
+        "how_you_met": { "general_information": "At a salon" }
+      },
+      "tags": [{ "name": "vip" }],
+      "addresses": [
+        {
+          "name": "home",
+          "street": "1 St James Square",
+          "city": "London",
+          "province": "Greater London",
+          "postal_code": "SW1Y 4JX",
+          "country": { "name": "United Kingdom" }
+        }
+      ],
+      "contactFields": [
+        { "content": "ada@lovelace.example", "contact_field_type": { "name": "Email", "protocol": "mailto:", "type": "email" } },
+        { "content": "+44 20 7946 0958", "contact_field_type": { "name": "Phone", "protocol": "tel:", "type": "phone" } }
+      ]
+    },
+    {
+      "id": 102,
+      "first_name": "Grace",
+      "last_name": "Hopper",
+      "nickname": "",
+      "gender": "Woman",
+      "gender_type": "F",
+      "is_partial": false,
+      "is_dead": false,
+      "is_starred": false,
+      "description": "",
+      "food_preferences": "",
+      "information": {
+        "dates": {
+          "birthdate": { "date": "1906-12-09", "is_age_based": false, "is_year_unknown": false },
+          "deceased_date": { "date": "1992-01-01", "is_age_based": false, "is_year_unknown": false }
+        },
+        "career": { "job": "Rear Admiral", "company": "US Navy" },
+        "how_you_met": { "general_information": null }
+      },
+      "tags": [],
+      "addresses": [],
+      "contactFields": [
+        { "content": "grace@hopper.example", "contact_field_type": { "name": "Email", "protocol": "mailto:", "type": "email" } }
+      ]
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 2, "total": 3 }
+}

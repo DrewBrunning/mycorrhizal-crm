@@ -9,6 +9,7 @@ import { completeReminder, getUpcomingReminders, skipReminder } from './api/remi
 import DashboardPage from './DashboardPage';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import { localISODate } from './utils/localDate';
 import { UserFacingError } from './utils/userFacingError';
 
@@ -113,7 +114,7 @@ function renderPage() {
 }
 
 test('a failed dashboard fetch shows the error with a Try again that reloads it (issue #1478)', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   getDashboardMock.mockRejectedValueOnce(new UserFacingError('Service unavailable'));
   getDashboardMock.mockResolvedValueOnce(emptyDashboard());
 
@@ -633,7 +634,7 @@ test('an offline dashboard load shows the offline message, not the raw fetch err
   const original = Object.getOwnPropertyDescriptor(window.navigator, 'onLine');
   Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
   try {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    silenceAppConsoleErrors();
     getDashboardMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
     renderPage();

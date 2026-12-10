@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import './i18n/config';
 import type { Activity } from './api/activities';
 import { ApiError } from './api/client';
@@ -160,7 +161,7 @@ test('handleActivityNodeClick fetches the activity and opens the edit dialog', a
 });
 
 test('handleActivityNodeClick logs and does not open the dialog when the fetch fails', async () => {
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleError = silenceAppConsoleErrors();
   getActivity.mockRejectedValueOnce(new Error('not found'));
 
   await renderPage();
@@ -219,7 +220,7 @@ test('handleActivitySave does nothing when the title has been cleared', async ()
 });
 
 test('handleActivitySave logs on a failed update and leaves the dialog open', async () => {
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleError = silenceAppConsoleErrors();
   updateActivity.mockRejectedValueOnce(new Error('server down'));
 
   await renderPage();
@@ -304,7 +305,7 @@ test('saving an activity keeps its attendees as contact_ids', async () => {
 });
 
 test('a non-412 failure on activity delete logs and leaves the dialog open', async () => {
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleError = silenceAppConsoleErrors();
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   deleteActivity.mockRejectedValueOnce(new Error('server down'));
 

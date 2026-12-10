@@ -8,6 +8,7 @@ import {
   type PreferenceInput,
   updatePreference,
 } from '../api/preferences';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { usePreferences } from './usePreferences';
 
@@ -29,7 +30,7 @@ vi.mock('../api/preferences', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getPreferences).mockReset();
   vi.mocked(createPreference).mockReset();
   vi.mocked(updatePreference).mockReset();

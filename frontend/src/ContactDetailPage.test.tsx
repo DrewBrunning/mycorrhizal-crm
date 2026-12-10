@@ -24,6 +24,7 @@ import { CONTACT_FIELDS, DEFAULT_ENABLED_CONTACT_FIELDS } from './contactFields'
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 
 // --- Fixture ----------------------------------------------------------------
 //
@@ -735,7 +736,7 @@ beforeEach(() => {
   unrouted = [];
   householdsFixture = noHouseholds;
   localStorage.clear();
-  consoleError = vi.spyOn(console, 'error');
+  consoleError = silenceAppConsoleErrors();
 });
 
 afterEach(() => {
@@ -918,7 +919,6 @@ test.each([
 ] as const)(
   'a failed %s fetch still renders the contact and flags the timeline (#958)',
   async (endpoint, missing) => {
-    consoleError.mockImplementation(() => {});
     mockFetch({ failGet: [endpoint] });
     await renderLoaded();
 
@@ -935,7 +935,6 @@ test.each([
 );
 
 test('a failed /users/me still renders the contact without a timeline warning', async () => {
-  consoleError.mockImplementation(() => {});
   mockFetch({ failGet: ['user'] });
   await renderLoaded();
   expect(screen.getByText('Contract fixture note')).toBeInTheDocument();
@@ -945,7 +944,6 @@ test('a failed /users/me still renders the contact without a timeline warning', 
 });
 
 test('a failed contact record renders a not-found state with routes back', async () => {
-  consoleError.mockImplementation(() => {});
   mockFetch({ failGet: ['record'] });
   renderPage();
   expect(await screen.findByText('Contact not found')).toBeInTheDocument();
@@ -962,7 +960,6 @@ test('a failed contact record renders a not-found state with routes back', async
 // a parent that still passes "Contacts" for a missing record clobbers the
 // not-found title every time.
 test('the not-found title stays not-found after a language change', async () => {
-  consoleError.mockImplementation(() => {});
   mockFetch({ failGet: ['record'] });
   renderPage();
   expect(await screen.findByText('Contact not found')).toBeInTheDocument();
@@ -977,7 +974,6 @@ test('the not-found title stays not-found after a language change', async () => 
 });
 
 test('a 5xx on the contact record shows a retryable error, not "not found" (issue #1478)', async () => {
-  consoleError.mockImplementation(() => {});
   mockFetch({ failGet: ['record'], recordFailStatus: 503 });
   renderPage();
 
@@ -992,7 +988,6 @@ test('a 5xx on the contact record shows a retryable error, not "not found" (issu
 });
 
 test('a 404 on the contact record offers no retry', async () => {
-  consoleError.mockImplementation(() => {});
   mockFetch({ failGet: ['record'] });
   renderPage();
   expect(await screen.findByText('Contact not found')).toBeInTheDocument();
@@ -1864,7 +1859,6 @@ test('"Mark as given" flips a gift idea to given, defaulting the date to now', a
 });
 
 test('a failed "Mark as given" shows the gift save error', async () => {
-  consoleError.mockImplementation(() => {});
   mockFetch({ fail: { giftUpdate: true } });
   await renderLoaded();
   fireEvent.click(screen.getByRole('button', { name: /^Mark .* as given$/ }));
@@ -2137,7 +2131,6 @@ test('deleting a reminder completion from the timeline confirms, deletes, and re
 });
 
 test('a failed completion delete keeps the row on the timeline and does not refresh', async () => {
-  consoleError.mockImplementation(() => {});
   const calls = mockFetch();
   const inner = globalThis.fetch;
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
@@ -2194,7 +2187,6 @@ test.each([
 });
 
 test('a failed export surfaces an error toast', async () => {
-  consoleError.mockImplementation(() => {});
   const calls = mockFetch();
   await renderLoaded();
   fireEvent.click(headerMenuItem('Export as vCard 4.0'));
@@ -2225,7 +2217,6 @@ describe('Markdown export (issue #3154)', () => {
   });
 
   test('a clipboard failure announces an error', async () => {
-    consoleError.mockImplementation(() => {});
     writeText.mockRejectedValue(new Error('denied'));
     mockFetch();
     await renderLoaded();
@@ -2244,7 +2235,6 @@ describe('Markdown export (issue #3154)', () => {
   });
 
   test('a download failure announces an error and saves nothing', async () => {
-    consoleError.mockImplementation(() => {});
     mockFetch({ markdownStatus: 500 });
     await renderLoaded();
     fireEvent.click(headerMenuItem('Export as Markdown'));
@@ -2255,7 +2245,6 @@ describe('Markdown export (issue #3154)', () => {
   });
 
   test('a not-found contact announces an error on copy and writes nothing', async () => {
-    consoleError.mockImplementation(() => {});
     mockFetch({ markdownStatus: 404 });
     await renderLoaded();
     fireEvent.click(headerMenuItem('Copy as Markdown'));
@@ -2732,7 +2721,6 @@ test('a per-contact "show" reveals a field the account default hides', async () 
 });
 
 test('when the visibility request fails the account default still renders (fail soft)', async () => {
-  consoleError.mockImplementation(() => {});
   mockFetch({ visibility: { fail: true } });
   await renderLoaded();
 
@@ -2834,7 +2822,6 @@ test('Reset to default deletes the overrides and the hidden field comes back', a
 });
 
 test('a failed Customize save shows the error and keeps the dialog open', async () => {
-  consoleError.mockImplementation(() => {});
   mockFetch();
   await renderLoaded();
   vi.mocked(fetch).mockImplementationOnce(async () => {

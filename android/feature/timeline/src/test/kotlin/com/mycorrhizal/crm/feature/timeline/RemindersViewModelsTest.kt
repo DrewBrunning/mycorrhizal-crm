@@ -13,7 +13,10 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -32,12 +35,19 @@ class RemindersViewModelTest {
     private val reminderRepository = mockk<ReminderRepository>()
     private val authRepository = mockk<AuthRepository>()
 
+    private val clock = Clock.fixed(
+        Instant.parse("2026-03-08T07:30:00Z"),
+        ZoneId.of("America/Los_Angeles")
+    )
+    private val today: LocalDate = LocalDate.of(2026, 3, 7)
+
     private fun viewModel(contactId: Int = 5): RemindersViewModel {
         every { authRepository.observeSession() } returns flowOf(SessionState())
         return RemindersViewModel(
             reminderRepository,
             authRepository,
-            SavedStateHandle(mapOf("contactId" to contactId))
+            SavedStateHandle(mapOf("contactId" to contactId)),
+            clock
         )
     }
 
@@ -58,6 +68,7 @@ class RemindersViewModelTest {
         assertEquals(2, state.reminders.size)
         assertEquals("Call Dana", state.reminders[0].message)
         assertNull(state.error)
+        assertEquals(today, vm.today)
     }
 
     @Test
@@ -208,16 +219,23 @@ class ReminderFormViewModelTest {
 
     private val reminderRepository = mockk<ReminderRepository>()
 
+    private val clock = Clock.fixed(
+        Instant.parse("2026-03-08T07:30:00Z"),
+        ZoneId.of("America/Los_Angeles")
+    )
+    private val today: LocalDate = LocalDate.of(2026, 3, 7)
+
     private fun createViewModel(
         contactId: Int = 5,
-        reminderId: Int? = null
+        reminderId: Int? = null,
+        clock: Clock = this.clock
     ): ReminderFormViewModel {
         val handle = SavedStateHandle(
             mapOf("contactId" to contactId).toMutableMap().apply {
                 if (reminderId != null) put("reminderId", reminderId)
             }
         )
-        return ReminderFormViewModel(reminderRepository, handle)
+        return ReminderFormViewModel(reminderRepository, handle, clock)
     }
 
     @Test
@@ -228,8 +246,37 @@ class ReminderFormViewModelTest {
         assertEquals(ReminderRecurrence.ONCE, state.recurrence)
         assertEquals(5, state.contactId)
         // Web prefills getDateForRecurrence on create; M20 mirrors it.
-        val today = LocalDate.now().toString()
+        // The injected clock makes this the fixed local day, not the real one.
         assertEquals("${today}T00:00:00Z", state.remindAt)
+    }
+
+    @Test
+    fun `the 23-59-59 local instant still uses that calendar day`() {
+        // 2026-03-08T07:59:59Z is 23:59:59 on 2026-03-07 in Los Angeles (PST).
+        val late = Clock.fixed(
+            Instant.parse("2026-03-08T07:59:59Z"),
+            ZoneId.of("America/Los_Angeles")
+        )
+
+        val vm = createViewModel(clock = late)
+
+        assertEquals("2026-03-07T00:00:00Z", vm.uiState.value.remindAt)
+    }
+
+    @Test
+    fun `the DST spring-forward boundary advances the calendar day`() {
+        // 2026-03-08 02:00 local springs forward; 10:30Z is 03:30 PDT on the 8th.
+        val afterDst = Clock.fixed(
+            Instant.parse("2026-03-08T10:30:00Z"),
+            ZoneId.of("America/Los_Angeles")
+        )
+
+        val vm = createViewModel(clock = afterDst)
+        vm.onRecurrenceChange(ReminderRecurrence.WEEKLY)
+
+        // The create form seeds the due date from the clock's local day, then
+        // onRecurrenceChange applies the recurrence offset from that same day.
+        assertEquals("2026-03-15T00:00:00Z", vm.uiState.value.remindAt)
     }
 
     @Test
@@ -248,10 +295,10 @@ class ReminderFormViewModelTest {
             vm.onRecurrenceChange(ReminderRecurrence.WEEKLY)
             val state = vm.uiState.value
             assertEquals(ReminderRecurrence.WEEKLY, state.recurrence)
-            // Independent oracle: a WEEKLY reminder is one week from today.
+            // Independent oracle: a WEEKLY reminder is one week from the fixed today.
             // Calling ReminderFormState.dateForRecurrence here would assert the
             // implementation against itself and pass if WEEKLY regressed.
-            val expected = LocalDate.now().plusWeeks(1).toString()
+            val expected = today.plusWeeks(1).toString()
             assertEquals("${expected}T00:00:00Z", state.remindAt)
         }
 
@@ -264,8 +311,43 @@ class ReminderFormViewModelTest {
         val vm = createViewModel()
         vm.onRecurrenceChange(ReminderRecurrence.WEEKLY)
         vm.onRecurrenceChange(ReminderRecurrence.ONCE)
-        val today = LocalDate.now().toString()
         assertEquals("${today}T00:00:00Z", vm.uiState.value.remindAt)
+    }
+
+    @Test
+    fun `every recurrence offsets the create-mode date from the injected today`() {
+        // Independent oracle (web's getDateForRecurrence), one case per branch:
+        // fixed today = 2026-03-07.
+        val expected = mapOf(
+            ReminderRecurrence.MONTHLY to "2026-04-07",
+            ReminderRecurrence.QUARTERLY to "2026-06-07",
+            ReminderRecurrence.SIX_MONTHS to "2026-09-07",
+            ReminderRecurrence.YEARLY to "2027-03-07"
+        )
+        val vm = createViewModel()
+
+        expected.forEach { (recurrence, date) ->
+            vm.onRecurrenceChange(recurrence)
+            assertEquals(recurrence, "${date}T00:00:00Z", vm.uiState.value.remindAt)
+        }
+    }
+
+    @Test
+    fun `a stay-in-touch prefill seeds the recurrence and its offset date`() {
+        // M24: the detail screen opens the form with message + recurrence prefilled.
+        val handle = SavedStateHandle(
+            mapOf(
+                "contactId" to 5,
+                "message" to "Catch up with Ada",
+                "recurrence" to ReminderRecurrence.QUARTERLY
+            )
+        )
+
+        val state = ReminderFormViewModel(reminderRepository, handle, clock).uiState.value
+
+        assertEquals("Catch up with Ada", state.message)
+        assertEquals(ReminderRecurrence.QUARTERLY, state.recurrence)
+        assertEquals("2026-06-07T00:00:00Z", state.remindAt)
     }
 
     @Test

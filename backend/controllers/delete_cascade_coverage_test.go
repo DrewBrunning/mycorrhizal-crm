@@ -550,6 +550,12 @@ func TestDeleteCascadeCoverage_DeleteUserSweepsEveryDeclaredUserTable(t *testing
 
 	admin := seedCascadeUser(t, db, "cascade-admin")
 	target := seedCascadeUser(t, db, "cascade-target")
+	// A third, untouched user proves the cascade is scoped to the target: it
+	// owns a full fixture set too, so a dropped user_id filter would empty its
+	// rows and fail by table name instead of passing against an empty admin.
+	bystander := seedCascadeUser(t, db, "cascade-bystander")
+	bystanderSeeded := seedUserCascadeFixtures(t, db, admin, bystander)
+	bystanderBefore := captureCounts(t, db, bystanderSeeded)
 	seeded := seedUserCascadeFixtures(t, db, admin, target)
 
 	// Drive the real DeleteUser handler.
@@ -569,6 +575,9 @@ func TestDeleteCascadeCoverage_DeleteUserSweepsEveryDeclaredUserTable(t *testing
 	var adminCount int64
 	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", admin.ID).Count(&adminCount).Error)
 	require.Zero(t, adminCount, "admin has no contacts seeded; target sweep must not touch other users")
+
+	// The bystander's full fixture set must be untouched, table by table.
+	assertCountsUnchanged(t, db, bystanderSeeded, bystanderBefore, "after DeleteUser")
 
 	assertEmptied(t, db, seeded, "after DeleteUser")
 }
@@ -593,6 +602,11 @@ func TestDeleteCascadeCoverage_DeleteOwnAccountSweepsEveryDeclaredUserTable(t *t
 
 	admin := seedCascadeUser(t, db, "cascade-own-admin")
 	target := seedCascadeUser(t, db, "cascade-own-target")
+	// The bystander guards the self-service path too: DeleteOwnAccount must
+	// sweep only the caller, leaving another user's full fixture set intact.
+	bystander := seedCascadeUser(t, db, "cascade-own-bystander")
+	bystanderSeeded := seedUserCascadeFixtures(t, db, admin, bystander)
+	bystanderBefore := captureCounts(t, db, bystanderSeeded)
 	seeded := seedUserCascadeFixtures(t, db, admin, target)
 
 	router := gin.New()
@@ -616,6 +630,9 @@ func TestDeleteCascadeCoverage_DeleteOwnAccountSweepsEveryDeclaredUserTable(t *t
 	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", admin.ID).Count(&adminCount).Error)
 	require.Zero(t, adminCount, "admin has no contacts seeded; self-delete sweep must not touch other users")
 
+	// The bystander's full fixture set must be untouched, table by table.
+	assertCountsUnchanged(t, db, bystanderSeeded, bystanderBefore, "after DeleteOwnAccount")
+
 	assertEmptied(t, db, seeded, "after DeleteOwnAccount")
 }
 
@@ -626,6 +643,12 @@ func TestDeleteCascadeCoverage_DeleteOwnAccountSweepsEveryDeclaredUserTable(t *t
 func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.User) []seedRow {
 	t.Helper()
 
+	// A few fixture columns carry a GLOBAL unique index (image UUIDs and token
+	// hashes), so the fixtures must be seeded for more than one user in a test
+	// (a bystander plus the target). Deriving those values from target.ID keeps
+	// them unique per user without making the rows nondeterministic.
+	suffix := strconv.FormatUint(uint64(target.ID), 10)
+
 	contact := models.Contact{UserID: target.ID, Firstname: "User", Lastname: "Sweep"}
 	require.NoError(t, db.Create(&contact).Error)
 	uid := contact.VCardUID
@@ -633,7 +656,7 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 	containers := seedContactContainers(t, db, target.ID, contact)
 	require.NoError(t, db.Create(&models.CardDAVSyncScope{UserID: target.ID, Mode: models.CardDAVSyncScopeModeInclude, DefaultCircleID: &containers.circleID}).Error)
 	require.NoError(t, db.Create(&models.CardDAVSyncScopeCircle{UserID: target.ID, CircleID: containers.circleID}).Error)
-	require.NoError(t, db.Create(&models.ContactImage{ImageFields: models.ImageFields{UserID: target.ID, UUID: "contact-image-user", StoredName: "s", ThumbName: "t", MIMEType: "image/jpeg", ThumbMIMEType: "image/jpeg", Width: 1, Height: 1, SizeBytes: 1, ThumbSizeBytes: 1, Sensitivity: models.ImageSensitivityNormal}, ContactVCardUID: uid}).Error)
+	require.NoError(t, db.Create(&models.ContactImage{ImageFields: models.ImageFields{UserID: target.ID, UUID: "contact-image-user-" + suffix, StoredName: "s", ThumbName: "t", MIMEType: "image/jpeg", ThumbMIMEType: "image/jpeg", Width: 1, Height: 1, SizeBytes: 1, ThumbSizeBytes: 1, Sensitivity: models.ImageSensitivityNormal}, ContactVCardUID: uid}).Error)
 	activity := models.Activity{UserID: target.ID, Title: "cascade", Date: time.Now()}
 	require.NoError(t, db.Create(&activity).Error)
 	require.NoError(t, db.Exec("INSERT INTO activity_contacts (activity_id, contact_id) VALUES (?, ?)", activity.ID, contact.ID).Error)
@@ -648,11 +671,11 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 	require.NoError(t, db.Create(&webhook).Error)
 	require.NoError(t, db.Create(&models.WebhookDelivery{WebhookID: webhook.ID, EventType: "contact.created", Payload: "{}"}).Error)
 
-	require.NoError(t, db.Create(&models.ApiToken{UserID: target.ID, Name: "t", TokenHash: "h"}).Error)
-	require.NoError(t, db.Create(&models.DeviceGrant{UserID: target.ID, TokenHash: "dg", Label: "Pixel"}).Error)
-	require.NoError(t, db.Create(&models.DeviceAuthorization{CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(), DeviceCodeHash: "dah", UserCodeHash: "uch", ClientName: "Pixel", Status: models.DeviceAuthStatusConsumed, UserID: &target.ID, ExpiresAt: time.Now().UTC(), IntervalSeconds: 5}).Error)
+	require.NoError(t, db.Create(&models.ApiToken{UserID: target.ID, Name: "t", TokenHash: "h-" + suffix}).Error)
+	require.NoError(t, db.Create(&models.DeviceGrant{UserID: target.ID, TokenHash: "dg-" + suffix, Label: "Pixel"}).Error)
+	require.NoError(t, db.Create(&models.DeviceAuthorization{CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(), DeviceCodeHash: "dah-" + suffix, UserCodeHash: "uch-" + suffix, ClientName: "Pixel", Status: models.DeviceAuthStatusConsumed, UserID: &target.ID, ExpiresAt: time.Now().UTC(), IntervalSeconds: 5}).Error)
 	require.NoError(t, db.Create(&models.CardDAVSync{UserID: target.ID, SyncToken: "tok", LastModified: time.Now()}).Error)
-	require.NoError(t, db.Create(&models.DeviceRegistration{UserID: target.ID, Token: "tok", Client: "fcm"}).Error)
+	require.NoError(t, db.Create(&models.DeviceRegistration{UserID: target.ID, Token: "tok-" + suffix, Client: "fcm"}).Error)
 	require.NoError(t, db.Create(&models.DismissedHouseholdSuggestion{UserID: target.ID, AddressHash: "ah", MemberHash: "mh"}).Error)
 	require.NoError(t, db.Create(&models.IdempotencyKey{UserID: target.ID, Key: "sweep-key", Method: "POST", Path: "/api/v1/contacts", RequestFingerprint: "fp", State: models.IdempotencyStateCompleted, ResponseStatus: 201, CreatedAt: time.Now(), UpdatedAt: time.Now()}).Error)
 	require.NoError(t, db.Create(&models.GeoPulseConfig{UserID: target.ID, BaseURL: "https://geopulse.example"}).Error)
@@ -665,7 +688,7 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 	require.NoError(t, db.Create(&models.MCPToolCall{UserID: target.ID, CredentialKind: models.MCPCredentialSession, Tool: "search_contacts", Result: models.MCPCallSucceeded, CreatedAt: time.Now().UTC()}).Error)
 	require.NoError(t, db.Create(&models.NotificationChannelState{UserID: target.ID, Channel: "ntfy", ConsecutiveFailures: 2}).Error)
 	require.NoError(t, db.Create(&models.ReachOutCursor{UserID: target.ID, LastAuditEventID: 1}).Error)
-	require.NoError(t, db.Create(&models.RecoveryCode{UserID: target.ID, CodeHash: "h"}).Error)
+	require.NoError(t, db.Create(&models.RecoveryCode{UserID: target.ID, CodeHash: "h-" + suffix}).Error)
 	require.NoError(t, db.Create(&models.WebAuthnCredential{UserID: target.ID, CredentialID: []byte("cred"), PublicKey: []byte("pk"), Name: "YubiKey"}).Error)
 	require.NoError(t, db.Create(&models.SeafileConfig{UserID: target.ID, BaseURL: "https://seafile.example"}).Error)
 	require.NoError(t, db.Create(&models.WebDAVConfig{UserID: target.ID, BaseURL: "https://nc.example", Username: "u"}).Error)
@@ -768,7 +791,7 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 	// Seed the user-scoped rows referencing the contact (the contact-scoped
 	// side of tables that are both, so DeleteUser empties them by user_id).
 	require.NoError(t, db.Create(&models.Attachment{UserID: target.ID, ContactVCardUID: uid, StoredName: "s", OriginalName: "o", ContentType: "text/plain", SizeBytes: 1}).Error)
-	require.NoError(t, db.Create(&models.ActivityImage{ImageFields: models.ImageFields{UserID: target.ID, UUID: "image-1", StoredName: "s", ThumbName: "t", MIMEType: "image/jpeg", ThumbMIMEType: "image/jpeg", Width: 1, Height: 1, SizeBytes: 1, ThumbSizeBytes: 1, Sensitivity: models.ImageSensitivityNormal}, ActivityID: activity.ID}).Error)
+	require.NoError(t, db.Create(&models.ActivityImage{ImageFields: models.ImageFields{UserID: target.ID, UUID: "image-1-" + suffix, StoredName: "s", ThumbName: "t", MIMEType: "image/jpeg", ThumbMIMEType: "image/jpeg", Width: 1, Height: 1, SizeBytes: 1, ThumbSizeBytes: 1, Sensitivity: models.ImageSensitivityNormal}, ActivityID: activity.ID}).Error)
 	require.NoError(t, db.Create(&models.CadencePolicy{UserID: target.ID, EntityID: uid, TargetIntervalDays: 30}).Error)
 	require.NoError(t, db.Create(&models.DataDecayPolicy{UserID: target.ID, EntityID: uid, IntervalDays: 365}).Error)
 	require.NoError(t, db.Create(&models.CircleMember{CircleID: containers.circleID, UserID: target.ID, MemberVCardUID: uid}).Error)
@@ -790,7 +813,7 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 	require.NoError(t, db.Create(&models.LifeEvent{UserID: target.ID, EntityID: uid, Type: "custom"}).Error)
 	userNote := models.Note{UserID: target.ID, ContactID: &contact.ID, Content: "n", Date: time.Now()}
 	require.NoError(t, db.Create(&userNote).Error)
-	require.NoError(t, db.Create(&models.NoteImage{ImageFields: models.ImageFields{UserID: target.ID, UUID: "note-image-user", StoredName: "s", ThumbName: "t", MIMEType: "image/jpeg", ThumbMIMEType: "image/jpeg", Width: 1, Height: 1, SizeBytes: 1, ThumbSizeBytes: 1, Sensitivity: models.ImageSensitivityNormal}, NoteID: userNote.ID}).Error)
+	require.NoError(t, db.Create(&models.NoteImage{ImageFields: models.ImageFields{UserID: target.ID, UUID: "note-image-user-" + suffix, StoredName: "s", ThumbName: "t", MIMEType: "image/jpeg", ThumbMIMEType: "image/jpeg", Width: 1, Height: 1, SizeBytes: 1, ThumbSizeBytes: 1, Sensitivity: models.ImageSensitivityNormal}, NoteID: userNote.ID}).Error)
 	require.NoError(t, db.Create(&models.Preference{UserID: target.ID, EntityID: uid, Category: "food", Value: "pizza"}).Error)
 	require.NoError(t, db.Create(&models.ReachOutSuggestion{UserID: target.ID, ContactVCardUID: uid, Kind: "organization", OldValue: "a", NewValue: "b", AuditEventID: 1, Status: "pending"}).Error)
 	require.NoError(t, db.Create(&models.RelationshipEdge{UserID: target.ID, SourceID: uid, TargetID: uid, Type: "related_to"}).Error)
@@ -837,6 +860,33 @@ func assertEmptied(t *testing.T, db *gorm.DB, rows []seedRow, phase string) {
 	for _, r := range rows {
 		if n := r.run(t, db); n != 0 {
 			t.Errorf("table %s still has %d row(s) %s — services.DeleteContactAssociations or DeleteUser misses it", r.table, n, phase)
+		}
+	}
+}
+
+// captureCounts snapshots each row's current count. seedUserCascadeFixtures
+// returns rows that already count with Unscoped() (hardAll), so a soft delete
+// cannot hide a bystander row's disappearance from a later comparison.
+func captureCounts(t *testing.T, db *gorm.DB, rows []seedRow) []int64 {
+	t.Helper()
+	out := make([]int64, len(rows))
+	for i, r := range rows {
+		out[i] = r.run(t, db)
+	}
+	return out
+}
+
+// assertCountsUnchanged is the bystander positive control: every table must
+// still hold exactly the count captured before the delete. A cascade that
+// wrongly touches another user (for example a query that lost its `user_id`
+// filter) empties or shrinks that user's rows and fails here, naming the table.
+func assertCountsUnchanged(t *testing.T, db *gorm.DB, rows []seedRow, want []int64, phase string) {
+	t.Helper()
+	require.Len(t, want, len(rows), "bystander snapshot and fixture rows disagree")
+	for i, r := range rows {
+		if got := r.run(t, db); got != want[i] {
+			t.Errorf("table %s changed from %d to %d row(s) %s — the cascade touched a bystander user's rows",
+				r.table, want[i], got, phase)
 		}
 	}
 }

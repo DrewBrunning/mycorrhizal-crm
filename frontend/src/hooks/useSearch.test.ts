@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type SearchResult, searchAll } from '../api/search';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useSearch } from './useSearch';
 
@@ -13,7 +14,7 @@ afterEach(() => {
 vi.mock('../api/search', () => ({ searchAll: vi.fn() }));
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(searchAll).mockReset();
 });
 

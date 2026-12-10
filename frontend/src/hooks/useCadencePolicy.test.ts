@@ -9,6 +9,7 @@ import {
   getCadencePolicies,
   updateCadencePolicy,
 } from '../api/cadencePolicies';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useCadencePolicy } from './useCadencePolicy';
 
@@ -30,7 +31,7 @@ vi.mock('../api/cadencePolicies', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getCadencePolicies).mockReset();
   vi.mocked(createCadencePolicy).mockReset();
   vi.mocked(updateCadencePolicy).mockReset();

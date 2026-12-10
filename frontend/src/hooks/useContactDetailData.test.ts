@@ -9,6 +9,7 @@ import {
 } from '../api/contacts';
 import { getContactNotes, type Note } from '../api/notes';
 import { getCompletionsForContact } from '../api/reminders';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import type { User } from '../types';
 import {
   type ContactDetailCore,
@@ -58,7 +59,7 @@ const user = (overrides: Partial<User> = {}): User => ({
 let consoleError: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
-  consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  consoleError = silenceAppConsoleErrors();
   localStorage.clear();
   vi.mocked(getContactRecord).mockResolvedValue(record);
   vi.mocked(getContactNotes).mockResolvedValue({ notes: [note] } as never);

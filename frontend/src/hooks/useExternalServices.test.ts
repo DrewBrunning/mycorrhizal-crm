@@ -34,6 +34,7 @@ import {
   saveSeafileConfig,
   testSeafileConnection,
 } from '../api/seafile';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useImmich } from './useImmich';
 import { useNextcloud } from './useNextcloud';
@@ -100,7 +101,7 @@ vi.mock('../api/immich', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.clearAllMocks();
 });
 

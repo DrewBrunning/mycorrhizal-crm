@@ -9,6 +9,7 @@ import {
   updateCircle,
 } from '../api/circles';
 import { ApiError } from '../api/client';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useCircles } from './useCircles';
 
@@ -30,7 +31,7 @@ vi.mock('../api/circles', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(listCircles).mockReset();
   vi.mocked(createCircle).mockReset();
   vi.mocked(updateCircle).mockReset();

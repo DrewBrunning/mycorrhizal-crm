@@ -43,7 +43,7 @@ import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
-import java.time.LocalDate
+import com.mycorrhizal.crm.ui.currentToday
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -150,7 +150,7 @@ fun ReminderFormContent(
             onValueChange = onRemindAtChange,
             label = stringResource(R.string.reminder_remind_at),
             mode = DateFieldMode.DATE_UTC_MIDNIGHT,
-            selectableFrom = LocalDate.now(),
+            selectableFrom = currentToday,
             testTag = "reminder-date",
             modifier = Modifier.fillMaxWidth()
         )

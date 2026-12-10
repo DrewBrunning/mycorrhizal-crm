@@ -1,7 +1,10 @@
 package com.mycorrhizal.crm.e2e
 
 import android.app.Instrumentation
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.fail
 
 /**
@@ -17,13 +20,32 @@ import org.junit.Assert.fail
  */
 internal fun awaitAppRoot(instrumentation: Instrumentation, screen: String): AccessibilityNodeInfo {
     val appPackage = instrumentation.targetContext.packageName
-    var focused: String? = null
-    repeat(APP_ROOT_ATTEMPTS) {
-        val root = instrumentation.uiAutomation.rootInActiveWindow
-        focused = root?.packageName?.toString()
-        if (root != null && focused == appPackage) return root
-        Thread.sleep(APP_ROOT_POLL_MS)
+    val automation = instrumentation.uiAutomation
+
+    fun appRoot(): AccessibilityNodeInfo? =
+        automation.rootInActiveWindow?.takeIf { it.packageName?.toString() == appPackage }
+
+    appRoot()?.let { return it }
+
+    // A window-focus change arrives as an accessibility event. Wait for one
+    // naming the app's package instead of sleeping a fixed interval; the
+    // timeout is the only wall-clock bound.
+    val focusArrived = CountDownLatch(1)
+    automation.setOnAccessibilityEventListener { event ->
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.packageName?.toString() == appPackage
+        ) {
+            focusArrived.countDown()
+        }
     }
+    try {
+        focusArrived.await(APP_ROOT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+    } finally {
+        automation.setOnAccessibilityEventListener(null)
+    }
+
+    appRoot()?.let { return it }
+    val focused = automation.rootInActiveWindow?.packageName?.toString()
     fail(
         "[$screen] ATF needs the app's window in front, but ${focused ?: "no window"} has focus " +
             "(expected $appPackage)"
@@ -31,5 +53,4 @@ internal fun awaitAppRoot(instrumentation: Instrumentation, screen: String): Acc
     error("unreachable")
 }
 
-private const val APP_ROOT_ATTEMPTS = 20
-private const val APP_ROOT_POLL_MS = 250L
+private const val APP_ROOT_TIMEOUT_MS = 5_000L

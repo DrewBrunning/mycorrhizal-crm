@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import '../i18n/config';
 import { createActivity } from '../api/activities';
 import { type Contact, getContacts } from '../api/contacts';
@@ -19,6 +20,7 @@ import GeoPulseSuggestionsDialog from './GeoPulseSuggestionsDialog';
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  vi.restoreAllMocks();
 });
 
 vi.mock('../api/geopulse', async (importOriginal) => {
@@ -68,7 +70,7 @@ beforeEach(() => {
   vi.mocked(createActivity).mockResolvedValue({} as never);
   vi.mocked(getContacts).mockReset();
   vi.mocked(getContacts).mockResolvedValue({ contacts: [contact()], next_cursor: '' } as never);
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
 });
 
 function renderDialog(props: Partial<React.ComponentProps<typeof GeoPulseSuggestionsDialog>> = {}) {

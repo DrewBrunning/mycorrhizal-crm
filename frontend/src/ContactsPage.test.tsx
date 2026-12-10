@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import './i18n/config';
 import { getCurrentUser } from './api/admin';
 import { type BulkOperationResult, runBulkOperation } from './api/bulkOperations';
@@ -201,7 +202,7 @@ function renderPage(initialEntry = '/contacts') {
 }
 
 test('a failed first-page fetch shows the error with a Try again, not a silently empty list (issue #1478)', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getContacts).mockRejectedValueOnce(new UserFacingError('Contacts are unavailable'));
   vi.mocked(getContacts).mockResolvedValueOnce({
     contacts: [contact(1, 'uid-1', 'Alice')],
@@ -1375,6 +1376,7 @@ function setPhoneViewport(phone: boolean) {
 afterEach(() => {
   // @ts-expect-error -- restore jsdom's "no matchMedia" default
   delete window.matchMedia;
+  vi.restoreAllMocks();
 });
 
 test('rows carry the primary email · phone line and tag chips (rendered from md up)', async () => {

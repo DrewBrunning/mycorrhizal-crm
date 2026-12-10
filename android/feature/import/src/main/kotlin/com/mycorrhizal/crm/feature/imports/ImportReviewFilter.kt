@@ -78,10 +78,25 @@ internal fun ImportRowPreview.availableActions(): List<String> = when {
     else -> listOf("add", "skip")
 }
 
-private val FORMULA_START = Regex("""^[=+\-@\t\r]""")
+// Spreadsheet formula leaders: the ASCII set plus the fullwidth equals sign a
+// localized spreadsheet treats as the same operator (issue #3473).
+private val FORMULA_START = Regex("""^[=+\-@\t\r＝]""")
+
+// A spreadsheet strips leading whitespace before deciding, so " =1" executes
+// exactly like "=1" and gets the same apostrophe marker.
+private val WHITESPACE_THEN_FORMULA = Regex("""^\s+[=+\-@\t\r＝]""")
+
+/** The apostrophe neutralization applied before CSV quoting. Internal so the
+ * shared cross-client vectors can pin the exact transform. */
+internal fun csvSafeCell(value: String): String =
+    if (FORMULA_START.containsMatchIn(value) || WHITESPACE_THEN_FORMULA.containsMatchIn(value)) {
+        "'$value"
+    } else {
+        value
+    }
 
 private fun csvCell(value: String): String {
-    val safe = if (FORMULA_START.containsMatchIn(value)) "'$value" else value
+    val safe = csvSafeCell(value)
     return if (safe.any { it == '"' || it == ',' || it == '\r' || it == '\n' }) {
         "\"" + safe.replace("\"", "\"\"") + "\""
     } else {

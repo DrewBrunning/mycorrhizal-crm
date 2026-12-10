@@ -1,3 +1,4 @@
+import type { APIRequestContext } from '@playwright/test';
 import {
   createTestContact,
   deleteTestContact,
@@ -369,5 +370,168 @@ test.describe('Search (folded into Contacts)', () => {
   test('rejects a search with no query term', async ({ request }) => {
     const response = await request.get(`${API_BASE_URL}/search`);
     expect(response.status()).toBe(400);
+  });
+});
+
+// Issue #3158: custom-field values are searchable with a sensitivity-safe
+// result shape. The normal tier names the field and returns a short excerpt;
+// the private tier names the field only (never the value); the secret tier is
+// never indexed, so the record is not returned at all. The lower layers pin
+// the query half against a seeded FTS table; this drives the whole path -- a
+// value written through the API must be indexed by the real trigger, and the
+// shipped results page must render the reason line.
+
+interface CustomFieldDefinition {
+  id: string;
+  key: string;
+}
+
+interface CustomFieldHit {
+  id: number;
+  matched_on?: string[];
+  matched_field?: string;
+  matched_field_sensitivity?: string;
+  excerpt?: string;
+}
+
+async function createSearchField(
+  request: APIRequestContext,
+  label: string,
+  key: string,
+  sensitivity: 'normal' | 'private' | 'secret',
+): Promise<CustomFieldDefinition> {
+  const resp = await request.post(`${API_BASE_URL}/field-definitions`, {
+    data: { label, key, type: 'string', projection: 'internal-only', sensitivity },
+  });
+  expect(resp.ok(), `POST field-definitions failed: ${resp.status()}`).toBeTruthy();
+  return (await resp.json()).field_definition as CustomFieldDefinition;
+}
+
+async function setSearchFieldValue(
+  request: APIRequestContext,
+  contactId: number,
+  definitionId: string,
+  value: string,
+): Promise<void> {
+  const resp = await request.put(`${API_BASE_URL}/contacts/${contactId}/field-values`, {
+    data: { field_values: [{ field_definition_id: definitionId, value }] },
+  });
+  expect(resp.ok(), `PUT field-values failed: ${resp.status()}`).toBeTruthy();
+}
+
+async function purgeSearchField(
+  request: APIRequestContext,
+  definitionId: string,
+  key: string,
+): Promise<void> {
+  await request.delete(`${API_BASE_URL}/field-definitions/${definitionId}`).catch(() => {});
+  await request
+    .delete(
+      `${API_BASE_URL}/field-definitions/${definitionId}/purge?confirm=${encodeURIComponent(key)}`,
+    )
+    .catch(() => {});
+}
+
+test.describe('Custom-field search matches (#3158)', { tag: '@v190-web' }, () => {
+  test('a normal value names the field and shows an excerpt', async ({ page, request }) => {
+    const suffix = Date.now();
+    const token = `zqnormalschool${suffix}`;
+    const label = `E2E School ${suffix}`;
+    const key = `e2e_search_school_${suffix}`;
+    const firstname = `${E2E_CONTACT_PREFIX}CustomSearchNormal${suffix}`;
+    const contact = await createTestContact(request, { firstname, lastname: 'Target' });
+    let definition: CustomFieldDefinition | undefined;
+
+    try {
+      definition = await createSearchField(request, label, key, 'normal');
+      await setSearchFieldValue(request, contact.ID, definition.id, token);
+
+      const api = await request.get(`${API_BASE_URL}/search?q=${encodeURIComponent(token)}`);
+      expect(api.ok()).toBeTruthy();
+      const body = await api.json();
+      const hit = (body.contacts as CustomFieldHit[]).find((c) => c.id === contact.ID);
+      expect(hit, 'the normal custom-field value must find its contact').toBeTruthy();
+      expect(hit?.matched_on).toEqual(expect.arrayContaining(['custom_field']));
+      expect(hit?.matched_field).toBe(label);
+      expect(hit?.matched_field_sensitivity).toBe('normal');
+      expect(hit?.excerpt).toBe(token);
+
+      await page.goto(`/search?q=${encodeURIComponent(token)}`);
+      await waitForLoading(page);
+      const link = page.getByRole('link', { name: new RegExp(firstname) });
+      await expect(link).toBeVisible({ timeout: 15000 });
+      await expect(link).toContainText(`Matched in ${label}: ${token}`);
+    } finally {
+      await deleteTestContact(request, contact.ID);
+      if (definition) await purgeSearchField(request, definition.id, key);
+    }
+  });
+
+  test('a private value is label-only and never renders the value', async ({ page, request }) => {
+    const suffix = Date.now();
+    const token = `zqprivateaccount${suffix}`;
+    const label = `E2E Account ${suffix}`;
+    const key = `e2e_search_account_${suffix}`;
+    const firstname = `${E2E_CONTACT_PREFIX}CustomSearchPrivate${suffix}`;
+    const contact = await createTestContact(request, { firstname, lastname: 'Target' });
+    let definition: CustomFieldDefinition | undefined;
+
+    try {
+      definition = await createSearchField(request, label, key, 'private');
+      await setSearchFieldValue(request, contact.ID, definition.id, token);
+
+      const api = await request.get(`${API_BASE_URL}/search?q=${encodeURIComponent(token)}`);
+      expect(api.ok()).toBeTruthy();
+      const body = await api.json();
+      const hit = (body.contacts as CustomFieldHit[]).find((c) => c.id === contact.ID);
+      expect(hit, 'the owner surface may see that a private field matched').toBeTruthy();
+      expect(hit?.matched_on).toEqual(expect.arrayContaining(['custom_field']));
+      expect(hit?.matched_field).toBe(label);
+      expect(hit?.matched_field_sensitivity).toBe('private');
+      expect(hit?.excerpt ?? '').toBe('');
+      expect(JSON.stringify(hit)).not.toContain(token);
+
+      await page.goto(`/search?q=${encodeURIComponent(token)}`);
+      await waitForLoading(page);
+      const link = page.getByRole('link', { name: new RegExp(firstname) });
+      await expect(link).toBeVisible({ timeout: 15000 });
+      await expect(link).toContainText(`Matched in ${label} (private field)`);
+      await expect(link).not.toContainText(token);
+    } finally {
+      await deleteTestContact(request, contact.ID);
+      if (definition) await purgeSearchField(request, definition.id, key);
+    }
+  });
+
+  test('a secret value is never indexed and returns no hit', async ({ page, request }) => {
+    const suffix = Date.now();
+    const token = `zqvaultsecret${suffix}`;
+    const label = `E2E Vault ${suffix}`;
+    const key = `e2e_search_vault_${suffix}`;
+    const firstname = `${E2E_CONTACT_PREFIX}CustomSearchSecret${suffix}`;
+    const contact = await createTestContact(request, { firstname, lastname: 'Target' });
+    let definition: CustomFieldDefinition | undefined;
+
+    try {
+      definition = await createSearchField(request, label, key, 'secret');
+      await setSearchFieldValue(request, contact.ID, definition.id, token);
+
+      const api = await request.get(`${API_BASE_URL}/search?q=${encodeURIComponent(token)}`);
+      expect(api.ok()).toBeTruthy();
+      const body = await api.json();
+      expect((body.contacts as CustomFieldHit[]).some((c) => c.id === contact.ID)).toBe(false);
+      expect(JSON.stringify(body.contacts)).not.toContain(token);
+
+      await page.goto(`/search?q=${encodeURIComponent(token)}`);
+      await waitForLoading(page);
+      await expect(page.getByText(`No contacts match "${token}".`)).toBeVisible({
+        timeout: 15000,
+      });
+      await expect(page.getByRole('link', { name: new RegExp(firstname) })).toHaveCount(0);
+      await expect(page.getByText(label, { exact: true })).toHaveCount(0);
+    } finally {
+      await deleteTestContact(request, contact.ID);
+      if (definition) await purgeSearchField(request, definition.id, key);
+    }
   });
 });

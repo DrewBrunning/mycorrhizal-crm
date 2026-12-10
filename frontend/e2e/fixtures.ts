@@ -204,7 +204,11 @@ async function onlyTransientToastContrast(
 // worker-level state, so it cannot leak into a later test.
 export { skipsColorContrast };
 
-export async function assertNoBlockingA11yViolations(page: Page, context?: string): Promise<void> {
+export async function assertNoBlockingA11yViolations(
+  page: Page,
+  context?: string,
+  exclude: string[] = [],
+): Promise<void> {
   await waitForAnimationsToSettle(page);
   // axe's runOnly takes one selector type. Tag selection cannot be combined
   // with withRules(), so pass the tag set as runOnly and opt the extra rules
@@ -222,6 +226,14 @@ export async function assertNoBlockingA11yViolations(page: Page, context?: strin
     });
     if (context) {
       builder.include(context);
+    }
+    for (const selector of exclude) {
+      // Regions produced by another worker's fixtures (issue #3468): the
+      // automatic teardown scan runs while sibling workers add/remove their
+      // own accounts, and scanning their transient rows attributed an
+      // unrelated a11y failure to this test. Callers pass selectors they
+      // marked; explicit route/dialog scans still cover their own surfaces.
+      builder.exclude(selector);
     }
     const results = await builder.analyze();
     return results.violations
@@ -416,7 +428,11 @@ type StorageStateOption = BrowserContextOptions['storageState'];
  * they had when they took Playwright's bare `test`; `test` below adds the scan.
  */
 export const authTest = base.extend<
-  { sharedUser: boolean; storageState: StorageStateOption },
+  {
+    sharedUser: boolean;
+    storageState: StorageStateOption;
+    guardViolations: string[];
+  },
   { workerUser: WorkerUser }
 >({
   // Issue #1480: each worker authenticates as its OWN account (registered and
@@ -450,7 +466,16 @@ export const authTest = base.extend<
     await use(sharedUser ? SHARED_STORAGE_STATE : workerUser.storageStatePath);
   },
 
-  context: async ({ context, sharedUser, storageState }, use, testInfo) => {
+  // The settings-mutation guard's recorded violations (issue #3468). Exposed
+  // so isolation.spec.ts can assert that a write was actually blocked instead
+  // of relying on test.fail(), which passed on *any* failure. Cleared by the
+  // test once asserted, so the context fixture's teardown check still holds.
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires the fixture argument to be an object pattern
+  guardViolations: async ({}, use) => {
+    await use([]);
+  },
+
+  context: async ({ context, sharedUser, storageState, guardViolations }, use, testInfo) => {
     // Every spec fails on an uncaught exception in the page (v1.5.0 review):
     // only two specs listened for `pageerror`, so a crash a test did not
     // happen to assert on (the UI often still looks right) passed silently.
@@ -461,7 +486,6 @@ export const authTest = base.extend<
     for (const p of context.pages()) watchPage(p);
     context.on('page', watchPage);
 
-    const violations: string[] = [];
     // Only the shared user's own session is guarded: a LOGGED_OUT /
     // other-account context in a sharedUser describe is not that user.
     const guarded = sharedUser && storageState === SHARED_STORAGE_STATE;
@@ -469,7 +493,7 @@ export const authTest = base.extend<
       await context.route(/\/api\/v1\//, async (route) => {
         const req = route.request();
         if (isSettingsMutation(req.method(), req.url())) {
-          violations.push(`${req.method()} ${req.url()}`);
+          guardViolations.push(`${req.method()} ${req.url()}`);
           await route.abort('blockedbyclient');
           return;
         }
@@ -478,7 +502,7 @@ export const authTest = base.extend<
     }
     await use(context);
     expect(
-      violations,
+      guardViolations,
       "the shared read-only user's account settings are immutable -- run this spec as a per-worker user (drop test.use({ sharedUser: true }))",
     ).toEqual([]);
     // A test that already failed keeps its own failure as the headline.
@@ -595,7 +619,45 @@ export const test = authTest.extend<{ page: Page }>({
       )
       .catch(() => {});
 
-    await assertNoBlockingA11yViolations(page);
+    // Issue #3468: other workers' fixture accounts (e2e_w<index>_<run-id>) can
+    // surface in directory/share pickers while this test ends. Mark the rows
+    // that contain one and exclude only those regions from the teardown scan;
+    // the rest of the page is still audited.
+    const foreignAttr = 'data-e2e-foreign-fixture';
+    let excluded = 0;
+    try {
+      excluded = await page
+        .evaluate((attr) => {
+          const re = /\be2e_w\d+_[0-9a-f]{8}\b/i;
+          const nodes = new Set<Element>();
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            if (!n.nodeValue || !re.test(n.nodeValue)) continue;
+            const el = (n.parentElement?.closest(
+              'li,[role="listitem"],tr,[role="row"],.MuiCard-root',
+            ) ?? n.parentElement) as Element | null;
+            if (el) nodes.add(el);
+          }
+          for (const el of nodes) el.setAttribute(attr, '');
+          return nodes.size;
+        }, foreignAttr)
+        .catch(() => 0);
+      await assertNoBlockingA11yViolations(
+        page,
+        undefined,
+        excluded > 0 ? [`[${foreignAttr}]`] : [],
+      );
+    } finally {
+      if (excluded > 0) {
+        await page
+          .evaluate((attr) => {
+            for (const el of document.querySelectorAll(`[${attr}]`)) {
+              el.removeAttribute(attr);
+            }
+          }, foreignAttr)
+          .catch(() => {});
+      }
+    }
   },
 });
 

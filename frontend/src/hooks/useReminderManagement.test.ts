@@ -10,6 +10,7 @@ import {
   type ReminderFormData,
   updateReminder,
 } from '../api/reminders';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useReminderManagement } from './useReminderManagement';
 
@@ -32,7 +33,7 @@ vi.mock('../api/reminders', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getRemindersForContact).mockReset();
   vi.mocked(createReminder).mockReset();
   vi.mocked(updateReminder).mockReset();

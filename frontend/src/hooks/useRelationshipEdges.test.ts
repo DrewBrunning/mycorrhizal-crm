@@ -12,6 +12,7 @@ import {
   rejectRelationshipEdge,
   updateRelationshipEdge,
 } from '../api/relationshipEdges';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useRelationshipEdges } from './useRelationshipEdges';
 
@@ -40,7 +41,7 @@ vi.mock('../api/contacts', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getRelationshipEdges).mockReset();
   vi.mocked(createRelationshipEdge).mockReset();
   vi.mocked(updateRelationshipEdge).mockReset();
@@ -247,7 +248,7 @@ test('save errors notify through the notifier and rethrow', async () => {
   vi.mocked(getContactsByUid).mockResolvedValue(new Map());
   vi.mocked(createRelationshipEdge).mockRejectedValue(new UserFacingError('boom'));
   const showError = vi.fn();
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleError = silenceAppConsoleErrors();
 
   const { result } = renderHook(() => useRelationshipEdges('alice-uid', { showError }));
   await waitFor(() => expect(result.current.loading).toBe(false));

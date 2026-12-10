@@ -680,6 +680,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AccountLocked"
+              example:
+                error: Account temporarily locked
+                message: Account temporarily locked. Try again in 90 seconds.
+                retry_after: 90
+                retry_after_at: "2026-12-09T12:01:30Z"
+                reason_code: auth_account_locked
+                reason_params:
+                  retry_after: 90
   /login/2fa:
     post:
       summary: Complete login with a TOTP or recovery code
@@ -3572,6 +3580,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Request validation failed
+                  reason_code: validation_request_failed
+                  details:
+                    Name: Name is required
+                  field_reasons:
+                    Name:
+                      reason_code: validation_required
+                      reason_params:
+                        field: Name
+                request_id: 5a7f0d2e-3b4c-4e91-8a6d-1c2b3d4e5f60
         "404":
           description: Contact not found.
           content:
@@ -3590,6 +3611,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: PRECONDITION_FAILED
+                  message: The contact was modified elsewhere; reload and try again.
+                  reason_code: common_precondition_failed
+                request_id: 6b8e1f30-4c5d-4f02-9b7e-2d3c4e5f6a71
     delete:
       summary: Delete a contact
       operationId: deleteContact

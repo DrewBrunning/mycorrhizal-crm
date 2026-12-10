@@ -9,6 +9,7 @@ import {
   reorderLinkFieldTypes,
   updateLinkFieldType,
 } from '../api/linkFieldTypes';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useLinkFieldTypes } from './useLinkFieldTypes';
 
@@ -27,7 +28,7 @@ vi.mock('../api/linkFieldTypes', () => ({
 }));
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   for (const fn of [
     createLinkFieldType,
     deleteLinkFieldType,

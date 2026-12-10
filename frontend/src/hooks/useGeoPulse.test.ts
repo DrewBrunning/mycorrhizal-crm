@@ -8,6 +8,7 @@ import {
   saveGeoPulseConfig,
   testGeoPulseConnection,
 } from '../api/geopulse';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useGeoPulse } from './useGeoPulse';
 
@@ -37,7 +38,7 @@ beforeEach(() => {
   vi.mocked(deleteGeoPulseConfig).mockReset();
   vi.mocked(testGeoPulseConnection).mockReset();
   vi.mocked(getGeoPulseSuggestions).mockReset();
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
 });
 
 const config = { base_url: 'https://gp.example', has_api_key: true };

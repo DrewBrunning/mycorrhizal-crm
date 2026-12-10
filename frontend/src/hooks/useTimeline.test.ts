@@ -7,6 +7,7 @@ import {
   type TimelineItem,
   type TimelineResponse,
 } from '../api/timeline';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import { UserFacingError } from '../utils/userFacingError';
 import { useTimeline } from './useTimeline';
 
@@ -22,7 +23,7 @@ vi.mock('../api/timeline', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  silenceAppConsoleErrors();
   vi.mocked(getTimeline).mockReset();
 });
 

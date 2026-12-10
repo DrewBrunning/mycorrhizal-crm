@@ -171,7 +171,11 @@ class FormDirtyStateTest {
         } else {
             SavedStateHandle(mapOf("contactId" to 5, "reminderId" to reminderId))
         }
-        return ReminderFormViewModel(reminderRepository, handle)
+        return ReminderFormViewModel(
+            reminderRepository,
+            handle,
+            java.time.Clock.systemDefaultZone()
+        )
     }
 
     @Test

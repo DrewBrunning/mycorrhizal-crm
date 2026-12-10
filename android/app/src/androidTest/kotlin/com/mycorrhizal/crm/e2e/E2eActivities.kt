@@ -2,9 +2,12 @@ package com.mycorrhizal.crm.e2e
 
 import android.os.Looper
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.mycorrhizal.crm.MainActivity
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Issue #1372: the one teardown every intent-delivery E2E class shares
@@ -42,16 +45,27 @@ internal object E2eActivities {
     }
 
     /**
-     * Finishes every live MainActivity directly and polls (bounded, never throws) until
+     * Finishes every live MainActivity directly and waits (bounded, never throws) until
      * they are gone, so a following `ActivityScenario.close()` is already satisfied.
+     * Lifecycle callbacks replace a fixed-interval sleep: DESTROYED is delivered
+     * synchronously as each task is removed.
      */
     fun finishAllMainActivities(timeoutMs: Long = 10_000) {
-        onMain { mainActivities().forEach { it.finishAndRemoveTask() } }
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline && mainActivities().isNotEmpty()) {
-            Thread.sleep(
-                200
-            )
+        val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+        val live = onMain { mainActivities() }
+        if (live.isEmpty()) return
+        val destroyed = CountDownLatch(live.size)
+        val callback = object : ActivityLifecycleCallback {
+            override fun onActivityLifecycleChanged(activity: android.app.Activity, stage: Stage) {
+                if (activity is MainActivity && stage == Stage.DESTROYED) destroyed.countDown()
+            }
+        }
+        onMain { monitor.addLifecycleCallback(callback) }
+        try {
+            onMain { live.forEach { it.finishAndRemoveTask() } }
+            destroyed.await(timeoutMs, TimeUnit.MILLISECONDS)
+        } finally {
+            onMain { monitor.removeLifecycleCallback(callback) }
         }
     }
 }

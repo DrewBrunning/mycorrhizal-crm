@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
 import '../i18n/config';
 import { addContactToActivities, getActivities, uploadActivityImage } from '../api/activities';
 import { type Contact, getContacts } from '../api/contacts';
@@ -17,6 +18,9 @@ afterEach(() => {
   // keeps the dialog open with its content intact) would otherwise leak into
   // the next test's fresh render.
   sessionStorage.clear();
+  // The console-error spy installed by silenceAppConsoleErrors() must not
+  // survive the test (issue #3468).
+  vi.restoreAllMocks();
 });
 
 vi.mock('../api/contacts', async (importOriginal) => {
@@ -566,7 +570,7 @@ describe('add to existing activities (issue #2007)', () => {
 
   test('a failed activity search shows an error', async () => {
     vi.mocked(getActivities).mockRejectedValue(new Error('boom'));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    silenceAppConsoleErrors();
     await openExistingMode();
     expect(await screen.findByText('Failed to load activities')).toBeInTheDocument();
   });
@@ -638,7 +642,7 @@ describe('add to existing activities (issue #2007)', () => {
 });
 
 test('a failed contact load is logged and does not break the dialog', async () => {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const spy = silenceAppConsoleErrors();
   vi.mocked(getContacts).mockRejectedValue(new Error('boom'));
   renderDialog();
   await waitFor(() =>
@@ -648,7 +652,7 @@ test('a failed contact load is logged and does not break the dialog', async () =
 });
 
 test('a failed preselected-contact load is logged and does not break the dialog', async () => {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const spy = silenceAppConsoleErrors();
   vi.mocked(getContacts).mockRejectedValue(new Error('boom'));
   renderDialog({ preselectedContactId: 1 });
   await waitFor(() =>
