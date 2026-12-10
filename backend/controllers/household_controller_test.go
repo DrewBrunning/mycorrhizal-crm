@@ -554,14 +554,28 @@ func TestRemoveHouseholdMemberCrossUser(t *testing.T) {
 	db.First(&user)
 	otherUser := models.User{Username: "other-rm", Password: "x", Email: "other-rm@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
+	otherContact := models.Contact{UserID: otherUser.ID, Firstname: "Theirs"}
+	require.NoError(t, db.Create(&otherContact).Error)
 	otherHousehold := models.Household{UserID: otherUser.ID, Name: "Not Yours", Type: models.HouseholdTypeFamilyUnit}
 	require.NoError(t, db.Create(&otherHousehold).Error)
+	require.NoError(t, db.Create(&models.HouseholdMember{
+		HouseholdID:    otherHousehold.ID,
+		UserID:         otherUser.ID,
+		MemberVCardUID: otherContact.VCardUID,
+	}).Error)
 
-	req, _ := http.NewRequest("DELETE", "/households/"+otherHousehold.ID+"/members/some-vcard-uid", nil)
+	req, _ := http.NewRequest("DELETE", "/households/"+otherHousehold.ID+"/members/"+otherContact.VCardUID, nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	// The member is real, so a 404 here proves the ownership check, not a
+	// missing row, rejected the delete.
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var memberCount int64
+	require.NoError(t, db.Model(&models.HouseholdMember{}).
+		Where("household_id = ?", otherHousehold.ID).Count(&memberCount).Error)
+	assert.EqualValues(t, 1, memberCount, "a cross-user delete must not remove the member")
 }
 
 // T7: SuggestHouseholdRelationships with 0 or 1 member returns 200 with 0 edges.

@@ -5,9 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main, "release/**"]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   # Issue #578, B5: the instrumented E2E job (android-e2e) moved OFF the PR
   # path onto push:main + nightly + on demand; `test` (Robolectric + detekt
@@ -55,7 +55,7 @@ permissions:
 jobs:
   # Issue #264: path-gated checks — see unit-tests.yml for the pattern.
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -108,10 +108,11 @@ jobs:
           INFRA_CHANGED: ${{ steps.filter.outputs.infra }}
           WORKFLOWS_CHANGED: ${{ steps.filter.outputs.workflows }}
 
-      # Draft gate (item 1): heavy suites run for every non-PR event, for a
-      # non-draft PR (except an unrelated `labeled` event), and for any PR
-      # carrying `ci:full`. Fast required checks stay ungated; the `test`
-      # aggregator below is not gated so the required context always reports.
+      # Heavy suites run for every non-PR event, for a non-draft PR (except an
+      # unrelated `labeled` event), and for a `ci:full` label on a non-draft
+      # PR. Every job, including the `test` aggregator below, also carries the
+      # draft guard, so a draft skips the whole workflow; ready_for_review
+      # starts it.
       - name: Resolve heavy-suite gate
         id: heavy
         run: |
@@ -145,7 +146,7 @@ jobs:
     # it the test-retry plugin's maxRetries=0-on-schedule tier would never
     # fire on a normal night (paths-filter is usually false with no
     # android/** change).
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -374,7 +375,7 @@ jobs:
     # it the test-retry plugin's maxRetries=0-on-schedule tier would never
     # fire on a normal night (paths-filter is usually false with no
     # android/** change).
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -421,7 +422,7 @@ jobs:
     # it the test-retry plugin's maxRetries=0-on-schedule tier would never
     # fire on a normal night (paths-filter is usually false with no
     # android/** change).
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -493,7 +494,7 @@ jobs:
     # backend/** is included because the embedded server binary is
     # cross-compiled from backend/ here; a backend-only change can break the
     # GOOS=android build and must not merge untested (#1262).
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -674,7 +675,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     needs: [changes, android-unit, android-lint, android-analysis, android-assemble]
-    if: always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     steps:
       - name: Every Android leg passed or was path-skipped
         env:
@@ -706,7 +707,7 @@ jobs:
     # the openapi contract, infra). Pure backend/** changes don't re-run the
     # emulator suite (covered by unit-tests.yml's Go checks); pull_request
     # matches no branch here, so a PR never triggers it.
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || (github.event_name == 'push' && (needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || (github.event_name == 'push' && (needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')))
 
     steps:
       - name: Checkout repository
@@ -929,7 +930,7 @@ jobs:
     name: Android E2E (emulator, minSdk 26)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 60
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'))
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')))
 
     steps:
       - name: Checkout repository
@@ -1102,7 +1103,7 @@ jobs:
     name: Android below minSdk fails clearly (API 24)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 30
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'))
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')))
 
     steps:
       - name: Checkout repository
@@ -1178,7 +1179,7 @@ jobs:
     name: Android a11y scan (ATF, on demand)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 40
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && github.event_name == 'workflow_dispatch' && inputs.run_a11y_scan
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && github.event_name == 'workflow_dispatch' && inputs.run_a11y_scan)
 
     steps:
       - name: Checkout repository
@@ -1302,7 +1303,7 @@ jobs:
     needs: changes
     # Skipped when the release composer calls this workflow: non-gating and
     # would only add a fourth emulator to a contended release run (#1174).
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || (github.event_name == 'push' && (needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))) && !inputs.release_compose }}
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || (github.event_name == 'push' && (needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))) && !inputs.release_compose) }}
 
     steps:
       - name: Checkout repository

@@ -214,16 +214,20 @@ func TestGetGiftScopedToUser(t *testing.T) {
 	db.First(&user)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
-	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
+	// Distinctive marker text the victim's row would carry into a leaked 200.
+	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "VictimGiftContact3476"}
 	require.NoError(t, db.Create(&othersContact).Error)
-	othersGift := models.Gift{UserID: otherUser.ID, EntityID: othersContact.VCardUID, Description: "Secret"}
+	othersGift := models.Gift{UserID: otherUser.ID, EntityID: othersContact.VCardUID, Description: "victim-gift-marker-3476"}
 	require.NoError(t, db.Create(&othersGift).Error)
 
 	req, _ := http.NewRequest("GET", "/gifts/"+othersGift.ID, nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code, "another user's gift must not be readable")
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	assert.NotContains(t, w.Body.String(), "victim-gift-marker-3476", "another user's gift must not be readable")
+	assert.NotContains(t, w.Body.String(), othersContact.VCardUID, "a leaked 200 must not carry the victim's contact uid")
+	assert.NotContains(t, w.Body.String(), "VictimGiftContact3476", "a leaked 200 must not carry the victim's name")
 }
 
 func TestListGiftsFiltersByEntityID(t *testing.T) {
