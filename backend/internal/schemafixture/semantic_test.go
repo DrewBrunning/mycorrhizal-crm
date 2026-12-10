@@ -83,12 +83,13 @@ func TestMigrationsPreserveSemanticContent(t *testing.T) {
 	}
 }
 
-// seedMigrationScopeData writes the two milestone criteria the canonical
-// manifest does not cover — audit history and CardDAV sync state (the
-// `etag`/`e_tag` trap) — into the fixture so the migration chain actually
-// carries them. The manifest is a contact dataset; these are the system- and
-// sync-generated rows MIG-03 exists to protect, and a fixture without them
-// would make "audit history preserved" and "etag preserved" vacuous.
+// seedMigrationScopeData writes the milestone criteria the canonical manifest
+// does not cover — audit history, CardDAV sync state (the `etag`/`e_tag`
+// trap), and the auth, notification and device rows (issue #3485) — into the
+// fixture so the migration chain actually carries them. The manifest is a
+// contact dataset; these are the system-, sync- and auth-generated rows MIG-03
+// exists to protect, and a fixture without them would make "audit history
+// preserved", "etag preserved" and "credentials preserved" vacuous.
 //
 // Rows are inserted with exactly the columns the release schema has (raw SQL,
 // no GORM — a historical schema may predate model fields), so migration
@@ -148,6 +149,311 @@ func seedMigrationScopeData(t *testing.T, f *Fixture) {
 			INSERT INTO contact_sync_links (created_at, updated_at, subscription_id, user_id, href, contact_id, etag, content_hash)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 			now, now, subscriptionID, userID, l.href, l.contactID, l.etag, l.contentHash).Error, "seeding a contact sync link")
+	}
+
+	// Auth, notification and device rows (issue #3485). Kept in its own
+	// helper so the sibling seeding issues extend one clearly grouped call
+	// rather than restructuring the audit/sync block above.
+	seedAuthNotificationDeviceData(t, f, now)
+}
+
+// authNotificationDeviceTables is the exact table set this seeding group owns,
+// paired with the migration that created it. It drives both the seed's version
+// gates and the focused population guard below, so the two cannot drift.
+var authNotificationDeviceTables = []struct {
+	table   string
+	created uint
+}{
+	{"reminders", 1},
+	{"reminder_completions", 1},
+	{"notification_deliveries", 13},
+	{"notification_configs", 13},
+	{"api_tokens", 1},
+	{"sessions", 53},
+	{"recovery_codes", 24},
+	{"webauthn_credentials", 70},
+	{"webhooks", 1},
+	{"device_grants", 51},
+	{"device_registrations", 19},
+	{"push_subscriptions", 13},
+}
+
+// seedAuthNotificationDeviceData writes one or more raw rows into every auth,
+// notification and device table that exists at the fixture's release version.
+// Each insert is gated on `f.Release.Version` against the migration that
+// created the table (authNotificationDeviceTables) and, for columns added
+// later, against the migration that added the column. Raw SQL is deliberate:
+// the current GORM models (and their hooks) assume columns a historical schema
+// may not have.
+func seedAuthNotificationDeviceData(t *testing.T, f *Fixture, now time.Time) {
+	t.Helper()
+	userID := f.Dataset.User.ID
+	ada := f.Dataset.Contacts["ada"]
+	version := f.Release.Version
+
+	// Reminders (000001). revision/etag arrived in 000044,
+	// occasion_obligation_id in 000062 and uuid in 000067.
+	reminderMessage := "Fixture reminder for Ada"
+	if version >= 1 {
+		cols := []string{
+			"created_at", "updated_at", "message", "by_mail", "remind_at",
+			"recurrence", "reoccur_from_completion", "contact_id", "completed",
+			"user_id", "email_sent",
+		}
+		vals := []any{
+			now, now, reminderMessage, 1, now.Add(24 * time.Hour),
+			"none", 1, ada.ID, false, userID, false,
+		}
+		if version >= 44 {
+			cols = append(cols, "revision", "etag")
+			vals = append(vals, 1, "fixture-reminder-etag")
+		}
+		if version >= 62 {
+			cols = append(cols, "occasion_obligation_id")
+			vals = append(vals, nil)
+		}
+		if version >= 67 {
+			cols = append(cols, "uuid")
+			vals = append(vals, "fixture-reminder-uuid")
+		}
+		insertSeedRow(t, f, "reminders", cols, vals)
+	}
+
+	// A completed occurrence of that reminder (000001; uuid from 000067).
+	if version >= 1 {
+		var reminderID uint
+		require.NoError(t, f.DB.Raw(
+			"SELECT id FROM reminders WHERE message = ? AND user_id = ?",
+			reminderMessage, userID).Scan(&reminderID).Error)
+		require.NotZero(t, reminderID, "the seeded reminder must be readable")
+
+		cols := []string{
+			"created_at", "updated_at", "user_id", "reminder_id",
+			"contact_id", "message", "completed_at",
+		}
+		vals := []any{now, now, userID, reminderID, ada.ID, reminderMessage, now}
+		if version >= 67 {
+			cols = append(cols, "uuid")
+			vals = append(vals, "fixture-reminder-completion-uuid")
+		}
+		insertSeedRow(t, f, "reminder_completions", cols, vals)
+	}
+
+	// API tokens (000001; scopes from 000078). The secret is only ever stored
+	// as a hash in production, so the fixture stores a hash-shaped value.
+	if version >= 1 {
+		cols := []string{
+			"created_at", "updated_at", "user_id", "name", "token_hash",
+			"last_used_at", "scope",
+		}
+		vals := []any{
+			now, now, userID, "Fixture API token",
+			"sha256:fixture-api-token-hash", now, "full",
+		}
+		if version >= 78 {
+			cols = append(cols, "scopes")
+			vals = append(vals, `["carddav","caldav","api:read","api:write","mcp"]`)
+		}
+		insertSeedRow(t, f, "api_tokens", cols, vals)
+	}
+
+	// Webhooks (000001; include_sensitive from 000096).
+	if version >= 1 {
+		cols := []string{
+			"created_at", "updated_at", "user_id", "name", "url", "events",
+			"secret", "is_active",
+		}
+		vals := []any{
+			now, now, userID, "Fixture webhook",
+			"https://example.com/mycorrhizal-webhook", `["contact.created"]`,
+			"fixture-webhook-secret", 1,
+		}
+		if version >= 96 {
+			cols = append(cols, "include_sensitive")
+			vals = append(vals, 1)
+		}
+		insertSeedRow(t, f, "webhooks", cols, vals)
+	}
+
+	// Notification channels (000013): one config, one browser push
+	// subscription, and one delivered reminder (000013's notifications).
+	if version >= 13 {
+		cols := []string{
+			"created_at", "updated_at", "user_id", "ntfy_url", "ntfy_topic",
+			"gotify_url", "gotify_token_encrypted",
+		}
+		vals := []any{
+			now, now, userID, "https://ntfy.example.com", "mycorrhizal-fixture",
+			"https://gotify.example.com", "fixture-encrypted-gotify-token",
+		}
+		if version >= 89 {
+			cols = append(cols, "ntfy_token_encrypted")
+			vals = append(vals, "fixture-encrypted-ntfy-token")
+		}
+		insertSeedRow(t, f, "notification_configs", cols, vals)
+
+		insertSeedRow(t, f, "push_subscriptions", []string{
+			"created_at", "updated_at", "user_id", "endpoint", "p256dh", "auth", "device_label",
+		}, []any{
+			now, now, userID, "https://push.example.com/fixture",
+			"fixture-p256dh-key", "fixture-auth-secret", "Fixture browser",
+		})
+
+		var reminderID uint
+		require.NoError(t, f.DB.Raw(
+			"SELECT id FROM reminders WHERE message = ? AND user_id = ?",
+			reminderMessage, userID).Scan(&reminderID).Error)
+		require.NotZero(t, reminderID, "notification deliveries need the seeded reminder")
+		insertSeedRow(t, f, "notification_deliveries", []string{
+			"created_at", "updated_at", "reminder_id", "channel", "sent_at", "status", "error",
+		}, []any{now, now, reminderID, "email", now, "sent", nil})
+	}
+
+	// Device registrations (000019).
+	if version >= 19 {
+		insertSeedRow(t, f, "device_registrations", []string{
+			"created_at", "updated_at", "user_id", "token", "client", "device_label",
+		}, []any{
+			now, now, userID, "fixture-fcm-device-token", "fcm", "Fixture phone",
+		})
+	}
+
+	// Recovery codes (000024): two unused single-use fallbacks.
+	if version >= 24 {
+		for i, hash := range []string{
+			"sha256:fixture-recovery-code-1",
+			"sha256:fixture-recovery-code-2",
+		} {
+			insertSeedRow(t, f, "recovery_codes", []string{
+				"created_at", "updated_at", "user_id", "code_hash",
+			}, []any{now.Add(time.Duration(i) * time.Second), now, userID, hash})
+		}
+	}
+
+	// Device grants (000051): a long-lived biometric-unlock grant.
+	if version >= 51 {
+		insertSeedRow(t, f, "device_grants", []string{
+			"created_at", "updated_at", "user_id", "token_hash", "label",
+			"last_used_at", "revoked_at",
+		}, []any{
+			now, now, userID, "sha256:fixture-device-grant-hash",
+			"Fixture phone", now, nil,
+		})
+	}
+
+	// Server-side sessions (000053): one live, one revoked, so the
+	// active-session and revocation reads have both shapes.
+	if version >= 53 {
+		for i, revokedAt := range []any{nil, now} {
+			id := "fixture-session-live"
+			if i == 1 {
+				id = "fixture-session-revoked"
+			}
+			insertSeedRow(t, f, "sessions", []string{
+				"id", "user_id", "created_at", "last_seen_at", "expires_at",
+				"revoked_at", "user_agent", "ip",
+			}, []any{
+				id, userID, now, now, now.Add(96 * time.Hour), revokedAt,
+				"fixture-user-agent", "192.0.2.10",
+			})
+		}
+	}
+
+	// WebAuthn credentials (000070). A credential counts as a live second
+	// factor for its user (services.SecondFactorMethods), so it belongs to a
+	// dedicated account: attaching it to the manifest user would make the
+	// DEPLOY-02 upgrade suite's password-only login demand a passkey.
+	if version >= 70 {
+		var passkeyUserID uint
+		require.NoError(t, f.DB.Raw(
+			"SELECT id FROM users WHERE username = ?", "fixture-passkey-user").Scan(&passkeyUserID).Error)
+		if passkeyUserID == 0 {
+			insertSeedRow(t, f, "users", []string{
+				"created_at", "updated_at", "username", "password", "email",
+			}, []any{
+				now, now, "fixture-passkey-user", "fixture-password-1!",
+				"fixture-passkey-user@example.com",
+			})
+			require.NoError(t, f.DB.Raw(
+				"SELECT id FROM users WHERE username = ?", "fixture-passkey-user").Scan(&passkeyUserID).Error)
+		}
+		require.NotZero(t, passkeyUserID, "the passkey account must exist")
+		insertSeedRow(t, f, "webauthn_credentials", []string{
+			"id", "user_id", "credential_id", "public_key", "attestation_type",
+			"aaguid", "sign_count", "transports", "backup_eligible",
+			"backup_state", "name", "created_at", "last_used_at",
+		}, []any{
+			"fixture-passkey-credential", passkeyUserID,
+			[]byte("fixture-webauthn-credential-id"),
+			[]byte("fixture-webauthn-public-key"),
+			"none", []byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+			1, "internal", 0, 0, "Fixture passkey", now, now,
+		})
+	}
+}
+
+// insertSeedRow inserts one row with raw SQL. Values are bound parameters; the
+// column and table names are internal constants, never request input.
+func insertSeedRow(t *testing.T, f *Fixture, table string, columns []string, values []any) {
+	t.Helper()
+	require.Equalf(t, len(columns), len(values),
+		"seeding %s: %d columns but %d values", table, len(columns), len(values))
+	placeholders := strings.TrimSuffix(strings.Repeat("?, ", len(columns)), ", ")
+	query := "INSERT INTO " + quoteIdent(table) + " (" + strings.Join(columns, ", ") + ") VALUES (" + placeholders + ")"
+	require.NoErrorf(t, f.DB.Exec(query, values...).Error, "seeding a %s row", table)
+}
+
+// TestSeedMigrationScopeDataPopulatesAuthNotificationDeviceTables is the
+// focused guard for issue #3485 until the parent's every-table guard (#3488)
+// lands. Loading the newest supported release plus the seed must leave every
+// table this group owns non-empty, so removing one gated insert (or a version
+// gate going stale) fails by name instead of silently restoring a vacuous
+// 0-row-before/0-row-after content comparison.
+func TestSeedMigrationScopeDataPopulatesAuthNotificationDeviceTables(t *testing.T) {
+	newest := SupportedReleases[len(SupportedReleases)-1]
+	f := Load(t, newest)
+	seedMigrationScopeData(t, f)
+
+	for _, entry := range authNotificationDeviceTables {
+		require.GreaterOrEqualf(t, newest.Version, entry.created,
+			"%s: table %s was created after this release; the seed gate list is stale", newest.Tag, entry.table)
+		var n int64
+		require.NoErrorf(t, f.DB.Raw("SELECT count(*) FROM "+quoteIdent(entry.table)).Scan(&n).Error,
+			"%s: reading %s", newest.Tag, entry.table)
+		assert.Positivef(t, n,
+			"%s: table %s must be populated by seedMigrationScopeData so the migration suite exercises it (issue #3485)",
+			newest.Tag, entry.table)
+	}
+}
+
+// TestSeedMigrationScopeDataSkipsTablesMissingAtPreTableRelease proves the
+// other half of the version gate: a release that predates a table must load
+// and seed without referencing it. v0.6.0 (migration 31) is a committed frozen
+// dump that predates sessions (000053), device_grants (000051) and WebAuthn
+// credentials (000070), so it exercises both a missing table and missing
+// later-added columns (reminders.revision/etag, api_tokens.scopes, ...).
+func TestSeedMigrationScopeDataSkipsTablesMissingAtPreTableRelease(t *testing.T) {
+	oldest := Release{Tag: "v0.6.0", Version: 31}
+	f := Load(t, oldest)
+	seedMigrationScopeData(t, f) // must not error: absent tables/columns are gated out
+
+	for _, entry := range authNotificationDeviceTables {
+		var present int64
+		require.NoError(t, f.DB.Raw(
+			"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?",
+			entry.table).Scan(&present).Error)
+		if oldest.Version < entry.created {
+			assert.Zerof(t, present,
+				"%s: table %s did not exist at this release, so the seed must skip it", oldest.Tag, entry.table)
+			continue
+		}
+		require.Equalf(t, int64(1), present,
+			"%s: expected table %s to exist at this release", oldest.Tag, entry.table)
+		var n int64
+		require.NoErrorf(t, f.DB.Raw("SELECT count(*) FROM "+quoteIdent(entry.table)).Scan(&n).Error,
+			"%s: reading %s", oldest.Tag, entry.table)
+		assert.Positivef(t, n,
+			"%s: table %s exists at this release and must be seeded", oldest.Tag, entry.table)
 	}
 }
 
