@@ -70,6 +70,7 @@ var registeredModels = []any{
 	&ContactTag{},
 	&ConversationAgenda{},
 	&DataDecayPolicy{},
+	&DeviceAuthorization{},
 	&DeviceGrant{},
 	&DeviceRegistration{},
 	&DismissedDuplicatePair{},

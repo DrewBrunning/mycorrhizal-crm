@@ -35,6 +35,8 @@ unleash:
         - ^dashboard_controller\.go$
         - ^data_decay_controller\.go$
         - ^derived_columns_controller\.go$
+        - ^device_auth_controller\.go$
+        - ^device_auth_metadata\.go$
         - ^device_grant_controller\.go$
         - ^diagnostics_controller\.go$
         - ^duplicate_controller\.go$
@@ -90,6 +92,7 @@ unleash:
         - ^photo_controller\.go$
         - ^preference_controller\.go$
         - ^reach_out_suggestion_controller\.go$
+        - ^reauth\.go$
         - ^relationship_edge_controller\.go$
         - ^reminder_clock\.go$
         - ^reminder_controller\.go$
