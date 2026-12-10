@@ -1777,7 +1777,12 @@
         "submitting": "Please wait...",
         "useAnotherPasskey": "Verify with another passkey instead"
       },
-      "davWarning": "If you sync contacts or calendars with CardDAV/CalDAV, create an app password before adding a passkey. Your account password will stop working there."
+      "davWarning": "If you sync contacts or calendars with CardDAV/CalDAV, create an app password before adding a passkey. Your account password will stop working there.",
+      "reauth": {
+        "title": "Confirm it's you",
+        "description": "Enter your password to add a passkey.",
+        "descriptionWithFactor": "Enter your password and a current code from your authenticator app or a recovery code — or verify with a passkey you already have — to add a passkey."
+      }
     },
     "secondFactorProof": {
       "title": "Verify it's you",
@@ -1785,7 +1790,8 @@
       "codeLabel": "Verification code",
       "confirm": "Verify and continue",
       "submitting": "Please wait...",
-      "usePasskey": "Verify with a passkey instead"
+      "usePasskey": "Verify with a passkey instead",
+      "passwordLabel": "Current password"
     },
     "deleteAccount": {
       "title": "Delete account",
@@ -5072,5 +5078,14 @@
     "deny": "Deny",
     "approved": "{{name}} is signed in. You can return to the device.",
     "denied": "Request denied. The device was not signed in."
+  },
+  "passkeyOffer": {
+    "title": "Sign in faster with a passkey?",
+    "description": "Use your device's fingerprint, face or screen lock to sign in next time — no password needed. You can add or remove passkeys any time in Settings.",
+    "add": "Add a passkey",
+    "notNow": "Not now",
+    "never": "Don't ask again",
+    "done": "Done",
+    "recoveryCodes": "Passkey added. Save these recovery codes somewhere safe — each one signs you in once if you lose your device. They are shown only now."
   }
 }

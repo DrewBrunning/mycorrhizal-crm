@@ -770,6 +770,13 @@
     <string name="biometric_enroll_not_now">Später</string>
     <string name="biometric_enroll_never">Nie wieder fragen</string>
     <string name="biometric_enroll_error">Biometrische Anmeldung konnte nicht eingerichtet werden. Bitte versuchen Sie es erneut.</string>
+    <string name="biometric_reauth_title">Bestätigen Sie Ihre Identität</string>
+    <string name="biometric_reauth_body">Geben Sie Ihr Passwort ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
+    <string name="biometric_reauth_body_code">Geben Sie Ihr Passwort und einen Code aus Ihrer Authenticator-App (oder einen Wiederherstellungscode) ein, um die biometrische Anmeldung auf diesem Gerät einzuschalten.</string>
+    <string name="biometric_reauth_password">Aktuelles Passwort</string>
+    <string name="biometric_reauth_code">Bestätigungscode</string>
+    <string name="biometric_reauth_confirm">Einschalten</string>
+    <string name="biometric_reauth_error">Die Bestätigung ist fehlgeschlagen. Prüfen Sie Passwort und Code und versuchen Sie es erneut.</string>
     <string name="settings_biometric_signin_enabled">Biometrische Anmeldung ist für dieses Gerät aktiv</string>
     <string name="settings_biometric_signin_remove">Biometrische Anmeldung deaktivieren</string>
     <string name="biometric_remove_error">Biometrische Anmeldung konnte nicht deaktiviert werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>

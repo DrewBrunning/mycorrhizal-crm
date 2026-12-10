@@ -1737,7 +1737,12 @@
         "submitting": "Bitte warten...",
         "useAnotherPasskey": "Stattdessen mit einem anderen Passkey bestätigen"
       },
-      "davWarning": "Wenn Sie Kontakte oder Kalender über CardDAV/CalDAV synchronisieren, erstellen Sie vor dem Hinzufügen eines Passkeys ein App-Passwort. Ihr Kontopasswort funktioniert dort dann nicht mehr."
+      "davWarning": "Wenn Sie Kontakte oder Kalender über CardDAV/CalDAV synchronisieren, erstellen Sie vor dem Hinzufügen eines Passkeys ein App-Passwort. Ihr Kontopasswort funktioniert dort dann nicht mehr.",
+      "reauth": {
+        "title": "Bestätigen Sie Ihre Identität",
+        "description": "Geben Sie Ihr Passwort ein, um einen Passkey hinzuzufügen.",
+        "descriptionWithFactor": "Geben Sie Ihr Passwort und einen aktuellen Code aus Ihrer Authenticator-App oder einen Wiederherstellungscode ein – oder bestätigen Sie mit einem vorhandenen Passkey –, um einen Passkey hinzuzufügen."
+      }
     },
     "secondFactorProof": {
       "title": "Bestätigen Sie, dass Sie es sind",
@@ -1745,7 +1750,8 @@
       "codeLabel": "Bestätigungscode",
       "confirm": "Bestätigen und fortfahren",
       "submitting": "Bitte warten...",
-      "usePasskey": "Stattdessen mit einem Passkey bestätigen"
+      "usePasskey": "Stattdessen mit einem Passkey bestätigen",
+      "passwordLabel": "Aktuelles Passwort"
     },
     "deleteAccount": {
       "title": "Konto löschen",
@@ -5072,5 +5078,14 @@
     "deny": "Ablehnen",
     "approved": "{{name}} ist angemeldet. Sie können zum Gerät zurückkehren.",
     "denied": "Anfrage abgelehnt. Das Gerät wurde nicht angemeldet."
+  },
+  "passkeyOffer": {
+    "title": "Schneller anmelden mit einem Passkey?",
+    "description": "Melden Sie sich beim nächsten Mal mit Fingerabdruck, Gesicht oder Bildschirmsperre Ihres Geräts an – ganz ohne Passwort. Passkeys können Sie jederzeit in den Einstellungen hinzufügen oder entfernen.",
+    "add": "Passkey hinzufügen",
+    "notNow": "Nicht jetzt",
+    "never": "Nicht mehr fragen",
+    "done": "Fertig",
+    "recoveryCodes": "Passkey hinzugefügt. Bewahren Sie diese Wiederherstellungscodes sicher auf – jeder meldet Sie einmal an, falls Sie Ihr Gerät verlieren. Sie werden nur jetzt angezeigt."
   }
 }

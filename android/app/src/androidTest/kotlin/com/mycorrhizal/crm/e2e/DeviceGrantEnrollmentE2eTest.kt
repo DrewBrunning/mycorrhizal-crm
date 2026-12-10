@@ -52,7 +52,12 @@ class DeviceGrantEnrollmentE2eTest : E2eBaseTest() {
     fun enrollThenExchangeMintsASessionThroughTheRealClient() = runBlocking {
         val label = "e2e-${UUID.randomUUID().toString().replace("-", "").take(8)}"
 
-        val created = apiClient.createDeviceGrant(label).getOrThrow()
+        // Minting a grant re-authenticates (the seed account has no TOTP): send the password
+        // rather than relying on the post-login window the UI login just opened.
+        val created = apiClient.createDeviceGrant(
+            label,
+            currentPassword = E2eConfig.SEED_PASSWORD
+        ).getOrThrow()
         val token = created.token
         assertTrue("enroll must return a one-time grant token", !token.isNullOrBlank())
         assertTrue("enroll must return the grant's id", created.id > 0)

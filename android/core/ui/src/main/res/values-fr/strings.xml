@@ -788,6 +788,13 @@
     <string name="biometric_enroll_not_now">Plus tard</string>
     <string name="biometric_enroll_never">Ne plus demander</string>
     <string name="biometric_enroll_error">Impossible de configurer la connexion biométrique. Veuillez réessayer.</string>
+    <string name="biometric_reauth_title">Confirmez votre identité</string>
+    <string name="biometric_reauth_body">Saisissez votre mot de passe pour activer la connexion biométrique sur cet appareil.</string>
+    <string name="biometric_reauth_body_code">Saisissez votre mot de passe et un code de votre application d\'authentification (ou un code de récupération) pour activer la connexion biométrique sur cet appareil.</string>
+    <string name="biometric_reauth_password">Mot de passe actuel</string>
+    <string name="biometric_reauth_code">Code de vérification</string>
+    <string name="biometric_reauth_confirm">Activer</string>
+    <string name="biometric_reauth_error">La vérification a échoué. Vérifiez votre mot de passe et le code, puis réessayez.</string>
     <string name="settings_biometric_signin_enabled">La connexion biométrique est activée sur cet appareil</string>
     <string name="settings_biometric_signin_remove">Désactiver la connexion biométrique</string>
     <string name="biometric_remove_error">Impossible de désactiver la connexion biométrique. Vérifiez votre connexion et réessayez.</string>

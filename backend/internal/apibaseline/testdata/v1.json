@@ -1293,6 +1293,10 @@
         {
           "status": "400",
           "schema": "ref:Error"
+        },
+        {
+          "status": "429",
+          "schema": "ref:Error"
         }
       ]
     },
@@ -17657,6 +17661,16 @@
       "name": "DeviceGrantInput",
       "properties": [
         {
+          "name": "code",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "current_password",
+          "type": "string",
+          "required": false
+        },
+        {
           "name": "label",
           "type": "string",
           "required": false
@@ -27297,6 +27311,11 @@
         },
         {
           "name": "code",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "current_password",
           "type": "string",
           "required": false
         },

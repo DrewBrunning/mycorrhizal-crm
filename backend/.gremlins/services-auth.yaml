@@ -55,6 +55,7 @@ unleash:
         - ^entity_trash\.go$
         - ^error_aggregation\.go$
         - ^etag_normalize\.go$
+        - ^fresh_login\.go$
         - ^geocoder\.go$
         - ^geocoder_client\.go$
         - ^geopulse_client\.go$

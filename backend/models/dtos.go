@@ -938,8 +938,15 @@ type LinkFieldTypeReorderInput struct {
 // DeviceGrantInput is the DTO for creating a device grant (issue #722's fully
 // biometric login). The label is a free-form device name shown in the
 // management list so the user can recognise ("Pixel 8a", "work tablet").
+//
+// Minting a grant enables passwordless sign-in, so it needs re-authentication:
+// CurrentPassword, plus Code (a live TOTP or recovery code) when the account
+// has TOTP on — unless the session is inside the post-login window of a fresh
+// interactive sign-in (services.FreshLoginWindow).
 type DeviceGrantInput struct {
-	Label string `json:"label" validate:"omitempty,max=100"`
+	Label           string `json:"label" validate:"omitempty,max=100"`
+	CurrentPassword string `json:"current_password" validate:"omitempty,max=1024"`
+	Code            string `json:"code" validate:"omitempty,max=64"`
 }
 
 // DeviceGrantResponse is what the management list returns — never the token.

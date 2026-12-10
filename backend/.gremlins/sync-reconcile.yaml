@@ -57,6 +57,7 @@ unleash:
         - ^etag_normalize\.go$
         - ^feed_atom\.go$
         - ^feed_service\.go$
+        - ^fresh_login\.go$
         - ^geocoder\.go$
         - ^geocoder_client\.go$
         - ^geopulse_client\.go$

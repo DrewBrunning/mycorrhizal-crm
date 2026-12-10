@@ -231,7 +231,7 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 	accountLimiter.RecordLoginSuccess(identifier, clientIP)
 
 	// Mint the server-side session row (issue #866) and a JWT carrying its id.
-	tokenString, err := services.IssueSession(db, foundUser, cfg, context.Request.UserAgent(), context.ClientIP())
+	tokenString, err := services.IssueInteractiveSession(db, foundUser, cfg, context.Request.UserAgent(), context.ClientIP())
 	if err != nil {
 		apperrors.AbortWithError(context, apperrors.ErrInternal("Could not generate token").WithError(err))
 		return

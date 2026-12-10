@@ -28,6 +28,12 @@ func deviceGrantRouter(t *testing.T, actingUser models.User, cfg config.Config) 
 	t.Helper()
 	gin.SetMode(gin.ReleaseMode)
 	db := dbtest.New(t)
+	// Minting a grant re-proves the password (passwordless enrolment needs
+	// re-authentication): store the fixture's plain password as a real hash so
+	// create calls can send it as current_password.
+	hashed, err := services.HashPassword(actingUser.Password)
+	require.NoError(t, err)
+	actingUser.Password = hashed
 	require.NoError(t, db.Create(&actingUser).Error)
 
 	router := gin.New()
@@ -64,7 +70,7 @@ func testConfig() config.Config {
 func TestDeviceGrant_EnrollThenExchangeMintsSession(t *testing.T) {
 	db, router := deviceGrantRouter(t, models.User{Username: "alice", Email: "alice@example.com", Password: "x"}, testConfig())
 
-	created := postJSON(t, router, "/auth/device/grants", `{"label":"Pixel 8a"}`)
+	created := postJSON(t, router, "/auth/device/grants", `{"label":"Pixel 8a","current_password":"x"}`)
 	require.Equal(t, http.StatusCreated, created.Code)
 	var createResp models.DeviceGrantCreateResponse
 	require.NoError(t, json.Unmarshal(created.Body.Bytes(), &createResp))
@@ -97,7 +103,7 @@ func TestDeviceGrant_ExchangeWithUnknownOrRevokedTokenIsRejected(t *testing.T) {
 	require.Equal(t, http.StatusUnauthorized, unknown.Code)
 
 	// A valid grant that is then revoked stops minting sessions.
-	created := postJSON(t, router, "/auth/device/grants", `{}`)
+	created := postJSON(t, router, "/auth/device/grants", `{"current_password":"x"}`)
 	var createResp models.DeviceGrantCreateResponse
 	require.NoError(t, json.Unmarshal(created.Body.Bytes(), &createResp))
 	revoked := postJSON(t, router, "/auth/device/grants/revoke-all", `{}`)
@@ -113,10 +119,12 @@ func TestDeviceGrant_ExchangeWithUnknownOrRevokedTokenIsRejected(t *testing.T) {
 
 func TestDeviceGrant_ListScopesToCallerAndRevokeRespectsOwnership(t *testing.T) {
 	db, router := deviceGrantRouter(t, models.User{Username: "carol", Email: "carol@example.com", Password: "x"}, testConfig())
-	other := models.User{Username: "dave", Email: "dave@example.com", Password: "x"}
+	otherHash, err := services.HashPassword("x")
+	require.NoError(t, err)
+	other := models.User{Username: "dave", Email: "dave@example.com", Password: otherHash}
 	require.NoError(t, db.Create(&other).Error)
 
-	postJSON(t, router, "/auth/device/grants", `{"label":"mine"}`)
+	postJSON(t, router, "/auth/device/grants", `{"label":"mine","current_password":"x"}`)
 
 	// A second caller's grant is invisible to the first.
 	otherRouter := gin.New()
@@ -129,7 +137,7 @@ func TestDeviceGrant_ListScopesToCallerAndRevokeRespectsOwnership(t *testing.T) 
 	otherRouter.GET("/auth/device/grants", ListDeviceGrants)
 	otherRouter.POST("/auth/device/grants", middleware.ValidateJSONMiddleware(&models.DeviceGrantInput{}), CreateDeviceGrant)
 	otherRouter.DELETE("/auth/device/grants/:id", RevokeDeviceGrant)
-	otherCreated := postJSON(t, otherRouter, "/auth/device/grants", `{}`)
+	otherCreated := postJSON(t, otherRouter, "/auth/device/grants", `{"current_password":"x"}`)
 	var otherCreate models.DeviceGrantCreateResponse
 	require.NoError(t, json.Unmarshal(otherCreated.Body.Bytes(), &otherCreate))
 
@@ -157,7 +165,7 @@ func TestDeviceGrant_PasswordChangeRevokesAllGrants(t *testing.T) {
 	db, router := deviceGrantRouter(t, models.User{Username: "erin", Email: "erin@example.com", Password: "x"}, testConfig())
 
 	// Enroll a grant while the session is valid.
-	created := postJSON(t, router, "/auth/device/grants", `{}`)
+	created := postJSON(t, router, "/auth/device/grants", `{"current_password":"x"}`)
 	var createResp models.DeviceGrantCreateResponse
 	require.NoError(t, json.Unmarshal(created.Body.Bytes(), &createResp))
 
@@ -207,7 +215,7 @@ func TestDeviceGrant_InvalidJsonIsRejected(t *testing.T) {
 func TestDeviceGrant_RevokeOwnGrantAndInvalidId(t *testing.T) {
 	_, router := deviceGrantRouter(t, models.User{Username: "frank", Email: "frank@example.com", Password: "x"}, testConfig())
 
-	created := postJSON(t, router, "/auth/device/grants", `{}`)
+	created := postJSON(t, router, "/auth/device/grants", `{"current_password":"x"}`)
 	var createResp models.DeviceGrantCreateResponse
 	require.NoError(t, json.Unmarshal(created.Body.Bytes(), &createResp))
 
@@ -228,7 +236,7 @@ func TestDeviceGrant_ExchangeFailsWhenTokenCannotBeMinted(t *testing.T) {
 	cfg := config.Config{} // empty JWT secret -> GenerateToken errors
 	_, router := deviceGrantRouter(t, models.User{Username: "grace", Email: "grace@example.com", Password: "x"}, cfg)
 
-	created := postJSON(t, router, "/auth/device/grants", `{}`)
+	created := postJSON(t, router, "/auth/device/grants", `{"current_password":"x"}`)
 	var createResp models.DeviceGrantCreateResponse
 	require.NoError(t, json.Unmarshal(created.Body.Bytes(), &createResp))
 
@@ -257,7 +265,7 @@ func TestDeviceGrant_ExchangeForDeletedUserIsRejected(t *testing.T) {
 func TestDeviceGrant_RevokedGrantsLeaveTheManagementList(t *testing.T) {
 	db, router := deviceGrantRouter(t, models.User{Username: "judy", Email: "judy@example.com", Password: "x"}, testConfig())
 
-	created := postJSON(t, router, "/auth/device/grants", `{"label":"retired phone"}`)
+	created := postJSON(t, router, "/auth/device/grants", `{"label":"retired phone","current_password":"x"}`)
 	var createResp models.DeviceGrantCreateResponse
 	require.NoError(t, json.Unmarshal(created.Body.Bytes(), &createResp))
 
@@ -339,9 +347,24 @@ func TestDeviceGrant_ClosedDatabaseErrorsSurface(t *testing.T) {
 	router.ServeHTTP(listW, listReq)
 	require.Equal(t, http.StatusInternalServerError, listW.Code)
 
-	createW := postJSON(t, router, "/auth/device/grants", `{}`)
+	createW := postJSON(t, router, "/auth/device/grants", `{"current_password":"x"}`)
 	require.Equal(t, http.StatusInternalServerError, createW.Code)
 
 	revokeAll := postJSON(t, router, "/auth/device/grants/revoke-all", `{}`)
 	require.Equal(t, http.StatusInternalServerError, revokeAll.Code)
+}
+
+// The grant insert failing after re-authentication passed surfaces as a 500
+// and leaves no grant behind (the closed-database case above now fails at the
+// user lookup, before re-authentication).
+func TestDeviceGrant_CreateInsertFailureSurfaces(t *testing.T) {
+	db, router := deviceGrantRouter(t, models.User{Username: "inge", Email: "inge@example.com", Password: "x"}, testConfig())
+	failDBTableOn(t, db, "device_grants", "create")
+
+	w := postJSON(t, router, "/auth/device/grants", `{"current_password":"x"}`)
+	require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+
+	var n int64
+	require.NoError(t, db.Model(&models.DeviceGrant{}).Count(&n).Error)
+	assert.Zero(t, n)
 }

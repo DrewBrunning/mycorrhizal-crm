@@ -1779,7 +1779,12 @@
         "submitting": "Attendi...",
         "useAnotherPasskey": "Verifica invece con un'altra passkey"
       },
-      "davWarning": "Se sincronizzi contatti o calendari con CardDAV/CalDAV, crea una password dell'app prima di aggiungere una passkey. La password dell'account smetterà di funzionare lì."
+      "davWarning": "Se sincronizzi contatti o calendari con CardDAV/CalDAV, crea una password dell'app prima di aggiungere una passkey. La password dell'account smetterà di funzionare lì.",
+      "reauth": {
+        "title": "Conferma la tua identità",
+        "description": "Inserisci la password per aggiungere una passkey.",
+        "descriptionWithFactor": "Inserisci la password e un codice attuale dell’app di autenticazione o un codice di recupero — oppure verifica con una passkey che hai già — per aggiungere una passkey."
+      }
     },
     "secondFactorProof": {
       "title": "Conferma la tua identità",
@@ -1787,7 +1792,8 @@
       "codeLabel": "Codice di verifica",
       "confirm": "Verifica e continua",
       "submitting": "Attendi...",
-      "usePasskey": "Verifica invece con una passkey"
+      "usePasskey": "Verifica invece con una passkey",
+      "passwordLabel": "Password attuale"
     },
     "deleteAccount": {
       "title": "Elimina account",
@@ -5227,5 +5233,14 @@
     "deny": "Rifiuta",
     "approved": "{{name}} ha effettuato l'accesso. Puoi tornare al dispositivo.",
     "denied": "Richiesta rifiutata. Il dispositivo non ha effettuato l'accesso."
+  },
+  "passkeyOffer": {
+    "title": "Accedere più velocemente con una passkey?",
+    "description": "La prossima volta accedi con l’impronta, il volto o il blocco schermo del dispositivo, senza password. Puoi aggiungere o rimuovere le passkey quando vuoi nelle Impostazioni.",
+    "add": "Aggiungi una passkey",
+    "notNow": "Non ora",
+    "never": "Non chiedere più",
+    "done": "Fatto",
+    "recoveryCodes": "Passkey aggiunta. Conserva questi codici di recupero in un posto sicuro: ognuno ti fa accedere una volta se perdi il dispositivo. Vengono mostrati solo ora."
   }
 }
