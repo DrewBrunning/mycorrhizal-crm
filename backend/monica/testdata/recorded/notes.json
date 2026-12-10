@@ -1,0 +1,12 @@
+{
+  "data": [
+    {
+      "id": 601,
+      "body": "Prefers letters to phone calls.",
+      "is_favorited": false,
+      "created_at": "2026-01-02T10:00:00Z",
+      "contact": { "id": 101, "first_name": "Ada", "last_name": "Lovelace", "complete_name": "Ada Lovelace" }
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "total": 1 }
+}

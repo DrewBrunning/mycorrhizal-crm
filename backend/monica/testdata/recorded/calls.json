@@ -1,0 +1,11 @@
+{
+  "data": [
+    {
+      "id": 801,
+      "content": "Caught up about the Difference Engine",
+      "called_at": "2026-01-20T18:30:00Z",
+      "contact": { "id": 101, "first_name": "Ada", "last_name": "Lovelace", "complete_name": "Ada Lovelace" }
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "total": 1 }
+}

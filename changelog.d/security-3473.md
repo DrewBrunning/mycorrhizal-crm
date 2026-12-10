@@ -1,0 +1,1 @@
+- **CSV exports neutralize formula cells that begin with whitespace or a fullwidth equals sign** ([#3473](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3473)): spreadsheets treat both as the start of a formula, so the text marker is now applied before the file is opened.
