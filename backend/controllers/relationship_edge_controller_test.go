@@ -514,6 +514,15 @@ func TestUpdateRelationshipEdge_WrongUser404s(t *testing.T) {
 	db, router := setupRouter(t)
 	router.PUT("/relationship-edges/:id", withValidated(func() any { return &models.RelationshipEdgeInput{} }), UpdateRelationshipEdge)
 
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	// The intruder's own contacts so the payload passes the per-contact
+	// ownership checks — only the edge's own user_id scoping can reject it.
+	ownA := models.Contact{UserID: user.ID, Firstname: "Mine A"}
+	ownB := models.Contact{UserID: user.ID, Firstname: "Mine B"}
+	require.NoError(t, db.Create(&ownA).Error)
+	require.NoError(t, db.Create(&ownB).Error)
+
 	otherUser := models.User{Username: "other5", Password: "x", Email: "other5@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	a := models.Contact{UserID: otherUser.ID, Firstname: "A"}
@@ -526,14 +535,20 @@ func TestUpdateRelationshipEdge_WrongUser404s(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&edge).Error)
 
-	payload := models.RelationshipEdgeInput{SourceID: a.VCardUID, TargetID: b.VCardUID, Type: "friend_of"}
+	payload := models.RelationshipEdgeInput{SourceID: ownA.VCardUID, TargetID: ownB.VCardUID, Type: "roommate_of"}
 	jsonValue, _ := json.Marshal(payload)
 	req, _ := http.NewRequest("PUT", "/relationship-edges/"+edge.ID, bytes.NewBuffer(jsonValue))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	mzAssertEdgeUntouched(t, db, edge)
+	var after models.RelationshipEdge
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", edge.ID).Error)
+	assert.Equal(t, a.VCardUID, after.SourceID, "a rejected cross-user update must not repoint the edge")
+	assert.Equal(t, b.VCardUID, after.TargetID)
+	assert.Equal(t, otherUser.ID, after.UserID)
 }
 
 func TestUpdateRelationshipEdge_RepointTargetToThin(t *testing.T) {
@@ -635,7 +650,13 @@ func TestDeleteRelationshipEdge_WrongUser404s(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	mzAssertEdgeUntouched(t, db, edge)
+	var after models.RelationshipEdge
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", edge.ID).Error)
+	assert.Equal(t, otherUser.ID, after.UserID, "a rejected cross-user delete must not remove the edge")
+	assert.Equal(t, a.VCardUID, after.SourceID)
+	assert.Equal(t, b.VCardUID, after.TargetID)
 }
 
 func TestAcceptRelationshipEdge(t *testing.T) {
