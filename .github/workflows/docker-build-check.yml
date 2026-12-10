@@ -11,9 +11,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
     # A docs-only PR skips this workflow (no `Detect Changes` job queued for nothing);
     # docs/golden-fixtures/** is the one docs path that is test input (filters.yaml).
@@ -39,6 +39,7 @@ jobs:
   # The matrix here is split into two explicit jobs because `matrix` context
   # is not available in a job-level `if`.
   changes:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     permissions:
       contents: read
       pull-requests: read
@@ -64,8 +65,9 @@ jobs:
         with:
           filters: .github/filters.yaml
 
-      # Draft gate (item 1): the image builds are the expensive part; the
-      # cheap toolchain-consistency check below stays ungated.
+      # Run-heavy gate for non-draft runs: the image builds are the expensive
+      # part; the cheap toolchain-consistency check is not behind it. Drafts
+      # never reach this `changes` job (the issue #3551 job guard skips it).
       - name: Resolve heavy-suite gate
         id: heavy
         run: |
@@ -101,7 +103,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
@@ -150,7 +152,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -175,7 +177,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository

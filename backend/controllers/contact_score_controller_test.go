@@ -69,14 +69,20 @@ func TestGetContactScore_ScopedToOwner(t *testing.T) {
 
 	otherUser := models.User{Username: "other-score", Password: "x", Email: "other-score@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
-	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
+	// The score DTO has no free-text field, so the marker guards the contact
+	// name (if ever added to the payload) while "contact_id" guards the score
+	// body itself: a 404 envelope never carries that key.
+	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "VictimScoreContact3476"}
 	require.NoError(t, db.Create(&othersContact).Error)
 
 	req, _ := http.NewRequest("GET", "/contacts/"+idString(othersContact.ID)+"/score", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	assert.NotContains(t, w.Body.String(), "VictimScoreContact3476", "another user's score must not be readable")
+	assert.NotContains(t, w.Body.String(), othersContact.VCardUID, "a leaked 200 must not carry the victim's contact uid")
+	assert.NotContains(t, w.Body.String(), "contact_id", "a leaked 200 must not carry a score body")
 }
 
 // TestGetContactScore_ArchivedContactStillScored proves the deliberate

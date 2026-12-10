@@ -51,10 +51,10 @@ func TestGetTagIncludesTaggedContacts(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
-	db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&tag).Error)
+	require.NoError(t, db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("GET", "/tags/"+tag.ID, nil)
 	w := httptest.NewRecorder()
@@ -73,8 +73,8 @@ func TestListTags(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	db.Create(&models.Tag{UserID: user.ID, Name: "poly"})
-	db.Create(&models.Tag{UserID: user.ID, Name: "SWer"})
+	require.NoError(t, db.Create(&models.Tag{UserID: user.ID, Name: "poly"}).Error)
+	require.NoError(t, db.Create(&models.Tag{UserID: user.ID, Name: "SWer"}).Error)
 
 	req, _ := http.NewRequest("GET", "/tags", nil)
 	w := httptest.NewRecorder()
@@ -95,7 +95,7 @@ func TestUpdateTag(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	tag := models.Tag{UserID: user.ID, Name: "old"}
-	db.Create(&tag)
+	require.NoError(t, db.Create(&tag).Error)
 
 	payload := models.TagInput{Name: "new"}
 	jsonValue, _ := json.Marshal(payload)
@@ -118,10 +118,10 @@ func TestDeleteTagCascadesTaggings(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
-	db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&tag).Error)
+	require.NoError(t, db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("DELETE", "/tags/"+tag.ID, nil)
 	w := httptest.NewRecorder()
@@ -141,9 +141,9 @@ func TestAddContactTag(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
+	require.NoError(t, db.Create(&tag).Error)
 
 	payload := models.ContactTagInput{ContactVCardUID: contact.VCardUID}
 	jsonValue, _ := json.Marshal(payload)
@@ -166,10 +166,10 @@ func TestAddContactTagRejectsDuplicate(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
-	db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&tag).Error)
+	require.NoError(t, db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID}).Error)
 
 	payload := models.ContactTagInput{ContactVCardUID: contact.VCardUID}
 	jsonValue, _ := json.Marshal(payload)
@@ -193,9 +193,9 @@ func TestAddContactTagRejectsContactFromAnotherUser(t *testing.T) {
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&othersContact)
+	require.NoError(t, db.Create(&othersContact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
+	require.NoError(t, db.Create(&tag).Error)
 
 	payload := models.ContactTagInput{ContactVCardUID: othersContact.VCardUID}
 	jsonValue, _ := json.Marshal(payload)
@@ -217,10 +217,10 @@ func TestRemoveContactTag(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	tag := models.Tag{UserID: user.ID, Name: "poly"}
-	db.Create(&tag)
-	db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&tag).Error)
+	require.NoError(t, db.Create(&models.ContactTag{TagID: tag.ID, UserID: user.ID, ContactVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("DELETE", "/tags/"+tag.ID+"/contacts/"+contact.VCardUID, nil)
 	w := httptest.NewRecorder()

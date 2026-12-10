@@ -1606,6 +1606,16 @@ Two nuances worth writing down, because the mapping is *almost* clean:
   skips the deployed-artifact stack for backend-only diffs, and the overnight
   run is where that signal lands.
 
+Draft PRs are the one blanket exception: every job in a workflow with a
+`pull_request:` trigger carries the draft guard, so a draft runs only the DCO
+check. Marking it ready fires `ready_for_review` and starts the full suite
+exactly once; `push`, `schedule`, `workflow_dispatch` and `workflow_run` are
+unaffected. `.github/scripts/check-draft-filters.py` (run by the required
+`Docs & security-doc citations` job and `.githooks/pre-commit`) fails when a job
+lacks the guard or a gated workflow drops `ready_for_review`; the policy and the
+two reasoned allowlist entries are in [`.github/AGENTS.md`](../../.github/AGENTS.md)
+("Draft PRs").
+
 ## Nightly failure alerting
 
 Nightly is the only **zero-retry** tier: a flake on the PR/push path gets an

@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -36,6 +38,121 @@ func TestClassify(t *testing.T) {
 		if !c.wantOK && verdict == "" {
 			t.Errorf("classify(%d) verdict = empty, want a reason", c.status)
 		}
+	}
+}
+
+func TestIsWrite(t *testing.T) {
+	for _, method := range []string{http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		if !isWrite(method) {
+			t.Errorf("isWrite(%s) = false, want true", method)
+		}
+	}
+	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodHead} {
+		if isWrite(method) {
+			t.Errorf("isWrite(%s) = true, want false", method)
+		}
+	}
+}
+
+func TestHasWriteAccess(t *testing.T) {
+	if hasWriteAccess([]access{{method: http.MethodGet}}) {
+		t.Error("hasWriteAccess(read-only) = true, want false")
+	}
+	if !hasWriteAccess([]access{{method: http.MethodGet}, {method: http.MethodPut}}) {
+		t.Error("hasWriteAccess(with PUT) = false, want true")
+	}
+}
+
+func TestCreationFieldChange(t *testing.T) {
+	cases := []struct {
+		name        string
+		created     string
+		current     string
+		wantField   string
+		wantChanged bool
+	}{
+		{
+			name:    "unchanged",
+			created: `{"note":{"id":1,"content":"x"}}`,
+			current: `{"note":{"id":1,"content":"x"}}`,
+		},
+		{
+			name:        "changed scalar",
+			created:     `{"note":{"id":1,"content":"x"}}`,
+			current:     `{"note":{"id":1,"content":"mutated"}}`,
+			wantField:   "note.content",
+			wantChanged: true,
+		},
+		{
+			name:        "missing creation-time field",
+			created:     `{"note":{"id":1,"content":"x"}}`,
+			current:     `{"note":{"id":1}}`,
+			wantField:   "note.content",
+			wantChanged: true,
+		},
+		{
+			name:    "extra read field is ignored",
+			created: `{"note":{"id":1}}`,
+			current: `{"note":{"id":1,"computed":"new"}}`,
+		},
+		{
+			name:        "nested slice element changed",
+			created:     `{"contact":{"card":{"emails":[{"value":"a@example.com"}]}}}`,
+			current:     `{"contact":{"card":{"emails":[{"value":"b@example.com"}]}}}`,
+			wantField:   "contact.card.emails[0].value",
+			wantChanged: true,
+		},
+		{
+			name:    "unchanged slice",
+			created: `{"xs":[1,2]}`,
+			current: `{"xs":[1,2]}`,
+		},
+		{
+			name:        "slice length changed",
+			created:     `{"xs":[1]}`,
+			current:     `{"xs":[1,2]}`,
+			wantField:   "xs",
+			wantChanged: true,
+		},
+		{
+			name:        "object replaced by scalar",
+			created:     `{"note":{"id":1}}`,
+			current:     `{"note":"gone"}`,
+			wantField:   "note",
+			wantChanged: true,
+		},
+		{
+			name:        "root type changed",
+			created:     `{"a":1}`,
+			current:     `[]`,
+			wantField:   "<root>",
+			wantChanged: true,
+		},
+		{
+			name:        "unreadable creation snapshot",
+			created:     `not json`,
+			current:     `{}`,
+			wantField:   "<creation snapshot unreadable>",
+			wantChanged: true,
+		},
+		{
+			name:        "unreadable victim response",
+			created:     `{}`,
+			current:     `not json`,
+			wantField:   "<victim response unreadable>",
+			wantChanged: true,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			field, changed := creationFieldChange([]byte(c.created), []byte(c.current))
+			if changed != c.wantChanged {
+				t.Fatalf("creationFieldChange() changed = %v, want %v", changed, c.wantChanged)
+			}
+			if field != c.wantField {
+				t.Errorf("creationFieldChange() field = %q, want %q", field, c.wantField)
+			}
+		})
 	}
 }
 
@@ -83,15 +200,69 @@ func TestLoadConfig(t *testing.T) {
 	}
 }
 
+// stubConfig tunes the fake server for one test. The zero value makes every
+// cross-account access return 404 and leaves the victim's rows untouched.
+type stubConfig struct {
+	// accessStatus is the status user A gets for every access probe.
+	accessStatus int
+	// leakCollection makes GET on that collection return 200 for A, simulating
+	// a handler that forgot its user_id scope.
+	leakCollection string
+	// mutateOnWriteCollection makes writes (PUT/DELETE) on that collection
+	// return 404 *and* mutate the stored row — the 404-but-mutates bug the
+	// victim-state check must catch.
+	mutateOnWriteCollection string
+	// deleteOnWriteCollection makes writes on that collection return 404 *and*
+	// remove the stored row, as an unscoped delete with a masked response would.
+	deleteOnWriteCollection string
+}
+
 // stubCRMServer fakes just enough of the app's HTTP surface for run() to
 // exercise its full register -> create -> cross-account-access cycle. Creates
-// return a wrapped `{<key>: {id: <n>}}` (plus `uid` for contacts); every
-// access returns the configured accessStatus (404 by default). leakCollection,
-// when non-empty, makes GET on that collection return 200 instead — simulating
-// a handler that forgot its user_id scope.
-func stubCRMServer(t *testing.T, accessStatus int, leakCollection string) *httptest.Server {
+// return a wrapped `{<key>: {id: <n>, stub_field: "original"}}` (plus `uid` for
+// contacts) and remember it under the resource's access path so an authenticated
+// victim can read it back. Registration assigns each client a user number via
+// cookie; user B (the victim) is the second registrant.
+func stubCRMServer(t *testing.T, cfg stubConfig) *httptest.Server {
 	t.Helper()
-	var nextID int64
+	var nextID, userSeq int64
+	var mu sync.Mutex
+	resources := map[string]map[string]any{}
+
+	store := func(path string, env map[string]any) {
+		mu.Lock()
+		defer mu.Unlock()
+		resources[path] = env
+	}
+	load := func(path string) (map[string]any, bool) {
+		mu.Lock()
+		defer mu.Unlock()
+		env, ok := resources[path]
+		return env, ok
+	}
+	mutate := func(path string) {
+		mu.Lock()
+		defer mu.Unlock()
+		env, ok := resources[path]
+		if !ok {
+			return
+		}
+		for _, v := range env {
+			if obj, ok := v.(map[string]any); ok {
+				obj["stub_field"] = "mutated"
+			}
+		}
+	}
+	remove := func(path string) {
+		mu.Lock()
+		defer mu.Unlock()
+		delete(resources, path)
+	}
+
+	accessStatus := cfg.accessStatus
+	if accessStatus == 0 {
+		accessStatus = http.StatusNotFound
+	}
 
 	createKeys := map[string]string{
 		"/api/v1/notes":               "note",
@@ -109,6 +280,8 @@ func stubCRMServer(t *testing.T, accessStatus int, leakCollection string) *httpt
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/register", func(w http.ResponseWriter, r *http.Request) {
+		n := atomic.AddInt64(&userSeq, 1)
+		http.SetCookie(w, &http.Cookie{Name: "bola_user", Value: strconv.FormatInt(n, 10), Path: "/"})
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"message":"ok"}`))
 	})
@@ -118,32 +291,58 @@ func stubCRMServer(t *testing.T, accessStatus int, leakCollection string) *httpt
 	})
 	mux.HandleFunc("/api/v1/contacts", func(w http.ResponseWriter, r *http.Request) {
 		id := atomic.AddInt64(&nextID, 1)
+		env := map[string]any{
+			"contact": map[string]any{"id": id, "uid": fmt.Sprintf("uid-%d", id), "stub_field": "original"},
+		}
+		store("/api/v1/contacts/"+strconv.FormatInt(id, 10), env)
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"contact": map[string]any{"id": id, "uid": fmt.Sprintf("uid-%d", id)},
-		})
+		_ = json.NewEncoder(w).Encode(env)
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// Reminder create is POST /api/v1/contacts/{id}/reminders.
 		if r.Method == http.MethodPost && len(r.URL.Path) > len("/api/v1/contacts/") && hasSuffix(r.URL.Path, "/reminders") {
 			id := atomic.AddInt64(&nextID, 1)
+			env := map[string]any{"reminder": map[string]any{"id": id, "stub_field": "original"}}
+			store("/api/v1/reminders/"+strconv.FormatInt(id, 10), env)
 			w.WriteHeader(http.StatusOK)
-			_ = json.NewEncoder(w).Encode(map[string]any{"reminder": map[string]any{"id": id}})
+			_ = json.NewEncoder(w).Encode(env)
 			return
 		}
 		if r.Method == http.MethodPost {
 			if key, ok := createKeys[r.URL.Path]; ok {
 				id := atomic.AddInt64(&nextID, 1)
+				env := map[string]any{key: map[string]any{"id": id, "stub_field": "original"}}
+				store(r.URL.Path+"/"+strconv.FormatInt(id, 10), env)
 				w.WriteHeader(http.StatusCreated)
-				_ = json.NewEncoder(w).Encode(map[string]any{key: map[string]any{"id": id}})
+				_ = json.NewEncoder(w).Encode(env)
 				return
 			}
 		}
-		// Access probes (GET/PUT/DELETE on any resource path). A leak simulates
-		// a missing scope on that collection's GET.
-		if leakCollection != "" && r.Method == http.MethodGet && hasPrefix(r.URL.Path, "/api/v1/"+leakCollection+"/") {
+		// The victim (user B) reads her own resource back. This must always be
+		// 200 unless a cross-account write actually changed or removed it.
+		if cookie, err := r.Cookie("bola_user"); err == nil && cookie.Value == "2" && r.Method == http.MethodGet {
+			if env, ok := load(r.URL.Path); ok {
+				w.WriteHeader(http.StatusOK)
+				_ = json.NewEncoder(w).Encode(env)
+				return
+			}
+		}
+		// Access probes (GET/PUT/DELETE on any resource path) by user A.
+		if cfg.leakCollection != "" && r.Method == http.MethodGet && hasPrefix(r.URL.Path, "/api/v1/"+cfg.leakCollection+"/") {
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(`{"leaked":true}`))
+			return
+		}
+		if cfg.mutateOnWriteCollection != "" && r.Method != http.MethodGet && hasPrefix(r.URL.Path, "/api/v1/"+cfg.mutateOnWriteCollection+"/") {
+			mutate(r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"not found"}`))
+			return
+		}
+		if cfg.deleteOnWriteCollection != "" && r.Method != http.MethodGet && hasPrefix(r.URL.Path, "/api/v1/"+cfg.deleteOnWriteCollection+"/") {
+			remove(r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"not found"}`))
 			return
 		}
 		w.WriteHeader(accessStatus)
@@ -170,7 +369,7 @@ func bolaEnv(baseURL string) func(string) string {
 }
 
 func TestRun_AllScopedPasses(t *testing.T) {
-	server := stubCRMServer(t, http.StatusNotFound, "")
+	server := stubCRMServer(t, stubConfig{accessStatus: http.StatusNotFound})
 	defer server.Close()
 
 	if err := run(bolaEnv(server.URL)); err != nil {
@@ -178,8 +377,116 @@ func TestRun_AllScopedPasses(t *testing.T) {
 	}
 }
 
+// TestRun_DetectsMutating404 is the regression for issue #3483: a handler that
+// answers the intruder 404 but still mutates the victim's row must fail the
+// sweep, even though the status-only check would have accepted the 404.
+func TestRun_DetectsMutating404(t *testing.T) {
+	server := stubCRMServer(t, stubConfig{
+		accessStatus:            http.StatusNotFound,
+		mutateOnWriteCollection: "notes",
+	})
+	defer server.Close()
+
+	err := run(bolaEnv(server.URL))
+	if err == nil {
+		t.Fatal("run() = nil, want failure when a 404 write mutates B's row")
+	}
+	if !strings.Contains(err.Error(), "victim") {
+		t.Errorf("error %q does not mention the victim state check", err.Error())
+	}
+	if !strings.Contains(err.Error(), "note") {
+		t.Errorf("error %q does not identify the mutated entity", err.Error())
+	}
+}
+
+// TestRun_DetectsDeletedVictimRow covers the other half of the victim-state
+// assertion: a masked 404 write that soft-deletes B's row leaves B unable to
+// read it back, which must fail the sweep.
+func TestRun_DetectsDeletedVictimRow(t *testing.T) {
+	server := stubCRMServer(t, stubConfig{
+		accessStatus:            http.StatusNotFound,
+		deleteOnWriteCollection: "notes",
+	})
+	defer server.Close()
+
+	err := run(bolaEnv(server.URL))
+	if err == nil {
+		t.Fatal("run() = nil, want failure when a 404 write removes B's row")
+	}
+	if !strings.Contains(err.Error(), "victim GET returned") {
+		t.Errorf("error %q does not report the missing victim row", err.Error())
+	}
+	if !strings.Contains(err.Error(), "note") {
+		t.Errorf("error %q does not identify the affected entity", err.Error())
+	}
+}
+
+// TestRun_VictimCannotReadNewResourceFails treats an unreadable creation-time
+// snapshot as a setup failure: without it the sweep cannot assert anything, so
+// passing would be a false green.
+func TestRun_VictimCannotReadNewResourceFails(t *testing.T) {
+	var nextID int64
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/register", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"message":"ok"}`))
+	})
+	mux.HandleFunc("/api/v1/login", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"message":"ok"}`))
+	})
+	mux.HandleFunc("/api/v1/contacts", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			id := atomic.AddInt64(&nextID, 1)
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"contact": map[string]any{"id": id, "uid": fmt.Sprintf("uid-%d", id)},
+			})
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	err := run(bolaEnv(server.URL))
+	if err == nil {
+		t.Fatal("run() = nil, want failure when B cannot read the resource back")
+	}
+	if !strings.Contains(err.Error(), "B read back new contact") {
+		t.Errorf("error %q does not report the unreadable creation snapshot", err.Error())
+	}
+}
+
+func TestReadVictimState(t *testing.T) {
+	ok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer ok.Close()
+	if body, err := readVictimState(ok.Client(), ok.URL, "/x"); err != nil || string(body) != `{"ok":true}` {
+		t.Errorf("readVictimState(200) = %q, %v; want body, nil", body, err)
+	}
+
+	missing := httptest.NewServer(http.HandlerFunc(http.NotFound))
+	defer missing.Close()
+	if _, err := readVictimState(missing.Client(), missing.URL, "/x"); err == nil {
+		t.Error("readVictimState(404) = nil error, want the non-200 rejection")
+	}
+
+	closed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	closedURL := closed.URL
+	closed.Close()
+	if _, err := readVictimState(closed.Client(), closedURL, "/x"); err == nil {
+		t.Error("readVictimState(closed server) = nil error, want a transport error")
+	}
+}
+
 func TestRun_DetectsIDORLeak(t *testing.T) {
-	server := stubCRMServer(t, http.StatusNotFound, "notes")
+	server := stubCRMServer(t, stubConfig{
+		accessStatus:   http.StatusNotFound,
+		leakCollection: "notes",
+	})
 	defer server.Close()
 
 	err := run(bolaEnv(server.URL))
@@ -195,7 +502,7 @@ func TestRun_DetectsIDORLeak(t *testing.T) {
 }
 
 func TestRun_DetectsServerCrash(t *testing.T) {
-	server := stubCRMServer(t, http.StatusInternalServerError, "")
+	server := stubCRMServer(t, stubConfig{accessStatus: http.StatusInternalServerError})
 	defer server.Close()
 
 	err := run(bolaEnv(server.URL))
