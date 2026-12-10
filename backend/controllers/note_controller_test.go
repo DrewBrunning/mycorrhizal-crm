@@ -31,13 +31,13 @@ func TestGetContactNotes(t *testing.T) {
 		Firstname: "John",
 		Lastname:  "Doe",
 	}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	// Create some notes for the contact
 	note1 := models.Note{UserID: user.ID, Content: "First note", Date: time.Now(), ContactID: &contact.ID}
 	note2 := models.Note{UserID: user.ID, Content: "Second note", Date: time.Now(), ContactID: &contact.ID}
-	db.Create(&note1)
-	db.Create(&note2)
+	require.NoError(t, db.Create(&note1).Error)
+	require.NoError(t, db.Create(&note2).Error)
 
 	// Make the request to get notes for the contact
 	req, _ := http.NewRequest("GET", "/contacts/"+strconv.Itoa(int(contact.ID))+"/notes", nil)
@@ -74,7 +74,7 @@ func TestGetContactNotesSearchAndDateFilter(t *testing.T) {
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "John", Lastname: "Doe"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	mkNote := func(content string, daysAgo int) models.Note {
 		n := models.Note{
@@ -83,7 +83,7 @@ func TestGetContactNotesSearchAndDateFilter(t *testing.T) {
 			Date:      time.Now().AddDate(0, 0, -daysAgo),
 			ContactID: &contact.ID,
 		}
-		db.Create(&n)
+		require.NoError(t, db.Create(&n).Error)
 		return n
 	}
 	mkNote("Loves climbing", 1)
@@ -121,7 +121,7 @@ func TestGetContactNotesPagination(t *testing.T) {
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "John", Lastname: "Doe"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	// Distinct updated_at values keep the cursor walk deterministic: give
 	// each note an explicit offset so page boundaries can't land on ties.
@@ -193,7 +193,7 @@ func TestGetContactNotesMalformedCursor(t *testing.T) {
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "John", Lastname: "Doe"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	req, _ := http.NewRequest("GET", "/contacts/"+strconv.Itoa(int(contact.ID))+"/notes?cursor=not-a-cursor", nil)
 	w := httptest.NewRecorder()
@@ -216,7 +216,7 @@ func TestCreateContactNote(t *testing.T) {
 		Firstname: "Jane",
 		Lastname:  "Smith",
 	}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	// Create a note
 	now := time.Now()
@@ -254,7 +254,7 @@ func TestGetNote(t *testing.T) {
 		UserID:  user.ID,
 		Content: "Note for retrieval.",
 	}
-	db.Create(&note)
+	require.NoError(t, db.Create(&note).Error)
 
 	// Make the request to get the note by ID
 	req, _ := http.NewRequest("GET", "/notes/"+strconv.Itoa(int(note.ID)), nil)
@@ -281,7 +281,7 @@ func TestGetNotes(t *testing.T) {
 		{UserID: user.ID, Content: "Unassigned Note 1"},
 		{UserID: user.ID, Content: "Unassigned Note 2"},
 	}
-	db.Create(&notes)
+	require.NoError(t, db.Create(&notes).Error)
 
 	// Make the request to get unassigned notes
 	req, _ := http.NewRequest("GET", "/notes", nil)
@@ -318,8 +318,8 @@ func TestGetNotesSearch(t *testing.T) {
 
 	router.GET("/notes", GetUnassignedNotes)
 
-	db.Create(&models.Note{UserID: user.ID, Content: "Call Alice"})
-	db.Create(&models.Note{UserID: user.ID, Content: "Call Bob"})
+	require.NoError(t, db.Create(&models.Note{UserID: user.ID, Content: "Call Alice"}).Error)
+	require.NoError(t, db.Create(&models.Note{UserID: user.ID, Content: "Call Bob"}).Error)
 
 	req, _ := http.NewRequest("GET", "/notes?search=alice", nil)
 	w := httptest.NewRecorder()
@@ -353,8 +353,8 @@ func TestGetNotesSearch_NulByteDoesNotMatchEverything(t *testing.T) {
 
 	router.GET("/notes", GetUnassignedNotes)
 
-	db.Create(&models.Note{UserID: user.ID, Content: "Call Alice"})
-	db.Create(&models.Note{UserID: user.ID, Content: "Call Bob"})
+	require.NoError(t, db.Create(&models.Note{UserID: user.ID, Content: "Call Alice"}).Error)
+	require.NoError(t, db.Create(&models.Note{UserID: user.ID, Content: "Call Bob"}).Error)
 
 	// A NUL-wrapped token that matches nothing must match nothing, not every
 	// note (the pre-fix truncation-to-% behavior).
@@ -389,7 +389,7 @@ func TestCreateNote(t *testing.T) {
 		Firstname: "Standalone",
 		Lastname:  "Owner",
 	}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	// Create a note
 	noteDate := time.Now()
@@ -460,7 +460,7 @@ func TestUpdateNote(t *testing.T) {
 		Firstname: "Linked",
 		Lastname:  "Contact",
 	}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	// Create a note
 	note := models.Note{
@@ -469,7 +469,7 @@ func TestUpdateNote(t *testing.T) {
 		Date:      time.Now(),
 		ContactID: &contact.ID,
 	}
-	db.Create(&note)
+	require.NoError(t, db.Create(&note).Error)
 
 	// Update the note
 	updatedNote := models.NoteInput{
@@ -514,7 +514,7 @@ func TestDeleteNote(t *testing.T) {
 		UserID:  user.ID,
 		Content: "Note to be deleted.",
 	}
-	db.Create(&note)
+	require.NoError(t, db.Create(&note).Error)
 
 	// Make the request to delete the note
 	req, _ := http.NewRequest("DELETE", "/notes/"+strconv.Itoa(int(note.ID)), nil)
@@ -542,7 +542,7 @@ func TestUpdateNoteClearsContactID(t *testing.T) {
 		Firstname: "Original",
 		Lastname:  "Holder",
 	}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	note := models.Note{
 		UserID:    user.ID,
@@ -550,7 +550,7 @@ func TestUpdateNoteClearsContactID(t *testing.T) {
 		Date:      time.Now(),
 		ContactID: &contact.ID,
 	}
-	db.Create(&note)
+	require.NoError(t, db.Create(&note).Error)
 
 	// Update with contact_id omitted (nil)
 	updatedNote := models.NoteInput{
@@ -581,8 +581,8 @@ func TestUpdateNoteChangesContactID(t *testing.T) {
 
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
-	db.Create(&alice)
-	db.Create(&bob)
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
 
 	note := models.Note{
 		UserID:    user.ID,
@@ -590,7 +590,7 @@ func TestUpdateNoteChangesContactID(t *testing.T) {
 		Date:      time.Now(),
 		ContactID: &alice.ID,
 	}
-	db.Create(&note)
+	require.NoError(t, db.Create(&note).Error)
 
 	updated := models.NoteInput{
 		Content:   note.Content,
@@ -624,7 +624,7 @@ func TestCreateUnassignedNoteWithContactID(t *testing.T) {
 		UserID:    user.ID,
 		Firstname: "Filing",
 	}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	input := models.NoteInput{
 		Content:   "Born assigned.",
@@ -654,19 +654,19 @@ func TestUpdateNoteRejectsCrossUserContactID(t *testing.T) {
 	var owner models.User
 	var other models.User
 	db.First(&owner)
-	db.Create(&other)
+	require.NoError(t, db.Create(&other).Error)
 
 	router.PUT("/notes/:id", withValidated(func() any { return &models.NoteInput{} }), UpdateNote)
 
 	othersContact := models.Contact{UserID: other.ID, Firstname: "Not Yours"}
-	db.Create(&othersContact)
+	require.NoError(t, db.Create(&othersContact).Error)
 
 	note := models.Note{
 		UserID:  owner.ID,
 		Content: "My note.",
 		Date:    time.Now(),
 	}
-	db.Create(&note)
+	require.NoError(t, db.Create(&note).Error)
 
 	updated := models.NoteInput{
 		Content:   note.Content,

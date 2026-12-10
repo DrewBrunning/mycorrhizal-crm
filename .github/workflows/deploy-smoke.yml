@@ -27,9 +27,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
     # A docs-only PR skips this workflow (no `Detect Changes` job queued for nothing);
     # docs/golden-fixtures/** is the one docs path that is test input (filters.yaml).
@@ -76,7 +76,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     # Composed into the release battery there is no diff to gate on: the smoke
     # always runs (issue #1484).
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && inputs.image_digest == ''
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && inputs.image_digest == '')
     outputs:
       infra: ${{ steps.filter.outputs.infra }}
       workflows: ${{ steps.filter.outputs.workflows }}
@@ -134,7 +134,7 @@ jobs:
     needs: changes
     # `changes` is skipped when composed (image_digest set), so `always()` +
     # an explicit not-failed check replaces the default needs-success rule.
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && always() && needs.changes.result != 'failure' && needs.changes.result != 'cancelled' && (inputs.image_digest != '' || github.event_name == 'schedule' || (needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')))
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && always() && needs.changes.result != 'failure' && needs.changes.result != 'cancelled' && (inputs.image_digest != '' || github.event_name == 'schedule' || (needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))))
 
     steps:
       - name: Checkout repository
