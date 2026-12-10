@@ -615,14 +615,21 @@ form/suggestions by `useGeoPulse.test.ts`/`ActivitiesPage.test.tsx`.
 
 **Route-coverage guard.** `frontend/scripts/check-e2e-routes.mjs`
 (`yarn e2e:routes`) parses the `<Route path>` table in `src/App.tsx` and fails
-if a path is not mentioned as a whole path literal in some `e2e/*.spec.ts`
-(`/contacts` is not satisfied by `/contacts/${id}/prep`), unless it is in
-`e2e/route-exemptions.json` (`{ "/path": "reason" }`, reason ≥ 15 chars). A
-*stale* exemption (route gone, or a spec now covers it) also fails, so the list
-only shrinks. It is enforced in the required Vitest job by
-`scripts/check-e2e-routes.test.mjs`, whose last case runs it against the real
-repo. The first run left the exemption file empty: every route was or became
-covered. Adding a page therefore means adding a spec (or a reasoned exemption).
+if a path is not driven by a *journey* spec: it must be mentioned as a whole
+path literal in some `e2e/*.spec.ts` (`/contacts` is not satisfied by
+`/contacts/${id}/prep`), and a mention in one of the four broad sweep specs
+(`accessibility.spec.ts`, `failedLoadStates.spec.ts`, `mobileLayout.spec.ts`,
+`pseudoLocale.spec.ts`) does not count (#3521) because those only walk each
+route for a cross-cutting property. The route→spec mapping is derived from the
+router table and the spec files, never a hand-kept list; the failure names the
+offending route and any sweep that mentions it. A genuinely undrivable route
+goes in `e2e/route-exemptions.json` (`{ "/path": "reason" }`, reason ≥ 15
+chars); `/circle-tag-triage` is the only current entry (migration-only page, no
+navigation entry, no legacy-circle seed). A *stale* exemption (route gone, or a
+journey spec now covers it) also fails, so the list only shrinks. It is
+enforced in the required Vitest job by `scripts/check-e2e-routes.test.mjs`,
+whose last cases run it against the real repo. Adding a page therefore means
+adding a journey spec (or a reasoned exemption).
 
 These specs run the automatic per-test axe scan (`fixtures.ts`), which found
 three real light-mode contrast/naming defects on the admin pages — outlined
