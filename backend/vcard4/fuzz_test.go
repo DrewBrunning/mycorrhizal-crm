@@ -72,8 +72,13 @@ func FuzzImportVCard4(f *testing.F) {
 		}
 		// A second Import of our own Export output must not panic either —
 		// the round trip is the same code path a CardDAV client's re-fetch
-		// after a push would exercise.
-		_, _, _ = Adapter{}.Import(out)
+		// after a push would exercise. If the first Import succeeded, the
+		// re-import must too: a Record our exporter emits but our importer
+		// rejects is a self-inconsistency no caller can recover from.
+		_, _, reimportErr := Adapter{}.Import(out)
+		if reimportErr != nil {
+			t.Fatalf("re-importing our own export failed: %v", reimportErr)
+		}
 	})
 }
 

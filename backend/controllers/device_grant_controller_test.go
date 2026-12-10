@@ -249,11 +249,9 @@ func TestDeviceGrant_ExchangeForDeletedUserIsRejected(t *testing.T) {
 	require.NoError(t, db.Unscoped().Delete(&models.User{}, user.ID).Error)
 
 	exchanged := postJSON(t, router, "/auth/device/session", `{"device_token":"`+plaintext+`"}`)
-	require.Equal(t, http.StatusUnauthorized, exchanged.Code)
+	alAssertError(t, exchanged, http.StatusUnauthorized, "INVALID_CREDENTIALS", "")
 }
 
-// Every device-grant handler is user-scoped: with no authenticated user in
-// context, all of them must short-circuit instead of touching the DB.
 func TestDeviceGrant_RevokedGrantsLeaveTheManagementList(t *testing.T) {
 	db, router := deviceGrantRouter(t, models.User{Username: "judy", Email: "judy@example.com", Password: "x"}, testConfig())
 
@@ -292,6 +290,8 @@ func TestDeviceGrant_RevokedGrantsLeaveTheManagementList(t *testing.T) {
 	assert.NotNil(t, stored.RevokedAt)
 }
 
+// Every device-grant handler is user-scoped: with no authenticated user in
+// context, all of them must short-circuit instead of touching the DB.
 func TestDeviceGrant_HandlersRequireAuthentication(t *testing.T) {
 	db := dbtest.New(t)
 	gin.SetMode(gin.ReleaseMode)

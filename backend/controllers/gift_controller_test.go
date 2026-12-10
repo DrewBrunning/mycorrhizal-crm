@@ -154,7 +154,10 @@ func TestCreateGiftRejectsForeignLifeEvent(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code, "linking another user's life event must be rejected")
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	var count int64
+	require.NoError(t, db.Model(&models.Gift{}).Count(&count).Error)
+	assert.Zero(t, count, "a rejected create must not insert a gift")
 }
 
 func TestCreateGiftRejectsForeignActivity(t *testing.T) {
@@ -178,7 +181,10 @@ func TestCreateGiftRejectsForeignActivity(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code, "linking another user's activity must be rejected")
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	var count int64
+	require.NoError(t, db.Model(&models.Gift{}).Count(&count).Error)
+	assert.Zero(t, count, "a rejected create must not insert a gift")
 }
 
 func TestGetGift(t *testing.T) {
@@ -373,7 +379,7 @@ func TestUpdateGiftRejectsForeignLifeEvent(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code, "linking another user's life event on update must be rejected")
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
 }
 
 func TestUpdateGiftRejectsForeignActivity(t *testing.T) {
@@ -399,7 +405,7 @@ func TestUpdateGiftRejectsForeignActivity(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code, "linking another user's activity on update must be rejected")
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
 }
 
 func TestDeleteGiftSoftDeletes(t *testing.T) {

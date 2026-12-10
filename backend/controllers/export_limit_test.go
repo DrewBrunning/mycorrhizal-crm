@@ -8,6 +8,7 @@ import (
 
 	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
+	"mycorrhizal/services"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -86,6 +87,48 @@ func TestExport_ProceedsWhenUnderLimit(t *testing.T) {
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
 		assert.Equal(t, http.StatusOK, w.Code, "%s under the limit exports normally", path)
+	}
+}
+
+// TestExport_AllowsExactlyAtLimitIncludingSelfContact pins the guard's
+// boundary: it rejects only when n > exportContactsLimit. A database whose
+// count is exactly the limit — including the auto-created self contact the
+// export includes like any other row — must export 200 with every name.
+func TestExport_AllowsExactlyAtLimitIncludingSelfContact(t *testing.T) {
+	db, router := setupRouter(t)
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+
+	for _, name := range []string{"Ada", "Bea", "Cyd"} {
+		require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: name, Lastname: "X"}).Error)
+	}
+	// The self contact is a real row on the export path, so it counts toward
+	// the limit too.
+	require.NoError(t, services.EnsureSelfContact(db, &user))
+
+	var n int64
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&n).Error)
+	require.EqualValues(t, 4, n, "three seeded contacts plus the self contact")
+
+	prev := exportContactsLimit
+	exportContactsLimit = int(n)
+	t.Cleanup(func() { exportContactsLimit = prev })
+
+	router.GET("/export", ExportData)
+	registerVCFRoute(router, t.TempDir())
+	registerJSContactRoute(router, t.TempDir())
+
+	names := []string{"Ada", "Bea", "Cyd", user.Username}
+	for _, path := range []string{"/export", "/export/vcf", "/export/jscontact"} {
+		t.Run(path, func(t *testing.T) {
+			req, _ := http.NewRequest(http.MethodGet, path, nil)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			require.Equal(t, http.StatusOK, w.Code, "exactly-at-limit must export: %s", w.Body.String())
+			for _, name := range names {
+				assert.Contains(t, w.Body.String(), name, "%s must contain exported contact %q", path, name)
+			}
+		})
 	}
 }
 
