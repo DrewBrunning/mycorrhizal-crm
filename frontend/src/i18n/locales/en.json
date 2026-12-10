@@ -2986,7 +2986,8 @@
       "dropReasonLine_one": "{{count}} value dropped: {{reason}}",
       "dropReasonLine_other": "{{count}} values dropped: {{reason}}",
       "dropReasons": {
-        "invalid_value": "the value is not valid for the new field"
+        "invalid_value": "the value is not valid for the new field",
+        "multiple_values": "the value is a list that does not fit the new single-value field"
       },
       "droppedExamples": "Dropped (record IDs): {{ids}}",
       "migratedExamples": "Migrated (record IDs): {{ids}}",

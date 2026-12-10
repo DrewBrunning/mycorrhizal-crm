@@ -1,9 +1,11 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 
 	apperrors "mycorrhizal/errors"
@@ -551,13 +553,18 @@ func (s *CustomFieldService) buildMigrationPlan(db *gorm.DB, userID uint, oldID 
 	}
 	for _, value := range values {
 		plan.total++
-		mapped, ok := input.Mapping[migrationValueKey(value.Value)]
-		if !ok {
-			mapped = value.Value
+		mapped, dropReason := coerceMigrationValue(value.Value, plan.newDefinition, input.Mapping)
+		if dropReason != "" {
+			plan.dropped++
+			plan.dropReasons[dropReason]++
+			if len(plan.sampleDropped) < 5 {
+				plan.sampleDropped = append(plan.sampleDropped, value.EntityID)
+			}
+			continue
 		}
 		if err := ValidateFieldValue(plan.newDefinition, mapped); err != nil {
 			plan.dropped++
-			plan.dropReasons["invalid_value"]++
+			plan.dropReasons[migrationDropInvalidValue]++
 			if len(plan.sampleDropped) < 5 {
 				plan.sampleDropped = append(plan.sampleDropped, value.EntityID)
 			}
@@ -569,6 +576,119 @@ func (s *CustomFieldService) buildMigrationPlan(db *gorm.DB, userID uint, oldID 
 		}
 	}
 	return plan, nil
+}
+
+const (
+	migrationDropInvalidValue   = "invalid_value"
+	migrationDropMultipleValues = "multiple_values"
+)
+
+// coerceMigrationValue applies the lossless shape coercions that let a stored
+// value survive a change to multi-ness or a widening type change (#3407). An
+// explicit whole-value mapping always wins and is written exactly as supplied;
+// otherwise array sources are mapped per element, a scalar is wrapped for a
+// multi target, a one-element list is unwrapped for a single target, and a
+// number/boolean is rendered as JSON text for string/text targets. It returns a
+// drop reason when the value cannot be carried over losslessly.
+func coerceMigrationValue(raw json.RawMessage, def models.FieldDefinition, mapping map[string]json.RawMessage) (json.RawMessage, string) {
+	if mapped, ok := mapping[migrationValueKey(raw)]; ok {
+		return mapped, ""
+	}
+
+	elements, isArray := decodeJSONArray(raw)
+	if !isArray {
+		widened := widenMigrationValue(raw, def.Type)
+		if def.Constraints.Multi {
+			return encodeJSONArray([]json.RawMessage{widened}), ""
+		}
+		return widened, ""
+	}
+
+	elements = mapMigrationElements(elements, mapping)
+	if !def.Constraints.Multi {
+		if len(elements) != 1 {
+			return nil, migrationDropMultipleValues
+		}
+		return widenMigrationValue(elements[0], def.Type), ""
+	}
+	widened := make([]json.RawMessage, 0, len(elements))
+	for _, element := range elements {
+		widened = append(widened, widenMigrationValue(element, def.Type))
+	}
+	return encodeJSONArray(widened), ""
+}
+
+// decodeJSONArray reports whether raw is a JSON array and returns its elements.
+// Checking the first byte keeps `null` (which unmarshals into a nil slice) from
+// being mistaken for an empty list.
+func decodeJSONArray(raw json.RawMessage) ([]json.RawMessage, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '[' {
+		return nil, false
+	}
+	var elements []json.RawMessage
+	if err := json.Unmarshal(trimmed, &elements); err != nil {
+		return nil, false
+	}
+	return elements, true
+}
+
+// mapMigrationElements applies per-element mapping keys. A mapped element is
+// replaced by its target; an array target is spliced in so one source element
+// can expand to several, and a scalar target is used as-is.
+func mapMigrationElements(elements []json.RawMessage, mapping map[string]json.RawMessage) []json.RawMessage {
+	mapped := make([]json.RawMessage, 0, len(elements))
+	for _, element := range elements {
+		target, ok := mapping[migrationValueKey(element)]
+		if !ok {
+			mapped = append(mapped, element)
+			continue
+		}
+		if nested, isArray := decodeJSONArray(target); isArray {
+			mapped = append(mapped, nested...)
+			continue
+		}
+		mapped = append(mapped, target)
+	}
+	return mapped
+}
+
+// widenMigrationValue renders a JSON number or boolean as JSON text when the
+// new type is string/text, so widening a number field to text is lossless.
+func widenMigrationValue(raw json.RawMessage, fieldType string) json.RawMessage {
+	if fieldType != models.FieldTypeString && fieldType != models.FieldTypeText {
+		return raw
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return raw
+	}
+	var text string
+	switch trimmed[0] {
+	case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+		var number json.Number
+		if err := json.Unmarshal(trimmed, &number); err != nil {
+			return raw
+		}
+		text = number.String()
+	case 't', 'f':
+		var boolean bool
+		if err := json.Unmarshal(trimmed, &boolean); err != nil {
+			return raw
+		}
+		text = strconv.FormatBool(boolean)
+	default:
+		return raw
+	}
+	return json.RawMessage(strconv.Quote(text))
+}
+
+func encodeJSONArray(elements []json.RawMessage) json.RawMessage {
+	encoded, err := json.Marshal(elements)
+	if err != nil {
+		return nil
+	}
+	return encoded
 }
 
 // migrationValueKey is the stable mapping key for a stored value: strings use

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, "release/**"]
   # Issue #578, B4: nightly is the full-length fuzz pass (-fuzztime=2m, see
   # FUZZTIME below) and re-runs the whole suite (Tier 3), which is why the
@@ -40,12 +41,13 @@ permissions:
   contents: read
 
 jobs:
-  # Issue #264: path-gated checks. This job always runs and computes which
-  # areas changed (.github/filters.yaml); a suite job below skipped by its
-  # `if:` reports "Success", so every check here can be a required branch
-  # check without unrelated areas blocking a PR.
+  # Issue #264: path-gated checks. This job runs on every non-draft event and
+  # computes which areas changed (.github/filters.yaml); a suite job below
+  # skipped by its `if:` reports "Success", so every check here can be a
+  # required branch check without unrelated areas blocking a PR. A draft skips
+  # the whole workflow (issue #3551); ready_for_review starts it.
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -119,9 +121,10 @@ jobs:
   # IS required (main-protection + release-gates.json) and is composed by the
   # release gate, so a stale notice now blocks a merge instead of being
   # advisory. The expensive dependency install + regeneration steps are
-  # path-gated on the `notices` filter; the job itself still always runs for
-  # the citation checks.
+  # path-gated on the `notices` filter; the job itself still runs for the
+  # citation checks on every non-draft run.
   docs-citations:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     permissions:
       contents: read
     name: Docs & security-doc citations
@@ -144,10 +147,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Issue #1910: repo-wide spelling gate. This job runs unconditionally
-      # (docs/** maps to no path filter), so it is the right home for a check
-      # that covers code, docs, and the English UI strings alike. The action
-      # is pinned by commit SHA; _typos.toml owns the excludes and allowlist.
+      # Issue #1910: repo-wide spelling gate. This job is path-unconditional
+      # on non-draft runs (docs/** maps to no path filter), so it is the right
+      # home for a check that covers code, docs, and the English UI strings
+      # alike. The action is pinned by commit SHA; _typos.toml owns the
+      # excludes and allowlist.
       - name: Check spelling (typos)
         uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
         with:
@@ -166,7 +170,7 @@ jobs:
       # committed with `--no-verify` or through the web UI was missed:
       # TruffleHog and Trivy do not know the `mycorrhizal_` format, and GitHub
       # push protection cannot take custom patterns on this repository. This
-      # job is already required and runs unconditionally, so adding the
+      # job is already required and path-unconditional, so adding the
       # full-history scan here blocks a merge without a new status context.
       # gitleaks is pinned in backend/tools.mod (a CI-only module graph), so the
       # rule engine version is reproducible and checksum-verified. The published
@@ -241,7 +245,8 @@ jobs:
       # Issue #939's census gate compares every stated level claim / count
       # with the checklists. It is a Go test, so it otherwise ran only in the
       # path-filtered backend legs: an Android+docs PR (#1744) flipped a MASVS
-      # row, skipped them, and broke main (#1747). Run it here unconditionally.
+      # row, skipped them, and broke main (#1747). Run it here on every
+      # non-draft run.
       - name: Verify ASVS/MASVS claims match the checklist census
         working-directory: backend
         run: go test ./cmd/citecheck -run '^TestVerificationReportClaimsMatchCensus$' -count=1
@@ -301,6 +306,15 @@ jobs:
         working-directory: backend
         run: go run ./cmd/governancecheck
 
+      # Issue #3551: a workflow with a `pull_request:` trigger must skip every
+      # job on a draft and declare `ready_for_review`, otherwise drafts queue
+      # the whole matrix. This required job is the right home (it is
+      # path-unconditional), and the same checker runs in .githooks/pre-commit.
+      # PyYAML ships on the ubuntu-latest image; the script fails closed if it
+      # is missing rather than silently passing.
+      - name: Verify PR workflows guard draft PRs
+        run: python3 .github/scripts/check-draft-filters.py
+
       # Issue #979: codecov.yml maps to no path filter, so a one-line edit to
       # it would otherwise merge on human review alone. Asserts its
       # patch-status targets match coverage.md and every ignore: entry
@@ -349,7 +363,7 @@ jobs:
     name: Changelog note for operator-visible change
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.changelog-relevant == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'pull_request' && needs.changes.outputs.changelog-relevant == 'true')
     permissions:
       contents: read
       pull-requests: read
@@ -402,6 +416,7 @@ jobs:
     timeout-minutes: 5
     needs: changes
     if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       github.repository == 'DrewBrunning/mycorrhizal-crm' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -466,7 +481,7 @@ jobs:
     needs: changes
     # Scheduled runs always run the full suite (no diff to gate on) -- same
     # exemption pattern as zizmor.yml/sast.yml.
-    if: github.event_name == 'schedule' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
@@ -620,7 +635,7 @@ jobs:
     permissions:
       contents: read
     name: Fuzz nightly (${{ matrix.package }})
-    if: github.event_name == 'schedule'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule')
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 35
     needs: changes
@@ -692,7 +707,7 @@ jobs:
     # `services` into more shards, not another timeout bump.
     timeout-minutes: ${{ github.event_name == 'schedule' && 240 || 65 }}
     needs: changes
-    if: github.event_name == 'schedule' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
     strategy:
       # One slow/failing leg must not cancel the others — we want full signal
       # from every leg on every run.
@@ -997,7 +1012,7 @@ jobs:
     # upstream jobs are path-gated out — they come back "skipped", which the
     # gate step treats as green (same net effect as the old single job's
     # `if:` making a skipped job report Success, issue #264).
-    if: always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
 
     steps:
       - name: Gate on backend-checks and backend-tests
@@ -1254,7 +1269,7 @@ jobs:
     needs: changes
     # Scheduled runs must always run the full suite (there is no diff to gate
     # on) — same exemption pattern as zizmor.yml/sast.yml.
-    if: github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
@@ -1438,7 +1453,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     needs: changes
-    if: github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository

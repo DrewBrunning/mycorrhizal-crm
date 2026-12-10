@@ -195,6 +195,18 @@ test('a failed preview shows the error and keeps Apply disabled', async () => {
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
 });
 
+test('translates the multiple_values drop reason', async () => {
+  vi.mocked(previewFieldDefinitionMigration).mockResolvedValue(
+    preview({ drop_reasons: { multiple_values: 1 } }),
+  );
+  renderDialog();
+  expect(
+    await screen.findByText(
+      '1 value dropped: the value is a list that does not fit the new single-value field',
+    ),
+  ).toBeInTheDocument();
+});
+
 test('an unknown drop reason falls back to its raw code', async () => {
   vi.mocked(previewFieldDefinitionMigration).mockResolvedValue(
     preview({ drop_reasons: { some_future_reason: 1 } }),
