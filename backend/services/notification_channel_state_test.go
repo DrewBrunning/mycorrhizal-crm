@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"sync"
 	"testing"
+	"time"
 
 	"mycorrhizal/config"
 	"mycorrhizal/internal/logtest"
@@ -171,6 +173,66 @@ func TestChannelHealth_SendRemindersSkipsDisabledChannel(t *testing.T) {
 	assert.Zero(t, fake.count(), "a disabled channel must not be dispatched")
 	sendRemindersT(t, db, config.Config{ReminderTime: "12:00"})
 	assert.Equal(t, 1, fake.count(), "with the flag off the channel is used again")
+}
+
+func TestChannelHealth_ConcurrentFirstFailuresBothCount(t *testing.T) {
+	db := healthTestDB(t)
+	user := newNotificationUser(t, db, false, false, false, "", "")
+	// A fresh target: no health row exists yet, so both calls take the
+	// "no row -> insert" path. With a load/modify/Save and no transaction the
+	// second insert loses to idx_notification_channel_health_target (issue #3416).
+	tg := ChannelTarget{TargetKindWeb, 42}
+	boom := errors.New("unexpected status 503 from notification endpoint")
+
+	// Deterministically interleave the two read-modify-write attempts: neither
+	// goroutine may save until both have read the (empty) health row. Without a
+	// transaction or upsert both then INSERT and the second loses to the unique
+	// target index.
+	bothRead := make(chan struct{})
+	var readMu sync.Mutex
+	reads := 0
+	db.Callback().Query().After("gorm:query").Register("test:wait_both_health_reads", func(tx *gorm.DB) {
+		if tx.Statement.Schema == nil || tx.Statement.Schema.Table != "notification_channel_health" {
+			return
+		}
+		readMu.Lock()
+		reads++
+		if reads == 2 {
+			close(bothRead)
+		}
+		readMu.Unlock()
+		select {
+		case <-bothRead:
+		case <-time.After(5 * time.Second):
+		}
+	})
+	t.Cleanup(func() { db.Callback().Query().Remove("test:wait_both_health_reads") })
+
+	start := make(chan struct{})
+	var wg, ready sync.WaitGroup
+	ready.Add(2)
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ready.Done()
+			<-start
+			recordChannelOutcome(context.Background(), db, config.Config{}, user, models.ChannelPush, tg, boom)
+		}()
+	}
+	ready.Wait()
+	close(start)
+	wg.Wait()
+	db.Callback().Query().Remove("test:wait_both_health_reads")
+
+	var rows []models.NotificationChannelState
+	require.NoError(t, db.Where("user_id = ? AND channel = ? AND device_kind = ? AND device_id = ?",
+		user.ID, string(models.ChannelPush), tg.Kind, tg.ID).Find(&rows).Error)
+	require.Len(t, rows, 1, "the unique target index allows exactly one row")
+	assert.Equal(t, 2, rows[0].ConsecutiveFailures, "both failures must be counted")
+	assert.Equal(t, FailureReasonProviderUnavailable, rows[0].LastFailureReason)
+	assert.Equal(t, 503, rows[0].LastFailureStatus)
+	require.NotNil(t, rows[0].LastFailureAt)
 }
 
 func TestChannelHealth_EmailNeverDisabledWhenOnlyChannel(t *testing.T) {

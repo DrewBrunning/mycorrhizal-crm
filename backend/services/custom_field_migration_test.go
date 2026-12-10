@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -157,6 +158,67 @@ func TestMigrateValuesReportsValueLoadFailure(t *testing.T) {
 	})
 	require.NotNil(t, appErr)
 	assert.Equal(t, errors.ErrCodeDatabase, appErr.Code)
+}
+
+// TestMigrateValuesConcurrentReplacementKeepsCommittedCount pins that a value
+// replacement racing a field migration can never leave a half-applied result
+// (issue #3416). Both writers take the immediate write transaction, so one runs
+// first. Either way the new definition ends with the values that were valid at
+// commit time: the replaced entity contributes to neither the old values the
+// migration copies nor the new definition's surviving set.
+func TestMigrateValuesConcurrentReplacementKeepsCommittedCount(t *testing.T) {
+	db := dbtest.New(t)
+	user := bundleTestUser(t, db, "migration-concurrent")
+	old := seedMigrationDefinition(t, db, user.ID, "status", models.FieldDefinitionTargetContact, "internal-only")
+	ids := seedMigrationValues(t, db, user.ID, old, `"a"`, `"b"`, `"c"`)
+	svc := NewCustomFieldService(db)
+
+	start := make(chan struct{})
+	var wg, ready sync.WaitGroup
+	ready.Add(2)
+	var migrateResult *models.FieldDefinitionMigrationResult
+	var migrateErr, replaceErr *errors.AppError
+
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		ready.Done()
+		<-start
+		migrateResult, migrateErr = svc.MigrateValues(context.Background(), user.ID, old.ID, models.FieldDefinitionMigrationInput{
+			NewDefinition: models.FieldDefinitionInput{
+				Label: "Status v2", Key: "status_v2", Type: models.FieldTypeString,
+			},
+		})
+	}()
+	go func() {
+		defer wg.Done()
+		ready.Done()
+		<-start
+		// Full replace for one contact with no values: this deletes that
+		// contact's values for every active contact definition, including the
+		// new one if the migration has already committed.
+		_, replaceErr = svc.ReplaceFieldValues(context.Background(), user.ID, ids[0], models.FieldDefinitionTargetContact, nil)
+	}()
+	ready.Wait()
+	close(start)
+	wg.Wait()
+
+	require.Nil(t, migrateErr)
+	require.Nil(t, replaceErr)
+	require.NotNil(t, migrateResult)
+
+	var oldRemaining, newStored int64
+	require.NoError(t, db.Model(&models.FieldValue{}).Where("field_definition_id = ?", old.ID).Count(&oldRemaining).Error)
+	require.NoError(t, db.Model(&models.FieldValue{}).Where("field_definition_id = ?", migrateResult.NewDefinition.ID).Count(&newStored).Error)
+
+	// Two of the three old values are valid after the race: the concurrent
+	// replacement removes exactly one entity's value, either before the copy
+	// (migration reports 2) or after it (migration reports 3 and the replacement
+	// then also removes that entity's new value). Either serial order converges.
+	assert.EqualValues(t, 2, oldRemaining)
+	assert.EqualValues(t, 2, newStored, "the new definition holds the values valid at commit time")
+	assert.Contains(t, []int{2, 3}, migrateResult.Migrated)
+	assert.Equal(t, 0, migrateResult.Dropped)
 }
 
 func TestMigrationValueKeyUsesUnquotedStringsAndCompactJSON(t *testing.T) {
