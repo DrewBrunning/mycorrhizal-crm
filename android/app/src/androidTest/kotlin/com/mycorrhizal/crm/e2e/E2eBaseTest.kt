@@ -276,6 +276,27 @@ abstract class E2eBaseTest {
         }
     }
 
+    /**
+     * Opens the test's own seeded contact from the contact list (issue #3470).
+     * Searches by the unique given name first so a shared seed account with
+     * other rows can never make the click ambiguous.
+     */
+    protected fun openContactDetail(givenName: String, displayName: String) {
+        waitForText("Dashboard")
+        navigateViaDrawer("Contacts")
+        waitForText("Search contacts")
+        searchFor(givenName)
+        waitForText(displayName)
+        clickTextWhenStable(displayName)
+        waitForTag("contact-detail-list")
+    }
+
+    /** Scrolls the contact detail list to a drill-down row and opens it. */
+    protected fun openContactSection(label: String) {
+        scrollToNodeWhenStable("contact-detail-list", hasText(label))
+        clickTextWhenStable(label)
+    }
+
     // --- app-state helpers ---------------------------------------------------
 
     /** Drops the app's persisted session via the real SessionManager; the app
