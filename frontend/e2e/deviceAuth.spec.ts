@@ -1,5 +1,5 @@
 import { expect, LOGGED_OUT, test, waitForLoading } from './fixtures';
-import { API_BASE_URL, APP_ORIGIN, TEST_USER } from './global-setup';
+import { API_BASE_URL, APP_ORIGIN } from './global-setup';
 
 // Issue #3440: RFC 8628 device authorization through the real stack. A
 // cookie-less "device" starts a flow and polls; the signed-in user approves
@@ -7,7 +7,11 @@ import { API_BASE_URL, APP_ORIGIN, TEST_USER } from './global-setup';
 // shows up under Settings > API tokens.
 
 test.describe('Device authorization', () => {
-  test('a device signs in with a code approved on /device', async ({ page, playwright }) => {
+  test('a device signs in with a code approved on /device', async ({
+    page,
+    playwright,
+    workerUser,
+  }) => {
     const device = await playwright.request.newContext({
       baseURL: APP_ORIGIN,
       storageState: LOGGED_OUT,
@@ -40,7 +44,8 @@ test.describe('Device authorization', () => {
       await page.getByRole('button', { name: 'Continue' }).click();
       await expect(page.getByText(flow.user_code, { exact: true })).toBeVisible();
       await expect(page.getByText(name, { exact: false }).first()).toBeVisible();
-      await page.getByLabel('Current password').fill(TEST_USER.password);
+      // The page is signed in as this worker's own account, not TEST_USER.
+      await page.getByLabel('Current password').fill(workerUser.password);
       await page.getByRole('button', { name: 'Approve' }).click();
       await expect(page.getByText(`${name} is signed in`, { exact: false })).toBeVisible();
 

@@ -494,8 +494,23 @@ export const authTest = base.extend<
   },
 });
 
+/** The post-sign-in passkey offer dialog (see the `page` fixture below). */
+export function passkeyOffer(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Sign in faster with a passkey?' });
+}
+
 export const test = authTest.extend<{ page: Page }>({
   page: async ({ page }, use, testInfo) => {
+    // A password sign-in queues the one-time "Sign in faster with a passkey?"
+    // offer (PasskeyEnrollmentOffer). It opens only after an async passkey
+    // lookup, so it can land after the dashboard has rendered and block
+    // whatever the spec does next. Answer "Not now" whenever it appears; a
+    // spec that exercises the offer itself calls
+    // page.removeLocatorHandler(passkeyOffer(page)) first.
+    await page.addLocatorHandler(passkeyOffer(page), async (dialog) => {
+      await dialog.getByRole('button', { name: 'Not now' }).click();
+    });
+
     await use(page);
 
     // Don't pile a second, unrelated-looking a11y failure onto a test that
