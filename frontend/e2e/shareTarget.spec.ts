@@ -63,6 +63,11 @@ async function expectControlledByServiceWorker(page: Page): Promise<void> {
     .toBe(true);
 }
 
+// Issue #3468: the chromium project blocks service workers by default so
+// context.route() cannot be bypassed; this spec is about the worker, so it opts
+// back in (like serviceWorker.spec.ts).
+test.use({ serviceWorkers: 'allow' });
+
 test.describe('Web Share Target through the service worker', () => {
   test('persists a shared title, text and url as a note on the chosen contact', async ({
     page,
