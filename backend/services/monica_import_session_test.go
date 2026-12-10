@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -509,6 +510,35 @@ func TestMonicaImportSession_CancelDropsSession(t *testing.T) {
 
 	// Cancelling an unknown session is a not-found, not a panic.
 	require.NotNil(t, mgr.Cancel(user.ID, "nope"))
+}
+
+// TestMonicaImportManager_CountActiveIsPerUser pins issue #415's per-user
+// session cap: CountActive counts only the caller's live sessions, so another
+// user's sessions never consume this user's allowance. Mutation testing found
+// the cross-user skip and the live-session increment were never executed.
+func TestMonicaImportManager_CountActiveIsPerUser(t *testing.T) {
+	mgr := NewMonicaImportManager()
+	now := Now()
+	live := func(id string, userID uint) *monicaImportSession {
+		return &monicaImportSession{
+			id: id, userID: userID,
+			expiresAt: now.Add(time.Hour), hardExpiry: now.Add(2 * time.Hour),
+		}
+	}
+
+	mgr.mu.Lock()
+	for i := 0; i < MaxMonicaImportSessionsPerUser; i++ {
+		id := fmt.Sprintf("user-1-%d", i)
+		mgr.sessions[id] = live(id, 1)
+	}
+	mgr.sessions["user-2-0"] = live("user-2-0", 2)
+	mgr.mu.Unlock()
+
+	assert.Equal(t, MaxMonicaImportSessionsPerUser, mgr.CountActive(1),
+		"the first user is at, not over, their cap")
+	assert.Equal(t, 1, mgr.CountActive(2),
+		"another user's sessions count only for that user, never against the first user's cap")
+	require.Positive(t, MaxMonicaImportSessionsPerUser, "the per-user session cap must be a positive number")
 }
 
 func TestMonicaImportSession_CleanupExpiredRemovesSession(t *testing.T) {
