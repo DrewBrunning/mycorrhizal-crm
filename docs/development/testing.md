@@ -252,7 +252,7 @@ time-based rule.
     #1625/#1626).
 - **Must not be used for** the neutral model's own logic (unit) or persistence
   (DB/integration).
-- **Runs via** `go test ./...`; the 21 native fuzz targets
+- **Runs via** `go test ./...`; the 22 native fuzz targets
   (`.github/scripts/run-fuzz-targets.sh`) run as a short 15s-per-target smoke
   in `backend-checks` on PRs/pushes, and on the nightly schedule sharded by
   package across the `fuzz-nightly` matrix job at 2m per target (one `go test`
@@ -1359,6 +1359,14 @@ warned about. Two directions:
    The divergence registers pin exactly what each server does to the fixture;
    anything else is a failure that names the server + concept.
 
+   The CalDAV counterpart is `TestCalDAVReferenceServer_RoundTrip` in
+   `backend/services/caldav_reference_server_test.go`, run in the same matrix
+   job against the same containers. It creates its own `interop` calendar with
+   MKCALENDAR, pulls an RRULE series, a TZID event carrying a VALARM and a plain
+   event, and with two-way enabled pushes one local edit and verifies the other
+   objects still carry their RRULE/TZID/VALARM on the wire plus a non-empty
+   stored `RemoteETag` (issue #3465).
+
 2. **Reference client → our server** (the core deliverable). A **real
    vdirsyncer** (a mature CardDAV/CalDAV client with its own protocol
    implementation and its own vCard parser) consumes OUR server end-to-end:
@@ -1516,7 +1524,7 @@ proposes bumps, and a bump that breaks a client *is* the signal.
 for every `Registry()` integration: real-server tests that exist, or a reasoned
 `Exclusion` (hosted vendor APIs — geocoder, Resend, HIBP, the update check,
 browser push services — webhooks whose "server" is the user's own receiver, and
-the not-yet-wired CalDAV and GeoPulse legs). A new integration cannot land
+the not-yet-wired GeoPulse leg). A new integration cannot land
 without one or the other, and the same file asserts every `MYCORRHIZAL_RS_*`
 variable the tests read is set by the workflow.
 
