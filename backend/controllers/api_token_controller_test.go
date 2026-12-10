@@ -43,10 +43,10 @@ func TestListApiTokens_ReturnsScopedTokens(t *testing.T) {
 
 	// Token for a second user — must NOT appear in the response
 	other := models.User{Username: "other", Email: "other@example.com", Password: "x"}
-	db.Create(&other)
+	require.NoError(t, db.Create(&other).Error)
 
-	db.Create(&models.ApiToken{UserID: user.ID, Name: "my-token", TokenHash: "hash1"})
-	db.Create(&models.ApiToken{UserID: other.ID, Name: "other-token", TokenHash: "hash2"})
+	require.NoError(t, db.Create(&models.ApiToken{UserID: user.ID, Name: "my-token", TokenHash: "hash1"}).Error)
+	require.NoError(t, db.Create(&models.ApiToken{UserID: other.ID, Name: "other-token", TokenHash: "hash2"}).Error)
 
 	router.GET("/api-tokens", ListApiTokens)
 
@@ -70,8 +70,8 @@ func TestListApiTokens_OrderedByCreatedAtDesc(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	db.Create(&models.ApiToken{UserID: user.ID, Name: "first", TokenHash: "hash-first"})
-	db.Create(&models.ApiToken{UserID: user.ID, Name: "second", TokenHash: "hash-second"})
+	require.NoError(t, db.Create(&models.ApiToken{UserID: user.ID, Name: "first", TokenHash: "hash-first"}).Error)
+	require.NoError(t, db.Create(&models.ApiToken{UserID: user.ID, Name: "second", TokenHash: "hash-second"}).Error)
 
 	router.GET("/api-tokens", ListApiTokens)
 
@@ -97,8 +97,8 @@ func TestListApiTokens_RevokedTokensAreIncluded(t *testing.T) {
 	db.First(&user)
 
 	now := time.Now()
-	db.Create(&models.ApiToken{UserID: user.ID, Name: "active", TokenHash: "h1"})
-	db.Create(&models.ApiToken{UserID: user.ID, Name: "revoked", TokenHash: "h2", RevokedAt: &now})
+	require.NoError(t, db.Create(&models.ApiToken{UserID: user.ID, Name: "active", TokenHash: "h1"}).Error)
+	require.NoError(t, db.Create(&models.ApiToken{UserID: user.ID, Name: "revoked", TokenHash: "h2", RevokedAt: &now}).Error)
 
 	router.GET("/api-tokens", ListApiTokens)
 
@@ -251,7 +251,7 @@ func TestRevokeApiToken_Success(t *testing.T) {
 	db.First(&user)
 
 	token := models.ApiToken{UserID: user.ID, Name: "to-revoke", TokenHash: "somehash"}
-	db.Create(&token)
+	require.NoError(t, db.Create(&token).Error)
 
 	router.DELETE("/api-tokens/:id", RevokeApiToken)
 
@@ -291,10 +291,10 @@ func TestRevokeApiToken_WrongUser(t *testing.T) {
 	// setupRouter seeds a user and sets its ID in the context.
 	// Create a second user and put their token in the DB.
 	other := models.User{Username: "attacker", Email: "attacker@example.com", Password: "x"}
-	db.Create(&other)
+	require.NoError(t, db.Create(&other).Error)
 
 	token := models.ApiToken{UserID: other.ID, Name: "victim-token", TokenHash: "victimhash"}
-	db.Create(&token)
+	require.NoError(t, db.Create(&token).Error)
 
 	router.DELETE("/api-tokens/:id", RevokeApiToken)
 
@@ -333,7 +333,7 @@ func TestRevokeAllApiTokens_OnlyAffectsCallersOwnTokens(t *testing.T) {
 	db.First(&user)
 
 	other := models.User{Username: "other-revokeall", Email: "other-revokeall@example.com", Password: "x"}
-	db.Create(&other)
+	require.NoError(t, db.Create(&other).Error)
 
 	mine1 := models.ApiToken{UserID: user.ID, Name: "mine1", TokenHash: "h1"}
 	mine2 := models.ApiToken{UserID: user.ID, Name: "mine2", TokenHash: "h2"}
@@ -437,10 +437,10 @@ func TestRotateApiToken_WrongUser(t *testing.T) {
 	db, router := setupRouter(t)
 
 	other := models.User{Username: "attacker-rotate", Email: "attacker-rotate@example.com", Password: "x"}
-	db.Create(&other)
+	require.NoError(t, db.Create(&other).Error)
 
 	token := models.ApiToken{UserID: other.ID, Name: "victim-token", TokenHash: "victimhash"}
-	db.Create(&token)
+	require.NoError(t, db.Create(&token).Error)
 
 	router.POST("/api-tokens/:id/rotate", RotateApiToken)
 
@@ -471,7 +471,7 @@ func TestRotateApiToken_AlreadyRevoked(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusConflict, w.Code)
+	alAssertError(t, w, http.StatusConflict, "CONFLICT", "")
 }
 
 func TestRotateApiToken_InvalidID(t *testing.T) {

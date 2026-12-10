@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -19,6 +20,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -287,7 +289,7 @@ func (s *ContactSyncService) syncSubscription(ctx context.Context, db *gorm.DB, 
 		return ContactSyncStats{}, sub.SyncToken, err
 	}
 
-	updated, deleted, newToken, fullRefetch, err := s.fetchChanges(ctx, client, parsedURL, sub.SyncToken)
+	updated, deleted, newToken, fullRefetch, err := s.fetchChanges(ctx, client, httpClient, parsedURL, sub.SyncToken)
 	if err != nil {
 		return ContactSyncStats{}, sub.SyncToken, err
 	}
@@ -298,6 +300,118 @@ func (s *ContactSyncService) syncSubscription(ctx context.Context, db *gorm.DB, 
 	}
 
 	return stats, newToken, nil
+}
+
+// syncCollectionPage issues one RFC 6578 sync-collection REPORT and parses
+// the multistatus itself, rather than going through go-webdav's
+// carddav.Client.SyncCollection.
+//
+// The library cannot express RFC 6578 paging: it returns nil,error as soon as
+// any <d:response> carries a non-2xx status, including the 507 marker a server
+// appends when it truncated the page, and it discards the intermediate
+// sync-token in that response. A client then falls back to a full
+// addressbook-query on every large address book. Parsing the response here
+// lets us treat 507 as "this page is complete, resume from this token" while
+// still degrading exactly as before for every other error. We request only
+// getetag (the bodies come from the existing MultiGet step), so the response
+// stays small.
+func (s *ContactSyncService) syncCollectionPage(ctx context.Context, httpClient webdav.HTTPClient, addrBookURL *url.URL, syncToken string) (*syncCollectionResponse, error) {
+	type propstat struct {
+		Status string `xml:"DAV: status"`
+	}
+	type response struct {
+		Hrefs    []string   `xml:"DAV: href"`
+		Status   string     `xml:"DAV: status"`
+		Propstat []propstat `xml:"DAV: propstat"`
+	}
+	type multistatus struct {
+		SyncToken string     `xml:"DAV: sync-token"`
+		Responses []response `xml:"DAV: response"`
+	}
+	// The element is always present, even when empty: RFC 6578 §3.1 treats an
+	// empty sync-token as "initial sync", and SabreDAV (Baikal/Nextcloud)
+	// rejects a REPORT that omits the element entirely with 400 — which would
+	// silently degrade every run to a full refetch that never stores a token.
+	body := `<?xml version="1.0" encoding="utf-8"?>` +
+		`<D:sync-collection xmlns:D="DAV:"><D:sync-token>` + xmlEscapeText(syncToken) + `</D:sync-token>` +
+		`<D:sync-level>1</D:sync-level><D:prop><D:getetag/></D:prop></D:sync-collection>`
+
+	req, err := http.NewRequestWithContext(ctx, "REPORT", addrBookURL.String(), strings.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/xml; charset=utf-8")
+	req.Header.Set("Depth", "1")
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusMultiStatus {
+		return nil, fmt.Errorf("sync-collection REPORT returned %s", resp.Status)
+	}
+	var ms multistatus
+	if err := xml.NewDecoder(resp.Body).Decode(&ms); err != nil {
+		return nil, err
+	}
+
+	out := &syncCollectionResponse{SyncToken: ms.SyncToken}
+	collectionPath := addrBookURL.Path
+	for _, r := range ms.Responses {
+		if len(r.Hrefs) == 0 {
+			continue
+		}
+		href := r.Hrefs[0]
+		status := statusCode(r.Status)
+		if status == 0 {
+			for _, ps := range r.Propstat {
+				if statusCode(ps.Status) == http.StatusOK {
+					status = http.StatusOK
+					break
+				}
+			}
+		}
+		switch {
+		case status == http.StatusNotFound || status == http.StatusGone:
+			out.deleted = append(out.deleted, href)
+		case status == http.StatusInsufficientStorage:
+			// The collection response that marks a truncated page; the
+			// sync-token above is the resume point.
+			continue
+		case href == collectionPath || href == strings.TrimSuffix(collectionPath, "/"):
+			continue
+		case status == 0 || status/100 == 2:
+			out.changed = append(out.changed, carddav.AddressObject{Path: href})
+		default:
+			return nil, fmt.Errorf("sync-collection response for %s returned HTTP %d", href, status)
+		}
+	}
+	return out, nil
+}
+
+type syncCollectionResponse struct {
+	SyncToken string
+	changed   []carddav.AddressObject
+	deleted   []string
+}
+
+func statusCode(status string) int {
+	fields := strings.Fields(status)
+	if len(fields) < 2 {
+		return 0
+	}
+	code, err := strconv.Atoi(fields[1])
+	if err != nil {
+		return 0
+	}
+	return code
+}
+
+// xmlEscapeText escapes the three characters that cannot appear verbatim in
+// XML text. Sync-tokens are server-controlled opaque strings, so they are
+// never interpolated raw.
+func xmlEscapeText(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
 }
 
 // fetchChanges retrieves changed/deleted address objects, preferring RFC
@@ -325,11 +439,8 @@ func (s *ContactSyncService) syncSubscription(ctx context.Context, db *gorm.DB, 
 // membership, not a delta — reconcileContactSync uses fullRefetch to know it
 // must diff that membership against existing links itself to find
 // deletions, since the server gives no explicit Deleted list in this mode.
-func (s *ContactSyncService) fetchChanges(ctx context.Context, client *carddav.Client, addrBookURL *url.URL, syncToken string) (updated []carddav.AddressObject, deleted []string, newToken string, fullRefetch bool, err error) {
-	resp, syncErr := client.SyncCollection(ctx, addrBookURL.Path, &carddav.SyncQuery{
-		DataRequest: carddav.AddressDataRequest{AllProp: true},
-		SyncToken:   syncToken,
-	})
+func (s *ContactSyncService) fetchChanges(ctx context.Context, client *carddav.Client, httpClient webdav.HTTPClient, addrBookURL *url.URL, syncToken string) (updated []carddav.AddressObject, deleted []string, newToken string, fullRefetch bool, err error) {
+	resp, syncErr := s.syncCollectionPage(ctx, httpClient, addrBookURL, syncToken)
 	if syncErr == nil {
 		// RFC 6578 §3.2 requires every sync-collection response to carry a
 		// sync-token. A server that answers the REPORT but omits it (or
@@ -353,12 +464,12 @@ func (s *ContactSyncService) fetchChanges(ctx context.Context, client *carddav.C
 			}
 			return full, nil, syncToken, true, nil
 		}
-		if len(resp.Updated) == 0 {
-			return nil, resp.Deleted, resp.SyncToken, false, nil
+		if len(resp.changed) == 0 {
+			return nil, resp.deleted, resp.SyncToken, false, nil
 		}
 
-		paths := make([]string, len(resp.Updated))
-		for i, obj := range resp.Updated {
+		paths := make([]string, len(resp.changed))
+		for i, obj := range resp.changed {
 			paths[i] = obj.Path
 		}
 		full, mgErr := client.MultiGetAddressBook(ctx, addrBookURL.Path, &carddav.AddressBookMultiGet{
@@ -368,7 +479,7 @@ func (s *ContactSyncService) fetchChanges(ctx context.Context, client *carddav.C
 		if mgErr != nil {
 			return nil, nil, "", false, classifyContactSyncError(mgErr)
 		}
-		return full, resp.Deleted, resp.SyncToken, false, nil
+		return full, resp.deleted, resp.SyncToken, false, nil
 	}
 
 	if isContactSyncSentinel(syncErr) {
