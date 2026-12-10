@@ -1825,11 +1825,15 @@ criterion.**
     (`services-merge`, `controllers-merge`), date/threshold arithmetic
     (`schedule-math`: cadence, reminder, data-decay, occasion), and sync
     reconcile (`sync-reconcile`: `contact_sync_service.go`;
-    `carddav-backend`, `caldav-backend`: the DAV backends). gremlins v0.6.0
-    mutates comparisons, arithmetic and increments only — it does not delete
+    `carddav-backend`, `caldav-backend`: the DAV backends). Every generated
+    config also enables gremlins' `INVERT_LOGICAL` mutator (`&&` <-> `||`),
+    which v0.6.0 leaves off by default; the generator emits
+    `mutants.invert-logical.enabled: true`. gremlins still does not delete
     an `if !ok` arm or an `AND user_id = ?` SQL fragment, so ownership
     scoping stays covered by `routes/ownership_matrix_test.go`, not by a
-    mutation leg. The complete scope and each
+    mutation leg. (gremlins' coverage mapping also cannot attribute mutants
+    on `case` expressions, so those remain `NOT COVERED` even when a table
+    test exercises them — see issue #3463.) The complete scope and each
     leg's threshold (with the baseline run it ratchets from) live in
     `backend/internal/mutationscope.Scopes`, generated into
     `backend/.gremlins/*.yaml` by `cmd/genmutationscope` — regenerate after

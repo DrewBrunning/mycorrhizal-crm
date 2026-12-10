@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"mycorrhizal/internal/dbtest"
@@ -141,6 +142,23 @@ func TestDecrypt_MalformedValueFailsClosed(t *testing.T) {
 		require.ErrorIs(t, err, ErrMalformed, "malformed value %q must fail closed", bad)
 		require.NotErrorIs(t, err, ErrAuthFailed)
 	}
+}
+
+// TestDecrypt_WrongKeyIDFailsClosed proves the key-id half of the prefix
+// check: a structurally valid ciphertext (one that would decrypt) labelled
+// with an unknown key id must be rejected as malformed, not silently opened.
+func TestDecrypt_WrongKeyIDFailsClosed(t *testing.T) {
+	arm(t)
+	ct, err := Encrypt("top secret")
+	require.NoError(t, err)
+
+	prefix := ciphertextPrefix + keyID + ":"
+	require.True(t, strings.HasPrefix(ct, prefix), "sanity: Encrypt uses the current key id")
+	wrongKeyID := ciphertextPrefix + "other:" + strings.TrimPrefix(ct, prefix)
+
+	_, err = Decrypt(wrongKeyID)
+	require.ErrorIs(t, err, ErrMalformed, "an unknown key id must fail closed even when the ciphertext is otherwise valid")
+	require.NotErrorIs(t, err, ErrAuthFailed)
 }
 
 func TestDecrypt_EncryptedValueWhenUninitializedFailsClosed(t *testing.T) {

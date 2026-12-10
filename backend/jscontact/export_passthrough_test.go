@@ -7,6 +7,8 @@ import (
 
 	"mycorrhizal/contactmodel"
 	"mycorrhizal/internal/rfctest"
+
+	"github.com/stretchr/testify/require"
 )
 
 func init() {
@@ -155,6 +157,62 @@ func TestExport_PassthroughNoteAuthorExtraIsTrueInverse(t *testing.T) {
 	rfctest.AssertJSONPointer(t, out, "/notes/N1/note", "Hello.")
 	rfctest.AssertJSONPointer(t, out, "/notes/N1/author/name", "John Doe")
 	rfctest.AssertJSONPointer(t, out, "/notes/N1/author/x-foo", 1)
+}
+
+// TestSpliceJSContactPassthroughRejectsPointerWithoutLeadingSlash guards the
+// fail-safe filter at the top of spliceJSContactPassthrough: a passthrough key
+// that is not an RFC 6901 pointer must be ignored, never spliced as a bare
+// top-level property.
+func TestSpliceJSContactPassthroughRejectsPointerWithoutLeadingSlash(t *testing.T) {
+	t.Parallel()
+	raw := []byte(`{"uid":"keep-me"}`)
+	out, err := spliceJSContactPassthrough(raw, map[string]json.RawMessage{
+		"not-a-pointer": json.RawMessage(`true`),
+	})
+	if err != nil {
+		t.Fatalf("spliceJSContactPassthrough: %v", err)
+	}
+	require.JSONEq(t, string(raw), string(out),
+		"a pointer without a leading slash must be ignored, not spliced at the document root")
+}
+
+// TestSplicePointerRejectsInvalidArrayIndexes pins the array-index guard in
+// splicePointer: a non-numeric, negative or out-of-range token must leave the
+// document untouched instead of fabricating a property or panicking.
+func TestSplicePointerRejectsInvalidArrayIndexes(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		seg  string
+	}{
+		{"non-numeric", "not-a-number"},
+		{"negative", "-1"},
+		{"out-of-range", "1"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := []any{map[string]any{"keep": "yes"}}
+			splicePointer(doc, []string{tc.seg, "x-custom"}, json.RawMessage(`true`))
+			entry, ok := doc[0].(map[string]any)
+			if !ok {
+				t.Fatalf("array element shape changed: %T", doc[0])
+			}
+			require.Equal(t, "yes", entry["keep"])
+			require.NotContains(t, entry, "x-custom",
+				"an invalid array index must not splice a property into an element")
+		})
+	}
+}
+
+// TestSplicePointerValidArrayIndexStillSplices is the positive counterpart:
+// the index guard must not reject a valid in-range pointer.
+func TestSplicePointerValidArrayIndexStillSplices(t *testing.T) {
+	t.Parallel()
+	doc := []any{map[string]any{"keep": "yes"}}
+	splicePointer(doc, []string{"0", "x-custom"}, json.RawMessage(`true`))
+	entry := doc[0].(map[string]any)
+	require.Equal(t, "yes", entry["keep"])
+	require.Equal(t, true, entry["x-custom"])
 }
 
 // jsonPointerLookup is a minimal single-segment top-level lookup helper used
