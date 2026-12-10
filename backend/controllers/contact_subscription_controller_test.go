@@ -23,14 +23,14 @@ import (
 	"gorm.io/gorm"
 )
 
-func seedContactSubscription(db *gorm.DB, userID uint, url string) models.ContactSubscription {
+func seedContactSubscription(t *testing.T, db *gorm.DB, userID uint, url string) models.ContactSubscription {
 	sub := models.ContactSubscription{
 		UserID:      userID,
 		Name:        "Test address book",
 		URL:         url,
 		SyncEnabled: true,
 	}
-	db.Create(&sub)
+	require.NoError(t, db.Create(&sub).Error)
 	return sub
 }
 
@@ -42,8 +42,8 @@ func TestListContactSubscriptions(t *testing.T) {
 	router := routerForUser(db, user.ID)
 	router.GET("/contact-subscriptions", ListContactSubscriptions)
 
-	seedContactSubscription(db, user.ID, "https://example.com/addressbooks/a/")
-	seedContactSubscription(db, user.ID, "https://example.com/addressbooks/b/")
+	seedContactSubscription(t, db, user.ID, "https://example.com/addressbooks/a/")
+	seedContactSubscription(t, db, user.ID, "https://example.com/addressbooks/b/")
 
 	req, _ := http.NewRequest("GET", "/contact-subscriptions", nil)
 	w := httptest.NewRecorder()
@@ -120,7 +120,7 @@ func TestCreateContactSubscriptionLimit(t *testing.T) {
 	router.POST("/contact-subscriptions", withValidated(func() any { return &models.ContactSubscriptionInput{} }), CreateContactSubscription)
 
 	for i := 0; i < maxContactSubscriptionsPerUser; i++ {
-		seedContactSubscription(db, user.ID, "https://example.com/addressbooks/"+strconv.Itoa(i)+"/")
+		seedContactSubscription(t, db, user.ID, "https://example.com/addressbooks/"+strconv.Itoa(i)+"/")
 	}
 
 	input := models.ContactSubscriptionInput{Name: "One Too Many", URL: "https://example.com/addressbooks/extra/"}
@@ -145,7 +145,7 @@ func TestUpdateContactSubscription(t *testing.T) {
 	router := routerForUser(db, user.ID)
 	router.PUT("/contact-subscriptions/:id", withValidated(func() any { return &models.ContactSubscriptionInput{} }), UpdateContactSubscription)
 
-	sub := seedContactSubscription(db, user.ID, "https://example.com/addressbooks/a/")
+	sub := seedContactSubscription(t, db, user.ID, "https://example.com/addressbooks/a/")
 	// Give it a sync token, as if a prior sync succeeded.
 	db.Model(&sub).Update("sync_token", "abc123")
 
@@ -180,8 +180,8 @@ func TestDeleteContactSubscription(t *testing.T) {
 	router := routerForUser(db, user.ID)
 	router.DELETE("/contact-subscriptions/:id", DeleteContactSubscription)
 
-	sub := seedContactSubscription(db, user.ID, "https://example.com/addressbooks/a/")
-	db.Create(&models.ContactSyncLink{SubscriptionID: sub.ID, UserID: user.ID, Href: "/a.vcf", ContactID: 1, ContentHash: "h"})
+	sub := seedContactSubscription(t, db, user.ID, "https://example.com/addressbooks/a/")
+	require.NoError(t, db.Create(&models.ContactSyncLink{SubscriptionID: sub.ID, UserID: user.ID, Href: "/a.vcf", ContactID: 1, ContentHash: "h"}).Error)
 
 	req, _ := http.NewRequest("DELETE", "/contact-subscriptions/"+strconv.Itoa(int(sub.ID)), nil)
 	w := httptest.NewRecorder()
@@ -205,9 +205,9 @@ func TestContactSubscriptionUserIsolation(t *testing.T) {
 	db.First(&user1)
 
 	user2 := models.User{Username: "other", Password: "pass", Email: "other2@example.com"}
-	db.Create(&user2)
+	require.NoError(t, db.Create(&user2).Error)
 
-	sub := seedContactSubscription(db, user1.ID, "https://example.com/addressbooks/a/")
+	sub := seedContactSubscription(t, db, user1.ID, "https://example.com/addressbooks/a/")
 
 	router := routerForUser(db, user2.ID)
 	router.DELETE("/contact-subscriptions/:id", DeleteContactSubscription)
@@ -380,7 +380,7 @@ func TestSyncContactSubscription_NotFoundForOtherUser(t *testing.T) {
 	user2 := models.User{Username: "other-sync", Password: "pass", Email: "othersync@example.com"}
 	require.NoError(t, db.Create(&user2).Error)
 
-	sub := seedContactSubscription(db, user1.ID, "https://example.com/addressbooks/a/")
+	sub := seedContactSubscription(t, db, user1.ID, "https://example.com/addressbooks/a/")
 
 	cfg := config.Config{JWTSecretKey: "test-jwt-secret-key-with-32-chars!!"}
 	router := routerForContactSync(db, user2.ID, cfg)
@@ -448,7 +448,7 @@ func TestFindContactSubscription_DBError(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
 	db.First(&user)
-	sub := seedContactSubscription(db, user.ID, "https://example.com/a/")
+	sub := seedContactSubscription(t, db, user.ID, "https://example.com/a/")
 
 	router := routerForUser(db, user.ID)
 	router.DELETE("/contact-subscriptions/:id", DeleteContactSubscription)
@@ -471,7 +471,7 @@ func TestUpdateContactSubscription_RealValidation_MissingRequiredFields(t *testi
 	db, _ := setupRouter(t)
 	var user models.User
 	db.First(&user)
-	sub := seedContactSubscription(db, user.ID, "https://example.com/a/")
+	sub := seedContactSubscription(t, db, user.ID, "https://example.com/a/")
 
 	router := routerForUser(db, user.ID)
 	router.Use(apperrors.ErrorHandlerMiddleware())
@@ -663,7 +663,7 @@ func TestUpdateContactSubscription_RejectsInvalidURL(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	sub := seedContactSubscription(db, user.ID, "https://example.com/a/")
+	sub := seedContactSubscription(t, db, user.ID, "https://example.com/a/")
 
 	router := routerForUser(db, user.ID)
 	router.PUT("/contact-subscriptions/:id", withValidated(func() any { return &models.ContactSubscriptionInput{} }), UpdateContactSubscription)
@@ -707,4 +707,101 @@ func TestCreateContactSubscription_RealValidation_MissingRequiredFields(t *testi
 	var count int64
 	db.Model(&models.ContactSubscription{}).Count(&count)
 	assert.Equal(t, int64(0), count, "no subscription should be created when validation fails")
+}
+
+// seedOwnedContactSubscriptionWithPassword seeds a real ContactSubscription
+// carrying an encrypted credential, so a handler that skipped the owner check
+// would visibly mutate the URL/name/password rather than fail earlier.
+func seedOwnedContactSubscriptionWithPassword(t *testing.T, db *gorm.DB, userID uint) models.ContactSubscription {
+	t.Helper()
+	encrypted, err := services.EncryptCredential(subscriptionCrossOwnerJWTSecret, "owner-secret")
+	require.NoError(t, err)
+	sub := models.ContactSubscription{
+		UserID:            userID,
+		Name:              "Owner address book",
+		URL:               "https://example.com/addressbooks/owner/",
+		Username:          "owner",
+		PasswordEncrypted: encrypted,
+		SyncEnabled:       true,
+	}
+	require.NoError(t, db.Create(&sub).Error)
+	return sub
+}
+
+func assertContactSubscriptionUnchanged(t *testing.T, db *gorm.DB, original models.ContactSubscription) {
+	t.Helper()
+	var stored models.ContactSubscription
+	require.NoError(t, db.Unscoped().First(&stored, original.ID).Error,
+		"another user's contact subscription must survive the refused write")
+	assert.False(t, stored.DeletedAt.Valid, "the row must not be soft-deleted")
+	assert.Equal(t, original.UserID, stored.UserID)
+	assert.Equal(t, original.Name, stored.Name, "name must be unchanged")
+	assert.Equal(t, original.URL, stored.URL, "URL must be unchanged")
+	assert.Equal(t, original.Username, stored.Username, "username must be unchanged")
+	assert.Equal(t, original.PasswordEncrypted, stored.PasswordEncrypted, "encrypted password must be unchanged")
+
+	var links int64
+	require.NoError(t, db.Model(&models.ContactSyncLink{}).Where("subscription_id = ?", original.ID).Count(&links).Error)
+	assert.EqualValues(t, 1, links, "linked sync rows must be unchanged")
+}
+
+// TestUpdateContactSubscription_NotFoundForOtherUser drives a valid update
+// body as user A against user B's real subscription. The owner scope must
+// refuse it with 404 before any field is written (issue #3482).
+func TestUpdateContactSubscription_NotFoundForOtherUser(t *testing.T) {
+	db, _ := setupRouter(t)
+	var intruder models.User
+	require.NoError(t, db.First(&intruder).Error)
+	owner := seedSubscriptionCrossOwner(t, db, "contact-owner")
+
+	sub := seedOwnedContactSubscriptionWithPassword(t, db, owner.ID)
+	require.NoError(t, db.Create(&models.ContactSyncLink{
+		SubscriptionID: sub.ID, UserID: owner.ID, Href: "/owner.vcf", ContactID: 1, ContentHash: "h",
+	}).Error)
+
+	cfg := config.Config{JWTSecretKey: subscriptionCrossOwnerJWTSecret}
+	router := routerForContactSync(db, intruder.ID, cfg)
+	router.PUT("/contact-subscriptions/:id", withValidated(func() any { return &models.ContactSubscriptionInput{} }), UpdateContactSubscription)
+
+	update := models.ContactSubscriptionInput{
+		Name:     "Hijacked",
+		URL:      "https://attacker.example.net/addressbooks/hijacked/",
+		Username: "attacker",
+		Password: "attacker-secret",
+	}
+	body, err := json.Marshal(update)
+	require.NoError(t, err)
+	req, err := http.NewRequest(http.MethodPut, "/contact-subscriptions/"+strconv.Itoa(int(sub.ID)), bytes.NewBuffer(body))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	assertAppErrorResponse(t, w, http.StatusNotFound, apperrors.ErrCodeNotFound, "")
+	assertContactSubscriptionUnchanged(t, db, sub)
+}
+
+// TestDeleteContactSubscription_NotFoundForOtherUser proves a cross-owner
+// DELETE is refused before the soft delete and the sync-link cleanup run.
+func TestDeleteContactSubscription_NotFoundForOtherUser(t *testing.T) {
+	db, _ := setupRouter(t)
+	var intruder models.User
+	require.NoError(t, db.First(&intruder).Error)
+	owner := seedSubscriptionCrossOwner(t, db, "contact-delete-owner")
+
+	sub := seedOwnedContactSubscriptionWithPassword(t, db, owner.ID)
+	require.NoError(t, db.Create(&models.ContactSyncLink{
+		SubscriptionID: sub.ID, UserID: owner.ID, Href: "/owner.vcf", ContactID: 1, ContentHash: "h",
+	}).Error)
+
+	router := routerForUser(db, intruder.ID)
+	router.DELETE("/contact-subscriptions/:id", DeleteContactSubscription)
+
+	req, err := http.NewRequest(http.MethodDelete, "/contact-subscriptions/"+strconv.Itoa(int(sub.ID)), nil)
+	require.NoError(t, err)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	assertAppErrorResponse(t, w, http.StatusNotFound, apperrors.ErrCodeNotFound, "")
+	assertContactSubscriptionUnchanged(t, db, sub)
 }

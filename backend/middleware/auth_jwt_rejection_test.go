@@ -217,6 +217,18 @@ func TestAuthMiddleware_RejectsBadClaimTypes(t *testing.T) {
 		claims["exp"] = time.Now().Add(-time.Hour).Unix()
 		h.requireRejected(t, signJWT(t, claims), "Token expired")
 	})
+
+	// Pinned behavior: a session JWT with a valid sid/token_version but no
+	// exp is rejected with 401. jwt's VerifyExpiresAt(ts, false) treats a
+	// missing exp as valid, so the verifier must require the claim itself —
+	// otherwise a token that can never expire is accepted as a session. We
+	// chose the invalid-token message because the token is not expired; it is
+	// missing a required claim.
+	t.Run("missing exp", func(t *testing.T) {
+		claims := h.validClaims()
+		delete(claims, "exp")
+		h.requireRejected(t, signJWT(t, claims), "Invalid token")
+	})
 }
 
 func TestUintClaim_Arms(t *testing.T) {

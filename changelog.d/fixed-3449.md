@@ -1,0 +1,1 @@
+- **Restored contacts keep their timeline order** ([#3449](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3449)): restoring a contact from Trash no longer rewrites the stored format of its activity and audit timestamps, so external activities, relationship history and cursor pagination still sort and range-filter correctly after an undo.
