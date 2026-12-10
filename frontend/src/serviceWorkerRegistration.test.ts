@@ -109,6 +109,30 @@ describe('register', () => {
     expect(swRegister).not.toHaveBeenCalled();
   });
 
+  test('tolerates register() resolving without a registration (service workers blocked)', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test-only override of vite's env
+    (import.meta.env as any).PROD = true;
+    // Playwright's `serviceWorkers: 'block'` (issue #3468) resolves register()
+    // with undefined; that must not surface as a registration-error console.error.
+    const swRegister = vi.fn().mockResolvedValue(undefined);
+    const win = stubWindow({
+      hostname: 'example.com',
+      href: 'http://example.com/',
+      origin: 'http://example.com',
+    });
+    stubNavigator({ serviceWorker: { register: swRegister } });
+    const consoleError = silenceAppConsoleErrors();
+
+    const { register } = await import('./serviceWorkerRegistration');
+    register();
+    win.fireLoad();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(swRegister).toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
   test('registers the service worker directly on a non-localhost production origin', async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test-only override of vite's env
     (import.meta.env as any).PROD = true;
