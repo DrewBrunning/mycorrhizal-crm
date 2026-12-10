@@ -470,6 +470,62 @@ func TestGeneratePKCEVerifier(t *testing.T) {
 	assert.LessOrEqual(t, len(a), 128)
 }
 
+// TestDeriveUsername is the direct table test issue #3495 requires for
+// deriveUsername's `switch { case cond: }`: every comparison on the case
+// lines must be exercised by a row that would fail if it flipped.
+func TestDeriveUsername(t *testing.T) {
+	tests := []struct {
+		name        string
+		email       string
+		displayName string
+		want        string
+	}{
+		{
+			name:  "email local part is cleaned",
+			email: "Jane.Doe+x@ex.com",
+			want:  "jane_doex",
+		},
+		{
+			name:        "empty local part falls back to the display name",
+			email:       "@ex.com",
+			displayName: "Jane Doe",
+			want:        "jane_doe",
+		},
+		{
+			name:        "local part with no usable characters falls back to the display name",
+			email:       "+++@ex.com",
+			displayName: "Bo",
+			want:        "bo",
+		},
+		{
+			name: "empty email and name fall back to the default",
+			want: "oidc_user",
+		},
+		{
+			name:  "dash and underscore normalize to underscore",
+			email: "a-b_c@x",
+			want:  "a_b_c",
+		},
+		{
+			name:  "uppercase and digits survive lowercasing",
+			email: "ALICE42@EX.COM",
+			want:  "alice42",
+		},
+		{
+			name:        "display name keeps digits and underscores punctuation",
+			displayName: "Ada Lovelace 2",
+			want:        "ada_lovelace_2",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			claims := &OIDCClaims{Email: tt.email, Name: tt.displayName}
+			assert.Equal(t, tt.want, deriveUsername(claims))
+		})
+	}
+}
+
 func TestProviderName(t *testing.T) {
 	tests := []struct {
 		name        string

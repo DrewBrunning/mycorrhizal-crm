@@ -19,6 +19,18 @@
 // the same config from Efficacy/MutantCoverage below, so gremlins itself
 // exits non-zero on a regression (go-mutation.yml's per-scope job, not
 // report-only).
+//
+// Switch/case rule: every `switch { case cond: }` in a target file needs a
+// direct table test that reaches each clause. Go's cover profile records a
+// block for the clause body but not for the case expression itself, so a
+// comparison mutant on the `case` line has no covered block to attach to;
+// gremlins v0.6.0 therefore reports it NOT COVERED even when the clause ran
+// (gremlins#298). v0.7.0+ attributes the case expression to the clause body
+// and runs those mutants (gremlins#325), so the table test is what kills them
+// once the tool is bumped - and it is the only thing that proves an arm is
+// reachable in the meantime. An integration test that happens to pass through
+// one arm is not a substitute: a case no table row exercises is an untested
+// branch even though `go test -cover` calls the switch covered.
 package mutationscope
 
 // Scope is one gremlins mutation-testing target.

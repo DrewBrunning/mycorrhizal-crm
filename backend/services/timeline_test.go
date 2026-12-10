@@ -190,6 +190,9 @@ func TestDecodeTimelineCursor_RoundTripAndRejections(t *testing.T) {
 	}
 }
 
+// Issue #3495: every rank comparison in timelineCursorPredicate is a
+// case-expression mutant; this table is its required direct test in both
+// directions, and the DB test below proves the predicates page correctly.
 func TestTimelineCursorPredicate_CoversRanksAndDirections(t *testing.T) {
 	when := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 	// Cursor type is completion (rank 2): note ranks below it, gift above it.
