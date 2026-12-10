@@ -116,7 +116,7 @@ func TestExportData(t *testing.T) {
 		// "must not export the legacy flat column" assertion below.
 		Circles: []string{"StaleLegacyCircle"},
 	}
-	db.Create(&contact1)
+	require.NoError(t, db.Create(&contact1).Error)
 
 	// T3: the "Circles"/"Tags" export columns source from the real
 	// Circle/Tag entities, not the flat Contact.Circles JSON column. The
@@ -124,19 +124,19 @@ func TestExportData(t *testing.T) {
 	// while omitting every membership the user had actually created.
 	friends := models.Circle{UserID: user.ID, Name: "Friends"}
 	work := models.Circle{UserID: user.ID, Name: "Work"}
-	db.Create(&friends)
-	db.Create(&work)
-	db.Create(&models.CircleMember{CircleID: friends.ID, UserID: user.ID, MemberVCardUID: contact1.VCardUID})
-	db.Create(&models.CircleMember{CircleID: work.ID, UserID: user.ID, MemberVCardUID: contact1.VCardUID})
+	require.NoError(t, db.Create(&friends).Error)
+	require.NoError(t, db.Create(&work).Error)
+	require.NoError(t, db.Create(&models.CircleMember{CircleID: friends.ID, UserID: user.ID, MemberVCardUID: contact1.VCardUID}).Error)
+	require.NoError(t, db.Create(&models.CircleMember{CircleID: work.ID, UserID: user.ID, MemberVCardUID: contact1.VCardUID}).Error)
 
 	vegan := models.Tag{UserID: user.ID, Name: "vegan"}
-	db.Create(&vegan)
-	db.Create(&models.ContactTag{TagID: vegan.ID, UserID: user.ID, ContactVCardUID: contact1.VCardUID})
+	require.NoError(t, db.Create(&vegan).Error)
+	require.NoError(t, db.Create(&models.ContactTag{TagID: vegan.ID, UserID: user.ID, ContactVCardUID: contact1.VCardUID}).Error)
 
 	// T20a: the "Food Preference" export column sources from the structured
 	// preferences table now, not the retired Contact.FoodPreference field.
 	foodConfidence := 1.0
-	db.Create(&models.Preference{
+	require.NoError(t, db.Create(&models.Preference{
 		UserID:      user.ID,
 		EntityID:    contact1.VCardUID,
 		Category:    models.PreferenceCategoryFood,
@@ -144,7 +144,7 @@ func TestExportData(t *testing.T) {
 		Source:      models.PreferenceSourceUser,
 		Confidence:  &foodConfidence,
 		Sensitivity: models.RelationshipSensitivityNormal,
-	})
+	}).Error)
 
 	contact2 := models.Contact{
 		UserID:    user.ID,
@@ -153,7 +153,7 @@ func TestExportData(t *testing.T) {
 		Email:     "bob@example.com",
 		Circles:   []string{"Family"},
 	}
-	db.Create(&contact2)
+	require.NoError(t, db.Create(&contact2).Error)
 
 	// Create a relationship edge (RELATIONSHIPS now reads
 	// RelationshipEdge, not the legacy models.Relationship table)
@@ -182,7 +182,7 @@ func TestExportData(t *testing.T) {
 		Date:        activityDate,
 		Contacts:    []models.Contact{contact1},
 	}
-	db.Create(&activity)
+	require.NoError(t, db.Create(&activity).Error)
 
 	// Create a note
 	noteDate := time.Date(2024, 7, 10, 10, 0, 0, 0, time.UTC)
@@ -192,7 +192,7 @@ func TestExportData(t *testing.T) {
 		Content:   "Remember to follow up about the project",
 		Date:      noteDate,
 	}
-	db.Create(&note)
+	require.NoError(t, db.Create(&note).Error)
 
 	// Create a reminder
 	byMail := false
@@ -208,7 +208,7 @@ func TestExportData(t *testing.T) {
 		ReoccurFromCompletion: &reoccur,
 		Completed:             false,
 	}
-	db.Create(&reminder)
+	require.NoError(t, db.Create(&reminder).Error)
 
 	// Make the request
 	req, _ := http.NewRequest("GET", "/export", nil)
@@ -278,7 +278,7 @@ func TestExportData_CustomFieldsV2(t *testing.T) {
 	db.First(&user)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	enumDef := models.FieldDefinition{
 		UserID:      user.ID,
@@ -299,16 +299,16 @@ func TestExportData_CustomFieldsV2(t *testing.T) {
 		Projection:  "internal-only",
 		Sensitivity: models.RelationshipSensitivityNormal,
 	}
-	db.Create(&enumDef)
-	db.Create(&stringDef)
+	require.NoError(t, db.Create(&enumDef).Error)
+	require.NoError(t, db.Create(&stringDef).Error)
 
 	// Multi value serializes as "; "-joined; the absent string value stays empty.
-	db.Create(&models.FieldValue{
+	require.NoError(t, db.Create(&models.FieldValue{
 		FieldDefinitionID: enumDef.ID,
 		UserID:            user.ID,
 		EntityID:          contact.VCardUID,
 		Value:             json.RawMessage(`["she/her","they/them"]`),
-	})
+	}).Error)
 
 	req, _ := http.NewRequest("GET", "/export", nil)
 	w := httptest.NewRecorder()
@@ -393,7 +393,7 @@ func TestExportDataUserScoping(t *testing.T) {
 
 	// Create a second user
 	otherUser := models.User{Username: "other", Password: "password456", Email: "other@example.com"}
-	db.Create(&otherUser)
+	require.NoError(t, db.Create(&otherUser).Error)
 
 	router.GET("/export", ExportData)
 
@@ -403,7 +403,7 @@ func TestExportDataUserScoping(t *testing.T) {
 		Firstname: "UserContact",
 		Lastname:  "One",
 	}
-	db.Create(&contact1)
+	require.NoError(t, db.Create(&contact1).Error)
 
 	// Create contact for the second user (should NOT appear in export)
 	contact2 := models.Contact{
@@ -411,29 +411,29 @@ func TestExportDataUserScoping(t *testing.T) {
 		Firstname: "OtherUserContact",
 		Lastname:  "Two",
 	}
-	db.Create(&contact2)
+	require.NoError(t, db.Create(&contact2).Error)
 
 	// Issue #970: one row per new section, per user -- the same scoping
 	// check the five original sections already got, extended to the five
 	// added here so a future EntityID-scoping regression on any of them is
 	// caught the same way.
-	db.Create(&models.LifeEvent{UserID: user.ID, EntityID: contact1.VCardUID, Type: "moved", Description: "MineLifeEvent"})
-	db.Create(&models.LifeEvent{UserID: otherUser.ID, EntityID: contact2.VCardUID, Type: "moved", Description: "OtherLifeEvent"})
+	require.NoError(t, db.Create(&models.LifeEvent{UserID: user.ID, EntityID: contact1.VCardUID, Type: "moved", Description: "MineLifeEvent"}).Error)
+	require.NoError(t, db.Create(&models.LifeEvent{UserID: otherUser.ID, EntityID: contact2.VCardUID, Type: "moved", Description: "OtherLifeEvent"}).Error)
 
-	db.Create(&models.Gift{UserID: user.ID, EntityID: contact1.VCardUID, Description: "MineGift"})
-	db.Create(&models.Gift{UserID: otherUser.ID, EntityID: contact2.VCardUID, Description: "OtherGift"})
+	require.NoError(t, db.Create(&models.Gift{UserID: user.ID, EntityID: contact1.VCardUID, Description: "MineGift"}).Error)
+	require.NoError(t, db.Create(&models.Gift{UserID: otherUser.ID, EntityID: contact2.VCardUID, Description: "OtherGift"}).Error)
 
-	db.Create(&models.ConversationAgenda{UserID: user.ID, EntityID: contact1.VCardUID, Content: "MineAgendaItem"})
-	db.Create(&models.ConversationAgenda{UserID: otherUser.ID, EntityID: contact2.VCardUID, Content: "OtherAgendaItem"})
+	require.NoError(t, db.Create(&models.ConversationAgenda{UserID: user.ID, EntityID: contact1.VCardUID, Content: "MineAgendaItem"}).Error)
+	require.NoError(t, db.Create(&models.ConversationAgenda{UserID: otherUser.ID, EntityID: contact2.VCardUID, Content: "OtherAgendaItem"}).Error)
 
-	db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: contact1.VCardUID, TargetIntervalDays: 30})
-	db.Create(&models.CadencePolicy{UserID: otherUser.ID, EntityID: contact2.VCardUID, TargetIntervalDays: 60})
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: contact1.VCardUID, TargetIntervalDays: 30}).Error)
+	require.NoError(t, db.Create(&models.CadencePolicy{UserID: otherUser.ID, EntityID: contact2.VCardUID, TargetIntervalDays: 60}).Error)
 
-	db.Create(&models.Preference{UserID: user.ID, EntityID: contact1.VCardUID, Category: models.PreferenceCategoryHobby, Value: "MineHobby", Sensitivity: models.RelationshipSensitivityNormal})
-	db.Create(&models.Preference{UserID: otherUser.ID, EntityID: contact2.VCardUID, Category: models.PreferenceCategoryHobby, Value: "OtherHobby", Sensitivity: models.RelationshipSensitivityNormal})
+	require.NoError(t, db.Create(&models.Preference{UserID: user.ID, EntityID: contact1.VCardUID, Category: models.PreferenceCategoryHobby, Value: "MineHobby", Sensitivity: models.RelationshipSensitivityNormal}).Error)
+	require.NoError(t, db.Create(&models.Preference{UserID: otherUser.ID, EntityID: contact2.VCardUID, Category: models.PreferenceCategoryHobby, Value: "OtherHobby", Sensitivity: models.RelationshipSensitivityNormal}).Error)
 
-	db.Create(&models.ReminderCompletion{UserID: user.ID, ContactID: contact1.ID, Message: "MineCompletion", CompletedAt: time.Now()})
-	db.Create(&models.ReminderCompletion{UserID: otherUser.ID, ContactID: contact2.ID, Message: "OtherCompletion", CompletedAt: time.Now()})
+	require.NoError(t, db.Create(&models.ReminderCompletion{UserID: user.ID, ContactID: contact1.ID, Message: "MineCompletion", CompletedAt: time.Now()}).Error)
+	require.NoError(t, db.Create(&models.ReminderCompletion{UserID: otherUser.ID, ContactID: contact2.ID, Message: "OtherCompletion", CompletedAt: time.Now()}).Error)
 
 	// Make the request
 	req, _ := http.NewRequest("GET", "/export", nil)
@@ -649,7 +649,7 @@ func TestExportContactsAsVCF_DefaultVersion4(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson", Email: "alice@example.com"})
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson", Email: "alice@example.com"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/vcf", nil)
 	w := httptest.NewRecorder()
@@ -678,7 +678,7 @@ func TestExportContactsAsVCF_Version3QueryParam(t *testing.T) {
 
 			var user models.User
 			db.First(&user)
-			db.Create(&models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Smith"})
+			require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Smith"}).Error)
 
 			req, _ := http.NewRequest("GET", "/export/vcf?version="+version, nil)
 			w := httptest.NewRecorder()
@@ -734,9 +734,9 @@ func TestExportContactsAsVCF_MultipleContacts(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson"})
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Smith"})
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "Carol", Lastname: "Davis"})
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson"}).Error)
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Smith"}).Error)
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Carol", Lastname: "Davis"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/vcf", nil)
 	w := httptest.NewRecorder()
@@ -759,10 +759,10 @@ func TestExportContactsAsVCF_UserScoping(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	otherUser := models.User{Username: "other", Password: "password456", Email: "other@example.com"}
-	db.Create(&otherUser)
+	require.NoError(t, db.Create(&otherUser).Error)
 
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "UserContact", Lastname: "One"})
-	db.Create(&models.Contact{UserID: otherUser.ID, Firstname: "OtherUserContact", Lastname: "Two"})
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "UserContact", Lastname: "One"}).Error)
+	require.NoError(t, db.Create(&models.Contact{UserID: otherUser.ID, Firstname: "OtherUserContact", Lastname: "Two"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/vcf", nil)
 	w := httptest.NewRecorder()
@@ -812,7 +812,7 @@ func TestExportContactsAsVCF_DiagnosticSanitization(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	db.Create(&models.Contact{UserID: user.ID})
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/vcf", nil)
 	w := httptest.NewRecorder()
@@ -891,8 +891,8 @@ func TestExportContactsAsJSContact_Basic(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson"})
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Smith"})
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson"}).Error)
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Smith"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/jscontact", nil)
 	w := httptest.NewRecorder()
@@ -967,10 +967,10 @@ func TestExportContactsAsJSContact_UserScoping(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	otherUser := models.User{Username: "other", Password: "password456", Email: "other@example.com"}
-	db.Create(&otherUser)
+	require.NoError(t, db.Create(&otherUser).Error)
 
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "UserContact", Lastname: "One"})
-	db.Create(&models.Contact{UserID: otherUser.ID, Firstname: "OtherUserContact", Lastname: "Two"})
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "UserContact", Lastname: "One"}).Error)
+	require.NoError(t, db.Create(&models.Contact{UserID: otherUser.ID, Firstname: "OtherUserContact", Lastname: "Two"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/jscontact", nil)
 	w := httptest.NewRecorder()
@@ -1145,7 +1145,7 @@ func TestExportContactsAsVCF_SectionsFilter(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson", Email: "alice@example.com", Phone: "555-0100"})
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson", Email: "alice@example.com", Phone: "555-0100"}).Error)
 
 	// No sections param -> everything (backward compat).
 	req, _ := http.NewRequest("GET", "/export/vcf", nil)
@@ -1222,7 +1222,7 @@ func TestExportContactsAsVCF_UnknownSection_BadRequest(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson"})
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/vcf?sections=emails,bogus_section", nil)
 	w := httptest.NewRecorder()
@@ -1245,8 +1245,8 @@ func TestExportContactsAsVCF_IncludeSensitiveOptIn(t *testing.T) {
 	db.First(&user)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Brown"}
-	db.Create(&alice)
-	db.Create(&bob)
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
 	require.NoError(t, db.Create(&models.RelationshipEdge{
 		UserID:      user.ID,
 		SourceID:    alice.VCardUID,
@@ -1370,7 +1370,7 @@ func TestExportContactsAsJSContact_SectionsFilter(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson", Email: "alice@example.com", Phone: "555-0100"})
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson", Email: "alice@example.com", Phone: "555-0100"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/jscontact?sections=emails", nil)
 	w := httptest.NewRecorder()
@@ -1399,8 +1399,8 @@ func TestExportContactsAsVCF_IncludeSensitive_OneIsTrue(t *testing.T) {
 	db.First(&user)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Brown"}
-	db.Create(&alice)
-	db.Create(&bob)
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
 	require.NoError(t, db.Create(&models.RelationshipEdge{
 		UserID:      user.ID,
 		SourceID:    alice.VCardUID,
@@ -1429,8 +1429,8 @@ func TestExportContactsAsVCF_IncludeSensitive_WithoutSectionsParam(t *testing.T)
 	db.First(&user)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson", Email: "alice@example.com", Phone: "555-0100"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Brown"}
-	db.Create(&alice)
-	db.Create(&bob)
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
 	require.NoError(t, db.Create(&models.RelationshipEdge{
 		UserID:      user.ID,
 		SourceID:    alice.VCardUID,
@@ -1459,7 +1459,7 @@ func TestExportContactsAsVCF_EmptySectionsParam_AllFields(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson", Email: "alice@example.com", Phone: "555-0100"})
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson", Email: "alice@example.com", Phone: "555-0100"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/vcf?sections=", nil)
 	w := httptest.NewRecorder()

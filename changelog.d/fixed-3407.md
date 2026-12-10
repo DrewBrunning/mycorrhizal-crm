@@ -1,0 +1,1 @@
+- **Custom field migrations keep every value they can** ([#3407](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3407)): changing a field between single- and multi-valued no longer drops all unmapped values, number values carry over to text fields as text, and value mappings can target individual entries of a multi-valued field.

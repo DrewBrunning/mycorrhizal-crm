@@ -2986,7 +2986,8 @@
       "dropReasonLine_one": "{{count}} Wert verworfen: {{reason}}",
       "dropReasonLine_other": "{{count}} Werte verworfen: {{reason}}",
       "dropReasons": {
-        "invalid_value": "der Wert ist für das neue Feld nicht gültig"
+        "invalid_value": "der Wert ist für das neue Feld nicht gültig",
+        "multiple_values": "der Wert ist eine Liste, die nicht zum neuen Feld mit einem Einzelwert passt"
       },
       "droppedExamples": "Verworfen (Datensatz-IDs): {{ids}}",
       "migratedExamples": "Migriert (Datensatz-IDs): {{ids}}",
