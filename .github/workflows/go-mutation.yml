@@ -106,6 +106,22 @@ jobs:
           # and the deprecated-hobby-Preference move into Card.PersonalInfo.
           - scope: services-backfill
             package: services
+          # Issue #3497: safety-critical files the issue #3463 audit found
+          # outside every scope — standing shares, the MCP surface, account
+          # bundle import, trash/delete cascades, CardDAV auth and the CSV
+          # formula-injection guard.
+          - scope: share-grant
+            package: services
+          - scope: controllers-mcp
+            package: controllers
+          - scope: account-bundle-import
+            package: services
+          - scope: services-trash-delete
+            package: services
+          - scope: carddav-auth
+            package: carddav
+          - scope: controllers-export-csv
+            package: controllers
 
     steps:
       - name: Checkout repository
