@@ -7,7 +7,14 @@
 // ones). Modules with richer behavior have their own *.test.ts.
 import { HttpResponse, http, type JsonBodyType } from 'msw';
 import { describe, expect, test } from 'vitest';
-import { type Captured, errorEnvelope, mockApi, server, setupMswServer } from '../test/mswServer';
+import {
+  type Captured,
+  errorEnvelope,
+  mockApi,
+  NO_BODY,
+  server,
+  setupMswServer,
+} from '../test/mswServer';
 import * as admin from './admin';
 import * as auth from './auth';
 import * as cadence from './cadencePolicies';
@@ -25,9 +32,11 @@ import * as graph from './graph';
 import * as health from './health';
 import * as jobRuns from './jobRuns';
 import * as linkTypes from './linkFieldTypes';
+import * as mcpCalls from './mcpCalls';
 import * as meerkat from './meerkatImport';
 import * as monica from './monicaImport';
 import * as mycorrhizal from './mycorrhizalImport';
+import * as notificationHealth from './notificationHealth';
 import * as notifications from './notifications';
 import * as occasionEvents from './occasionEvents';
 import * as prefs from './preferences';
@@ -36,6 +45,7 @@ import * as search from './search';
 import * as sessions from './sessions';
 import * as sourceImport from './sourceImport';
 import * as systemStatus from './systemStatus';
+import * as users from './users';
 import * as webhooks from './webhooks';
 
 setupMswServer();
@@ -641,6 +651,14 @@ const rows: Row[] = [
     url: '/api/v1/graph/connections?from=u',
   },
   {
+    name: 'graph.getGraph includeEntities',
+    call: () => graph.getGraph({ includeEntities: true }),
+    method: 'get',
+    route: '/graph?full=false&include_entities=true',
+    ok: { nodes: [], edges: [], entity_nodes: [], entity_edges: [] },
+    result: { nodes: [], edges: [], entity_nodes: [], entity_edges: [] },
+  },
+  {
     name: 'graph.getConnections depth 0 is sent',
     call: () => graph.getConnections({ from: 'u', depth: 0, relation: 'brother' }),
     method: 'get',
@@ -737,6 +755,55 @@ const rows: Row[] = [
     route: '/link-field-types/reorder',
     body: { order: [] },
     result: [],
+  },
+
+  // --- MCP call history (handleResponse based)
+  {
+    name: 'mcpCalls.listMcpCalls no filters',
+    call: () => mcpCalls.listMcpCalls(),
+    method: 'get',
+    route: '/mcp-calls',
+    url: '/api/v1/mcp-calls',
+    ok: { items: [{ id: 4 }], next_cursor: 'c', limit: 25 },
+    result: { items: [{ id: 4 }], next_cursor: 'c', limit: 25 },
+    err: 'plain',
+  },
+  {
+    name: 'mcpCalls.listMcpCalls all filters in declaration order',
+    call: () =>
+      mcpCalls.listMcpCalls({
+        tool: 'search',
+        result: 'error',
+        since: '2026-12-01',
+        until: '2026-12-02',
+        limit: 5,
+        cursor: 'c',
+      }),
+    method: 'get',
+    route: '/mcp-calls',
+    url: '/api/v1/mcp-calls?tool=search&result=error&since=2026-12-01&until=2026-12-02&limit=5&cursor=c',
+    ok: { items: [], next_cursor: '', limit: 5 },
+    result: { items: [], next_cursor: '', limit: 5 },
+    err: 'plain',
+  },
+  {
+    name: 'mcpCalls.listMcpCalls omits empty filters',
+    call: () => mcpCalls.listMcpCalls({ tool: '', result: 'error', limit: 10 }),
+    method: 'get',
+    route: '/mcp-calls',
+    url: '/api/v1/mcp-calls?result=error&limit=10',
+    ok: {},
+    result: { items: [], next_cursor: '', limit: 0 },
+    err: 'plain',
+  },
+  {
+    name: 'mcpCalls.getMcpCall defaults missing params and response',
+    call: () => mcpCalls.getMcpCall(4),
+    method: 'get',
+    route: '/mcp-calls/4',
+    ok: { id: 4, tool: 'search' },
+    result: { id: 4, tool: 'search', params: {}, response: {} },
+    err: 'plain',
   },
 
   // --- meerkat / monica / mycorrhizal import (source-import wrappers)
@@ -957,6 +1024,16 @@ const rows: Row[] = [
     method: 'delete',
     route: '/notifications/devices/5',
     ok: NO_CONTENT(),
+  },
+
+  // --- notification delivery health
+  {
+    name: 'notificationHealth.getNotificationChannelHealth',
+    call: () => notificationHealth.getNotificationChannelHealth(),
+    method: 'get',
+    route: '/admin/notification-health',
+    ok: { channels: [{ channel: 'email', status: 'healthy' }] },
+    result: { channels: [{ channel: 'email', status: 'healthy' }] },
   },
 
   // --- occasion events
@@ -1215,6 +1292,102 @@ const rows: Row[] = [
     result: { overall: 'healthy' },
   },
 
+  // --- users (handleResponse based)
+  {
+    name: 'users.updateSelfContact sets the uid',
+    call: () => users.updateSelfContact('uid-1'),
+    method: 'patch',
+    route: '/users/me/self-contact',
+    body: { vcard_uid: 'uid-1' },
+    ok: NO_CONTENT(),
+    err: 'plain',
+  },
+  {
+    name: 'users.updateSelfContact clears with null',
+    call: () => users.updateSelfContact(null),
+    method: 'patch',
+    route: '/users/me/self-contact',
+    body: { vcard_uid: null },
+    ok: NO_CONTENT(),
+    err: 'plain',
+  },
+  {
+    name: 'users.getTwoFactorStatus',
+    call: () => users.getTwoFactorStatus(),
+    method: 'get',
+    route: '/users/2fa/status',
+    ok: { enabled: true },
+    result: { enabled: true },
+    err: 'plain',
+  },
+  {
+    name: 'users.setupTwoFactor without proof sends no body',
+    call: () => users.setupTwoFactor(),
+    method: 'post',
+    route: '/users/2fa/setup',
+    ok: { secret: 's', otpauth_url: 'otpauth://x' },
+    result: { secret: 's', otpauth_url: 'otpauth://x' },
+    err: 'plain',
+  },
+  {
+    name: 'users.setupTwoFactor with a code proof',
+    call: () => users.setupTwoFactor({ code: 'AAAAA-BBBBB-CCCCC' }),
+    method: 'post',
+    route: '/users/2fa/setup',
+    body: { code: 'AAAAA-BBBBB-CCCCC' },
+    ok: { secret: 's', otpauth_url: 'otpauth://x' },
+    result: { secret: 's', otpauth_url: 'otpauth://x' },
+    err: 'plain',
+  },
+  {
+    name: 'users.confirmTwoFactor',
+    call: () => users.confirmTwoFactor('123456'),
+    method: 'post',
+    route: '/users/2fa/confirm',
+    body: { code: '123456' },
+    ok: { recovery_codes: ['r1'] },
+    result: { recovery_codes: ['r1'] },
+    err: 'plain',
+  },
+  {
+    name: 'users.disableTwoFactor',
+    call: () => users.disableTwoFactor('123456'),
+    method: 'post',
+    route: '/users/2fa/disable',
+    body: { code: '123456' },
+    ok: NO_CONTENT(),
+    err: 'plain',
+  },
+  {
+    name: 'users.regenerateRecoveryCodes wraps a string proof',
+    call: () => users.regenerateRecoveryCodes('123456'),
+    method: 'post',
+    route: '/users/2fa/recovery-codes/regenerate',
+    body: { code: '123456' },
+    ok: { recovery_codes: ['r1'] },
+    result: { recovery_codes: ['r1'] },
+    err: 'plain',
+  },
+  {
+    name: 'users.regenerateRecoveryCodes passes a passkey assertion through',
+    call: () => users.regenerateRecoveryCodes({ assertion: { id: 'cred' } }),
+    method: 'post',
+    route: '/users/2fa/recovery-codes/regenerate',
+    body: { assertion: { id: 'cred' } },
+    ok: { recovery_codes: ['r1'] },
+    result: { recovery_codes: ['r1'] },
+    err: 'plain',
+  },
+  {
+    name: 'users.getFavoriteCountries',
+    call: () => users.getFavoriteCountries(),
+    method: 'get',
+    route: '/users/favorite-countries',
+    ok: { favorite_countries: ['NZ', 'JP'] },
+    result: ['NZ', 'JP'],
+    err: 'plain',
+  },
+
   // --- webhooks (handleResponse based)
   {
     name: 'webhooks.getWebhooks',
@@ -1293,8 +1466,12 @@ const rows: Row[] = [
 
 function register(row: Row, response: JsonBodyType | Response): Captured[] {
   // A `:id` route segment (sessions) needs msw's own path param syntax; mockApi
-  // already passes the route straight through.
-  return mockApi(row.method, row.route, response);
+  // already passes the route straight through. The handler enforces the exact
+  // path+query and JSON body (#3511), so a drifted request fails at the call.
+  return mockApi(row.method, row.route, response, {
+    url: row.url ?? `/api/v1${row.route}`,
+    body: row.body === undefined ? NO_BODY : row.body,
+  });
 }
 
 describe('request contracts', () => {
