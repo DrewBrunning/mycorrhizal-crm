@@ -7,6 +7,7 @@
 // ones). Modules with richer behavior have their own *.test.ts.
 import { HttpResponse, http, type JsonBodyType } from 'msw';
 import { describe, expect, test } from 'vitest';
+
 import {
   type Captured,
   errorEnvelope,
@@ -14,8 +15,11 @@ import {
   NO_BODY,
   server,
   setupMswServer,
+  setupNativeMultipart,
 } from '../test/mswServer';
+
 import * as admin from './admin';
+import * as tokens from './apiTokens';
 import * as auth from './auth';
 import * as cadence from './cadencePolicies';
 import { API_BASE_URL, ApiError } from './client';
@@ -30,6 +34,7 @@ import * as fieldDefs from './fieldDefinitions';
 import * as gifts from './gifts';
 import * as graph from './graph';
 import * as health from './health';
+import * as importApi from './import';
 import * as jobRuns from './jobRuns';
 import * as linkTypes from './linkFieldTypes';
 import * as mcpCalls from './mcpCalls';
@@ -443,6 +448,62 @@ const rows: Row[] = [
     ok: NO_CONTENT(),
   },
 
+  // --- api tokens (handleResponse based)
+  {
+    name: 'apiTokens.getApiTokens',
+    call: () => tokens.getApiTokens(),
+    method: 'get',
+    route: '/api-tokens',
+    ok: { tokens: [{ id: 1, name: 'n', scopes: ['api:read'] }] },
+    result: { tokens: [{ id: 1, name: 'n', scopes: ['api:read'] }] },
+    err: 'plain',
+  },
+  {
+    name: 'apiTokens.createApiTokenWithScopes',
+    call: () => tokens.createApiTokenWithScopes('n', 30, ['api:read', 'mcp']),
+    method: 'post',
+    route: '/api-tokens',
+    body: { name: 'n', scopes: ['api:read', 'mcp'], expires_in_days: 30 },
+    ok: { id: 1, token: 't' },
+    result: { id: 1, token: 't' },
+    err: 'plain',
+  },
+  {
+    name: 'apiTokens.createApiTokenWithScopes never expires',
+    call: () => tokens.createApiTokenWithScopes('n', null, ['mcp'], true),
+    method: 'post',
+    route: '/api-tokens',
+    body: { name: 'n', scopes: ['mcp'], never_expires: true },
+    ok: { id: 1, token: 't' },
+    err: 'plain',
+  },
+  {
+    name: 'apiTokens.revokeApiToken',
+    call: () => tokens.revokeApiToken(7),
+    method: 'delete',
+    route: '/api-tokens/7',
+    ok: NO_CONTENT(),
+    err: 'plain',
+  },
+  {
+    name: 'apiTokens.revokeAllApiTokens',
+    call: () => tokens.revokeAllApiTokens(),
+    method: 'post',
+    route: '/api-tokens/revoke-all',
+    ok: { revoked: 2 },
+    result: { revoked: 2 },
+    err: 'plain',
+  },
+  {
+    name: 'apiTokens.rotateApiToken',
+    call: () => tokens.rotateApiToken(7),
+    method: 'post',
+    route: '/api-tokens/7/rotate',
+    ok: { id: 8, token: 't' },
+    result: { id: 8, token: 't' },
+    err: 'plain',
+  },
+
   // --- duplicates
   {
     name: 'duplicates.getDuplicatePairs defaults',
@@ -664,6 +725,16 @@ const rows: Row[] = [
     method: 'get',
     route: '/graph/connections',
     url: '/api/v1/graph/connections?from=u&depth=0&relation=brother',
+  },
+
+  // --- notification health
+  {
+    name: 'notificationHealth.getNotificationChannelHealth',
+    call: () => notificationHealth.getNotificationChannelHealth(),
+    method: 'get',
+    route: '/admin/notification-health',
+    ok: { channels: [{ channel: 'email', status: 'healthy' }] },
+    result: { channels: [{ channel: 'email', status: 'healthy' }] },
   },
 
   // --- job runs
@@ -1253,6 +1324,85 @@ const rows: Row[] = [
     err: 'plain',
   },
 
+  // --- import (CSV/VCF)
+  {
+    name: 'import.getImportPreview',
+    call: () =>
+      importApi.getImportPreview('s', [{ csv_column: 'Email', contact_field: 'email', group: 0 }], {
+        assign_circle_ids: ['c'],
+      }),
+    method: 'post',
+    route: '/contacts/import/preview',
+    body: {
+      session_id: 's',
+      mappings: [{ csv_column: 'Email', contact_field: 'email', group: 0 }],
+      assign_circle_ids: ['c'],
+    },
+    ok: { session_id: 's', rows: [] },
+    result: { session_id: 's', rows: [] },
+  },
+  {
+    name: 'import.confirmImport',
+    call: () =>
+      importApi.confirmImport('s', [{ row_index: 0, action: 'update' }], { assign_tag_ids: ['t'] }),
+    method: 'post',
+    route: '/contacts/import/confirm',
+    body: {
+      session_id: 's',
+      actions: [{ row_index: 0, action: 'update' }],
+      assign_tag_ids: ['t'],
+    },
+    ok: { total_processed: 1, created: 1, updated: 0, skipped: 0, errors: [], issues: [] },
+    result: { total_processed: 1, created: 1, updated: 0, skipped: 0, errors: [], issues: [] },
+  },
+  {
+    name: 'import.getImportHistory',
+    call: () => importApi.getImportHistory(),
+    method: 'get',
+    route: '/contacts/import/history',
+    ok: [{ id: 1, format: 'csv' }],
+    result: [{ id: 1, format: 'csv' }],
+  },
+  {
+    name: 'import.getImportRun',
+    call: () => importApi.getImportRun(9),
+    method: 'get',
+    route: '/contacts/import/history/9',
+    ok: { id: 9, format: 'csv', issues: [] },
+    result: { id: 9, format: 'csv', issues: [] },
+  },
+  {
+    name: 'import.confirmVCFImport defaults',
+    call: () => importApi.confirmVCFImport('s', [{ row_index: 0, action: 'add' }]),
+    method: 'post',
+    route: '/contacts/import/vcf/confirm',
+    body: {
+      session_id: 's',
+      actions: [{ row_index: 0, action: 'add' }],
+      field_mappings: [],
+    },
+    ok: { total_processed: 1, created: 1, updated: 0, skipped: 0, errors: [], issues: [] },
+  },
+  {
+    name: 'import.confirmVCFImport mappings and row edits',
+    call: () =>
+      importApi.confirmVCFImport(
+        's',
+        [{ row_index: 2, action: 'skip' }],
+        [{ property_name: 'x-hometown', action: 'create' }],
+        [{ row_index: 2, firstname: 'Acme' }],
+      ),
+    method: 'post',
+    route: '/contacts/import/vcf/confirm',
+    body: {
+      session_id: 's',
+      actions: [{ row_index: 2, action: 'skip' }],
+      field_mappings: [{ property_name: 'x-hometown', action: 'create' }],
+      row_edits: [{ row_index: 2, firstname: 'Acme' }],
+    },
+    ok: { total_processed: 1, created: 1, updated: 0, skipped: 0, errors: [], issues: [] },
+  },
+
   // --- source import (generic)
   {
     name: 'sourceImport.getSourceImportStatus',
@@ -1582,5 +1732,130 @@ describe('auth.deleteOwnAccount request body', () => {
       totp_code: '123456',
       promote_user_id: 0,
     });
+  });
+});
+
+// Issue #3507: import uploads are multipart and cannot go through the generic
+// JSON row table above; pin their method/path/body here with native FormData
+// so msw can parse the request.
+describe('import upload request contracts', () => {
+  const makeFile = setupNativeMultipart();
+
+  test('uploadCSVForImport POSTs multipart to /contacts/import/upload', async () => {
+    const file = makeFile('first,email\nAlice,a@b.com\n', 'contacts.csv', 'text/csv');
+    const calls = mockApi('post', '/contacts/import/upload', { session_id: 's' });
+
+    const result = await importApi.uploadCSVForImport(file);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].url).toBe('/api/v1/contacts/import/upload');
+    expect(calls[0].headers.get('content-type')).toContain('multipart/form-data');
+    expect(calls[0].form?.get('file')).toBeInstanceOf(File);
+    expect(result).toEqual({ session_id: 's' });
+  });
+
+  test('uploadVCFForImport POSTs multipart to /contacts/import/vcf/upload', async () => {
+    const file = makeFile('BEGIN:VCARD\nEND:VCARD\n', 'contacts.vcf', 'text/vcard');
+    const calls = mockApi('post', '/contacts/import/vcf/upload', { session_id: 's', rows: [] });
+
+    const result = await importApi.uploadVCFForImport(file);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].url).toBe('/api/v1/contacts/import/vcf/upload');
+    expect(calls[0].headers.get('content-type')).toContain('multipart/form-data');
+    expect(calls[0].form?.get('file')).toBeInstanceOf(File);
+    expect(result).toEqual({ session_id: 's', rows: [] });
+  });
+
+  test('cancelImportSession POSTs the session id and stays best-effort', async () => {
+    const calls = mockApi('post', '/contacts/import/cancel', { status: 'cancelled' });
+
+    await importApi.cancelImportSession('s-9');
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].url).toBe('/api/v1/contacts/import/cancel');
+    expect(calls[0].body).toEqual({ session_id: 's-9' });
+  });
+});
+
+// Issue #3507: the sibling #3506 coverage guard scans modules for exported
+// functions; this is the same completeness rule for the second batch, kept in
+// the existing request-contract table rather than forking that helper. When
+// #3506 lands, move these entries into its API_MODULES/PINNED_BATCH_FILES (see
+// the PR's merge-order note).
+const PINNED_BATCH_MODULES = {
+  apiTokens: tokens,
+  duplicates,
+  contactMerge: merge,
+  import: importApi,
+  sourceImport,
+  notificationHealth,
+  jobRuns,
+  webhooks,
+  sessions,
+} as const;
+
+const PINNED_BATCH_FUNCTIONS: Readonly<Record<keyof typeof PINNED_BATCH_MODULES, string[]>> = {
+  apiTokens: [
+    'getApiTokens',
+    'createApiTokenWithScopes',
+    'revokeApiToken',
+    'revokeAllApiTokens',
+    'rotateApiToken',
+  ],
+  duplicates: ['getDuplicatePairs', 'dismissDuplicatePair'],
+  contactMerge: ['previewContactMerge', 'commitContactMerge'],
+  import: [
+    'uploadCSVForImport',
+    'cancelImportSession',
+    'getImportPreview',
+    'confirmImport',
+    'uploadVCFForImport',
+    'getImportHistory',
+    'getImportRun',
+    'confirmVCFImport',
+  ],
+  sourceImport: [
+    'getSourceImportStatus',
+    'getSourceImportPreview',
+    'confirmSourceImport',
+    'cancelSourceImport',
+  ],
+  notificationHealth: ['getNotificationChannelHealth'],
+  jobRuns: ['getJobRunHealth', 'listJobRuns'],
+  webhooks: [
+    'getWebhooks',
+    'createWebhook',
+    'updateWebhook',
+    'deleteWebhook',
+    'testWebhook',
+    'getWebhookDeliveries',
+  ],
+  sessions: ['getSessions', 'revokeSession', 'revokeOtherSessions'],
+};
+
+describe('contract pin completeness (#3507)', () => {
+  test('every exported function in the pinned modules has a request pin', () => {
+    const problems: string[] = [];
+
+    for (const [name, module] of Object.entries(PINNED_BATCH_MODULES) as Array<
+      [keyof typeof PINNED_BATCH_MODULES, Record<string, unknown>]
+    >) {
+      const exported = Object.entries(module)
+        .filter(([, value]) => typeof value === 'function')
+        .map(([key]) => key)
+        .sort();
+      const covered = [...PINNED_BATCH_FUNCTIONS[name]].sort();
+      if (JSON.stringify(exported) !== JSON.stringify(covered)) {
+        problems.push(
+          `${name}: exported [${exported.join(', ')}], covered [${covered.join(', ')}]`,
+        );
+      }
+    }
+
+    expect(problems).toEqual([]);
   });
 });
