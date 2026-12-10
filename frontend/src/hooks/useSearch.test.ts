@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type SearchResult, searchAll } from '../api/search';
 import { silenceAppConsoleErrors } from '../testSupport/consoleErrors';
+import { makeSearchResult } from '../testSupport/factories';
 import { UserFacingError } from '../utils/userFacingError';
 import { useSearch } from './useSearch';
 
@@ -18,7 +19,11 @@ beforeEach(() => {
   vi.mocked(searchAll).mockReset();
 });
 
-const hit = { notes: [{ ID: 1 }], activities: [] } as unknown as SearchResult;
+// #3510: the real wire key is `id`. The old `{ ID: 1 }` mock only compiled
+// because `as unknown as SearchResult` hid the drift.
+const hit = makeSearchResult({
+  notes: [{ id: 1, content: 'a note', date: '2026-01-01T00:00:00Z' }],
+});
 
 function deferred<T>() {
   let resolve!: (v: T) => void;

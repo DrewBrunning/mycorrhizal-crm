@@ -6,7 +6,11 @@ import './i18n/config';
 import { getCurrentUser } from './api/admin';
 import { type BulkOperationResult, runBulkOperation } from './api/bulkOperations';
 import { listCircles } from './api/circles';
-import { commitContactMerge, previewContactMerge } from './api/contactMerge';
+import {
+  type ContactMergePreviewResponse,
+  commitContactMerge,
+  previewContactMerge,
+} from './api/contactMerge';
 import {
   type Contact,
   favoriteContact,
@@ -14,13 +18,14 @@ import {
   getContacts,
   unfavoriteContact,
 } from './api/contacts';
-import { getFieldDefinitions } from './api/fieldDefinitions';
+import { type FieldDefinition, getFieldDefinitions } from './api/fieldDefinitions';
 import { searchAll } from './api/search';
 import { listTags } from './api/tags';
 import ContactsPage from './ContactsPage';
 import { AnnouncerProvider } from './context/AnnouncerContext';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
+import { makeContact, makeSearchResult } from './testSupport/factories';
 import { UserFacingError } from './utils/userFacingError';
 
 // This codebase's vitest setup does not auto-cleanup between tests.
@@ -60,13 +65,7 @@ vi.mock('./api/search', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/search')>();
   return {
     ...actual,
-    searchAll: vi.fn(async (q: string) => ({
-      query: q,
-      resolved_relation: '',
-      contacts: [],
-      notes: [],
-      activities: [],
-    })),
+    searchAll: vi.fn(async (q: string) => makeSearchResult({ query: q })),
   };
 });
 vi.mock('./api/contactMerge', async (importOriginal) => {
@@ -97,8 +96,15 @@ beforeEach(() => {
   vi.mocked(commitContactMerge).mockReset();
 
   vi.mocked(getCurrentUser).mockResolvedValue({
+    id: 1,
+    email: 'fixture@example.com',
+    username: 'fixture',
+    language: 'en',
+    is_admin: false,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
     enabled_contact_fields: null,
-  } as never);
+  });
   vi.mocked(getContactCounts).mockResolvedValue({
     all: 0,
     favorites: 0,
@@ -107,36 +113,60 @@ beforeEach(() => {
   vi.mocked(listCircles).mockResolvedValue({
     circles: [],
     members: [],
+    total: 0,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
   vi.mocked(listTags).mockResolvedValue({
     tags: [],
     contacts: [],
+    total: 0,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
   vi.mocked(getFieldDefinitions).mockResolvedValue({
     field_definitions: [],
-  } as never);
-  vi.mocked(searchAll).mockResolvedValue({
-    query: '',
-    resolved_relation: '',
-    contacts: [],
-    notes: [],
-    activities: [],
-  } as never);
+    total: 0,
+    next_cursor: '',
+    limit: 100,
+  });
+  vi.mocked(searchAll).mockResolvedValue(makeSearchResult());
 });
 
 function contact(id: number, uid: string, firstname: string, isFavorite = false): Contact {
-  return {
+  // Rows assert the bare name; the fixture defaults add a nickname and the
+  // primary email/phone line, which this suite tests separately.
+  return makeContact({
     ID: id,
     uid,
     firstname,
     lastname: '',
-    archived: false,
+    nickname: undefined,
+    email: undefined,
+    phone: undefined,
     is_favorite: isFavorite,
+  });
+}
+
+// FieldDefinition has required wire metadata the page ignores; fill it once so
+// each test only spells out the fields it asserts on (#3510 removed `as never`).
+function fieldDefinition(
+  overrides: Partial<FieldDefinition> & Pick<FieldDefinition, 'id' | 'label' | 'key' | 'type'>,
+): FieldDefinition {
+  const base: FieldDefinition = {
+    id: '',
+    label: '',
+    key: '',
+    type: 'string',
+    target: 'contact',
+    projection: 'internal-only',
+    sensitivity: 'normal',
+    position: 0,
+    group: '',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
   };
+  return { ...base, ...overrides };
 }
 
 // #211: AnnouncerProvider's live region echoes the same "N selected" text
@@ -435,9 +465,10 @@ test('a bulk tag add sends the selected VCardUIDs and nothing else', async () =>
   vi.mocked(listTags).mockResolvedValue({
     tags: [{ id: 't1', created_at: '', updated_at: '', name: 'vip' }],
     contacts: [],
+    total: 0,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
 
   renderPage();
   await screen.findByLabelText('Select Alice');
@@ -550,8 +581,13 @@ test('bulk unarchive sends the unarchive action for the selected contacts', asyn
 test('bulk Edit fields sends only the filled and cleared fields plus custom values', async () => {
   mockTwoPages();
   vi.mocked(getFieldDefinitions).mockResolvedValue({
-    field_definitions: [{ id: 'd1', label: 'Pronouns', key: 'pronouns', type: 'string' }],
-  } as never);
+    field_definitions: [
+      fieldDefinition({ id: 'd1', label: 'Pronouns', key: 'pronouns', type: 'string' }),
+    ],
+    total: 1,
+    next_cursor: '',
+    limit: 100,
+  });
   vi.mocked(runBulkOperation).mockResolvedValue({
     action: 'update_fields',
     total: 1,
@@ -592,10 +628,19 @@ test('bulk Edit fields offers only contact custom fields, never organisation/pla
   mockTwoPages();
   vi.mocked(getFieldDefinitions).mockResolvedValue({
     field_definitions: [
-      { id: 'd1', label: 'Pronouns', key: 'pronouns', type: 'string', target: 'contact' },
-      { id: 'd2', label: 'Account number', key: 'acct', type: 'string', target: 'organisation' },
+      fieldDefinition({ id: 'd1', label: 'Pronouns', key: 'pronouns', type: 'string' }),
+      fieldDefinition({
+        id: 'd2',
+        label: 'Account number',
+        key: 'acct',
+        type: 'string',
+        target: 'organisation',
+      }),
     ],
-  } as never);
+    total: 2,
+    next_cursor: '',
+    limit: 100,
+  });
   renderPage();
   await screen.findByLabelText('Select Alice');
   fireEvent.click(screen.getByLabelText('Select Alice'));
@@ -651,9 +696,10 @@ test('changing the circle filter clears an in-progress selection', async () => {
   vi.mocked(listCircles).mockResolvedValue({
     circles: [{ id: 'c1', created_at: '', updated_at: '', name: 'Friends' }],
     members: [],
+    total: 1,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
 
   renderPage();
   const aliceBox = await screen.findByLabelText('Select Alice');
@@ -674,9 +720,10 @@ test('clearing the circle chip drops the filter and returns to page one', async 
   vi.mocked(listCircles).mockResolvedValue({
     circles: [{ id: 'c1', created_at: '', updated_at: '', name: 'Friends' }],
     members: [],
+    total: 1,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
   renderPage('/contacts?page=2');
   await screen.findByText('Carol');
 
@@ -964,7 +1011,7 @@ test('toggling the contact-info filter clears an in-progress selection', async (
 // the user picks the keeper). A successful merge clears the selection and
 // refetches so the dead loser row can't linger.
 
-const noConflictPreview = {
+const noConflictPreview: ContactMergePreviewResponse = {
   keep_id: 1,
   merge_id: 2,
   resolution: {
@@ -1000,18 +1047,15 @@ const noConflictPreview = {
 
 test('selecting exactly two contacts and merging opens the pair-mode dialog, then refreshes and clears', async () => {
   mockTwoPages();
-  vi.mocked(previewContactMerge).mockImplementation(
-    async (keepId, mergeId) =>
-      ({
-        ...noConflictPreview,
-        keep_id: keepId,
-        merge_id: mergeId,
-      }) as never,
-  );
+  vi.mocked(previewContactMerge).mockImplementation(async (keepId, mergeId) => ({
+    ...noConflictPreview,
+    keep_id: keepId,
+    merge_id: mergeId,
+  }));
   vi.mocked(commitContactMerge).mockResolvedValue({
     message: 'merged',
     contact: {},
-  } as never);
+  });
   renderPage();
   await screen.findByLabelText('Select Alice');
 
@@ -1048,11 +1092,12 @@ test('selecting exactly two contacts and merging opens the pair-mode dialog, the
 
 test('merging a pair with the second contact as keeper names that contact', async () => {
   mockTwoPages();
-  vi.mocked(previewContactMerge).mockImplementation(
-    async (keepId, mergeId) =>
-      ({ ...noConflictPreview, keep_id: keepId, merge_id: mergeId }) as never,
-  );
-  vi.mocked(commitContactMerge).mockResolvedValue({ message: 'merged', contact: {} } as never);
+  vi.mocked(previewContactMerge).mockImplementation(async (keepId, mergeId) => ({
+    ...noConflictPreview,
+    keep_id: keepId,
+    merge_id: mergeId,
+  }));
+  vi.mocked(commitContactMerge).mockResolvedValue({ message: 'merged', contact: {} });
   renderPage();
   await screen.findByLabelText('Select Alice');
   fireEvent.click(screen.getByLabelText('Select Alice'));
@@ -1083,14 +1128,15 @@ test('merging three selected contacts picks a primary and folds the others in on
     next_cursor: '',
     limit: 50,
   });
-  vi.mocked(previewContactMerge).mockImplementation(
-    async (keepId, mergeId) =>
-      ({ ...noConflictPreview, keep_id: keepId, merge_id: mergeId }) as never,
-  );
+  vi.mocked(previewContactMerge).mockImplementation(async (keepId, mergeId) => ({
+    ...noConflictPreview,
+    keep_id: keepId,
+    merge_id: mergeId,
+  }));
   vi.mocked(commitContactMerge).mockResolvedValue({
     message: 'merged',
     contact: {},
-  } as never);
+  });
   renderPage();
   await screen.findByLabelText('Select Alice');
 
@@ -1383,9 +1429,10 @@ test('rows carry the primary email · phone line and tag chips (rendered from md
   vi.mocked(listTags).mockResolvedValue({
     tags: [{ id: 't1', name: 'Climbing', created_at: '', updated_at: '' }],
     contacts: [{ id: 1, tag_id: 't1', contact_vcard_uid: 'uid-1' }],
+    total: 1,
     next_cursor: '',
     limit: 100,
-  } as never);
+  });
   vi.mocked(getContacts).mockResolvedValue({
     contacts: [
       {
@@ -1489,7 +1536,7 @@ function mockNoContacts() {
     next_cursor: '',
     limit: 50,
     total: 0,
-  } as never);
+  });
 }
 
 test('an empty account explains the page and its button opens the add dialog', async () => {
@@ -1514,16 +1561,7 @@ test('phones: the empty-state button is a 44px touch target', async () => {
 
 test('a search with no matches shows the no-results line, not the empty state', async () => {
   mockNoContacts();
-  vi.mocked(searchAll).mockImplementation(
-    async (q: string) =>
-      ({
-        query: q,
-        resolved_relation: '',
-        contacts: [],
-        notes: [],
-        activities: [],
-      }) as never,
-  );
+  vi.mocked(searchAll).mockImplementation(async (q: string) => makeSearchResult({ query: q }));
   renderPage('/contacts?search=zz');
 
   await waitFor(() => expect(screen.getByText('No results for "zz".')).toBeInTheDocument());
@@ -1551,7 +1589,7 @@ test("an account holding only the user's own card still shows the empty state be
     next_cursor: '',
     limit: 50,
     total: 1,
-  } as never);
+  });
   renderPage();
 
   const empty = await screen.findByTestId('contacts-empty');
@@ -1570,7 +1608,7 @@ test('one contact that is not the own card shows no empty state', async () => {
     next_cursor: '',
     limit: 50,
     total: 1,
-  } as never);
+  });
   renderPage();
 
   await screen.findByLabelText('Select Ada');
@@ -1702,7 +1740,7 @@ test('favoriting a row refetches the counts', async () => {
     total: 1,
   });
   vi.mocked(getContactCounts).mockResolvedValue({ all: 1, favorites: 0, has_contact_info: 1 });
-  vi.mocked(favoriteContact).mockResolvedValue(contact(1, 'uid-1', 'Alice', true) as never);
+  vi.mocked(favoriteContact).mockResolvedValue(contact(1, 'uid-1', 'Alice', true));
 
   renderPage();
   await screen.findByText('Alice');

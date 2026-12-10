@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { makeRelationshipEdge } from '../testSupport/factories';
 import {
   acceptRelationshipEdge,
   createRelationshipEdge,
@@ -10,7 +11,6 @@ import {
   listSuggestedRelationshipEdges,
   RELATIONSHIP_EDGE_TYPE_TOKENS,
   RELATIONSHIP_EDGE_TYPES,
-  type RelationshipEdge,
   type RelationshipEdgeType,
   rejectRelationshipEdge,
   suggestRelationshipEdges,
@@ -24,27 +24,10 @@ import {
 // Every asymmetric pair is asserted explicitly in both directions; every
 // symmetric token is asserted to read identically regardless of viewed side.
 
-function makeEdge(overrides: Partial<RelationshipEdge> = {}): RelationshipEdge {
-  return {
-    id: 'edge-1',
-    source_id: 'alice',
-    target_id: 'bob',
-    type: 'parent_of',
-    directional: true,
-    source: 'user-confirmed',
-    confidence: 1.0,
-    status: 'confirmed',
-    sensitivity: 'normal',
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z',
-    ...overrides,
-  };
-}
-
 describe('getEffectiveType / getDisplayLabel', () => {
   test('parent_of/child_of: viewed=target reads type directly, viewed=source reads the inverse', () => {
     // Alice is Bob's parent (source=alice, type=parent_of, target=bob).
-    const edge = makeEdge({ source_id: 'alice', target_id: 'bob', type: 'parent_of' });
+    const edge = makeRelationshipEdge({ source_id: 'alice', target_id: 'bob', type: 'parent_of' });
     // Viewing Bob's page: the other party (Alice) is his parent.
     expect(getEffectiveType(edge, 'bob')).toBe('parent_of');
     expect(getDisplayLabel(edge, 'bob')).toBe('relationships.types.parent_of');
@@ -57,7 +40,7 @@ describe('getEffectiveType / getDisplayLabel', () => {
     // Alice mentors Bob (source=alice, type=mentee_of would mean alice is
     // the mentee -- construct explicitly: type describes source's role, so
     // "alice is bob's mentor" is type: mentor_of, source: alice, target: bob).
-    const edge = makeEdge({ source_id: 'alice', target_id: 'bob', type: 'mentor_of' });
+    const edge = makeRelationshipEdge({ source_id: 'alice', target_id: 'bob', type: 'mentor_of' });
     // Viewing Bob's page: the other party (Alice) is his mentor.
     expect(getEffectiveType(edge, 'bob')).toBe('mentor_of');
     // Viewing Alice's page: the other party (Bob) is her mentee.
@@ -66,7 +49,7 @@ describe('getEffectiveType / getDisplayLabel', () => {
 
   test('owns/owned_by: both directions, curated labels not derived from token name', () => {
     // Alice owns Bob (a pet) -- source=alice, type=owns, target=bob.
-    const edge = makeEdge({ source_id: 'alice', target_id: 'bob', type: 'owns' });
+    const edge = makeRelationshipEdge({ source_id: 'alice', target_id: 'bob', type: 'owns' });
     // Viewing Bob's (the pet's) page: the other party (Alice) is the owner.
     expect(getEffectiveType(edge, 'bob')).toBe('owns');
     expect(getDisplayLabel(edge, 'bob')).toBe('relationships.types.owns');
@@ -90,7 +73,7 @@ describe('getEffectiveType / getDisplayLabel', () => {
   test.each(symmetricTokens)(
     '%s is symmetric: label identical regardless of viewed side',
     (token) => {
-      const edge = makeEdge({ source_id: 'alice', target_id: 'bob', type: token });
+      const edge = makeRelationshipEdge({ source_id: 'alice', target_id: 'bob', type: token });
       expect(getEffectiveType(edge, 'alice')).toBe(token);
       expect(getEffectiveType(edge, 'bob')).toBe(token);
       expect(RELATIONSHIP_EDGE_TYPES[token].symmetric).toBe(true);
@@ -98,7 +81,11 @@ describe('getEffectiveType / getDisplayLabel', () => {
   );
 
   test('unregistered type falls back to related_to without throwing', () => {
-    const edge = makeEdge({ type: 'some_future_token_this_frontend_mirror_does_not_know_about' });
+    const edge = makeRelationshipEdge({
+      source_id: 'alice',
+      target_id: 'bob',
+      type: 'some_future_token_this_frontend_mirror_does_not_know_about',
+    });
     expect(() => getEffectiveType(edge, 'bob')).not.toThrow();
     expect(getEffectiveType(edge, 'bob')).toBe('related_to');
     // Viewed=source with an unregistered type: metaFor's own fallback makes
@@ -127,7 +114,7 @@ describe('toBackendType', () => {
 
   test('round-trips against getEffectiveType for every token, both directions', () => {
     for (const token of RELATIONSHIP_EDGE_TYPE_TOKENS) {
-      const edge = makeEdge({ source_id: 'alice', target_id: 'bob', type: token });
+      const edge = makeRelationshipEdge({ source_id: 'alice', target_id: 'bob', type: token });
 
       const effectiveAtTarget = getEffectiveType(edge, 'bob'); // viewed is target
       expect(toBackendType(effectiveAtTarget, false)).toBe(token);
@@ -140,7 +127,7 @@ describe('toBackendType', () => {
 
 describe('getOtherPartyId', () => {
   test('returns target when viewed is source, and vice versa', () => {
-    const edge = makeEdge({ source_id: 'alice', target_id: 'bob' });
+    const edge = makeRelationshipEdge({ source_id: 'alice', target_id: 'bob' });
     expect(getOtherPartyId(edge, 'alice')).toBe('bob');
     expect(getOtherPartyId(edge, 'bob')).toBe('alice');
   });
@@ -173,7 +160,7 @@ describe('getRelationshipEdges', () => {
   });
 
   const listBody = {
-    relationship_edges: [makeEdge()],
+    relationship_edges: [makeRelationshipEdge()],
     total: 1,
     next_cursor: 'cursor-2',
     limit: 100,
@@ -229,7 +216,7 @@ describe('createRelationshipEdge', () => {
   });
 
   test('POSTs the input and unwraps { relationship_edge }', async () => {
-    const edge = makeEdge();
+    const edge = makeRelationshipEdge();
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       okResponse({ relationship_edge: edge }),
     );
@@ -260,7 +247,7 @@ describe('updateRelationshipEdge', () => {
   });
 
   test('PUTs to /relationship-edges/:id and returns the raw (unwrapped) edge', async () => {
-    const edge = makeEdge();
+    const edge = makeRelationshipEdge();
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(okResponse(edge));
     const input = { target_id: 'bob', type: 'parent_of' as const };
     const result = await updateRelationshipEdge('edge-1', input);
@@ -317,7 +304,7 @@ describe('acceptRelationshipEdge', () => {
   });
 
   test('PATCHes /relationship-edges/:id/accept and returns the raw edge', async () => {
-    const edge = makeEdge({ status: 'confirmed' });
+    const edge = makeRelationshipEdge({ status: 'confirmed' });
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(okResponse(edge));
     const result = await acceptRelationshipEdge('edge-1');
     const [url, init] = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
@@ -343,7 +330,7 @@ describe('suggestRelationshipEdges', () => {
   });
 
   test('POSTs /relationship-edges/suggest and returns the response', async () => {
-    const body = { message: 'ok', suggested_edges: [makeEdge()], total: 1 };
+    const body = { message: 'ok', suggested_edges: [makeRelationshipEdge()], total: 1 };
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(okResponse(body));
     const result = await suggestRelationshipEdges();
     const [url, init] = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
@@ -367,7 +354,7 @@ describe('listSuggestedRelationshipEdges', () => {
   });
 
   const listBody = {
-    relationship_edges: [makeEdge({ status: 'suggested' })],
+    relationship_edges: [makeRelationshipEdge({ status: 'suggested' })],
     total: 1,
     next_cursor: '',
     limit: 100,
