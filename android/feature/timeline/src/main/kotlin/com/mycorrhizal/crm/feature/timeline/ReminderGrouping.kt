@@ -38,10 +38,8 @@ fun <T> groupRemindersBy(
 }
 
 /** A reminder due today is [ReminderGroups.upcoming]: overdue means strictly before [today]. */
-fun groupReminders(
-    reminders: List<Reminder>,
-    today: LocalDate = LocalDate.now()
-): ReminderGroups<Reminder> = groupRemindersBy(reminders, today) { it.remindAt }
+fun groupReminders(reminders: List<Reminder>, today: LocalDate): ReminderGroups<Reminder> =
+    groupRemindersBy(reminders, today) { it.remindAt }
 
 enum class RelativeUnit { DAY, WEEK, MONTH }
 
@@ -53,10 +51,7 @@ enum class RelativeUnit { DAY, WEEK, MONTH }
  */
 data class RelativeReminderDate(val unit: RelativeUnit, val amount: Int)
 
-fun relativeReminderDate(
-    remindAt: String?,
-    today: LocalDate = LocalDate.now()
-): RelativeReminderDate? {
+fun relativeReminderDate(remindAt: String?, today: LocalDate): RelativeReminderDate? {
     val raw = remindAt?.takeIf { it.isNotBlank() } ?: return null
     // Calendar digits, deliberately not zone-shifted (same as isOverdue).
     val due = runCatching { LocalDate.parse(raw.take(10)) }.getOrNull() ?: return null

@@ -15,20 +15,10 @@ import androidx.security.crypto.MasterKey
  * [loadLegacy]/[clearLegacy] expose the pre-profiles single `jwt` slot for the
  * one-time migration only.
  */
-class EncryptedTokenStorage(context: Context) : TokenStorage {
+class EncryptedTokenStorage internal constructor(private val prefs: SharedPreferences) :
+    TokenStorage {
 
-    private val prefs: SharedPreferences = run {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        EncryptedSharedPreferences.create(
-            context,
-            FILE_NAME,
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-    }
+    constructor(context: Context) : this(createPrefs(context))
 
     override suspend fun save(profileId: String, token: String) {
         prefs.edit {
@@ -62,5 +52,25 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
 
         /** Per-profile JWT slot prefix (ADR 0028 Decision 1). */
         private const val KEY_JWT_PREFIX = "jwt:"
+
+        /**
+         * The production envelope: AES-256-GCM values behind an Android
+         * Keystore master key. The internal constructor lets the JVM test
+         * exercise the key/read/clear logic with a plain in-memory
+         * [SharedPreferences]; [EncryptedTokenStorageGuardTest] pins that this
+         * production path stays encrypted.
+         */
+        private fun createPrefs(context: Context): SharedPreferences {
+            val masterKey = MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            return EncryptedSharedPreferences.create(
+                context,
+                FILE_NAME,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }
     }
 }

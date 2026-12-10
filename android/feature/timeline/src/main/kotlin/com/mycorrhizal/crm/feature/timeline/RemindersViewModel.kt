@@ -11,6 +11,8 @@ import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.foldApiError
 import com.mycorrhizal.crm.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,8 +38,12 @@ data class RemindersUiState(
 class RemindersViewModel @Inject constructor(
     private val reminderRepository: ReminderRepository,
     private val authRepository: AuthRepository,
-    savedStateHandle: SavedStateHandle
+    savedStateHandle: SavedStateHandle,
+    clock: Clock
 ) : ViewModel() {
+
+    /** The device's calendar day, from the injected clock (deterministic in tests). */
+    val today: LocalDate = LocalDate.now(clock)
 
     private val contactId: Int = run {
         val raw: Any? = savedStateHandle["contactId"]

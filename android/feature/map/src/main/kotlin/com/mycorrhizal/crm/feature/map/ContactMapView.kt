@@ -89,26 +89,21 @@ fun ContactMapView(
         mapView.getMapAsync { map ->
             holder.map = map
             map.setStyle(Style.Builder().fromUri(styleUrl)) { style ->
-                style.addSource(
-                    GeoJsonSource(SOURCE_ID, FeatureCollection.fromFeatures(emptyList()))
-                )
-                style.addLayer(
-                    CircleLayer(LAYER_ID, SOURCE_ID).withProperties(
-                        PropertyFactory.circleColor("#3b5340"),
-                        PropertyFactory.circleStrokeColor("#ffffff"),
-                        PropertyFactory.circleStrokeWidth(2f),
-                        PropertyFactory.circleRadius(CIRCLE_RADIUS)
-                    )
-                )
+                installContactLayers(style)
                 holder.styleLoaded = true
                 holder.framedFor = null
-                render(map, style, currentPoints.value, currentSelected.value, holder)
+                holder.framedFor = render(
+                    map,
+                    style,
+                    currentPoints.value,
+                    currentSelected.value,
+                    holder.framedFor
+                )
             }
             map.addOnMapClickListener { latLng ->
-                val screen = map.projection.toScreenLocation(latLng)
-                val hit = map.queryRenderedFeatures(screen, LAYER_ID).firstOrNull()
-                currentOnSelect.value(hit?.getStringProperty(KEY_PROPERTY))
-                hit != null
+                val key = selectedKeyAt(map, latLng)
+                currentOnSelect.value(key)
+                key != null
             }
         }
         onDispose { holder.styleLoaded = false }
@@ -121,7 +116,13 @@ fun ContactMapView(
             val map = holder.map
             val style = map?.style
             if (map != null && style != null && holder.styleLoaded) {
-                render(map, style, points, selectedKey, holder)
+                holder.framedFor = render(
+                    map,
+                    style,
+                    points,
+                    selectedKey,
+                    holder.framedFor
+                )
             }
         }
     )
@@ -135,19 +136,46 @@ private class MapHolder {
     var framedFor: List<String>? = null
 }
 
-private fun createMapView(context: Context): MapView {
+internal fun createMapView(context: Context): MapView {
     // Idempotent; must run before the first MapView is constructed.
     MapLibre.getInstance(context)
     return MapView(context)
 }
 
-private fun render(
+/** Adds the single contacts source/layer to a loaded style (idempotent per style load). */
+internal fun installContactLayers(style: Style) {
+    style.addSource(
+        GeoJsonSource(SOURCE_ID, FeatureCollection.fromFeatures(emptyList()))
+    )
+    style.addLayer(
+        CircleLayer(LAYER_ID, SOURCE_ID).withProperties(
+            PropertyFactory.circleColor("#3b5340"),
+            PropertyFactory.circleStrokeColor("#ffffff"),
+            PropertyFactory.circleStrokeWidth(2f),
+            PropertyFactory.circleRadius(CIRCLE_RADIUS)
+        )
+    )
+}
+
+/** The feature key under [latLng], or null when the tap missed every plotted point. */
+internal fun selectedKeyAt(map: MapLibreMap, latLng: LatLng): String? {
+    val screen = map.projection.toScreenLocation(latLng)
+    val hit = map.queryRenderedFeatures(screen, LAYER_ID).firstOrNull()
+    return hit?.getStringProperty(KEY_PROPERTY)
+}
+
+/**
+ * Writes the current point set / selection and frames the camera when the point
+ * set changed. Returns the keys it framed for, so a selection-only recomposition
+ * does not move the camera again.
+ */
+internal fun render(
     map: MapLibreMap,
     style: Style,
     points: List<MapPoint>,
     selectedKey: String?,
-    holder: MapHolder
-) {
+    framedFor: List<String>?
+): List<String> {
     val features = points.map { p ->
         Feature.fromGeometry(Point.fromLngLat(p.position.longitude, p.position.latitude)).also {
             it.addStringProperty(KEY_PROPERTY, p.key)
@@ -170,8 +198,7 @@ private fun render(
     )
 
     val keys = points.map { it.key }
-    if (holder.framedFor == keys) return
-    holder.framedFor = keys
+    if (framedFor == keys) return keys
     when (val viewport = viewportFor(points)) {
         MapViewport.World -> Unit
 
@@ -192,4 +219,5 @@ private fun render(
             )
         )
     }
+    return keys
 }

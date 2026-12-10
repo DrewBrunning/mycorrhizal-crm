@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.domain.repository.CustomLinkAction
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.EmptyState
@@ -48,6 +49,27 @@ fun CustomLinkActionsScreen(
     viewModel: CustomLinkActionsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    CustomLinkActionsScreenContent(
+        uiState = state,
+        onBack = onBack,
+        onAdd = viewModel::add,
+        onDelete = viewModel::delete
+    )
+}
+
+/**
+ * Stateless content, split out so the empty/add/delete flows are testable
+ * without a Hilt ViewModel.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CustomLinkActionsScreenContent(
+    uiState: CustomLinkActionsUiState,
+    onBack: () -> Unit,
+    onAdd: (protocol: String, label: String, mimeType: String, template: String) -> Unit,
+    onDelete: (CustomLinkAction) -> Unit
+) {
+    val state = uiState
     var showAdd by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -118,7 +140,7 @@ fun CustomLinkActionsScreen(
                             )
                         }
                         IconButton(
-                            onClick = { viewModel.delete(action) },
+                            onClick = { onDelete(action) },
                             modifier = Modifier.focusRing(shape = CircleShape)
                         ) {
                             Icon(
@@ -141,7 +163,7 @@ fun CustomLinkActionsScreen(
     if (showAdd) {
         AddCustomLinkActionDialog(
             onConfirm = { p, l, m, t ->
-                viewModel.add(p, l, m, t)
+                onAdd(p, l, m, t)
                 showAdd = false
             },
             onDismiss = { showAdd = false }

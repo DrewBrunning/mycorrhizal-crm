@@ -11,9 +11,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.mycorrhizal.crm.MainActivity
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -258,19 +261,27 @@ class CrossTaskIntentE2eTest {
     private fun activity(): MainActivity? = mainActivities().firstOrNull()
 
     private fun awaitActivity(timeoutMs: Long = COLD_TIMEOUT_MS) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
+        val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+        val latch = CountDownLatch(1)
+        val callback = object : ActivityLifecycleCallback {
+            override fun onActivityLifecycleChanged(activity: android.app.Activity, stage: Stage) {
+                if (activity is MainActivity && stage == Stage.RESUMED) latch.countDown()
+            }
+        }
+        instrumentation.runOnMainSync { monitor.addLifecycleCallback(callback) }
+        try {
+            // The activity may already be RESUMED before the callback registers.
             var resumed = false
             instrumentation.runOnMainSync {
-                resumed = ActivityLifecycleMonitorRegistry.getInstance()
-                    .getActivitiesInStage(
-                        Stage.RESUMED
-                    ).filterIsInstance<MainActivity>().isNotEmpty()
+                resumed = monitor.getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<MainActivity>().isNotEmpty()
             }
-            if (resumed) return
-            Thread.sleep(200)
+            if (!resumed && !latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+                error("MainActivity never resumed")
+            }
+        } finally {
+            instrumentation.runOnMainSync { monitor.removeLifecycleCallback(callback) }
         }
-        error("MainActivity never resumed")
     }
 
     /** Finishes every live MainActivity directly and polls (bounded, never throws) for them to go. */

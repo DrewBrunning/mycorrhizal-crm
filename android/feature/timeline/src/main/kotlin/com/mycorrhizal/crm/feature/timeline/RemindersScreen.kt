@@ -67,6 +67,7 @@ import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
+import com.mycorrhizal.crm.ui.currentToday
 import com.mycorrhizal.crm.ui.theme.LocalWarningColors
 import java.time.LocalDate
 
@@ -86,6 +87,7 @@ fun RemindersScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     RemindersScreenContent(
         uiState = state,
+        today = viewModel.today,
         onBack = onBack,
         onCreateReminder = onCreateReminder,
         onEditReminder = onEditReminder,
@@ -102,6 +104,7 @@ fun RemindersScreen(
 @Composable
 fun RemindersScreenContent(
     uiState: RemindersUiState,
+    today: LocalDate = currentToday,
     onBack: () -> Unit = {},
     onCreateReminder: () -> Unit = {},
     onEditReminder: (Int) -> Unit = {},
@@ -114,7 +117,6 @@ fun RemindersScreenContent(
 ) {
     val state = uiState
     val snackbarHostState = remember { SnackbarHostState() }
-    val today = remember { LocalDate.now() }
     val currentOnErrorShown = rememberUpdatedState(onErrorShown)
     var pendingDelete by remember { mutableStateOf<Reminder?>(null) }
 
@@ -303,7 +305,7 @@ fun ReminderListItem(
     modifier: Modifier = Modifier,
     isDeleting: Boolean = false,
     dateFormat: String? = null,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate = currentToday
 ) {
     val overdue = reminder.isOverdue(today)
     val relative = relativeReminderDate(reminder.remindAt, today)?.localized()
@@ -432,8 +434,7 @@ fun ReminderListItem(
  * off-by-one the M20 test cases pin. The backend normalizes `remind_at` to
  * midnight UTC, so a date-only comparison against today's date is exact.
  */
-fun Reminder.isOverdue(now: java.time.LocalDate = java.time.LocalDate.now()): Boolean =
-    isReminderOverdue(remindAt, now)
+fun Reminder.isOverdue(now: LocalDate): Boolean = isReminderOverdue(remindAt, now)
 
 private fun Reminder.recurrenceLabel(): Int = when (recurrence) {
     ReminderRecurrence.ONCE -> R.string.reminder_recurrence_once

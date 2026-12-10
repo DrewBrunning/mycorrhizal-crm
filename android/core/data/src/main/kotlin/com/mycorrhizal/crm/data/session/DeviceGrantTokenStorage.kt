@@ -47,20 +47,10 @@ interface DeviceGrantTokenStorage {
  * `EncryptedTokenStorage` and `RoomPassphraseStore` cannot run under
  * Robolectric); the backend is pinned by [EncryptedDeviceGrantStorageGuardTest].
  */
-class EncryptedDeviceGrantTokenStorage(context: Context) : DeviceGrantTokenStorage {
+class EncryptedDeviceGrantTokenStorage internal constructor(private val prefs: SharedPreferences) :
+    DeviceGrantTokenStorage {
 
-    private val prefs: SharedPreferences = run {
-        val masterKey = MasterKey.Builder(context) // # pragma: no cover — needs a real Android Keystore (see EncryptedDeviceGrantStorageGuardTest)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM) // # pragma: no cover
-            .build() // # pragma: no cover
-        EncryptedSharedPreferences.create( // # pragma: no cover
-            context, // # pragma: no cover
-            FILE_NAME, // # pragma: no cover
-            masterKey, // # pragma: no cover
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV, // # pragma: no cover
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM // # pragma: no cover
-        )
-    }
+    constructor(context: Context) : this(createPrefs(context))
 
     override suspend fun save(profileId: String, token: String, id: Long) { // # pragma: no cover — needs a real Android Keystore (see EncryptedDeviceGrantStorageGuardTest)
         prefs.edit { // # pragma: no cover
@@ -118,5 +108,25 @@ class EncryptedDeviceGrantTokenStorage(context: Context) : DeviceGrantTokenStora
         private const val KEY_GRANT_PREFIX = "device_grant:"
         private const val KEY_GRANT_ID_PREFIX = "device_grant_id:"
         private const val KEY_GRANT_OWNER_PREFIX = "device_grant_owner:"
+
+        /**
+         * The production envelope: AES-256-GCM values behind an Android
+         * Keystore master key. The internal constructor lets the JVM test
+         * exercise the key/read/clear logic with a plain in-memory
+         * [SharedPreferences]; [EncryptedDeviceGrantStorageGuardTest] pins
+         * that this production path stays encrypted.
+         */
+        private fun createPrefs(context: Context): SharedPreferences {
+            val masterKey = MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            return EncryptedSharedPreferences.create(
+                context,
+                FILE_NAME,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }
     }
 }

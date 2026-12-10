@@ -163,6 +163,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.time.Clock
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -188,6 +189,15 @@ object DataModule {
     @Provides
     @Singleton
     fun provideMoshi(): Moshi = NetworkFactory.moshi()
+
+    /**
+     * The device wall clock. Date-dependent UI ("today", recurrence prefill,
+     * overdue grouping) injects this instead of calling [java.time.LocalDate.now]
+     * so tests can pin a fixed day and a run at 23:59/DST cannot flake.
+     */
+    @Provides
+    @Singleton
+    fun provideClock(): Clock = Clock.systemDefaultZone()
 
     @Provides
     @Singleton
