@@ -4,5 +4,5 @@
 unleash:
     exclude-files: []
     threshold:
-        efficacy: 70
-        mutant-coverage: 60
+        efficacy: 83
+        mutant-coverage: 90
