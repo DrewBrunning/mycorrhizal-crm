@@ -353,3 +353,18 @@ func TestDeviceGrant_ClosedDatabaseErrorsSurface(t *testing.T) {
 	revokeAll := postJSON(t, router, "/auth/device/grants/revoke-all", `{}`)
 	require.Equal(t, http.StatusInternalServerError, revokeAll.Code)
 }
+
+// The grant insert failing after re-authentication passed surfaces as a 500
+// and leaves no grant behind (the closed-database case above now fails at the
+// user lookup, before re-authentication).
+func TestDeviceGrant_CreateInsertFailureSurfaces(t *testing.T) {
+	db, router := deviceGrantRouter(t, models.User{Username: "inge", Email: "inge@example.com", Password: "x"}, testConfig())
+	failDBTableOn(t, db, "device_grants", "create")
+
+	w := postJSON(t, router, "/auth/device/grants", `{"current_password":"x"}`)
+	require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+
+	var n int64
+	require.NoError(t, db.Model(&models.DeviceGrant{}).Count(&n).Error)
+	assert.Zero(t, n)
+}

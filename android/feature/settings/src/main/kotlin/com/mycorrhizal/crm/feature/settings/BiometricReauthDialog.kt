@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,6 +23,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 
 /**
@@ -57,7 +57,7 @@ fun BiometricReauthDialog(
                         }
                     )
                 )
-                OutlinedTextField(
+                ThemedOutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text(stringResource(R.string.biometric_reauth_password)) },
@@ -68,7 +68,7 @@ fun BiometricReauthDialog(
                     modifier = Modifier.fillMaxWidth().testTag("biometric-reauth-password")
                 )
                 if (prompt.needsCode) {
-                    OutlinedTextField(
+                    ThemedOutlinedTextField(
                         value = code,
                         onValueChange = { code = it },
                         label = { Text(stringResource(R.string.biometric_reauth_code)) },
