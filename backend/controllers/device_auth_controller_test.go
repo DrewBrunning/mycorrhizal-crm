@@ -63,6 +63,11 @@ func newDeviceAuthEnv(t *testing.T) *deviceAuthEnv {
 			require.NoError(t, err)
 			c.Set("userID", uint(id))
 		}
+		// The session id AuthMiddleware would set, so the post-login window
+		// (services.DefaultFreshLogins) can be exercised.
+		if sid := c.GetHeader("X-Test-Session"); sid != "" {
+			c.Set("sessionID", sid)
+		}
 		c.Next()
 	})
 	// The two public endpoints bind their own form or JSON parameters (RFC 8628
@@ -650,4 +655,31 @@ func TestDeviceAuth_MintFromStaleSnapshotMintsNothing(t *testing.T) {
 	mintDeviceAuthToken(c, e.db, snapshot, e.clk.Now())
 	assertPollError(t, w, "invalid_grant", "auth_device_auth_invalid_grant")
 	assert.Equal(t, int64(1), e.apiTokenCount(alice.ID))
+}
+
+// Approving a device right after an interactive sign-in rides the same
+// single-use post-login window as passwordless enrolment (requireReauthentication):
+// the user has just proved every factor, so the approval asks for nothing.
+func TestDeviceAuth_ApproveHonoursThePostLoginWindow(t *testing.T) {
+	e := newDeviceAuthEnv(t)
+	alice := e.user("alice")
+	resp := e.start("Pixel 8a")
+	sid := "device-auth-fresh-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	services.DefaultFreshLogins.Mark(sid)
+
+	approve := func() *httptest.ResponseRecorder {
+		var buf bytes.Buffer
+		require.NoError(t, json.NewEncoder(&buf).Encode(map[string]any{"user_code": resp.UserCode, "decision": "approve"}))
+		req := httptest.NewRequest(http.MethodPost, "/device-auth/approve", &buf)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Test-User", strconv.FormatUint(uint64(alice.ID), 10))
+		req.Header.Set("X-Test-Session", sid)
+		req.RemoteAddr = deviceAuthTestIP + ":40000"
+		w := httptest.NewRecorder()
+		e.router.ServeHTTP(w, req)
+		return w
+	}
+	w := approve()
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.False(t, services.DefaultFreshLogins.Take(sid), "approval consumes the window")
 }

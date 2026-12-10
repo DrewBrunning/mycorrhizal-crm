@@ -21,7 +21,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -492,7 +491,7 @@ func VerifyDeviceAuth(c *gin.Context) {
 
 // ApproveDeviceAuth (POST /device-auth/approve, session only) records the
 // signed-in user's decision. Approving hands a long-lived credential to
-// another device, so it needs re-authentication (requireDeviceAuthReauth);
+// another device, so it needs re-authentication (requireReauthentication);
 // denying hands out nothing and needs none. A flow is decided exactly once.
 func ApproveDeviceAuth(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
@@ -519,8 +518,17 @@ func ApproveDeviceAuth(c *gin.Context) {
 			apperrors.AbortWithError(c, apperrors.ErrDatabase("query user").WithError(err))
 			return
 		}
-		if !requireDeviceAuthReauth(c, db, &user, input) {
-			return
+		// The same gate as enabling passwordless sign-in: password, plus a
+		// live code when TOTP is on, or the post-login window of a fresh
+		// interactive sign-in. OIDC-provisioned accounts hold no local
+		// password to re-prove and keep the session-only bar.
+		if !isOIDCUser(user) {
+			cfg := currentConfig(c)
+			confirmedTOTP := user.TOTPEnabled && user.TOTPSecretEncrypted != nil && *user.TOTPSecretEncrypted != ""
+			in := reauthInput{CurrentPassword: input.CurrentPassword, secondFactorProofInput: secondFactorProofInput{Code: input.Code}}
+			if !requireReauthentication(c, db, &cfg, &user, nil, in, confirmedTOTP) {
+				return
+			}
 		}
 	}
 
@@ -539,49 +547,4 @@ func ApproveDeviceAuth(c *gin.Context) {
 
 	models.RecordAuditEvent(db, models.AuditEntityDeviceAuth, fmt.Sprintf("%d", row.ID), op, userID)
 	c.JSON(http.StatusOK, models.DeviceAuthApproveResponse{Status: status, Name: row.ClientName})
-}
-
-// requireDeviceAuthReauth is the re-authentication gate for approving a
-// device: the account password (current_password) and, when the account has
-// confirmed TOTP, a live code. It mirrors the contract of the passwordless
-// enrolment gate (requireReauthentication, branch
-// fix/passwordless-enrolment-reauth — not yet on main when this landed): same
-// fields, same shared per-account proof bucket (secondFactorProofLockKey, so a
-// stolen session cannot multiply its password guesses across endpoints), and
-// the same OIDC carve-out (an OIDC-provisioned account holds no local password
-// to re-prove). It does not honour that branch's post-login window yet; when
-// that branch lands this should call requireReauthentication instead.
-func requireDeviceAuthReauth(c *gin.Context, db *gorm.DB, user *models.User, in *models.DeviceAuthApproveInput) bool {
-	if isOIDCUser(*user) {
-		return true
-	}
-	if in.CurrentPassword == "" {
-		apperrors.AbortWithError(c, apperrors.ErrMissingField("current_password"))
-		return false
-	}
-	limiter := middleware.GetAccountRateLimiter()
-	key := secondFactorProofLockKey(user.ID)
-	if locked, secs := limiter.IsLocked(key); locked {
-		abortLocked(c, secs, "Too many failed verification attempts. Please try again later.")
-		return false
-	}
-	if bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(in.CurrentPassword)) != nil {
-		if locked, secs := limiter.RecordFailedAttempt(key); locked {
-			abortLocked(c, secs, "Too many failed verification attempts. Please try again later.")
-			return false
-		}
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("current_password", "Current password is incorrect").WithReason(apperrors.ReasonAccountCurrentPasswordIncorrect, nil))
-		return false
-	}
-	confirmedTOTP := user.TOTPEnabled && user.TOTPSecretEncrypted != nil && *user.TOTPSecretEncrypted != ""
-	if !confirmedTOTP {
-		limiter.RecordSuccessfulLogin(key)
-		return true
-	}
-	if in.Code == "" {
-		apperrors.AbortWithError(c, apperrors.ErrMissingField("code"))
-		return false
-	}
-	cfg := currentConfig(c)
-	return requireSecondFactorProof(c, db, &cfg, user, nil, secondFactorProofInput{Code: in.Code}, proofOptions{field: "code"})
 }
