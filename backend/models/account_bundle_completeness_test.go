@@ -4,6 +4,7 @@ import (
 	"sort"
 	"testing"
 
+	"mycorrhizal/internal/bundlecoverage"
 	"mycorrhizal/internal/dbtest"
 
 	"github.com/stretchr/testify/require"
@@ -132,6 +133,48 @@ func TestAccountBundleCoversEveryUserScopedModel(t *testing.T) {
 	}
 	for name := range bundleExcluded {
 		require.True(t, registered[name], "bundleExcluded entry %q is not a registered model; remove it", name)
+	}
+}
+
+// TestAccountBundleCoverageRegistryMatchesBundleCovered ties the declarative
+// classification to the shared table registry the services round-trip test
+// walks. A model added to bundleCovered without a registry entry (and therefore
+// without a seeded row and a row-count assertion) fails here; a registry entry
+// that is no longer covered fails too. Together the two tests make "covered"
+// mean "seeded, exported, imported and counted".
+func TestAccountBundleCoverageRegistryMatchesBundleCovered(t *testing.T) {
+	db := dbtest.New(t)
+
+	registered := map[string]bool{}
+	for _, m := range registeredModels {
+		registered[parseModel(t, db, m).Name] = true
+	}
+
+	inRegistry := map[string]bool{}
+	for _, table := range bundlecoverage.Tables {
+		require.True(t, registered[table.Model],
+			"bundlecoverage entry %q is not a registered model; remove it", table.Model)
+		require.NotEmpty(t, table.Table, "bundlecoverage entry %q needs a table name", table.Model)
+		require.False(t, inRegistry[table.Model],
+			"bundlecoverage lists %q more than once", table.Model)
+		inRegistry[table.Model] = true
+		if table.ExportOnly {
+			require.NotEmpty(t, table.Reason,
+				"bundlecoverage entry %q is export-only without a reason", table.Model)
+		} else {
+			require.Empty(t, table.Reason,
+				"bundlecoverage entry %q has a reason but is not export-only", table.Model)
+		}
+	}
+
+	for name := range bundleCovered {
+		require.True(t, inRegistry[name],
+			"bundleCovered model %q is missing from bundlecoverage.Tables; "+
+				"seed it, round-trip it and assert its row count in services/account_bundle_roundtrip_breadth_test.go", name)
+	}
+	for name := range inRegistry {
+		require.Contains(t, bundleCovered, name,
+			"bundlecoverage lists model %q, which bundleCovered no longer covers; remove it or cover it", name)
 	}
 }
 
