@@ -39,8 +39,19 @@ var realServerCoverage = map[string]realServerEntry{
 	"paperless": {Tests: []string{"TestPaperless_PickerFlowAgainstRealServer", "TestPaperless_ErrorsMapToSentinels"}},
 	"seafile":   {Tests: []string{"TestSeafile_ConnectionAndBrowseAgainstRealServer", "TestSeafile_ErrorsMapToSentinels"}},
 	"webdav":    {Tests: []string{"TestNextcloudWebDAV_BrowseListsRealFilesAndFolders", "TestNextcloudWebDAV_ErrorsMapToSentinels"}},
-	"ntfy":      {Tests: []string{"TestNtfy_DeliveredMessageIsReadableFromServer", "TestNtfy_RejectedRequestIsAnError"}},
-	"gotify":    {Tests: []string{"TestGotify_DeliveredMessageIsReadableFromServer", "TestGotify_WrongTokenIsRejected"}},
+	"ntfy": {Tests: []string{
+		"TestNtfy_DeliveredMessageIsReadableFromServer",
+		"TestNtfy_RejectedRequestIsAnError",
+		"TestNtfy_RejectedRequestIsClassified",
+		"TestNtfy_UnreachableIsClassifiedUnreachable",
+	}},
+	"gotify": {Tests: []string{
+		"TestGotify_DeliveredMessageIsReadableFromServer",
+		"TestGotify_WrongTokenIsRejected",
+		"TestGotify_WrongTokenIsClassifiedAuthRejected",
+		"TestGotify_EndpointNotFoundIsClassifiedEndpointNotFound",
+		"TestGotify_SuccessResetsHealth",
+	}},
 	"oidc": {Tests: []string{
 		"TestOIDC_AuthCodePKCELoginAgainstRealIdP",
 		"TestOIDC_PKCEVerifierIsEnforcedByRealIdP",
