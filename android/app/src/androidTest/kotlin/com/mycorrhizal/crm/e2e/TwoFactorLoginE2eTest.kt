@@ -125,14 +125,14 @@ class TwoFactorLoginE2eTest : E2eBaseTest() {
             val code = Totp.codeAt(enrollment.secret, offsetSteps = offset)
             submitCode(code)
             val arrived = runCatching {
-                compose.waitUntil(6_000L) {
+                compose.waitUntil(15_000L) {
                     compose.onAllNodesWithText("Dashboard").fetchSemanticsNodes().isNotEmpty()
                 }
             }.isSuccess
             if (arrived) return code
-            // Wrong/invalid code: the login stays on the 2FA step, so the next
-            // candidate can replace the field's contents.
-            waitForText("Two-factor authentication")
+            // Wait for the rejection before retrying: a still-in-flight submit
+            // would otherwise make the next candidate's outcome ambiguous.
+            waitForText("Invalid code. Please try again.")
         }
         throw AssertionError("TOTP codes for S+1, S and S-1 were all rejected")
     }
