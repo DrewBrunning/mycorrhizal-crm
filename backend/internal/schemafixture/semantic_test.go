@@ -102,6 +102,10 @@ func seedMigrationScopeData(t *testing.T, f *Fixture) {
 	bob := f.Dataset.Contacts["bob"]
 	now := time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC)
 
+	// Entity, sharing and trash rows (issue #3486), grouped in their own
+	// helper so the sibling seeding issues extend one clearly scoped call.
+	seedEntitySharingTrashData(t, f, now)
+
 	// Audit history. hash/prev_hash exist only from migration 000034
 	// (v0.6.1+); a v0.6.0 fixture carries the pre-hash-chain shape, which is
 	// exactly the state 000034 must carry through its table rebuild.
