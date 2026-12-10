@@ -1,0 +1,19 @@
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "details": {
+      "Name": "Name is required"
+    },
+    "field_reasons": {
+      "Name": {
+        "reason_code": "validation_required",
+        "reason_params": {
+          "field": "Name"
+        }
+      }
+    },
+    "message": "Request validation failed",
+    "reason_code": "validation_request_failed"
+  },
+  "request_id": "5a7f0d2e-3b4c-4e91-8a6d-1c2b3d4e5f60"
+}
