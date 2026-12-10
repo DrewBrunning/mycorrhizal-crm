@@ -110,9 +110,9 @@ func TestExport_TitleWithEmptyOrganizationIDHasNoGroup(t *testing.T) {
 		"the org and its referencing title must share one GROUP")
 }
 
-// TestExport_AnniversaryCalendarScale pins the export half of the CALSCALE
+// TestExport_AnniversaryCalendarScaleKinds pins the export half of the CALSCALE
 // round trip: only a non-gregorian partial date carries the param.
-func TestExport_AnniversaryCalendarScale(t *testing.T) {
+func TestExport_AnniversaryCalendarScaleKinds(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name  string
@@ -155,9 +155,9 @@ func TestExport_AnniversaryTimestampWithNoPartialDate(t *testing.T) {
 	rfctest.AssertVCardLine(t, out, "BDAY", nil, ts)
 }
 
-// TestImport_AnniversaryCalendarScale pins the import half of the CALSCALE
+// TestImport_AnniversaryCalendarScaleKinds pins the import half of the CALSCALE
 // round trip and the nil-PartialDate guard on a timestamp.
-func TestImport_AnniversaryCalendarScale(t *testing.T) {
+func TestImport_AnniversaryCalendarScaleKinds(t *testing.T) {
 	t.Parallel()
 	t.Run("partial_date", func(t *testing.T) {
 		t.Parallel()
