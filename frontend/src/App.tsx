@@ -125,6 +125,7 @@ import BrandLogo from './components/BrandLogo';
 import ErrorBoundary from './components/ErrorBoundary';
 import GlobalSearch from './components/GlobalSearch';
 import OfflineBanner from './components/OfflineBanner';
+import PasskeyEnrollmentOffer from './components/PasskeyEnrollmentOffer';
 import RouteAnnouncer from './components/RouteAnnouncer';
 import RouteLoadingFallback from './components/RouteLoadingFallback';
 import SessionExpiredNotice from './components/SessionExpiredNotice';
@@ -170,6 +171,7 @@ import { PendingSharesContext } from './context/PendingSharesContext';
 const MapPage = lazy(() => import('./MapPage'));
 const ShareTargetPage = lazy(() => import('./ShareTargetPage'));
 const TrashPage = lazy(() => import('./TrashPage'));
+const DeviceAuthPage = lazy(() => import('./DeviceAuthPage'));
 const EntitiesPage = lazy(() => import('./entityPages').then((m) => ({ default: m.EntitiesPage })));
 const EntityDetailPage = lazy(() =>
   import('./entityPages').then((m) => ({ default: m.EntityDetailPage })),
@@ -853,6 +855,8 @@ function AppContent({
             an ErrorBoundary's caught-error state does not otherwise clear
             just because its children changed. */}
         <SessionExpiredNotice />
+        {/* One-time post-sign-in offer to add a passkey (LoginPage queues it). */}
+        <PasskeyEnrollmentOffer />
         <OfflineBanner />
         <RouteAnnouncer />
         <ErrorBoundary key={location.pathname} name="Page">
@@ -976,6 +980,14 @@ function AppContent({
                 element={
                   <Suspense fallback={<RouteLoadingFallback />}>
                     <SharedByMePage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/device"
+                element={
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                    <DeviceAuthPage />
                   </Suspense>
                 }
               />

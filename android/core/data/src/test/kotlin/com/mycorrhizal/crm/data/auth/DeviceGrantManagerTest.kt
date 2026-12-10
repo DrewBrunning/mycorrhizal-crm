@@ -6,6 +6,7 @@ import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.DeviceGrantCreated
+import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.DeviceGrantSummary
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
@@ -48,7 +49,7 @@ class DeviceGrantManagerTest {
     @Test
     fun `enroll stores the grant under the active profile and marks it enrolled`() = runTest {
         val h = Harness()
-        coEvery { h.api.createDeviceGrant("Pixel") } returns
+        coEvery { h.api.createDeviceGrant("Pixel", null, null) } returns
             Result.success(
                 DeviceGrantCreateResponse(id = 7, label = "Pixel", token = "grant-token")
             )
@@ -71,7 +72,7 @@ class DeviceGrantManagerTest {
     @Test
     fun `enroll without a user id stores the grant but no owner`() = runTest {
         val h = Harness(sessionUserId = 0)
-        coEvery { h.api.createDeviceGrant("Pixel") } returns
+        coEvery { h.api.createDeviceGrant("Pixel", null, null) } returns
             Result.success(
                 DeviceGrantCreateResponse(id = 7, label = "Pixel", token = "grant-token")
             )
@@ -93,13 +94,19 @@ class DeviceGrantManagerTest {
 
         assertTrue(result.isFailure)
         coVerify(exactly = 0) { h.storage.save(any(), any(), any()) }
-        coVerify(exactly = 0) { h.api.createDeviceGrant(any()) }
+        coVerify(exactly = 0) { h.api.createDeviceGrant(any(), any(), any()) }
     }
 
     @Test
     fun `enroll propagates a server failure and stores nothing`() = runTest {
         val h = Harness()
-        coEvery { h.api.createDeviceGrant(any()) } returns Result.failure(Exception("network"))
+        coEvery {
+            h.api.createDeviceGrant(
+                any(),
+                any(),
+                any()
+            )
+        } returns Result.failure(Exception("network"))
 
         val result = h.manager.enroll("Pixel")
 
@@ -240,10 +247,10 @@ class DeviceGrantManagerTest {
     @Test
     fun `createDeviceGrant maps the one-time token to the domain type`() = runTest {
         val h = Harness()
-        coEvery { h.api.createDeviceGrant("Tablet") } returns
+        coEvery { h.api.createDeviceGrant("Tablet", null, null) } returns
             Result.success(DeviceGrantCreateResponse(id = 3, label = "Tablet", token = "tok"))
 
-        val created = h.manager.createDeviceGrant("Tablet").getOrThrow()
+        val created = h.manager.createDeviceGrant("Tablet", null).getOrThrow()
 
         assertEquals(DeviceGrantCreated(id = 3, label = "Tablet", token = "tok"), created)
     }
@@ -381,10 +388,10 @@ class DeviceGrantManagerTest {
     @Test
     fun `createDeviceGrant fails when the server returns no token`() = runTest {
         val h = Harness()
-        coEvery { h.api.createDeviceGrant("Pixel") } returns
+        coEvery { h.api.createDeviceGrant("Pixel", null, null) } returns
             Result.success(DeviceGrantCreateResponse(id = 1, token = null))
 
-        val result = h.manager.createDeviceGrant("Pixel")
+        val result = h.manager.createDeviceGrant("Pixel", null)
 
         assertTrue(result.isFailure)
     }
@@ -445,5 +452,23 @@ class DeviceGrantManagerTest {
 
         coEvery { h.api.revokeDeviceGrant(8L) } returns Result.failure(Exception("revoked"))
         assertTrue(h.manager.revokeDeviceGrant(8L).isFailure)
+    }
+
+    // Enabling biometric sign-in from Settings re-authenticates: the password and (TOTP on) code
+    // travel with the grant request; the post-login offer sends neither and rides the server's
+    // single-use post-login window.
+    @Test
+    fun `enroll forwards the re-authentication to the server`() = runTest {
+        val h = Harness()
+        coEvery { h.api.createDeviceGrant("Pixel", "hunter22", "123456") } returns
+            Result.success(DeviceGrantCreateResponse(id = 9, label = "Pixel", token = "t"))
+        coEvery { h.storage.save(any(), any(), any()) } returns Unit
+        coEvery { h.storage.saveOwnerUserId(any(), any()) } returns Unit
+        coEvery { h.settings.setBiometricEnrollmentStatus(any()) } returns Unit
+
+        val result = h.manager.enroll("Pixel", DeviceGrantReauth("hunter22", "123456"))
+
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 1) { h.api.createDeviceGrant("Pixel", "hunter22", "123456") }
     }
 }

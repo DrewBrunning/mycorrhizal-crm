@@ -294,6 +294,14 @@ func ValidateTimeClaims(claims jwt.Claims, now time.Time) error {
 	}
 	ts := now.Unix()
 	vErr := &jwt.ValidationError{}
+	// exp is required on a session token, unlike iat/nbf. jwt's
+	// VerifyExpiresAt(ts, false) deliberately treats a missing exp as valid,
+	// which would accept a token that can never expire; require the claim
+	// explicitly and reject it as invalid (401) rather than expired.
+	if _, ok := mc["exp"]; !ok {
+		vErr.Inner = errors.New("exp claim is required")
+		vErr.Errors |= jwt.ValidationErrorClaimsInvalid
+	}
 	if !mc.VerifyExpiresAt(ts, false) {
 		vErr.Inner = jwt.ErrTokenExpired
 		vErr.Errors |= jwt.ValidationErrorExpired

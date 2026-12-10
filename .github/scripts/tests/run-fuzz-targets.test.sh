@@ -126,33 +126,33 @@ EOF
 }
 
 run_test "clean pass runs all targets once with the fuzztime budget" \
-  pass 0 21 \
+  pass 0 22 \
   "fuzztime=1s"
 
 run_test "deadline race on the first target is retried and recovers" \
-  deadline-once 0 22 \
+  deadline-once 0 23 \
   "retrying once" \
   "!soft failure"
 
 run_test "deadline race that repeats is a soft failure (nightly stays green)" \
-  deadline-always 0 42 \
+  deadline-always 0 44 \
   "soft failure" \
   "!found a crash"
 
 run_test "real crash fails hard and is never retried or softened" \
-  crash 1 21 \
+  crash 1 22 \
   "found a crash" \
   "one or more fuzz targets failed" \
   "!retrying once" \
   "!soft failure"
 
 run_test "crash is still hard even when the deadline string is also present" \
-  crash-with-deadline 1 21 \
+  crash-with-deadline 1 22 \
   "found a crash" \
   "!soft failure"
 
 run_test "seed-replay of a previously-found crash fails hard (no deadline string)" \
-  other 1 21 \
+  other 1 22 \
   "failed (exit 1)" \
   "one or more fuzz targets failed" \
   "!retrying once" \

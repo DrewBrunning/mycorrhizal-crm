@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"mycorrhizal/config"
 	"mycorrhizal/internal/dbtest"
@@ -67,19 +66,13 @@ func TestTriggerWebhooksSSRFBlockedOnLivePath(t *testing.T) {
 	}
 
 	cfg := config.Config{WebhookBlockPrivateURLs: true}
-	TriggerWebhooks(context.Background(), db, cfg, user.ID, "contact.created", map[string]string{"name": "Ada"})
+	queued := TriggerWebhooks(context.Background(), db, cfg, user.ID, "contact.created", map[string]string{"name": "Ada"})
+	require.Equal(t, len(targets), queued, "every matching webhook must be enqueued")
 
-	// Deliveries are written asynchronously from per-webhook goroutines, so
-	// wait for all of them to land rather than racing the first one.
-	require.Eventually(t, func() bool {
-		var count int64
-		require.NoError(t, db.Model(&models.WebhookDelivery{}).Count(&count).Error)
-		return count == int64(len(targets))
-	}, 5*time.Second, 10*time.Millisecond, "every webhook must produce a delivery record")
+	// Deliveries run in tracked goroutines; wait for all of them to finish
+	// rather than racing the first one with Eventually + a fixed sleep.
+	WaitForWebhookGoroutines()
 
-	// Give any accidental delivery a moment to land, then confirm the sink was
-	// never touched.
-	time.Sleep(150 * time.Millisecond)
 	assert.Equal(t, int32(0), atomic.LoadInt32(&sinkHits), "the guarded delivery must never reach the sink")
 
 	var deliveries []models.WebhookDelivery

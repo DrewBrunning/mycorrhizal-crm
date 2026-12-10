@@ -14,6 +14,7 @@ import com.mycorrhizal.crm.domain.repository.AppSettingsRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
+import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
@@ -95,6 +96,8 @@ data class SettingsUiState(
     val biometricEnrollmentStatus: BiometricEnrollmentStatus = BiometricEnrollmentStatus.UNASKED,
     val isBiometricBusy: Boolean = false,
     @StringRes val biometricErrorRes: Int? = null,
+    /** Non-null while the "Confirm it's you" dialog for enabling biometric sign-in is open. */
+    val biometricReauth: BiometricReauthPrompt? = null,
     /**
      * Issue #721: a tracking toggle was switched on whose OS permissions are
      * not (all) granted — the UI must show the runtime permission dialog for
@@ -408,6 +411,8 @@ class SettingsViewModel @Inject constructor(
      * Issue #1759: the single App lock control. Switching it on also enrolls this device for
      * biometric sign-in when [offerBiometricSignIn] (the server supports device grants) and the
      * device is not enrolled yet, so there is no separate "Set up biometric sign-in" button.
+     * Enrolling from Settings re-authenticates first ([requestBiometricReauth]): the password,
+     * plus a code when the account has TOTP on — the server refuses the grant without them.
      * Switching it off removes an existing enrollment: biometric sign-in is a part of the lock,
      * and a grant left behind with the lock off would be a passwordless credential with nothing in
      * front of it. So the grant is revoked FIRST and the lock only turns off once the server has
@@ -421,7 +426,7 @@ class SettingsViewModel @Inject constructor(
         when {
             enabled -> {
                 setRequireLocalAuth(true)
-                if (offerBiometricSignIn && !enrolled) enrollBiometricSignIn()
+                if (offerBiometricSignIn && !enrolled) requestBiometricReauth()
             }
 
             enrolled -> viewModelScope.launch { performAppLockOff() }
@@ -454,33 +459,52 @@ class SettingsViewModel @Inject constructor(
     // --- Issue #722: fully biometric login (device-grant enrollment) ---
 
     /**
-     * Enroll this device for biometric sign-in: mint a server grant and store
-     * it behind the encrypted envelope. After this, an expired session on this
-     * device resumes with a biometric unlock instead of a password.
+     * Open the "Confirm it's you" dialog. Whether it needs a code follows the account's TOTP
+     * status; if that cannot be read the code field is shown, since the server will ask for one
+     * whenever TOTP is on.
      */
-    fun enrollBiometricSignIn() {
-        viewModelScope.launch { performBiometricEnroll() }
+    private fun requestBiometricReauth() {
+        viewModelScope.launch {
+            val needsCode = authRepository.getTwoFactorStatus().getOrNull()?.enabled ?: true
+            _uiState.update {
+                it.copy(biometricReauth = BiometricReauthPrompt(needsCode = needsCode))
+            }
+        }
     }
 
-    /**
-     * Enroll-and-finish, factored out of [enrollBiometricSignIn] so the
-     * deterministic state transitions are testable without a launched
-     * coroutine.
-     */
-    internal suspend fun performBiometricEnroll() {
+    /** Submit the dialog: enroll with the password (and the code, when the account needs one). */
+    fun submitBiometricReauth(password: String, code: String) {
+        viewModelScope.launch { performBiometricReauth(password, code) }
+    }
+
+    internal suspend fun performBiometricReauth(password: String, code: String) {
+        val prompt = _uiState.value.biometricReauth ?: return
         if (_uiState.value.isBiometricBusy) return
-        _uiState.update { it.copy(isBiometricBusy = true, biometricErrorRes = null) }
-        deviceGrantManager.enroll(deviceLabel()).fold(
-            onSuccess = { _uiState.update { it.copy(isBiometricBusy = false) } },
+        _uiState.update {
+            it.copy(isBiometricBusy = true, biometricReauth = prompt.copy(errorRes = null))
+        }
+        val reauth = DeviceGrantReauth(
+            password = password,
+            code = code.trim().takeIf { prompt.needsCode && it.isNotEmpty() }
+        )
+        deviceGrantManager.enroll(deviceLabel(), reauth).fold(
+            onSuccess = {
+                _uiState.update { it.copy(isBiometricBusy = false, biometricReauth = null) }
+            },
             onFailure = {
                 _uiState.update {
                     it.copy(
                         isBiometricBusy = false,
-                        biometricErrorRes = R.string.biometric_enroll_error
+                        biometricReauth = prompt.copy(errorRes = R.string.biometric_reauth_error)
                     )
                 }
             }
         )
+    }
+
+    /** Close the dialog without enrolling: the lock stays on, with no sign-in grant. */
+    fun cancelBiometricReauth() {
+        _uiState.update { it.copy(biometricReauth = null) }
     }
 
     /** Revoke this device's grant and clear the local copy (status drops to OPTED_OUT). */
@@ -738,3 +762,9 @@ class SettingsViewModel @Inject constructor(
         _events.value = null
     }
 }
+
+/**
+ * The open "Confirm it's you" dialog for enabling biometric sign-in from Settings. [needsCode]
+ * adds the TOTP / recovery-code field; [errorRes] is the last rejection.
+ */
+data class BiometricReauthPrompt(val needsCode: Boolean, @StringRes val errorRes: Int? = null)

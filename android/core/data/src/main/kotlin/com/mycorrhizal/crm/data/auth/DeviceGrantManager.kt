@@ -4,6 +4,7 @@ import com.mycorrhizal.crm.data.session.DeviceGrantTokenStorage
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.DeviceGrantCreated
+import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantSummary
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
@@ -72,16 +73,17 @@ class DeviceGrantManager @Inject constructor(
      * Enroll the active profile for biometric sign-in: mint a grant while the
      * caller is authenticated, store it securely, and mark the install ENROLLED.
      * The plaintext grant is only ever handled here, between the server response
-     * and the encrypted store.
+     * and the encrypted store. [reauth] carries the password (and code) Settings
+     * collects; the post-login offer passes none and rides the server's window.
      */
-    suspend fun enroll(label: String): Result<Unit> {
+    suspend fun enroll(label: String, reauth: DeviceGrantReauth? = null): Result<Unit> {
         val profileId = activeProfileId()
             ?: return Result.failure(IllegalStateException("No active server profile to enroll"))
         // Capture the owner while the enrolling session is still live: the
         // grant is a credential for THIS account, and a later login as another
         // account must not keep it usable.
         val ownerUserId = sessionManager.observeSession().first().userId
-        return createDeviceGrant(label).fold(
+        return createDeviceGrant(label, reauth).fold(
             onSuccess = { created ->
                 storage.save(profileId, created.token, created.id)
                 if (ownerUserId != null && ownerUserId != 0) {
@@ -119,8 +121,11 @@ class DeviceGrantManager @Inject constructor(
         )
     }
 
-    override suspend fun createDeviceGrant(label: String): Result<DeviceGrantCreated> =
-        api.createDeviceGrant(label).mapCatching { response ->
+    override suspend fun createDeviceGrant(
+        label: String,
+        reauth: DeviceGrantReauth?
+    ): Result<DeviceGrantCreated> =
+        api.createDeviceGrant(label, reauth?.password, reauth?.code).mapCatching { response ->
             val token = response.token
             if (token == null || token.isBlank()) {
                 error("Server did not return a device grant token")

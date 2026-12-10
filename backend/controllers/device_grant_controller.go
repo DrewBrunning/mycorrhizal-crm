@@ -121,9 +121,9 @@ func ListDeviceGrants(c *gin.Context) {
 }
 
 // CreateDeviceGrant (protected) mints a grant for the *authenticated* caller
-// — the enrollment moment in the client flow is always right after an
-// interactive login, never a standalone anonymous call. The plaintext token
-// is returned exactly once.
+// after re-authentication (see models.DeviceGrantInput): the post-login offer
+// rides the fresh-login window, the Settings toggle sends the password (and a
+// TOTP code when 2FA is on). The plaintext token is returned exactly once.
 func CreateDeviceGrant(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := currentUserID(c)
@@ -135,6 +135,24 @@ func CreateDeviceGrant(c *gin.Context) {
 	if appErr != nil {
 		apperrors.AbortWithError(c, appErr)
 		return
+	}
+
+	var user models.User
+	if err := db.First(&user, userID).Error; err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("query user").WithError(err))
+		return
+	}
+	// A grant is a passwordless sign-in credential: minting one needs
+	// re-authentication (password, plus TOTP when it is on) or the post-login
+	// window. OIDC-provisioned accounts hold no local password to re-prove, so
+	// they keep the session-only bar for now.
+	if !isOIDCUser(user) {
+		cfg := currentConfig(c)
+		confirmedTOTP := user.TOTPEnabled && user.TOTPSecretEncrypted != nil && *user.TOTPSecretEncrypted != ""
+		in := reauthInput{CurrentPassword: input.CurrentPassword, secondFactorProofInput: secondFactorProofInput{Code: input.Code}}
+		if !requireReauthentication(c, db, &cfg, &user, nil, in, confirmedTOTP) {
+			return
+		}
 	}
 
 	grant, plaintext, err := services.CreateDeviceGrant(db, userID, input.Label)

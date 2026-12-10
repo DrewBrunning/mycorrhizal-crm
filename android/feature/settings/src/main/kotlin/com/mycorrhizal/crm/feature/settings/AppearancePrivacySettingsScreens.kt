@@ -159,6 +159,8 @@ fun PrivacySettingsScreen(
             onAutoLockDelayChange = viewModel::setAutoLockDelay,
             onBlockScreenshotsChange = viewModel::setBlockScreenshots,
             onRemoveBiometricSignIn = viewModel::removeBiometricSignIn,
+            onSubmitBiometricReauth = viewModel::submitBiometricReauth,
+            onCancelBiometricReauth = viewModel::cancelBiometricReauth,
             showDeviceGrants = gating.deviceGrantSignInSupported,
             onDeviceGrants = onDeviceGrants,
             modifier = padding
@@ -174,9 +176,19 @@ fun PrivacySettingsContent(
     onAutoLockDelayChange: (AutoLockDelay) -> Unit = {},
     onBlockScreenshotsChange: (Boolean) -> Unit = {},
     onRemoveBiometricSignIn: () -> Unit = {},
+    onSubmitBiometricReauth: (password: String, code: String) -> Unit = { _, _ -> },
+    onCancelBiometricReauth: () -> Unit = {},
     showDeviceGrants: Boolean = false,
     onDeviceGrants: () -> Unit = {}
 ) {
+    state.biometricReauth?.let { prompt ->
+        BiometricReauthDialog(
+            prompt = prompt,
+            isBusy = state.isBiometricBusy,
+            onSubmit = onSubmitBiometricReauth,
+            onCancel = onCancelBiometricReauth
+        )
+    }
     SettingsColumn(modifier = modifier) {
         // Issue #722: the opt-in local app lock — a biometric / device-PIN check before a persisted
         // session resumes. Default off: existing installs behave exactly as before until the user
