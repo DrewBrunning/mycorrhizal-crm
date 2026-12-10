@@ -126,6 +126,13 @@ abstract class E2eBaseTest {
         }
     }
 
+    /** Polls until no node carries [tag]. Same reload caveat as [waitForTextGone]. */
+    protected fun waitForTagGone(tag: String, timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
+        compose.waitUntil(timeoutMs) {
+            compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
     /** Types [text] into the editable node labeled [label], replacing what was
      *  there (the label node is the field's own semantics node — the
      *  LoginScreenTest/ContactListScreenTest idiom). */
@@ -329,6 +336,24 @@ abstract class E2eBaseTest {
         runCatching { item.performScrollTo() }
         item.performClick()
         compose.waitForIdle()
+    }
+
+    /**
+     * Backs out of pushed screens (a detail page, a Settings sub-screen) until a drawer
+     * destination with the Menu icon is showing, so [navigateViaDrawer] works from any screen.
+     * A screen with neither Menu nor Back is left as-is.
+     */
+    protected fun backToDrawerRoot() {
+        repeat(5) {
+            val hasMenu = compose.onAllNodes(hasContentDescription("Menu"))
+                .fetchSemanticsNodes().isNotEmpty()
+            if (hasMenu) return
+            val hasBack = compose.onAllNodes(hasContentDescription("Back"))
+                .fetchSemanticsNodes().isNotEmpty()
+            if (!hasBack) return
+            clickBack()
+            compose.waitForIdle()
+        }
     }
 
     /** Opens one of the Settings root's groups (issue #1759), e.g. "Account", from the Settings screen. */
