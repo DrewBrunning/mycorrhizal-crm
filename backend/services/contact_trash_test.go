@@ -119,6 +119,62 @@ func TestRestoreContact_RevivesExactlyTheDeletedSet(t *testing.T) {
 	assert.Greater(t, after.Revision, f.contact.Revision, "restore bumps the revision so ETag/CardDAV clients see the change")
 }
 
+// TestRestoreContact_PreservesDateTimeRawText is the focused regression for
+// issue #3449: a restored row's DATETIME columns must keep the exact text
+// format a normal GORM write produces. Rows travel through map[string]any +
+// JSON, which turned "2025-06-01 15:30:00-04:00" into the RFC 3339
+// "2025-06-01T15:30:00-04:00"; SQLite compares datetimes as text, so a "T"
+// sorts after a space and range queries/cursor pagination silently miss
+// restored rows.
+func TestRestoreContact_PreservesDateTimeRawText(t *testing.T) {
+	f := newCascadeFixture(t)
+	occurredAt := time.Date(2025, 6, 1, 15, 30, 0, 0, time.FixedZone("EDT", -4*60*60))
+	uid := f.contact.VCardUID
+
+	require.NoError(t, f.db.Create(&models.ExternalActivity{
+		UserID: f.userID, EntityID: uid, SourceSystem: "immich",
+		ExternalID: "asset-1", Type: "photo-appearance", OccurredAt: occurredAt,
+	}).Error)
+	require.NoError(t, f.db.Create(&models.RelationshipEdge{
+		UserID: f.userID, SourceID: uid, TargetID: f.other.VCardUID,
+		Type: "related_to", CreatedAt: occurredAt,
+	}).Error)
+
+	occurredBefore := rawDateTimeText(t, f.db,
+		`SELECT quote(occurred_at) FROM external_activities WHERE entity_id = ?`, uid)
+	edgeBefore := rawDateTimeText(t, f.db,
+		`SELECT quote(created_at) FROM relationship_edges WHERE source_id = ?`, uid)
+	require.NotEqual(t, "NULL", occurredBefore)
+
+	require.NoError(t, DeleteContact(f.db, f.contact, f.userID, trashNow))
+	_, err := RestoreContact(f.db, f.userID, f.contact.ID, trashNow.Add(time.Hour))
+	require.NoError(t, err)
+
+	assert.Equal(t, occurredBefore, rawDateTimeText(t, f.db,
+		`SELECT quote(occurred_at) FROM external_activities WHERE entity_id = ?`, uid),
+		"occurred_at must keep its stored text format across delete→restore")
+	assert.Equal(t, edgeBefore, rawDateTimeText(t, f.db,
+		`SELECT quote(created_at) FROM relationship_edges WHERE source_id = ?`, uid),
+		"created_at must keep its stored text format across delete→restore")
+
+	// The observable failure the format change caused: the restored row fell
+	// outside its own range window because 'T' sorts after ' '.
+	var inRange int64
+	require.NoError(t, f.db.Model(&models.ExternalActivity{}).
+		Where("entity_id = ? AND occurred_at >= ? AND occurred_at < ?", uid, occurredAt.Add(-2*time.Hour), occurredAt.Add(2*time.Hour)).
+		Count(&inRange).Error)
+	assert.EqualValues(t, 1, inRange, "a range query on the restored occurred_at must still find the row")
+}
+
+// rawDateTimeText reads one expression back as the literal text SQLite stores,
+// bypassing the driver's DATETIME->time.Time conversion.
+func rawDateTimeText(t *testing.T, db *gorm.DB, query string, args ...any) string {
+	t.Helper()
+	var got string
+	require.NoError(t, db.Raw(query, args...).Scan(&got).Error)
+	return got
+}
+
 func TestRestoreContact_SkipsEdgeWhoseOtherEndpointIsGone(t *testing.T) {
 	f := newCascadeFixture(t)
 	f.seed(t)
