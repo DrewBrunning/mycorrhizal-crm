@@ -67,6 +67,42 @@ func TestImport_PassthroughUnknownTopLevelProperty(t *testing.T) {
 	}
 }
 
+// TestImport_PassthroughNoteAuthorExtra pins the nested capture of an
+// unrecognized key inside a note's author sub-object: Author is a singular
+// nested object reached through an Id-map element, so the pointer must be
+// "/notes/{id}/author/{key}" and the value must survive as RawMessage.
+func TestImport_PassthroughNoteAuthorExtra(t *testing.T) {
+	t.Parallel()
+	raw := []byte(`{
+		"@type": "Card", "version": "1.0", "uid": "pt-note-author-example",
+		"notes": {
+			"N1": {
+				"@type": "Note", "note": "Hello.",
+				"author": { "@type": "Author", "name": "John Doe", "x-foo": 1 }
+			}
+		}
+	}`)
+	rec, _, err := Adapter{}.Import(raw)
+	if err != nil {
+		t.Fatalf("Import should not error on an unknown author property: %v", err)
+	}
+	raw2, ok := rec.Passthrough.JSContact["/notes/N1/author/x-foo"]
+	if !ok {
+		t.Fatalf(`Passthrough.JSContact["/notes/N1/author/x-foo"] missing; keys: %v`, keysOfJSContactPassthrough(rec))
+	}
+	var got int
+	if err := json.Unmarshal(raw2, &got); err != nil {
+		t.Fatalf("not valid JSON: %v", err)
+	}
+	if got != 1 {
+		t.Errorf("passthrough value = %d, want 1", got)
+	}
+	// The mapped sibling fields must still land normally.
+	if len(rec.Card.Notes) != 1 || rec.Card.Notes[0].Author == nil || rec.Card.Notes[0].Author.Name != "John Doe" {
+		t.Errorf("Card.Notes = %+v, want one note with author John Doe", rec.Card.Notes)
+	}
+}
+
 func keysOfJSContactPassthrough(r *contactmodel.Record) []string {
 	out := make([]string, 0, len(r.Passthrough.JSContact))
 	for k := range r.Passthrough.JSContact {
