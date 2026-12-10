@@ -25,8 +25,8 @@ header, findings, and changelog — not 301 duplicated rows.
 > **ASVS Level 2, with 23 documented exceptions.** **MASVS-L1, with 1 documented exception** (plus two
 > L2 controls carried as a bonus, not as a level claim: PLATFORM-9 `satisfied`, STORAGE-9 `partial`).
 
-Stated plainly, without a silent downgrade: 197 of 258 ASVS control rows are `satisfied` with
-verified evidence, 36 are `not-applicable` with a written reason, 2 are L3-only and out of scope, and
+Stated plainly, without a silent downgrade: 198 of 258 ASVS control rows are `satisfied` with
+verified evidence, 35 are `not-applicable` with a written reason, 2 are L3-only and out of scope, and
 **23 are `partial`** — each naming its own gap. Every one of those 23 is enumerated in
 [§7 Exception register](#7-exception-register). A reader who rejects any single exception should read
 the claim as "L2 except that control", which is the point of enumerating them.
@@ -57,7 +57,7 @@ diverge from the parsed rows.
 |---|---|---|---|---|
 | V1 — Architecture, Design and Threat Modeling | 34 | — | 4 | — |
 | V2 — Authentication | 29 | 9 | 6 | — |
-| V3 — Session Management | 15 | 2 | 1 | — |
+| V3 — Session Management | 16 | 2 | — | — |
 | V4 — Access Control | 7 | 1 | 1 | — |
 | V5 — Validation, Sanitization and Encoding | 21 | — | 5 | — |
 | V6 — Stored Cryptography | 10 | 1 | 3 | 2 |
@@ -70,7 +70,7 @@ diverge from the parsed rows.
 | V13 — API and Web Service | 7 | 3 | 2 | — |
 | V14 — Configuration | 19 | 1 | 3 | — |
 | API Security Top 10 (2023) | 9 | 1 | — | — |
-| **ASVS total** | **197** | **23** | **36** | **2** |
+| **ASVS total** | **198** | **23** | **35** | **2** |
 | MASVS V2 — Data Storage and Privacy | 7 | 2 | — | — |
 | MASVS V3 — Cryptography | 6 | — | — | — |
 | MASVS V4 — Authentication and Session Management | 7 | — | 1 | — |

@@ -1779,7 +1779,12 @@
         "submitting": "Espera...",
         "useAnotherPasskey": "Verificar con otra llave de acceso"
       },
-      "davWarning": "Si sincronizas contactos o calendarios con CardDAV/CalDAV, crea una contraseña de aplicación antes de añadir una clave de acceso. Tu contraseña de cuenta dejará de funcionar allí."
+      "davWarning": "Si sincronizas contactos o calendarios con CardDAV/CalDAV, crea una contraseña de aplicación antes de añadir una clave de acceso. Tu contraseña de cuenta dejará de funcionar allí.",
+      "reauth": {
+        "title": "Confirma que eres tú",
+        "description": "Introduce tu contraseña para añadir una llave de acceso.",
+        "descriptionWithFactor": "Introduce tu contraseña y un código actual de tu app de autenticación o un código de recuperación —o verifica con una llave de acceso que ya tengas— para añadir una llave de acceso."
+      }
     },
     "secondFactorProof": {
       "title": "Confirma que eres tú",
@@ -1787,7 +1792,8 @@
       "codeLabel": "Código de verificación",
       "confirm": "Verificar y continuar",
       "submitting": "Espera un momento...",
-      "usePasskey": "Verificar con una llave de acceso"
+      "usePasskey": "Verificar con una llave de acceso",
+      "passwordLabel": "Contraseña actual"
     },
     "deleteAccount": {
       "title": "Eliminar cuenta",
@@ -4610,6 +4616,16 @@
       "audit_event_past_retention": "Este evento de auditoría está fuera de su periodo de retención y ya no se puede deshacer",
       "audit_undo_entity_unsupported": "deshacer no es compatible con {{entity_type}}",
       "audit_undo_update_only": "deshacer solo admite eventos de actualización",
+      "auth_device_auth_pending": "Esperando a que se apruebe el inicio de sesión",
+      "auth_device_auth_slow_down": "Consultas demasiado frecuentes; espera {{interval}} s entre solicitudes",
+      "auth_device_auth_denied": "La solicitud de inicio de sesión fue rechazada",
+      "auth_device_auth_expired": "La solicitud de inicio de sesión ha caducado; vuelve a empezar",
+      "auth_device_auth_invalid_grant": "Esta solicitud de inicio de sesión no es válida o ya se ha usado",
+      "auth_device_auth_user_code_invalid": "Ese código no es válido o ha caducado",
+      "auth_device_auth_invalid_request": "A la solicitud de inicio de sesión le falta un parámetro, o está repetido o mal formado: {{field}}",
+      "auth_device_auth_invalid_client": "Esta aplicación no puede autenticarse como cliente; envía solo su client_id",
+      "auth_device_auth_invalid_scope": "No se reconoce el acceso solicitado: {{scope}}",
+      "auth_device_auth_unsupported_grant_type": "Este método de inicio de sesión no es compatible",
       "auth_interactive_session_required": "Este endpoint requiere una sesión interactiva; los tokens de API no pueden gestionar credenciales",
       "auth_login_request_invalid": "{{reason}}",
       "auth_passkey_removal_verify_other": "Esa es la clave de acceso que se está eliminando. Verifica con otra clave de acceso.",
@@ -5201,5 +5217,31 @@
       "editGone": "Este recurso compartido ya no se puede editar.",
       "actionFailed": "No funcionó: {{message}}"
     }
+  },
+  "deviceAuth": {
+    "title": "Iniciar sesión en un dispositivo",
+    "intro": "Introduce el código que aparece en el dispositivo en el que quieres iniciar sesión.",
+    "codeLabel": "Código",
+    "continue": "Continuar",
+    "asking": "«{{name}}» quiere iniciar sesión en tu cuenta.",
+    "checkCode": "Comprueba que este código coincide con el del dispositivo:",
+    "access": "Si lo apruebas, obtendrá este acceso:",
+    "warning": "Aprueba solo un dispositivo que tengas en la mano y en el que acabes de empezar a iniciar sesión. Al aprobarlo, tendrá acceso a tu cuenta hasta que lo revoques en Ajustes > Tokens de API.",
+    "currentPassword": "Contraseña actual",
+    "passwordHelp": "Necesaria para aprobar. Las cuentas que solo inician sesión con inicio de sesión único pueden dejarla vacía.",
+    "authenticatorCode": "Código de autenticación",
+    "approve": "Aprobar",
+    "deny": "Rechazar",
+    "approved": "{{name}} ha iniciado sesión. Ya puedes volver al dispositivo.",
+    "denied": "Solicitud rechazada. No se ha iniciado sesión en el dispositivo."
+  },
+  "passkeyOffer": {
+    "title": "¿Iniciar sesión más rápido con una llave de acceso?",
+    "description": "La próxima vez inicia sesión con la huella, el rostro o el bloqueo de pantalla de tu dispositivo, sin contraseña. Puedes añadir o quitar llaves de acceso cuando quieras en Ajustes.",
+    "add": "Añadir una llave de acceso",
+    "notNow": "Ahora no",
+    "never": "No volver a preguntar",
+    "done": "Listo",
+    "recoveryCodes": "Llave de acceso añadida. Guarda estos códigos de recuperación en un lugar seguro: cada uno te permite iniciar sesión una vez si pierdes tu dispositivo. Solo se muestran ahora."
   }
 }

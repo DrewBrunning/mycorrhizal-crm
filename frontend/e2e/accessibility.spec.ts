@@ -74,6 +74,7 @@ const AUTH_ROUTES: Array<[string, string]> = [
   ['shared-with-me', '/shared-with-me'],
   ['shared-by-me', '/shared-by-me'],
   ['trash', '/trash'],
+  ['device-auth', '/device'],
   ['audit', '/audit'],
   ['users', '/users'],
   ['settings', '/settings'],
