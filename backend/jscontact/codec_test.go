@@ -425,6 +425,33 @@ func TestUnmarshalUnknownFieldsIgnored(t *testing.T) {
 	}
 }
 
+// TestKnownJSONKeys_Name pins knownJSONKeys[Name]() — the allow-list that
+// decides which Name JSON keys are struct fields and which get captured as
+// passthrough. `full` is a known field; the unexported `extra` map (and the
+// "-"-tagged/tagless-field edge cases the helper handles) must never appear.
+// A mutant that inverts the tag-name or unexported-field checks silently
+// turns every mapped property into passthrough (or vice versa), so assert the
+// exact set, not just two members.
+func TestKnownJSONKeys_Name(t *testing.T) {
+	t.Parallel()
+	got := knownJSONKeys[Name]()
+	want := []string{
+		"@type", "components", "isOrdered", "defaultSeparator",
+		"full", "sortAs", "phoneticScript", "phoneticSystem",
+	}
+	for _, k := range want {
+		if !got[k] {
+			t.Errorf("knownJSONKeys[Name]() missing %q; got %v", k, got)
+		}
+	}
+	if got["extra"] {
+		t.Errorf(`knownJSONKeys[Name]() contains "extra"; the unexported passthrough map is not a JSON key; got %v`, got)
+	}
+	if len(got) != len(want) {
+		t.Errorf("knownJSONKeys[Name]() has %d keys (%v), want exactly %d (%v)", len(got), got, len(want), want)
+	}
+}
+
 // TestUnmarshalUnknownNestedFieldsPreserved is the codec-level regression
 // test for the defect this fix addresses: an unrecognized JSON key nested
 // inside a known object (here, one emails{} map entry) must survive

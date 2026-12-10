@@ -128,6 +128,35 @@ func TestExport_PassthroughUnknownDeeplyNestedPropertyIsTrueInverse(t *testing.T
 	rfctest.AssertJSONPointer(t, out, "/addresses/A1/components/0/x-phonetic-hint", "SPRING-field")
 }
 
+// TestExport_PassthroughNoteAuthorExtraIsTrueInverse
+// (TestImport_PassthroughNoteAuthorExtra is the import mirror) pins that an
+// unknown key inside a note's author sub-object is spliced back at
+// "/notes/{id}/author/{key}", not dropped and not misplaced at the note or
+// Card level.
+func TestExport_PassthroughNoteAuthorExtraIsTrueInverse(t *testing.T) {
+	t.Parallel()
+	raw := []byte(`{
+		"@type": "Card", "version": "1.0", "uid": "pt-note-author-roundtrip-example",
+		"notes": {
+			"N1": {
+				"@type": "Note", "note": "Hello.",
+				"author": { "@type": "Author", "name": "John Doe", "x-foo": 1 }
+			}
+		}
+	}`)
+	rec, _, err := Adapter{}.Import(raw)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	out, _, err := Adapter{}.Export(rec)
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	rfctest.AssertJSONPointer(t, out, "/notes/N1/note", "Hello.")
+	rfctest.AssertJSONPointer(t, out, "/notes/N1/author/name", "John Doe")
+	rfctest.AssertJSONPointer(t, out, "/notes/N1/author/x-foo", 1)
+}
+
 // jsonPointerLookup is a minimal single-segment top-level lookup helper used
 // only to assert a key's ABSENCE at the Card's top level (rfctest.AssertJSONPointer
 // is built to assert presence/equality, not absence, so a small local helper
