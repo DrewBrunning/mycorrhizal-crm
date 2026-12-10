@@ -456,6 +456,9 @@ func TestUpdateHouseholdCrossUser(t *testing.T) {
 	otherHousehold := models.Household{UserID: otherUser.ID, Name: "Not Yours", Type: models.HouseholdTypeFamilyUnit}
 	require.NoError(t, db.Create(&otherHousehold).Error)
 
+	var before models.Household
+	require.NoError(t, db.First(&before, "id = ?", otherHousehold.ID).Error)
+
 	payload := models.HouseholdInput{Name: "Stolen", Type: models.HouseholdTypeOther}
 	jsonValue, _ := json.Marshal(payload)
 	req, _ := http.NewRequest("PUT", "/households/"+otherHousehold.ID, bytes.NewBuffer(jsonValue))
@@ -463,7 +466,14 @@ func TestUpdateHouseholdCrossUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.Household
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", before.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user update must not change the household")
+	assert.Equal(t, "Not Yours", after.Name)
+	assert.Equal(t, models.HouseholdTypeFamilyUnit, after.Type)
+	assert.Equal(t, otherUser.ID, after.UserID)
 }
 
 // T3: DeleteHousehold returns 404 for unknown ID.
@@ -496,11 +506,20 @@ func TestDeleteHouseholdCrossUser(t *testing.T) {
 	otherHousehold := models.Household{UserID: otherUser.ID, Name: "Not Yours", Type: models.HouseholdTypeFamilyUnit}
 	require.NoError(t, db.Create(&otherHousehold).Error)
 
+	var before models.Household
+	require.NoError(t, db.First(&before, "id = ?", otherHousehold.ID).Error)
+
 	req, _ := http.NewRequest("DELETE", "/households/"+otherHousehold.ID, nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.Household
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", before.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user delete must not remove the household")
+	assert.Equal(t, "Not Yours", after.Name)
+	assert.Equal(t, otherUser.ID, after.UserID)
 }
 
 // T5: AddHouseholdMember returns 404 for nonexistent contact vcard_uid.

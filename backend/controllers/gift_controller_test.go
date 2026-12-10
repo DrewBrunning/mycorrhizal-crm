@@ -318,7 +318,11 @@ func TestUpdateGiftScopedToUser(t *testing.T) {
 	router.PUT("/gifts/:id", withValidated(func() any { return &models.GiftInput{} }), UpdateGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
+	// The intruder's own contact so the payload passes the per-contact
+	// ownership check — only the gift's own user_id scoping can reject it.
+	ownContact := models.Contact{UserID: user.ID, Firstname: "Mine"}
+	require.NoError(t, db.Create(&ownContact).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
@@ -326,14 +330,24 @@ func TestUpdateGiftScopedToUser(t *testing.T) {
 	othersGift := models.Gift{UserID: otherUser.ID, EntityID: othersContact.VCardUID, Description: "Secret"}
 	require.NoError(t, db.Create(&othersGift).Error)
 
-	payload := models.GiftInput{EntityID: othersContact.VCardUID, Description: "Updated secret"}
+	var before models.Gift
+	require.NoError(t, db.First(&before, "id = ?", othersGift.ID).Error)
+
+	payload := models.GiftInput{EntityID: ownContact.VCardUID, Description: "Updated secret"}
 	jsonValue, _ := json.Marshal(payload)
 	req, _ := http.NewRequest("PUT", "/gifts/"+othersGift.ID, bytes.NewBuffer(jsonValue))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code, "another user's gift must not be updatable")
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.Gift
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", before.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user update must not change the gift")
+	assert.Equal(t, "Secret", after.Description)
+	assert.Equal(t, othersContact.VCardUID, after.EntityID)
+	assert.Equal(t, otherUser.ID, after.UserID)
 }
 
 func TestUpdateGiftRejectsForeignLifeEvent(t *testing.T) {
