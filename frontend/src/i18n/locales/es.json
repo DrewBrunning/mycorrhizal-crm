@@ -1779,7 +1779,12 @@
         "submitting": "Espera...",
         "useAnotherPasskey": "Verificar con otra llave de acceso"
       },
-      "davWarning": "Si sincronizas contactos o calendarios con CardDAV/CalDAV, crea una contraseña de aplicación antes de añadir una clave de acceso. Tu contraseña de cuenta dejará de funcionar allí."
+      "davWarning": "Si sincronizas contactos o calendarios con CardDAV/CalDAV, crea una contraseña de aplicación antes de añadir una clave de acceso. Tu contraseña de cuenta dejará de funcionar allí.",
+      "reauth": {
+        "title": "Confirma que eres tú",
+        "description": "Introduce tu contraseña para añadir una llave de acceso.",
+        "descriptionWithFactor": "Introduce tu contraseña y un código actual de tu app de autenticación o un código de recuperación —o verifica con una llave de acceso que ya tengas— para añadir una llave de acceso."
+      }
     },
     "secondFactorProof": {
       "title": "Confirma que eres tú",
@@ -1787,7 +1792,8 @@
       "codeLabel": "Código de verificación",
       "confirm": "Verificar y continuar",
       "submitting": "Espera un momento...",
-      "usePasskey": "Verificar con una llave de acceso"
+      "usePasskey": "Verificar con una llave de acceso",
+      "passwordLabel": "Contraseña actual"
     },
     "deleteAccount": {
       "title": "Eliminar cuenta",
@@ -5227,5 +5233,14 @@
     "deny": "Rechazar",
     "approved": "{{name}} ha iniciado sesión. Ya puedes volver al dispositivo.",
     "denied": "Solicitud rechazada. No se ha iniciado sesión en el dispositivo."
+  },
+  "passkeyOffer": {
+    "title": "¿Iniciar sesión más rápido con una llave de acceso?",
+    "description": "La próxima vez inicia sesión con la huella, el rostro o el bloqueo de pantalla de tu dispositivo, sin contraseña. Puedes añadir o quitar llaves de acceso cuando quieras en Ajustes.",
+    "add": "Añadir una llave de acceso",
+    "notNow": "Ahora no",
+    "never": "No volver a preguntar",
+    "done": "Listo",
+    "recoveryCodes": "Llave de acceso añadida. Guarda estos códigos de recuperación en un lugar seguro: cada uno te permite iniciar sesión una vez si pierdes tu dispositivo. Solo se muestran ahora."
   }
 }

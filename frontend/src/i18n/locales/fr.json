@@ -1779,7 +1779,12 @@
         "submitting": "Veuillez patienter...",
         "useAnotherPasskey": "Vérifier plutôt avec une autre clé d'accès"
       },
-      "davWarning": "Si vous synchronisez des contacts ou des calendriers avec CardDAV/CalDAV, créez un mot de passe d'application avant d'ajouter une clé d'accès. Votre mot de passe de compte cessera d'y fonctionner."
+      "davWarning": "Si vous synchronisez des contacts ou des calendriers avec CardDAV/CalDAV, créez un mot de passe d'application avant d'ajouter une clé d'accès. Votre mot de passe de compte cessera d'y fonctionner.",
+      "reauth": {
+        "title": "Confirmez votre identité",
+        "description": "Saisissez votre mot de passe pour ajouter une clé d’accès.",
+        "descriptionWithFactor": "Saisissez votre mot de passe et un code actuel de votre application d’authentification ou un code de récupération — ou vérifiez avec une clé d’accès existante — pour ajouter une clé d’accès."
+      }
     },
     "secondFactorProof": {
       "title": "Confirmez que c'est bien vous",
@@ -1787,7 +1792,8 @@
       "codeLabel": "Code de vérification",
       "confirm": "Vérifier et continuer",
       "submitting": "Veuillez patienter...",
-      "usePasskey": "Vérifier plutôt avec une clé d'accès"
+      "usePasskey": "Vérifier plutôt avec une clé d'accès",
+      "passwordLabel": "Mot de passe actuel"
     },
     "deleteAccount": {
       "title": "Supprimer le compte",
@@ -5227,5 +5233,14 @@
     "deny": "Refuser",
     "approved": "{{name}} est connecté. Vous pouvez revenir à l'appareil.",
     "denied": "Demande refusée. L'appareil n'a pas été connecté."
+  },
+  "passkeyOffer": {
+    "title": "Se connecter plus vite avec une clé d’accès ?",
+    "description": "La prochaine fois, connectez-vous avec l’empreinte, le visage ou le verrouillage d’écran de votre appareil, sans mot de passe. Vous pouvez ajouter ou retirer des clés d’accès à tout moment dans les Paramètres.",
+    "add": "Ajouter une clé d’accès",
+    "notNow": "Pas maintenant",
+    "never": "Ne plus demander",
+    "done": "Terminé",
+    "recoveryCodes": "Clé d’accès ajoutée. Conservez ces codes de récupération en lieu sûr : chacun vous connecte une fois si vous perdez votre appareil. Ils ne sont affichés que maintenant."
   }
 }

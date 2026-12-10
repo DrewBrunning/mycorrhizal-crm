@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { getTwoFactorStatus } from '../api/users';
 import {
   type Passkey,
+  type PasskeyEnrollmentProof,
   proveWithAnyPasskey,
   proveWithOtherPasskey,
   renamePasskey,
@@ -44,8 +45,10 @@ import Surface from './Surface';
 // remove. Removal needs a live second-factor proof (ASVS 3.7.1), so it reuses
 // TwoFactorSettings' code-prompt dialog shape — with an extra "use another
 // passkey" route for accounts that have no authenticator app. Adding a passkey
-// to an account that already holds a second factor needs the same proof
-// (issue #1337); the very first factor does not.
+// re-authenticates: the account password always, plus the same live proof
+// (issue #1337) once the account already holds a second factor. The server
+// enforces both; the one-time post-login offer (PasskeyEnrollmentOffer) is the
+// only enrolment that skips them.
 export default function PasskeySettings() {
   const { t } = useTranslation();
   const { showSuccess } = useSnackbar();
@@ -90,7 +93,7 @@ export default function PasskeySettings() {
 
   // runAdd is the enrollment itself; failures propagate so the caller decides
   // where the message lands (the page alert, or the proof dialog).
-  const runAdd = async (proof?: SecondFactorProof) => {
+  const runAdd = async (proof: PasskeyEnrollmentProof) => {
     setAdding(true);
     try {
       const result = await register(name, proof);
@@ -106,39 +109,25 @@ export default function PasskeySettings() {
     }
   };
 
-  const handleAdd = async () => {
-    setError('');
-    try {
-      await runAdd();
-    } catch (err) {
-      setError(
-        isCeremonyCancelled(err)
-          ? t('settings.passkeys.cancelled')
-          : err instanceof Error && err.message
-            ? getErrorMessage(err)
-            : t('settings.passkeys.addError'),
-      );
-    }
-  };
-
   const needsProof = passkeys.length > 0 || totpEnabled;
 
   const startAdd = () => {
-    if (needsProof) {
-      setProofError('');
-      setProofOpen(true);
-      return;
-    }
-    void handleAdd();
+    setError('');
+    setProofError('');
+    setProofOpen(true);
   };
 
-  // Enrolls with a live proof. The proof dialog stays open with the failure
-  // (wrong code, cancelled prompt, browser refusal) until fixed or cancelled.
-  const submitProof = async (getProof: () => Promise<SecondFactorProof>) => {
+  // Enrolls after re-authentication. The dialog stays open with the failure
+  // (wrong password or code, cancelled prompt, browser refusal) until fixed or
+  // cancelled. A first passkey sends the password alone.
+  const submitProof = async (
+    password: string,
+    getProof: () => Promise<Partial<SecondFactorProof>>,
+  ) => {
     setProofBusy(true);
     setProofError('');
     try {
-      await runAdd(await getProof());
+      await runAdd({ current_password: password, ...(await getProof()) });
       setProofOpen(false);
     } catch (err) {
       setProofError(
@@ -146,7 +135,9 @@ export default function PasskeySettings() {
           ? t('settings.passkeys.cancelled')
           : err instanceof Error && err.message
             ? getErrorMessage(err)
-            : t('settings.passkeys.invalidProof'),
+            : needsProof
+              ? t('settings.passkeys.invalidProof')
+              : t('settings.passkeys.addError'),
       );
     } finally {
       setProofBusy(false);
@@ -356,8 +347,18 @@ export default function PasskeySettings() {
         busy={proofBusy}
         error={proofError}
         canUsePasskey={passkeys.length > 0 && supported}
-        onSubmitCode={(code) => void submitProof(async () => ({ code }))}
-        onUsePasskey={() => void submitProof(proveWithAnyPasskey)}
+        requirePassword
+        requireCode={needsProof}
+        title={t('settings.passkeys.reauth.title')}
+        description={
+          needsProof
+            ? t('settings.passkeys.reauth.descriptionWithFactor')
+            : t('settings.passkeys.reauth.description')
+        }
+        onSubmitCode={(code, password) =>
+          void submitProof(password, async () => (needsProof ? { code } : {}))
+        }
+        onUsePasskey={(password) => void submitProof(password, proveWithAnyPasskey)}
         onClose={() => setProofOpen(false)}
       />
 
