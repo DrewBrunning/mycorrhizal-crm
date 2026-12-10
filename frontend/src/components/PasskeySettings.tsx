@@ -57,7 +57,6 @@ export default function PasskeySettings() {
 
   const [name, setName] = useState('');
   const [adding, setAdding] = useState(false);
-  const [error, setError] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -112,7 +111,6 @@ export default function PasskeySettings() {
   const needsProof = passkeys.length > 0 || totpEnabled;
 
   const startAdd = () => {
-    setError('');
     setProofError('');
     setProofOpen(true);
   };
@@ -331,11 +329,6 @@ export default function PasskeySettings() {
                   {adding ? t('settings.passkeys.adding') : t('settings.passkeys.addButton')}
                 </Button>
               </Stack>
-            )}
-            {error && (
-              <Alert severity="error" sx={{ py: 0 }}>
-                {error}
-              </Alert>
             )}
           </Stack>
         )}

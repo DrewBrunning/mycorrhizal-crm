@@ -250,7 +250,7 @@ class DeviceGrantManagerTest {
         coEvery { h.api.createDeviceGrant("Tablet", null, null) } returns
             Result.success(DeviceGrantCreateResponse(id = 3, label = "Tablet", token = "tok"))
 
-        val created = h.manager.createDeviceGrant("Tablet").getOrThrow()
+        val created = h.manager.createDeviceGrant("Tablet", null).getOrThrow()
 
         assertEquals(DeviceGrantCreated(id = 3, label = "Tablet", token = "tok"), created)
     }
@@ -391,7 +391,7 @@ class DeviceGrantManagerTest {
         coEvery { h.api.createDeviceGrant("Pixel", null, null) } returns
             Result.success(DeviceGrantCreateResponse(id = 1, token = null))
 
-        val result = h.manager.createDeviceGrant("Pixel")
+        val result = h.manager.createDeviceGrant("Pixel", null)
 
         assertTrue(result.isFailure)
     }

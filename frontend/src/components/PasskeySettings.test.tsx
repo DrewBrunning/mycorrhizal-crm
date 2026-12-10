@@ -5,6 +5,7 @@ import { SnackbarProvider } from '../context/SnackbarContext';
 import {
   cancelledError,
   creationOptionsWire,
+  fakeAttestation,
   requestOptionsWire,
   stubWebAuthn,
   unstubWebAuthn,
@@ -523,4 +524,36 @@ test('a network failure during enrollment shows the localized network message', 
     await screen.findByText("Couldn't reach the server. Check your connection and try again."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument();
+});
+
+test('while the device prompt is open, Add is disabled and says it is waiting', async () => {
+  let release: () => void = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  stubWebAuthn({ create: () => pending.then(() => fakeAttestation()) });
+  mockFetch({
+    'GET /webauthn/credentials': () => ({ credentials: [] }),
+    'POST /webauthn/register/begin': () => creationOptionsWire,
+    'POST /webauthn/register/finish': () => ({
+      id: 'p1',
+      name: 'Laptop',
+      created_at: 'x',
+      recovery_codes: [],
+    }),
+  });
+  renderCard();
+  await screen.findByText('No passkeys yet.');
+
+  await addWithPassword();
+
+  const waiting = await screen.findByRole('button', {
+    name: 'Waiting for your device...',
+    hidden: true,
+  });
+  expect(waiting).toBeDisabled();
+
+  release();
+  expect(await screen.findByText('Passkey added.')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Add a passkey' })).toBeEnabled();
 });

@@ -110,8 +110,12 @@ enum class BiometricEnrollmentStatus {
 /**
  * The re-authentication enabling biometric sign-in needs outside the server's post-login window:
  * the account password, plus a live TOTP or recovery [code] when the account has TOTP on.
+ * [toString] redacts both, so the secrets cannot reach a log through string templates.
  */
-data class DeviceGrantReauth(val password: String, val code: String? = null)
+data class DeviceGrantReauth(val password: String, val code: String? = null) {
+    override fun toString(): String =
+        "DeviceGrantReauth(password=***, code=${if (code == null) "null" else "***"})"
+}
 
 /**
  * Server half of fully biometric login (issue #722). A device grant is a
@@ -124,11 +128,11 @@ interface DeviceGrantRepository {
     /**
      * POST /api/v1/auth/device/grants — enroll this device. Returns the
      * one-time plaintext grant, which the caller must store securely.
-     * [reauth] is required outside the server's post-login window.
+     * [reauth] is required outside the server's post-login window (null inside it).
      */
     suspend fun createDeviceGrant(
         label: String,
-        reauth: DeviceGrantReauth? = null
+        reauth: DeviceGrantReauth?
     ): Result<DeviceGrantCreated>
 
     /**
