@@ -89,10 +89,10 @@ func TestGetHouseholdIncludesMembers(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
-	db.Create(&household)
-	db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID, Role: models.HouseholdRoleAdult})
+	require.NoError(t, db.Create(&household).Error)
+	require.NoError(t, db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID, Role: models.HouseholdRoleAdult}).Error)
 
 	req, _ := http.NewRequest("GET", "/households/"+household.ID, nil)
 	w := httptest.NewRecorder()
@@ -140,8 +140,8 @@ func TestListHouseholds(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	db.Create(&models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit})
-	db.Create(&models.Household{UserID: user.ID, Name: "Apt 4B", Type: models.HouseholdTypeRoommates})
+	require.NoError(t, db.Create(&models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}).Error)
+	require.NoError(t, db.Create(&models.Household{UserID: user.ID, Name: "Apt 4B", Type: models.HouseholdTypeRoommates}).Error)
 
 	req, _ := http.NewRequest("GET", "/households", nil)
 	w := httptest.NewRecorder()
@@ -162,7 +162,7 @@ func TestUpdateHousehold(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	household := models.Household{UserID: user.ID, Name: "Old name", Type: models.HouseholdTypeFamilyUnit}
-	db.Create(&household)
+	require.NoError(t, db.Create(&household).Error)
 
 	payload := models.HouseholdInput{Name: "New name", Type: models.HouseholdTypeRoommates}
 	jsonValue, _ := json.Marshal(payload)
@@ -186,10 +186,10 @@ func TestDeleteHouseholdCascadesMembers(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
-	db.Create(&household)
-	db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&household).Error)
+	require.NoError(t, db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("DELETE", "/households/"+household.ID, nil)
 	w := httptest.NewRecorder()
@@ -214,9 +214,9 @@ func TestAddHouseholdMember(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
-	db.Create(&household)
+	require.NoError(t, db.Create(&household).Error)
 
 	payload := models.HouseholdMemberInput{MemberVCardUID: contact.VCardUID, Role: models.HouseholdRoleAdult}
 	jsonValue, _ := json.Marshal(payload)
@@ -239,10 +239,10 @@ func TestAddHouseholdMemberRejectsDuplicate(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
-	db.Create(&household)
-	db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&household).Error)
+	require.NoError(t, db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID}).Error)
 
 	payload := models.HouseholdMemberInput{MemberVCardUID: contact.VCardUID}
 	jsonValue, _ := json.Marshal(payload)
@@ -266,9 +266,9 @@ func TestAddHouseholdMemberRejectsContactFromAnotherUser(t *testing.T) {
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&othersContact)
+	require.NoError(t, db.Create(&othersContact).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
-	db.Create(&household)
+	require.NoError(t, db.Create(&household).Error)
 
 	payload := models.HouseholdMemberInput{MemberVCardUID: othersContact.VCardUID}
 	jsonValue, _ := json.Marshal(payload)
@@ -287,7 +287,7 @@ func TestAddHouseholdMemberRejectsAnotherUsersHousehold(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	otherHousehold := models.Household{UserID: otherUser.ID, Name: "Not Yours", Type: models.HouseholdTypeFamilyUnit}
@@ -310,10 +310,10 @@ func TestRemoveHouseholdMember(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
-	db.Create(&household)
-	db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&household).Error)
+	require.NoError(t, db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("DELETE", "/households/"+household.ID+"/members/"+contact.VCardUID, nil)
 	w := httptest.NewRecorder()
@@ -333,7 +333,7 @@ func TestRemoveHouseholdMemberNotFound(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
-	db.Create(&household)
+	require.NoError(t, db.Create(&household).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&contact).Error)
 	require.NoError(t, db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID}).Error)
@@ -364,9 +364,9 @@ func TestSuggestHouseholdRelationships(t *testing.T) {
 
 	household := models.Household{UserID: user.ID, Name: "Smith Family", Type: models.HouseholdTypeFamilyUnit}
 	require.NoError(t, db.Create(&household).Error)
-	db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: adult1.VCardUID, Role: models.HouseholdRoleAdult})
-	db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: adult2.VCardUID, Role: models.HouseholdRoleAdult})
-	db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: pet.VCardUID, Role: models.HouseholdRolePet})
+	require.NoError(t, db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: adult1.VCardUID, Role: models.HouseholdRoleAdult}).Error)
+	require.NoError(t, db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: adult2.VCardUID, Role: models.HouseholdRoleAdult}).Error)
+	require.NoError(t, db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: pet.VCardUID, Role: models.HouseholdRolePet}).Error)
 
 	req, _ := http.NewRequest("POST", "/households/"+household.ID+"/suggest-relationships", nil)
 	w := httptest.NewRecorder()
@@ -530,7 +530,7 @@ func TestAddHouseholdMemberNonexistentContact(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	household := models.Household{UserID: user.ID, Name: "Test", Type: models.HouseholdTypeFamilyUnit}
-	db.Create(&household)
+	require.NoError(t, db.Create(&household).Error)
 
 	payload := models.HouseholdMemberInput{MemberVCardUID: "00000000-0000-0000-0000-000000000000"}
 	jsonValue, _ := json.Marshal(payload)
@@ -572,10 +572,10 @@ func TestSuggestHouseholdRelationshipsOneMember(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Solo"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	household := models.Household{UserID: user.ID, Name: "Solo", Type: models.HouseholdTypeFamilyUnit}
-	db.Create(&household)
-	db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID})
+	require.NoError(t, db.Create(&household).Error)
+	require.NoError(t, db.Create(&models.HouseholdMember{HouseholdID: household.ID, UserID: user.ID, MemberVCardUID: contact.VCardUID}).Error)
 
 	req, _ := http.NewRequest("POST", "/households/"+household.ID+"/suggest-relationships", nil)
 	w := httptest.NewRecorder()

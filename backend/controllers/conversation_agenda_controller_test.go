@@ -20,7 +20,7 @@ func TestCreateConversationAgenda(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	payload := models.ConversationAgendaInput{
 		EntityID: contact.VCardUID, Content: "Ask about her mother's surgery",
@@ -47,7 +47,7 @@ func TestCreateConversationAgendaRejectsContactFromAnotherUser(t *testing.T) {
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&othersContact)
+	require.NoError(t, db.Create(&othersContact).Error)
 
 	payload := models.ConversationAgendaInput{EntityID: othersContact.VCardUID, Content: "Ask about something"}
 	jsonValue, _ := json.Marshal(payload)
@@ -66,9 +66,9 @@ func TestGetConversationAgenda(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the trip"}
-	db.Create(&item)
+	require.NoError(t, db.Create(&item).Error)
 	// A sibling item the handler must not return in its place.
 	require.NoError(t, db.Create(&models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the dog"}).Error)
 
@@ -93,9 +93,9 @@ func TestGetConversationAgendaScopedToUser(t *testing.T) {
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&othersContact)
+	require.NoError(t, db.Create(&othersContact).Error)
 	othersItem := models.ConversationAgenda{UserID: otherUser.ID, EntityID: othersContact.VCardUID, Content: "Secret"}
-	db.Create(&othersItem)
+	require.NoError(t, db.Create(&othersItem).Error)
 
 	req, _ := http.NewRequest("GET", "/conversation-agenda/"+othersItem.ID, nil)
 	w := httptest.NewRecorder()
@@ -112,10 +112,10 @@ func TestListConversationAgendaFiltersByEntityID(t *testing.T) {
 	db.First(&user)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
-	db.Create(&alice)
-	db.Create(&bob)
-	db.Create(&models.ConversationAgenda{UserID: user.ID, EntityID: alice.VCardUID, Content: "Ask Alice about her garden"})
-	db.Create(&models.ConversationAgenda{UserID: user.ID, EntityID: bob.VCardUID, Content: "Ask Bob about his new job"})
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
+	require.NoError(t, db.Create(&models.ConversationAgenda{UserID: user.ID, EntityID: alice.VCardUID, Content: "Ask Alice about her garden"}).Error)
+	require.NoError(t, db.Create(&models.ConversationAgenda{UserID: user.ID, EntityID: bob.VCardUID, Content: "Ask Bob about his new job"}).Error)
 
 	req, _ := http.NewRequest("GET", "/conversation-agenda?entity_id="+alice.VCardUID, nil)
 	w := httptest.NewRecorder()
@@ -166,9 +166,9 @@ func TestUpdateConversationAgendaPreservesDiscussedState(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the old topic"}
-	db.Create(&item)
+	require.NoError(t, db.Create(&item).Error)
 
 	now := time.Now()
 	item.DiscussedAt = &now
@@ -197,9 +197,9 @@ func TestDeleteConversationAgendaSoftDeletes(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the trip"}
-	db.Create(&item)
+	require.NoError(t, db.Create(&item).Error)
 
 	req, _ := http.NewRequest("DELETE", "/conversation-agenda/"+item.ID, nil)
 	w := httptest.NewRecorder()
@@ -223,9 +223,9 @@ func TestDiscussConversationAgendaWithoutActivity(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the garden"}
-	db.Create(&item)
+	require.NoError(t, db.Create(&item).Error)
 
 	payload := models.ConversationAgendaDiscussInput{}
 	jsonValue, _ := json.Marshal(payload)
@@ -249,11 +249,11 @@ func TestDiscussConversationAgendaWithActivity(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the house"}
-	db.Create(&item)
+	require.NoError(t, db.Create(&item).Error)
 	activity := models.Activity{UserID: user.ID, Title: "Coffee catch-up", Contacts: []models.Contact{contact}}
-	db.Create(&activity)
+	require.NoError(t, db.Create(&activity).Error)
 
 	payload := models.ConversationAgendaDiscussInput{ActivityID: &activity.ID}
 	jsonValue, _ := json.Marshal(payload)
@@ -278,14 +278,14 @@ func TestDiscussConversationAgendaRejectsForeignActivity(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the house"}
-	db.Create(&item)
+	require.NoError(t, db.Create(&item).Error)
 
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	otherActivity := models.Activity{UserID: otherUser.ID, Title: "Someone else's activity"}
-	db.Create(&otherActivity)
+	require.NoError(t, db.Create(&otherActivity).Error)
 
 	payload := models.ConversationAgendaDiscussInput{ActivityID: &otherActivity.ID}
 	jsonValue, _ := json.Marshal(payload)
@@ -310,9 +310,9 @@ func TestDiscussConversationAgendaScopedToUser(t *testing.T) {
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
-	db.Create(&othersContact)
+	require.NoError(t, db.Create(&othersContact).Error)
 	othersItem := models.ConversationAgenda{UserID: otherUser.ID, EntityID: othersContact.VCardUID, Content: "Secret"}
-	db.Create(&othersItem)
+	require.NoError(t, db.Create(&othersItem).Error)
 
 	var before models.ConversationAgenda
 	require.NoError(t, db.First(&before, "id = ?", othersItem.ID).Error)
