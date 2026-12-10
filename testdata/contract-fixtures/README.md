@@ -7,16 +7,25 @@ the fixture, pretty-printed verbatim. See `/frontend/AGENTS.md` trap #8 for the
 bug class (null-vs-absent, required-field crashes) this pins.
 
 - `contacts-list.json` — `GET /api/v1/contacts` (the `200` response example)
+- `contact-counts.json` — `GET /api/v1/contacts/counts`
 - `contact-detail.json` — `GET /api/v1/contacts/:id/detail` (web-only fixture;
   Android's `ApiClient` has no method for this composite endpoint yet)
 - `dashboard.json` — `GET /api/v1/dashboard`
-- Web-only list fixtures (Android reads fixtures by name and uses only the two
-  above): `contact-notes.json` (`GET /contacts/:id/notes`),
-  `activities-list.json` (`GET /activities`), `contact-reminders.json`
-  (`GET /contacts/:id/reminders`), `relationship-edges-list.json`
-  (`GET /relationship-edges`), `life-events-list.json` (`GET /life-events`),
-  `circles-list.json` (`GET /circles`), `tags-list.json` (`GET /tags`),
-  `occasion-events-list.json` (`GET /occasion-events`)
+- `contact-notes.json` — `GET /api/v1/contacts/:id/notes`
+- `activities-list.json` — `GET /api/v1/activities`
+- `contact-reminders.json` — `GET /api/v1/contacts/:id/reminders`
+- `relationship-edges-list.json` — `GET /api/v1/relationship-edges`
+- `life-events-list.json` — `GET /api/v1/life-events`
+- `circles-list.json` — `GET /api/v1/circles`
+- `tags-list.json` — `GET /api/v1/tags`
+- `occasion-events-list.json` — `GET /api/v1/occasion-events`
+- `health.json` / `health-embedded.json` — the two `GET /api/v1/health`
+  capability examples (full server vs embedded deployment)
+- `error-validation.json` — the `400` validation-error envelope
+  (`PUT /api/v1/contacts/:id`)
+- `error-lockout-429.json` — the account-lockout `429` body (`POST /api/v1/login`)
+- `error-412.json` — the stale-`If-Match` `412` envelope
+  (`PUT /api/v1/contacts/:id`)
 
 The field-level shape (required vs optional, nullability, enums) of these and
 every other schema is also checked at compile time: `backend/cmd/gentsapi`

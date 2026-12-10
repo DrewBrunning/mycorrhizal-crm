@@ -403,11 +403,6 @@ func TestNoteImages_ForeignDownloadAndDeleteAre404(t *testing.T) {
 	require.NoError(t, err, "a cross-user delete must not remove the image file")
 }
 
-func TestNoteNoteImageUploadBodyLimit(t *testing.T) {
-	cfg := config.Config{ImageMaxUploadMB: 20}
-	assert.Equal(t, int64(21<<20), NoteImageUploadBodyLimit(&cfg))
-}
-
 func TestNoteImageUploadBodyLimit(t *testing.T) {
 	cfg := config.Config{ImageMaxUploadMB: 20}
 	assert.Equal(t, int64(21<<20), NoteImageUploadBodyLimit(&cfg))

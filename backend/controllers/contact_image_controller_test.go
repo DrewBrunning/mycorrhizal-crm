@@ -405,11 +405,6 @@ func TestContactImages_ForeignDownloadAndDeleteAre404(t *testing.T) {
 	require.NoError(t, err, "a cross-user delete must not remove the image file")
 }
 
-func TestContactContactImageUploadBodyLimit(t *testing.T) {
-	cfg := config.Config{ImageMaxUploadMB: 20}
-	assert.Equal(t, int64(21<<20), ContactImageUploadBodyLimit(&cfg))
-}
-
 func TestContactImageUploadBodyLimit(t *testing.T) {
 	cfg := config.Config{ImageMaxUploadMB: 20}
 	assert.Equal(t, int64(21<<20), ContactImageUploadBodyLimit(&cfg))

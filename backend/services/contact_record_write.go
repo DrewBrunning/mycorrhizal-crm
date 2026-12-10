@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strconv"
 
 	"mycorrhizal/config"
@@ -178,6 +179,14 @@ func PreserveHiddenSensitiveElements(existing *models.Contact, incoming *contact
 		if !models.IsSensitiveSensitivity(a.Sensitivity) || (a.ID != "" && have[a.ID]) {
 			continue
 		}
+		// A pre-#1433 address has no element id, so there is nothing stable to
+		// match on. If the caller sent an entry with the same full component
+		// list, that is their copy of this address (perhaps with a
+		// non-identifying field edited): leave it alone instead of appending a
+		// second copy.
+		if a.ID == "" && addressComponentsPresent(incoming.Card.Addresses, a) {
+			continue
+		}
 		if addrs == nil {
 			addrs = append([]contactmodel.Address(nil), incoming.Card.Addresses...)
 		}
@@ -253,4 +262,17 @@ func SetContactFavorite(db *gorm.DB, userID, id uint, favorite bool) (*models.Co
 	}
 	contact.IsFavorite = favorite
 	return &contact, nil
+}
+
+// addressComponentsPresent reports whether any candidate carries exactly the
+// stored address's component list. It is the id-less legacy-address fallback:
+// components are the stable content of a postal address, so an edited label or
+// context still matches while a genuinely different address does not.
+func addressComponentsPresent(candidates []contactmodel.Address, stored contactmodel.Address) bool {
+	for _, c := range candidates {
+		if reflect.DeepEqual(c.Components, stored.Components) {
+			return true
+		}
+	}
+	return false
 }
