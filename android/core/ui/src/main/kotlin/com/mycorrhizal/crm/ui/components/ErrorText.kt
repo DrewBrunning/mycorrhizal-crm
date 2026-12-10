@@ -1648,6 +1648,49 @@ private fun localizedReason(reason: ErrorReason?): String? {
             R.string.error_reason_audit_undo_update_only
         )
 
+        ErrorReasonCode.AUTH_DEVICE_AUTH_PENDING -> stringResource(
+            R.string.error_reason_auth_device_auth_pending
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_SLOW_DOWN ->
+            // Seconds as a string with the SI symbol, like AUTH_ACCOUNT_LOCKED: a %d
+            // followed by a unit word trips the PluralsCandidate lint.
+            reason.int("interval")?.let {
+                stringResource(R.string.error_reason_auth_device_auth_slow_down, it.toString())
+            }
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_DENIED -> stringResource(
+            R.string.error_reason_auth_device_auth_denied
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_EXPIRED -> stringResource(
+            R.string.error_reason_auth_device_auth_expired
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_INVALID_GRANT -> stringResource(
+            R.string.error_reason_auth_device_auth_invalid_grant
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_USER_CODE_INVALID -> stringResource(
+            R.string.error_reason_auth_device_auth_user_code_invalid
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_INVALID_REQUEST -> reason.str("field")?.let {
+            stringResource(R.string.error_reason_auth_device_auth_invalid_request, it)
+        }
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_INVALID_CLIENT -> stringResource(
+            R.string.error_reason_auth_device_auth_invalid_client
+        )
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_INVALID_SCOPE -> reason.str("scope")?.let {
+            stringResource(R.string.error_reason_auth_device_auth_invalid_scope, it)
+        }
+
+        ErrorReasonCode.AUTH_DEVICE_AUTH_UNSUPPORTED_GRANT_TYPE -> stringResource(
+            R.string.error_reason_auth_device_auth_unsupported_grant_type
+        )
+
         ErrorReasonCode.AUTH_INTERACTIVE_SESSION_REQUIRED -> stringResource(
             R.string.error_reason_auth_interactive_session_required
         )

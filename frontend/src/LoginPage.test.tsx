@@ -13,6 +13,7 @@ import {
 import { useOIDCConfig } from './hooks/useOIDCConfig';
 import i18n from './i18n/config';
 import LoginPage from './LoginPage';
+import { isPasskeyOfferPending } from './passkeyOffer';
 import { expectValidAriaReferences } from './testSupport/a11y';
 import { expectNoA11yViolations } from './testSupport/axe';
 import { getTimeFormat, setTimeFormat } from './timeFormat';
@@ -402,4 +403,44 @@ test('has no structural axe violations and valid ARIA references', async () => {
   renderLogin();
   expectValidAriaReferences(document.body);
   await expectNoA11yViolations();
+});
+
+// The post-login passkey offer is queued by a password (or password + code)
+// sign-in only: a passkey sign-in already has one.
+describe('LoginPage post-login passkey offer', () => {
+  afterEach(() => sessionStorage.clear());
+
+  test('a password-only sign-in queues the offer', async () => {
+    loginUserMock.mockResolvedValue({ language: 'en' });
+    isAuthenticatedMock.mockReturnValue(true);
+    renderLogin();
+    fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: 'alice' } });
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'secret123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(isPasskeyOfferPending()).toBe(true));
+  });
+
+  test('a password + code sign-in queues the offer', async () => {
+    loginUserMock.mockResolvedValue({ two_factor_required: true });
+    login2FAMock.mockResolvedValue({ language: 'en' });
+    isAuthenticatedMock.mockReturnValue(true);
+    renderLogin();
+    fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: 'alice' } });
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'secret123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(screen.getByLabelText(/verification code/i)).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText(/verification code/i), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(isPasskeyOfferPending()).toBe(true));
+  });
+
+  test('a passkey sign-in does not queue the offer', async () => {
+    stubWebAuthn();
+    loginWithPasskeyPasswordlessMock.mockResolvedValue({ language: 'en' });
+    isAuthenticatedMock.mockReturnValue(true);
+    renderLogin();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with a passkey' }));
+    await waitFor(() => expect(isAuthenticatedMock).toHaveBeenCalled());
+    expect(isPasskeyOfferPending()).toBe(false);
+  });
 });

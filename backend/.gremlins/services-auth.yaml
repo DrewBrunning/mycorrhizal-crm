@@ -43,6 +43,7 @@ unleash:
         - ^db_integrity_service\.go$
         - ^deep_health\.go$
         - ^derived_contact_columns_service\.go$
+        - ^device_auth_service\.go$
         - ^device_grant_service\.go$
         - ^diagnostics\.go$
         - ^duplicate_service\.go$
@@ -54,6 +55,7 @@ unleash:
         - ^entity_trash\.go$
         - ^error_aggregation\.go$
         - ^etag_normalize\.go$
+        - ^fresh_login\.go$
         - ^geocoder\.go$
         - ^geocoder_client\.go$
         - ^geopulse_client\.go$

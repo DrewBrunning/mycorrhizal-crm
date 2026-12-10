@@ -56,8 +56,8 @@ var Pinned = []Pin{
 	{Filename: "contact-counts.json", Method: "GET", Path: "/contacts/counts", Status: "200"},
 	{Filename: "contact-detail.json", Method: "GET", Path: "/contacts/{id}/detail", Status: "200"},
 	{Filename: "dashboard.json", Method: "GET", Path: "/dashboard", Status: "200"},
-	// Web-only (Android's ContractFixtureTest reads fixtures by name and
-	// consumes only dashboard.json + contacts-list.json).
+	// List fixtures consumed by both client suites (Android's
+	// ContractFixtureTest reads each by name through its ApiClient method).
 	{Filename: "contact-notes.json", Method: "GET", Path: "/contacts/{id}/notes", Status: "200"},
 	{Filename: "activities-list.json", Method: "GET", Path: "/activities", Status: "200"},
 	{Filename: "contact-reminders.json", Method: "GET", Path: "/contacts/{id}/reminders", Status: "200"},
@@ -72,6 +72,12 @@ var Pinned = []Pin{
 	// named examples.
 	{Filename: "health.json", Method: "GET", Path: "/health", Status: "200", Example: "server"},
 	{Filename: "health-embedded.json", Method: "GET", Path: "/health", Status: "200", Example: "embedded"},
+	// Error envelopes (issue #3469): pin the validation, account-lockout and
+	// stale-precondition shapes ApiClient maps onto ApiError so a spec example
+	// change cannot silently break Android's error parsing.
+	{Filename: "error-validation.json", Method: "PUT", Path: "/contacts/{id}", Status: "400"},
+	{Filename: "error-lockout-429.json", Method: "POST", Path: "/login", Status: "429"},
+	{Filename: "error-412.json", Method: "PUT", Path: "/contacts/{id}", Status: "412"},
 }
 
 // FixturesDir is the shared checked-in fixture directory, repo-relative.

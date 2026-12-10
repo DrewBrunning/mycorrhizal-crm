@@ -94,10 +94,12 @@ func requireEnrollmentProof(c *gin.Context, db *gorm.DB, cfg *config.Config, waU
 }
 
 // WebAuthnRegisterBegin starts the enrollment ceremony. The optional `name`
-// (a user label like "YubiKey") is remembered and stored on finish. Once the
-// account already holds a second factor it also needs a live proof (`code` or
-// `assertion`, issue #1337); finish is only reachable through the ceremony
-// this step stores, so gating begin gates the whole enrollment.
+// (a user label like "YubiKey") is remembered and stored on finish. It needs
+// re-authentication (requireReauthentication): `current_password`, plus a live
+// proof (`code` or `assertion`, issue #1337) once the account already holds a
+// second factor — or the single-use window a fresh interactive sign-in opens
+// for the post-login offer. Finish is only reachable through the ceremony this
+// step stores, so gating begin gates the whole enrollment.
 func WebAuthnRegisterBegin(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 	cfg := currentConfig(c)
@@ -115,7 +117,7 @@ func WebAuthnRegisterBegin(c *gin.Context) {
 	}
 
 	var input struct {
-		secondFactorProofInput
+		reauthInput
 		Name string `json:"name"`
 	}
 	if c.Request.ContentLength != 0 {
@@ -132,7 +134,12 @@ func WebAuthnRegisterBegin(c *gin.Context) {
 	if name == "" {
 		name = services.DefaultCredentialLabel(c.Request.UserAgent())
 	}
-	if !requireEnrollmentProof(c, db, &cfg, waUser, input.secondFactorProofInput) {
+	// Enabling passwordless sign-in needs re-authentication (the password,
+	// plus a live proof once the account holds a second factor — issue #1337's
+	// bar), or the post-login window of a fresh interactive sign-in.
+	user := waUser.User
+	confirmedTOTP := user.TOTPEnabled && user.TOTPSecretEncrypted != nil && *user.TOTPSecretEncrypted != ""
+	if !requireReauthentication(c, db, &cfg, &user, waUser, input.reauthInput, confirmedTOTP || len(waUser.Credentials) > 0) {
 		return
 	}
 

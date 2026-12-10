@@ -89,6 +89,9 @@ const (
 	// 0030). Create/rotate/revoke record under it, mirroring the API-token
 	// events.
 	AuditEntityFeed = "feed"
+	// AuditEntityDeviceAuth is an RFC 8628 device-authorization flow (issue
+	// #3440): accept (approved), decline (denied) and create (token minted).
+	AuditEntityDeviceAuth = "device_auth"
 )
 
 // AuditEvent is one immutable create/update/delete record for an audited

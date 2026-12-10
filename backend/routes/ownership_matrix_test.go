@@ -150,6 +150,154 @@ func ownScanUUID4Fields(t *testing.T) map[string]string {
 	return out
 }
 
+// ownScanBodyIDFields parses the non-test structs in ../models and
+// ../controllers and returns "<Struct>.<Field>" → "file:line" for every field
+// whose JSON tag ends in _id/_ids and whose type is uint, []uint, string or
+// []string, including pointers and named types. It catches the numeric
+// cross-entity references and controller-local DTOs that the uuid4 scan above
+// cannot see (issue #3480).
+//
+// Anonymous structs bound in a handler have no type name. They are keyed
+// "<Handler>(anon).<Field>" so the failure still names the DTO and field; a
+// collision with another anonymous struct in the same handler gets a line
+// suffix.
+func ownScanBodyIDFields(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	seenAt := map[string]string{} // key → location, for collision suffixes
+
+	for _, dir := range []string{"../models", "../controllers"} {
+		entries, err := os.ReadDir(dir)
+		require.NoError(t, err)
+
+		type parsedFile struct {
+			name string
+			file *ast.File
+		}
+		var files []parsedFile
+		fset := token.NewFileSet()
+		named := map[string]ast.Expr{}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+				continue
+			}
+			f, perr := parser.ParseFile(fset, filepath.Join(dir, e.Name()), nil, 0)
+			require.NoErrorf(t, perr, "parsing %s/%s", dir, e.Name())
+			files = append(files, parsedFile{e.Name(), f})
+			ast.Inspect(f, func(n ast.Node) bool {
+				if ts, ok := n.(*ast.TypeSpec); ok {
+					named[ts.Name.Name] = ts.Type
+				}
+				return true
+			})
+		}
+
+		add := func(key, where string) {
+			if _, exists := seenAt[key]; exists {
+				// Two anonymous structs in one handler share a synthetic name;
+				// line-qualify the later one instead of silently overwriting.
+				key = fmt.Sprintf("%s@%s", key, strings.TrimPrefix(where, dir+"/"))
+			}
+			seenAt[key] = where
+			out[key] = where
+		}
+
+		for _, pf := range files {
+			for _, decl := range pf.file.Decls {
+				if fn, ok := decl.(*ast.FuncDecl); ok {
+					local := map[*ast.StructType]bool{}
+					ast.Inspect(fn.Body, func(n ast.Node) bool {
+						ts, ok := n.(*ast.TypeSpec)
+						if !ok {
+							return true
+						}
+						if st, ok := ts.Type.(*ast.StructType); ok {
+							local[st] = true
+							ownScanStructFields(st, fn.Name.Name+"."+ts.Name.Name, dir, pf.name, fset, named, add)
+						}
+						return true
+					})
+					ast.Inspect(fn.Body, func(n ast.Node) bool {
+						st, ok := n.(*ast.StructType)
+						if !ok || local[st] {
+							return true
+						}
+						ownScanStructFields(st, fn.Name.Name+"(anon)", dir, pf.name, fset, named, add)
+						return true
+					})
+					continue
+				}
+				gd, ok := decl.(*ast.GenDecl)
+				if !ok {
+					continue
+				}
+				for _, spec := range gd.Specs {
+					ts, ok := spec.(*ast.TypeSpec)
+					if !ok {
+						continue
+					}
+					if st, ok := ts.Type.(*ast.StructType); ok {
+						ownScanStructFields(st, ts.Name.Name, dir, pf.name, fset, named, add)
+					}
+				}
+			}
+		}
+	}
+
+	require.NotEmpty(t, out, "AST scan found zero body _id/_ids fields — the scanner is broken")
+	return out
+}
+
+// ownScanStructFields adds every _id/_ids field in st whose type (after
+// unwrapping pointers/slices and resolving package-local named types) is
+// uint or string.
+func ownScanStructFields(st *ast.StructType, keyPrefix, dir, fileName string, fset *token.FileSet, named map[string]ast.Expr, add func(key, where string)) {
+	for _, field := range st.Fields.List {
+		if field.Tag == nil || len(field.Names) == 0 {
+			continue
+		}
+		tag := reflect.StructTag(strings.Trim(field.Tag.Value, "`"))
+		jsonName := strings.Split(tag.Get("json"), ",")[0]
+		if jsonName == "" || jsonName == "-" {
+			continue
+		}
+		if !strings.HasSuffix(jsonName, "_id") && !strings.HasSuffix(jsonName, "_ids") {
+			continue
+		}
+		if !ownIsIDReferenceType(field.Type, named, map[string]bool{}) {
+			continue
+		}
+		where := fmt.Sprintf("%s/%s:%d", dir, fileName, fset.Position(field.Pos()).Line)
+		for _, name := range field.Names {
+			add(keyPrefix+"."+name.Name, where)
+		}
+	}
+}
+
+// ownIsIDReferenceType reports whether expr is uint, string, []uint, []string,
+// a pointer to one of those, or a package-local named type resolving to one.
+func ownIsIDReferenceType(expr ast.Expr, named map[string]ast.Expr, seen map[string]bool) bool {
+	switch t := expr.(type) {
+	case *ast.Ident:
+		if t.Name == "uint" || t.Name == "string" {
+			return true
+		}
+		def, ok := named[t.Name]
+		if !ok || seen[t.Name] {
+			return false
+		}
+		seen[t.Name] = true
+		return ownIsIDReferenceType(def, named, seen)
+	case *ast.StarExpr:
+		return ownIsIDReferenceType(t.X, named, seen)
+	case *ast.ArrayType:
+		return ownIsIDReferenceType(t.Elt, named, seen)
+	case *ast.ParenExpr:
+		return ownIsIDReferenceType(t.X, named, seen)
+	}
+	return false
+}
+
 // ── declared rows ─────────────────────────────────────────────────────────
 
 type ownRowKind int
@@ -157,6 +305,7 @@ type ownRowKind int
 const (
 	kindRequestDTO ownRowKind = iota // carries a live probe
 	kindModel                        // persisted-model mirror / server-generated; carries a reason
+	kindExempt                       // body/response field with no probe; carries a reasoned exemption
 )
 
 type ownRow struct {
@@ -183,6 +332,10 @@ type ownFixtures struct {
 	// Two organisations for the owner (entity merge/dismiss probes, issue #2299)
 	// and one for the victim.
 	ownerEntityID, ownerEntity2ID, victimEntityID string
+
+	// Numeric soft references (issue #3480): an activity and an agenda item.
+	ownerActivityID, victimActivityID uint
+	ownerAgendaID                     string
 }
 
 type ownHarness struct {
@@ -262,6 +415,18 @@ func ownSeed(t *testing.T, db *gorm.DB) ownFixtures {
 		return e.ID
 	}
 
+	// Numeric soft references (issue #3480): an activity and an agenda item to
+	// point a body's activity_id at, one of each per side.
+	mkActivity := func(uid uint, title string) models.Activity {
+		a := models.Activity{UserID: uid, Title: title, Date: time.Now()}
+		require.NoError(t, db.Create(&a).Error)
+		return a
+	}
+	ownerActivity := mkActivity(owner.ID, "owner activity")
+	victimActivity := mkActivity(victim.ID, "victim activity")
+	agenda := models.ConversationAgenda{UserID: owner.ID, EntityID: oc1.VCardUID, Content: "own matrix agenda"}
+	require.NoError(t, db.Create(&agenda).Error)
+
 	return ownFixtures{
 		ownerEntityID: mkEntity(owner.ID, "Owner Org A"), ownerEntity2ID: mkEntity(owner.ID, "Owner Org B"), victimEntityID: mkEntity(victim.ID, "Victim Org"),
 		ownerID: owner.ID, victimID: victim.ID, recipientID: recipient.ID,
@@ -274,6 +439,7 @@ func ownSeed(t *testing.T, db *gorm.DB) ownFixtures {
 		ownerLinkTypeID: mkLinkType(owner.ID), victimLinkTypeID: mkLinkType(victim.ID),
 		ownerFieldDefID: mkFieldDef(owner.ID, "owner_field"), victimFieldDefID: mkFieldDef(victim.ID, "victim_field"),
 		ownerEventID: mkEvent(owner.ID, "owner event"), victimEventID: mkEvent(victim.ID, "victim event"),
+		ownerActivityID: ownerActivity.ID, victimActivityID: victimActivity.ID, ownerAgendaID: agenda.ID,
 	}
 }
 
@@ -419,6 +585,41 @@ func buildBodyOwnershipTable(fx ownFixtures) map[string]ownRow {
 			h.fx.ownerC1UID, h.fx.ownerC2UID, h.fx.victimC1UID, ownNonexistentUID, http.StatusNotFound)
 	}
 
+	// contacts/merge carries numeric keep_id/merge_id (issue #3480); both rows
+	// share one probe that exercises the foreign id in each position.
+	mergeRan := false
+	mergeProbe := func(t *testing.T, h *ownHarness) {
+		if mergeRan {
+			return
+		}
+		mergeRan = true
+		body := func(keep, merge uint) string {
+			return fmt.Sprintf(`{"keep_id":%d,"merge_id":%d}`, keep, merge)
+		}
+		// The preview endpoint is the shape control: two owned contacts -> 2xx
+		// (it merely reports any scalar conflicts). The commit endpoint needs a
+		// `resolutions` map for conflicting contacts, but its ownership check
+		// (loadMergeContacts) runs before conflict resolution, so a foreign
+		// keep_id/merge_id 404s regardless — no commit control is needed.
+		st, rb := h.req(http.MethodPost, "/api/v1/contacts/merge/preview", body(h.fx.ownerC1Num, h.fx.ownerC2Num))
+		require.Truef(t, st >= 200 && st < 300, "merge/preview control (both owned) -> %d (%s); want 2xx", st, rb)
+
+		for _, path := range []string{"/api/v1/contacts/merge/preview", "/api/v1/contacts/merge"} {
+			for _, c := range []struct {
+				name        string
+				keep, merge uint
+			}{
+				{"foreign-keep", h.fx.victimC1Num, h.fx.ownerC2Num},
+				{"foreign-merge", h.fx.ownerC1Num, h.fx.victimC1Num},
+			} {
+				gs, gb := h.req(http.MethodPost, path, body(c.keep, c.merge))
+				require.Equalf(t, http.StatusNotFound, gs, "%s [%s] -> %d; want 404", path, c.name, gs)
+				code, _ := ownParseErr(gb)
+				require.Equalf(t, "NOT_FOUND", code, "%s [%s]: want NOT_FOUND, got %q", path, c.name, code)
+			}
+		}
+	}
+
 	// entity_a/entity_b of a suggestion dismissal share one endpoint; the pair
 	// probe covers both positions, so it runs once (issue #2299).
 	dismissRan := false
@@ -434,7 +635,7 @@ func buildBodyOwnershipTable(fx ownFixtures) map[string]ownRow {
 			h.fx.ownerEntityID, h.fx.ownerEntity2ID, h.fx.victimEntityID, ownNonexistentUID, http.StatusNotFound)
 	}
 
-	return map[string]ownRow{
+	table := map[string]ownRow{
 		"EntityDismissInput.EntityA": dto(dismissProbe),
 		"EntityDismissInput.EntityB": dto(dismissProbe),
 		// The merge consumes the loser, so the control probe is skipped; the
@@ -728,6 +929,128 @@ func buildBodyOwnershipTable(fx ownFixtures) map[string]ownRow {
 		"AcceptHouseholdSuggestionInput.MemberVCardUIDs":  dto(ownHouseholdSuggestionProbe("/api/v1/households/suggestions/accept")),
 		"DismissHouseholdSuggestionInput.MemberVCardUIDs": dto(ownHouseholdSuggestionProbe("/api/v1/households/suggestions/dismiss")),
 
+		// ── numeric _id / _ids body references (issue #3480) ────────────────
+		"ActivityInput.ContactIDs": dto(func(t *testing.T, h *ownHarness) {
+			// contact_ids[] is a list of numeric Contact ids; the shared write
+			// service resolves every one against user_id and 404s the whole
+			// request if any is foreign, exactly like a nonexistent one.
+			h.assertMasked(http.MethodPost, "/api/v1/activities",
+				func(uid string) string {
+					return fmt.Sprintf(`{"title":"ownership probe","date":%s,"contact_ids":[%s]}`,
+						jstr(time.Now().UTC().Format(time.RFC3339)), uid)
+				},
+				fmt.Sprint(h.fx.ownerC1Num), fmt.Sprint(h.fx.victimC1Num), "999999999", http.StatusNotFound, false)
+		}),
+		"ConversationAgendaDiscussInput.ActivityID": dto(func(t *testing.T, h *ownHarness) {
+			h.assertMasked(http.MethodPatch, "/api/v1/conversation-agenda/"+h.fx.ownerAgendaID+"/discuss",
+				func(uid string) string { return fmt.Sprintf(`{"activity_id":%s}`, uid) },
+				fmt.Sprint(h.fx.ownerActivityID), fmt.Sprint(h.fx.victimActivityID), "999999999", http.StatusNotFound, false)
+		}),
+		"GiftInput.ActivityID": dto(func(t *testing.T, h *ownHarness) {
+			h.assertMasked(http.MethodPost, "/api/v1/gifts",
+				func(uid string) string {
+					return fmt.Sprintf(`{"entity_id":%s,"description":"probe","activity_id":%s}`, jstr(h.fx.ownerC1UID), uid)
+				},
+				fmt.Sprint(h.fx.ownerActivityID), fmt.Sprint(h.fx.victimActivityID), "999999999", http.StatusNotFound, false)
+		}),
+		"ContactActivitiesInput.ActivityIDs": dto(func(t *testing.T, h *ownHarness) {
+			// This route is per-activity partial-success: a foreign activity is
+			// reported "not_found" in the results array, not a request 404. The
+			// foreign and nonexistent ids must produce the same status, and the
+			// victim's activity must gain no membership for the caller's contact.
+			post := func(id string) (int, string) {
+				return h.req(http.MethodPost, fmt.Sprintf("/api/v1/contacts/%d/activities", h.fx.ownerC1Num),
+					fmt.Sprintf(`{"activity_ids":[%s]}`, id))
+			}
+			st, rb := post(fmt.Sprint(h.fx.ownerActivityID))
+			require.Equalf(t, http.StatusOK, st, "control probe -> %d (%s); want 200", st, rb)
+			require.Contains(t, rb, `"status":"added"`, "control probe did not add the owned activity")
+
+			foreignSt, foreignBody := post(fmt.Sprint(h.fx.victimActivityID))
+			missingSt, missingBody := post("999999999")
+			require.Equalf(t, http.StatusOK, foreignSt, "foreign activity_id -> %d; want 200 partial-success", foreignSt)
+			require.Equalf(t, foreignSt, missingSt, "foreign activity_id -> %d but nonexistent -> %d (status is an existence oracle)", foreignSt, missingSt)
+			require.Contains(t, foreignBody, `"status":"not_found"`, "foreign activity_id was not reported not_found")
+			require.Contains(t, missingBody, `"status":"not_found"`, "nonexistent activity_id was not reported not_found")
+			var n int64
+			require.NoError(t, h.db.Table("activity_contacts").
+				Where("activity_id = ? AND contact_id = ?", h.fx.victimActivityID, h.fx.ownerC1Num).Count(&n).Error)
+			require.Zerof(t, n, "foreign activity_id created %d activity_contacts rows", n)
+		}),
+		"EntityFromContactsGroup.ContactIDs": dto(func(t *testing.T, h *ownHarness) {
+			// contact_ids[] is re-derived server-side from the caller's own
+			// persisted org values. Another user's numeric contact id is skipped
+			// as contact_not_in_group, the same as a nonexistent id, and writes
+			// nothing.
+			mkOrgContact := func(first, orgName string) models.Contact {
+				c := models.Contact{UserID: h.fx.ownerID, Firstname: first}
+				c.Card.Organizations = []contactmodel.Organization{{ID: "org-" + first, Name: orgName}}
+				models.ApplyRecordToContact(&c, &contactmodel.Record{Card: c.Card}, "")
+				c.Firstname = first
+				require.NoError(t, h.db.Create(&c).Error)
+				return c
+			}
+			post := func(orgName string, ids ...uint) (int, models.EntityFromContactsResponse) {
+				parts := make([]string, len(ids))
+				for i, id := range ids {
+					parts[i] = fmt.Sprint(id)
+				}
+				st, body := h.req(http.MethodPost, "/api/v1/entities/from-contacts",
+					fmt.Sprintf(`{"kind":"organisation","groups":[{"key":%s,"role":"employee","contact_ids":[%s]}]}`,
+						jstr("org:"+services.OrganisationComparisonKey(orgName)), strings.Join(parts, ",")))
+				var out models.EntityFromContactsResponse
+				_ = json.Unmarshal([]byte(body), &out)
+				return st, out
+			}
+
+			controlOrg := "Own Matrix Scanner Control Org"
+			owned := mkOrgContact("OwnMatrixScannerOwned", controlOrg)
+			st, out := post(controlOrg, owned.ID)
+			require.Equalf(t, http.StatusCreated, st, "control probe -> %d", st)
+			require.Lenf(t, out.Created, 1, "control probe created %d entities; want 1", len(out.Created))
+
+			// Separate groups for the two negative cases: the control group has
+			// already been consumed into a link, so reusing its key would report
+			// group_not_found before contact ids are ever considered.
+			foreignOrg := "Own Matrix Scanner Foreign Org"
+			mkOrgContact("OwnMatrixScannerForeign", foreignOrg)
+			missingOrg := "Own Matrix Scanner Missing Org"
+			mkOrgContact("OwnMatrixScannerMissing", missingOrg)
+
+			fSt, fOut := post(foreignOrg, h.fx.victimC1Num)
+			mSt, mOut := post(missingOrg, 999999999)
+			require.Equalf(t, http.StatusCreated, fSt, "foreign contact_id -> %d; want a 201 per-group skip", fSt)
+			require.Equalf(t, fSt, mSt, "foreign contact_id -> %d but nonexistent -> %d (status is an existence oracle)", fSt, mSt)
+			require.Emptyf(t, fOut.Created, "a foreign contact_id created an entity")
+			require.Emptyf(t, mOut.Created, "a nonexistent contact_id created an entity")
+			require.Lenf(t, fOut.Skipped, 1, "foreign contact_id skipped %d groups; want 1", len(fOut.Skipped))
+			require.Lenf(t, mOut.Skipped, 1, "nonexistent contact_id skipped %d groups; want 1", len(mOut.Skipped))
+			require.Equalf(t, "contact_not_in_group", fOut.Skipped[0].Reason, "foreign contact_id reason = %q", fOut.Skipped[0].Reason)
+			require.Equalf(t, fOut.Skipped[0].Reason, mOut.Skipped[0].Reason,
+				"foreign vs nonexistent contact_id reasons differ (%q vs %q) — existence oracle", fOut.Skipped[0].Reason, mOut.Skipped[0].Reason)
+			var victimLinks int64
+			require.NoError(t, h.db.Model(&models.ContactEntityLink{}).Where("contact_vcard_uid = ?", h.fx.victimC1UID).Count(&victimLinks).Error)
+			require.Zerof(t, victimLinks, "a foreign contact_id wrote %d links", victimLinks)
+		}),
+		"NoteInput.ContactID": dto(func(t *testing.T, h *ownHarness) {
+			h.assertMasked(http.MethodPost, "/api/v1/notes",
+				func(uid string) string {
+					return fmt.Sprintf(`{"content":"probe","date":%s,"contact_id":%s}`,
+						jstr(time.Now().UTC().Format(time.RFC3339)), uid)
+				},
+				fmt.Sprint(h.fx.ownerC1Num), fmt.Sprint(h.fx.victimC1Num), "999999999", http.StatusNotFound, false)
+		}),
+		"ShareGrantInput.EntityID": dto(func(t *testing.T, h *ownHarness) {
+			h.assertMasked(http.MethodPost, "/api/v1/share-grants",
+				func(uid string) string {
+					return fmt.Sprintf(`{"to_user_id":%d,"entity_type":"contact","entity_id":%s,"sections":["emails"]}`,
+						h.fx.recipientID, jstr(uid))
+				},
+				h.fx.ownerC1UID, h.fx.victimC1UID, ownNonexistentUID, http.StatusNotFound, false)
+		}),
+		"ContactMergeRequest.KeepID":  dto(mergeProbe),
+		"ContactMergeRequest.MergeID": dto(mergeProbe),
+
 		"LinkFieldTypeReorderInput.Order": dto(func(t *testing.T, h *ownHarness) {
 			// order[] is a set of the caller's own LinkFieldType ids; a
 			// foreign or nonexistent id fails validation identically (400,
@@ -767,7 +1090,269 @@ func buildBodyOwnershipTable(fx ownFixtures) map[string]ownRow {
 		"RelationshipEdge.TargetID":            model("persisted-model mirror of RelationshipEdgeInput.TargetID — covered above."),
 		"ReachOutSuggestion.ContactVCardUID":   model("server-generated row; the only endpoint (POST /reach-out-suggestions/:id/dismiss) carries the id in the path — covered by authorization_matrix_test.go."),
 	}
+
+	for key, reason := range ownBodyFieldExemptions {
+		if _, exists := table[key]; exists {
+			panic("ownership matrix: field " + key + " has both a probe and a reasoned exemption")
+		}
+		table[key] = ownRow{kind: kindExempt, reason: reason}
+	}
+	return table
 }
+
+// ownReason* are shared per-category exemption texts. A field still gets its
+// own table row (and therefore its own stale detection); the shared text keeps
+// the many persisted-model and response-DTO rows readable. A reason must say
+// why the value cannot be a foreign-row ownership reference, not merely that
+// no probe was written.
+const (
+	ownReasonAccountBundle = "account-bundle export/import mirror (models/account_bundle.go): serialized only from the caller's own scoped rows; the bundle importer re-creates rows under the importing user. Never bound from a REST request body."
+	ownReasonModel         = "persisted GORM column: written server-side from the authenticated caller's scope (user_id or the owning contact/entity); reads and writes are scoped at the data-access boundary. Not a request-body field."
+	ownReasonResponse      = "response DTO: populated server-side from rows already scoped to the caller; never read from a request body, so it cannot carry a foreign id into a write."
+	ownReasonSessionID     = "server-issued opaque import-session handle. The import session store resolves it for the current user only; a foreign or unknown handle is the same not-found/validation failure and grants no access."
+	ownReasonExternalID    = "external-system identifier (source system or credential), not a local rows.id reference; stored and looked up only under the caller's user_id."
+	ownReasonRecipientID   = "user id naming the other party (share recipient or blocked sender): intentionally not an owned row, set server-side or validated to exist, and never used to scope the caller's own data."
+)
+
+// ownBodyFieldExemptions classifies every scanned _id/_ids field that carries
+// no live body probe. Fields that ARE ownership-sensitive request references
+// get a kindRequestDTO row in buildBodyOwnershipTable above instead.
+var ownBodyFieldExemptions = func() map[string]string {
+	m := map[string]string{}
+	add := func(reason string, keys ...string) {
+		for _, key := range keys {
+			if _, exists := m[key]; exists {
+				panic("ownership matrix: duplicate reasoned exemption for " + key)
+			}
+			m[key] = reason
+		}
+	}
+
+	add(ownReasonAccountBundle,
+		"AccountBundleAgendaItem.EntityID",
+		"AccountBundleAttendee.EntityID",
+		"AccountBundleCadencePolicy.EntityID",
+		"AccountBundleDataDecayPolicy.EntityID",
+		"AccountBundleEntityFieldValue.EntityID",
+		"AccountBundleEntityFieldValue.FieldDefinitionID",
+		"AccountBundleEntityLink.EntityID",
+		"AccountBundleFieldValue.EntityID",
+		"AccountBundleFieldValue.FieldDefinitionID",
+		"AccountBundleGift.EntityID",
+		"AccountBundleGift.LifeEventID",
+		"AccountBundleLifeEvent.EntityID",
+		"AccountBundleLifeEvent.RelatedEntityIDs",
+		"AccountBundleOccasion.EntityID",
+		"AccountBundleOccasion.LinkedLifeEventID",
+		"AccountBundlePreference.EntityID",
+		"AccountBundleRelationship.SourceID",
+		"AccountBundleRelationship.TargetID",
+		"AccountBundleReminder.LifeEventID",
+		"AccountBundleReminder.OccasionObligationID",
+	)
+
+	add("RFC 8628 public-client label (a printascii string, not a row id): the device-authorization endpoints are unauthenticated, never resolve it to a stored row, and only echo or equality-compare it against the flow it belongs to. Possession of the device_code authorizes the poll (models/dtos.go DeviceAuth*).",
+		"DeviceAuthStartInput.ClientID",
+		"DeviceAuthTokenInput.ClientID",
+		"DeviceAuthVerifyResponse.ClientID",
+	)
+
+	add("response-only: the id of the API token the approved device flow just minted for its approver, returned once to the holder of the device_code. Never read from a request body.",
+		"DeviceAuthTokenResponse.TokenID",
+	)
+
+	add(ownReasonModel,
+		"ActivityImage.ActivityID",
+		"AuditEvent.EntityID",
+		"CalendarEventLink.ActivityID",
+		"CalendarEventLink.SubscriptionID",
+		"CardDAVSyncScope.DefaultCircleID",
+		"CardDAVSyncScopeCircle.CircleID",
+		"CircleMember.CircleID",
+		"Contact.MainImageID",
+		"ContactDeletionSnapshot.ContactID",
+		"ContactEntityLink.EntityID",
+		"ContactShare.FromUserID",
+		"ContactSyncConflict.ContactID",
+		"ContactSyncConflict.SubscriptionID",
+		"ContactSyncLink.ContactID",
+		"ContactSyncLink.SubscriptionID",
+		"ContactTag.TagID",
+		"ConversationAgenda.ActivityID",
+		"EntityDeletionSnapshot.DeletionBatchID",
+		"EntityDeletionSnapshot.EntityID",
+		"ExternalActivity.ExternalID",
+		"ExternalIdentity.ExternalID",
+		"Feed.EntityID",
+		"FieldValue.FieldDefinitionID",
+		"Gift.ActivityID",
+		"HouseholdMember.HouseholdID",
+		"IdempotencyKey.UserID",
+		"ImportRun.UserID",
+		"LifeEvent.RelatedEntityIDs",
+		"LifeEventSuggestion.EntityID",
+		"LifeEventSuggestion.SourceEntryID",
+		"LifeEventSuggestionResolution.EntityID",
+		"LifeEventSuggestionResolution.SourceEntryID",
+		"MCPToolCall.APITokenID",
+		"MCPToolCall.RequestID",
+		"Note.ContactID",
+		"NoteImage.NoteID",
+		"NotificationDelivery.ReminderID",
+		"OccasionEventAttendee.EventID",
+		"ReachOutSuggestion.AuditEventID",
+		"ReachOutSuggestion.ReminderID",
+		"ReminderCompletion.ContactID",
+		"ReminderCompletion.ReminderID",
+		"ShareGrant.EntityID",
+		"ShareGrant.FromUserID",
+		"SystemEvent.CorrelationID",
+		"SystemEvent.UserID",
+	)
+
+	add(ownReasonResponse,
+		"ActivityImageDTO.ActivityID",
+		"AddContactToActivities.result.ActivityID",
+		"AuditChainGap.EventID",
+		"Birthday.ContactID",
+		"BriefingRelationship.OtherPartyContactID",
+		"CardDAVSyncScopePreviewResponse.CircleIDs",
+		"CardDAVSyncScopeResponse.CircleIDs",
+		"CardDAVSyncScopeResponse.DefaultCircleID",
+		"ContactBriefing.ContactID",
+		"ContactEntityLinkAdoptResponse.ElementID",
+		"ContactEntityLinkResponse.EntityID",
+		"ContactImageDTO.ContactID",
+		"ContactMapPoint.AddressID",
+		"ContactMapPoint.ContactID",
+		"ContactMergePreviewResponse.KeepID",
+		"ContactMergePreviewResponse.MergeID",
+		"ContactRecordResponse.MainImageID",
+		"ContactScoreResponse.ContactID",
+		"ContactSyncConflictResponse.ContactID",
+		"ContactTargetClosenessResponse.ContactID",
+		"DashboardOverdueCadence.ContactID",
+		"DashboardOverdueDataDecay.ContactID",
+		"DiscoveredProperty.MatchedDefinitionID",
+		"DuplicateMatch.ExistingContactID",
+		"EntityContactLink.ContactID",
+		"EntityContactLink.LinkID",
+		"EntityFromContactsSkip.ContactID",
+		"EntityMergeDemotion.LinkID",
+		"EntityMergeResponse.LoserID",
+		"EntityValueGroup.ExistingEntityID",
+		"EntityValueGroupContact.ContactID",
+		"FieldDefinitionMigrationPreview.SampleDroppedEntityIDs",
+		"FieldDefinitionMigrationPreview.SampleMigratedEntityIDs",
+		"GiftShoppingItem.ContactID",
+		"GiftShoppingItem.LinkedGiftID",
+		"GiftShoppingItem.ObligationID",
+		"GraphChain.TargetID",
+		"GraphChainStep.ContactID",
+		"ImmichPersonSummary.LatestAssetID",
+		"ImportPreviewResponse.SessionID",
+		"ImportUploadResponse.SessionID",
+		"InviteeSuggestion.ContactID",
+		"InviteeSuggestion.EntityID",
+		"LossReport.ContactID",
+		"MCPToolCallItem.APITokenID",
+		"MCPToolCallItem.RequestID",
+		"NoteImageDTO.NoteID",
+		"OccasionEventAttendeeView.ContactID",
+		"OccasionEventAttendeeView.EntityID",
+		"OccasionEventAttendeeView.EventID",
+		"ReachOutSuggestionResponse.ContactID",
+		"TrashRevokedShareGrant.ToUserID",
+		"UpcomingOccasion.ContactID",
+		"WebhookDeliveryResponse.WebhookID",
+	)
+
+	add(ownReasonSessionID,
+		"ImportCancelRequest.SessionID",
+		"ImportConfirmRequest.SessionID",
+		"ImportPreviewRequest.SessionID",
+		"MeerkatConnectResponse.SessionID",
+		"MeerkatFetchRequest.SessionID",
+		"MeerkatUploadResponse.SessionID",
+		"MonicaConnectResponse.SessionID",
+		"MonicaFetchRequest.SessionID",
+		"MycorrhizalFetchRequest.SessionID",
+		"MycorrhizalUploadResponse.SessionID",
+		"SourceImportConfirmRequest.SessionID",
+		"SourceImportPreviewResponse.SessionID",
+		"SourceImportStatus.SessionID",
+	)
+
+	add(ownReasonExternalID,
+		"ExternalActivityInput.ExternalID",
+		"ExternalIdentityInput.ExternalID",
+		"ImportSourceLink.ExternalID",
+		"LifeEventSuggestionResolutionInput.SourceEntryID",
+		"LinkImmichContact(anon).PersonID",
+		"LinkPaperlessContact(anon).DocumentID",
+		"LinkSeafileContact(anon).RepoID",
+		"LinkWebDAVContact(anon).FileID",
+		"WebAuthnProofBegin(anon).ExcludeID",
+	)
+
+	add(ownReasonRecipientID,
+		"ContactShare.ToUserID",
+		"ContactShareInput.ToUserID",
+		"ShareBlock.BlockedUserID",
+		"ShareBlock.BlockerUserID",
+		"ShareBlockInput.UserID",
+		"ShareGrant.ToUserID",
+		"ShareGrantInput.ToUserID",
+	)
+
+	add("optional soft reference on the reminder/life-event row; it grants no access and is not resolved as an authorization boundary (the row is still scoped by its own user_id).",
+		"Reminder.LifeEventID",
+		"Reminder.OccasionObligationID",
+		"LifeEventInput.RelatedEntityIDs",
+	)
+	add("reminder contact link: on create the handler overwrites it from the owned contact in the path; on update it loads the contact with user_id scoping before saving (controllers/reminder_controller.go). Derived/validated, so no separate probe.",
+		"Reminder.ContactID",
+	)
+	add("import service resolves every id against the caller's own circles/tags/field definitions; an unknown or foreign id is a 400 and no foreign row is written.",
+		"ImportConfirmRequest.AssignCircleIDs",
+		"ImportConfirmRequest.AssignTagIDs",
+		"ImportFieldMapping.FieldDefinitionID",
+		"ImportPreviewRequest.AssignCircleIDs",
+		"ImportPreviewRequest.AssignTagIDs",
+	)
+	add("CustomFieldService.ReplaceFieldValues loads definitions with WHERE user_id = ?; a foreign id is the same 400 as an unknown one before any write (services/custom_field_lifecycle_service.go).",
+		"FieldValueInput.FieldDefinitionID",
+	)
+	add("handler loads the entity with WHERE id = ? AND user_id = ? (loadOwnedEntity) before using it; a foreign id is the same 404 as an unknown one.",
+		"ContactEntityLinkInput.EntityID",
+		"ContactEntityLinkFromExistingInput.EntityID",
+	)
+	add("suggestion source is recomputed server-side for the owned contact and source kind; SourceID is matched against the caller's own relationship/household data, never used to load a foreign row (services/contact_address_suggestion.go).",
+		"ApplyContactAddressSuggestionInput.SourceID",
+	)
+	add("contact-image routes always run loadOwnedContact first, then the image service scopes the numeric id by userID and the owned contact/owner ref (services/image_service.go Get; contact_image_service.go AdoptImageIntoContact). A foreign image/source id is the same 404 as an unknown one.",
+		"PutContactMainImage(anon).ImageID",
+		"AdoptContactImage(anon).ImageID",
+		"AdoptContactImage(anon).SourceID",
+	)
+	add("MCP activity body shares services.CreateActivity/UpdateActivity with the REST DTO, including the user_id-scoped contact_ids check covered by ActivityInput.ContactIDs above.",
+		"mcpActivityBody.ContactIDs",
+	)
+	add("sole-admin promotion target on self-delete: the handler restricts it to the instance's other user rows (soleAdminPromotionCandidates), not to any row the caller owns.",
+		"deleteOwnAccountInput.PromoteUserID",
+	)
+	add("notification channel/device id belonging to the authenticated user; the service looks the target up under the current user's notification registrations, so a foreign id is the same 404 as an unknown one.",
+		"ReenableNotificationChannelRequest.TargetID",
+	)
+	add("audit-chain hash canonicalization: internal server-serialized content used only to verify the chain, never a request body.",
+		"auditChainContent.EntityID",
+		"auditChainContent.UserID",
+	)
+	add("log/job correlation token generated server-side; opaque, not a row reference.",
+		"JobRun.CorrelationID",
+	)
+	return m
+}()
 
 // ownHouseholdSuggestionProbe builds the probe for the accept/dismiss
 // address-household-suggestion endpoints: both take member_vcard_uids[] (min
@@ -843,7 +1428,16 @@ func TestBodyOwnershipMatrix(t *testing.T) {
 	table := buildBodyOwnershipTable(fx)
 
 	// ── completeness guard (bidirectional) ────────────────────────────────
+	// Union the two scanners: uuid4 validation tags cover string UIDs whose
+	// JSON key is not *_id (vcard_uid, uid_a, order, …), and the body scanner
+	// covers numeric/string *_id/_ids fields in models AND controllers,
+	// including controller-local anonymous DTOs.
 	scanned := ownScanUUID4Fields(t)
+	for key, where := range ownScanBodyIDFields(t) {
+		if _, ok := scanned[key]; !ok {
+			scanned[key] = where
+		}
+	}
 
 	var missing, stale []string
 	for key, where := range scanned {
@@ -859,19 +1453,19 @@ func TestBodyOwnershipMatrix(t *testing.T) {
 	sort.Strings(missing)
 	sort.Strings(stale)
 	require.Emptyf(t, missing,
-		"models struct fields carry a uuid4 validate tag but have no ownership row — declare each in buildBodyOwnershipTable "+
-			"(a kindRequestDTO row with a probe, or a kindModel row with a reason):\n  %s", strings.Join(missing, "\n  "))
+		"struct fields in models or controllers carry a uuid4 tag or a body-carried _id/_ids reference but have no ownership row — declare each in buildBodyOwnershipTable "+
+			"(a kindRequestDTO row with a probe, or a kindModel/kindExempt row with a written reason):\n  %s", strings.Join(missing, "\n  "))
 	require.Emptyf(t, stale,
-		"ownership rows with no matching uuid4 field in package models (renamed or removed?):\n  %s", strings.Join(stale, "\n  "))
+		"ownership rows with no matching uuid4 or _id/_ids field in packages models/controllers (renamed or removed?):\n  %s", strings.Join(stale, "\n  "))
 
 	// ── per-row shape ────────────────────────────────────────────────────
 	for key, row := range table {
 		switch row.kind {
 		case kindRequestDTO:
 			require.NotNilf(t, row.probe, "request-DTO row %q has no probe", key)
-		case kindModel:
-			require.Nilf(t, row.probe, "model-mirror row %q must not carry a probe", key)
-			require.NotEmptyf(t, row.reason, "model-mirror row %q needs a reason explaining why no body probe applies", key)
+		case kindModel, kindExempt:
+			require.Nilf(t, row.probe, "reasoned row %q must not carry a probe", key)
+			require.NotEmptyf(t, row.reason, "reasoned row %q needs a reason explaining why no body probe applies", key)
 		}
 	}
 
@@ -891,34 +1485,4 @@ func TestBodyOwnershipMatrix(t *testing.T) {
 		})
 	}
 
-	// ── contacts/merge — numeric keep_id/merge_id, so not anchored by a
-	// uuid4 field, but the same two-contact argument-order concern applies. ─
-	t.Run("contacts/merge argument order", func(t *testing.T) {
-		hh := &ownHarness{t: t, router: router, db: db, token: ownerJWT, fx: fx}
-		body := func(keep, merge uint) string {
-			return fmt.Sprintf(`{"keep_id":%d,"merge_id":%d}`, keep, merge)
-		}
-		// The preview endpoint is the shape control: two owned contacts -> 2xx
-		// (it merely reports any scalar conflicts). The commit endpoint needs a
-		// `resolutions` map for conflicting contacts, but its ownership check
-		// (loadMergeContacts) runs before conflict resolution, so a foreign
-		// keep_id/merge_id 404s regardless — no commit control is needed.
-		st, rb := hh.req(http.MethodPost, "/api/v1/contacts/merge/preview", body(fx.ownerC1Num, fx.ownerC2Num))
-		require.Truef(t, st >= 200 && st < 300, "merge/preview control (both owned) -> %d (%s); want 2xx", st, rb)
-
-		for _, path := range []string{"/api/v1/contacts/merge/preview", "/api/v1/contacts/merge"} {
-			for _, c := range []struct {
-				name        string
-				keep, merge uint
-			}{
-				{"foreign-keep", fx.victimC1Num, fx.ownerC2Num},
-				{"foreign-merge", fx.ownerC1Num, fx.victimC1Num},
-			} {
-				gs, gb := hh.req(http.MethodPost, path, body(c.keep, c.merge))
-				require.Equalf(t, http.StatusNotFound, gs, "%s [%s] -> %d; want 404", path, c.name, gs)
-				code, _ := ownParseErr(gb)
-				require.Equalf(t, "NOT_FOUND", code, "%s [%s]: want NOT_FOUND, got %q", path, c.name, code)
-			}
-		}
-	})
 }

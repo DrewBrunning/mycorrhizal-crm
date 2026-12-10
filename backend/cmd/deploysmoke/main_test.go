@@ -186,6 +186,8 @@ func (s *stubServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.wellKnown(w, "/caldav/")
 	case r.Method == http.MethodGet && p == "/.well-known/assetlinks.json":
 		s.assetLinks(w)
+	case r.Method == http.MethodGet && p == "/.well-known/oauth-authorization-server":
+		s.oauthMetadata(w)
 	case r.Method == http.MethodPost && p == "/mcp":
 		s.mcp(w)
 	default:
@@ -433,6 +435,39 @@ func (s *stubServer) assetLinks(w http.ResponseWriter) {
 	}
 }
 
+// oauthMetadata models GET /.well-known/oauth-authorization-server (RFC 8414
+// metadata for the RFC 8628 device flow, issue #3440). The default is the
+// backend's 404 for a non-https FRONTEND_URL (the smoke stack); the
+// "oauthmeta-enabled" fault is the https 200 JSON; the rest are the
+// misconfigurations the step must catch.
+func (s *stubServer) oauthMetadata(w http.ResponseWriter) {
+	const good = `{"issuer":"https://crm.example.com","device_authorization_endpoint":"https://crm.example.com/api/v1/device-auth","token_endpoint":"https://crm.example.com/api/v1/device-auth/token","grant_types_supported":["urn:ietf:params:oauth:grant-type:device_code"],"response_types_supported":[],"token_endpoint_auth_methods_supported":["none"],"scopes_supported":["api:read"]}`
+	switch s.fault {
+	case "oauthmeta-enabled":
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write([]byte(good))
+	case "oauthmeta-spa":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte("<!doctype html><html></html>"))
+	case "oauthmeta-redirect":
+		w.Header().Set("Location", "/somewhere")
+		w.WriteHeader(http.StatusMovedPermanently)
+	case "oauthmeta-500":
+		w.WriteHeader(http.StatusInternalServerError)
+	case "oauthmeta-notjson":
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte("{not json"))
+	case "oauthmeta-noendpoint":
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"issuer":"https://crm.example.com","token_endpoint":"https://crm.example.com/api/v1/device-auth/token"}`))
+	case "oauthmeta-foreign-endpoint":
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"issuer":"https://crm.example.com","device_authorization_endpoint":"https://evil.example.net/api/v1/device-auth","token_endpoint":"https://crm.example.com/api/v1/device-auth/token"}`))
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
 // mcp models POST /mcp behind the shipped nginx (issue #1441). The default is a
 // healthy MCP tools/list result; the faults model the misconfigurations the
 // step must catch (the SPA answering instead of the backend, the go-sdk
@@ -535,6 +570,16 @@ func TestRun_AssetLinksEnabledPasses(t *testing.T) {
 	}
 }
 
+// An https instance's backend (200 metadata JSON) passes the RFC 8414 step;
+// the default stub above is the non-https 404.
+func TestRun_OAuthMetadataEnabledPasses(t *testing.T) {
+	srv := newStubServer(t, "oauthmeta-enabled")
+	defer srv.Close()
+	if err := run(smokeConfig{baseURL: srv.URL}); err != nil {
+		t.Fatalf("run() = %v, want nil", err)
+	}
+}
+
 func TestRun_DegradedDeepHealthStillPasses(t *testing.T) {
 	// A brand-new install commonly reports /health = "degraded" (e.g. the
 	// restore drill has no prior backup yet). It is still 200 and the CRM is
@@ -609,6 +654,12 @@ func TestRun_StepFailures(t *testing.T) {
 		{"assetlinks-notjson", "assetlinks-not-spa"},
 		{"assetlinks-empty", "assetlinks-not-spa"},
 		{"assetlinks-wrongshape", "assetlinks-not-spa"},
+		{"oauthmeta-spa", "oauth-metadata-not-spa"},
+		{"oauthmeta-redirect", "oauth-metadata-not-spa"},
+		{"oauthmeta-500", "oauth-metadata-not-spa"},
+		{"oauthmeta-notjson", "oauth-metadata-not-spa"},
+		{"oauthmeta-noendpoint", "oauth-metadata-not-spa"},
+		{"oauthmeta-foreign-endpoint", "oauth-metadata-not-spa"},
 		{"mcp-spa-html", "mcp-endpoint"},
 		{"mcp-forbidden", "mcp-endpoint"},
 		{"mcp-nonjson", "mcp-endpoint"},
@@ -672,6 +723,7 @@ func TestNginxSteps_TransportError(t *testing.T) {
 		{"import-body-limit", (*smokeRun).importBodyLimitOwnedByApp},
 		{"wellknown-discovery", (*smokeRun).wellKnownDiscoveryRelative},
 		{"assetlinks-not-spa", (*smokeRun).assetLinksReachesBackend},
+		{"oauth-metadata-not-spa", (*smokeRun).oauthMetadataReachesBackend},
 		{"mcp-endpoint", (*smokeRun).mcpReachesBackend},
 	}
 	for _, s := range steps {

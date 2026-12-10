@@ -214,6 +214,10 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	// Issue #722: the device-grant surface.
 	"POST /auth/device/grants":               bindingFor(models.DeviceGrantInput{}),
 	"POST /auth/device/session":              bindingFor(models.DeviceGrantSessionInput{}),
+	"POST /device-auth":                      bindingFor(models.DeviceAuthStartInput{}),
+	"POST /device-auth/token":                bindingFor(models.DeviceAuthTokenInput{}),
+	"POST /device-auth/verify":               bindingFor(models.DeviceAuthVerifyInput{}),
+	"POST /device-auth/approve":              bindingFor(models.DeviceAuthApproveInput{}),
 	"POST /webhooks":                         bindingFor(models.WebhookInput{}),
 	"PUT /webhooks/{id}":                     bindingFor(models.WebhookInput{}),
 	"PUT /notifications/config":              bindingFor(models.NotificationConfigInput{}),
