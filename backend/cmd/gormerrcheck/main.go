@@ -6,8 +6,10 @@
 //
 //	cd backend && go run ./cmd/gormerrcheck ./...
 //
-// Test files are skipped by the analyzer. CI runs it in unit-tests.yml's
-// backend-checks job; the pre-commit hook runs it for staged backend/ files.
+// Test files are skipped except for bare Creates in controllers _test.go
+// (issue #3477), where a silently failed seed turns the request under test
+// into a route-not-found 404. CI runs it in unit-tests.yml's backend-checks
+// job; the pre-commit hook runs it for staged backend/ files.
 package main
 
 import (
