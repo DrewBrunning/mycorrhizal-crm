@@ -230,14 +230,18 @@ func TestGetContactBriefing_ScopedToOwner(t *testing.T) {
 	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other-briefing", Password: "x", Email: "other-briefing@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
-	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
+	// The briefing embeds the contact's name, so a leaked 200 would carry it.
+	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "VictimBriefingContact3476"}
 	require.NoError(t, db.Create(&othersContact).Error)
 
 	req, _ := http.NewRequest("GET", "/contacts/"+idString(othersContact.ID)+"/briefing", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	assert.NotContains(t, w.Body.String(), "VictimBriefingContact3476", "another user's briefing must not be readable")
+	assert.NotContains(t, w.Body.String(), othersContact.VCardUID, "a leaked 200 must not carry the victim's contact uid")
+	assert.NotContains(t, w.Body.String(), "recent_notes", "a leaked 200 must not carry a briefing body")
 }
 
 func TestGetContactBriefing_ExcludesSensitiveAndSuggestedRelationships(t *testing.T) {
