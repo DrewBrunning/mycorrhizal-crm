@@ -159,6 +159,10 @@ func seedMigrationScopeData(t *testing.T, f *Fixture) {
 	// helper so the sibling seeding issues extend one clearly grouped call
 	// rather than restructuring the audit/sync block above.
 	seedAuthNotificationDeviceData(t, f, now)
+
+	// Media, calendar and integration rows (issue #3487), grouped in their own
+	// helper so the sibling seeding issues extend one clearly scoped call.
+	seedMediaCalendarIntegrationData(t, f, now)
 }
 
 // authNotificationDeviceTables is the exact table set this seeding group owns,
