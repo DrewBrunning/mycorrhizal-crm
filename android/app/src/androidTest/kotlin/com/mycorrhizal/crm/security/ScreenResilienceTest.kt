@@ -59,15 +59,12 @@ class ScreenResilienceTest {
     }
 
     // The flag follows a DataStore flow collected on the main thread, so it
-    // lands asynchronously and there is no idling resource to wait on. Poll a
-    // monotonic deadline, letting the main looper drain between checks (the
-    // collector's dispatch is what we are waiting for), instead of sleeping a
-    // fixed interval against the wall clock.
+    // lands asynchronously. Draining the main looper with waitForIdleSync is
+    // what dispatches the collector; the deadline is the only wall-clock bound.
     private fun ActivityScenario<MainActivity>.awaitFlagSecure(expected: Boolean) {
         val deadline = SystemClock.uptimeMillis() + FLAG_TIMEOUT_MS
         while (hasFlagSecure() != expected && SystemClock.uptimeMillis() < deadline) {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            SystemClock.sleep(FLAG_POLL_MS)
         }
         assertEquals("FLAG_SECURE after toggling the setting", expected, hasFlagSecure())
     }
@@ -137,6 +134,5 @@ class ScreenResilienceTest {
 
     private companion object {
         const val FLAG_TIMEOUT_MS = 5_000L
-        const val FLAG_POLL_MS = 20L
     }
 }

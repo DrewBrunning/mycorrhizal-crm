@@ -4,9 +4,12 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CachedRelationshipEdge
 import com.mycorrhizal.crm.model.network.RelationshipEdge
 import com.mycorrhizal.crm.model.network.RelationshipEdgeInput
+import com.mycorrhizal.crm.model.network.RelationshipEdgeStatuses
 import com.mycorrhizal.crm.model.network.RelationshipEdgeTypes
+import com.mycorrhizal.crm.model.network.RelationshipEdgesPage
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.network.ApiError
 import io.mockk.coEvery
@@ -128,5 +131,109 @@ class RelationshipEdgeRepositoryImplTest {
         val result = repository.suggest()
 
         assertTrue(result.isFailure)
+    }
+
+    // --- Coverage follow-up: full-resync, cache eviction and accept ---
+
+    private fun cached(id: String, sourceId: String, targetId: String, status: String) =
+        CachedRelationshipEdge(
+            id = id,
+            sourceId = sourceId,
+            targetId = targetId,
+            type = RelationshipEdgeTypes.RELATED_TO,
+            status = status
+        )
+
+    @Test
+    fun `listForContact replaces only the refreshed contact's cached edges`() = runTest {
+        val dao = db.cachedRelationshipEdgeDao()
+        dao.upsert(cached("e1", "c1", "c2", RelationshipEdgeStatuses.CONFIRMED))
+        dao.upsert(cached("e2", "c2", "c3", RelationshipEdgeStatuses.CONFIRMED))
+        dao.upsert(cached("e3", "c1", "c4", RelationshipEdgeStatuses.CONFIRMED))
+
+        coEvery {
+            apiClient.listRelationshipEdges("c1", null, null)
+        } returns Result.success(
+            RelationshipEdgesPage(
+                relationshipEdges = listOf(
+                    RelationshipEdge(
+                        id = "e1",
+                        sourceId = "c1",
+                        targetId = "c9",
+                        type = RelationshipEdgeTypes.FRIEND_OF
+                    )
+                )
+            )
+        )
+
+        val result = repository.listForContact("c1", null, null)
+
+        assertTrue(result.isSuccess)
+        // The contact's stale edge is replaced by the refreshed row.
+        assertEquals("c9", dao.getById("e1")?.targetId)
+        // An edge that no longer touches c1 is wiped by the resync.
+        assertNull(dao.getById("e3"))
+        // Contact 2's edge (e2) survives a refresh of contact 1.
+        assertEquals("c3", dao.getById("e2")?.targetId)
+    }
+
+    @Test
+    fun `a failed listForContact refresh keeps the cache`() = runTest {
+        val dao = db.cachedRelationshipEdgeDao()
+        dao.upsert(cached("e1", "c1", "c2", RelationshipEdgeStatuses.CONFIRMED))
+        coEvery {
+            apiClient.listRelationshipEdges("c1", null, null)
+        } returns Result.failure(ApiError.Client(500, "boom"))
+
+        val result = repository.listForContact("c1", null, null)
+
+        assertTrue(result.isFailure)
+        assertEquals("c2", dao.getById("e1")?.targetId)
+    }
+
+    @Test
+    fun `delete evicts the cached edge on success`() = runTest {
+        val dao = db.cachedRelationshipEdgeDao()
+        dao.upsert(cached("e1", "c1", "c2", RelationshipEdgeStatuses.CONFIRMED))
+        coEvery { apiClient.deleteRelationshipEdge("e1") } returns Result.success(Unit)
+
+        val result = repository.delete("e1")
+
+        assertTrue(result.isSuccess)
+        assertNull(dao.getById("e1"))
+    }
+
+    @Test
+    fun `delete keeps the cached edge on failure`() = runTest {
+        val dao = db.cachedRelationshipEdgeDao()
+        dao.upsert(cached("e1", "c1", "c2", RelationshipEdgeStatuses.CONFIRMED))
+        coEvery { apiClient.deleteRelationshipEdge("e1") } returns Result.failure(
+            ApiError.Client(500, "boom")
+        )
+
+        val result = repository.delete("e1")
+
+        assertTrue(result.isFailure)
+        assertEquals("c2", dao.getById("e1")?.targetId)
+    }
+
+    @Test
+    fun `accept caches the confirmed status`() = runTest {
+        val dao = db.cachedRelationshipEdgeDao()
+        dao.upsert(cached("e1", "c1", "c2", RelationshipEdgeStatuses.SUGGESTED))
+        coEvery { apiClient.acceptRelationshipEdge("e1") } returns Result.success(
+            RelationshipEdge(
+                id = "e1",
+                sourceId = "c1",
+                targetId = "c2",
+                type = RelationshipEdgeTypes.RELATED_TO,
+                status = RelationshipEdgeStatuses.CONFIRMED
+            )
+        )
+
+        val result = repository.accept("e1")
+
+        assertTrue(result.isSuccess)
+        assertEquals(RelationshipEdgeStatuses.CONFIRMED, dao.getById("e1")?.status)
     }
 }

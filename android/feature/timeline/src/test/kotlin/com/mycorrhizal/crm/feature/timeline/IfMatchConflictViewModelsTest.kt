@@ -288,7 +288,8 @@ class ReminderIfMatchTest {
         coEvery { reminderRepository.update(1, any(), 6) } returns STALE
         val vm = ReminderFormViewModel(
             reminderRepository,
-            SavedStateHandle(mapOf("contactId" to 5, "reminderId" to 1))
+            SavedStateHandle(mapOf("contactId" to 5, "reminderId" to 1)),
+            java.time.Clock.systemDefaultZone()
         )
         advanceUntilIdle()
         vm.onMessageChange("Call Dana today")
@@ -312,7 +313,8 @@ class ReminderIfMatchTest {
             val vm = RemindersViewModel(
                 reminderRepository,
                 authRepository,
-                SavedStateHandle(mapOf("contactId" to 5))
+                SavedStateHandle(mapOf("contactId" to 5)),
+                java.time.Clock.systemDefaultZone()
             )
             advanceUntilIdle()
             vm.delete(1)
@@ -407,7 +409,8 @@ class ConflictResolutionViewModelsTest {
         coEvery { reminderRepository.update(1, any(), 6) } returns STALE
         val vm = ReminderFormViewModel(
             reminderRepository,
-            SavedStateHandle(mapOf("contactId" to 5, "reminderId" to 1))
+            SavedStateHandle(mapOf("contactId" to 5, "reminderId" to 1)),
+            java.time.Clock.systemDefaultZone()
         )
         advanceUntilIdle()
         vm.save()
@@ -441,7 +444,8 @@ class ConflictResolutionViewModelsTest {
         val vm = RemindersViewModel(
             reminderRepository,
             authRepository,
-            SavedStateHandle(mapOf("contactId" to 5))
+            SavedStateHandle(mapOf("contactId" to 5)),
+            java.time.Clock.systemDefaultZone()
         )
         advanceUntilIdle()
         vm.delete(1)

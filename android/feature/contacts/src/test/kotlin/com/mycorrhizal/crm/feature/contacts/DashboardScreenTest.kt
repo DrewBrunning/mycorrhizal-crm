@@ -48,7 +48,6 @@ import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import java.time.LocalDate
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -221,7 +220,7 @@ class DashboardScreenTest {
 
         // Birthdays: age rendered from the full date, in the eu date format.
         scrollTo("Alice Wonder")
-        val age = LocalDate.now().year - 1990
+        val age = TODAY.year - 1990
         composeTestRule.onNodeWithText("Alice Wonder").assertIsDisplayed()
         composeTestRule.onNodeWithText("25.12. ($age years old)").assertIsDisplayed()
 

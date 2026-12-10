@@ -162,7 +162,8 @@ class FormConflictScreenTest {
         coEvery { reminderRepository.update(1, any(), 6) } returns stale
         val vm = ReminderFormViewModel(
             reminderRepository,
-            SavedStateHandle(mapOf("contactId" to 5, "reminderId" to 1))
+            SavedStateHandle(mapOf("contactId" to 5, "reminderId" to 1)),
+            java.time.Clock.systemDefaultZone()
         )
         vm.save()
 
