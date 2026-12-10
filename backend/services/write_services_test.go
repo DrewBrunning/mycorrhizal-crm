@@ -222,6 +222,27 @@ func TestActivityWrite_CreateUpdateOwnershipAndStale(t *testing.T) {
 	assert.Equal(t, "99999", err.Details["id"])
 }
 
+// TestActivityWrite_DuplicateContactIDsAreDeduped pins the activityContacts
+// ownership check: the same owned contact listed twice is one contact, not an
+// id-vs-row-count mismatch that 404s the write. The link must be stored once.
+func TestActivityWrite_DuplicateContactIDsAreDeduped(t *testing.T) {
+	db := dbtest.New(t)
+	ctx := context.Background()
+	u := wsUser(t, db, "dedupe")
+	mine := models.Contact{UserID: u, Firstname: "M"}
+	require.NoError(t, db.Create(&mine).Error)
+
+	act, _, err := services.CreateActivity(ctx, db, config.Config{}, u, models.ActivityInput{
+		Title: "Lunch", Date: wsDate, ContactIDs: []uint{mine.ID, mine.ID},
+	})
+	require.Nil(t, err, "duplicate contact ids naming one owned contact must be accepted")
+	require.Len(t, act.Contacts, 1)
+
+	var links int64
+	require.NoError(t, db.Table("activity_contacts").Where("activity_id = ?", act.ID).Count(&links).Error)
+	assert.EqualValues(t, 1, links, "the duplicate must not create a second join row")
+}
+
 func TestWriteServices_QuotaAndDatabaseFailures(t *testing.T) {
 	ctx := context.Background()
 	date := models.NoteInput{Content: "x", Date: wsDate}
