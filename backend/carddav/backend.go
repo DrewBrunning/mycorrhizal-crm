@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -493,6 +494,25 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 		matched, err := opts.IfMatch.MatchETag(contact.ETag)
 		if err != nil || !matched {
 			return nil, webdav.NewHTTPError(http.StatusPreconditionFailed, fmt.Errorf("ETag mismatch: resource has been modified"))
+		}
+	}
+
+	// Echo detection (issue #3465): a client's normal sync loop is GET → PUT
+	// the same card back. Re-applying that card is lossy for anything the wire
+	// format cannot carry (vCard 4.0 has no free-text EMAIL/TEL label, for
+	// one) and would bump revision/ETag on every sync, making every client
+	// re-fetch forever. If the incoming card is exactly what this contact
+	// would be served right now at the card's own version, it is a no-op:
+	// return the current resource without writing. This check runs after the
+	// If-Match guard, so a stale conditional write still gets its 412.
+	if !isNew {
+		version := "4.0"
+		if strings.HasPrefix(strings.TrimSpace(card.Value(vcard.FieldVersion)), "3") {
+			version = "3.0"
+		}
+		echoCtx := context.WithValue(ctx, acceptHeader, "text/vcard;version="+version)
+		if expected := b.contactToAddressObject(echoCtx, &contact, nil); reflect.DeepEqual(expected.Card, card) {
+			return expected, nil
 		}
 	}
 

@@ -1600,6 +1600,7 @@
     <string name="settings_custom_fields_migrate_preview_counts">Valori in totale: %1$d. Da migrare: %2$d. Da scartare: %3$d.</string>
     <string name="settings_custom_fields_migrate_preview_stale">La mappatura è cambiata. Aggiorna l’anteprima prima di applicare.</string>
     <string name="settings_custom_fields_migrate_drop_reason_invalid_value">il valore non è valido per il nuovo campo</string>
+    <string name="settings_custom_fields_migrate_drop_reason_multiple_values">il valore è un elenco che non è adatto al nuovo campo a valore singolo</string>
     <string name="settings_custom_fields_migrate_drop_reason_other">un altro motivo</string>
     <string name="settings_custom_fields_migrate_dropped_examples">Scartati (ID record): %1$s</string>
     <string name="settings_custom_fields_migrate_migrated_examples">Migrati (ID record): %1$s</string>

@@ -1581,6 +1581,7 @@
     <string name="settings_custom_fields_migrate_preview_counts">Total values: %1$d. To migrate: %2$d. To drop: %3$d.</string>
     <string name="settings_custom_fields_migrate_preview_stale">The mapping changed. Update the preview before applying.</string>
     <string name="settings_custom_fields_migrate_drop_reason_invalid_value">the value is not valid for the new field</string>
+    <string name="settings_custom_fields_migrate_drop_reason_multiple_values">the value is a list that does not fit the new single-value field</string>
     <string name="settings_custom_fields_migrate_drop_reason_other">another reason</string>
     <string name="settings_custom_fields_migrate_dropped_examples">Dropped (record IDs): %1$s</string>
     <string name="settings_custom_fields_migrate_migrated_examples">Migrated (record IDs): %1$s</string>

@@ -280,18 +280,22 @@ func TestGetExternalActivity_ScopedToOwner(t *testing.T) {
 
 	other := models.User{Username: "other-exact", Email: "other-exact@example.com", Password: "x"}
 	require.NoError(t, db.Create(&other).Error)
-	theirContact := models.Contact{UserID: other.ID, Firstname: "Theirs"}
+	// Distinctive marker text the victim's row would carry into a leaked 200.
+	theirContact := models.Contact{UserID: other.ID, Firstname: "VictimExternalContact3476"}
 	require.NoError(t, db.Create(&theirContact).Error)
 	theirs := models.ExternalActivity{
 		UserID: other.ID, EntityID: theirContact.VCardUID, SourceSystem: "immich",
-		ExternalID: "asset-2", Type: "photo-appearance", OccurredAt: time.Now(),
+		ExternalID: "victim-external-marker-3476", Type: "photo-appearance", OccurredAt: time.Now(),
 	}
 	require.NoError(t, db.Create(&theirs).Error)
 
 	req, _ := http.NewRequest("GET", "/external-activities/"+theirs.ID, nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-	assert.Equal(t, http.StatusNotFound, w.Code)
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	assert.NotContains(t, w.Body.String(), "victim-external-marker-3476", "another user's external activity must not be readable")
+	assert.NotContains(t, w.Body.String(), theirContact.VCardUID, "a leaked 200 must not carry the victim's contact uid")
+	assert.NotContains(t, w.Body.String(), "VictimExternalContact3476", "a leaked 200 must not carry the victim's name")
 }
 
 func TestGetExternalActivity_UnknownIDIs404(t *testing.T) {

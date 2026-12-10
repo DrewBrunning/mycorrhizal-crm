@@ -16,6 +16,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, "release/**"]
   schedule:
     - cron: '3 3 * * 1' # Monday 03:03 UTC
@@ -41,7 +42,7 @@ permissions:
 
 jobs:
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -94,7 +95,7 @@ jobs:
       security-events: write
     needs: changes
     # Scheduled runs must always scan (there is no diff to gate on).
-    if: github.event_name == 'schedule' || needs.changes.outputs.workflows == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository

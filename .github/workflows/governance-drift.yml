@@ -29,6 +29,7 @@ on:
   schedule:
     - cron: '20 6 * * 1' # Monday 06:20 UTC
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
     paths:
       - '.github/rulesets/**'
@@ -51,7 +52,7 @@ permissions:
 jobs:
   ruleset-drift:
     name: Committed rulesets vs live
-    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -146,7 +147,7 @@ jobs:
 
   cosign-identity-probe:
     name: Latest release verifies against the pinned identity
-    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     permissions:
       contents: read
