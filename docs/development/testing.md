@@ -1827,7 +1827,12 @@ criterion.**
     rewrites data and the ledger then makes it permanent) and folded
     `models/contact_personal_info.go`'s per-entry personalInfo filter and
     inbound remote merge into `sensitivity-filter-records` — twenty legs
-    total.
+    total. Issue #3497 added the remaining safety-critical files the issue
+    #3463 audit found unscoped: `share-grant` (standing shares),
+    `controllers-mcp` (the MCP surface), `account-bundle-import`,
+    `services-trash-delete` (trash restore/purge and the entity cascade),
+    `carddav-auth` and `controllers-export-csv` (the `csvSafe`
+    formula-injection guard) — twenty-six legs total.
 
   Both stay nightly + manual-dispatch rather than per-PR: mutation testing is
   O(test suite × mutant count), too slow to gate every diff. Neither is a

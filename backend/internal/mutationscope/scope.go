@@ -355,6 +355,117 @@ var Scopes = []Scope{
 			"the sensitivity-filter-records leg below. Floor set below " +
 			"measured to absorb CI-runner timeout variance",
 	},
+	// Issue #3497: safety-critical files the issue #3463 audit found outside
+	// every scope. Each group is one authorization/ownership boundary or one
+	// irreversible data-integrity path, so a survivor there is a real exposure
+	// rather than an unasserted branch.
+	{
+		Name:       "share-grant",
+		PackageDir: "services",
+		TargetFiles: []string{
+			"share_grant.go",
+			"share_grant_lifecycle.go",
+			"share_grant_revoke.go",
+		},
+		Efficacy:       95,
+		MutantCoverage: 90,
+		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
+			"coefficient=30, cold test cache, gremlins v0.6.0): 178 killed / " +
+			"0 lived / 9 not covered / 0 timed out (efficacy 100.0%, mcover " +
+			"95.19%, 30m13s). Standing shares (ADR 0042) are the single " +
+			"authorization and resolution point for every cross-user entity " +
+			"read, the hourly expiry/retention job, and the delete-time " +
+			"revoke helper — a flipped owner/recipient column or expiry " +
+			"comparison leaks or retains access to another user's entity. " +
+			"Floor set below measured to absorb CI-runner timeout variance",
+	},
+	{
+		Name:           "controllers-mcp",
+		PackageDir:     "controllers",
+		TargetFiles:    []string{"mcp_registry.go", "mcp_controller.go"},
+		Efficacy:       95,
+		MutantCoverage: 92,
+		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
+			"coefficient=30, cold test cache, gremlins v0.6.0): 61 killed / " +
+			"0 lived / 2 not covered / 0 timed out (efficacy 100.0%, mcover " +
+			"96.83%, 6m28s). The MCP server and its tool registry are a " +
+			"second surface over the same data as REST: the registry decides " +
+			"each tool's api:read/api:write scope and the controller threads " +
+			"the authenticated user into the shared read/write services, so " +
+			"a flipped scope or user check exposes or mutates another " +
+			"user's data. Floor set below measured to absorb CI-runner " +
+			"timeout variance",
+	},
+	{
+		Name:           "account-bundle-import",
+		PackageDir:     "services",
+		TargetFiles:    []string{"account_bundle_import.go"},
+		Efficacy:       95,
+		MutantCoverage: 95,
+		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
+			"coefficient=30, cold test cache, gremlins v0.6.0): 14 killed / " +
+			"0 lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover " +
+			"100.0%, 41s). MapAccountBundle turns an exported account " +
+			"bundle into the shared import plan, carrying every entity's " +
+			"stable ID for the idempotent re-import ledger and namespacing " +
+			"each kind's ExternalID — a mutation here can duplicate " +
+			"entities on re-run or cross-wire one kind's stable ID into " +
+			"another. Floor set below measured to absorb CI-runner timeout " +
+			"variance",
+	},
+	{
+		Name:       "services-trash-delete",
+		PackageDir: "services",
+		TargetFiles: []string{
+			"contact_trash.go",
+			"entity_trash.go",
+			"entity_delete.go",
+		},
+		Efficacy:       95,
+		MutantCoverage: 95,
+		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
+			"coefficient=30, cold test cache, gremlins v0.6.0): 123 killed / " +
+			"0 lived / 1 not covered / 0 timed out (efficacy 100.0%, mcover " +
+			"99.19%, 12m46s). Trash restore/purge validates the deletion " +
+			"snapshot and scopes every lookup by user, and the entity delete " +
+			"cascade registry is the declarative checklist that must cover " +
+			"every referencing table — a flipped ownership/snapshot check " +
+			"restores or purges another user's data, and a skipped cascade " +
+			"step orphans rows. Floor set below measured to absorb " +
+			"CI-runner timeout variance",
+	},
+	{
+		Name:           "carddav-auth",
+		PackageDir:     "carddav",
+		TargetFiles:    []string{"auth.go"},
+		Efficacy:       95,
+		MutantCoverage: 95,
+		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
+			"coefficient=30, cold test cache, gremlins v0.6.0): 15 killed / " +
+			"0 lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover " +
+			"100.0%, 55s). CardDAV BasicAuthMiddleware is the only " +
+			"authentication gate for the sync endpoint, including the " +
+			"username/email identifier normalization and account-based " +
+			"brute-force rate limiting — a mutation can accept a wrong " +
+			"password or let a locked account through. Floor set below " +
+			"measured to absorb CI-runner timeout variance",
+	},
+	{
+		Name:           "controllers-export-csv",
+		PackageDir:     "controllers",
+		TargetFiles:    []string{"export_controller.go"},
+		Efficacy:       95,
+		MutantCoverage: 95,
+		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
+			"coefficient=30, cold test cache, gremlins v0.6.0): 70 killed / " +
+			"0 lived / 0 not covered / 0 timed out (efficacy 100.0%, mcover " +
+			"100.0%, 3m35s). csvSafe neutralizes spreadsheet formula " +
+			"injection in every CSV export cell, including contact fields " +
+			"that arrive from CardDAV and imports — a mutation in its " +
+			"leader-character check writes an attacker-chosen formula into " +
+			"a file the user opens. Floor set below measured to absorb " +
+			"CI-runner timeout variance",
+	},
 	{
 		Name:       "sensitivity-filter-records",
 		PackageDir: "models",
