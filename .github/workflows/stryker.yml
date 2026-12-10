@@ -89,9 +89,11 @@ jobs:
           - leg: api-a
             glob: 'src/api/[a-eA-E]*.ts'
             break: 83
+            coverage: perTest
           - leg: api-b
             glob: 'src/api/[^a-eA-E]*.ts'
             break: 83
+            coverage: perTest
           # Issue #1624 §3: baseline 2026-10-12 measured 66.40% (3261 mutants,
           # 865 survivors); 70.18% on 2026-10-13. Issue #1662 classified the
           # residual (only 156 of 969 were dependency-array candidates) and
@@ -107,9 +109,11 @@ jobs:
           - leg: hooks-a
             glob: 'src/hooks/use[a-gA-G]*.ts'
             break: 93
+            coverage: perTest
           - leg: hooks-b
             glob: 'src/hooks/use[^a-gA-G]*.ts'
             break: 93
+            coverage: perTest
           # Issue #1624 §3: pure src/utils/*.ts helpers (date/cadence
           # formatting, the graph budget, CSV/vCard helpers) are cheap,
           # high-yield Stryker targets. Measured 2026-10-12 at 85.07%
@@ -120,9 +124,18 @@ jobs:
           # shortest leg (~2h20m worst observed) and its two halves straddle
           # the break (84.73% / 76.88%), so splitting would need a per-leg
           # threshold change rather than a pure capacity change.
+          # Issue #3503: per-test coverage attributes a module-load-time
+          # (static) mutant to whichever test first imported the module, so
+          # localDate.ts's UTC-midnight suffix mutants survived against
+          # NetworkPage instead of localDate.test.ts. "all" runs them against
+          # the whole suite (localDate.ts 67.35% -> 95.92% with the new tests).
+          # The api/hooks legs keep perTest plus ignoreStatic: all-tests static
+          # runs are ~58% of the runtime and those legs are already near their
+          # 300-minute timeout.
           - leg: utils
             glob: 'src/utils/*.ts'
             break: 79
+            coverage: all
 
     steps:
       - name: Checkout repository
@@ -148,6 +161,7 @@ jobs:
         env:
           GLOB: ${{ matrix.glob }}
           BREAK: ${{ matrix.break }}
+          COVERAGE: ${{ matrix.coverage }}
         run: |
           # A leg whose glob matches nothing would mutate zero files and go
           # green. Stryker only warns about that; fail closed instead.
@@ -155,12 +169,14 @@ jobs:
             echo "::error::leg glob matched no files: $GLOB"
             exit 1
           fi
-          jq --arg glob "$GLOB" --argjson brk "$BREAK" '
+          jq --arg glob "$GLOB" --argjson brk "$BREAK" --arg cov "$COVERAGE" '
             .mutate = ([$glob] + [.mutate[] | select(startswith("!"))])
             | .thresholds.break = $brk
+            | .coverageAnalysis = $cov
+            | if $cov == "all" then del(.ignoreStatic) else .ignoreStatic = true end
             | .htmlReporter.fileName = "reports/mutation/index.html"
           ' stryker.conf.json > stryker.leg.conf.json
-          jq -c '{mutate, thresholds}' stryker.leg.conf.json
+          jq -c '{mutate, thresholds, coverageAnalysis, ignoreStatic}' stryker.leg.conf.json
 
       - name: Run Stryker (fails below thresholds.break)
         working-directory: frontend

@@ -10,7 +10,7 @@
     "!src/generated/**"
   ],
   "testRunner": "vitest",
-  "coverageAnalysis": "perTest",
+  "coverageAnalysis": "all",
   "reporters": ["clear-text", "html", "progress"],
   "htmlReporter": {
     "fileName": "reports/mutation/index.html"
@@ -18,7 +18,6 @@
   "allowConsoleColors": true,
   "timeoutMS": 60000,
   "dryRunTimeoutMinutes": 30,
-  "ignoreStatic": true,
   "vitest": {
     "configFile": "vitest.config.ts",
     "related": true

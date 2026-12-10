@@ -41,6 +41,11 @@ describe('todayLocalISODate (#1727)', () => {
     expect(todayLocalISODate(new Date('2026-01-02T12:00:00Z'))).toBe('2026-01-02');
     expect(localISODate(new Date('2026-01-05T12:00:00Z'))).toBe('2026-01-05');
   });
+
+  test('zero-pads a year below 1000 to four digits', () => {
+    useTimeZone('UTC');
+    expect(localISODate(new Date(999, 0, 5))).toBe('0999-01-05');
+  });
 });
 
 describe('calendarDateOnly (#1778)', () => {
@@ -48,6 +53,7 @@ describe('calendarDateOnly (#1778)', () => {
     expect(calendarDateOnly('2026-09-21T00:00:00Z')).toBe('2026-09-21');
     expect(calendarDateOnly('2026-09-21T00:00:00.000Z')).toBe('2026-09-21');
     expect(calendarDateOnly('2026-09-21T00:00:00+00:00')).toBe('2026-09-21');
+    expect(calendarDateOnly('2026-09-21T00:00:00.000+00:00')).toBe('2026-09-21');
   });
 
   test('leaves date-only values and real instants untouched', () => {
@@ -88,6 +94,13 @@ describe('isBeforeLocalToday (#1778)', () => {
     expect(isBeforeLocalToday('2026-03-11T04:00:00Z', now)).toBe(true);
     // 06:00Z on 11 March is 01:00 on 11 March locally: today.
     expect(isBeforeLocalToday('2026-03-11T06:00:00Z', now)).toBe(false);
+  });
+
+  test('an instant exactly at local midnight is today, not before today', () => {
+    useTimeZone('America/Chicago'); // CDT, UTC-05:00 on this date
+    const now = new Date('2026-03-11T15:00:00Z');
+    // 05:00Z is exactly 00:00 local, the boundary: not strictly before.
+    expect(isBeforeLocalToday('2026-03-11T05:00:00Z', now)).toBe(false);
   });
 });
 
