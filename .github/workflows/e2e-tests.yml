@@ -5,9 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main, "release/**"]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   # The nightly run is the full web suite (all specs + loadsmoke) the PR
   # path skips for pure backend/** changes -- a backend-only change that
@@ -60,7 +60,7 @@ permissions:
 jobs:
   # Issue #264: path-gated checks — see unit-tests.yml for the pattern.
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -115,9 +115,10 @@ jobs:
           WORKFLOWS_CHANGED: ${{ steps.filter.outputs.workflows }}
           THEMES_CHANGED: ${{ steps.filter.outputs.themes }}
 
-      # Draft gate (item 1): heavy suites run for every non-PR event, for a
-      # non-draft PR (except an unrelated `labeled` event), and for any PR
-      # carrying `ci:full`. Fast required checks stay ungated.
+      # Run-heavy gate for non-draft runs: heavy suites run for every non-PR
+      # event, for a non-draft PR (except an unrelated `labeled` event), and for
+      # any PR carrying `ci:full`. Drafts never reach this `changes` job (the
+      # issue #3551 job guard skips every job in this workflow).
       - name: Resolve heavy-suite gate
         id: heavy
         run: |
@@ -154,7 +155,7 @@ jobs:
     # Pure backend/** changes are covered by unit-tests.yml's Go checks and
     # don't re-run the full e2e stack; the scheduled nightly run re-runs the
     # full suite with no diff to gate on.
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -447,7 +448,7 @@ jobs:
     timeout-minutes: 20
     needs: [changes, e2e]
     # Same path gating + nightly schedule-exemption as the main e2e job.
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -647,7 +648,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 40
     needs: [changes, e2e]
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -774,7 +775,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 20
     needs: [changes, e2e]
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -957,7 +958,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 20
     needs: [changes, e2e]
-    if: needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -1135,7 +1136,7 @@ jobs:
     # Nightly, on demand (workflow_dispatch) and in release validation: a
     # composed run (release-validate.yml's `uses:`) always carries the
     # candidate image digest, which the per-PR/push runs never do.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.image_digest != ''
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.image_digest != '')
 
     steps:
       - name: Checkout repository
@@ -1289,7 +1290,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 45
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && github.event_name == 'schedule'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && github.event_name == 'schedule')
 
     steps:
       - name: Checkout repository

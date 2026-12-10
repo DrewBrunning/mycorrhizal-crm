@@ -2,6 +2,7 @@ name: Dependency Review
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # Branch-scoped cancellation: a force-push to an open PR cancels this
 # workflow's own still-running superseded run instead of paying for the old
@@ -17,7 +18,7 @@ permissions:
 
 jobs:
   dependency-review:
-    if: github.repository == 'DrewBrunning/mycorrhizal-crm'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.repository == 'DrewBrunning/mycorrhizal-crm')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
