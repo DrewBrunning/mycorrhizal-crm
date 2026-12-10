@@ -31,9 +31,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main, "release/**"]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   # Nightly re-run so a schema/chain change elsewhere still exercises the full
   # migration matrix even on a PR that did not touch backend/.
@@ -63,7 +63,7 @@ permissions:
 jobs:
   # Issue #264 pattern: path-gated checks — see unit-tests.yml.
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -132,7 +132,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'))
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
     steps:
@@ -168,7 +168,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [changes, release-matrix]
-    if: needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'))
     strategy:
       # One release's failure must not cancel the others — full signal from
       # every release on every run.
@@ -223,7 +223,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'))
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -249,7 +249,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'))
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -288,7 +288,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'))
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -331,7 +331,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: changes
-    if: needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && ((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') || needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'))
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -374,7 +374,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [release-matrix]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'))
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -452,7 +452,7 @@ jobs:
       - down-direction
       - schemafixture-suite
       - full-install-upgrade
-    if: always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (always() && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     steps:
       - name: Require every per-PR migration leg to succeed
         run: |
@@ -493,7 +493,7 @@ jobs:
     # PERF-02 landed (#778). They now pass explicit `-timeout`s; 100 leaves
     # headroom over both plus the seed.
     timeout-minutes: 100
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'))
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')))
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -117,8 +117,8 @@ func TestCreateActivity(t *testing.T) {
 		},
 	}
 
-	db.Create(&contacts[0])
-	db.Create(&contacts[1])
+	require.NoError(t, db.Create(&contacts[0]).Error)
+	require.NoError(t, db.Create(&contacts[1]).Error)
 
 	activityPayload := models.ActivityInput{
 		Title:       "Great activity",
@@ -156,7 +156,7 @@ func TestGetActivitiesForContact(t *testing.T) {
 		Firstname: "John",
 		Lastname:  "Doe",
 	}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	// Create some activities
 	activity1 := models.Activity{
@@ -173,8 +173,8 @@ func TestGetActivitiesForContact(t *testing.T) {
 		Location:    "Location Two",
 		Date:        time.Now().AddDate(0, 0, 2),
 	}
-	db.Create(&activity1)
-	db.Create(&activity2)
+	require.NoError(t, db.Create(&activity1).Error)
+	require.NoError(t, db.Create(&activity2).Error)
 
 	// Associate the contact with the activities
 	db.Model(&activity1).Association("Contacts").Append(&contact)
@@ -182,13 +182,13 @@ func TestGetActivitiesForContact(t *testing.T) {
 
 	// A second contact whose activities must NOT leak into this contact's list.
 	otherContact := models.Contact{UserID: user.ID, Firstname: "Other"}
-	db.Create(&otherContact)
+	require.NoError(t, db.Create(&otherContact).Error)
 	otherActivity := models.Activity{
 		UserID: user.ID,
 		Title:  "Not Yours",
 		Date:   time.Now().AddDate(0, 0, 3),
 	}
-	db.Create(&otherActivity)
+	require.NoError(t, db.Create(&otherActivity).Error)
 	db.Model(&otherActivity).Association("Contacts").Append(&otherContact)
 
 	// Make the request to get activities for the contact
@@ -223,11 +223,11 @@ func TestGetActivitiesForContactSearchAndDateFilter(t *testing.T) {
 	router.GET("/contacts/:id/activities", GetActivitiesForContact)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "John", Lastname: "Doe"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	mkActivity := func(title, desc string, daysAhead int) models.Activity {
 		a := models.Activity{UserID: user.ID, Title: title, Description: desc, Date: time.Now().AddDate(0, 0, daysAhead)}
-		db.Create(&a)
+		require.NoError(t, db.Create(&a).Error)
 		require.NoError(t, db.Model(&a).Association("Contacts").Append(&contact))
 		return a
 	}
@@ -264,7 +264,7 @@ func TestGetActivitiesForContactPagination(t *testing.T) {
 	router.GET("/contacts/:id/activities", GetActivitiesForContact)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "John", Lastname: "Doe"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	base := time.Now().Add(-time.Hour)
 	for i, title := range []string{"One", "Two", "Three"} {
@@ -345,8 +345,8 @@ func TestGetActivities(t *testing.T) {
 		Location:    "Location Two",
 		Date:        time.Now().AddDate(0, 0, 2),
 	}
-	db.Create(&activity1)
-	db.Create(&activity2)
+	require.NoError(t, db.Create(&activity1).Error)
+	require.NoError(t, db.Create(&activity2).Error)
 
 	// Make the request to get all activities
 	req, _ := http.NewRequest("GET", "/activities", nil)
@@ -378,8 +378,8 @@ func TestGetActivitiesSearch_NulByteDoesNotMatchEverything(t *testing.T) {
 
 	router.GET("/activities", GetActivities)
 
-	db.Create(&models.Activity{UserID: user.ID, Title: "Dinner with Alice", Date: time.Now()})
-	db.Create(&models.Activity{UserID: user.ID, Title: "Lunch with Bob", Date: time.Now()})
+	require.NoError(t, db.Create(&models.Activity{UserID: user.ID, Title: "Dinner with Alice", Date: time.Now()}).Error)
+	require.NoError(t, db.Create(&models.Activity{UserID: user.ID, Title: "Lunch with Bob", Date: time.Now()}).Error)
 
 	// A NUL-wrapped token that matches nothing must match nothing, not every
 	// activity (the pre-fix truncation-to-% behavior).
@@ -410,7 +410,7 @@ func TestGetActivitiesSearchByContact(t *testing.T) {
 	router.GET("/activities", GetActivities)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Search", Lastname: "Target"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	activityWithContact := models.Activity{
 		UserID:      user.ID,
@@ -424,8 +424,8 @@ func TestGetActivitiesSearchByContact(t *testing.T) {
 		Description: "No matching contact",
 		Date:        time.Now().AddDate(0, 0, 2),
 	}
-	db.Create(&activityWithContact)
-	db.Create(&activityWithoutContact)
+	require.NoError(t, db.Create(&activityWithContact).Error)
+	require.NoError(t, db.Create(&activityWithoutContact).Error)
 	db.Model(&activityWithContact).Association("Contacts").Append(&contact)
 
 	req, _ := http.NewRequest("GET", "/activities?search=target", nil)
@@ -461,7 +461,7 @@ func TestGetActivity(t *testing.T) {
 		Location:    "Location One",
 		Date:        time.Now().AddDate(0, 0, 1),
 	}
-	db.Create(&activity)
+	require.NoError(t, db.Create(&activity).Error)
 
 	// Make the request to get the activity by ID
 	req, _ := http.NewRequest("GET", "/activities/"+strconv.Itoa(int(activity.ID)), nil)
@@ -491,7 +491,7 @@ func TestUpdateActivity(t *testing.T) {
 		Location:    "Location One",
 		Date:        time.Now().AddDate(0, 0, 1),
 	}
-	db.Create(&activity)
+	require.NoError(t, db.Create(&activity).Error)
 
 	// Update activity details
 	activityUpdate := models.ActivityInput{
@@ -550,7 +550,7 @@ func TestUpdateActivitySetsTypeAndExternalRef(t *testing.T) {
 	router.PUT("/activities/:id", withValidated(func() any { return &models.ActivityInput{} }), UpdateActivity)
 
 	activity := models.Activity{UserID: user.ID, Title: "Coffee", Date: time.Now().AddDate(0, 0, 1)}
-	db.Create(&activity)
+	require.NoError(t, db.Create(&activity).Error)
 
 	payload := models.ActivityInput{
 		Title: "Coffee", Date: time.Now(),
@@ -587,7 +587,7 @@ func TestDeleteActivity(t *testing.T) {
 		Location:    "Location One",
 		Date:        time.Now().AddDate(0, 0, 1),
 	}
-	db.Create(&activity)
+	require.NoError(t, db.Create(&activity).Error)
 
 	// Make the request to delete the activity
 	req, _ := http.NewRequest("DELETE", "/activities/"+strconv.Itoa(int(activity.ID)), nil)
