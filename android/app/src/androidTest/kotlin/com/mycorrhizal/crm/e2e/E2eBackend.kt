@@ -30,6 +30,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
      *  audit log's entity_id. */
     data class SeedContact(val id: Long, val uid: String)
 
+    /** A confirmed TOTP enrollment minted by the API (issue #3470). */
+    data class TwoFactorEnrollment(val secret: String, val recoveryCodes: List<String>)
+
     private val apiBase = "$serverUrl/api/v1"
     private val jsonType = "application/json".toMediaType()
     private val client = OkHttpClient.Builder()
@@ -96,6 +99,88 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         }
     }
 
+    /**
+     * Enrols TOTP on the logged-in account (issue #3470) and returns the
+     * secret plus the one-time recovery codes. Confirming bumps token_version
+     * and revokes this client's bearer, so no further authenticated call is
+     * made here — callers re-authenticate (or use [loginWithRecoveryCode]).
+     */
+    fun enableTwoFactor(): TwoFactorEnrollment {
+        val secret = post("/users/2fa/setup", "{}", authenticated = true).use {
+            check(
+                it.code == 200
+            ) { "2FA setup failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            JSONObject(it.body?.string().orEmpty()).optString("secret")
+        }
+        check(secret.isNotBlank()) { "2FA setup returned no secret" }
+        val code = Totp.codeAt(secret)
+        val recoveryCodes = post(
+            "/users/2fa/confirm",
+            JSONObject().put("code", code).toString(),
+            authenticated = true
+        ).use {
+            check(
+                it.code == 200
+            ) { "2FA confirm failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            val codes = JSONObject(it.body?.string().orEmpty()).optJSONArray("recovery_codes")
+                ?: JSONArray()
+            (0 until codes.length()).map { index -> codes.getString(index) }
+        }
+        check(recoveryCodes.size >= 2) { "2FA confirm returned fewer than two recovery codes" }
+        authToken = null
+        return TwoFactorEnrollment(secret, recoveryCodes)
+    }
+
+    /**
+     * Logs in as an account with 2FA using a recovery code, keeping the minted
+     * bearer for teardown calls. The short-lived `2fa_pending` cookie from the
+     * password step is carried explicitly (this harness has no CookieJar).
+     */
+    fun loginWithRecoveryCode(identifier: String, password: String, recoveryCode: String): String {
+        var pending: String? = null
+        post(
+            "/login",
+            JSONObject().put("identifier", identifier).put("password", password).toString()
+        ).use {
+            check(
+                it.code == 200
+            ) { "2FA-account login failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            pending = cookieValue(it, "2fa_pending")
+        }
+        check(!pending.isNullOrBlank()) { "password step returned no 2fa_pending cookie" }
+        post(
+            "/login/2fa",
+            JSONObject().put("code", recoveryCode).toString(),
+            extraHeaders = mapOf("Cookie" to "2fa_pending=$pending")
+        ).use {
+            check(
+                it.code == 200
+            ) { "recovery-code login failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            val token = cookieValue(it, "auth_token")
+            check(!token.isNullOrBlank()) { "recovery-code login set no auth_token cookie" }
+            authToken = token
+            return token
+        }
+    }
+
+    /** DELETE /account (issue #972 self-erasure); returns the HTTP status. */
+    fun deleteAccount(currentPassword: String, secondFactorCode: String): Int = deleteWithBody(
+        "/account",
+        JSONObject()
+            .put("current_password", currentPassword)
+            .put("totp_code", secondFactorCode)
+            .toString(),
+        authenticated = true
+    ).use { it.code }
+
+    /** Ends every session except this client's — the app's session is revoked. */
+    fun revokeOtherSessions(): Int = delete("/sessions", authenticated = true).use {
+        check(
+            it.code == 200
+        ) { "session revoke failed: ${it.code} ${it.body?.string().orEmpty()}" }
+        JSONObject(it.body?.string().orEmpty()).optInt("revoked")
+    }
+
     // --- contacts ------------------------------------------------------------
 
     /** Creates a contact whose display name is "$givenName $surname". */
@@ -150,6 +235,49 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
             ) { "get contact failed: ${it.code} ${it.body?.string().orEmpty()}" }
             return JSONObject(it.body?.string().orEmpty())
         }
+    }
+
+    /**
+     * Renames a contact through the real PUT (issue #3470's conflict test).
+     * Reads the current record first so the full Card/CRM round-trips unchanged
+     * and the write carries the record's own revision in `If-Match` — a
+     * subsequent stale save from the app must 412 instead of overwriting this.
+     */
+    fun updateContactName(id: Long, givenName: String, surname: String): JSONObject {
+        val current = contactState(id)
+        val revision = current.optInt("revision")
+        check(revision > 0) { "contact $id carried no revision to update against: $current" }
+        val card = current.optJSONObject("card") ?: JSONObject()
+        card.put(
+            "name",
+            JSONObject().put(
+                "components",
+                JSONArray()
+                    .put(JSONObject().put("kind", "given").put("value", givenName))
+                    .put(JSONObject().put("kind", "surname").put("value", surname))
+            )
+        )
+        val body = JSONObject().put("card", card)
+        current.optJSONObject("crm")?.let { body.put("crm", it) }
+        current.optJSONObject("passthrough")?.let { body.put("passthrough", it) }
+        body.put("gender", current.optString("gender"))
+        return put(
+            "/contacts/$id",
+            body.toString(),
+            authenticated = true,
+            ifMatch = revision
+        ).use {
+            check(
+                it.code == 200
+            ) { "contact update failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            JSONObject(it.body?.string().orEmpty())
+        }
+    }
+
+    /** The contact's reminders as the detail read returns them. */
+    fun reminders(contactId: Long): List<JSONObject> {
+        val reminders = contactState(contactId).optJSONArray("reminders") ?: JSONArray()
+        return (0 until reminders.length()).map { index -> reminders.getJSONObject(index) }
     }
 
     /** Deletes every contact whose firstname starts with
@@ -271,12 +399,77 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         }
     }
 
+    // --- circles -------------------------------------------------------------
+
+    /** Creates a circle (issue #3470) and returns its id. */
+    fun createCircle(name: String): String =
+        post("/circles", JSONObject().put("name", name).toString(), authenticated = true).use {
+            check(
+                it.code == 200
+            ) { "create circle failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            JSONObject(it.body?.string().orEmpty())
+                .optJSONObject("circle")
+                ?.optString("id")
+                .orEmpty()
+                .also { id -> check(id.isNotBlank()) { "create circle returned no id" } }
+        }
+
+    fun deleteCircle(id: String) {
+        delete("/circles/$id", authenticated = true).use {
+            check(it.code in 200..299 || it.code == 404) {
+                "delete circle failed: ${it.code} ${it.body?.string().orEmpty()}"
+            }
+        }
+    }
+
+    /** The member VCardUIDs the server holds for [circleId]. */
+    fun circleMemberUids(circleId: String): List<String> =
+        get("/circles/$circleId", authenticated = true).use {
+            check(it.code == 200) { "get circle failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            val members = JSONObject(
+                it.body?.string().orEmpty()
+            ).optJSONArray("members") ?: JSONArray()
+            (0 until members.length()).map { index ->
+                members.getJSONObject(index).optString("member_vcard_uid")
+            }
+        }
+
+    // --- relationship edges --------------------------------------------------
+
+    /**
+     * `GET /relationship-edges` filtered server-side (issue #3470). [contactUid]
+     * matches either endpoint of the edge, [status] is `confirmed|suggested`.
+     */
+    fun relationshipEdges(
+        contactUid: String? = null,
+        type: String? = null,
+        status: String? = null
+    ): List<JSONObject> {
+        val query = buildString {
+            append("limit=200")
+            contactUid?.let { append("&contact_id=").append(urlEncode(it)) }
+            type?.let { append("&type=").append(urlEncode(it)) }
+            status?.let { append("&status=").append(urlEncode(it)) }
+        }
+        return get("/relationship-edges?$query", authenticated = true).use {
+            check(
+                it.code == 200
+            ) { "relationship list failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            val edges = JSONObject(it.body?.string().orEmpty())
+                .optJSONArray("relationship_edges") ?: JSONArray()
+            (0 until edges.length()).map { index -> edges.getJSONObject(index) }
+        }
+    }
+
     private companion object {
         /** A full offline-sync test run creates tens of activities, never thousands. */
         const val MAX_ACTIVITY_PAGES = 50
 
         /** The version the E2E harness advertises on its own API calls. */
         const val HARNESS_CLIENT_VERSION = "0.9.0"
+
+        /** ADR 0008: the concurrency token header, a quoted revision integer. */
+        const val IF_MATCH_HEADER = "If-Match"
     }
 
     // --- transport -----------------------------------------------------------
@@ -293,6 +486,12 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         header("X-Client-Version", HARNESS_CLIENT_VERSION)
     }
 
+    /** The value of a Set-Cookie header on [response] (the backend's httpOnly auth cookie). */
+    private fun cookieValue(response: Response, name: String): String? =
+        Cookie.parseAll("$serverUrl/".toHttpUrl(), response.headers)
+            .firstOrNull { cookie -> cookie.name == name }
+            ?.value
+
     private fun get(path: String, authenticated: Boolean = false): Response = client.newCall(
         Request.Builder().url(apiBase + path)
             .apply { clientVersion() }
@@ -300,20 +499,51 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
             .build()
     ).execute()
 
-    private fun post(path: String, body: String, authenticated: Boolean = false): Response =
-        client.newCall(
-            Request.Builder().url(apiBase + path)
-                .apply { clientVersion() }
-                .apply { if (authenticated) auth() }
-                .post(body.toRequestBody(jsonType))
-                .build()
-        ).execute()
+    private fun post(
+        path: String,
+        body: String,
+        authenticated: Boolean = false,
+        extraHeaders: Map<String, String> = emptyMap()
+    ): Response = client.newCall(
+        Request.Builder().url(apiBase + path)
+            .apply { clientVersion() }
+            .apply { if (authenticated) auth() }
+            .apply { extraHeaders.forEach { (name, value) -> header(name, value) } }
+            .post(body.toRequestBody(jsonType))
+            .build()
+    ).execute()
+
+    private fun put(
+        path: String,
+        body: String,
+        authenticated: Boolean = false,
+        ifMatch: Int? = null
+    ): Response = client.newCall(
+        Request.Builder().url(apiBase + path)
+            .apply { clientVersion() }
+            .apply { if (authenticated) auth() }
+            .apply { if (ifMatch != null) header(IF_MATCH_HEADER, "\"$ifMatch\"") }
+            .put(body.toRequestBody(jsonType))
+            .build()
+    ).execute()
 
     private fun delete(path: String, authenticated: Boolean = false): Response = client.newCall(
         Request.Builder().url(apiBase + path)
             .apply { clientVersion() }
             .apply { if (authenticated) auth() }
             .delete()
+            .build()
+    ).execute()
+
+    private fun deleteWithBody(
+        path: String,
+        body: String,
+        authenticated: Boolean = false
+    ): Response = client.newCall(
+        Request.Builder().url(apiBase + path)
+            .apply { clientVersion() }
+            .apply { if (authenticated) auth() }
+            .method("DELETE", body.toRequestBody(jsonType))
             .build()
     ).execute()
 
