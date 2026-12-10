@@ -1164,7 +1164,7 @@ jobs:
     timeout-minutes: 45
     # Nightly is the zero-retry flake signal, and this leg is only useful as a
     # nightly signal; forks have no upstream scheduled runs.
-    if: github.event_name == 'schedule' && github.repository == 'DrewBrunning/mycorrhizal-crm'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' && github.repository == 'DrewBrunning/mycorrhizal-crm')
 
     steps:
       - name: Checkout repository
