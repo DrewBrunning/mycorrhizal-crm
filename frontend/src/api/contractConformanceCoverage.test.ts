@@ -56,6 +56,7 @@ const EXEMPT_MODULES: Readonly<Record<string, string>> = {
   'contactMerge.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'contactSubscriptions.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'dataSuggestions.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
+  'deviceAuth.ts': 'Added by #3440 after the #3506 batch; response types still unpinned (#3466).',
   'diagnostics.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'duplicates.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'errorAggregation.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
