@@ -38,6 +38,7 @@ test.describe('Device authorization', () => {
 
       // verification_uri_complete prefills the code; the user still confirms it.
       const complete = new URL(flow.verification_uri_complete);
+      expect(complete.pathname).toBe('/device');
       await page.goto(complete.pathname + complete.search);
       await waitForLoading(page);
       await expect(page.getByLabel('Code')).toHaveValue(flow.user_code);
