@@ -1880,11 +1880,13 @@ export type GraphChain = {
   health_band?: 'moss' | 'chanterelle' | 'russula';
   health_score?: number | null;
   steps?: GraphChainStep[];
+  target_id?: number;
   target_name?: string;
   target_vcard_uid?: string;
 };
 
 export type GraphChainStep = {
+  contact_id?: number;
   contact_name?: string;
   contact_vcard_uid?: string;
   relation?: string;
