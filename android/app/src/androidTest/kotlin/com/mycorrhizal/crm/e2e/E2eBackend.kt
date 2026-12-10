@@ -317,6 +317,185 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun countContactsWithMarker(marker: String): Int =
         if (marker.isBlank()) 0 else searchContacts(marker).size
 
+    // --- custom fields (ADR 0046, issues #3375/#3377/#3360) ------------------
+
+    /** A seeded FieldDefinition; [key] is the machine name the purge confirmation echoes. */
+    data class SeedFieldDefinition(val id: String, val key: String, val label: String)
+
+    /** Creates a definition through POST /field-definitions. */
+    fun createFieldDefinition(
+        label: String,
+        key: String,
+        type: String = "string",
+        multi: Boolean = false,
+        sensitivity: String = "normal"
+    ): SeedFieldDefinition {
+        val body = JSONObject()
+            .put("label", label)
+            .put("key", key)
+            .put("type", type)
+            .put("sensitivity", sensitivity)
+            .put("constraints", JSONObject().put("multi", multi))
+            .toString()
+        post("/field-definitions", body, authenticated = true).use {
+            check(it.code == 201) {
+                "create field definition failed: ${it.code} ${it.body?.string().orEmpty()}"
+            }
+            val json = JSONObject(it.body?.string().orEmpty())
+            val definition = json.optJSONObject("field_definition") ?: json
+            val id = definition.optString("id")
+            check(id.isNotBlank()) { "create field definition response lacked id: $json" }
+            return SeedFieldDefinition(id, key, label)
+        }
+    }
+
+    /**
+     * The caller's definitions, in display order. [includeRetired] defaults to true so cleanup and
+     * the retired/restore lifecycle can find rows the active list hides.
+     */
+    fun listFieldDefinitions(includeRetired: Boolean = true): List<JSONObject> = get(
+        "/field-definitions?limit=100&include_retired=$includeRetired",
+        authenticated = true
+    ).use {
+        check(it.code == 200) {
+            "field definition list failed: ${it.code} ${it.body?.string().orEmpty()}"
+        }
+        val definitions = JSONObject(
+            it.body?.string().orEmpty()
+        ).optJSONArray("field_definitions") ?: JSONArray()
+        (0 until definitions.length()).map { i -> definitions.getJSONObject(i) }
+    }
+
+    /** Full-replace of one contact's custom-field values (PUT /contacts/:id/field-values). */
+    fun setContactFieldValues(contactId: Long, values: List<Pair<String, Any?>>) {
+        val fieldValues = JSONArray()
+        values.forEach { (definitionId, value) ->
+            fieldValues.put(
+                JSONObject()
+                    .put("field_definition_id", definitionId)
+                    .put("value", value)
+            )
+        }
+        val body = JSONObject().put("field_values", fieldValues).toString()
+        put("/contacts/$contactId/field-values", body, authenticated = true).use {
+            check(it.code == 200) {
+                "set field values failed: ${it.code} ${it.body?.string().orEmpty()}"
+            }
+        }
+    }
+
+    /** DELETE /field-definitions/:id — retires the definition, keeping its values (ADR 0046). */
+    fun retireFieldDefinition(id: String) {
+        delete("/field-definitions/$id", authenticated = true).use {
+            check(it.code == 200) {
+                "retire field definition failed: ${it.code} ${it.body?.string().orEmpty()}"
+            }
+        }
+    }
+
+    /** POST /field-definitions/:id/restore. */
+    fun restoreFieldDefinition(id: String) {
+        post("/field-definitions/$id/restore", "", authenticated = true).use {
+            check(it.code == 200) {
+                "restore field definition failed: ${it.code} ${it.body?.string().orEmpty()}"
+            }
+        }
+    }
+
+    /** DELETE /field-definitions/:id/purge?confirm=<key> — permanent, values included. */
+    fun purgeFieldDefinition(id: String, key: String) {
+        delete("/field-definitions/$id/purge?confirm=${urlEncode(key)}", authenticated = true).use {
+            check(it.code == 200) {
+                "purge field definition failed: ${it.code} ${it.body?.string().orEmpty()}"
+            }
+        }
+    }
+
+    /** Retires (when still active) then purges the definition with [key], if it still exists. */
+    fun removeFieldDefinitionByKey(key: String) {
+        val definition = listFieldDefinitions().firstOrNull { it.optString("key") == key } ?: return
+        val id = definition.optString("id")
+        if (definition.optString("retired_at").isBlank()) retireFieldDefinition(id)
+        purgeFieldDefinition(id, key)
+    }
+
+    // --- MCP assistant activity (issues #3354/#3351) -------------------------
+
+    /** A created API token; [token] is the one-time plaintext, [name] labels history rows. */
+    data class SeedApiToken(val id: Long, val token: String, val name: String)
+
+    /** POST /api-tokens with explicit [scopes] (MCP calls need the `mcp` scope). */
+    fun createApiToken(name: String, scopes: List<String>): SeedApiToken {
+        val body = JSONObject()
+            .put("name", name)
+            .put("scopes", JSONArray(scopes))
+            .put("expires_in_days", 1)
+            .toString()
+        post("/api-tokens", body, authenticated = true).use {
+            check(it.code == 201) {
+                "create api token failed: ${it.code} ${it.body?.string().orEmpty()}"
+            }
+            val json = JSONObject(it.body?.string().orEmpty())
+            val id = json.optLong("id")
+            val plaintext = json.optString("token")
+            check(id > 0 && plaintext.isNotBlank()) {
+                "create api token response lacked id/token: $json"
+            }
+            return SeedApiToken(id, plaintext, name)
+        }
+    }
+
+    /** DELETE /api-tokens/:id — revokes the token (history keeps naming it). */
+    fun revokeApiToken(id: Long) {
+        delete("/api-tokens/$id", authenticated = true).use {
+            check(it.code in 200..299 || it.code == 404) {
+                "revoke api token failed: ${it.code} ${it.body?.string().orEmpty()}"
+            }
+        }
+    }
+
+    /**
+     * One JSON-RPC `tools/call` against the stateless `/mcp` endpoint, authenticated with the
+     * token (not the seeding session): that is what the owner's MCP call history records.
+     * [argumentsJson] is raw JSON so a test can pass nested input without a builder.
+     */
+    fun callMcpTool(token: String, tool: String, argumentsJson: String = "{}"): JSONObject {
+        val body = """
+            {"jsonrpc":"2.0","id":1,"method":"tools/call",
+             "params":{"name":"$tool","arguments":$argumentsJson}}
+        """.trimIndent()
+        val request = Request.Builder()
+            .url("$serverUrl/mcp")
+            .header("Authorization", "Bearer $token")
+            // The streamable-HTTP transport negotiates JSON (the server sets JSONResponse).
+            .header("Accept", "application/json, text/event-stream")
+            .apply { clientVersion() }
+            .post(body.toRequestBody(jsonType))
+            .build()
+        client.newCall(request).execute().use {
+            check(it.code == 200) {
+                "MCP tools/call failed: ${it.code} ${it.body?.string().orEmpty()}"
+            }
+            val json = JSONObject(it.body?.string().orEmpty())
+            check(!json.has("error")) { "MCP tools/call returned an error: $json" }
+            val result = json.optJSONObject("result")
+            check(result != null && !result.optBoolean("isError")) {
+                "MCP tools/call $tool was not successful: $json"
+            }
+            return json
+        }
+    }
+
+    /** The caller's MCP call history (GET /mcp-calls), newest first. */
+    fun listMcpCalls(limit: Int = 100): List<JSONObject> =
+        get("/mcp-calls?limit=$limit", authenticated = true).use {
+            check(it.code == 200) {
+                "mcp call list failed: ${it.code} ${it.body?.string().orEmpty()}"
+            }
+            val items = JSONObject(it.body?.string().orEmpty()).optJSONArray("items") ?: JSONArray()
+            (0 until items.length()).map { i -> items.getJSONObject(i) }
+        }
+
     // --- audit ---------------------------------------------------------------
 
     /** The caller's audit events, newest first, filtered when supplied. */
@@ -526,6 +705,15 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
             .put(body.toRequestBody(jsonType))
             .build()
     ).execute()
+
+    private fun put(path: String, body: String, authenticated: Boolean = false): Response =
+        client.newCall(
+            Request.Builder().url(apiBase + path)
+                .apply { clientVersion() }
+                .apply { if (authenticated) auth() }
+                .put(body.toRequestBody(jsonType))
+                .build()
+        ).execute()
 
     private fun delete(path: String, authenticated: Boolean = false): Response = client.newCall(
         Request.Builder().url(apiBase + path)
