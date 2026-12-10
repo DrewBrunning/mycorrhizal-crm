@@ -272,6 +272,12 @@ func buildIdemTable() map[string]idemRow {
 		"POST /api/v1/webauthn/login/passwordless/begin",
 		"POST /api/v1/webauthn/login/passwordless/finish",
 		"POST /api/v1/auth/device/session",
+		// Issue #3440: a replayed start opens a second unused flow; a replayed
+		// poll or decision is answered by the flow's own single-use state.
+		"POST /api/v1/device-auth",
+		"POST /api/v1/device-auth/token",
+		"POST /api/v1/device-auth/verify",
+		"POST /api/v1/device-auth/approve",
 		"POST /api/v1/logout",
 		"POST /api/v1/check-password-strength",
 		"POST /api/v1/password-reset/request",

@@ -1,6 +1,8 @@
 package com.mycorrhizal.crm.network
 
 import com.mycorrhizal.crm.model.MoshiProvider
+import com.mycorrhizal.crm.model.network.ContactRecordInput
+import com.mycorrhizal.crm.model.network.ErrorReason
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -31,11 +33,14 @@ import org.junit.Test
  * A rebuilt Moshi never exercises the app's actual generated adapters; this
  * suite's whole point is pinning those, so it uses the real one.
  *
- * Scope: only `dashboard.json` and `contacts-list.json`. `contact-detail.json`
- * is web-only -- [ApiClient] has no method for GET /contacts/:id/detail yet
- * (only [ApiClient.getContact] for the plain, non-composite
- * ContactRecordResponse). Add Android coverage for that fixture once Android
- * grows a client method for the composite endpoint.
+ * Scope: every list/response fixture an [ApiClient] method can exercise --
+ * dashboard, contacts, contact counts, activities, notes, reminders, occasion
+ * events, circles, tags, relationship edges, life events, both health
+ * variants, and the three error envelopes. `contact-detail.json` remains
+ * web-only: [ApiClient] has no method for GET /contacts/:id/detail yet (only
+ * [ApiClient.getContact] for the plain, non-composite ContactRecordResponse).
+ * Add Android coverage for that fixture once Android grows a client method for
+ * the composite endpoint.
  */
 class ContractFixtureTest {
 
@@ -137,6 +142,137 @@ class ContractFixtureTest {
             "full_resync must list collection names",
             page.sync?.fullResync?.contains("relationship_edges") == true
         )
+    }
+
+    // Issue #3469: every unchecked fixture gets the same shape of test —
+    // enqueue the fixture, call the matching ApiClient method, and assert a
+    // non-empty list, a real first id, the collection key's presence on the
+    // RAW JSON (the DTO's `= emptyList()` default cannot distinguish an
+    // absent key), and one representative field from the fixture.
+    @Test
+    fun `listActivities parses the spec-derived fixture`() = runBlocking {
+        val raw = readFixture("activities-list.json")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+
+        val result = client.listActivities()
+
+        assertTrue("expected success, got $result", result.isSuccess)
+        val page = result.getOrThrow()
+        assertTrue(page.activities.isNotEmpty())
+        assertEquals(rawItems(raw, "activities").size, page.activities.size)
+        assertTrue("first activity id must be non-zero", page.activities.first().id != 0)
+        assertEquals("Fixture activity", page.activities.first().title)
+    }
+
+    @Test
+    fun `listContactNotes parses the spec-derived fixture`() = runBlocking {
+        val raw = readFixture("contact-notes.json")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+
+        val result = client.listContactNotes(CONTACT_ID)
+
+        assertTrue("expected success, got $result", result.isSuccess)
+        val page = result.getOrThrow()
+        assertTrue(page.notes.isNotEmpty())
+        assertEquals(rawItems(raw, "notes").size, page.notes.size)
+        assertTrue("first note id must be non-zero", page.notes.first().id != 0)
+        assertEquals("Contract fixture note", page.notes.first().content)
+    }
+
+    @Test
+    fun `listContactReminders parses the spec-derived fixture`() = runBlocking {
+        val raw = readFixture("contact-reminders.json")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+
+        val result = client.listContactReminders(CONTACT_ID)
+
+        assertTrue("expected success, got $result", result.isSuccess)
+        val page = result.getOrThrow()
+        assertTrue(page.reminders.isNotEmpty())
+        assertEquals(rawItems(raw, "reminders").size, page.reminders.size)
+        assertTrue("first reminder id must be non-zero", page.reminders.first().id != 0)
+        assertEquals("Fixture reminder", page.reminders.first().message)
+    }
+
+    @Test
+    fun `listOccasionEvents parses the spec-derived fixture`() = runBlocking {
+        val raw = readFixture("occasion-events-list.json")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+
+        val result = client.listOccasionEvents()
+
+        assertTrue("expected success, got $result", result.isSuccess)
+        val page = result.getOrThrow()
+        assertTrue(page.occasionEvents.isNotEmpty())
+        assertEquals(rawItems(raw, "occasion_events").size, page.occasionEvents.size)
+        assertTrue(
+            "first occasion event id must be non-blank",
+            page.occasionEvents.first().id.isNotBlank()
+        )
+        assertEquals("Fixture dinner", page.occasionEvents.first().title)
+    }
+
+    @Test
+    fun `listCircles parses the spec-derived fixture`() = runBlocking {
+        val raw = readFixture("circles-list.json")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+
+        val result = client.listCircles()
+
+        assertTrue("expected success, got $result", result.isSuccess)
+        val page = result.getOrThrow()
+        assertTrue(page.circles.isNotEmpty())
+        assertEquals(rawItems(raw, "circles").size, page.circles.size)
+        assertTrue("first circle id must be non-blank", page.circles.first().id.isNotBlank())
+        assertEquals("contract-fixture-circle", page.circles.first().name)
+    }
+
+    @Test
+    fun `listTags parses the spec-derived fixture`() = runBlocking {
+        val raw = readFixture("tags-list.json")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+
+        val result = client.listTags()
+
+        assertTrue("expected success, got $result", result.isSuccess)
+        val page = result.getOrThrow()
+        assertTrue(page.tags.isNotEmpty())
+        assertEquals(rawItems(raw, "tags").size, page.tags.size)
+        assertTrue("first tag id must be non-blank", page.tags.first().id.isNotBlank())
+        assertEquals("contract-fixture", page.tags.first().name)
+    }
+
+    @Test
+    fun `listRelationshipEdges parses the spec-derived fixture`() = runBlocking {
+        val raw = readFixture("relationship-edges-list.json")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+
+        val result = client.listRelationshipEdges(CONTACT_UID)
+
+        assertTrue("expected success, got $result", result.isSuccess)
+        val page = result.getOrThrow()
+        assertTrue(page.relationshipEdges.isNotEmpty())
+        assertEquals(rawItems(raw, "relationship_edges").size, page.relationshipEdges.size)
+        assertTrue(
+            "first relationship edge id must be non-blank",
+            page.relationshipEdges.first().id.isNotBlank()
+        )
+        assertEquals("friend_of", page.relationshipEdges.first().type)
+    }
+
+    @Test
+    fun `listLifeEvents parses the spec-derived fixture`() = runBlocking {
+        val raw = readFixture("life-events-list.json")
+        server.enqueue(MockResponse().setResponseCode(200).setBody(raw))
+
+        val result = client.listLifeEvents(entityId = CONTACT_UID)
+
+        assertTrue("expected success, got $result", result.isSuccess)
+        val page = result.getOrThrow()
+        assertTrue(page.lifeEvents.isNotEmpty())
+        assertEquals(rawItems(raw, "life_events").size, page.lifeEvents.size)
+        assertTrue("first life event id must be non-blank", page.lifeEvents.first().id.isNotBlank())
+        assertEquals("graduated", page.lifeEvents.first().type)
     }
 
     @Test
@@ -248,6 +384,66 @@ class ContractFixtureTest {
         assertFalse("carddav is not registered in embedded mode", capabilities.contains("carddav"))
     }
 
+    // Issue #3469: there were no error-envelope fixtures, so reason-code,
+    // per-field-reason and lockout retry_after decoding were only pinned
+    // against hand-written bodies in ApiErrorReasonTest. These parse the
+    // spec-derived envelopes through the production Moshi singleton.
+    @Test
+    fun `updateContact parses the validation error fixture`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(400).setBody(readFixture("error-validation.json"))
+        )
+
+        val result = client.updateContact(1, ContactRecordInput())
+
+        val error = result.exceptionOrNull() as ApiError.Client
+        assertEquals(400, error.code)
+        assertEquals(
+            ErrorReason("validation_request_failed", emptyMap()),
+            error.reason
+        )
+        assertEquals(
+            mapOf("Name" to ErrorReason("validation_required", mapOf("field" to "Name"))),
+            error.fieldReasons
+        )
+    }
+
+    @Test
+    fun `login parses the account-lockout 429 fixture`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(429).setBody(readFixture("error-lockout-429.json"))
+        )
+
+        val result = client.login("fixture", "wrong-password")
+
+        val error = result.exceptionOrNull() as ApiError.Client
+        assertEquals(429, error.code)
+        // ApiClient folds the lockout's `retry_after` into the reason params
+        // (it has no separate retryAfter property) — the value the lockout UI
+        // counts down from. The flat body carries it both top-level and inside
+        // reason_params; the fixture pins the reason-param shape.
+        assertEquals(
+            ErrorReason("auth_account_locked", mapOf("retry_after" to 90.0)),
+            error.reason
+        )
+        assertEquals(90.0, error.reason?.params?.get("retry_after"))
+    }
+
+    @Test
+    fun `updateContact parses the stale-precondition 412 fixture`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(412).setBody(readFixture("error-412.json"))
+        )
+
+        val result = client.updateContact(1, ContactRecordInput())
+
+        val error = result.exceptionOrNull() as ApiError.PreconditionFailed
+        assertEquals(
+            "common_precondition_failed",
+            error.reason?.code
+        )
+    }
+
     private fun readFixture(name: String): String =
         checkNotNull(javaClass.classLoader?.getResourceAsStream(name)) {
             "missing test resource $name -- check build.gradle.kts's resources.srcDirs"
@@ -260,6 +456,15 @@ class ContractFixtureTest {
      */
     private fun rawRoot(raw: String): Map<*, *> =
         MoshiProvider.get().adapter(Any::class.java).fromJson(raw) as Map<*, *>
+
+    /** Asserts a collection key is on the wire and non-empty, then returns its raw rows. */
+    private fun rawItems(raw: String, key: String): List<*> {
+        val root = rawRoot(raw)
+        assertTrue("$key must be present on the wire", root.containsKey(key))
+        val items = root[key] as List<*>
+        assertTrue("$key must be non-empty on the wire", items.isNotEmpty())
+        return items
+    }
 
     /**
      * Injects a not-yet-existent field into a fixture's top-level object (and
@@ -284,5 +489,9 @@ class ContractFixtureTest {
 
     companion object {
         private const val FIXTURE_PRIMARY_UID = "458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f"
+
+        /** The contact id the contact-scoped fixture examples embed (`contact_id: 11`). */
+        private const val CONTACT_ID = 11
+        private const val CONTACT_UID = FIXTURE_PRIMARY_UID
     }
 }

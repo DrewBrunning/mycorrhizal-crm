@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog"
@@ -21,8 +23,10 @@ import (
 
 // csvFormulaLeaders are the characters spreadsheet applications treat as the
 // start of a formula rather than text. Tab and carriage return are included
-// because Excel strips leading whitespace before deciding.
-const csvFormulaLeaders = "=+-@\t\r"
+// because Excel strips leading whitespace before deciding, and the fullwidth
+// equals sign (U+FF1D) is included because a localized spreadsheet treats it
+// as the same operator (issue #3473).
+const csvFormulaLeaders = "=+-@\t\r＝"
 
 // csvSafe neutralizes spreadsheet formula injection.
 //
@@ -40,8 +44,20 @@ func csvSafe(value string) string {
 	if value == "" {
 		return value
 	}
-	if strings.ContainsRune(csvFormulaLeaders, rune(value[0])) {
+	first, _ := utf8.DecodeRuneInString(value)
+	if strings.ContainsRune(csvFormulaLeaders, first) {
 		return "'" + value
+	}
+	// Excel/LibreOffice strip leading whitespace before deciding whether the
+	// cell is a formula, so `" =1+1"` executes exactly like `"=1+1"`. Prefix
+	// the original value (keeping the whitespace) when the first non-space
+	// rune is a leader. A value that is only whitespace stays untouched.
+	trimmed := strings.TrimLeftFunc(value, unicode.IsSpace)
+	if trimmed != "" && trimmed != value {
+		next, _ := utf8.DecodeRuneInString(trimmed)
+		if strings.ContainsRune(csvFormulaLeaders, next) {
+			return "'" + value
+		}
 	}
 	return value
 }

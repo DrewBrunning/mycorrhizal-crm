@@ -1220,11 +1220,21 @@ class ApiClient(
             moshi.adapter(DeviceGrantsListResponse::class.java).fromJson(body)?.deviceGrants
         }
 
-    /** POST /api/v1/auth/device/grants — enroll this device; `token` is shown exactly once. */
-    suspend fun createDeviceGrant(label: String?): Result<DeviceGrantCreateResponse> =
-        executePost("$DEVICE_GRANTS_PATH", DeviceGrantCreateRequest(label = label)) { _, body ->
-            moshi.adapter(DeviceGrantCreateResponse::class.java).fromJson(body)
-        }
+    /**
+     * POST /api/v1/auth/device/grants — enroll this device; `token` is shown exactly once.
+     * [currentPassword] / [code] re-authenticate (Settings); the post-login offer sends neither
+     * and rides the server's single-use post-login window.
+     */
+    suspend fun createDeviceGrant(
+        label: String?,
+        currentPassword: String? = null,
+        code: String? = null
+    ): Result<DeviceGrantCreateResponse> = executePost(
+        "$DEVICE_GRANTS_PATH",
+        DeviceGrantCreateRequest(label = label, currentPassword = currentPassword, code = code)
+    ) { _, body ->
+        moshi.adapter(DeviceGrantCreateResponse::class.java).fromJson(body)
+    }
 
     /**
      * POST /api/v1/auth/device/session — exchange possession of an unrevoked

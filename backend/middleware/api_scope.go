@@ -55,6 +55,9 @@ var (
 		"/api/v1/users/change-password":     true,
 		"/api/v1/users/dav-password-policy": true,
 		"/api/v1/feeds":                     true,
+		// RFC 8628 approval mints an API token for another device (issue #3440).
+		"/api/v1/device-auth/approve": true,
+		"/api/v1/device-auth/verify":  true,
 	}
 	credentialManagementPathPrefixes = []string{
 		"/api/v1/users/2fa/",

@@ -1,0 +1,1 @@
+- **Re-importing a CSV backup keeps "+" phone numbers and yearless birthdays intact** ([#3473](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3473)): the export's formula guard is no longer left as a stray apostrophe on re-import.
