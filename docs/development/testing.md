@@ -1756,10 +1756,11 @@ criterion.**
   it is now two nightly, threshold-gated workflows rather than one advisory
   one:
   - `stryker.yml` — frontend, every `src/api/*.ts` module, every
-    `src/hooks/use*.ts` hook and every `src/utils/*.ts` pure helper (issues
-    #1482, #1624 §3; the scope was six files — the contacts /
-    relationship-edge / life-event modules — which were already the
-    best-tested, so the gate said little). `frontend/stryker.conf.json`'s
+    `src/hooks/use*.ts` hook, every `src/utils/*.ts` pure helper (issues
+    #1482, #1624 §3), the auth/WebAuthn/stale-client session modules and the
+    editor/source-import components (issue #3504; the scope was six files —
+    the contacts / relationship-edge / life-event modules — which were
+    already the best-tested, so the gate said little). `frontend/stryker.conf.json`'s
     `thresholds.break` fails the run itself on a score drop below the
     committed baseline. **Baseline measured 2026-10-06: 79.62% overall**
     (7,660 mutants; `src/api` 89.41%, `src/hooks` 66.35%); **`src/utils`
@@ -1771,9 +1772,11 @@ criterion.**
     survive (localDate.ts 67.35% -> 95.92% with the new tests). The ~1h45m
     figure was a 16-core dev box; on the 4-vCPU CI runner the whole scope
     projects to ~5h (issue #1571: the first nightly at this scope was
-    cancelled by the old 180-minute timeout at 53%), so the workflow runs five
+    cancelled by the old 180-minute timeout at 53%), so the workflow runs nine
     parallel legs, each with a 300-minute timeout: `api-a` (~2.8k mutants),
-    `api-b` (~2.8k), `hooks-a` (~1.9k), `hooks-b` (~1.9k) and `utils` (~2.9k).
+    `api-b` (~2.8k), `hooks-a` (~1.9k), `hooks-b` (~1.9k), `utils` (~2.9k),
+    `auth` (237), `webauthn` (98), `stale-client` (489) and `components` (812;
+    issue #3504).
     The two halves of `api` and `hooks` are a partition by the first letter of
     the file name after the scope's stem (`[a-eA-E]` / `[^a-eA-E]`, and
     `use[a-gA-G]` / `use[^a-gA-G]`), so a new module lands in exactly one leg
@@ -1786,7 +1789,17 @@ criterion.**
     matrix (`api-a`/`api-b` 83, `hooks-a`/`hooks-b` 93, `utils` 79 — the
     whole-leg scores measured 2026-11-19 were 86.56%, 90.27%, 96.39%, 96.86%
     and 80.44%); `stryker.conf.json` itself stays the combined local-run
-    config. Issue #1624 §3 added the first tests for the largest
+    config. Issue #3504 added four more perTest legs and killed their initial
+    survivors: `auth` 76.75% -> **91.23%** (237 mutants; 208 killed,
+    20 survived), `webauthn` 79.59% -> **94.90%** (98; 92 killed, 5 survived,
+    1 timeout), `stale-client` 73.25% -> **88.60%** (489; 403 killed,
+    50 survived, 2 no-coverage, 1 timeout; `dirty.ts` is 100%) and
+    `components` 59.11% -> **60.00%** (812; 471 killed, 278 survived,
+    36 no-coverage — its first run had no `SourceImportLossReport` test).
+    Their breaks are three points below those measured scores (88, 91, 85,
+    57); the `perTest` + `ignoreStatic` choice keeps all four short because
+    each module's dedicated tests already import it directly, unlike the
+    #3503 static-attribution problem. Issue #1624 §3 added the first tests for the largest
     untested hooks (`useContactMerge`, `useSystemEvents`, `useAudit`,
     `useSeafile`, `useImmich`), killing 121 survivors and lifting the hooks
     half from 66.35% to **70.12%** (2026-10-13, 2277 killed / 785 survived /
@@ -1835,11 +1848,15 @@ criterion.**
     (`services-merge`, `controllers-merge`), date/threshold arithmetic
     (`schedule-math`: cadence, reminder, data-decay, occasion), and sync
     reconcile (`sync-reconcile`: `contact_sync_service.go`;
-    `carddav-backend`, `caldav-backend`: the DAV backends). gremlins v0.6.0
-    mutates comparisons, arithmetic and increments only — it does not delete
+    `carddav-backend`, `caldav-backend`: the DAV backends). Every generated
+    config also enables gremlins' `INVERT_LOGICAL` mutator (`&&` <-> `||`),
+    which v0.6.0 leaves off by default; the generator emits
+    `mutants.invert-logical.enabled: true`. gremlins still does not delete
     an `if !ok` arm or an `AND user_id = ?` SQL fragment, so ownership
     scoping stays covered by `routes/ownership_matrix_test.go`, not by a
-    mutation leg. The complete scope and each
+    mutation leg. (gremlins' coverage mapping also cannot attribute mutants
+    on `case` expressions, so those remain `NOT COVERED` even when a table
+    test exercises them — see issue #3463.) The complete scope and each
     leg's threshold (with the baseline run it ratchets from) live in
     `backend/internal/mutationscope.Scopes`, generated into
     `backend/.gremlins/*.yaml` by `cmd/genmutationscope` — regenerate after

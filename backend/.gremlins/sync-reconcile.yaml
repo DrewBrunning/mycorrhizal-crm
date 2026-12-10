@@ -156,4 +156,7 @@ unleash:
         - ^wedding_sync\.go$
     threshold:
         efficacy: 95
-        mutant-coverage: 80
+        mutant-coverage: 83
+mutants:
+    invert-logical:
+        enabled: true

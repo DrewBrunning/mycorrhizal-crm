@@ -74,6 +74,9 @@ describe('fetchAndCacheUserInfo', () => {
 
     const info = await fetchAndCacheUserInfo();
 
+    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/users/me`, {
+      credentials: 'include',
+    });
     expect(info?.self_contact_vcard_uid).toBe('uid-9');
     const cached = JSON.parse(localStorage.getItem(USER_INFO_KEY) || '{}');
     expect(cached.self_contact_vcard_uid).toBe('uid-9');
@@ -112,14 +115,24 @@ describe('fetchAndCacheUserInfo', () => {
 
   test('returns null (and leaves the cache alone) when the request fails', async () => {
     localStorage.setItem(USER_INFO_KEY, JSON.stringify({ self_contact_vcard_uid: 'uid-old' }));
-    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false });
+    const json = vi.fn();
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false, json });
     vi.stubGlobal('fetch', fetchMock);
 
     const info = await fetchAndCacheUserInfo();
     expect(info).toBeNull();
+    // A failed response is not parsed: a non-ok body must not refresh the cache.
+    expect(json).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem(USER_INFO_KEY) || '{}').self_contact_vcard_uid).toBe(
       'uid-old',
     );
+  });
+
+  test('returns null when the network request throws', async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(new Error('offline'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await fetchAndCacheUserInfo()).toBeNull();
   });
 
   // Regression test for the case mismatch where auth.ts read data.ID/data.Username
@@ -136,9 +149,39 @@ describe('fetchAndCacheUserInfo', () => {
 
     expect(info?.user_id).toBe(42);
     expect(info?.username).toBe('bob');
+    expect(info?.is_admin).toBe(true);
     const cached = JSON.parse(localStorage.getItem(USER_INFO_KEY) || '{}');
     expect(cached.user_id).toBe(42);
     expect(cached.username).toBe('bob');
+    expect(cached.is_admin).toBe(true);
+  });
+
+  test('defaults a missing admin flag to false', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 7, username: 'carol' }),
+      }),
+    );
+
+    const info = await fetchAndCacheUserInfo();
+
+    expect(info?.is_admin).toBe(false);
+    expect(JSON.parse(localStorage.getItem(USER_INFO_KEY) || '{}').is_admin).toBe(false);
+  });
+
+  test('drops a non-string language instead of returning it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ id: 1, username: 'u', is_admin: false, language: 42 }),
+      }),
+    );
+
+    expect((await fetchAndCacheUserInfo())?.language).toBeUndefined();
+    expect(JSON.parse(localStorage.getItem(USER_INFO_KEY) || '{}').language).toBeUndefined();
   });
 });
 
@@ -225,6 +268,19 @@ describe('two-factor login', () => {
     }
   });
 
+  test('a flat error message is used when there is no error envelope and no reason code', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({ message: 'Server says no', reason_code: 'unknown_code' }),
+      }),
+    );
+
+    await expect(loginUser('alice', 'pw')).rejects.toThrow('Server says no');
+  });
+
   test('login2FA posts the code and caches user info on success', async () => {
     localStorage.removeItem(USER_INFO_KEY);
     const fetchMock = vi
@@ -243,7 +299,12 @@ describe('two-factor login', () => {
 
     expect(result.language).toBe('de');
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toContain('/login/2fa');
+    expect(url).toBe(`${API_BASE_URL}/login/2fa`);
+    expect(init).toMatchObject({
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+    });
     expect(JSON.parse(init.body)).toEqual({ code: '123456' });
     expect(JSON.parse(localStorage.getItem(USER_INFO_KEY) || '{}').user_id).toBe(1);
   });
@@ -312,10 +373,18 @@ describe('passkey login', () => {
 
     const result = await loginWithPasskey();
 
-    expect(fetchMock.mock.calls[0][0]).toContain('/webauthn/login/begin');
+    expect(fetchMock.mock.calls[0][0]).toBe(`${API_BASE_URL}/webauthn/login/begin`);
+    expect(fetchMock.mock.calls[0][1]).toEqual({
+      method: 'POST',
+      credentials: 'include',
+    });
     expect(get).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[1][0]).toContain('/webauthn/login/finish');
-    expect(fetchMock.mock.calls[1][1].credentials).toBe('include');
+    expect(fetchMock.mock.calls[1][0]).toBe(`${API_BASE_URL}/webauthn/login/finish`);
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+    });
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ id: 'cred-id' });
     expect(result).toEqual({ language: 'de', date_format: 'eu', time_format: undefined });
     expect(JSON.parse(localStorage.getItem(USER_INFO_KEY) || '{}').user_id).toBe(5);
@@ -419,10 +488,18 @@ describe('passwordless passkey login', () => {
 
     const result = await loginWithPasskeyPasswordless();
 
-    expect(fetchMock.mock.calls[0][0]).toContain('/webauthn/login/passwordless/begin');
+    expect(fetchMock.mock.calls[0][0]).toBe(`${API_BASE_URL}/webauthn/login/passwordless/begin`);
+    expect(fetchMock.mock.calls[0][1]).toEqual({
+      method: 'POST',
+      credentials: 'include',
+    });
     expect(get).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[1][0]).toContain('/webauthn/login/passwordless/finish');
-    expect(fetchMock.mock.calls[1][1].credentials).toBe('include');
+    expect(fetchMock.mock.calls[1][0]).toBe(`${API_BASE_URL}/webauthn/login/passwordless/finish`);
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+    });
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
       ceremony_token: 'ceremony-token-1',
       assertion: { id: 'cred-id' },
@@ -469,6 +546,18 @@ describe('passwordless passkey login', () => {
         }),
     );
     await expect(loginWithPasskeyPasswordless()).rejects.toThrow('Passkey could not be verified');
+  });
+
+  test('a failed finish without a readable body falls back to the localized message', async () => {
+    stubWebAuthn();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, json: async () => passwordlessOptions })
+        .mockResolvedValueOnce({ ok: false, json: async () => ({}) }),
+    );
+    await expect(loginWithPasskeyPasswordless()).rejects.toThrow('Passkey could not be verified.');
   });
 
   test('a lockout (429) surfaces its top-level message', async () => {
@@ -525,10 +614,11 @@ describe('isAdmin', () => {
 
 describe('logoutAndRedirect', () => {
   test('clears cached user info and every session draft before navigating', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ redirect_url: '/login' }) }),
-    );
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ redirect_url: '/idp/logout' }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
     localStorage.setItem(USER_INFO_KEY, JSON.stringify({ user_id: 1, username: 'u' }));
     sessionStorage.setItem('mycorrhizal:draft:note-dialog:unassigned', '{"content":"draft"}');
     sessionStorage.setItem('unrelated', 'keep');
@@ -542,10 +632,16 @@ describe('logoutAndRedirect', () => {
       Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
     }
 
+    // A provider logout URL is followed verbatim, not replaced by the /login
+    // fallback, and the POST carries the session cookie.
+    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/logout`, {
+      method: 'POST',
+      credentials: 'include',
+    });
     expect(localStorage.getItem(USER_INFO_KEY)).toBeNull();
     expect(sessionStorage.getItem('mycorrhizal:draft:note-dialog:unassigned')).toBeNull();
     expect(sessionStorage.getItem('unrelated')).toBe('keep');
-    expect(fakeLocation.href).toBe('/login');
+    expect(fakeLocation.href).toBe('/idp/logout');
   });
 
   test('falls back to /login when the server returns no redirect URL', async () => {
@@ -581,6 +677,17 @@ describe('shouldProbeSession', () => {
   test('is true once after the SSO round trip, then false again', () => {
     sessionStorage.setItem('oidc_pending', '1');
     expect(shouldProbeSession()).toBe(true);
+    expect(shouldProbeSession()).toBe(false);
+  });
+
+  test('fails closed when session storage throws and no user is cached', () => {
+    vi.stubGlobal('sessionStorage', {
+      getItem: vi.fn(() => {
+        throw new DOMException('blocked', 'SecurityError');
+      }),
+      removeItem: vi.fn(),
+      clear: vi.fn(),
+    });
     expect(shouldProbeSession()).toBe(false);
   });
 });

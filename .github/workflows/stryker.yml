@@ -8,10 +8,11 @@ name: Mutation Testing (Stryker)
 # Tier 3 (nightly) + manual dispatch only — deliberately NOT on PR or push:
 # mutation testing is O(test suite × mutant count), too slow to gate every
 # diff. The scope (stryker.conf.json's `mutate`) is every src/api/*.ts module,
-# every src/hooks/use*.ts hook (issue #1482; it was 6 files) and every
-# src/utils/*.ts pure helper (issue #1624 §3) — not the whole tree — and the
-# vitest-runner's `related` mode narrows each mutant to the tests that touch
-# it.
+# every src/hooks/use*.ts hook (issue #1482; it was 6 files), every
+# src/utils/*.ts pure helper (issue #1624 §3), the auth/WebAuthn/stale-client
+# session modules and the editor/source-import components (issue #3504) — not
+# the whole tree — and the vitest-runner's `related` mode narrows each mutant
+# to the tests that touch it.
 #
 # Parallel legs (issues #1571, #1624, #2857). The scope is ~12.4k mutants on
 # the 4-vCPU ubuntu-latest runner, where a leg's wall clock is dominated by
@@ -136,6 +137,30 @@ jobs:
             glob: 'src/utils/*.ts'
             break: 79
             coverage: all
+          # Issue #3504: the session modules were outside the mutation scope
+          # entirely. They are small, test-dense modules, so perTest keeps the
+          # legs short; static mutants are ignored as on the other perTest
+          # legs. Each break is three points below its measured first run.
+          - leg: auth
+            glob: 'src/auth.ts'
+            break: 88
+            coverage: perTest
+          - leg: webauthn
+            glob: 'src/webauthnCeremony.ts'
+            break: 91
+            coverage: perTest
+          - leg: stale-client
+            glob: 'src/staleClient/*.ts'
+            break: 85
+            coverage: perTest
+          # Issue #3504: editor dialogs and the source-import screens. Two
+          # globs are comma-separated because the derive step splits them, and
+          # the compgen guard checks each so an edited glob cannot silently
+          # mutate nothing. perTest keeps the whole leg inside the budget.
+          - leg: components
+            glob: 'src/components/**/*Editor*.tsx,src/components/sourceImport/**/*.tsx'
+            break: 57
+            coverage: perTest
 
     steps:
       - name: Checkout repository
@@ -163,14 +188,20 @@ jobs:
           BREAK: ${{ matrix.break }}
           COVERAGE: ${{ matrix.coverage }}
         run: |
-          # A leg whose glob matches nothing would mutate zero files and go
-          # green. Stryker only warns about that; fail closed instead.
-          if ! compgen -G "$GLOB" > /dev/null; then
-            echo "::error::leg glob matched no files: $GLOB"
-            exit 1
-          fi
+          # A leg whose globs match nothing would mutate zero files and go
+          # green. Stryker only warns about that; fail closed instead. The
+          # components leg has two comma-separated globs with `**`, so turn on
+          # globstar before compgen or the nested sourceImport glob misses.
+          shopt -s globstar
+          IFS=',' read -ra GLOBS <<< "$GLOB"
+          for pattern in "${GLOBS[@]}"; do
+            if ! compgen -G "$pattern" > /dev/null; then
+              echo "::error::leg glob matched no files: $pattern"
+              exit 1
+            fi
+          done
           jq --arg glob "$GLOB" --argjson brk "$BREAK" --arg cov "$COVERAGE" '
-            .mutate = ([$glob] + [.mutate[] | select(startswith("!"))])
+            .mutate = ($glob | split(",")) + [.mutate[] | select(startswith("!"))]
             | .thresholds.break = $brk
             | .coverageAnalysis = $cov
             | if $cov == "all" then del(.ignoreStatic) else .ignoreStatic = true end

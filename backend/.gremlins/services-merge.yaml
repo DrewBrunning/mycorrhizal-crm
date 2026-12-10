@@ -156,3 +156,6 @@ unleash:
     threshold:
         efficacy: 95
         mutant-coverage: 82
+mutants:
+    invert-logical:
+        enabled: true
