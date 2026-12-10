@@ -31,7 +31,9 @@
 
 import type { ContactFieldKey } from '../contactFields';
 import type * as S from '../generated/openapi';
+import type { GraphEdge, GraphNode, GraphResponse } from '../types/graph';
 import type { Activity, ActivityContact } from './activities';
+import type { AuditEntityType, AuditEvent, AuditEventsResponse, AuditOperation } from './audit';
 import type { BriefingRelationship } from './briefings';
 import type { CadenceHealth, CadencePolicy, OverdueCadence } from './cadencePolicies';
 import type { Circle, CircleMember } from './circles';
@@ -46,6 +48,12 @@ import type {
 import type { ContactFieldVisibility } from './contactFieldVisibility';
 import type { ContactImage, ContactPhoto, MainImageResponse } from './contactImages';
 import type { ContactScoreFacet, ContactScoreTarget, SCORE_REASON_CODES } from './contactScore';
+import type {
+  ContactShare,
+  ContactShareInput,
+  ContactShareListResponse,
+  UserDirectoryEntry,
+} from './contactShares';
 import type { ContactSyncConflict } from './contactSyncConflicts';
 import type {
   Birthday,
@@ -93,6 +101,7 @@ import type {
   GeoPulseSuggestionsResponse,
 } from './geopulse';
 import type { GIFT_STATUSES, Gift } from './gifts';
+import type { GraphChain, GraphChainStep, GraphConnectionsResponse } from './graph';
 import type { HOUSEHOLD_TYPES, Household, HouseholdMember } from './households';
 import type { LIFE_EVENT_CATEGORIES, LifeEvent, LifeEventSuggestion } from './lifeEvents';
 import type { LinkFieldType } from './linkFieldTypes';
@@ -123,6 +132,13 @@ import type {
 } from './relationshipEdges';
 import type { Reminder, ReminderCompletion } from './reminders';
 import type {
+  SearchActivityHit,
+  SearchContactHit,
+  SearchEntityHit,
+  SearchNoteHit,
+  SearchResult,
+} from './search';
+import type {
   SHARE_GRANT_ENTITY_TYPES,
   ShareBlock,
   ShareGrantContent,
@@ -132,6 +148,13 @@ import type {
   ShareGrantRevokedReason,
   ShareGrantStatus,
 } from './shareGrants';
+import type {
+  SystemEvent,
+  SystemEventResult,
+  SystemEventSeverity,
+  SystemEventsResponse,
+  SystemEventType,
+} from './systemEvents';
 import type { ContactTag, Tag } from './tags';
 import type { ContactTargetClosenessResponse } from './targetCloseness';
 import type { TIMELINE_TYPES } from './timeline';
@@ -143,6 +166,7 @@ import type {
   TrashRestoreResult,
   TrashRestoreSkip,
 } from './trash';
+import type { RecoveryCodesResult, TwoFactorSetupResult, TwoFactorStatus } from './users';
 import type { Passkey, PasskeyEnrollment } from './webauthn';
 
 // ---------------------------------------------------------------- helpers
@@ -195,12 +219,106 @@ export type NoDrift<
  *  - DashboardResponse.contact_sync_conflicts / ContactDetailResponse.life_events
  *    — excepted only because their element types carry one of the exceptions
  *    above; the element types themselves are checked on their own lines.
+ *  - GraphNode.entity_kind / x / y / vx / vy — the TS type is the client render
+ *    model, not the raw wire shape. force-graph adds x/y/vx/vy to every node at
+ *    runtime, and the client flattens an entity node's `kind` onto entity_kind
+ *    whereas the spec separates entity nodes into GraphEntityNode. The wire
+ *    fields that remain are pinned.
+ *  - GraphChain.target_id / GraphChainStep.contact_id — the backend emits the
+ *    numeric row ids in graph traversal responses but the spec does not declare
+ *    them. The client uses them for React keys, so they stay required; the
+ *    spec fix is a follow-up under #3466.
+ *  - AuditEvent.entity_type / operation — the spec grew newer tokens the web UI
+ *    does not render yet (share_grant, two_factor_admin_reset, webauthn_*,
+ *    accept/decline/expire/reconfirm). The EnumConformance entries below pin
+ *    every other token exactly, so a further addition still fails.
+ *  - ContactShare.responded_at — the spec (and the server) can emit null before
+ *    the recipient responds; the hand type narrows it to string. The wire shape
+ *    below adds `| null` explicitly so the nullability is still visible here.
  */
 export type DeliberateException<T, K extends keyof T> = Omit<T, K>;
 
 /** Compiles only when A and B have exactly the same members. */
 export type SameMembers<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 export type Assert<T extends true> = T;
+
+// ------------------------------------------ first batch wire shapes (#3506)
+//
+// The schemas below have no `required:` list in openapi.yaml (the backend
+// response structs still always emit the fields the hand types mark required),
+// so — exactly like the standing-share pins above — the pins use `Partial<>`
+// and widen nested element types the same way. Unknown fields, enum drift and
+// nullability are still checked.
+
+type SearchResultWire = Omit<SearchResult, 'contacts' | 'notes' | 'activities' | 'entities'> & {
+  contacts: Partial<SearchContactHit>[];
+  notes: Partial<SearchNoteHit>[];
+  activities: Partial<SearchActivityHit>[];
+  entities: Partial<SearchEntityHit>[];
+};
+
+/** The graph render model minus force-graph's runtime props (see register). */
+type GraphNodeWire = Partial<
+  DeliberateException<GraphNode, 'entity_kind' | 'x' | 'y' | 'vx' | 'vy'>
+>;
+/** Graph edges arrive with string ids; the client resolves them after render. */
+type GraphEdgeWire = Omit<Partial<GraphEdge>, 'source' | 'target'> & {
+  source?: string;
+  target?: string;
+};
+type GraphChainStepWire = Partial<DeliberateException<GraphChainStep, 'contact_id'>>;
+type GraphChainWire = Partial<DeliberateException<GraphChain, 'target_id' | 'steps'>> & {
+  steps?: GraphChainStepWire[];
+};
+type GraphResponseWire = Omit<GraphResponse, 'nodes' | 'edges'> & {
+  nodes: GraphNodeWire[];
+  edges: GraphEdgeWire[];
+};
+type GraphConnectionsResponseWire = Omit<GraphConnectionsResponse, 'chains'> & {
+  chains: GraphChainWire[];
+};
+
+// The server serializes responded_at as null until the recipient responds;
+// the hand type narrows it to string.
+type ContactShareWire = Partial<DeliberateException<ContactShare, 'responded_at'>> & {
+  responded_at?: string | null;
+};
+type ContactShareListResponseWire = Omit<ContactShareListResponse, 'contact_shares'> & {
+  contact_shares: ContactShareWire[];
+};
+
+// GET /users/directory's element schema is inline in openapi.yaml, so
+// gentsapi emits no component for it. Transcribed here until it moves into
+// components.schemas (#3466); the request pin in the coverage test exercises
+// the actual response shape.
+type SpecUserDirectoryEntry = { id?: number; username?: string };
+
+// user_id and duration_ms are nullable columns (null once known, and for
+// instantaneous events) though the hand type omits `| null`.
+type SystemEventWire = Partial<Omit<SystemEvent, 'user_id' | 'duration_ms'>> & {
+  user_id?: number | null;
+  duration_ms?: number | null;
+};
+type SystemEventsResponseWire = Omit<SystemEventsResponse, 'system_events'> & {
+  system_events: SystemEventWire[];
+};
+// GET /admin/system-events' 200 envelope is inline in the spec; build its
+// spec side from the generated element schema.
+type SpecSystemEventsResponse = {
+  system_events?: S.SystemEvent[];
+  total?: number;
+};
+
+type AuditEventWire = Partial<DeliberateException<AuditEvent, 'entity_type' | 'operation'>>;
+type AuditEventsResponseWire = Omit<AuditEventsResponse, 'audit_events'> & {
+  audit_events: AuditEventWire[];
+};
+// GET /audit's 200 envelope is inline in the spec; build its spec side from
+// the generated element schema.
+type SpecAuditEventsResponse = {
+  audit_events?: S.AuditEvent[];
+  total?: number;
+};
 
 // ---------------------------------------------------------------- entities
 
@@ -349,6 +467,30 @@ export type Conformance = [
   NoDrift<ResponseDrift<GeoPulsePhotoSuggestion, S.GeoPulsePhotoSuggestion>>,
   NoDrift<ResponseDrift<GeoPulseStaySuggestion, S.GeoPulseStaySuggestion>>,
   NoDrift<ResponseDrift<GeoPulseSuggestionsResponse, S.GeoPulseSuggestionsResponse>>,
+  // Issue #3506: first batch of unpinned modules (search, graph, users,
+  // contact shares, system events, audit). See the wire-shape block above.
+  NoDrift<ResponseDrift<Partial<SearchContactHit>, S.SearchContactHit>>,
+  NoDrift<ResponseDrift<Partial<SearchNoteHit>, S.SearchNoteHit>>,
+  NoDrift<ResponseDrift<Partial<SearchActivityHit>, S.SearchActivityHit>>,
+  NoDrift<ResponseDrift<Partial<SearchEntityHit>, S.SearchEntityHit>>,
+  NoDrift<ResponseDrift<Partial<SearchResultWire>, S.SearchResult>>,
+  NoDrift<ResponseDrift<GraphNodeWire, S.GraphNode>>,
+  NoDrift<ResponseDrift<GraphEdgeWire, S.GraphEdge>>,
+  NoDrift<ResponseDrift<Partial<GraphResponseWire>, S.GraphResponse>>,
+  NoDrift<ResponseDrift<GraphChainStepWire, S.GraphChainStep>>,
+  NoDrift<ResponseDrift<GraphChainWire, S.GraphChain>>,
+  NoDrift<ResponseDrift<Partial<GraphConnectionsResponseWire>, S.GraphConnectionsResponse>>,
+  NoDrift<ResponseDrift<TwoFactorStatus, S.TwoFactorStatusResponse>>,
+  NoDrift<ResponseDrift<TwoFactorSetupResult, S.TwoFactorSetupResponse>>,
+  NoDrift<ResponseDrift<Partial<RecoveryCodesResult>, S.TwoFactorConfirmResponse>>,
+  NoDrift<ResponseDrift<ContactShareWire, S.ContactShare>>,
+  NoDrift<ResponseDrift<ContactShareInput, S.ContactShareInput>>,
+  NoDrift<ResponseDrift<Partial<ContactShareListResponseWire>, S.ContactShareListResponse>>,
+  NoDrift<ResponseDrift<Partial<UserDirectoryEntry>, SpecUserDirectoryEntry>>,
+  NoDrift<ResponseDrift<SystemEventWire, S.SystemEvent>>,
+  NoDrift<ResponseDrift<Partial<SystemEventsResponseWire>, SpecSystemEventsResponse>>,
+  NoDrift<ResponseDrift<AuditEventWire, S.AuditEvent>>,
+  NoDrift<ResponseDrift<Partial<AuditEventsResponseWire>, SpecAuditEventsResponse>>,
 ];
 
 // ---------------------------------------------------------------- enums
@@ -376,5 +518,29 @@ export type EnumConformance = [
   Assert<SameMembers<ShareGrantStatus, Defined<S.ShareGrantOwnerView['status']>>>,
   Assert<
     SameMembers<ShareGrantRevokedReason, NonNullable<S.ShareGrantOwnerView['revoked_reason']>>
+  >,
+  // Issue #3506: system-event tokens are an exact mirror.
+  Assert<SameMembers<SystemEventType, Defined<S.SystemEvent['event_type']>>>,
+  Assert<SameMembers<SystemEventSeverity, Defined<S.SystemEvent['severity']>>>,
+  Assert<SameMembers<SystemEventResult, Defined<S.SystemEvent['result']>>>,
+  // Audit tokens the web client does not render yet are excluded by name, not
+  // widened: any other spec addition still fails this line (see register).
+  Assert<
+    SameMembers<AuditEntityType, Exclude<Defined<S.AuditEvent['entity_type']>, 'share_grant'>>
+  >,
+  Assert<
+    SameMembers<
+      AuditOperation,
+      Exclude<
+        Defined<S.AuditEvent['operation']>,
+        | 'two_factor_admin_reset'
+        | 'webauthn_register'
+        | 'webauthn_revoke'
+        | 'accept'
+        | 'decline'
+        | 'expire'
+        | 'reconfirm'
+      >
+    >
   >,
 ];
