@@ -1,6 +1,7 @@
 package vcard4
 
 import (
+	"strings"
 	"testing"
 
 	"mycorrhizal/internal/rfctest"
@@ -64,6 +65,38 @@ func TestImport_PronounsType(t *testing.T) {
 	}
 	if len(p.Contexts) != 1 || p.Contexts[0] != "private" {
 		t.Errorf("Contexts = %v, want [private]", p.Contexts)
+	}
+}
+
+// TestImport_PronounsLanguageDiagnostic pins RFC 9554 §3.4's LANGUAGE
+// parameter: the neutral Pronouns model has no localization field (P0 keeps
+// them opaque), so import must report the drop with an info diagnostic
+// instead of silently discarding it.
+func TestImport_PronounsLanguageDiagnostic(t *testing.T) {
+	t.Parallel()
+	raw := []byte("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:pronouns-language\r\nFN:Test\r\n" +
+		"PRONOUNS;LANGUAGE=en:they/them\r\nEND:VCARD\r\n")
+	rec, diags, err := Adapter{}.Import(raw)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if rec.Card.SpeakToAs == nil || len(rec.Card.SpeakToAs.Pronouns) != 1 {
+		t.Fatalf("SpeakToAs = %+v", rec.Card.SpeakToAs)
+	}
+	if got := rec.Card.SpeakToAs.Pronouns[0].Pronouns; got != "they/them" {
+		t.Errorf("Pronouns = %q, want they/them", got)
+	}
+	var found bool
+	for _, d := range diags {
+		if d.Concept == "pronouns" && d.Severity == "info" {
+			found = true
+			if !strings.Contains(d.Message, "LANGUAGE") {
+				t.Errorf("pronouns diagnostic = %q, want it to mention LANGUAGE", d.Message)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("expected an info pronouns diagnostic for the dropped LANGUAGE param, got %+v", diags)
 	}
 }
 
