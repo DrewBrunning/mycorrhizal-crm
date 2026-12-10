@@ -788,6 +788,13 @@
     <string name="biometric_enroll_not_now">Non ora</string>
     <string name="biometric_enroll_never">Non chiedere più</string>
     <string name="biometric_enroll_error">Impossibile configurare l\'accesso biometrico. Riprova.</string>
+    <string name="biometric_reauth_title">Conferma la tua identità</string>
+    <string name="biometric_reauth_body">Inserisci la password per attivare l\'accesso biometrico su questo dispositivo.</string>
+    <string name="biometric_reauth_body_code">Inserisci la password e un codice dell\'app di autenticazione (o un codice di recupero) per attivare l\'accesso biometrico su questo dispositivo.</string>
+    <string name="biometric_reauth_password">Password attuale</string>
+    <string name="biometric_reauth_code">Codice di verifica</string>
+    <string name="biometric_reauth_confirm">Attiva</string>
+    <string name="biometric_reauth_error">Verifica non riuscita. Controlla la password e il codice, poi riprova.</string>
     <string name="settings_biometric_signin_enabled">L\'accesso biometrico è attivo su questo dispositivo</string>
     <string name="settings_biometric_signin_remove">Disattiva l\'accesso biometrico</string>
     <string name="biometric_remove_error">Impossibile disattivare l\'accesso biometrico. Controlla la connessione e riprova.</string>

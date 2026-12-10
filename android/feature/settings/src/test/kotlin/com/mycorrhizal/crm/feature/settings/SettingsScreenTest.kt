@@ -46,6 +46,7 @@ import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
 import com.mycorrhizal.crm.model.network.ServerHealth
+import com.mycorrhizal.crm.model.network.TwoFactorStatusResponse
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
@@ -704,6 +705,57 @@ class SettingsScreenTest {
         assertEquals(AutoLockDelay.FIVE_MINUTES, delay)
     }
 
+    // Enabling biometric sign-in from Settings re-authenticates: the dialog takes the password,
+    // and a code too when TOTP is on; Confirm stays disabled until they are filled.
+    @Test
+    fun `the biometric re-auth dialog collects the password and code`() {
+        var submitted: Pair<String, String>? = null
+        show {
+            PrivacySettingsContent(
+                state = SettingsUiState(
+                    requireLocalAuth = true,
+                    biometricReauth = BiometricReauthPrompt(needsCode = true)
+                ),
+                onSubmitBiometricReauth = { password, code -> submitted = password to code }
+            )
+        }
+
+        composeTestRule.onNodeWithText("Confirm it's you").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("biometric-reauth-confirm").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("biometric-reauth-password").performTextInput("hunter22")
+        composeTestRule.onNodeWithTag("biometric-reauth-confirm").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("biometric-reauth-code").performTextInput("123456")
+        composeTestRule.onNodeWithTag("biometric-reauth-confirm").performClick()
+        assertEquals("hunter22" to "123456", submitted)
+    }
+
+    @Test
+    fun `without TOTP the biometric re-auth dialog asks for the password only`() {
+        var cancelled = false
+        show {
+            PrivacySettingsContent(
+                state = SettingsUiState(
+                    requireLocalAuth = true,
+                    biometricReauth = BiometricReauthPrompt(
+                        needsCode = false,
+                        errorRes = com.mycorrhizal.crm.ui.R.string.biometric_reauth_error
+                    )
+                ),
+                onCancelBiometricReauth = { cancelled = true }
+            )
+        }
+
+        composeTestRule.onNodeWithTag("biometric-reauth-code").assertDoesNotExist()
+        composeTestRule.onNodeWithText(
+            "We couldn't verify that",
+            substring = true
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("biometric-reauth-password").performTextInput("hunter22")
+        composeTestRule.onNodeWithTag("biometric-reauth-confirm").assertIsEnabled()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        assertTrue(cancelled)
+    }
+
     @Test
     fun `an unsupported device gets the reason and a disabled switch`() {
         show { PrivacySettingsContent(state = SettingsUiState(localAuthSupported = false)) }
@@ -1305,6 +1357,8 @@ class SettingsScreenTest {
                 language = "en"
             )
         )
+        coEvery { authRepository.getTwoFactorStatus() } returns
+            Result.success(TwoFactorStatusResponse(enabled = false))
         coEvery { appSettings.themePreference() } returns flowOf(AppSettingsRepository.THEME_SYSTEM)
         coEvery { appSettings.themeId() } returns flowOf(AppSettingsRepository.THEME_ID_DEFAULT)
         val serverCompatibility =

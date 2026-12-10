@@ -844,6 +844,13 @@
     <string name="biometric_enroll_not_now">Not now</string>
     <string name="biometric_enroll_never">Never ask again</string>
     <string name="biometric_enroll_error">Couldn\'t set up biometric sign-in. Please try again.</string>
+    <string name="biometric_reauth_title">Confirm it\'s you</string>
+    <string name="biometric_reauth_body">Enter your password to turn on biometric sign-in for this device.</string>
+    <string name="biometric_reauth_body_code">Enter your password and a code from your authenticator app (or a recovery code) to turn on biometric sign-in for this device.</string>
+    <string name="biometric_reauth_password">Current password</string>
+    <string name="biometric_reauth_code">Verification code</string>
+    <string name="biometric_reauth_confirm">Turn on</string>
+    <string name="biometric_reauth_error">We couldn\'t verify that. Check your password and code, then try again.</string>
     <string name="settings_biometric_signin_enabled">Biometric sign-in is on for this device</string>
     <string name="settings_biometric_signin_remove">Turn off biometric sign-in</string>
     <string name="biometric_remove_error">Couldn\'t turn off biometric sign-in. Check your connection and try again.</string>

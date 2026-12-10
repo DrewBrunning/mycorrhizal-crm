@@ -788,6 +788,13 @@
     <string name="biometric_enroll_not_now">Ahora no</string>
     <string name="biometric_enroll_never">No volver a preguntar</string>
     <string name="biometric_enroll_error">No se pudo configurar el inicio de sesión biométrico. Inténtalo de nuevo.</string>
+    <string name="biometric_reauth_title">Confirma que eres tú</string>
+    <string name="biometric_reauth_body">Introduce tu contraseña para activar el inicio de sesión biométrico en este dispositivo.</string>
+    <string name="biometric_reauth_body_code">Introduce tu contraseña y un código de tu app de autenticación (o un código de recuperación) para activar el inicio de sesión biométrico en este dispositivo.</string>
+    <string name="biometric_reauth_password">Contraseña actual</string>
+    <string name="biometric_reauth_code">Código de verificación</string>
+    <string name="biometric_reauth_confirm">Activar</string>
+    <string name="biometric_reauth_error">No pudimos verificarlo. Revisa tu contraseña y el código e inténtalo de nuevo.</string>
     <string name="settings_biometric_signin_enabled">El inicio de sesión biométrico está activado en este dispositivo</string>
     <string name="settings_biometric_signin_remove">Desactivar el inicio de sesión biométrico</string>
     <string name="biometric_remove_error">No se pudo desactivar el inicio de sesión biométrico. Comprueba tu conexión e inténtalo de nuevo.</string>
