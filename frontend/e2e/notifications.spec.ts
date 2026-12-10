@@ -1,5 +1,6 @@
-import { expect, test } from './fixtures';
+import { createTestContact, deleteTestContact, expect, test, waitForLoading } from './fixtures';
 import { API_BASE_URL } from './global-setup';
+import { adminApi } from './workerUser';
 
 // N9 — the
 // notification channel settings surface plus the push-subscription API.
@@ -136,5 +137,127 @@ test.describe('Notification settings', () => {
     expect(
       (afterBody.subscriptions as Array<{ endpoint: string }>).some((s) => s.endpoint === endpoint),
     ).toBe(false);
+  });
+});
+
+// Issue #3157: per-channel delivery health. A test send alone is intentionally
+// not a reminder delivery (TestNotificationChannel never writes a delivery
+// row), so it cannot move a channel to "failing" on its own. What does is
+// repeated failed runs of the real reminder job: three in a row cross the
+// failing threshold (NotificationFailingThreshold). This drives that path for
+// one worker-owned reminder against an unreachable ntfy server, then checks
+// the Settings panel's translated state and reason.
+test.describe('Notification delivery health (#3157)', { tag: '@v190-web' }, () => {
+  test('repeated failed runs show a translated failing reason, and re-enable clears it', async ({
+    page,
+    request,
+  }) => {
+    const admin = await adminApi();
+    expect(
+      admin,
+      'the shared admin storage state is required to trigger the reminder job',
+    ).toBeTruthy();
+    if (!admin) return;
+
+    const before = await request.get(`${API_BASE_URL}/notifications/config`);
+    expect(before.ok()).toBeTruthy();
+    const original = await before.json();
+    const topic = `e2e-health-${Date.now()}`;
+    const contact = await createTestContact(request, {
+      firstname: `E2EFixtureNotifHealth${Date.now()}`,
+      lastname: 'Target',
+    });
+
+    try {
+      // Save an unreachable ntfy target and enable the channel.
+      const save = await request.put(`${API_BASE_URL}/notifications/config`, {
+        data: {
+          ntfy_url: 'http://127.0.0.1:1',
+          ntfy_topic: topic,
+          gotify_url: '',
+          gotify_token: '',
+          notify_ntfy: true,
+          notify_gotify: false,
+          notify_push: false,
+        },
+      });
+      expect(save.ok(), `PUT notifications/config failed: ${save.status()}`).toBeTruthy();
+
+      // A due reminder for this worker's own user. The controller overwrites
+      // contact_id from the path, but the bound Reminder validates it first.
+      const reminder = await request.post(`${API_BASE_URL}/contacts/${contact.ID}/reminders`, {
+        data: {
+          message: 'E2E notification health',
+          remind_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+          recurrence: 'once',
+          contact_id: contact.ID,
+        },
+      });
+      expect(reminder.ok(), `POST reminder failed: ${reminder.status()}`).toBeTruthy();
+
+      // The Settings test button reports a live failure...
+      await page.goto('/settings');
+      await waitForLoading(page);
+      const testButton = page.getByRole('button', { name: 'Send test notification' }).first();
+      await testButton.click();
+      await expect(page.getByText(/Test failed:/)).toBeVisible({ timeout: 15000 });
+
+      // ...but only real reminder runs advance delivery health. Three failed
+      // runs cross the threshold. The job returns 500 because one channel
+      // failed, which is expected and must not abort the health writes.
+      for (let i = 0; i < 3; i += 1) {
+        const trigger = await admin.post(`${API_BASE_URL}/admin/trigger-reminders`);
+        expect([200, 500], `trigger-reminders returned ${trigger.status()}`).toContain(
+          trigger.status(),
+        );
+      }
+
+      await page.reload();
+      await waitForLoading(page);
+
+      const health = page.getByRole('region', { name: 'Delivery health' });
+      await expect(health).toBeVisible({ timeout: 15000 });
+      const ntfy = health.getByRole('group', { name: 'ntfy' });
+      await expect(ntfy).toBeVisible({ timeout: 15000 });
+      await expect(ntfy.getByText('Failing')).toBeVisible();
+      // The reason class is translated client-side, never the provider's prose.
+      await expect(ntfy).toContainText(
+        /Why: (the service could not be reached|the address is blocked by this server's outbound policy|the service had an error)/,
+      );
+      await expect(ntfy).toContainText('3 failed deliveries in a row');
+
+      // Re-enable clears the failure state even when the re-test itself fails
+      // (a 200 with ok:false), which is the documented contract.
+      const reenabled = await request.post(`${API_BASE_URL}/notifications/health/reenable`, {
+        data: { channel: 'ntfy' },
+      });
+      expect(reenabled.ok()).toBeTruthy();
+      const reenabledBody = await reenabled.json();
+      expect(reenabledBody.ok).toBe(false);
+      const ntfyHealth = (
+        reenabledBody.health.channels as Array<{
+          channel: string;
+          state: string;
+          consecutive_failures: number;
+        }>
+      ).find((c) => c.channel === 'ntfy');
+      expect(ntfyHealth?.state).toBe('ok');
+    } finally {
+      await request
+        .put(`${API_BASE_URL}/notifications/config`, {
+          data: {
+            ntfy_url: original.ntfy_url ?? '',
+            ntfy_topic: original.ntfy_topic ?? '',
+            gotify_url: original.gotify_url ?? '',
+            gotify_token: '',
+            notify_ntfy: original.notify_ntfy ?? false,
+            notify_gotify: original.notify_gotify ?? false,
+            notify_push: original.notify_push ?? false,
+          },
+        })
+        .catch(() => {});
+      await deleteTestContact(request, contact.ID);
+      await admin.dispose();
+    }
   });
 });
