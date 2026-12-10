@@ -1,0 +1,1 @@
+- **Turning on passwordless sign-in asks you to confirm it's you** ([#3554](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3554)): adding a passkey or enabling biometric sign-in needs your password, plus a 2FA code if 2FA is on. Right after signing in, the web app offers a passkey once.

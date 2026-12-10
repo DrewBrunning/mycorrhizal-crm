@@ -17,6 +17,21 @@
       ]
     },
     {
+      "method": "GET",
+      "path": "/.well-known/oauth-authorization-server",
+      "parameters": null,
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:OAuthAuthorizationServerMetadata"
+        },
+        {
+          "status": "404",
+          "schema": ""
+        }
+      ]
+    },
+    {
       "method": "DELETE",
       "path": "/account",
       "parameters": null,
@@ -1277,6 +1292,10 @@
         },
         {
           "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "429",
           "schema": "ref:Error"
         }
       ]
@@ -5046,6 +5065,112 @@
         {
           "status": "404",
           "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/device-auth",
+      "parameters": null,
+      "request_body": "ref:DeviceAuthStartInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:DeviceAuthStartResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:DeviceAuthOAuthError"
+        },
+        {
+          "status": "401",
+          "schema": "ref:DeviceAuthOAuthError"
+        },
+        {
+          "status": "429",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/device-auth/approve",
+      "parameters": null,
+      "request_body": "ref:DeviceAuthApproveInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:DeviceAuthApproveResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "403",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "429",
+          "schema": "ref:AccountLocked"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/device-auth/token",
+      "parameters": [
+        {
+          "name": "X-Client-Version",
+          "in": "header",
+          "required": false
+        }
+      ],
+      "request_body": "ref:DeviceAuthTokenInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:DeviceAuthTokenResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:DeviceAuthOAuthError"
+        },
+        {
+          "status": "401",
+          "schema": "ref:DeviceAuthOAuthError"
+        },
+        {
+          "status": "403",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "429",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/device-auth/verify",
+      "parameters": null,
+      "request_body": "ref:DeviceAuthVerifyInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:DeviceAuthVerifyResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "403",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "429",
+          "schema": "ref:AccountLocked"
         }
       ]
     },
@@ -17248,6 +17373,256 @@
       ]
     },
     {
+      "name": "DeviceAuthApproveInput",
+      "properties": [
+        {
+          "name": "code",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "current_password",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "decision",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "approve",
+            "deny"
+          ]
+        },
+        {
+          "name": "user_code",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthApproveResponse",
+      "properties": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "approved",
+            "denied"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthOAuthError",
+      "properties": [
+        {
+          "name": "error",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "invalid_request",
+            "invalid_client",
+            "invalid_scope",
+            "unsupported_grant_type",
+            "invalid_grant",
+            "authorization_pending",
+            "slow_down",
+            "access_denied",
+            "expired_token"
+          ]
+        },
+        {
+          "name": "error_description",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason_code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reason_params",
+          "type": "object",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthStartInput",
+      "properties": [
+        {
+          "name": "client_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "client_secret",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthStartResponse",
+      "properties": [
+        {
+          "name": "device_code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "expires_in",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "interval",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "user_code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "verification_uri",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "verification_uri_complete",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthTokenInput",
+      "properties": [
+        {
+          "name": "client_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "client_secret",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "device_code",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "grant_type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "urn:ietf:params:oauth:grant-type:device_code"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthTokenResponse",
+      "properties": [
+        {
+          "name": "access_token",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "expires_in",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "scopes",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "token_id",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "token_type",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "Bearer"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthVerifyInput",
+      "properties": [
+        {
+          "name": "user_code",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "DeviceAuthVerifyResponse",
+      "properties": [
+        {
+          "name": "client_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "expires_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "scopes",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "DeviceGrantCreateResponse",
       "properties": [
         {
@@ -17285,6 +17660,16 @@
     {
       "name": "DeviceGrantInput",
       "properties": [
+        {
+          "name": "code",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "current_password",
+          "type": "string",
+          "required": false
+        },
         {
           "name": "label",
           "type": "string",
@@ -23333,6 +23718,46 @@
       ]
     },
     {
+      "name": "OAuthAuthorizationServerMetadata",
+      "properties": [
+        {
+          "name": "device_authorization_endpoint",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "grant_types_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "issuer",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "response_types_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "scopes_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "token_endpoint",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "token_endpoint_auth_methods_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "OIDCConfigResponse",
       "properties": [
         {
@@ -26886,6 +27311,11 @@
         },
         {
           "name": "code",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "current_password",
           "type": "string",
           "required": false
         },

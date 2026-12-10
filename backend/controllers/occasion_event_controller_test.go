@@ -212,9 +212,18 @@ func TestUpdateOccasionEventForeignIsNotFound(t *testing.T) {
 	event := models.OccasionEvent{UserID: other.ID, Title: "Theirs", StartsAt: time.Now().UTC()}
 	require.NoError(t, db.Create(&event).Error)
 
+	var before models.OccasionEvent
+	require.NoError(t, db.First(&before, "id = ?", event.ID).Error)
+
 	start := time.Now().UTC()
 	w := doOccasionJSON(router, "PUT", "/occasion-events/"+event.ID, models.OccasionEventInput{Title: "Hijack", StartsAt: &start})
-	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.OccasionEvent
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", before.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user update must not change the occasion event")
+	assert.Equal(t, "Theirs", after.Title)
+	assert.Equal(t, other.ID, after.UserID)
 }
 
 func TestDeleteOccasionEventHardDeletesAttendees(t *testing.T) {

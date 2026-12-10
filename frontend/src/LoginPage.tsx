@@ -19,6 +19,7 @@ import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useErrorAlertFocus } from './hooks/useErrorAlertFocus';
 import { useOIDCConfig } from './hooks/useOIDCConfig';
 import i18n from './i18n/config';
+import { requestPasskeyOffer } from './passkeyOffer';
 import { initializeTimeFormatFromBackend } from './timeFormat';
 import { getErrorMessageOr } from './utils/errorHandler';
 import { isCeremonyCancelled, isWebAuthnSupported } from './webauthnCeremony';
@@ -59,15 +60,22 @@ export default function LoginPage({ setToken }: LoginPageProps) {
   const oidcConfig = useOIDCConfig();
   const passwordlessPasskeyAvailable = isWebAuthnSupported();
 
-  const finishLogin = async ({
-    language,
-    date_format,
-    time_format,
-  }: {
-    language?: string;
-    date_format?: string;
-    time_format?: string;
-  }) => {
+  const finishLogin = async (
+    {
+      language,
+      date_format,
+      time_format,
+    }: {
+      language?: string;
+      date_format?: string;
+      time_format?: string;
+    },
+    // A password (or password + code) sign-in queues the one-time passkey
+    // offer the app shell shows (PasskeyEnrollmentOffer); a passkey sign-in
+    // already has one.
+    offerPasskey = false,
+  ) => {
+    if (offerPasskey) requestPasskeyOffer();
     // Signal that user is now authenticated (token is in httpOnly cookie)
     if (setToken) setToken(isAuthenticated() ? 'authenticated' : null);
 
@@ -99,7 +107,7 @@ export default function LoginPage({ setToken }: LoginPageProps) {
         setPasskeyAvailable(Boolean(result.methods?.includes('webauthn')) && isWebAuthnSupported());
         return;
       }
-      await finishLogin(result);
+      await finishLogin(result, true);
     } catch (err) {
       const errorMessage = getErrorMessageOr(err, t('login.loginFailed'));
       setError(errorMessage);
@@ -114,7 +122,7 @@ export default function LoginPage({ setToken }: LoginPageProps) {
     setError('');
     try {
       const result = await login2FA(code.trim());
-      await finishLogin(result);
+      await finishLogin(result, true);
     } catch (err) {
       // login2FA throws the localized reason, the lockout text, or its own
       // translated "Invalid code" fallback; show it as-is so a locked-out user

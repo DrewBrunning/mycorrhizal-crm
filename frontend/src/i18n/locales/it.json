@@ -1779,7 +1779,12 @@
         "submitting": "Attendi...",
         "useAnotherPasskey": "Verifica invece con un'altra passkey"
       },
-      "davWarning": "Se sincronizzi contatti o calendari con CardDAV/CalDAV, crea una password dell'app prima di aggiungere una passkey. La password dell'account smetterà di funzionare lì."
+      "davWarning": "Se sincronizzi contatti o calendari con CardDAV/CalDAV, crea una password dell'app prima di aggiungere una passkey. La password dell'account smetterà di funzionare lì.",
+      "reauth": {
+        "title": "Conferma la tua identità",
+        "description": "Inserisci la password per aggiungere una passkey.",
+        "descriptionWithFactor": "Inserisci la password e un codice attuale dell’app di autenticazione o un codice di recupero — oppure verifica con una passkey che hai già — per aggiungere una passkey."
+      }
     },
     "secondFactorProof": {
       "title": "Conferma la tua identità",
@@ -1787,7 +1792,8 @@
       "codeLabel": "Codice di verifica",
       "confirm": "Verifica e continua",
       "submitting": "Attendi...",
-      "usePasskey": "Verifica invece con una passkey"
+      "usePasskey": "Verifica invece con una passkey",
+      "passwordLabel": "Password attuale"
     },
     "deleteAccount": {
       "title": "Elimina account",
@@ -4610,6 +4616,16 @@
       "audit_event_past_retention": "Questo evento di audit ha superato il periodo di conservazione e non può più essere annullato",
       "audit_undo_entity_unsupported": "l’annullamento non è supportato per {{entity_type}}",
       "audit_undo_update_only": "l’annullamento supporta solo eventi di aggiornamento",
+      "auth_device_auth_pending": "In attesa dell'approvazione dell'accesso",
+      "auth_device_auth_slow_down": "Richieste troppo frequenti; attendi {{interval}} s tra una richiesta e l'altra",
+      "auth_device_auth_denied": "La richiesta di accesso è stata rifiutata",
+      "auth_device_auth_expired": "La richiesta di accesso è scaduta; ricomincia",
+      "auth_device_auth_invalid_grant": "Questa richiesta di accesso non è valida o è già stata usata",
+      "auth_device_auth_user_code_invalid": "Questo codice non è valido o è scaduto",
+      "auth_device_auth_invalid_request": "Alla richiesta di accesso manca un parametro, oppure è ripetuto o non valido: {{field}}",
+      "auth_device_auth_invalid_client": "Questa app non può autenticarsi come client; invia solo il suo client_id",
+      "auth_device_auth_invalid_scope": "L'accesso richiesto non è riconosciuto: {{scope}}",
+      "auth_device_auth_unsupported_grant_type": "Questo metodo di accesso non è supportato",
       "auth_interactive_session_required": "Questo endpoint richiede una sessione interattiva; i token API non possono gestire le credenziali",
       "auth_login_request_invalid": "{{reason}}",
       "auth_passkey_removal_verify_other": "È la passkey che stai rimuovendo. Verifica con un’altra passkey.",
@@ -5201,5 +5217,31 @@
       "editGone": "Questa condivisione non può più essere modificata.",
       "actionFailed": "Non ha funzionato: {{message}}"
     }
+  },
+  "deviceAuth": {
+    "title": "Accedi da un dispositivo",
+    "intro": "Inserisci il codice mostrato sul dispositivo da cui vuoi accedere.",
+    "codeLabel": "Codice",
+    "continue": "Continua",
+    "asking": "«{{name}}» chiede di accedere al tuo account.",
+    "checkCode": "Controlla che questo codice corrisponda a quello sul dispositivo:",
+    "access": "Se approvi, otterrà questo accesso:",
+    "warning": "Approva solo un dispositivo che hai in mano e da cui hai appena avviato l'accesso. L'approvazione gli dà accesso al tuo account finché non lo revochi in Impostazioni > Token API.",
+    "currentPassword": "Password attuale",
+    "passwordHelp": "Necessaria per approvare. Gli account che accedono solo tramite single sign-on possono lasciarla vuota.",
+    "authenticatorCode": "Codice di autenticazione",
+    "approve": "Approva",
+    "deny": "Rifiuta",
+    "approved": "{{name}} ha effettuato l'accesso. Puoi tornare al dispositivo.",
+    "denied": "Richiesta rifiutata. Il dispositivo non ha effettuato l'accesso."
+  },
+  "passkeyOffer": {
+    "title": "Accedere più velocemente con una passkey?",
+    "description": "La prossima volta accedi con l’impronta, il volto o il blocco schermo del dispositivo, senza password. Puoi aggiungere o rimuovere le passkey quando vuoi nelle Impostazioni.",
+    "add": "Aggiungi una passkey",
+    "notNow": "Non ora",
+    "never": "Non chiedere più",
+    "done": "Fatto",
+    "recoveryCodes": "Passkey aggiunta. Conserva questi codici di recupero in un posto sicuro: ognuno ti fa accedere una volta se perdi il dispositivo. Vengono mostrati solo ora."
   }
 }

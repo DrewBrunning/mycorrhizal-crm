@@ -557,4 +557,150 @@ if [ "$MISSING" -ne 0 ]; then
 	exit 1
 fi
 
+# ---------------------------------------------------------------------------
+# Write direction (issue #3465 item 5). Everything above proves DAVx5 pulls our
+# cards into ContactsContract; this proves an edit and a create made in the
+# real Android provider are pushed back and land in our API exactly once.
+# ---------------------------------------------------------------------------
+API_COOKIE="$WORKDIR/api-cookies.txt"
+LOGIN_JSON="$(python3 -c 'import json,sys; print(json.dumps({"identifier": sys.argv[1], "password": sys.argv[2]}))' "$USERNAME" "$PASSWORD")"
+api_login() {
+	curl -fsS -c "$API_COOKIE" -H 'Content-Type: application/json' -d "$LOGIN_JSON" \
+		"$SERVER_URL/api/v1/login" >/dev/null
+}
+api_get() {
+	curl -fsS -b "$API_COOKIE" "$SERVER_URL$1"
+}
+
+NEW_PHONE="+493099993465"
+NEW_CONTACT_NAME="DAVx5 Write Path"
+log "Logging in to our API to verify the write direction"
+api_login
+
+# Locate the DAVx5-backed raw contact for Bob Smith, then one of its phone
+# data rows. The canonical fixture's Bob has multiple phones, so updating the
+# first is unambiguous.
+query_field() { # <uri> <projection> <where> <field>
+	adb shell content query --uri "$1" --projection "$2" --where "$3" 2>/dev/null \
+		| sed -n "s/.*$4=\\([^,}]*\\).*/\\1/p" | head -1
+}
+BOB_RAW_ID="$(query_field content://com.android.contacts/raw_contacts _id "display_name='Bob Smith'" _id)"
+if [ -z "$BOB_RAW_ID" ]; then
+	log "ERROR: could not find Bob Smith's raw contact before the write-direction check"
+	capture_failure_diagnostics "write-bob-missing"
+	exit 1
+fi
+# Bob's fixture primary phone is +49 30 901820; target that data row so the
+# server's primary_phone projection is the one the edit changes.
+BOB_PHONE_ROW="$(query_field content://com.android.contacts/data _id "raw_contact_id=$BOB_RAW_ID AND mimetype='vnd.android.cursor.item/phone_v2' AND data1 LIKE '%901820%'" _id)"
+if [ -z "$BOB_PHONE_ROW" ]; then
+	log "ERROR: could not find a phone data row for Bob Smith"
+	capture_failure_diagnostics "write-bob-phone-missing"
+	exit 1
+fi
+log "Updating Bob Smith's phone in ContactsContract to $NEW_PHONE"
+adb shell content update --uri "content://com.android.contacts/data/$BOB_PHONE_ROW" \
+	--bind "data1:s:$NEW_PHONE" >/dev/null
+
+# Create a brand-new contact in the same DAVx5 account. Android stores a
+# contact as a raw_contacts row plus one data row per field, so this inserts
+# three rows (raw contact, structured name, phone).
+ACCOUNT_ROW="$(adb shell content query --uri content://com.android.contacts/raw_contacts \
+	--projection account_type,account_name --where "_id=$BOB_RAW_ID" 2>/dev/null | head -1)"
+ACCOUNT_TYPE="$(printf '%s' "$ACCOUNT_ROW" | sed -n 's/.*account_type=\([^,}]*\).*/\1/p')"
+ACCOUNT_NAME="$(printf '%s' "$ACCOUNT_ROW" | sed -n 's/.*account_name=\([^,}]*\).*/\1/p')"
+if [ -z "$ACCOUNT_TYPE" ] || [ -z "$ACCOUNT_NAME" ]; then
+	log "ERROR: could not read DAVx5 account from Bob Smith's raw contact: $ACCOUNT_ROW"
+	capture_failure_diagnostics "write-account-missing"
+	exit 1
+fi
+log "Inserting '$NEW_CONTACT_NAME' into ContactsContract account $ACCOUNT_TYPE/$ACCOUNT_NAME"
+adb shell content insert --uri content://com.android.contacts/raw_contacts \
+	--bind "account_type:s:$ACCOUNT_TYPE" --bind "account_name:s:$ACCOUNT_NAME" >/dev/null
+NEW_RAW_ID="$(adb shell content query --uri content://com.android.contacts/raw_contacts \
+	--projection _id --where "account_type='$ACCOUNT_TYPE' AND account_name='$ACCOUNT_NAME'" 2>/dev/null \
+	| sed -n 's/.*_id=\([0-9]*\).*/\1/p' | sort -n | tail -1)"
+if [ -z "$NEW_RAW_ID" ] || [ "$NEW_RAW_ID" = "$BOB_RAW_ID" ]; then
+	log "ERROR: could not find the new raw contact after insert"
+	capture_failure_diagnostics "write-insert-raw-missing"
+	exit 1
+fi
+adb shell content insert --uri content://com.android.contacts/data \
+	--bind "raw_contact_id:i:$NEW_RAW_ID" --bind "mimetype:s:vnd.android.cursor.item/name" \
+	--bind "data1:s:$NEW_CONTACT_NAME" --bind "data2:s:Write" --bind "data3:s:Path" >/dev/null
+adb shell content insert --uri content://com.android.contacts/data \
+	--bind "raw_contact_id:i:$NEW_RAW_ID" --bind "mimetype:s:vnd.android.cursor.item/phone_v2" \
+	--bind "data1:s:$NEW_PHONE" --bind "data2:i:2" >/dev/null
+
+log "Triggering a sync to push the local edit and insert"
+tap "Synchronize now"
+
+# Poll our API (not the device) until both writes are visible. The API detail
+# response carries the neutral Card, so this is the same read-back a web or
+# Android client sees.
+WRITE_WAIT_SECONDS=180
+WRITE_DEADLINE=$((SECONDS + WRITE_WAIT_SECONDS))
+WRITE_OK=0
+while [ "$SECONDS" -lt "$WRITE_DEADLINE" ]; do
+	if api_get "/api/v1/contacts?vcard_uid=10000000-0000-4000-8000-000000000002" \
+		| NEW_PHONE="$NEW_PHONE" python3 -c '
+import json, os, sys
+try:
+    payload = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+contacts = payload.get("contacts") or []
+if len(contacts) != 1:
+    sys.exit(1)
+phone = contacts[0].get("primary_phone") or ""
+sys.exit(0 if phone == os.environ["NEW_PHONE"] else 1)
+' 2>/dev/null; then
+		WRITE_OK=$((WRITE_OK + 1))
+		break
+	fi
+	sleep 5
+done
+if [ "$WRITE_OK" -ne 1 ]; then
+	log "ERROR: Bob Smith's edited phone ($NEW_PHONE) never landed in our API — DAVx5 did not push the local edit"
+	capture_failure_diagnostics "write-phone-not-pushed"
+	exit 1
+fi
+
+# The inserted contact must appear exactly once. The list uses cursor paging;
+# the fixture is small enough that one 200-row page covers it.
+if ! api_get "/api/v1/contacts?limit=200" | NEW_CONTACT_NAME="$NEW_CONTACT_NAME" python3 -c '
+import json, os, sys
+try:
+    payload = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+name = os.environ["NEW_CONTACT_NAME"]
+matches = [c for c in (payload.get("contacts") or []) if (c.get("fn") or "") == name or (c.get("firstname") or "") in name]
+sys.exit(0 if len(matches) == 1 else 1)
+' 2>/dev/null; then
+	log "ERROR: the locally inserted contact '$NEW_CONTACT_NAME' was not found exactly once in our API"
+	capture_failure_diagnostics "write-insert-not-pushed"
+	exit 1
+fi
+
+# One row each: the update must not have duplicated Bob, and the insert must
+# not have created a second copy of the new contact.
+BOB_ROWS="$(api_get "/api/v1/contacts?vcard_uid=10000000-0000-4000-8000-000000000002" \
+	| python3 -c 'import json,sys; print(len((json.load(sys.stdin).get("contacts") or [])))')"
+if [ "$BOB_ROWS" -ne 1 ]; then
+	log "ERROR: expected one row for Bob Smith after the phone update, found $BOB_ROWS"
+	exit 1
+fi
+
+# Multi-valued fields survived the round trip: Ada's second EMAIL is on the
+# device as its own data row (a single-valued importer would have dropped it).
+if ! adb shell content query --uri content://com.android.contacts/data \
+	--projection data1 --where "mimetype='vnd.android.cursor.item/email_v2'" 2>/dev/null \
+	| grep -qF "augusta@babbage.example"; then
+	log "ERROR: Ada's second EMAIL (augusta@babbage.example) is not present in ContactsContract"
+	capture_failure_diagnostics "write-second-email-missing"
+	exit 1
+fi
+
 log "PASS: DAVx5 discovered, synced, and Android's contacts provider has the expected pathological-fixture data"
+log "PASS: DAVx5 pushed a local phone edit and a new contact back to our API exactly once"

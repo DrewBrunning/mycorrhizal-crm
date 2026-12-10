@@ -294,6 +294,20 @@ func TestSendReminders_ChannelFailureIsolation(t *testing.T) {
 	assert.Equal(t, 2, gotifyHits, "gotify must retry (its failed delivery leaves the reminder due)")
 }
 
+// TestPostNotificationJSON_PrivateAddressReturnsSentinel pins the shared
+// notification POST guard directly: with WEBHOOK_BLOCK_PRIVATE_URLS on, a
+// loopback ntfy/Gotify target returns ErrNotificationPrivateAddress before any
+// network call, so the listener is never hit.
+func TestPostNotificationJSON_PrivateAddressReturnsSentinel(t *testing.T) {
+	fake := newFakeChannelServer(t, nil)
+	cfg := config.Config{WebhookBlockPrivateURLs: true}
+
+	err := postNotificationJSON(context.Background(), cfg, fake.URL()+"/topic", []byte(`{"message":"hi"}`), "", "")
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrNotificationPrivateAddress)
+	assert.Zero(t, fake.count(), "the guarded notification must never reach the loopback listener")
+}
+
 // TestSendReminders_PrivateAddressPerPolicy pins the SSRF policy reuse: with
 // WEBHOOK_BLOCK_PRIVATE_URLS on, a private-address ntfy target is rejected
 // before any network call and recorded as failed; with it off (the default,

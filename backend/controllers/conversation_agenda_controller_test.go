@@ -92,16 +92,20 @@ func TestGetConversationAgendaScopedToUser(t *testing.T) {
 	db.First(&user)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
-	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
+	// Distinctive marker text the victim's row would carry into a leaked 200.
+	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "VictimAgendaContact3476"}
 	require.NoError(t, db.Create(&othersContact).Error)
-	othersItem := models.ConversationAgenda{UserID: otherUser.ID, EntityID: othersContact.VCardUID, Content: "Secret"}
+	othersItem := models.ConversationAgenda{UserID: otherUser.ID, EntityID: othersContact.VCardUID, Content: "victim-agenda-marker-3476"}
 	require.NoError(t, db.Create(&othersItem).Error)
 
 	req, _ := http.NewRequest("GET", "/conversation-agenda/"+othersItem.ID, nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code, "another user's agenda item must not be readable")
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+	assert.NotContains(t, w.Body.String(), "victim-agenda-marker-3476", "another user's agenda item must not be readable")
+	assert.NotContains(t, w.Body.String(), othersContact.VCardUID, "a leaked 200 must not carry the victim's contact uid")
+	assert.NotContains(t, w.Body.String(), "VictimAgendaContact3476", "a leaked 200 must not carry the victim's name")
 }
 
 func TestListConversationAgendaFiltersByEntityID(t *testing.T) {
@@ -314,6 +318,9 @@ func TestDiscussConversationAgendaScopedToUser(t *testing.T) {
 	othersItem := models.ConversationAgenda{UserID: otherUser.ID, EntityID: othersContact.VCardUID, Content: "Secret"}
 	require.NoError(t, db.Create(&othersItem).Error)
 
+	var before models.ConversationAgenda
+	require.NoError(t, db.First(&before, "id = ?", othersItem.ID).Error)
+
 	payload := models.ConversationAgendaDiscussInput{}
 	jsonValue, _ := json.Marshal(payload)
 	req, _ := http.NewRequest("PATCH", "/conversation-agenda/"+othersItem.ID+"/discuss", bytes.NewBuffer(jsonValue))
@@ -321,5 +328,11 @@ func TestDiscussConversationAgendaScopedToUser(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code, "another user's agenda item must not be discussable")
+	alAssertError(t, w, http.StatusNotFound, "NOT_FOUND", "")
+
+	var after models.ConversationAgenda
+	require.NoError(t, db.Unscoped().First(&after, "id = ?", before.ID).Error)
+	assert.Equal(t, before, after, "a rejected cross-user discuss must not change the agenda item")
+	assert.Nil(t, after.DiscussedAt, "another user's agenda item must not be marked discussed")
+	assert.Equal(t, otherUser.ID, after.UserID)
 }

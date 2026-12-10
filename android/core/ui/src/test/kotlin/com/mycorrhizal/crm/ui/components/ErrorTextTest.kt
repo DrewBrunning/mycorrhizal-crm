@@ -318,7 +318,8 @@ class ErrorTextTest {
             "resource" to "x",
             "env_var" to "x",
             "property" to "x",
-            "row" to 1.0
+            "row" to 1.0,
+            "interval" to 10.0
         )
         val rendered = mutableMapOf<String, String>()
         composeTestRule.setContent {

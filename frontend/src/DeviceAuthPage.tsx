@@ -1,0 +1,176 @@
+import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
+import { type FormEvent, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
+import type { ApiTokenAccessScope } from './api/apiTokens';
+import { type DeviceAuthPending, decideDeviceAuth, verifyDeviceAuth } from './api/deviceAuth';
+import { getTwoFactorStatus } from './api/users';
+import Surface from './components/Surface';
+import { getErrorMessage } from './utils/errorHandler';
+
+type Outcome = 'approved' | 'denied';
+
+/** The code as the device shows it: letters only, upper case, XXXX-XXXX. */
+export function formatUserCode(raw: string): string {
+  const letters = raw.toUpperCase().replace(/[^A-Z]/g, '');
+  return letters.length === 8 ? `${letters.slice(0, 4)}-${letters.slice(4)}` : letters;
+}
+
+const SCOPE_LABEL_KEYS: Record<ApiTokenAccessScope, string> = {
+  carddav: 'apiTokens.createDialog.scopeCardDAV',
+  caldav: 'apiTokens.createDialog.scopeCalDAV',
+  'api:read': 'apiTokens.createDialog.scopeAPI',
+  'api:write': 'apiTokens.createDialog.scopeAPI',
+  mcp: 'apiTokens.createDialog.scopeMCP',
+};
+
+/**
+ * The web approval screen for RFC 8628 device authorization (issue #3440).
+ * A native client shows its user a short code; the signed-in user enters it
+ * here, sees the name the device gave itself, and approves or denies it.
+ * Approving hands that device a long-lived API token, so it needs the current
+ * password and, when two-factor authentication is on, an authenticator code.
+ */
+export default function DeviceAuthPage() {
+  const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
+  const [userCode, setUserCode] = useState(searchParams.get('user_code') ?? '');
+  const [pending, setPending] = useState<DeviceAuthPending | null>(null);
+  const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [twoFactor, setTwoFactor] = useState(false);
+  const [outcome, setOutcome] = useState<{ status: Outcome; name: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    getTwoFactorStatus()
+      .then((s) => {
+        if (live) setTwoFactor(s.enabled);
+      })
+      // The server still demands the code when it is needed; a failed status
+      // read only means the field is not offered up front.
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const lookUp = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      setPending(await verifyDeviceAuth(userCode.trim()));
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const decide = async (decision: 'approve' | 'deny') => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await decideDeviceAuth(
+        decision === 'approve'
+          ? { user_code: userCode.trim(), decision, current_password: password, code: otp.trim() }
+          : { user_code: userCode.trim(), decision },
+      );
+      setOutcome({ status: res.status, name: res.name });
+      setPassword('');
+      setOtp('');
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Box sx={{ maxWidth: 520, mx: 'auto' }}>
+      <Typography variant="h4" component="h1" gutterBottom>
+        {t('deviceAuth.title')}
+      </Typography>
+      <Surface>
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {error}
+          </Alert>
+        )}
+
+        {outcome ? (
+          <Alert severity={outcome.status === 'approved' ? 'success' : 'info'}>
+            {outcome.status === 'approved'
+              ? t('deviceAuth.approved', { name: outcome.name })
+              : t('deviceAuth.denied')}
+          </Alert>
+        ) : pending ? (
+          <Stack spacing={2}>
+            <Typography>{t('deviceAuth.asking', { name: pending.name })}</Typography>
+            <Typography>
+              {t('deviceAuth.checkCode')}{' '}
+              <Box component="strong" sx={{ fontFamily: 'monospace', letterSpacing: 2 }}>
+                {formatUserCode(userCode)}
+              </Box>
+            </Typography>
+            <Box>
+              <Typography>{t('deviceAuth.access')}</Typography>
+              <Box component="ul" sx={{ my: 0.5 }}>
+                {[...new Set(pending.scopes.map((s) => SCOPE_LABEL_KEYS[s]))].map((key) => (
+                  <li key={key}>{t(key)}</li>
+                ))}
+              </Box>
+            </Box>
+            <Alert severity="warning">{t('deviceAuth.warning')}</Alert>
+            <TextField
+              label={t('deviceAuth.currentPassword')}
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              helperText={t('deviceAuth.passwordHelp')}
+            />
+            {twoFactor && (
+              <TextField
+                label={t('deviceAuth.authenticatorCode')}
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+              />
+            )}
+            <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+              <Button onClick={() => void decide('deny')} disabled={busy}>
+                {t('deviceAuth.deny')}
+              </Button>
+              <Button variant="contained" onClick={() => void decide('approve')} disabled={busy}>
+                {t('deviceAuth.approve')}
+              </Button>
+            </Stack>
+          </Stack>
+        ) : (
+          <Box component="form" onSubmit={(e) => void lookUp(e)}>
+            <Stack spacing={2}>
+              <Typography>{t('deviceAuth.intro')}</Typography>
+              <TextField
+                label={t('deviceAuth.codeLabel')}
+                value={userCode}
+                onChange={(e) => setUserCode(e.target.value)}
+                autoComplete="off"
+                slotProps={{ htmlInput: { autoCapitalize: 'characters', spellCheck: false } }}
+              />
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button type="submit" variant="contained" disabled={busy || userCode.trim() === ''}>
+                  {t('deviceAuth.continue')}
+                </Button>
+              </Box>
+            </Stack>
+          </Box>
+        )}
+      </Surface>
+    </Box>
+  );
+}

@@ -45,6 +45,7 @@ unleash:
         - ^conversation_agenda\.go$
         - ^dashboard\.go$
         - ^data_decay_policy\.go$
+        - ^device_authorization\.go$
         - ^device_grant\.go$
         - ^dismissed_entity_pair\.go$
         - ^dtos\.go$
