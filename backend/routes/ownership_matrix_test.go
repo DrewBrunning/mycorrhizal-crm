@@ -1151,6 +1151,16 @@ var ownBodyFieldExemptions = func() map[string]string {
 		"AccountBundleReminder.OccasionObligationID",
 	)
 
+	add("RFC 8628 public-client label (a printascii string, not a row id): the device-authorization endpoints are unauthenticated, never resolve it to a stored row, and only echo or equality-compare it against the flow it belongs to. Possession of the device_code authorizes the poll (models/dtos.go DeviceAuth*).",
+		"DeviceAuthStartInput.ClientID",
+		"DeviceAuthTokenInput.ClientID",
+		"DeviceAuthVerifyResponse.ClientID",
+	)
+
+	add("response-only: the id of the API token the approved device flow just minted for its approver, returned once to the holder of the device_code. Never read from a request body.",
+		"DeviceAuthTokenResponse.TokenID",
+	)
+
 	add(ownReasonModel,
 		"ActivityImage.ActivityID",
 		"AuditEvent.EntityID",
