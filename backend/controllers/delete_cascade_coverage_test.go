@@ -389,44 +389,90 @@ func TestDeleteCascadeCoverage_DeleteContactSweepsEveryDeclaredContactTable(t *t
 	user := seedCascadeUser(t, db, "contact-sweep")
 	contact := models.Contact{UserID: user.ID, Firstname: "Cascade", Lastname: "Sweep"}
 	require.NoError(t, db.Create(&contact).Error)
-	uid := contact.VCardUID
-	require.NoError(t, db.Create(&models.ContactImage{ImageFields: models.ImageFields{UserID: user.ID, UUID: "contact-image-1", StoredName: "s", ThumbName: "t", MIMEType: "image/jpeg", ThumbMIMEType: "image/jpeg", Width: 1, Height: 1, SizeBytes: 1, ThumbSizeBytes: 1, Sensitivity: models.ImageSensitivityNormal}, ContactVCardUID: uid}).Error)
+	// A second contact owned by the same user holds an identical fixture set.
+	// Deleting the first contact must leave every one of its rows alive and
+	// byte-for-byte unchanged; an over-broad cascade query would empty (or
+	// mutate) a row here and fail with the table name. Without it the sweep
+	// passes even when a step deletes too much (issue #3492).
+	bystander := models.Contact{UserID: user.ID, Firstname: "Bystander", Lastname: "Contact"}
+	require.NoError(t, db.Create(&bystander).Error)
 
 	containers := seedContactContainers(t, db, user.ID, contact)
-	activity := models.Activity{UserID: user.ID, Title: "cascade", Date: time.Now()}
+	seeded := seedContactSweepFixtures(t, db, user, contact, containers)
+	bystanderSeeded := seedContactSweepFixtures(t, db, user, bystander, containers)
+
+	// Positive controls: every table really holds exactly one live row for the
+	// second contact, and we capture its full content before the delete, so the
+	// survivor assertions below cannot pass against an empty table.
+	assertSeeded(t, db, seeded)
+	bystanderBefore := make([]map[string]string, len(bystanderSeeded))
+	for i, r := range bystanderSeeded {
+		require.EqualValues(t, 1, r.run(t, db), "table %s must hold exactly one live row for the second contact before the delete", r.table)
+		rows := captureRows(t, db, r.table, r.where, r.args...)
+		require.Len(t, rows, 1, "table %s must hold exactly one row for the second contact before the delete", r.table)
+		bystanderBefore[i] = rows[0]
+	}
+
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		return services.DeleteContactAssociations(tx, contact, user.ID, time.Now())
+	}))
+	require.NoError(t, db.Delete(&contact).Error)
+
+	assertContactSweepExpectations(t, db, seeded)
+	assertContactRowsSurvived(t, db, bystanderSeeded, bystanderBefore, "after deleting the first contact")
+}
+
+// seedContactSweepFixtures seeds one row in every contact-scoped table the
+// contact-delete registry sweeps for contact, and returns contact-scoped counts
+// so the caller can prove the rows are either removed (the deleted contact) or
+// preserved (an untouched contact). All container rows belong to user and are
+// shared between contacts; natural keys and globally-unique columns are derived
+// from contact.ID so two fixture sets can coexist.
+func seedContactSweepFixtures(t *testing.T, db *gorm.DB, user models.User, contact models.Contact, containers cascadeContainers) []seedRow {
+	t.Helper()
+	uid := contact.VCardUID
+	suffix := strconv.FormatUint(uint64(contact.ID), 10)
+	fieldDef := containers.fieldDef
+
+	require.NoError(t, db.Create(&models.ContactImage{ImageFields: models.ImageFields{UserID: user.ID, UUID: "contact-image-" + suffix, StoredName: "s", ThumbName: "t", MIMEType: "image/jpeg", ThumbMIMEType: "image/jpeg", Width: 1, Height: 1, SizeBytes: 1, ThumbSizeBytes: 1, Sensitivity: models.ImageSensitivityNormal}, ContactVCardUID: uid}).Error)
+
+	activity := models.Activity{UserID: user.ID, Title: "cascade-" + suffix, Date: time.Now()}
 	require.NoError(t, db.Create(&activity).Error)
 	require.NoError(t, db.Exec("INSERT INTO activity_contacts (activity_id, contact_id) VALUES (?, ?)", activity.ID, contact.ID).Error)
-	fieldDef := containers.fieldDef
 	seedEntityRows(t, db, user.ID, uid)
 
 	seeded := []seedRow{
-		scopedCount("contact_entity_links", &models.ContactEntityLink{}, "user_id = ?", user.ID),
-		scopedCount("attachments", &models.Attachment{}, "user_id = ?", user.ID),
-		scopedCount("contact_images", &models.ContactImage{}, "user_id = ?", user.ID),
-		scopedCount("cadence_policies", &models.CadencePolicy{}, "user_id = ?", user.ID),
-		scopedCount("circle_members", &models.CircleMember{}, "user_id = ?", user.ID),
-		scopedCount("contact_sync_conflicts", &models.ContactSyncConflict{}, "user_id = ?", user.ID),
-		scopedCount("contact_sync_links", &models.ContactSyncLink{}, "user_id = ?", user.ID),
-		scopedCount("contact_tags", &models.ContactTag{}, "user_id = ?", user.ID),
-		scopedCount("conversation_agenda", &models.ConversationAgenda{}, "user_id = ?", user.ID),
-		scopedCount("data_decay_policies", &models.DataDecayPolicy{}, "user_id = ?", user.ID),
-		scopedCount("contact_field_overrides", &models.ContactFieldOverride{}, "user_id = ?", user.ID),
-		scopedCount("dismissed_duplicate_pairs", &models.DismissedDuplicatePair{}, "user_id = ?", user.ID),
-		scopedCount("external_activities", &models.ExternalActivity{}, "user_id = ?", user.ID),
-		scopedCount("external_identities", &models.ExternalIdentity{}, "user_id = ?", user.ID),
-		scopedCount("field_values", &models.FieldValue{}, "user_id = ?", user.ID),
-		scopedCount("gifts", &models.Gift{}, "user_id = ?", user.ID),
-		scopedCount("household_members", &models.HouseholdMember{}, "user_id = ?", user.ID),
-		scopedCount("life_events", &models.LifeEvent{}, "user_id = ?", user.ID),
-		scopedCount("notes", &models.Note{}, "user_id = ?", user.ID),
-		rawCount("notification_deliveries", "reminder_id IN (SELECT id FROM reminders WHERE user_id = ?)", user.ID),
-		scopedCount("occasion_obligations", &models.OccasionObligation{}, "user_id = ?", user.ID),
-		scopedCount("occasion_event_attendees", &models.OccasionEventAttendee{}, "user_id = ?", user.ID),
-		scopedCount("preferences", &models.Preference{}, "user_id = ?", user.ID),
-		scopedCount("reach_out_suggestions", &models.ReachOutSuggestion{}, "user_id = ?", user.ID),
-		scopedCount("relationship_edges", &models.RelationshipEdge{}, "user_id = ?", user.ID),
-		scopedCount("reminder_completions", &models.ReminderCompletion{}, "user_id = ?", user.ID),
-		scopedCount("reminders", &models.Reminder{}, "user_id = ?", user.ID),
+		scopedCount("contact_entity_links", &models.ContactEntityLink{}, "user_id = ? AND contact_vcard_uid = ?", user.ID, uid),
+		scopedCount("attachments", &models.Attachment{}, "user_id = ? AND contact_vcard_uid = ?", user.ID, uid),
+		scopedCount("contact_images", &models.ContactImage{}, "user_id = ? AND contact_vcard_uid = ?", user.ID, uid),
+		scopedCount("cadence_policies", &models.CadencePolicy{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("circle_members", &models.CircleMember{}, "user_id = ? AND member_vcard_uid = ?", user.ID, uid),
+		scopedCount("contact_sync_conflicts", &models.ContactSyncConflict{}, "user_id = ? AND contact_id = ?", user.ID, contact.ID),
+		scopedCount("contact_sync_links", &models.ContactSyncLink{}, "user_id = ? AND contact_id = ?", user.ID, contact.ID),
+		scopedCount("contact_tags", &models.ContactTag{}, "user_id = ? AND contact_vcard_uid = ?", user.ID, uid),
+		scopedCount("conversation_agenda", &models.ConversationAgenda{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("data_decay_policies", &models.DataDecayPolicy{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("contact_field_overrides", &models.ContactFieldOverride{}, "user_id = ? AND contact_vcard_uid = ?", user.ID, uid),
+		scopedCount("dismissed_duplicate_pairs", &models.DismissedDuplicatePair{}, "user_id = ? AND (uid_low = ? OR uid_high = ?)", user.ID, uid, uid),
+		scopedCount("external_activities", &models.ExternalActivity{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("external_identities", &models.ExternalIdentity{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("field_values", &models.FieldValue{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("gifts", &models.Gift{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("household_members", &models.HouseholdMember{}, "user_id = ? AND member_vcard_uid = ?", user.ID, uid),
+		scopedCount("life_events", &models.LifeEvent{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("life_event_suggestion_resolutions", &models.LifeEventSuggestionResolution{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("notes", &models.Note{}, "user_id = ? AND contact_id = ?", user.ID, contact.ID),
+		scopedCount("note_images", &models.NoteImage{}, "note_id IN (SELECT id FROM notes WHERE user_id = ? AND contact_id = ?)", user.ID, contact.ID),
+		rawCount("activity_contacts", "contact_id = ?", contact.ID),
+		rawCount("notification_deliveries", "reminder_id IN (SELECT id FROM reminders WHERE user_id = ? AND contact_id = ?)", user.ID, contact.ID),
+		scopedCount("occasion_obligations", &models.OccasionObligation{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("occasion_event_attendees", &models.OccasionEventAttendee{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("preferences", &models.Preference{}, "user_id = ? AND entity_id = ?", user.ID, uid),
+		scopedCount("reach_out_suggestions", &models.ReachOutSuggestion{}, "user_id = ? AND contact_vcard_uid = ?", user.ID, uid),
+		scopedCount("relationship_edges", &models.RelationshipEdge{}, "user_id = ? AND (source_id = ? OR target_id = ?)", user.ID, uid, uid),
+		scopedCount("reminder_completions", &models.ReminderCompletion{}, "user_id = ? AND contact_id = ?", user.ID, contact.ID),
+		scopedCount("reminders", &models.Reminder{}, "user_id = ? AND contact_id = ?", user.ID, contact.ID),
+		scopedCount("import_source_links", &models.ImportSourceLink{}, "user_id = ? AND entity_kind = ? AND entity_uid = ?", user.ID, models.ImportSourceLinkKindContact, uid),
 	}
 
 	// Reminder + delivery (delivery references reminder, and reminders are
@@ -435,44 +481,40 @@ func TestDeleteCascadeCoverage_DeleteContactSweepsEveryDeclaredContactTable(t *t
 	require.NoError(t, db.Create(&reminder).Error)
 	require.NoError(t, db.Create(&models.NotificationDelivery{ReminderID: reminder.ID, Channel: "email", Status: "pending"}).Error)
 
-	// Seed one row per contact-scoped table referencing the contact.
-	require.NoError(t, db.Create(&models.Attachment{UserID: user.ID, ContactVCardUID: uid, StoredName: "s", OriginalName: "o", ContentType: "text/plain", SizeBytes: 1}).Error)
+	// Seed one row per contact-scoped table referencing the contact. Values
+	// that carry a natural key include suffix so the two contacts can share the
+	// user's containers without colliding.
+	require.NoError(t, db.Create(&models.Attachment{UserID: user.ID, ContactVCardUID: uid, StoredName: "s-" + suffix, OriginalName: "o-" + suffix, ContentType: "text/plain", SizeBytes: 1}).Error)
 	require.NoError(t, db.Create(&models.CadencePolicy{UserID: user.ID, EntityID: uid, TargetIntervalDays: 30}).Error)
 	require.NoError(t, db.Create(&models.DataDecayPolicy{UserID: user.ID, EntityID: uid, IntervalDays: 365}).Error)
 	require.NoError(t, db.Create(&models.CircleMember{CircleID: containers.circleID, UserID: user.ID, MemberVCardUID: uid}).Error)
 	require.NoError(t, db.Create(&models.ContactSyncConflict{UserID: user.ID, SubscriptionID: containers.subID, ContactID: contact.ID, Field: "firstname", LocalValue: "a", RemoteValue: "b", Status: "pending"}).Error)
-	require.NoError(t, db.Create(&models.ContactSyncLink{SubscriptionID: containers.subID, UserID: user.ID, Href: "/dav/1.vcf", ContactID: contact.ID, ContentHash: "h"}).Error)
+	require.NoError(t, db.Create(&models.ContactSyncLink{SubscriptionID: containers.subID, UserID: user.ID, Href: "/dav/" + suffix + ".vcf", ContactID: contact.ID, ContentHash: "h"}).Error)
 	require.NoError(t, db.Create(&models.ContactTag{TagID: containers.tagID, UserID: user.ID, ContactVCardUID: uid}).Error)
-	require.NoError(t, db.Create(&models.ConversationAgenda{UserID: user.ID, EntityID: uid, Content: "agenda"}).Error)
+	require.NoError(t, db.Create(&models.ConversationAgenda{UserID: user.ID, EntityID: uid, Content: "agenda-" + suffix}).Error)
 	require.NoError(t, db.Create(&models.ContactFieldOverride{UserID: user.ID, ContactVCardUID: uid, FieldKey: "emails", State: "hide"}).Error)
-	require.NoError(t, db.Create(&models.DismissedDuplicatePair{UserID: user.ID, UIDLow: uid, UIDHigh: "00000000-0000-4000-8000-000000000001"}).Error)
-	require.NoError(t, db.Create(&models.ExternalActivity{UserID: user.ID, EntityID: uid, SourceSystem: "immich", ExternalID: "a-1", Type: "photo-appearance", OccurredAt: time.Now()}).Error)
-	require.NoError(t, db.Create(&models.ExternalIdentity{UserID: user.ID, EntityID: uid, System: "immich", ExternalID: "p-1"}).Error)
+	require.NoError(t, db.Create(&models.DismissedDuplicatePair{UserID: user.ID, UIDLow: uid, UIDHigh: fmt.Sprintf("00000000-0000-4000-8000-%012d", contact.ID)}).Error)
+	require.NoError(t, db.Create(&models.ExternalActivity{UserID: user.ID, EntityID: uid, SourceSystem: "immich", ExternalID: "asset-" + suffix, Type: "photo-appearance", OccurredAt: time.Now()}).Error)
+	require.NoError(t, db.Create(&models.ExternalIdentity{UserID: user.ID, EntityID: uid, System: "immich", ExternalID: "person-" + suffix}).Error)
 	require.NoError(t, db.Create(&models.FieldValue{FieldDefinitionID: fieldDef.ID, UserID: user.ID, EntityID: uid, Value: json.RawMessage(`"v"`)}).Error)
 	require.NoError(t, db.Create(&models.Gift{UserID: user.ID, EntityID: uid, Description: "gift"}).Error)
+	require.NoError(t, db.Create(&models.ImportSourceLink{UserID: user.ID, System: "meerkat", ExternalID: "contact/" + suffix, EntityKind: models.ImportSourceLinkKindContact, EntityUID: uid}).Error)
+	require.NoError(t, db.Create(&models.LifeEventSuggestionResolution{UserID: user.ID, EntityID: uid, SourceKind: "address", SourceEntryID: "entry-" + suffix, EventType: "moved", Resolution: "dismissed"}).Error)
 	require.NoError(t, db.Create(&models.OccasionObligation{UserID: user.ID, EntityID: uid, Kind: "card", Label: "occasion"}).Error)
-	occasionEvent := models.OccasionEvent{UserID: user.ID, Title: "cascade event", StartsAt: time.Now()}
+	occasionEvent := models.OccasionEvent{UserID: user.ID, Title: "cascade event " + suffix, StartsAt: time.Now()}
 	require.NoError(t, db.Create(&occasionEvent).Error)
 	require.NoError(t, db.Create(&models.OccasionEventAttendee{UserID: user.ID, EventID: occasionEvent.ID, EntityID: uid, RSVP: models.OccasionEventRSVPPending}).Error)
 	require.NoError(t, db.Create(&models.HouseholdMember{HouseholdID: containers.householdID, UserID: user.ID, MemberVCardUID: uid, Role: "adult"}).Error)
 	require.NoError(t, db.Create(&models.LifeEvent{UserID: user.ID, EntityID: uid, Type: "custom"}).Error)
-	note := models.Note{UserID: user.ID, ContactID: &contact.ID, Content: "n", Date: time.Now()}
+	note := models.Note{UserID: user.ID, ContactID: &contact.ID, Content: "n-" + suffix, Date: time.Now()}
 	require.NoError(t, db.Create(&note).Error)
-	require.NoError(t, db.Create(&models.NoteImage{ImageFields: models.ImageFields{UserID: user.ID, UUID: "note-image-1", StoredName: "s", ThumbName: "t", MIMEType: "image/jpeg", ThumbMIMEType: "image/jpeg", Width: 1, Height: 1, SizeBytes: 1, ThumbSizeBytes: 1, Sensitivity: models.ImageSensitivityNormal}, NoteID: note.ID}).Error)
+	require.NoError(t, db.Create(&models.NoteImage{ImageFields: models.ImageFields{UserID: user.ID, UUID: "note-image-" + suffix, StoredName: "s", ThumbName: "t", MIMEType: "image/jpeg", ThumbMIMEType: "image/jpeg", Width: 1, Height: 1, SizeBytes: 1, ThumbSizeBytes: 1, Sensitivity: models.ImageSensitivityNormal}, NoteID: note.ID}).Error)
 	require.NoError(t, db.Create(&models.Preference{UserID: user.ID, EntityID: uid, Category: "food", Value: "pizza"}).Error)
 	require.NoError(t, db.Create(&models.ReachOutSuggestion{UserID: user.ID, ContactVCardUID: uid, Kind: "organization", OldValue: "a", NewValue: "b", AuditEventID: 1, Status: "pending"}).Error)
 	require.NoError(t, db.Create(&models.RelationshipEdge{UserID: user.ID, SourceID: uid, TargetID: uid, Type: "related_to"}).Error)
 	require.NoError(t, db.Create(&models.ReminderCompletion{UserID: user.ID, ContactID: contact.ID, Message: "done", CompletedAt: time.Now()}).Error)
 
-	// Sanity: every declared table actually received its row.
-	assertSeeded(t, db, seeded)
-
-	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
-		return services.DeleteContactAssociations(tx, contact, user.ID, time.Now())
-	}))
-	require.NoError(t, db.Delete(&contact).Error)
-
-	assertContactSweepExpectations(t, db, seeded)
+	return seeded
 }
 
 // contactSweepSoft names the contact-scoped tables DeleteContact must
@@ -490,6 +532,7 @@ var contactSweepSoft = map[string]bool{
 	"data_decay_policies":  true,
 	"gifts":                true,
 	"life_events":          true,
+	"note_images":          true,
 	"notes":                true,
 	"occasion_obligations": true,
 	"preferences":          true,
@@ -530,6 +573,62 @@ func assertContactSweepExpectations(t *testing.T, db *gorm.DB, rows []seedRow) {
 		} else {
 			assert.Zero(t, n, "%s is declared hard-delete but %d row(s) remain (soft-deleted?)", r.table, n)
 		}
+	}
+}
+
+// captureRows returns every row matching where as column→raw-text, so a caller
+// can compare a row's full content before and after an operation instead of
+// only its count. Raw text avoids decoding (and re-encoding) encrypted/serialized
+// columns, which could mask an update.
+func captureRows(t *testing.T, db *gorm.DB, table, where string, args ...any) []map[string]string {
+	t.Helper()
+	rows, err := db.Table(table).Where(where, args...).Rows()
+	require.NoError(t, err, "capturing rows from %s", table)
+	defer func() {
+		require.NoError(t, rows.Close(), "closing rows from %s", table)
+	}()
+	cols, err := rows.Columns()
+	require.NoError(t, err, "columns of %s", table)
+	var out []map[string]string
+	for rows.Next() {
+		values := make([][]byte, len(cols))
+		dest := make([]any, len(cols))
+		for i := range values {
+			dest[i] = &values[i]
+		}
+		require.NoError(t, rows.Scan(dest...), "scanning a %s row", table)
+		row := make(map[string]string, len(cols))
+		for i, col := range cols {
+			if values[i] == nil {
+				row[col] = "<NULL>"
+				continue
+			}
+			row[col] = string(values[i])
+		}
+		out = append(out, row)
+	}
+	require.NoError(t, rows.Err(), "iterating %s rows", table)
+	return out
+}
+
+// assertContactRowsSurvived is the positive control for the contact delete: a
+// contact that was NOT deleted must still hold exactly one live row in every
+// seeded table, and every column must be unchanged. An over-broad cascade step
+// fails here by table name instead of passing silently on an empty table.
+func assertContactRowsSurvived(t *testing.T, db *gorm.DB, rows []seedRow, want []map[string]string, phase string) {
+	t.Helper()
+	require.Len(t, want, len(rows), "survivor snapshot and fixture rows disagree")
+	for i, r := range rows {
+		if got := r.run(t, db); got != 1 {
+			t.Errorf("table %s holds %d live row(s) %s — the cascade touched the second contact", r.table, got, phase)
+			continue
+		}
+		got := captureRows(t, db, r.table, r.where, r.args...)
+		if len(got) != 1 {
+			t.Errorf("table %s holds %d row(s) %s — the cascade touched the second contact", r.table, len(got), phase)
+			continue
+		}
+		assert.Equal(t, want[i], got[0], "table %s row changed %s — the cascade modified the second contact", r.table, phase)
 	}
 }
 
@@ -887,6 +986,8 @@ func hardAll(rows []seedRow) []seedRow {
 func rawCount(table, where string, args ...any) seedRow {
 	return seedRow{
 		table: table,
+		where: where,
+		args:  args,
 		count: func(t *testing.T, db *gorm.DB) int64 {
 			t.Helper()
 			var n int64
