@@ -1779,7 +1779,12 @@
         "submitting": "Veuillez patienter...",
         "useAnotherPasskey": "Vérifier plutôt avec une autre clé d'accès"
       },
-      "davWarning": "Si vous synchronisez des contacts ou des calendriers avec CardDAV/CalDAV, créez un mot de passe d'application avant d'ajouter une clé d'accès. Votre mot de passe de compte cessera d'y fonctionner."
+      "davWarning": "Si vous synchronisez des contacts ou des calendriers avec CardDAV/CalDAV, créez un mot de passe d'application avant d'ajouter une clé d'accès. Votre mot de passe de compte cessera d'y fonctionner.",
+      "reauth": {
+        "title": "Confirmez votre identité",
+        "description": "Saisissez votre mot de passe pour ajouter une clé d’accès.",
+        "descriptionWithFactor": "Saisissez votre mot de passe et un code actuel de votre application d’authentification ou un code de récupération — ou vérifiez avec une clé d’accès existante — pour ajouter une clé d’accès."
+      }
     },
     "secondFactorProof": {
       "title": "Confirmez que c'est bien vous",
@@ -1787,7 +1792,8 @@
       "codeLabel": "Code de vérification",
       "confirm": "Vérifier et continuer",
       "submitting": "Veuillez patienter...",
-      "usePasskey": "Vérifier plutôt avec une clé d'accès"
+      "usePasskey": "Vérifier plutôt avec une clé d'accès",
+      "passwordLabel": "Mot de passe actuel"
     },
     "deleteAccount": {
       "title": "Supprimer le compte",
@@ -4610,6 +4616,16 @@
       "audit_event_past_retention": "Cet événement d’audit a dépassé sa période de conservation et ne peut plus être annulé",
       "audit_undo_entity_unsupported": "l’annulation n’est pas prise en charge pour {{entity_type}}",
       "audit_undo_update_only": "l’annulation ne prend en charge que les événements de mise à jour",
+      "auth_device_auth_pending": "En attente de l'approbation de la connexion",
+      "auth_device_auth_slow_down": "Interrogations trop fréquentes ; attendez {{interval}} s entre les requêtes",
+      "auth_device_auth_denied": "La demande de connexion a été refusée",
+      "auth_device_auth_expired": "La demande de connexion a expiré ; recommencez",
+      "auth_device_auth_invalid_grant": "Cette demande de connexion n'est pas valide ou a déjà été utilisée",
+      "auth_device_auth_user_code_invalid": "Ce code n'est pas valide ou a expiré",
+      "auth_device_auth_invalid_request": "Il manque un paramètre à la demande de connexion, ou il est répété ou mal formé : {{field}}",
+      "auth_device_auth_invalid_client": "Cette application ne peut pas s'authentifier comme client ; envoyez seulement son client_id",
+      "auth_device_auth_invalid_scope": "L'accès demandé n'est pas reconnu : {{scope}}",
+      "auth_device_auth_unsupported_grant_type": "Cette méthode de connexion n'est pas prise en charge",
       "auth_interactive_session_required": "Ce point de terminaison nécessite une session interactive ; les jetons d’API ne peuvent pas gérer les identifiants",
       "auth_login_request_invalid": "{{reason}}",
       "auth_passkey_removal_verify_other": "C’est la clé d’accès en cours de suppression. Vérifiez avec une autre clé d’accès.",
@@ -5201,5 +5217,31 @@
       "editGone": "Ce partage ne peut plus être modifié.",
       "actionFailed": "Cela n'a pas fonctionné : {{message}}"
     }
+  },
+  "deviceAuth": {
+    "title": "Connecter un appareil",
+    "intro": "Saisissez le code affiché sur l'appareil que vous souhaitez connecter.",
+    "codeLabel": "Code",
+    "continue": "Continuer",
+    "asking": "« {{name}} » demande à se connecter à votre compte.",
+    "checkCode": "Vérifiez que ce code correspond à celui affiché sur l’appareil :",
+    "access": "Si vous approuvez, il obtiendra cet accès :",
+    "warning": "N'approuvez qu'un appareil que vous avez en main et sur lequel vous venez de lancer la connexion. L'approbation lui donne accès à votre compte jusqu'à ce que vous le révoquiez dans Paramètres > Jetons d'API.",
+    "currentPassword": "Mot de passe actuel",
+    "passwordHelp": "Requis pour approuver. Les comptes qui se connectent uniquement par authentification unique peuvent le laisser vide.",
+    "authenticatorCode": "Code d'authentification",
+    "approve": "Approuver",
+    "deny": "Refuser",
+    "approved": "{{name}} est connecté. Vous pouvez revenir à l'appareil.",
+    "denied": "Demande refusée. L'appareil n'a pas été connecté."
+  },
+  "passkeyOffer": {
+    "title": "Se connecter plus vite avec une clé d’accès ?",
+    "description": "La prochaine fois, connectez-vous avec l’empreinte, le visage ou le verrouillage d’écran de votre appareil, sans mot de passe. Vous pouvez ajouter ou retirer des clés d’accès à tout moment dans les Paramètres.",
+    "add": "Ajouter une clé d’accès",
+    "notNow": "Pas maintenant",
+    "never": "Ne plus demander",
+    "done": "Terminé",
+    "recoveryCodes": "Clé d’accès ajoutée. Conservez ces codes de récupération en lieu sûr : chacun vous connecte une fois si vous perdez votre appareil. Ils ne sont affichés que maintenant."
   }
 }

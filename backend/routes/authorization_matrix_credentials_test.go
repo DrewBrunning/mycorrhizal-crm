@@ -128,6 +128,9 @@ func isDAVSurface(path string) bool {
 	if path == "/.well-known/assetlinks.json" {
 		return false // Digital Asset Links (ADR 0034): public, not a DAV surface
 	}
+	if path == "/.well-known/oauth-authorization-server" {
+		return false // RFC 8414 metadata for the RFC 8628 device flow (issue #3440): public, not a DAV surface
+	}
 	return strings.HasPrefix(path, "/carddav") ||
 		strings.HasPrefix(path, "/caldav") ||
 		strings.HasPrefix(path, "/.well-known/")

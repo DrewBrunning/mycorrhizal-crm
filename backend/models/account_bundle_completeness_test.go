@@ -71,6 +71,7 @@ var bundleExcluded = map[string]string{
 	"ContactSubscription":           "per-instance external contact subscription/credential",
 	"ContactSyncConflict":           "sync-conflict notice derived from a CardDAV connection",
 	"ContactSyncLink":               "external-sync ledger row; re-derived on the destination",
+	"DeviceAuthorization":           "short-lived RFC 8628 sign-in flow (10-minute lifetime); credential bookkeeping, not portable user content",
 	"DeviceGrant":                   "device credential/session bookkeeping",
 	"DeviceRegistration":            "push device registration (endpoint/credential)",
 	"DismissedDuplicatePair":        "per-instance review UI state; not portable data",

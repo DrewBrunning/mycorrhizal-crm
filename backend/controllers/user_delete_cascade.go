@@ -356,6 +356,13 @@ func deleteUserCascade(tx *gorm.DB, userID uint) error {
 		return err
 	}
 
+	// RFC 8628 device-authorization flows the user decided (issue #3440 —
+	// short-lived operational rows; hard, account gone). Unowned pending flows
+	// belong to no account and age out on their own.
+	if err := tx.Where("user_id = ?", userID).Delete(&models.DeviceAuthorization{}).Error; err != nil {
+		return err
+	}
+
 	// MCP call history (issue #3351 — masked audit summaries; hard, account gone).
 	if err := tx.Unscoped().Where("user_id = ?", userID).Delete(&models.MCPToolCall{}).Error; err != nil {
 		return err

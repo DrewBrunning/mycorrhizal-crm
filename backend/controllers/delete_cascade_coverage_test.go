@@ -100,6 +100,7 @@ var declaredCascadeCoverage = map[string]cascadeBucket{
 	"contact_shares":              goCascadeUser,
 	"contact_subscriptions":       goCascadeUser,
 	"contacts":                    goCascadeUser,
+	"device_authorizations":       goCascadeUser,
 	"device_grants":               goCascadeUser,
 	"device_registrations":        goCascadeUser,
 	"feeds":                       goCascadeUser,
@@ -649,6 +650,7 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 
 	require.NoError(t, db.Create(&models.ApiToken{UserID: target.ID, Name: "t", TokenHash: "h"}).Error)
 	require.NoError(t, db.Create(&models.DeviceGrant{UserID: target.ID, TokenHash: "dg", Label: "Pixel"}).Error)
+	require.NoError(t, db.Create(&models.DeviceAuthorization{CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(), DeviceCodeHash: "dah", UserCodeHash: "uch", ClientName: "Pixel", Status: models.DeviceAuthStatusConsumed, UserID: &target.ID, ExpiresAt: time.Now().UTC(), IntervalSeconds: 5}).Error)
 	require.NoError(t, db.Create(&models.CardDAVSync{UserID: target.ID, SyncToken: "tok", LastModified: time.Now()}).Error)
 	require.NoError(t, db.Create(&models.DeviceRegistration{UserID: target.ID, Token: "tok", Client: "fcm"}).Error)
 	require.NoError(t, db.Create(&models.DismissedHouseholdSuggestion{UserID: target.ID, AddressHash: "ah", MemberHash: "mh"}).Error)
@@ -713,6 +715,7 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 		scopedCount("contacts", &models.Contact{}, "user_id = ?", target.ID),
 		scopedCount("conversation_agenda", &models.ConversationAgenda{}, "user_id = ?", target.ID),
 		scopedCount("data_decay_policies", &models.DataDecayPolicy{}, "user_id = ?", target.ID),
+		scopedCount("device_authorizations", &models.DeviceAuthorization{}, "user_id = ?", target.ID),
 		scopedCount("device_grants", &models.DeviceGrant{}, "user_id = ?", target.ID),
 		scopedCount("device_registrations", &models.DeviceRegistration{}, "user_id = ?", target.ID),
 		scopedCount("contact_field_overrides", &models.ContactFieldOverride{}, "user_id = ?", target.ID),
