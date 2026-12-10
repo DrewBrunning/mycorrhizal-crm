@@ -392,3 +392,89 @@ func TestSearchCustomFields_RebuildAndConsistency(t *testing.T) {
 	assert.Equal(t, FTSDivergenceContentMismatch, res.Divergences[0].Class)
 	assert.NotContains(t, res.Summary(), "skewed")
 }
+
+// TestSearchCustomFields_HouseholdScopeExcludesFieldOnlyOutsider pins the
+// household clause on the custom-field-only fill path (#3419). A contact
+// outside the household that matches only through a custom-field value must
+// not be pulled in after the name/email/... hits are exhausted: the household
+// scope applies to field-only hits too, not just contacts_fts hits.
+func TestSearchCustomFields_HouseholdScopeExcludesFieldOnlyOutsider(t *testing.T) {
+	db := newSearchDB(t)
+	u := cfUser(t, db, "cf-household")
+	member := cfContact(t, db, u.ID, "Ann")
+	outsider := cfContact(t, db, u.ID, "Zoe")
+
+	household := models.Household{UserID: u.ID, Name: "Scope household", Type: models.HouseholdTypeFamilyUnit}
+	require.NoError(t, db.Create(&household).Error)
+	require.NoError(t, db.Create(&models.HouseholdMember{
+		HouseholdID: household.ID, UserID: u.ID, MemberVCardUID: member.VCardUID, Role: "adult",
+	}).Error)
+
+	def := cfDef(t, db, u.ID, "contact", "school", "string", "normal", models.FieldConstraints{})
+	cfVal(t, db, def, member.VCardUID, `"Narwhalton"`)
+	cfVal(t, db, def, outsider.VCardUID, `"Narwhalton"`)
+
+	all, err := Search(db, u.ID, "narwhalton", 0, nil)
+	require.NoError(t, err)
+	require.Len(t, all.Contacts, 2, "both contacts are custom-field-only hits without the scope")
+
+	hhID := household.ID
+	scoped, err := Search(db, u.ID, "narwhalton", 0, &hhID)
+	require.NoError(t, err)
+	require.Len(t, scoped.Contacts, 1, "the field-only outsider is outside the household")
+	assert.Equal(t, member.VCardUID, scoped.Contacts[0].UID)
+	assert.Equal(t, "Ann", scoped.Contacts[0].Firstname)
+}
+
+// TestSearchCustomFields_PurgeDeleteTriggerRemovesIndexRows exercises the
+// field_definitions_fts_ad trigger (#3419): purging a retired definition must
+// leave no field_values_fts row for its value ids and no search-visible copy,
+// and the index must remain consistent with canonical data.
+func TestSearchCustomFields_PurgeDeleteTriggerRemovesIndexRows(t *testing.T) {
+	db := newSearchDB(t)
+	u := cfUser(t, db, "cf-purge-trigger")
+	contact := cfContact(t, db, u.ID, "Alice")
+	def := cfDef(t, db, u.ID, "contact", "school", "string", "normal", models.FieldConstraints{})
+	value := cfVal(t, db, def, contact.VCardUID, `"Narwhalton"`)
+
+	var n int64
+	require.NoError(t, db.Raw("SELECT COUNT(*) FROM field_values_fts WHERE rowid = ?", value.ID).Scan(&n).Error)
+	require.EqualValues(t, 1, n, "the active value is indexed")
+
+	svc := NewCustomFieldService(db)
+	ctx := context.Background()
+	_, appErr := svc.Retire(ctx, u.ID, def.ID)
+	require.Nil(t, appErr)
+
+	// The retire UPDATE trigger already removes the live row. Plant one stale
+	// row so the definition DELETE trigger is the thing this test exercises.
+	//
+	// Deleting the definition also cascades to field_values, which would fire
+	// field_values_fts_ad and clean the row anyway. Drop that trigger to pin
+	// field_definitions_fts_ad specifically; the migration keeps both because
+	// foreign-key actions can be disabled (its own comment).
+	require.NoError(t, db.Exec("DROP TRIGGER field_values_fts_ad").Error)
+	require.NoError(t, db.Exec(
+		"INSERT INTO field_values_fts(rowid, text, user_id, field_definition_id, entity_id) VALUES (?, 'narwhalton', ?, ?, ?)",
+		value.ID, u.ID, def.ID, contact.VCardUID).Error)
+	require.NoError(t, db.Raw("SELECT COUNT(*) FROM field_values_fts WHERE rowid = ?", value.ID).Scan(&n).Error)
+	require.EqualValues(t, 1, n, "stale index row planted")
+
+	_, appErr = svc.Purge(ctx, u.ID, def.ID, def.Key)
+	require.Nil(t, appErr)
+
+	var defs, values int64
+	require.NoError(t, db.Model(&models.FieldDefinition{}).Where("id = ?", def.ID).Count(&defs).Error)
+	assert.Zero(t, defs, "the purged definition cannot be found")
+	require.NoError(t, db.Model(&models.FieldValue{}).Where("field_definition_id = ?", def.ID).Count(&values).Error)
+	assert.Zero(t, values)
+
+	require.NoError(t, db.Raw("SELECT COUNT(*) FROM field_values_fts WHERE rowid = ?", value.ID).Scan(&n).Error)
+	assert.Zero(t, n, "field_definitions_fts_ad removed the purged definition's value row")
+	require.NoError(t, db.Raw("SELECT COUNT(*) FROM field_values_fts WHERE field_values_fts MATCH ?", "narwhalton").Scan(&n).Error)
+	assert.Zero(t, n, "the purged value is no longer searchable")
+
+	cons, err := CheckSearchIndexConsistency(db)
+	require.NoError(t, err)
+	assert.True(t, cons.Clean(), cons.Summary())
+}
