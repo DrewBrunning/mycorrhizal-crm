@@ -166,35 +166,58 @@ var Scopes = []Scope{
 	{
 		Name:           "vcard3",
 		PackageDir:     "vcard3",
-		Efficacy:       70,
-		MutantCoverage: 60,
-		Reason: "baseline 2026-09-15 (workers=4, timeout-coefficient=30, " +
-			"fresh test cache — see CLAUDE.md's gremlins-timeout trap) on " +
-			"the vCard 3 exporter: 152 killed / 43 lived / 42 not covered / " +
-			"1 timed out (efficacy 78.0%, mcover 82.3%); floor set below " +
-			"measured to absorb CI-runner timeout variance",
+		Efficacy:       86,
+		MutantCoverage: 76,
+		Reason: "baseline 2026-12-10 (issue #3498, after the #3495/#3496 " +
+			"survivor fixes; INVERT_LOGICAL enabled, gremlins v0.6.0, " +
+			"workers=4, timeout-coefficient=30, cold test cache; PR #3590): " +
+			"237 killed / 28 lived / 69 not covered / 0 timed out (efficacy " +
+			"89.43%, mcover 79.34%). Floors ratcheted from 70/60 to about 3 " +
+			"points under the measured value per issue #3463 item 3. #3496's " +
+			"table tests kill the INVERT_LOGICAL survivors in ORG projection " +
+			"suppression, IMPP/SOCIAL companion emission, N-component " +
+			"emission, ADR LABEL association, URI detection, group helpers " +
+			"and CATEGORIES escape scanning; #3495 adds the direct " +
+			"formatDatePartial/parseDatePartial case table. The remaining " +
+			"not-covered mutants sit on `case` expressions, which gremlins " +
+			"coverage cannot attribute (gremlins#298)",
 	},
 	{
 		Name:           "vcard4",
 		PackageDir:     "vcard4",
-		Efficacy:       70,
-		MutantCoverage: 60,
-		Reason: "baseline 2026-09-15 (workers=4, timeout-coefficient=30, " +
-			"fresh test cache — see CLAUDE.md's gremlins-timeout trap) on " +
-			"the vCard 4 exporter: 152 killed / 59 lived / 30 not covered / " +
-			"3 timed out (efficacy 72.0%, mcover 87.6%); floor set below " +
-			"measured to absorb CI-runner timeout variance",
+		Efficacy:       83,
+		MutantCoverage: 90,
+		Reason: "baseline 2026-12-10 (issue #3498, after the #3499 survivor " +
+			"fixes; gremlins v0.6.0, workers=4, timeout-coefficient=30, cold " +
+			"test cache): #3499 measured 201 killed / 31 lived / 18 not " +
+			"covered / 0 timed out (efficacy 86.64%, mcover 92.80%, PR #3588). " +
+			"#3496's INVERT_LOGICAL-enabled run measured 224 killed / 38 lived " +
+			"/ 19 not covered / 3 timed out (efficacy 85.50%, mcover 93.24%, " +
+			"PR #3590); the two test sets are not identical, so the floors sit " +
+			"about 3 points under the lower of the two measurements. #3499 " +
+			"kills the CALSCALE, address CC/LABEL, CATEGORIES/NOTE escaping, " +
+			"note-author, PRONOUNS LANGUAGE, empty-FN and component " +
+			"trailing-backslash survivors; #3496 kills the logical survivors. " +
+			"Remaining not-covered mutants are `case` expressions gremlins " +
+			"cannot attribute (gremlins#298)",
 	},
 	{
 		Name:           "jscontact",
 		PackageDir:     "jscontact",
-		Efficacy:       70,
-		MutantCoverage: 60,
-		Reason: "baseline 2026-09-15 (workers=4, timeout-coefficient=30, " +
-			"fresh test cache — see CLAUDE.md's gremlins-timeout trap) on " +
-			"the JSContact exporter: 161 killed / 33 lived / 2 not covered / " +
-			"0 timed out (efficacy 83.0%, mcover 99.0%); floor set below " +
-			"measured to absorb CI-runner timeout variance",
+		Efficacy:       94,
+		MutantCoverage: 97,
+		Reason: "baseline 2026-12-10 (issue #3498, after #3496 + #3500; " +
+			"INVERT_LOGICAL enabled, gremlins v0.6.0, workers=4, " +
+			"timeout-coefficient=30, cold test cache) on the union of both " +
+			"survivor test sets: 193 killed / 5 lived / 0 not covered / 0 " +
+			"timed out (efficacy 97.47%, mcover 100.00%). Floors ratcheted " +
+			"from 70/60 to about 3 points under that measurement per issue " +
+			"#3463 item 3. #3500 alone measured 188 killed / 6 lived (96.91%, " +
+			"PR #3587) and #3496 alone 184 killed / 14 lived (92.93%, PR " +
+			"#3590); the union run was needed because their test files " +
+			"overlap. #3500 kills the Name.SortAs round-trip guards, " +
+			"note-author extra passthrough and knownJSONKeys loop bounds; " +
+			"#3496 kills the pointer-prefix and array-index guards",
 	},
 	{
 		Name:           "middleware-auth",
