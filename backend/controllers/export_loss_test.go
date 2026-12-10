@@ -77,7 +77,7 @@ func TestExportPreflight_ReportsEnvelopeLoss(t *testing.T) {
 	registerPreflightRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{
 		UserID:    user.ID,
 		Firstname: "Ada",
@@ -129,7 +129,7 @@ func TestExportPreflight_UnknownSection(t *testing.T) {
 	registerPreflightRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Ada", Lastname: "Lovelace", Gender: "x"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/preflight?format=vcard4&sections=emails,bogus_section", nil)
@@ -244,7 +244,7 @@ func TestExportPreflight_UserScoping(t *testing.T) {
 	registerPreflightRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	other := models.User{Username: "other", Password: "password456", Email: "other@example.com"}
 	require.NoError(t, db.Create(&other).Error)
 
@@ -266,7 +266,7 @@ func TestExportPreflight_SingleContactScope(t *testing.T) {
 	registerPreflightRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	lossy := models.Contact{UserID: user.ID, Firstname: "Lossy", Lastname: "One", Gender: "x"}
 	clean := models.Contact{UserID: user.ID, Firstname: "Clean", Lastname: "Two"}
 	require.NoError(t, db.Create(&lossy).Error)
@@ -288,7 +288,7 @@ func TestExportPreflight_NoLossesEmptyArray(t *testing.T) {
 	registerPreflightRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	// A contact with only identity data: nothing the matrix classifies as lost.
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Clean", Lastname: "Contact", Email: "c@example.com"}).Error)
 
@@ -311,7 +311,7 @@ func TestExportPreflight_VCard3VsVCard4FormatSpecificity(t *testing.T) {
 	registerPreflightRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	// Language is a vCard 4.0 concept with no vCard 3.0 home.
 	require.NoError(t, db.Create(&models.Contact{
 		UserID:    user.ID,
@@ -361,7 +361,7 @@ func TestExportLossHeader_AgreesWithPreflight(t *testing.T) {
 	registerPreflightRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{
 		UserID:    user.ID,
 		Firstname: "Ada",
@@ -395,7 +395,7 @@ func TestExportLossHeader_TruncatesToHeaderBudget(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	// Enough lossy contacts that the full report exceeds the header budget.
 	for i := 0; i < 200; i++ {
 		require.NoError(t, db.Create(&models.Contact{
@@ -433,7 +433,7 @@ func TestExportLossHeader_FitsStockProxyHeaderBuffer(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	// Far more lossy contacts than the bound can carry, each padded with a
 	// realistic free-text CRM field so a diagnostic is not artificially small.
 	for i := 0; i < 300; i++ {
@@ -475,7 +475,7 @@ func TestExportLossHeader_EmptyCarriesEmptyList(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Clean", Lastname: "Contact"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/vcf?version=4", nil)
@@ -499,7 +499,7 @@ func TestExportLossHeader_SensitivityPolicyExclusionNotReported(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Brown"}
 	require.NoError(t, db.Create(&alice).Error)

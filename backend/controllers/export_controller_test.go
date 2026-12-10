@@ -95,7 +95,7 @@ func TestExportData(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/export", ExportData)
 
@@ -275,7 +275,7 @@ func TestExportData_CustomFieldsV2(t *testing.T) {
 	router.GET("/export", ExportData)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -389,7 +389,7 @@ func TestExportDataUserScoping(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	// Create a second user
 	otherUser := models.User{Username: "other", Password: "password456", Email: "other@example.com"}
@@ -472,7 +472,7 @@ func TestExportData_ExtraSections(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/export", ExportData)
 
@@ -648,7 +648,7 @@ func TestExportContactsAsVCF_DefaultVersion4(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson", Email: "alice@example.com"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/vcf", nil)
@@ -677,7 +677,7 @@ func TestExportContactsAsVCF_Version3QueryParam(t *testing.T) {
 			registerVCFRoute(router, "")
 
 			var user models.User
-			db.First(&user)
+			require.NoError(t, db.First(&user).Error)
 			require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Smith"}).Error)
 
 			req, _ := http.NewRequest("GET", "/export/vcf?version="+version, nil)
@@ -733,7 +733,7 @@ func TestExportContactsAsVCF_MultipleContacts(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson"}).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Smith"}).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Carol", Lastname: "Davis"}).Error)
@@ -757,7 +757,7 @@ func TestExportContactsAsVCF_UserScoping(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "password456", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 
@@ -811,7 +811,7 @@ func TestExportContactsAsVCF_DiagnosticSanitization(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/vcf", nil)
@@ -862,7 +862,7 @@ func TestExportContactsAsVCF_PhotoBridging(t *testing.T) {
 	registerVCFRoute(router, t.TempDir())
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{
 		UserID:    user.ID,
 		Firstname: "Photo",
@@ -890,7 +890,7 @@ func TestExportContactsAsJSContact_Basic(t *testing.T) {
 	registerJSContactRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson"}).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Smith"}).Error)
 
@@ -965,7 +965,7 @@ func TestExportContactsAsJSContact_UserScoping(t *testing.T) {
 	registerJSContactRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "password456", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 
@@ -994,7 +994,7 @@ func TestExportContactsAsJSContact_VCardUIDScopesToSingleContact(t *testing.T) {
 	registerJSContactRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	target := models.Contact{UserID: user.ID, Firstname: "TargetPerson", Lastname: "One"}
 	require.NoError(t, db.Create(&target).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "BystanderPerson", Lastname: "Two"}).Error)
@@ -1019,7 +1019,7 @@ func TestExportContactsAsJSContact_VCardUIDUnknown_Empty(t *testing.T) {
 	registerJSContactRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "SomeoneElse", Lastname: "One"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/jscontact?vcard_uid=does-not-exist", nil)
@@ -1036,7 +1036,7 @@ func TestExportContactsAsJSContact_VCardUIDOtherUser_NotExported(t *testing.T) {
 	registerJSContactRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "password456", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	theirs := models.Contact{UserID: otherUser.ID, Firstname: "OtherUserContact", Lastname: "Two"}
@@ -1094,7 +1094,7 @@ func TestExportContactsAsJSContact_PhotoBridging(t *testing.T) {
 	registerJSContactRoute(router, t.TempDir())
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{
 		UserID:    user.ID,
 		Firstname: "Photo",
@@ -1144,7 +1144,7 @@ func TestExportContactsAsVCF_SectionsFilter(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson", Email: "alice@example.com", Phone: "555-0100"}).Error)
 
 	// No sections param -> everything (backward compat).
@@ -1175,7 +1175,7 @@ func TestExportContactsAsVCF_RepeatedSectionsParamsKeepEveryValue(t *testing.T) 
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{
 		UserID: user.ID, Firstname: "Alice", Lastname: "Anderson",
 		Email: "alice@example.com", Phone: "555-0100",
@@ -1197,7 +1197,7 @@ func TestExportContactsAsVCF_SingleContactKeepsCommaJoinedSections(t *testing.T)
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{
 		UserID: user.ID, Firstname: "Alice", Lastname: "Anderson",
 		Email: "alice@example.com", Phone: "555-0100",
@@ -1221,7 +1221,7 @@ func TestExportContactsAsVCF_UnknownSection_BadRequest(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/vcf?sections=emails,bogus_section", nil)
@@ -1242,7 +1242,7 @@ func TestExportContactsAsVCF_IncludeSensitiveOptIn(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Brown"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -1287,7 +1287,7 @@ func TestExportContactsAsVCF_SecretCustomField_ExcludedByDefault_IncludedWithOpt
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson"}
 	require.NoError(t, db.Create(&alice).Error)
 
@@ -1329,7 +1329,7 @@ func TestExportContactsAsJSContact_SecretCustomField_ExcludedByDefault_IncludedW
 	registerJSContactRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson"}
 	require.NoError(t, db.Create(&alice).Error)
 
@@ -1369,7 +1369,7 @@ func TestExportContactsAsJSContact_SectionsFilter(t *testing.T) {
 	registerJSContactRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson", Email: "alice@example.com", Phone: "555-0100"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/jscontact?sections=emails", nil)
@@ -1396,7 +1396,7 @@ func TestExportContactsAsVCF_IncludeSensitive_OneIsTrue(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Brown"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -1426,7 +1426,7 @@ func TestExportContactsAsVCF_IncludeSensitive_WithoutSectionsParam(t *testing.T)
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson", Email: "alice@example.com", Phone: "555-0100"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob", Lastname: "Brown"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -1458,7 +1458,7 @@ func TestExportContactsAsVCF_EmptySectionsParam_AllFields(t *testing.T) {
 	registerVCFRoute(router, "")
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Anderson", Email: "alice@example.com", Phone: "555-0100"}).Error)
 
 	req, _ := http.NewRequest("GET", "/export/vcf?sections=", nil)

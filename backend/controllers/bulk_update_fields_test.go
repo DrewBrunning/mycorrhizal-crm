@@ -172,7 +172,7 @@ func TestBulkUpdateFieldsRejectsForeignAndInvalidCustomFields(t *testing.T) {
 
 	assert.Empty(t, reloadBulkContact(t, db, alice.ID).Organization)
 	var n int64
-	db.Model(&models.FieldValue{}).Count(&n)
+	require.NoError(t, db.Model(&models.FieldValue{}).Count(&n).Error)
 	assert.EqualValues(t, 0, n)
 }
 

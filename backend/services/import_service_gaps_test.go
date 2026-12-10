@@ -369,8 +369,7 @@ func TestCreateMergeNote_MultiValuedFieldsReportOnlyGenuinelyNewEntries(t *testi
 
 func TestBuildImportRowPreview_PreservesStructuredDiagnostics(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	contact := &models.Contact{Firstname: "Ada", Lastname: "Lovelace"}
 	stats := &ImportStats{}

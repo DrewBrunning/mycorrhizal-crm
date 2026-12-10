@@ -21,7 +21,7 @@ func TestGetContactNotes(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 
@@ -69,7 +69,7 @@ func TestGetContactNotesSearchAndDateFilter(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 
@@ -116,7 +116,7 @@ func TestGetContactNotesPagination(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 
@@ -173,7 +173,7 @@ func TestGetContactNotesNotFound(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 
@@ -188,7 +188,7 @@ func TestGetContactNotesMalformedCursor(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 
@@ -206,7 +206,7 @@ func TestCreateContactNote(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.POST("/contacts/:id/notes", withValidated(func() any { return &models.NoteInput{} }), CreateNote)
 
@@ -245,7 +245,7 @@ func TestGetNote(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/notes/:id", GetNote)
 
@@ -272,7 +272,7 @@ func TestGetNotes(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/notes", GetUnassignedNotes)
 
@@ -314,7 +314,7 @@ func TestGetNotesSearch(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/notes", GetUnassignedNotes)
 
@@ -349,7 +349,7 @@ func TestGetNotesSearch_NulByteDoesNotMatchEverything(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/notes", GetUnassignedNotes)
 
@@ -380,7 +380,7 @@ func TestCreateNote(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.POST("/notes", withValidated(func() any { return &models.NoteInput{} }), CreateUnassignedNote)
 
@@ -449,7 +449,7 @@ func TestUpdateNote(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PUT("/notes/:id", withValidated(func() any { return &models.NoteInput{} }), UpdateNote)
 	router.GET("/notes/:id", GetNote)
@@ -505,7 +505,7 @@ func TestDeleteNote(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.DELETE("/notes/:id", DeleteNote)
 
@@ -533,7 +533,7 @@ func TestUpdateNoteClearsContactID(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PUT("/notes/:id", withValidated(func() any { return &models.NoteInput{} }), UpdateNote)
 
@@ -566,7 +566,7 @@ func TestUpdateNoteClearsContactID(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.Note
-	db.First(&reloaded, note.ID)
+	require.NoError(t, db.First(&reloaded, note.ID).Error)
 	assert.Nil(t, reloaded.ContactID, "contact_id must be nil after clear")
 }
 
@@ -575,7 +575,7 @@ func TestUpdateNoteChangesContactID(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PUT("/notes/:id", withValidated(func() any { return &models.NoteInput{} }), UpdateNote)
 
@@ -606,7 +606,7 @@ func TestUpdateNoteChangesContactID(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.Note
-	db.First(&reloaded, note.ID)
+	require.NoError(t, db.First(&reloaded, note.ID).Error)
 	assert.NotNil(t, reloaded.ContactID)
 	assert.Equal(t, bob.ID, *reloaded.ContactID)
 }
@@ -616,7 +616,7 @@ func TestCreateUnassignedNoteWithContactID(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.POST("/notes", withValidated(func() any { return &models.NoteInput{} }), CreateUnassignedNote)
 
@@ -653,7 +653,7 @@ func TestUpdateNoteRejectsCrossUserContactID(t *testing.T) {
 
 	var owner models.User
 	var other models.User
-	db.First(&owner)
+	require.NoError(t, db.First(&owner).Error)
 	require.NoError(t, db.Create(&other).Error)
 
 	router.PUT("/notes/:id", withValidated(func() any { return &models.NoteInput{} }), UpdateNote)
@@ -983,7 +983,7 @@ func TestCreateNotePreservesMarkdownSource(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.POST("/notes", withValidated(func() any { return &models.NoteInput{} }), CreateUnassignedNote)
 
@@ -1007,7 +1007,7 @@ func TestNoteResponsesExposeUUID(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/notes/:id", GetNote)
 	router.GET("/notes", GetUnassignedNotes)

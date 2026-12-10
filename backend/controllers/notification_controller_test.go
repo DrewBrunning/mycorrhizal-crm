@@ -549,7 +549,7 @@ func TestPushSubscription_OverCapRejected(t *testing.T) {
 	router.POST("/notifications/push-subscriptions", withValidated(func() any { return &models.PushSubscriptionInput{} }), CreatePushSubscription)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	for i := 0; i < MaxPushSubscriptionsPerUser; i++ {
 		body, _ := json.Marshal(models.PushSubscriptionInput{
@@ -590,7 +590,7 @@ func TestDeviceRegistration_OverCapRejected(t *testing.T) {
 	router.POST("/notifications/devices", withValidated(func() any { return &models.DeviceRegistrationInput{} }), CreateDeviceRegistration)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	for i := 0; i < MaxDeviceRegistrationsPerUser; i++ {
 		body, _ := json.Marshal(models.DeviceRegistrationInput{
