@@ -48,36 +48,27 @@ type ApiModuleName = keyof typeof API_MODULES;
 // why it is still here. Pin a module and delete its entry — the staleness test
 // below fails if an exemption outlives the reason for it.
 const EXEMPT_MODULES: Readonly<Record<string, string>> = {
-  'apiTokens.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'attachments.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'bulkOperations.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'calendars.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'carddavSyncScope.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
-  'contactMerge.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'contactSubscriptions.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'dataSuggestions.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'deviceAuth.ts': 'Added by #3440 after the #3506 batch; response types still unpinned (#3466).',
   'diagnostics.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
-  'duplicates.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'errorAggregation.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'export.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'health.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'immich.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
-  'import.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
-  'jobRuns.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'map.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'meerkatImport.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'monicaImport.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'mycorrhizalImport.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'nextcloud.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
-  'notificationHealth.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'paperless.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'seafile.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
-  'sessions.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
-  'sourceImport.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'subsystemHealth.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
   'systemStatus.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
-  'webhooks.ts': 'Not in the #3506 batch; response types still unpinned (#3466).',
 };
 
 // Functions with no request pin. Kept empty deliberately: every exported

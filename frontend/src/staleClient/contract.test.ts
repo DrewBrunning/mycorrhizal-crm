@@ -54,6 +54,27 @@ describe('assessServerContract', () => {
     ).toEqual({ severity: 'compatible', reason: 'compatible' });
   });
 
+  test('trims whitespace around the advertised contract, floor and version', () => {
+    setClientBuildIdentityForTest('0.6.8');
+    expect(
+      assessServerContract(
+        health({
+          api_contract_version: ' v1 ',
+          min_client_version: ' 0.6.8 ',
+          version: ' 0.6.8 ',
+        }),
+      ),
+    ).toEqual({ severity: 'compatible', reason: 'compatible' });
+  });
+
+  test('a server without a version does not trigger update-available', () => {
+    setClientBuildIdentityForTest('0.6.8');
+    expect(assessServerContract(health({ version: undefined }))).toEqual({
+      severity: 'compatible',
+      reason: 'compatible',
+    });
+  });
+
   test('a client below the declared floor is blocked', () => {
     setClientBuildIdentityForTest('0.6.8');
     expect(assessServerContract(health({ min_client_version: '0.6.10' }))).toEqual({

@@ -58,6 +58,12 @@ func TestIsPublicIP(t *testing.T) {
 		{"NAT64 wrapping loopback", "64:ff9b::7f00:1", false},
 		{"NAT64 wrapping private", "64:ff9b::a00:1", false},
 		{"NAT64 wrapping public", "64:ff9b::808:808", true},
+		// IPv6 addresses that share a byte with the 6to4/NAT64 prefixes but
+		// are not those forms must stay public; a loose prefix match would
+		// unwrap them into a private embedded IPv4 and block the connection.
+		{"6to4-like 2001 address", "2001:a00:1::", true},
+		{"zero-leading non-NAT64", "00ff:ff9b::1", true},
+		{"NAT64-like low bytes", "100:9b::1", true},
 	}
 
 	for _, tt := range tests {
@@ -72,6 +78,42 @@ func TestIsPublicIP(t *testing.T) {
 func TestIsPublicIPNil(t *testing.T) {
 	t.Parallel()
 	assert.False(t, IsPublicIP(nil), "a nil IP must fail closed")
+}
+
+// TestEmbeddedIPv4 covers the unwrapping helper directly: nil and empty IPs
+// must yield nil rather than falling through to the prefix checks (where
+// indexing ip16 would panic), and only a true 6to4/NAT64 prefix may unwrap.
+func TestEmbeddedIPv4(t *testing.T) {
+	t.Parallel()
+	assert.Nil(t, embeddedIPv4(nil), "a nil IP has no embedded IPv4")
+	assert.Nil(t, embeddedIPv4(net.IP{}), "an empty IP has no embedded IPv4")
+
+	cases := []struct {
+		name string
+		ip   string
+		want string
+	}{
+		{"plain IPv4", "8.8.8.8", ""},
+		{"IPv4-mapped", "::ffff:8.8.8.8", ""},
+		{"6to4", "2002:808:808::", "8.8.8.8"},
+		{"non-6to4 2001 address", "2001:a00:1::", ""},
+		{"NAT64", "64:ff9b::808:808", "8.8.8.8"},
+		{"NAT64 with non-zero middle", "64:ff9b::1:808:808", ""},
+		{"zero-leading non-NAT64", "00ff:ff9b::1", ""},
+		{"NAT64-like low bytes", "100:9b::1", ""},
+		{"plain IPv6", "2606:4700:4700::1111", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := embeddedIPv4(net.ParseIP(tc.ip))
+			if tc.want == "" {
+				assert.Nil(t, got, "embeddedIPv4(%s)", tc.ip)
+				return
+			}
+			assert.NotNil(t, got, "embeddedIPv4(%s)", tc.ip)
+			assert.True(t, got.Equal(net.ParseIP(tc.want)), "embeddedIPv4(%s) = %v, want %s", tc.ip, got, tc.want)
+		})
+	}
 }
 
 func TestFirstPublicIP(t *testing.T) {
