@@ -114,11 +114,12 @@ class CustomLinkActionsScreenTest {
     @Test
     fun `the stateful screen lists, adds and deletes through its view model`() {
         val repository = InMemoryCustomLinkActionRepository(mutableListOf(action()))
+        val viewModel = CustomLinkActionsViewModel(repository)
         composeTestRule.setContent {
             MycorrhizalTheme {
                 CustomLinkActionsScreen(
                     onBack = {},
-                    viewModel = CustomLinkActionsViewModel(repository)
+                    viewModel = viewModel
                 )
             }
         }
