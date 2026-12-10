@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"mycorrhizal/config"
 	"mycorrhizal/internal/dbtest"
 
 	"github.com/gin-gonic/gin"
@@ -42,5 +43,36 @@ func TestDeviceAuthStartRoute_IsPublicAndUncached(t *testing.T) {
 	assert.Equal(t, "http://localhost:5173/device", body["verification_uri"])
 	for _, k := range []string{"device_code", "user_code", "verification_uri_complete", "expires_in", "interval"} {
 		assert.Contains(t, body, k)
+	}
+}
+
+// The RFC 8414 metadata route is public at the app root, and like the device
+// endpoints it advertises it is absent from the embedded deployment.
+func TestDeviceAuthMetadataRoute_RegisteredOutsideEmbedded(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := dbtest.New(t)
+	for _, embedded := range []bool{false, true} {
+		cfg := testConfig()
+		cfg.FrontendURL = "https://crm.example.com"
+		if embedded {
+			cfg.Deployment = config.DeploymentEmbedded
+		}
+		r := gin.New()
+		RegisterRoutes(r, cfg, db, nil)
+		found := false
+		for _, rt := range r.Routes() {
+			if rt.Method == http.MethodGet && rt.Path == "/.well-known/oauth-authorization-server" {
+				found = true
+			}
+		}
+		assert.Equal(t, !embedded, found, "embedded=%v", embedded)
+		if !embedded {
+			req := httptest.NewRequest(http.MethodGet, "/.well-known/oauth-authorization-server", nil)
+			req.RemoteAddr = uniqueTestClientIP() + ":40000"
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+			assert.Contains(t, w.Body.String(), `"device_authorization_endpoint":"https://crm.example.com/api/v1/device-auth"`)
+		}
 	}
 }

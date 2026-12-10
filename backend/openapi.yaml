@@ -221,6 +221,49 @@ paths:
         "404":
           x-lint-ignore: [error-envelope]
           description: Native Android passkeys are not enabled or not valid on this instance.
+  # RFC 8414 Authorization Server Metadata for the RFC 8628 device flow
+  # (issue #3440). Served at the app root; read by device-flow clients.
+  /.well-known/oauth-authorization-server:
+    servers:
+      - url: /
+    get:
+      summary: OAuth authorization server metadata (device authorization)
+      description: >
+        RFC 8414 metadata advertising the RFC 8628 device authorization
+        grant (RFC 8628 §4), so a native client or CLI given only this
+        instance's URL can find `device_authorization_endpoint` and
+        `token_endpoint`. The issuer is FRONTEND_URL; the document is served
+        (200) only when that is an https URL with no path, query or fragment,
+        and is otherwise a bare 404. It is built from configuration, never
+        from the request's Host. There is no `authorization_endpoint` or
+        `registration_endpoint`: the only grant is the device code, and every
+        client is an unregistered public client. MCP clients that fall back
+        to this path for `/mcp` reject a document without an authorization
+        endpoint, exactly as they fail on the 404; `/mcp` takes a configured
+        API token. Unauthenticated, no redirect, sets no cookie, and not
+        registered in the embedded deployment.
+      operationId: getOAuthAuthorizationServerMetadata
+      tags:
+        - Device Authorization
+      security: []
+      responses:
+        "200":
+          description: The metadata document. Sent with Cache-Control no-cache.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OAuthAuthorizationServerMetadata"
+              example:
+                issuer: "https://crm.example.com"
+                device_authorization_endpoint: "https://crm.example.com/api/v1/device-auth"
+                token_endpoint: "https://crm.example.com/api/v1/device-auth/token"
+                grant_types_supported: ["urn:ietf:params:oauth:grant-type:device_code"]
+                response_types_supported: []
+                token_endpoint_auth_methods_supported: ["none"]
+                scopes_supported: [carddav, caldav, "api:read", "api:write", mcp]
+        "404":
+          x-lint-ignore: [error-envelope]
+          description: FRONTEND_URL is not an https URL without a path, so there is no conformant issuer. Empty body.
   /health/live:
     servers:
       - url: /
@@ -22703,6 +22746,18 @@ components:
         scope: { type: string, description: "The granted scopes, space-delimited." }
         token_id: { type: integer, description: "The ApiToken id it is listed and revoked under." }
         scopes: { type: array, items: { type: string }, description: "The granted scopes as an array." }
+    OAuthAuthorizationServerMetadata:
+      type: object
+      description: RFC 8414 §2 Authorization Server Metadata, limited to the RFC 8628 device authorization grant.
+      required: [issuer, device_authorization_endpoint, token_endpoint, grant_types_supported, response_types_supported, token_endpoint_auth_methods_supported, scopes_supported]
+      properties:
+        issuer: { type: string, format: uri, description: "FRONTEND_URL's https origin." }
+        device_authorization_endpoint: { type: string, format: uri }
+        token_endpoint: { type: string, format: uri }
+        grant_types_supported: { type: array, items: { type: string, enum: ["urn:ietf:params:oauth:grant-type:device_code"] } }
+        response_types_supported: { type: array, maxItems: 0, items: { type: string }, description: "Always empty: there is no authorization endpoint." }
+        token_endpoint_auth_methods_supported: { type: array, items: { type: string, enum: ["none"] } }
+        scopes_supported: { type: array, items: { type: string } }
     DeviceAuthOAuthError:
       type: object
       description: >

@@ -17,6 +17,21 @@
       ]
     },
     {
+      "method": "GET",
+      "path": "/.well-known/oauth-authorization-server",
+      "parameters": null,
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:OAuthAuthorizationServerMetadata"
+        },
+        {
+          "status": "404",
+          "schema": ""
+        }
+      ]
+    },
+    {
       "method": "DELETE",
       "path": "/account",
       "parameters": null,
@@ -23685,6 +23700,46 @@
             "failing",
             "disabled"
           ]
+        }
+      ]
+    },
+    {
+      "name": "OAuthAuthorizationServerMetadata",
+      "properties": [
+        {
+          "name": "device_authorization_endpoint",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "grant_types_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "issuer",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "response_types_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "scopes_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "token_endpoint",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "token_endpoint_auth_methods_supported",
+          "type": "array\u003cstring\u003e",
+          "required": true
         }
       ]
     },

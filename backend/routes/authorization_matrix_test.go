@@ -260,17 +260,18 @@ func buildTable(s seeded) map[string]authzRow {
 	contact := s.contact
 	return map[string]authzRow{
 		// --- public (no auth boundary) -------------------------------------
-		"GET /health":                        {class: classPublic},
-		"GET /health/live":                   {class: classPublic},
-		"GET /health/ready":                  {class: classPublic},
-		"GET /.well-known/assetlinks.json":   {class: classPublic}, // ADR 0034: Google fetches it; 404 unless native Android passkeys are effective
-		"GET /api/v1/auth/oidc/config":       {class: classPublic},
-		"GET /api/v1/config/map":             {class: classPublic}, // ADR 0031: MapLibre style URL bootstrap, deliberately narrow
-		"POST /api/v1/register":              {class: classPublic},
-		"POST /api/v1/login":                 {class: classPublic},
-		"POST /api/v1/login/2fa":             {class: classPublic},
-		"POST /api/v1/webauthn/login/begin":  {class: classPublic},
-		"POST /api/v1/webauthn/login/finish": {class: classPublic},
+		"GET /health":                                 {class: classPublic},
+		"GET /health/live":                            {class: classPublic},
+		"GET /health/ready":                           {class: classPublic},
+		"GET /.well-known/assetlinks.json":            {class: classPublic}, // ADR 0034: Google fetches it; 404 unless native Android passkeys are effective
+		"GET /.well-known/oauth-authorization-server": {class: classPublic}, // issue #3440: RFC 8414 metadata for the device flow; 404 unless FRONTEND_URL is https
+		"GET /api/v1/auth/oidc/config":                {class: classPublic},
+		"GET /api/v1/config/map":                      {class: classPublic}, // ADR 0031: MapLibre style URL bootstrap, deliberately narrow
+		"POST /api/v1/register":                       {class: classPublic},
+		"POST /api/v1/login":                          {class: classPublic},
+		"POST /api/v1/login/2fa":                      {class: classPublic},
+		"POST /api/v1/webauthn/login/begin":           {class: classPublic},
+		"POST /api/v1/webauthn/login/finish":          {class: classPublic},
 		// Discussion #2355: passwordless discoverable passkey login is a public
 		// sign-in path (rate-limited like /login); finish mints the session.
 		"POST /api/v1/webauthn/login/passwordless/begin":  {class: classPublic},

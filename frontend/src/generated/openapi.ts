@@ -2713,6 +2713,16 @@ export type NotificationDeviceHealth = {
   state: 'ok' | 'failing' | 'disabled';
 };
 
+export type OAuthAuthorizationServerMetadata = {
+  device_authorization_endpoint: string;
+  grant_types_supported: 'urn:ietf:params:oauth:grant-type:device_code'[];
+  issuer: string;
+  response_types_supported: string[];
+  scopes_supported: string[];
+  token_endpoint: string;
+  token_endpoint_auth_methods_supported: 'none'[];
+};
+
 export type OIDCConfigResponse = {
   enabled: boolean;
   provider_name?: string;

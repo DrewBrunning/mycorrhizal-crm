@@ -61,6 +61,14 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 	// mycorrhizal_ API token), same rate limit. Not a REST/JSON operation, so
 	// it is outside /api/v1 and openapi.yaml, like /metrics. Absent in
 	// embedded mode (no network access surface, ADR 0028).
+	// RFC 8414 Authorization Server Metadata for the RFC 8628 device flow
+	// (issue #3440): public, at the app root, and absent with the device
+	// endpoints in the embedded deployment. 404 unless FRONTEND_URL is an
+	// https origin; nginx proxies this exact path (docker/nginx.conf).
+	if !cfg.IsEmbedded() {
+		router.GET(controllers.DeviceAuthMetadataPath, controllers.DeviceAuthMetadataHandler(cfg))
+	}
+
 	if !cfg.IsEmbedded() {
 		mcpGroup := router.Group("/mcp")
 		mcpGroup.Use(middleware.APIRateLimitMiddleware())
