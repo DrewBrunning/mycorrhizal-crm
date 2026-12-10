@@ -109,6 +109,10 @@ composeRules = "0.6.10"
 # 3.19.0+ is explicitly built and tested against AGP 9.5.1; the plugin is
 # applied at the root and gated by `buildHealth`.
 dependencyAnalysis = "3.19.2"
+# Issue #3505: PIT mutation testing for Android library modules. 0.3.0 is the
+# first release that supports AGP 9's new DSL and Gradle 9 (the older 0.2.18
+# evaluated in #1624 could not apply); it ships PIT 1.22.1 by default.
+pitest = "0.3.0"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -123,6 +127,7 @@ detekt = { id = "dev.detekt", version.ref = "detekt" }
 about-libraries = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutLibraries" }
 dependency-analysis = { id = "com.autonomousapps.dependency-analysis", version.ref = "dependencyAnalysis" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
+pitest = { id = "pl.droidsonroids.pitest", version.ref = "pitest" }
 
 [libraries]
 # Issue #1901: detekt's ktlint wrapper supplies the formatting rule set through

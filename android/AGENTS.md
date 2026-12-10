@@ -109,6 +109,49 @@ job is `continue-on-error` and asserts no timing threshold (emulator variance); 
 and a local tool (`./gradlew :macrobenchmark:connectedCheck`; the emulator-guard `suppressErrors`
 list is baked into `macrobenchmark/build.gradle.kts`). No Baseline Profile is shipped yet.
 
+## Mutation testing (pitest)
+
+Issue #3505: `:core:network` and `:core:data` apply the Android
+`pl.droidsonroids.pitest` plugin (0.3.0 — the first release that supports AGP 9's
+new DSL and Gradle 9) with a **bounded** target set in each module's
+`build.gradle.kts`, not the whole module:
+
+- `:core:network` — `RetryInterceptor`, `ClientVersionInterceptor`,
+  `BaseUrlInterceptor`, `ContentDisposition` and their four test classes.
+- `:core:data` — `PhoneKey`, `LocalServerHost`, `Converters`, `ShareDraft` and
+  their four test classes.
+
+Run either locally with:
+
+```bash
+cd android
+./gradlew :core:network:pitestDebug
+./gradlew :core:data:pitestDebug
+```
+
+Reports are HTML + `mutations.xml` at
+`core/<module>/build/reports/pitest/debug/`. This is a **trend signal, not a
+gate**: the nightly `android-mutation` job in `android-tests.yml` runs it on
+`schedule`/`workflow_dispatch` only, is not in the `Android (Gradle)` aggregator,
+and no threshold is enforced (`mutationThreshold = 0`). Keep it out of PRs — a
+bounded run still forks PIT JVMs and is far too slow for the required path.
+
+Baseline measured locally on 2026-12-10 (JDK 25, targeted classes as above):
+
+| Module | Mutations | Killed | Survived | No coverage | Timed out | Score |
+|---|---:|---:|---:|---:|---:|---:|
+| `core:network` | 31 | 14 | 9 | 1 | 7 | **68%** (21 detected) |
+| `core:data` | 49 | 45 | 4 | 0 | 0 | **92%** |
+
+The score is PIT's own formula: a TIMED_OUT mutant counts as detected (killed)
+and stays in the denominator, so `core:network`'s 14 KILLED + 7 TIMED_OUT is
+21/31. Those timeouts are retry-loop mutants (the increment mutant can make the
+loop non-terminating), not missing tests; the HTML report names every one. The
+network XML is `partial="true"` for the same reason. Record the nightly score
+with the run date after two weeks of data, then decide whether to ratchet
+`mutationThreshold` or keep the leg advisory. A target/module change must update
+this table and the bounded sets together.
+
 ## Client mirrors
 
 Enums and registries on the wire are hardcoded mirrors of the backend `oneof` validators (frontend

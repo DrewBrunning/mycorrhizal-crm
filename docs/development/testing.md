@@ -1630,7 +1630,8 @@ Nightly is the only **zero-retry** tier: a flake on the PR/push path gets an
 automatic retry (gradle test-retry, gotestsum reruns, Playwright's retry
 config); a scheduled run does not. It is also where the slowest and most
 failure-prone suites live — mutation testing (`go-mutation.yml`,
-`stryker.yml`), the large-dataset performance/capacity jobs
+`stryker.yml`, and `android-tests.yml`'s non-gating pitest leg), the large-dataset
+performance/capacity jobs
 (`migration-tests.yml`'s nightly leg), chaos injection (`chaos-tests.yml`),
 and the real-server CardDAV/DAVx5/vdirsyncer interop suites — so a red
 nightly run is disproportionately likely to be a real regression, not noise.
@@ -1837,14 +1838,15 @@ criterion.**
     inbound remote merge into `sensitivity-filter-records` — twenty legs
     total.
 
-  Both stay nightly + manual-dispatch rather than per-PR: mutation testing is
-  O(test suite × mutant count), too slow to gate every diff. Neither is a
-  release gate (`docs/development/release-gates.md`) for the same reason —
-  the ratchet catches a regression by morning, not by blocking the PR that
-  introduced it.
+  Stryker and Go mutation stay nightly + manual-dispatch rather than per-PR:
+  mutation testing is O(test suite × mutant count), too slow to gate every
+  diff. Neither is a release gate (`docs/development/release-gates.md`) for the
+  same reason — the ratchet catches a regression by morning, not by blocking
+  the PR that introduced it. Android's pitest leg (#3505) follows the same
+  nightly/dispatch-only shape but is non-gating from day one (below).
 
-**Mutation tools evaluated and not adopted (issue #1624).** Two cross-cutting
-gaps are recorded rather than fixed:
+**Mutation tools evaluated (issue #1624).** One cross-cutting gap is recorded
+rather than fixed, and the Android gap was closed by #3505:
 
 - **Statement/branch-deletion mutators.** gremlins v0.6.0 only mutates
   comparisons, arithmetic and increments; it never deletes an `if !ok` arm or
@@ -1859,16 +1861,15 @@ gaps are recorded rather than fixed:
   break/condition/range) does not include statement/branch deletion, so it
   does not close this gap. Declined; ownership scoping stays guarded by
   `routes/ownership_matrix_test.go`.
-- **Android (pitest).** There is no mutation leg for the Android `core`
-  modules. The vanilla `gradle-pitest-plugin` targets JVM (`sourceSets.main`)
-  projects and does not support AGP's `com.android.library` modules, so it
-  cannot target the pure-logic `:core:model`. The Android-capable free plugin
-  (`pl.droidsonroids.pitest` 0.2.18) fails to apply on this repo's Gradle 9.5
-  — "Cannot mutate configuration container for buildscript of project
-  ':core:model' using create(String). Configurations cannot be added or
-  removed from the buildscript configuration container" — and Arcmutate's
-  Kotlin/Android support is commercial. Declined; Android logic keeps its
-  JUnit/Robolectric suites and the coverage ratchet.
+- **Android (pitest, issue #3505).** `:core:network` and `:core:data` run
+  `pl.droidsonroids.pitest` 0.3.0 against a bounded target set (four classes per
+  module) in the nightly `android-mutation` job in `android-tests.yml` — a real
+  score for both modules, but **non-gating**: it is not a required PR check, not
+  in the `Android (Gradle)` aggregator, and `mutationThreshold` is 0 until two
+  weeks of nightly data justify a ratchet. The plugin's 0.3.0 release is the
+  first that applies on AGP 9's new DSL/Gradle 9 (0.2.18, evaluated in #1624,
+  could not). Local usage, the target sets and the dated baseline (68%/92% on
+  2026-12-10) live in `android/AGENTS.md`.
 
 ## Determinism and isolation (the "test infrastructure" acceptance criteria)
 
