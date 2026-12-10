@@ -32,14 +32,14 @@ import (
 // contact_subscription_controller_test.go's coverage of the structurally
 // identical ContactSubscription surface.
 
-func seedCalendarSubscription(db *gorm.DB, userID uint, url string) models.CalendarSubscription {
+func seedCalendarSubscription(t *testing.T, db *gorm.DB, userID uint, url string) models.CalendarSubscription {
 	sub := models.CalendarSubscription{
 		UserID:      userID,
 		Name:        "Test calendar",
 		URL:         url,
 		SyncEnabled: true,
 	}
-	db.Create(&sub)
+	require.NoError(t, db.Create(&sub).Error)
 	return sub
 }
 
@@ -51,8 +51,8 @@ func TestListCalendarSubscriptions(t *testing.T) {
 	router := routerForUser(db, user.ID)
 	router.GET("/calendars", ListCalendarSubscriptions)
 
-	seedCalendarSubscription(db, user.ID, "https://example.com/calendars/a/")
-	seedCalendarSubscription(db, user.ID, "https://example.com/calendars/b/")
+	seedCalendarSubscription(t, db, user.ID, "https://example.com/calendars/a/")
+	seedCalendarSubscription(t, db, user.ID, "https://example.com/calendars/b/")
 
 	req, _ := http.NewRequest("GET", "/calendars", nil)
 	w := httptest.NewRecorder()
@@ -154,7 +154,7 @@ func TestCreateCalendarSubscriptionLimit(t *testing.T) {
 	router.POST("/calendars", withValidated(func() any { return &models.CalendarSubscriptionInput{} }), CreateCalendarSubscription)
 
 	for i := 0; i < maxCalendarSubscriptionsPerUser; i++ {
-		seedCalendarSubscription(db, user.ID, "https://example.com/calendars/"+strconv.Itoa(i)+"/")
+		seedCalendarSubscription(t, db, user.ID, "https://example.com/calendars/"+strconv.Itoa(i)+"/")
 	}
 
 	input := models.CalendarSubscriptionInput{Name: "One Too Many", URL: "https://example.com/calendars/extra/"}
@@ -179,7 +179,7 @@ func TestUpdateCalendarSubscription(t *testing.T) {
 	router := routerForUser(db, user.ID)
 	router.PUT("/calendars/:id", withValidated(func() any { return &models.CalendarSubscriptionInput{} }), UpdateCalendarSubscription)
 
-	sub := seedCalendarSubscription(db, user.ID, "https://example.com/calendars/a/")
+	sub := seedCalendarSubscription(t, db, user.ID, "https://example.com/calendars/a/")
 
 	falseVal := false
 	update := models.CalendarSubscriptionInput{
@@ -273,7 +273,7 @@ func TestUpdateCalendarSubscription_RejectsInvalidURL(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	sub := seedCalendarSubscription(db, user.ID, "https://example.com/a/")
+	sub := seedCalendarSubscription(t, db, user.ID, "https://example.com/a/")
 
 	router := routerForUser(db, user.ID)
 	router.PUT("/calendars/:id", withValidated(func() any { return &models.CalendarSubscriptionInput{} }), UpdateCalendarSubscription)
@@ -301,7 +301,7 @@ func TestDeleteCalendarSubscription(t *testing.T) {
 	router := routerForUser(db, user.ID)
 	router.DELETE("/calendars/:id", DeleteCalendarSubscription)
 
-	sub := seedCalendarSubscription(db, user.ID, "https://example.com/a/")
+	sub := seedCalendarSubscription(t, db, user.ID, "https://example.com/a/")
 	require.NoError(t, db.Create(&models.CalendarEventLink{SubscriptionID: sub.ID, UserID: user.ID, UID: "evt-1", ActivityID: 1, ContentHash: "h"}).Error)
 
 	req, _ := http.NewRequest("DELETE", "/calendars/"+strconv.Itoa(int(sub.ID)), nil)
@@ -326,9 +326,9 @@ func TestCalendarSubscriptionUserIsolation(t *testing.T) {
 	db.First(&user1)
 
 	user2 := models.User{Username: "other-cal", Password: "pass", Email: "other-cal@example.com"}
-	db.Create(&user2)
+	require.NoError(t, db.Create(&user2).Error)
 
-	sub := seedCalendarSubscription(db, user1.ID, "https://example.com/a/")
+	sub := seedCalendarSubscription(t, db, user1.ID, "https://example.com/a/")
 
 	router := routerForUser(db, user2.ID)
 	router.DELETE("/calendars/:id", DeleteCalendarSubscription)
@@ -458,7 +458,7 @@ func TestSyncCalendarSubscription_NotFoundForOtherUser(t *testing.T) {
 	user2 := models.User{Username: "other-cal-sync", Password: "pass", Email: "othercalsync@example.com"}
 	require.NoError(t, db.Create(&user2).Error)
 
-	sub := seedCalendarSubscription(db, user1.ID, "https://example.com/calendars/a/")
+	sub := seedCalendarSubscription(t, db, user1.ID, "https://example.com/calendars/a/")
 
 	cfg := config.Config{JWTSecretKey: "test-jwt-secret-key-with-32-chars!!"}
 	router := routerForContactSync(db, user2.ID, cfg)

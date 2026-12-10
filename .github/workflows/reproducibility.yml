@@ -31,17 +31,18 @@ name: Reproducible builds
 # blocks merge forever. The fix mirrors the `changes`/"Detect Changes" +
 # always-run-gate-job pattern unit-tests.yml already uses for this exact
 # problem (issue #264): the workflow now triggers on every PR, the `changes`
-# job computes whether the double-build inputs actually changed, and
-# go-binary always runs and always reports -- it just skips the expensive
-# build steps (reporting success) when the `changes` job says nothing
-# relevant did.
+# job computes whether the double-build inputs actually changed, and on a
+# non-draft run go-binary always runs and always reports -- it just skips the
+# expensive build steps (reporting success) when the `changes` job says
+# nothing relevant did. A draft skips every job here (issue #3551);
+# ready_for_review starts the workflow and posts the required context.
 
 on:
   pull_request:
     branches: [main, "release/**"]
-    # Draft PRs run the fast checks only; marking ready or adding `ci:full`
-    # starts the heavy suites (see the run_heavy gate below and
-    # .github/AGENTS.md "Draft PRs and the heavy-suite gate").
+    # A draft PR queues no jobs here (the job-level guard below skips every
+    # one); marking ready fires ready_for_review and runs the full suite. See
+    # .github/AGENTS.md "Draft PRs".
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   push:
     branches: [main]
@@ -75,11 +76,12 @@ jobs:
   # does only when the `repro` or `workflows` filter matches -- the latter so
   # a change to *any* .github/workflows/*.yml file (not just this one) still
   # exercises the real build, matching filters.yaml's "workflows -> re-runs
-  # everything" convention. A draft PR (or an unrelated `labeled` event) never
-  # does: `repro` carries the draft gate below, and `go-binary` reports green
-  # without the build.
+  # everything" convention. An unrelated `labeled` event on a non-draft PR
+  # never does: `repro` carries the run_heavy gate below and `go-binary`
+  # reports green without the build. A draft skips this job (and every other
+  # job here) via the issue #3551 guard; ready_for_review starts it.
   changes:
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm'))
     permissions:
       contents: read
       pull-requests: read
@@ -103,9 +105,10 @@ jobs:
       - name: Resolve gating decision
         id: resolve
         run: |
-          # Draft gate (item 1): heavy suites run for every non-PR event, for a
-          # non-draft PR (except an unrelated `labeled` event), and for any PR
-          # carrying `ci:full`.
+          # Run-heavy gate for non-draft runs: heavy suites run for every
+          # non-PR event, for a non-draft PR (except an unrelated `labeled`
+          # event), and for any PR carrying `ci:full`. Drafts never reach this
+          # `changes` job (the issue #3551 job guard skips every job here).
           if [ "$EVENT_NAME" != "pull_request" ]; then
             run_heavy=true
           elif printf '%s' "$PR_LABELS" | grep -qF '"ci:full"'; then
@@ -124,10 +127,11 @@ jobs:
           else
             repro=true
           fi
-          # `repro` also carries the draft gate: go-binary is a required
-          # context and always runs/reports, so it must not be skipped
-          # outright -- on a draft (or an unrelated `labeled` event) it just
-          # no-ops instead of paying for the double build.
+          # `repro` also carries the run_heavy gate: on a non-draft run
+          # go-binary is a required context and always reports, so it must not
+          # be skipped for an unrelated `labeled` event -- it just no-ops
+          # instead of paying for the double build. A draft skips the job at
+          # the issue #3551 guard; ready_for_review starts it.
           if [ "$run_heavy" != "true" ]; then
             repro=false
           fi
@@ -144,6 +148,7 @@ jobs:
           WORKFLOWS_CHANGED: ${{ steps.filter.outputs.workflows }}
 
   go-binary:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: Go server binary is byte-reproducible
     runs-on: ubuntu-latest
     needs: changes
@@ -206,8 +211,8 @@ jobs:
       - name: Skip (no reproducibility double build needed)
         if: needs.changes.outputs.repro != 'true'
         run: |
-          echo "No reproducibility double build needed for this run (no relevant paths changed, or a draft PR)." >> "$GITHUB_STEP_SUMMARY"
-          echo "This required check still runs and reports so path-gating can't strand it (branch protection would otherwise wait on a status that never posts). Marking the PR ready re-runs the build." >> "$GITHUB_STEP_SUMMARY"
+          echo "No reproducibility double build needed for this run (no relevant paths changed)." >> "$GITHUB_STEP_SUMMARY"
+          echo "This required check still runs and reports on a non-draft run so path-gating can't strand it (branch protection would otherwise wait on a status that never posts). A draft skips the job; marking the PR ready re-runs it." >> "$GITHUB_STEP_SUMMARY"
 
   all-in-one-image:
     name: All-in-one image (linux/amd64) is reproducible
@@ -217,7 +222,7 @@ jobs:
     # skipped outright (not merely have its steps no-op) when nothing
     # relevant changed -- a skipped, non-required job doesn't strand branch
     # protection the way a required one would.
-    if: needs.changes.outputs.run_heavy == 'true' && needs.changes.outputs.repro == 'true'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && needs.changes.outputs.repro == 'true')
     # Not a hard gate yet: the Go binary check above is proven bit-reproducible,
     # but the image adds an `apk add` layer and BuildKit's own metadata, and
     # this has not yet been observed green across enough runs to block a merge
@@ -304,7 +309,7 @@ jobs:
     # below. It's weekly/manual-only, not a per-PR gate -- a full matrix on
     # every PR would be slow for a property (toolchain + source determinism)
     # that doesn't change PR-to-PR the way the source tree does.
-    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))
     strategy:
       matrix:
         runner: [ubuntu-latest, macos-latest]
@@ -349,7 +354,7 @@ jobs:
   go-binary-independent-rebuild-compare:
     name: Independent rebuild — cross-runner comparison
     needs: go-binary-independent-rebuild
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read

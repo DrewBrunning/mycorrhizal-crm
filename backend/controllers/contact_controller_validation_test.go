@@ -257,7 +257,7 @@ func TestUpdateContact_RealValidation_MalformedJSON(t *testing.T) {
 	db.First(&user)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Existing", Lastname: "Contact"}
-	db.Create(&contact)
+	require.NoError(t, db.Create(&contact).Error)
 
 	// Unbalanced brackets/braces mixed together.
 	malformed := []byte(`{"card": {"name": [}}`)

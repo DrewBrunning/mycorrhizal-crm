@@ -19,9 +19,9 @@ governance change. The three jobs that carry the load:
   enforced: schema parity, the `AutoMigrate` ratchet, `omitemptyguard`, generated-artifact drift).
 - **`Frontend (Vitest)`** — `tsc --noEmit` (picks up `src/api/contractConformance.ts`), type-aware
   `yarn lint`, `yarn knip` (unused files/exports/dependencies), and the per-file coverage ratchet.
-- **`Docs & security-doc citations`** — runs **unconditionally**, so a repo-wide analyzer or
-  docs/citation gate goes here (`pragmacheck`, `nightlyalertcheck`, `codecovcheck`, `docscheck`,
-  `typos`, …).
+- **`Docs & security-doc citations`** — runs on every non-draft run with no path filter, so a
+  repo-wide analyzer or docs/citation gate goes here (`pragmacheck`, `nightlyalertcheck`,
+  `codecovcheck`, `docscheck`, `typos`, …).
 
 Only create a new job/context when the check genuinely cannot live in one of those. Then, in the
 same PR: (1) add a `tier: "per-pr"`, `mandatory: true` entry with a real `check_context` to
@@ -69,7 +69,8 @@ shadows the shared setting, and repairs the `CLAUDE.md` aliases).
   lists the reasoned exceptions.
 - **Always:** `citecheck` (including the ASVS/MASVS census test), `depexceptions`, `deprecations`,
   `docscheck`, `contextcheck`, `changelogcheck`, `changelogfragmentcheck`, `releasegatecheck`, `governancecheck`, `codecovcheck`, `pragmacheck`,
-  `nightlyalertcheck`, `mainalertcheck`, `androidskipcheck`.
+  `nightlyalertcheck`, `mainalertcheck`, `androidskipcheck`, and `check-draft-filters.py` (the
+  draft guard, issue #3551).
 - **`pre-merge-commit`:** reruns the pre-commit checks on a clean merge commit (git skips
   `pre-commit` there), catching merge-skew in generated artifacts.
 - **`commit-msg`:** rejects a missing/mismatched DCO `Signed-off-by:` trailer — use `git commit -s`.
@@ -107,38 +108,40 @@ A fork mirrors upstream and must stay green with no accounts, secrets or setting
   them in the test's `upstreamOnlyWorkflows`.
 - **Third-party account steps** (Codecov): guard the step. The test only detects Codecov.
 
-## Draft PRs and the heavy-suite gate
+## Draft PRs
 
-Opening many PRs (drafts especially) otherwise queues the whole suite ahead of work that is ready to
-merge; GitHub Actions has no priority queue. Required **fast** checks still run on every push; the
-expensive suites are gated on draft status.
+Draft PRs must cost no heavy runner time. Every workflow with a `pull_request:` trigger follows one
+rule:
 
-- **Never gated:** `unit-tests.yml` (`Backend (Go)`, `Frontend (Vitest)`), `biome.yml`,
-  `dependency-review.yml`, `license-compliance.yml`, `npm-supply-chain.yml`, `trufflehog.yml`,
-  `grype.yml`, `zizmor.yml`, `actionlint.yml`, `governance-drift.yml`, and the cheap
-  `secret-scan` / `toolchain-consistency` jobs.
-- **Gated:** `e2e-tests.yml`, `android-tests.yml` (the four build/test legs; the `Android (Gradle)`
-  aggregate is not gated and always reports), `docker-build-check.yml` (image builds),
-  `migration-tests.yml` (all legs; the aggregate always reports), `reproducibility.yml` (the
-  required `go-binary` job still runs and no-ops its double build), `container-hardening.yml`,
-  `codeql.yml`, `sast.yml`, `deploy-smoke.yml`, `pentest-harness.yml`.
-  `schemathesis.yml` has no PR trigger, so there is nothing to gate there.
+- **Every job is draft-guarded.** Add
+  `if: github.event_name != 'pull_request' || github.event.pull_request.draft == false`, combining it
+  with any existing `if:` using `&&` (including `always()` aggregators). On a draft the run is
+  created but every job is skipped; on push, schedule, dispatch, `workflow_run` and `merge_group`
+  the guard is true, so non-PR behaviour is unchanged.
+- **`ready_for_review` is part of the trigger.** Declaring `pull_request.types` replaces GitHub's
+  defaults, so a gated workflow lists `[opened, synchronize, reopened, ready_for_review]` plus any
+  existing custom types (for example `labeled`). Marking a draft ready therefore starts the full
+  suite exactly once.
+- **Only `dco.yml` runs on a draft** (cheap, useful sign-off feedback). `reap-branch-runs.yml` is
+  the other allowlist entry: it is a `pull_request: closed` cleanup job, not a check, and must
+  cancel a closed branch's leftover runs regardless of draft state. Both reasons live in
+  `.github/scripts/check-draft-filters.py`; do not add a third without a written reason.
+- **Required checks stay honest.** A draft cannot merge, so a skipped required context cannot
+  bypass protection. Marking ready fires `ready_for_review` and runs every job, including the
+  `always()` aggregators (`Backend (Go)`, `Frontend (Vitest)`, `Android (Gradle)`, `Migration
+  Tests`, `Go server binary is byte-reproducible`, …), so no required context stays pending.
+- **`ci:full` does not run a draft.** The job guard wins; mark the PR ready instead. The label is
+  still read by the path/`run_heavy` gates on a non-draft `labeled` event.
 
-Each gated workflow computes a `run_heavy` output in its `changes` job (or a minimal `gate` job
-where there is none) from the same rule:
+`push`, `schedule`, `workflow_dispatch` and `workflow_call` always run the full set, so
+`release-validate.yml` still composes every gate. An unrelated `labeled` event does not re-run a
+non-draft suite; the next push or ready-for-review transition does.
 
-```text
-event != pull_request
-|| labels contains 'ci:full'
-|| (pull_request.draft == false && action != 'labeled')
-```
-
-Draft PRs therefore run the fast checks only. To run the heavy suites on a draft, add the `ci:full`
-label (`gh pr edit <n> --add-label "ci:full"`; create it once with
-`gh label create "ci:full" --description "Run the full CI matrix on a draft PR"`). Marking the PR
-ready runs them on `ready_for_review`. An unrelated `labeled` event does not re-run a non-draft
-suite; the next push or ready-for-review transition does. `push`, `schedule`, `workflow_dispatch`
-and `workflow_call` always run the full set, so `release-validate.yml` still composes every gate.
+**Adding a PR workflow:** copy the guard onto *every* job, add `ready_for_review` (and the three
+other defaults) to `pull_request.types` when the workflow is gated, and run
+`python3 .github/scripts/check-draft-filters.py`. The checker fails by file and job when a guard or
+trigger type is missing; it runs in the required `Docs & security-doc citations` job and in
+`.githooks/pre-commit`.
 
 Per-PR cancellation is expected. Every PR-triggered check carries
 `group: <workflow>-${{ github.event_name }}-${{ github.ref }}` and
