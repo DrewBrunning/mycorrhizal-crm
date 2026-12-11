@@ -1,0 +1,1 @@
+- **Saving a shared note now leaves the share screen** ([#3582](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3582)): after you save a note from the phone's share sheet, the app closes the note dialog and opens your notes instead of leaving you on an empty dialog; discarding a shared note also returns you to the dashboard reliably.
