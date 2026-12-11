@@ -1095,10 +1095,7 @@ jobs:
           disable-animations: true
           script: |
             adb reverse tcp:7300 tcp:7300
-            ./gradlew :app:connectedObtainiumDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 \
-              -Pandroid.testInstrumentationRunnerArguments.requireReferences=true \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.OfflineSyncE2eTest#queueWhileOfflineThenReconnect_syncsExactlyOneServerRecordPerEntry,com.mycorrhizal.crm.e2e.DeepLinkE2eTest
+            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.OfflineSyncE2eTest#queueWhileOfflineThenReconnect_syncsExactlyOneServerRecordPerEntry,com.mycorrhizal.crm.e2e.DeepLinkE2eTest
 
       - name: Preserve attempt-1 smoke results
         if: steps.android-e2e-smoke-attempt-1.outcome == 'failure'
@@ -1124,10 +1121,7 @@ jobs:
           disable-animations: true
           script: |
             adb reverse tcp:7300 tcp:7300
-            ./gradlew :app:connectedObtainiumDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 \
-              -Pandroid.testInstrumentationRunnerArguments.requireReferences=true \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.OfflineSyncE2eTest#queueWhileOfflineThenReconnect_syncsExactlyOneServerRecordPerEntry,com.mycorrhizal.crm.e2e.DeepLinkE2eTest
+            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.OfflineSyncE2eTest#queueWhileOfflineThenReconnect_syncsExactlyOneServerRecordPerEntry,com.mycorrhizal.crm.e2e.DeepLinkE2eTest
 
       # Issue #3472: a red retry names the tests instead of only "There were
       # failing tests"; a green retry still names the attempt-1 flake.
@@ -1226,10 +1220,7 @@ jobs:
           disable-animations: true
           script: |
             adb reverse tcp:7300 tcp:7300
-            ./gradlew :app:connectedFossDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 \
-              -Pandroid.testInstrumentationRunnerArguments.requireReferences=true \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.NotificationDeviceLifecycleTest
+            ./gradlew :app:connectedFossDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.NotificationDeviceLifecycleTest
 
       - name: Name failing instrumented tests (foss)
         if: failure()
