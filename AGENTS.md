@@ -66,7 +66,11 @@ repairs the `CLAUDE.md` and `.claude/skills` symlink aliases):
 
 ```bash
 bash scripts/install-git-hooks.sh
+cd frontend && yarn install --frozen-lockfile
 ```
+
+A fresh worktree has no `frontend/node_modules`, so the frontend commands above fail until the
+second line runs. The frontend is Yarn-only (no `package-lock.json`): never `npm ci`.
 
 Dev server: use `.claude/launch.json`'s `frontend-dev`, never a raw `npm start`. The backend needs
 `JWT_SECRET_KEY`, `PROFILE_PHOTO_DIR`, `SQLITE_DB_PATH`, and `FRONTEND_URL` matching the frontend's
