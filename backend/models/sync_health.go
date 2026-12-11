@@ -172,10 +172,8 @@ func encodeTerminalParams(params map[string]string) string {
 	if len(params) == 0 {
 		return ""
 	}
-	raw, err := json.Marshal(params)
-	if err != nil {
-		return ""
-	}
+	// Marshalling a map[string]string cannot fail.
+	raw, _ := json.Marshal(params)
 	return string(raw)
 }
 

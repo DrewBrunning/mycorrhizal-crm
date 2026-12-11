@@ -199,6 +199,18 @@ func TestNewDAVRedirectError(t *testing.T) {
 		assert.Nil(t, newDAVRedirectError(req, resp(http.StatusTemporaryRedirect, "/b")))
 		assert.Nil(t, newDAVRedirectError(req, resp(http.StatusOK, "")))
 	})
+	t.Run("an unparseable or oversized Location carries no URL", func(t *testing.T) {
+		got := newDAVRedirectError(req, resp(http.StatusFound, "http://[::1"))
+		require.NotNil(t, got)
+		assert.Empty(t, got.Location)
+		got = newDAVRedirectError(req, resp(http.StatusFound, "https://dav.example.com/"+strings.Repeat("a", maxDAVRedirectLocation)))
+		require.NotNil(t, got)
+		assert.Empty(t, got.Location)
+	})
+	t.Run("the error text names the target, or says there was none", func(t *testing.T) {
+		assert.Contains(t, (&ErrDAVRedirect{Status: 301, Location: "https://x.example/"}).Error(), "https://x.example/")
+		assert.Contains(t, (&ErrDAVRedirect{Status: 302}).Error(), "without a usable location")
+	})
 	t.Run("a missing or non-http Location carries no URL", func(t *testing.T) {
 		got := newDAVRedirectError(req, resp(http.StatusMovedPermanently, ""))
 		require.NotNil(t, got)
