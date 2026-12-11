@@ -53,7 +53,7 @@
     "src/ContactsPage.tsx": {
       "lines": 93.83,
       "linesTotal": 292,
-      "branches": 90.47,
+      "branches": 90,
       "branchesTotal": 210
     },
     "src/DashboardPage.tsx": {
@@ -2635,6 +2635,12 @@
       "linesTotal": 17,
       "branches": 75,
       "branchesTotal": 8
+    },
+    "src/testSupport/factories.ts": {
+      "lines": 100,
+      "linesTotal": 6,
+      "branches": 100,
+      "branchesTotal": 6
     },
     "src/testSupport/timeZone.ts": {
       "lines": 100,

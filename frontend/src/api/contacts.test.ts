@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   addressesToCardAndPeriods,
   archiveContact,
+  type Card,
   type CardAddress,
   type CardEntryPeriod,
+  type ContactRecordInput,
   cardAddressesToValues,
   cardEmailsToValues,
   cardImppToValues,
@@ -1086,7 +1088,9 @@ describe('getContactDisplayName', () => {
   });
 
   test('handles a missing card entirely', () => {
-    expect(getContactDisplayName({ card: undefined as unknown as never })).toBe('');
+    // @ts-expect-error -- the wire type requires a card; this pins the
+    // defensive path for a malformed/legacy record (#3510 removed the cast).
+    expect(getContactDisplayName({ card: undefined })).toBe('');
   });
 });
 
@@ -1416,7 +1420,7 @@ describe('contact record CRUD endpoints', () => {
   // `ent-<linkId>`) is read-time synthesis. The UI never writes it back as the
   // contact's own value, even when an edit sends the whole card.
   test('updateContactRecord drops projected ent- organizations and addresses from the body', async () => {
-    const input = {
+    const input: ContactRecordInput = {
       card: {
         organizations: [
           { id: 'own-org', name: 'Mine' },
@@ -1434,7 +1438,7 @@ describe('contact record CRUD endpoints', () => {
       ok: true,
       json: async () => ({ card: {}, crm: {} }),
     });
-    await updateContactRecord(42, input as never);
+    await updateContactRecord(42, input);
     const [, init] = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
     const body = JSON.parse(init.body);
     expect(body.card.organizations).toEqual([{ id: 'own-org', name: 'Mine' }]);
@@ -1444,12 +1448,12 @@ describe('contact record CRUD endpoints', () => {
   });
 
   test('updateContactRecord strips a projected address even when the card has no organizations, and vice versa', async () => {
-    const put = async (card: Record<string, unknown>) => {
+    const put = async (card: Card) => {
       (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
         ok: true,
         json: async () => ({ card: {}, crm: {} }),
       });
-      await updateContactRecord(42, { card, crm: {} } as never);
+      await updateContactRecord(42, { card, crm: {} });
       const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
       return JSON.parse(calls[calls.length - 1][1].body).card;
     };
@@ -1461,12 +1465,15 @@ describe('contact record CRUD endpoints', () => {
   });
 
   test('updateContactRecord leaves a card with no projected entries byte-for-byte alone', async () => {
-    const input = { card: { organizations: [{ id: 'o', name: 'Mine' }] }, crm: {} };
+    const input: ContactRecordInput = {
+      card: { organizations: [{ id: 'o', name: 'Mine' }] },
+      crm: {},
+    };
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ card: {}, crm: {} }),
     });
-    await updateContactRecord(42, input as never);
+    await updateContactRecord(42, input);
     const [, init] = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(JSON.parse(init.body)).toEqual(input);
   });

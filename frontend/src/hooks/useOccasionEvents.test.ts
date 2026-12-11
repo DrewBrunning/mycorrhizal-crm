@@ -7,8 +7,12 @@ import {
   getInviteeSuggestions,
   getOccasionEvent,
   getOccasionEvents,
+  type InviteeSuggestion,
   type OccasionEvent,
+  type OccasionEventAttendeeView,
+  type OccasionEventDetail,
   type OccasionEventInput,
+  type OccasionEventsResponse,
   removeOccasionEventAttendee,
   updateOccasionEvent,
   updateOccasionEventAttendee,
@@ -148,13 +152,13 @@ test('useOccasionEvents sets error when the fetch fails', async () => {
 
 // ---- attendees hook -------------------------------------------------------
 
-const attendeeView = {
+const attendeeView: OccasionEventAttendeeView = {
   id: 'a-1',
   event_id: 'ev-1',
   entity_id: 'uid-1',
   contact_id: 3,
   contact_name: 'Alice',
-  rsvp: 'pending' as const,
+  rsvp: 'pending',
 };
 
 test('useOccasionEventAttendees loads the event detail', async () => {
@@ -267,10 +271,29 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-const asInput = {} as OccasionEventInput;
+const asInput: OccasionEventInput = {
+  title: 'Fixture event',
+  starts_at: '2026-07-04T15:00:00Z',
+};
+
+// The full response envelopes below are typed, deterministic fixtures; the
+// defaults are the fields the hook and list read.
+function eventsResponse(overrides: Partial<OccasionEventsResponse> = {}): OccasionEventsResponse {
+  return { occasion_events: [], total: 0, next_cursor: '', limit: 100, ...overrides };
+}
+
+function eventDetail(overrides: Partial<OccasionEventDetail> = {}): OccasionEventDetail {
+  return { occasion_event: event, attendees: [], ...overrides };
+}
+
+const suggestion: InviteeSuggestion = {
+  contact_id: 1,
+  contact_name: 'Bob',
+  entity_id: 's1',
+};
 
 test('useOccasionEvents starts empty and idle, fetches up to 100, and reports loading while in flight', async () => {
-  const d = deferred<never>();
+  const d = deferred<OccasionEventsResponse>();
   vi.mocked(getOccasionEvents).mockReturnValue(d.promise);
   const { result } = renderHook(() => useOccasionEvents());
   expect(result.current.events).toEqual([]);
@@ -278,14 +301,16 @@ test('useOccasionEvents starts empty and idle, fetches up to 100, and reports lo
   await waitFor(() => expect(result.current.loading).toBe(true));
   expect(getOccasionEvents).toHaveBeenCalledWith({ limit: 100 });
   await act(async () => {
-    d.resolve({ occasion_events: [event] } as never);
+    d.resolve(eventsResponse({ occasion_events: [event], total: 1 }));
   });
   await waitFor(() => expect(result.current.loading).toBe(false));
   expect(result.current.events).toEqual([event]);
 });
 
 test('useOccasionEvents tolerates a response without occasion_events', async () => {
-  vi.mocked(getOccasionEvents).mockResolvedValue({} as never);
+  // @ts-expect-error -- pins the defensive path for a payload that omits the
+  // collection (the hook reads `response.occasion_events || []`).
+  vi.mocked(getOccasionEvents).mockResolvedValue({});
   const { result } = renderHook(() => useOccasionEvents());
   await waitFor(() => expect(result.current.loading).toBe(false));
   expect(result.current.events).toEqual([]);
@@ -300,7 +325,7 @@ test('useOccasionEvents logs the failed operation and a later refresh clears the
     expect.anything(),
   );
 
-  const d = deferred<never>();
+  const d = deferred<OccasionEventsResponse>();
   vi.mocked(getOccasionEvents).mockReturnValueOnce(d.promise);
   act(() => {
     void result.current.refresh();
@@ -308,12 +333,12 @@ test('useOccasionEvents logs the failed operation and a later refresh clears the
   await waitFor(() => expect(result.current.loading).toBe(true));
   expect(result.current.error).toBeNull();
   await act(async () => {
-    d.resolve({ occasion_events: [] } as never);
+    d.resolve(eventsResponse());
   });
 });
 
 test('useOccasionEvents mutations notify, log their operation, rethrow, and skip the reload on failure', async () => {
-  vi.mocked(getOccasionEvents).mockResolvedValue({ occasion_events: [] } as never);
+  vi.mocked(getOccasionEvents).mockResolvedValue(eventsResponse());
   vi.mocked(updateOccasionEvent).mockRejectedValue(new UserFacingError('u'));
   vi.mocked(createOccasionEvent).mockRejectedValue(new UserFacingError('c'));
   vi.mocked(deleteOccasionEvent).mockRejectedValue(new UserFacingError('d'));
@@ -334,7 +359,7 @@ test('useOccasionEvents mutations notify, log their operation, rethrow, and skip
 });
 
 test('useOccasionEvents mutations use the latest notifier', async () => {
-  vi.mocked(getOccasionEvents).mockResolvedValue({ occasion_events: [] } as never);
+  vi.mocked(getOccasionEvents).mockResolvedValue(eventsResponse());
   vi.mocked(createOccasionEvent).mockRejectedValue(new UserFacingError('c'));
   vi.mocked(deleteOccasionEvent).mockRejectedValue(new UserFacingError('d'));
   const first = vi.fn();
@@ -355,7 +380,7 @@ test('useOccasionEvents mutations use the latest notifier', async () => {
 // --- useOccasionEventAttendees ---
 
 test('attendees start empty and idle; loading is true while the detail loads', async () => {
-  const d = deferred<never>();
+  const d = deferred<OccasionEventDetail>();
   vi.mocked(getOccasionEvent).mockReturnValue(d.promise);
   const { result } = renderHook(() => useOccasionEventAttendees('ev-1'));
   expect(result.current.attendees).toEqual([]);
@@ -365,14 +390,14 @@ test('attendees start empty and idle; loading is true while the detail loads', a
   await waitFor(() => expect(result.current.loading).toBe(true));
   expect(getOccasionEvent).toHaveBeenCalledWith('ev-1');
   await act(async () => {
-    d.resolve({ attendees: [{ vcard_uid: 'u1' }] } as never);
+    d.resolve(eventDetail({ attendees: [attendeeView] }));
   });
   await waitFor(() => expect(result.current.loading).toBe(false));
-  expect(result.current.attendees).toEqual([{ vcard_uid: 'u1' }]);
+  expect(result.current.attendees).toEqual([attendeeView]);
 });
 
 test('attendees tolerate a detail without attendees and clear when the event id goes away', async () => {
-  vi.mocked(getOccasionEvent).mockResolvedValueOnce({ attendees: [{ vcard_uid: 'u1' }] } as never);
+  vi.mocked(getOccasionEvent).mockResolvedValueOnce(eventDetail({ attendees: [attendeeView] }));
   const { result, rerender } = renderHook(({ id }) => useOccasionEventAttendees(id), {
     initialProps: { id: 'ev-1' as string | undefined },
   });
@@ -382,7 +407,9 @@ test('attendees tolerate a detail without attendees and clear when the event id 
   await waitFor(() => expect(result.current.attendees).toEqual([]));
   expect(result.current.loading).toBe(false);
 
-  vi.mocked(getOccasionEvent).mockResolvedValueOnce({} as never);
+  // @ts-expect-error -- pins the defensive path for a detail payload that
+  // omits attendees entirely.
+  vi.mocked(getOccasionEvent).mockResolvedValueOnce({ occasion_event: event });
   rerender({ id: 'ev-2' });
   await waitFor(() => expect(getOccasionEvent).toHaveBeenLastCalledWith('ev-2'));
   await waitFor(() => expect(result.current.loading).toBe(false));
@@ -397,7 +424,7 @@ test('attendees report a failed load with its operation, and a refresh clears th
     '[fetching event attendees] Error:',
     expect.anything(),
   );
-  const d = deferred<never>();
+  const d = deferred<OccasionEventDetail>();
   vi.mocked(getOccasionEvent).mockReturnValueOnce(d.promise);
   act(() => {
     void result.current.refresh();
@@ -405,16 +432,16 @@ test('attendees report a failed load with its operation, and a refresh clears th
   await waitFor(() => expect(result.current.loading).toBe(true));
   expect(result.current.error).toBeNull();
   await act(async () => {
-    d.resolve({ attendees: [] } as never);
+    d.resolve(eventDetail());
   });
 });
 
 test('attendee mutations pass their arguments, and are no-ops without an event id', async () => {
-  vi.mocked(getOccasionEvent).mockResolvedValue({ attendees: [] } as never);
+  vi.mocked(getOccasionEvent).mockResolvedValue(eventDetail());
   const none = renderHook(() => useOccasionEventAttendees(undefined));
   await act(async () => {
     await none.result.current.handleAdd('e1');
-    await none.result.current.handleUpdateRsvp('u1', 'yes' as never);
+    await none.result.current.handleUpdateRsvp('u1', 'accepted');
     await none.result.current.handleRemove('u1');
   });
   expect(addOccasionEventAttendee).not.toHaveBeenCalled();
@@ -425,16 +452,16 @@ test('attendee mutations pass their arguments, and are no-ops without an event i
   await waitFor(() => expect(result.current.loading).toBe(false));
   await act(async () => {
     await result.current.handleAdd('e1');
-    await result.current.handleUpdateRsvp('u1', 'yes' as never);
+    await result.current.handleUpdateRsvp('u1', 'accepted');
     await result.current.handleRemove('u2');
   });
   expect(addOccasionEventAttendee).toHaveBeenCalledWith('ev-1', { entity_id: 'e1' });
-  expect(updateOccasionEventAttendee).toHaveBeenCalledWith('ev-1', 'u1', 'yes');
+  expect(updateOccasionEventAttendee).toHaveBeenCalledWith('ev-1', 'u1', 'accepted');
   expect(removeOccasionEventAttendee).toHaveBeenCalledWith('ev-1', 'u2');
 });
 
 test('attendee mutations notify, log their operation, and rethrow; they use the latest event and notifier', async () => {
-  vi.mocked(getOccasionEvent).mockResolvedValue({ attendees: [] } as never);
+  vi.mocked(getOccasionEvent).mockResolvedValue(eventDetail());
   vi.mocked(addOccasionEventAttendee).mockRejectedValue(new UserFacingError('a'));
   vi.mocked(updateOccasionEventAttendee).mockRejectedValue(new UserFacingError('r'));
   vi.mocked(removeOccasionEventAttendee).mockRejectedValue(new UserFacingError('x'));
@@ -447,7 +474,7 @@ test('attendee mutations notify, log their operation, and rethrow; they use the 
   rerender({ id: 'ev-2', n: { showError: second } });
   await act(async () => {
     await expect(result.current.handleAdd('e')).rejects.toThrow('a');
-    await expect(result.current.handleUpdateRsvp('u', 'no' as never)).rejects.toThrow('r');
+    await expect(result.current.handleUpdateRsvp('u', 'declined')).rejects.toThrow('r');
     await expect(result.current.handleRemove('u')).rejects.toThrow('x');
   });
   expect(first).not.toHaveBeenCalled();
@@ -459,8 +486,8 @@ test('attendee mutations notify, log their operation, and rethrow; they use the 
 });
 
 test('loadSuggestions fetches for the circles, toggles its spinner, and replaces earlier suggestions', async () => {
-  vi.mocked(getOccasionEvent).mockResolvedValue({ attendees: [] } as never);
-  const d = deferred<never>();
+  vi.mocked(getOccasionEvent).mockResolvedValue(eventDetail());
+  const d = deferred<InviteeSuggestion[]>();
   vi.mocked(getInviteeSuggestions).mockReturnValue(d.promise);
   const { result } = renderHook(() => useOccasionEventAttendees('ev-1'));
   await waitFor(() => expect(result.current.loading).toBe(false));
@@ -470,10 +497,10 @@ test('loadSuggestions fetches for the circles, toggles its spinner, and replaces
   await waitFor(() => expect(result.current.suggestionsLoading).toBe(true));
   expect(getInviteeSuggestions).toHaveBeenCalledWith({ circleIds: ['c1', 'c2'], eventId: 'ev-1' });
   await act(async () => {
-    d.resolve([{ entity_id: 's1' }] as never);
+    d.resolve([suggestion]);
   });
   await waitFor(() => expect(result.current.suggestionsLoading).toBe(false));
-  expect(result.current.suggestions).toEqual([{ entity_id: 's1' }]);
+  expect(result.current.suggestions).toEqual([suggestion]);
 
   // Empty circle set clears without calling the API again.
   vi.mocked(getInviteeSuggestions).mockClear();
@@ -494,9 +521,9 @@ test('loadSuggestions without an event id clears and does not call the API', asy
 });
 
 test('a failed loadSuggestions notifies, logs, clears stale suggestions and stops the spinner', async () => {
-  vi.mocked(getOccasionEvent).mockResolvedValue({ attendees: [] } as never);
+  vi.mocked(getOccasionEvent).mockResolvedValue(eventDetail());
   vi.mocked(getInviteeSuggestions)
-    .mockResolvedValueOnce([{ entity_id: 's1' }] as never)
+    .mockResolvedValueOnce([suggestion])
     .mockRejectedValueOnce(new UserFacingError('nope'));
   const showError = vi.fn();
   const { result } = renderHook(() => useOccasionEventAttendees('ev-1', { showError }));
@@ -519,8 +546,8 @@ test('a failed loadSuggestions notifies, logs, clears stale suggestions and stop
 });
 
 test('loadSuggestions follows the current event id and notifier; clearSuggestions empties and is stable', async () => {
-  vi.mocked(getOccasionEvent).mockResolvedValue({ attendees: [] } as never);
-  vi.mocked(getInviteeSuggestions).mockResolvedValue([{ entity_id: 's' }] as never);
+  vi.mocked(getOccasionEvent).mockResolvedValue(eventDetail());
+  vi.mocked(getInviteeSuggestions).mockResolvedValue([suggestion]);
   const { result, rerender } = renderHook(({ id }) => useOccasionEventAttendees(id), {
     initialProps: { id: 'ev-1' },
   });

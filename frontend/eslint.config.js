@@ -77,6 +77,21 @@ export const monthDaySelector = {
     'Do not assemble a month and day by hand. Use formatMonthDay(month, day, locale) from DateFormatProvider (#2920).',
 };
 
+// Issue #3510 (parent #3466 item 3): an `as never` in a mock's resolved/returned
+// value silences exactly the API drift the typed factories exist to expose (the
+// useSearch `ID` vs `id` typo compiled only because of it). Migrated files are
+// absent from the allowlist below, so a new cast there fails; the remaining
+// legacy files are a per-file ratchet tracked by the parent issue.
+export const asNeverMockSelector = {
+  selector:
+    'CallExpression[callee.property.name=/^mock(ResolvedValue|ReturnValue)(Once)?$/] TSAsExpression[typeAnnotation.type="TSNeverKeyword"]',
+  message:
+    'Do not mock with `as never`: use a typed factory (src/testSupport/factories.ts) or a fully typed object (#3510).',
+};
+const asNeverMockAllowlist = JSON.parse(
+  readFileSync(new URL('./eslint-rules/as-never-mock-allowlist.json', import.meta.url), 'utf8'),
+);
+
 export default tseslint.config(
   {
     ignores: [
@@ -286,6 +301,16 @@ export default tseslint.config(
     files: ['e2e/fixtures.ts'],
     rules: {
       'react-hooks/rules-of-hooks': 'off',
+    },
+  },
+  {
+    // Issue #3510: typed factories replace `as never` mocks. This block runs
+    // after the month/day/colour blocks, so it restates the month/day selector
+    // (tests are colour-exempt but not month/day-exempt).
+    files: ['src/**/*.test.{ts,tsx}'],
+    ignores: asNeverMockAllowlist.files,
+    rules: {
+      'no-restricted-syntax': ['error', monthDaySelector, asNeverMockSelector],
     },
   },
 );
