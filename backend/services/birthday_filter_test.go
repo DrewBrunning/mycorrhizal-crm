@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"mycorrhizal/config"
+	"mycorrhizal/internal/dbtest"
+	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/assert"
@@ -210,4 +212,63 @@ func TestAccountBundleImport_BirthdayFilterNeverOverwritesDestination(t *testing
 	require.NoError(t, err)
 	assert.Equal(t, models.BirthdayFilterModeExclude, got.Mode)
 	assert.Len(t, got.CircleIDs, 1)
+}
+
+func TestBirthdayFilter_ServiceEdgesAndStorageFailures(t *testing.T) {
+	db, _ := setupRouter(t)
+	logtest.AllowWarnings(t, "the failure-path subtests hide tables on purpose")
+	user := models.User{Username: "bf-edge", Password: "password123", Email: "bfe@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	circle := models.Circle{UserID: user.ID, Name: "Kids"}
+	require.NoError(t, db.Create(&circle).Error)
+
+	t.Run("an unknown user reads as all", func(t *testing.T) {
+		got, err := LoadBirthdayFilter(db, 987654)
+		require.NoError(t, err)
+		assert.Equal(t, BirthdayFilterSelection{Mode: models.BirthdayFilterModeAll, CircleIDs: []string{}}, got)
+	})
+	t.Run("an unknown mode is rejected by the service too", func(t *testing.T) {
+		_, appErr := ValidateBirthdayFilter(db, user.ID, models.BirthdayFilterInput{Mode: "bogus"})
+		require.NotNil(t, appErr)
+	})
+	t.Run("duplicate circle ids collapse", func(t *testing.T) {
+		sel, appErr := ValidateBirthdayFilter(db, user.ID, models.BirthdayFilterInput{
+			Mode: models.BirthdayFilterModeInclude, CircleIDs: []string{circle.ID, circle.ID}})
+		require.Nil(t, appErr)
+		assert.Equal(t, []string{circle.ID}, sel.CircleIDs)
+	})
+	t.Run("an empty stored mode reads as all", func(t *testing.T) {
+		require.NoError(t, db.Exec("PRAGMA ignore_check_constraints = ON").Error)
+		require.NoError(t, db.Exec("UPDATE users SET birthday_filter_mode = '' WHERE id = ?", user.ID).Error)
+		require.NoError(t, db.Exec("PRAGMA ignore_check_constraints = OFF").Error)
+		got, err := LoadBirthdayFilter(db, user.ID)
+		require.NoError(t, err)
+		assert.Equal(t, models.BirthdayFilterModeAll, got.Mode)
+	})
+	t.Run("storage failures surface as errors", func(t *testing.T) {
+		failDB, _ := setupRouter(t)
+		u := models.User{Username: "bf-edge-fail", Password: "password123", Email: "bfef@example.com"}
+		require.NoError(t, failDB.Create(&u).Error)
+		c := models.Circle{UserID: u.ID, Name: "X"}
+		require.NoError(t, failDB.Create(&c).Error)
+		dbtest.HideTable(t, failDB, "circles")
+		_, err := LoadBirthdayFilter(failDB, u.ID)
+		require.Error(t, err, "listing the selected circles fails")
+		_, appErr := ValidateBirthdayFilter(failDB, u.ID, models.BirthdayFilterInput{Mode: "include", CircleIDs: []string{c.ID}})
+		require.NotNil(t, appErr)
+		require.Error(t, ReplaceBirthdayFilter(failDB, u.ID, BirthdayFilterSelection{Mode: "include", CircleIDs: []string{c.ID}}))
+		_, err = GetUpcomingBirthdays(failDB, u.ID, time.Date(2026, 6, 10, 0, 0, 0, 0, time.UTC))
+		assert.Error(t, err, "the filter reads circles, so a broken schema is an error, not an unfiltered list")
+	})
+	t.Run("a failing user read surfaces as an error", func(t *testing.T) {
+		failDB, _ := setupRouter(t)
+		u := models.User{Username: "bf-edge-fail2", Password: "password123", Email: "bfef2@example.com"}
+		require.NoError(t, failDB.Create(&u).Error)
+		dbtest.HideTable(t, failDB, "users")
+		_, err := LoadBirthdayFilter(failDB, u.ID)
+		require.Error(t, err)
+		c := models.Circle{ID: "11111111-1111-4111-8111-111111111111", UserID: u.ID, Name: "Y"}
+		require.NoError(t, failDB.Create(&c).Error)
+		require.Error(t, ReplaceBirthdayFilter(failDB, u.ID, BirthdayFilterSelection{Mode: "all"}), "writing the mode fails")
+	})
 }

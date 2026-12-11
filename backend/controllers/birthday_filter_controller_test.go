@@ -130,3 +130,30 @@ func TestBirthdayFilter_ListEndpointAgreesWithTheFilter(t *testing.T) {
 	require.NoError(t, db.First(&card, kid.ID).Error)
 	assert.Equal(t, "2015-06-12", card.Birthday)
 }
+
+func TestBirthdayFilterEndpoints_StorageFailuresAre500(t *testing.T) {
+	db := dbtest.New(t)
+	owner := models.User{Username: "bf-fail", Password: "password123!A", Email: "bf-fail@example.com"}
+	require.NoError(t, db.Create(&owner).Error)
+	circle := models.Circle{UserID: owner.ID, Name: "Mine"}
+	require.NoError(t, db.Create(&circle).Error)
+	r := newBirthdayFilterRouter(db, owner.ID)
+
+	// Writing the mode (a users update) fails after the circle flags were set,
+	// so the whole replace rolls back.
+	dbtest.HideTable(t, db, "users")
+	w := cardDAVSyncScopeDo(t, r, http.MethodPut, "/users/me/birthday-filter",
+		models.BirthdayFilterInput{Mode: "include", CircleIDs: []string{circle.ID}})
+	assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+	w = cardDAVSyncScopeDo(t, r, http.MethodGet, "/users/me/birthday-filter", nil)
+	assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+
+	db2 := dbtest.New(t)
+	owner2 := models.User{Username: "bf-fail2", Password: "password123!A", Email: "bf-fail2@example.com"}
+	require.NoError(t, db2.Create(&owner2).Error)
+	dbtest.HideTable(t, db2, "circles")
+	r2 := newBirthdayFilterRouter(db2, owner2.ID)
+	w = cardDAVSyncScopeDo(t, r2, http.MethodPut, "/users/me/birthday-filter",
+		models.BirthdayFilterInput{Mode: "include", CircleIDs: []string{"3f2c1f9e-3b0c-4a41-8a43-0c2a3c9d9a11"}})
+	assert.Equal(t, http.StatusInternalServerError, w.Code, "a failing ownership lookup is a 500, not a 400")
+}
