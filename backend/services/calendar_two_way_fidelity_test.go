@@ -59,7 +59,8 @@ func richEventDay() string { return time.Now().UTC().AddDate(0, 0, 3).Format("20
 // richSingleEvent is one event carrying everything the old rebuild destroyed.
 func richSingleEvent() string {
 	day := richEventDay()
-	return "BEGIN:VEVENT\nUID:event-1\nSUMMARY:Planning\nDESCRIPTION:Agenda\nLOCATION:Berlin\n" +
+	return "BEGIN:VTIMEZONE\nTZID:Europe/Berlin\nBEGIN:STANDARD\nDTSTART:19701025T030000\nTZOFFSETFROM:+0200\nTZOFFSETTO:+0100\nEND:STANDARD\nEND:VTIMEZONE\n" +
+		"BEGIN:VEVENT\nUID:event-1\nSUMMARY:Planning\nDESCRIPTION:Agenda\nLOCATION:Berlin\n" +
 		"DTSTART;TZID=Europe/Berlin:" + day + "T100000\nDTEND;TZID=Europe/Berlin:" + day + "T110000\n" +
 		"ORGANIZER;CN=Alice:mailto:alice@example.com\nATTENDEE;CN=Bob;PARTSTAT=ACCEPTED:mailto:bob@example.com\n" +
 		"X-FOO:bar\nBEGIN:VALARM\nACTION:DISPLAY\nTRIGGER:-PT15M\nDESCRIPTION:Reminder\nEND:VALARM\nEND:VEVENT"
@@ -96,6 +97,8 @@ func TestTwoWayFidelity_SingleEventKeepsEveryOtherLine(t *testing.T) {
 		"ORGANIZER;CN=Alice:mailto:alice@example.com",
 		"ATTENDEE;CN=Bob;PARTSTAT=ACCEPTED:mailto:bob@example.com",
 		"X-FOO:bar",
+		"BEGIN:VTIMEZONE",
+		"TZID:Europe/Berlin",
 		"BEGIN:VALARM",
 		"TRIGGER:-PT15M",
 		"END:VALARM",
@@ -336,4 +339,39 @@ func TestSameOptionalTime(t *testing.T) {
 	assert.False(t, sameOptionalTime(nil, &now))
 	assert.True(t, sameOptionalTime(&now, &now))
 	assert.False(t, sameOptionalTime(&now, &later))
+}
+
+func TestTwoWayFidelity_AFailingOrGarbledFetchFailsTheRunWithoutWriting(t *testing.T) {
+	logtest.AllowWarnings(t, "the path under test legitimately logs: subscription sync failed")
+	cases := map[string]struct {
+		set  func(m *mockCalendarServer)
+		want error
+	}{
+		"server error":  {func(m *mockCalendarServer) { m.getStatus = http.StatusInternalServerError }, ErrCalendarUnreachable},
+		"not iCalendar": {func(m *mockCalendarServer) { m.getBody = "this is not an iCalendar object" }, ErrCalendarInvalidData},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			db := setupCalendarSyncTestDB(t)
+			cfg := twoWayConfig()
+			user := createCalendarTestUser(t, db)
+
+			mock := newMockCalendarServer(vcalendarWith(importedVEvent("Original")), `"etag-1"`)
+			defer mock.Close()
+			sub := newTestSubscription(t, db, cfg, user.ID, mock.server.URL+"/calendars/test/", "", "")
+			service := NewCalendarSyncService(false)
+			_, err := service.SyncSubscription(context.Background(), db, cfg, sub)
+			require.NoError(t, err)
+			_, activity := loadLinkAndActivity(t, db, sub)
+			editActivityLocally(t, db, sub, &activity, "Local rename")
+
+			mock.mu.Lock()
+			tc.set(mock)
+			mock.mu.Unlock()
+
+			_, err = service.SyncSubscription(context.Background(), db, cfg, sub)
+			require.ErrorIs(t, err, tc.want)
+			assert.Zero(t, mock.putCount(), "a push never writes after a failed read")
+		})
+	}
 }

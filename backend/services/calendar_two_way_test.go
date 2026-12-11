@@ -43,6 +43,10 @@ type mockCalendarServer struct {
 	// onGet, when set, runs inside each GET (mock lock held) and may change
 	// m.event / m.etag to emulate a concurrent remote edit.
 	onGet func(m *mockCalendarServer)
+	// getStatus / getBody, when set, override the GET response (a failing or
+	// garbled fetch during the push).
+	getStatus int
+	getBody   string
 }
 
 type mockPut struct {
@@ -59,6 +63,14 @@ func newMockCalendarServer(event, etag string) *mockCalendarServer {
 			m.gets++
 			if m.onGet != nil {
 				m.onGet(m)
+			}
+			if m.getStatus != 0 {
+				w.WriteHeader(m.getStatus)
+				return
+			}
+			if m.getBody != "" {
+				_, _ = io.WriteString(w, m.getBody)
+				return
 			}
 			if m.event == "" {
 				w.WriteHeader(http.StatusNotFound)
