@@ -38,7 +38,7 @@ orthogonal mechanism; this page is about *which layer a test belongs to*, not
 | Android unit/Robolectric | View models, editors, screens, network parsing, offline/local-DB logic | Emulator/device flows, real backend | `android/**/src/test/` | `./gradlew testDebugUnitTest :app:testObtainiumDebugUnitTest :app:testFossDebugUnitTest` | `test` job / `android` |
 | MCP end-to-end | The MCP server through a real MCP client: real router + auth/scope middleware + real tokens + real SQLite, driven by the official Go SDK streamable-HTTP client (tool list, scope matrix, write/idempotency/precondition contracts, sensitivity, cross-account, call history) | Tool logic a controllers-level fake already proves | `backend/routes/mcp_e2e_sdk_client_test.go` | `cd backend && go test ./routes -run TestMCPE2E` | `backend-tests` `rest` leg / `backend` |
 | E2E web | Complete user flows through the **shipped** artifact (image + compose + nginx + backend) | Anything reachable in a lower layer | `frontend/e2e/` | `npx playwright test` | `e2e` job / `frontend`+`openapi`+`infra` |
-| E2E Android | Real app on emulator against the real backend; the Playwright analog | JVM-testable logic | `android/app/src/androidTest/` | `:app:connectedObtainiumDebugAndroidTest` (see README-developer.md) | `android-e2e` job / `android`+`openapi`+`infra` |
+| E2E Android | Real app on emulator against the real backend; the Playwright analog | JVM-testable logic | `android/app/src/androidTest/` | `:app:connectedObtainiumDebugAndroidTest` (see README-developer.md) | `android-e2e` (push/nightly) + `android-e2e-smoke` (non-draft PRs touching `android/**`) + `android-e2e-foss` (nightly) |
 | Release/install smoke | Clean install from nothing; misconfiguration diagnostics; startup ordering | Anything presupposing a working install | `backend/cmd/deploysmoke/`, `backend/config/startup_smoke_test.go`, `.github/workflows/deploy-smoke.yml` | `go test ./cmd/deploysmoke/... ./config/...`; `go run ./cmd/deploysmoke` against a fresh `docker compose up` | `deploy-smoke` job / `infra`; also a release-tier gate run against the build-once candidate image ([#1484](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1484), [release-gates.md](release-gates.html#build-once-the-tested-image-is-the-shipped-image-issue-1484)) |
 | Post-publish smoke | The published GHCR image (by digest) boots and serves the same real workflow | A from-source build (that's the row above); pre-publish gating (nothing here can block a tag already pushed; the pre-publish gates are the release battery, which tests the same digest that publishes -- #1484) | `docker-compose.published-smoke.yml`, `.github/workflows/docker-publish.yml` (`post-publish-smoke` job) | `MYCORRHIZAL_IMAGE=<ref>@<digest> docker compose -f docker-compose.published-smoke.yml up -d --wait`; `go run ./cmd/deploysmoke` | `post-publish-smoke` job, every tag push (amd64 **and** arm64 matrix legs, issue #1485) |
 | ARM64 Go suite | `vet` + `go test` (no `-race`, no coverage) of the `rest` and `controllers` legs natively on `ubuntu-24.04-arm`: architecture-sensitive code (build tags, atomics alignment, `unsafe`, seccomp) and `main_test.go`'s host-arch embedded handshake | Race detection and coverage (amd64 owns both); Android's `GOOS=android` cross-compile (`android-tests.yml`'s embedded-server step) | `.github/workflows/arm64-tests.yml` | `cd backend && go test $(go list ./... \| grep -vE 'mycorrhizal/(controllers\|services\|database\|internal/(schemafixture\|propertytest\|largedata\|contactgen))$')` on an arm64 host | `arm64-tests.yml` (release-tier; `rest` leg per backend PR, `controllers` on main/nightly) |
@@ -446,9 +446,16 @@ time-based rule.
   `adb reverse tcp:7300 tcp:7300` + the same with
   `-Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300`
   on a physical device. CI `android-tests.yml` `android-e2e` job is deliberately
-  **off the PR path** (issue #578, B5): push:main + nightly + manual, so an
-  Android PR is gated by Robolectric only and the emulator signal lands
-  post-merge and nightly.
+  **off the full PR path** (issue #578, B5): push:main + nightly + manual, so an
+  Android PR is gated by Robolectric plus a small emulator smoke subset, and
+  the full emulator signal lands post-merge and nightly. Issue #3472 added
+  `android-e2e-smoke`: for a non-draft PR touching `android/**` it runs
+  `LoginListDetailEditTest`, the offline-queue reconnect method of
+  `OfflineSyncE2eTest`, and `DeepLinkE2eTest`, and it feeds the required
+  `Android (Gradle)` aggregator. The nightly `android-e2e-foss` leg also runs
+  the `foss` (F-Droid) flavor on login/list/detail/edit plus the device
+  lifecycle, proving the GMS-free push seam skips registration without
+  crashing.
 - **Skips are gated, not trusted (issue #1483).** A JUnit `Assume` failure is a
   *skip* and a skip reports green, so on this required job it would otherwise be
   a silent loss of coverage. Two mechanisms close that:
@@ -508,17 +515,20 @@ Compose 1.8+ now ships its own ATF integration:
 `android/app/src/androidTest/.../e2e/ComposeA11yChecksTest.kt` calls
 `AndroidComposeTestRule.enableAccessibilityChecks()`, which runs the checks
 from the Compose semantics tree before each action. It is still an
-`@OnDemandA11yScan`, excluded from the instrumented PR gate and run only by the
-manual `android-a11y-scan` dispatch, until its findings are triaged. The
-artifact is taken non-transitively so the project keeps its pinned
-ATF/Guava/annotation graph.
+`@OnDemandA11yScan`, excluded from the instrumented PR gate. The artifact is
+taken non-transitively so the project keeps its pinned ATF/Guava/annotation
+graph.
 
-So it is neither scheduled nor a PR gate. It is kept because it is the cheapest
-way to re-evaluate a future ATF version: a run whose `NOT_RUN` counts collapse
-is the signal that contrast and the node-info checks have become usable. Do not
-schedule it or promote it to a gate until then. Run it from Actions →
-**Android Tests** → *Run workflow* with **run_a11y_scan** ticked (the findings
-and NOT_RUN table go to the job summary), or locally:
+Issue #3472 made the Compose probe **nightly as well as on demand** so its
+findings stay visible and feed the nightly-failure alarm (the workflow was
+already registered there; `nightlyalertcheck` covers the registration). It is
+still **not a merge gate**, and its current findings have not all been triaged:
+the scan needs an API-34+ emulator, which the #3472 implementation did not have.
+The scheduled run is therefore the triage input, not evidence the findings are
+fixed. A run whose `NOT_RUN` counts collapse is also the signal that contrast
+and the node-info checks have become usable for a future ATF version. Run it
+from Actions → **Android Tests** → *Run workflow* with **run_a11y_scan** ticked
+(the findings and NOT_RUN table go to the job summary), or locally:
 
 ```sh
 cd android
@@ -526,7 +536,7 @@ adb reverse tcp:7300 tcp:7300
 ./gradlew :app:connectedObtainiumDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 \
   -Pandroid.testInstrumentationRunnerArguments.requireReferences=true \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.AccessibilitySweepTest
+  -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.ComposeA11yChecksTest
 ```
 
 The class carries `@OnDemandA11yScan`, and the required `android-e2e` jobs pass
