@@ -55,7 +55,7 @@
       "tier": "per-pr",
       "mandatory": true,
       "release_gate": true,
-      "criterion": "`testDebugUnitTest` (libraries) plus the flavor-qualified `:app:testObtainiumDebugUnitTest`/`:app:testFossDebugUnitTest`, `lintDebug` plus `:app:lint{Obtainium,Foss}Debug` with warnings treated as errors (shared `android/lint.xml` exemptions carry reasons), `detekt`, the Compose screenshot goldens match (Roborazzi, `-Proborazzi.test.verify=true` inside the unit-test step, #2534), the flavor-qualified debug assembles all pass, and the release-shaped `benchmark` variant assembles with the embedded server packaged and `mapping.txt` non-empty (#2875)."
+      "criterion": "`testDebugUnitTest` (libraries) plus the flavor-qualified `:app:testObtainiumDebugUnitTest`/`:app:testFossDebugUnitTest`, `lintDebug` plus `:app:lint{Obtainium,Foss}Debug` with warnings treated as errors (shared `android/lint.xml` exemptions carry reasons), `detekt`, the Compose screenshot goldens match (Roborazzi, `-Proborazzi.test.verify=true` inside the unit-test step, #2534), the flavor-qualified debug assembles all pass, the release-shaped `benchmark` variant assembles with the embedded server packaged and `mapping.txt` non-empty (#2875), and the `buildHealth` dependency-analysis gate passes. Runs as four parallel legs (`android-unit`, `android-lint`, `android-analysis`, `android-assemble`) plus, for a non-draft PR touching `android/**`, the `android-e2e-smoke` emulator subset (`LoginListDetailEditTest`, the offline-queue reconnect method of `OfflineSyncE2eTest`, and `DeepLinkE2eTest`); the required `Android (Gradle)` context is an aggregator job that fails if any leg fails."
     },
     {
       "name": "Android E2E (emulator)",

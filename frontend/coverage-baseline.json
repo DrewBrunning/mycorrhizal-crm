@@ -9,8 +9,8 @@
       "branchesTotal": 94
     },
     "src/App.tsx": {
-      "lines": 96.72,
-      "linesTotal": 122,
+      "lines": 96.74,
+      "linesTotal": 123,
       "branches": 94.93,
       "branchesTotal": 79
     },
@@ -74,6 +74,12 @@
       "branches": 88.83,
       "branchesTotal": 224
     },
+    "src/DeviceAuthPage.tsx": {
+      "lines": 95.74,
+      "linesTotal": 47,
+      "branches": 100,
+      "branchesTotal": 22
+    },
     "src/EntitiesPage.tsx": {
       "lines": 91.17,
       "linesTotal": 34,
@@ -93,10 +99,10 @@
       "branchesTotal": 30
     },
     "src/LoginPage.tsx": {
-      "lines": 96.34,
-      "linesTotal": 82,
-      "branches": 93.33,
-      "branchesTotal": 45
+      "lines": 97.59,
+      "linesTotal": 83,
+      "branches": 95.83,
+      "branchesTotal": 48
     },
     "src/MapPage.tsx": {
       "lines": 100,
@@ -355,6 +361,12 @@
       "linesTotal": 14,
       "branches": 100,
       "branchesTotal": 12
+    },
+    "src/api/deviceAuth.ts": {
+      "lines": 94.11,
+      "linesTotal": 17,
+      "branches": 95,
+      "branchesTotal": 20
     },
     "src/api/deviceGrants.ts": {
       "lines": 100,
@@ -617,7 +629,7 @@
     "src/api/systemEvents.ts": {
       "lines": 100,
       "linesTotal": 15,
-      "branches": 94.44,
+      "branches": 100,
       "branchesTotal": 18
     },
     "src/api/systemStatus.ts": {
@@ -681,7 +693,7 @@
       "branchesTotal": 0
     },
     "src/auth.ts": {
-      "lines": 99.03,
+      "lines": 100,
       "linesTotal": 104,
       "branches": 100,
       "branchesTotal": 76
@@ -1421,7 +1433,7 @@
     "src/components/NetworkGraph.tsx": {
       "lines": 79.28,
       "linesTotal": 169,
-      "branches": 58.82,
+      "branches": 58.08,
       "branchesTotal": 136
     },
     "src/components/NetworkLegend.tsx": {
@@ -1550,11 +1562,17 @@
       "branches": 97.5,
       "branchesTotal": 40
     },
+    "src/components/PasskeyEnrollmentOffer.tsx": {
+      "lines": 90.9,
+      "linesTotal": 33,
+      "branches": 62.96,
+      "branchesTotal": 27
+    },
     "src/components/PasskeySettings.tsx": {
       "lines": 100,
-      "linesTotal": 125,
-      "branches": 89.65,
-      "branchesTotal": 87
+      "linesTotal": 116,
+      "branches": 89.15,
+      "branchesTotal": 83
     },
     "src/components/PersonalInfoDialog.tsx": {
       "lines": 100,
@@ -1707,10 +1725,10 @@
       "branchesTotal": 28
     },
     "src/components/SecondFactorProofDialog.tsx": {
-      "lines": 88.88,
-      "linesTotal": 9,
-      "branches": 87.5,
-      "branchesTotal": 16
+      "lines": 93.75,
+      "linesTotal": 16,
+      "branches": 93.33,
+      "branchesTotal": 30
     },
     "src/components/ServerStartingGate.tsx": {
       "lines": 100,
@@ -1865,7 +1883,7 @@
     "src/components/sourceImport/SourceImportLossReport.tsx": {
       "lines": 100,
       "linesTotal": 14,
-      "branches": 83.33,
+      "branches": 100,
       "branchesTotal": 6
     },
     "src/components/sourceImport/SourceImportProgress.tsx": {
@@ -2218,9 +2236,9 @@
     },
     "src/hooks/useFocusClearance.ts": {
       "lines": 100,
-      "linesTotal": 23,
-      "branches": 90,
-      "branchesTotal": 20
+      "linesTotal": 28,
+      "branches": 92.3,
+      "branchesTotal": 26
     },
     "src/hooks/useGeoPulse.ts": {
       "lines": 100,
@@ -2504,6 +2522,12 @@
       "branches": 100,
       "branchesTotal": 8
     },
+    "src/passkeyOffer.ts": {
+      "lines": 88.46,
+      "linesTotal": 26,
+      "branches": 50,
+      "branchesTotal": 10
+    },
     "src/pushSubscription.ts": {
       "lines": 100,
       "linesTotal": 34,
@@ -2536,9 +2560,9 @@
     },
     "src/serviceWorkerRegistration.ts": {
       "lines": 100,
-      "linesTotal": 39,
+      "linesTotal": 41,
       "branches": 100,
-      "branchesTotal": 28
+      "branchesTotal": 30
     },
     "src/serviceWorkerUpdates.ts": {
       "lines": 100,
@@ -2553,27 +2577,27 @@
       "branchesTotal": 18
     },
     "src/staleClient/detector.ts": {
-      "lines": 90,
+      "lines": 100,
       "linesTotal": 100,
-      "branches": 76,
+      "branches": 94,
       "branchesTotal": 50
     },
     "src/staleClient/dirty.ts": {
       "lines": 100,
       "linesTotal": 16,
-      "branches": 83.33,
+      "branches": 100,
       "branchesTotal": 6
     },
     "src/staleClient/reload.ts": {
-      "lines": 93.75,
+      "lines": 95.83,
       "linesTotal": 48,
       "branches": 92.3,
       "branchesTotal": 26
     },
     "src/staleClient/version.ts": {
-      "lines": 97.67,
+      "lines": 100,
       "linesTotal": 43,
-      "branches": 86.2,
+      "branches": 100,
       "branchesTotal": 58
     },
     "src/test/fakeCaches.ts": {
@@ -2584,9 +2608,9 @@
     },
     "src/test/mswServer.ts": {
       "lines": 100,
-      "linesTotal": 28,
+      "linesTotal": 37,
       "branches": 100,
-      "branchesTotal": 13
+      "branchesTotal": 28
     },
     "src/testSupport/a11y.ts": {
       "lines": 100,
@@ -2830,9 +2854,9 @@
     },
     "src/utils/importReportCsv.ts": {
       "lines": 100,
-      "linesTotal": 13,
+      "linesTotal": 15,
       "branches": 100,
-      "branchesTotal": 11
+      "branchesTotal": 13
     },
     "src/utils/importWarning.ts": {
       "lines": 100,

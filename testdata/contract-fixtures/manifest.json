@@ -1,0 +1,26 @@
+{
+  "fixtures": [
+    "contacts-list.json",
+    "contact-counts.json",
+    "contact-detail.json",
+    "dashboard.json",
+    "contact-notes.json",
+    "activities-list.json",
+    "contact-reminders.json",
+    "relationship-edges-list.json",
+    "life-events-list.json",
+    "circles-list.json",
+    "tags-list.json",
+    "occasion-events-list.json",
+    "health.json",
+    "health-embedded.json",
+    "error-validation.json",
+    "error-lockout-429.json",
+    "error-412.json",
+    "search.json",
+    "graph.json",
+    "graph-connections.json",
+    "households-list.json",
+    "entities-list.json"
+  ]
+}

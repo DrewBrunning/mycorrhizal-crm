@@ -14,7 +14,7 @@ This page says what accessibility standard Mycorrhizal aims for, what each colou
 
 **Android.** The Android app conforms to **WCAG 2.2 level AA**, applied through [WCAG2ICT](https://www.w3.org/TR/wcag2ict-22/), which adapts the criteria to non-web software; the same report covers it. The app uses the same colour themes and contrast tiers as the web app, and each theme's palette is checked against its tier's contrast floors. What is checked automatically:
 
-- An on-demand accessibility probe (`ComposeA11yChecksTest`, Android 14+) runs the Accessibility Test Framework's checks over the dashboard, a contact's detail and Settings in the Mycorrhizal, Gentian and Inkcap themes, and fails on a missing label. It also measures the contrast of the text it can see on screen against the theme tier's text floor.
+- A nightly accessibility probe (`ComposeA11yChecksTest`, Android 14+, also runnable on demand) runs the Accessibility Test Framework's checks over the dashboard, a contact's detail and Settings in the Mycorrhizal, Gentian and Inkcap themes, and fails on a missing label. It also measures the contrast of the text it can see on screen against the theme tier's text floor. It is a probe, not a merge gate: its findings surface through the nightly failure alert.
 - Every theme has a rendered screenshot in light and dark mode, so contrast is looked at, not only computed.
 - Layouts are screenshot-tested at font scales 1.0 and 2.0.
 

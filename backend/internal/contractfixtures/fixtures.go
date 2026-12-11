@@ -29,6 +29,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
@@ -78,6 +80,36 @@ var Pinned = []Pin{
 	{Filename: "error-validation.json", Method: "PUT", Path: "/contacts/{id}", Status: "400"},
 	{Filename: "error-lockout-429.json", Method: "POST", Path: "/login", Status: "429"},
 	{Filename: "error-412.json", Method: "PUT", Path: "/contacts/{id}", Status: "412"},
+	// Search, graph, households and entities (issue #3508): composite responses
+	// whose collection keys a client reads without a null guard.
+	{Filename: "search.json", Method: "GET", Path: "/search", Status: "200"},
+	{Filename: "graph.json", Method: "GET", Path: "/graph", Status: "200"},
+	{Filename: "graph-connections.json", Method: "GET", Path: "/graph/connections", Status: "200"},
+	{Filename: "households-list.json", Method: "GET", Path: "/households", Status: "200"},
+	{Filename: "entities-list.json", Method: "GET", Path: "/entities", Status: "200"},
+}
+
+// ManifestFilename is the generated index of every pinned fixture. The web
+// contract suite reads it to fail a generated fixture that has no consumer
+// (issue #3508), and the backend drift test keeps it in sync with Pinned.
+const ManifestFilename = "manifest.json"
+
+// Manifest returns the JSON index of Pinned. Unlike the response fixtures it
+// is not derived from the OpenAPI examples — it lists the generator's own
+// registry so a consumer can assert it covers every generated file.
+func Manifest() []byte {
+	var b strings.Builder
+	b.WriteString("{\n  \"fixtures\": [\n")
+	for i, pin := range Pinned {
+		b.WriteString("    ")
+		b.WriteString(strconv.Quote(pin.Filename))
+		if i < len(Pinned)-1 {
+			b.WriteString(",")
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("  ]\n}\n")
+	return []byte(b.String())
 }
 
 // FixturesDir is the shared checked-in fixture directory, repo-relative.
