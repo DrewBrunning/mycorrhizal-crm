@@ -20072,6 +20072,11 @@
           "required": false
         },
         {
+          "name": "target_id",
+          "type": "integer",
+          "required": false
+        },
+        {
           "name": "target_name",
           "type": "string",
           "required": false
@@ -20086,6 +20091,11 @@
     {
       "name": "GraphChainStep",
       "properties": [
+        {
+          "name": "contact_id",
+          "type": "integer",
+          "required": false
+        },
         {
           "name": "contact_name",
           "type": "string",

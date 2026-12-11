@@ -8688,6 +8688,37 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/HouseholdMember"
+              example:
+                households:
+                  - id: 5f0c2a1e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                    created_at: "2026-08-21T00:08:50Z"
+                    updated_at: "2026-08-21T00:08:50Z"
+                    name: The Fixture Family
+                    type: family_unit
+                    address:
+                      components:
+                        - kind: locality
+                          value: Springfield
+                      full: 742 Evergreen Terrace, Springfield
+                total: 1
+                next_cursor: ""
+                limit: 25
+                sync:
+                  mode: full_resync
+                  incremental:
+                    - contacts
+                    - notes
+                  full_resync:
+                    - households
+                    - circles
+                members:
+                  - id: 3
+                    created_at: "2026-08-21T00:08:50Z"
+                    updated_at: "2026-08-21T00:08:50Z"
+                    household_id: 5f0c2a1e-8b3d-4c6a-9e2f-1a2b3c4d5e6f
+                    member_vcard_uid: 458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f
+                    role: adult
+                    since: "2020-01-01"
     post:
       summary: Create a household
       operationId: createHousehold
@@ -9381,6 +9412,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EntityListResponse"
+              example:
+                entities:
+                  - id: 7b1e0c52-5d8a-4f7e-9a51-2f3c4d5e6f70
+                    kind: organisation
+                    name: Fixture Org
+                    core:
+                      organization:
+                        name: Fixture Org
+                        units:
+                          - Research
+                      url: https://example.com/fixture-org
+                      notes: Contract fixture entity
+                    sensitivity: normal
+                    revision: 1
+                    link_count: 2
+                    created_at: "2026-08-21T00:08:52Z"
+                    updated_at: "2026-08-21T00:08:52Z"
+                  - id: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                    kind: place
+                    name: Fixture Park
+                    core:
+                      address:
+                        components:
+                          - kind: locality
+                            value: Springfield
+                        full: Fixture Park, Springfield
+                      notes: Contract fixture place
+                    sensitivity: private
+                    revision: 2
+                    link_count: 0
+                    created_at: "2026-08-21T00:08:53Z"
+                    updated_at: "2026-08-21T00:08:53Z"
+                next_cursor: ""
+                limit: 25
         "400":
           description: Invalid kind, sensitivity or cursor.
           content:
@@ -13651,6 +13716,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GraphResponse"
+              example:
+                nodes:
+                  - id: c-11
+                    type: contact
+                    label: Fixture Primary
+                    photo_thumbnail: https://example.com/thumb.jpg
+                    circles:
+                      - contract-fixture-circle
+                    health_score: 72
+                    health_band: moss
+                    deceased: false
+                  - id: c-12
+                    type: contact
+                    label: Fixture Sibling
+                    circles: []
+                    health_score: null
+                    health_band: chanterelle
+                  - id: a-2
+                    type: activity
+                    label: Fixture activity
+                edges:
+                  - id: e-1
+                    source: c-11
+                    target: c-12
+                    type: relationship
+                    label: sibling
+                  - id: e-2
+                    source: c-11
+                    target: a-2
+                    type: activity
+                    label: Fixture activity
+                scoped: true
+                from_vcard_uid: 458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f
+                depth: 2
+                entity_nodes:
+                  - id: e-7b1e0c52-5d8a-4f7e-9a51-2f3c4d5e6f70
+                    kind: organisation
+                    label: Fixture Org
+                entity_edges:
+                  - id: ee-1
+                    source: c-11
+                    target: e-7b1e0c52-5d8a-4f7e-9a51-2f3c4d5e6f70
+                    role: employee
         "500":
           content:
             application/json:
@@ -13702,6 +13810,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GraphConnectionsResponse"
+              example:
+                from_vcard_uid: 458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f
+                from_name: Fixture Primary
+                depth: 3
+                chains:
+                  - target_id: 12
+                    target_vcard_uid: 0836c948-4c37-4ac8-bb27-358936e6b67c
+                    target_name: Fixture Sibling
+                    depth: 1
+                    steps:
+                      - contact_id: 12
+                        contact_vcard_uid: 0836c948-4c37-4ac8-bb27-358936e6b67c
+                        contact_name: Fixture Sibling
+                        relation: sibling_of
+                    health_score: 82
+                    health_band: moss
+                    deceased: false
+                  - target_id: 13
+                    target_vcard_uid: 6a1d2c3b-4e5f-4a7b-8c9d-0e1f2a3b4c5d
+                    target_name: Fixture Nephew
+                    depth: 2
+                    steps:
+                      - contact_id: 12
+                        contact_vcard_uid: 0836c948-4c37-4ac8-bb27-358936e6b67c
+                        contact_name: Fixture Sibling
+                        relation: sibling_of
+                      - contact_id: 13
+                        contact_vcard_uid: 6a1d2c3b-4e5f-4a7b-8c9d-0e1f2a3b4c5d
+                        contact_name: Fixture Nephew
+                        relation: child_of
+                    health_score: null
+                    health_band: chanterelle
         "400":
           description: Missing/invalid from, or depth out of range.
           content:
@@ -13759,6 +13899,69 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SearchResult"
+              example:
+                query: Fixture
+                resolved_relation: sibling_of
+                contacts:
+                  - id: 11
+                    uid: 458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f
+                    firstname: Fixture
+                    lastname: Primary
+                    nickname: Fi
+                    fn: Fixture Primary
+                    primary_email: fixture.primary@example.com
+                    primary_phone: "+1 555 0100"
+                    birthday: "1990-05-15"
+                    org: Fixture Org
+                    photo: https://example.com/photo.jpg
+                    photo_thumbnail: https://example.com/thumb.jpg
+                    archived: false
+                    snippet: Fixture Primary
+                    matched_on:
+                      - name
+                      - email
+                    matched_field: Nickname
+                    matched_field_sensitivity: normal
+                    excerpt: Fixture
+                notes:
+                  - id: 2
+                    content: Contract fixture note
+                    date: "2026-08-20T18:00:00Z"
+                    contact_id: 11
+                    contact_name: Fixture Primary
+                    snippet: Contract fixture
+                  - id: 3
+                    content: Unfiled fixture note
+                    date: "2026-08-20T19:00:00Z"
+                    contact_id: null
+                    snippet: Unfiled fixture
+                activities:
+                  - id: 2
+                    title: Fixture activity
+                    description: Coffee with the fixture contact
+                    location: Fixture Cafe
+                    date: "2026-08-20T18:00:00Z"
+                    type: meeting
+                    uuid: 56c3cf8a-2c2e-4e9d-a5c4-fa0081de1d32
+                    snippet: Fixture activity
+                entities:
+                  - id: 7b1e0c52-5d8a-4f7e-9a51-2f3c4d5e6f70
+                    kind: organisation
+                    name: Fixture Org
+                    sensitivity: normal
+                    matched_on:
+                      - name
+                    matched_field: Name
+                    matched_field_sensitivity: normal
+                    excerpt: Fixture Org
+                  - id: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                    kind: place
+                    name: Fixture Park
+                    sensitivity: private
+                    matched_on:
+                      - custom_field
+                    matched_field: Nearby park
+                    matched_field_sensitivity: private
         "400":
           description: Missing q or invalid limit.
           content:
@@ -23140,6 +23343,7 @@ components:
         anchor. Steps[0] is the first hop away from the anchor; each step's
         relation is what the NEXT contact is to the PREVIOUS.
       properties:
+        target_id: { type: integer, description: "The target contact's numeric id (alongside its stable VCardUID)." }
         target_vcard_uid: { type: string, format: uuid }
         target_name: { type: string }
         depth: { type: integer }
@@ -23153,6 +23357,7 @@ components:
     GraphChainStep:
       type: object
       properties:
+        contact_id: { type: integer, description: "The step contact's numeric id." }
         contact_vcard_uid: { type: string, format: uuid }
         contact_name: { type: string }
         relation: { type: string, description: "Display relation token (inverse already applied when the hop walked against the stored edge direction)." }

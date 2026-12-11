@@ -26,6 +26,13 @@ bug class (null-vs-absent, required-field crashes) this pins.
 - `error-lockout-429.json` — the account-lockout `429` body (`POST /api/v1/login`)
 - `error-412.json` — the stale-`If-Match` `412` envelope
   (`PUT /api/v1/contacts/:id`)
+- Search, graph, households and entities (issue #3508): `search.json`
+  (`GET /search`), `graph.json` (`GET /graph`), `graph-connections.json`
+  (`GET /graph/connections`), `households-list.json` (`GET /households`),
+  `entities-list.json` (`GET /entities`)
+- `manifest.json` — the generated index of every pinned fixture filename. It
+  is not a response example; the web contract suite reads it to fail a
+  generated fixture that has no consumer.
 
 The field-level shape (required vs optional, nullability, enums) of these and
 every other schema is also checked at compile time: `backend/cmd/gentsapi`

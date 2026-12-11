@@ -42,6 +42,24 @@ func TestGenerateDerivesAllPinnedFixturesFromTheSpec(t *testing.T) {
 	}
 }
 
+// TestManifestListsEveryPinnedFixture proves the generated index covers the
+// registry in order, so a consumer can use it to fail a fixture with no
+// consumer (issue #3508).
+func TestManifestListsEveryPinnedFixture(t *testing.T) {
+	body := Manifest()
+
+	var manifest struct {
+		Fixtures []string `json:"fixtures"`
+	}
+	require.NoError(t, json.Unmarshal(body, &manifest))
+	require.Len(t, manifest.Fixtures, len(Pinned))
+	for i, pin := range Pinned {
+		require.Equal(t, pin.Filename, manifest.Fixtures[i])
+	}
+
+	require.Equal(t, body, Manifest(), "Manifest must be deterministic")
+}
+
 // TestLoadValidatesTheSpec proves Load rejects a document the spec's own
 // validator rejects, so the generator never emits fixtures from a broken
 // spec. Two failure classes: an unreadable/malformed file (fails at load) and
