@@ -1,0 +1,1 @@
+- **Yearless birthdays keep their month and day when synced with an iPhone** ([#3439](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3439)): a birthday without a year is now sent in the form iOS Contacts understands, so it is no longer rewritten to a bogus year-2 date on the next sync.

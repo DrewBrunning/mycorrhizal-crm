@@ -242,7 +242,7 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 		switch ann.Kind {
 		case "birth":
 			if val != "" {
-				card.SetValue(PropBday, val)
+				setBirthday(card, ann.Date, val)
 			}
 			if ann.Date.Timestamp != nil {
 				// vCard 3.0 BDAY is a DATE-AND-OR-TIME text but this exporter
@@ -1003,10 +1003,47 @@ func ungroupedFields(fields []*vcard.Field) []*vcard.Field {
 	return out
 }
 
+// appleOmitYearSentinel is the placeholder year Apple Contacts writes for a
+// yearless birthday: BDAY;X-APPLE-OMIT-YEAR=1604:1604-MM-DD (issue #3439).
+// vCard 3.0 has no yearless date, and iOS reads the plain --MM-DD form as
+// year 2, then writes 0002-01-24 back on its next PUT. 1604 is a leap year,
+// so 02-29 stays representable.
+const (
+	appleOmitYearParam    = "X-APPLE-OMIT-YEAR"
+	appleOmitYearSentinel = 1604
+)
+
+// setBirthday writes BDAY, using Apple's yearless form for a month+day date
+// with no year. Every other date keeps the plain value.
+func setBirthday(card vcard.Card, d contactmodel.AnniversaryDate, val string) {
+	f := &vcard.Field{Value: val}
+	if p := d.Partial; p != nil && p.Year == nil && p.Month != nil && p.Day != nil {
+		f.Value = fmt.Sprintf("%04d-%02d-%02d", appleOmitYearSentinel, *p.Month, *p.Day)
+		f.Params = vcard.Params{}
+		f.Params.Set(appleOmitYearParam, strconv.Itoa(appleOmitYearSentinel))
+	}
+	card.Set(PropBday, f)
+}
+
+// applyAppleOmitYear turns a BDAY whose X-APPLE-OMIT-YEAR parameter equals the
+// value's own year back into a yearless date. A differing year is a real date
+// (Apple only sets the parameter to the placeholder it wrote), and a bare
+// 1604-MM-DD without the parameter is also a real date.
+func applyAppleOmitYear(f *vcard.Field, d contactmodel.AnniversaryDate) contactmodel.AnniversaryDate {
+	omit := strings.TrimSpace(f.Params.Get(appleOmitYearParam))
+	if omit == "" || d.Partial == nil || d.Partial.Year == nil || d.Partial.Month == nil || d.Partial.Day == nil {
+		return d
+	}
+	if y, err := strconv.Atoi(omit); err != nil || y != *d.Partial.Year {
+		return d
+	}
+	return contactmodel.AnniversaryDate{Partial: &contactmodel.PartialDate{Month: d.Partial.Month, Day: d.Partial.Day}}
+}
+
 func importAnniversaries(card vcard.Card, rec *contactmodel.Record) {
-	if v := card.Value(PropBday); v != "" {
+	if f := card.Get(PropBday); f != nil && f.Value != "" {
 		rec.Card.Anniversaries = append(rec.Card.Anniversaries, contactmodel.Anniversary{
-			Kind: "birth", Date: parseDatePartial(v),
+			Kind: "birth", Date: applyAppleOmitYear(f, parseDatePartial(f.Value)),
 		})
 	}
 	for _, f := range card[PropXAnniversary] {
