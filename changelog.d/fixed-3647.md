@@ -1,0 +1,1 @@
+- **Android search finds contacts by custom-field value** ([#3647](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3647)): a contact that matches only through a custom field now appears in the contact list, with the field name and an excerpt, instead of "No contacts match".

@@ -10,13 +10,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Issue #3360 / #3418: a search row for a contact whose normal custom-field value matches names the
- * matched field and excerpts the value. Seeded through the API.
- *
- * The contact's surname carries the token too. The Android list is fed by `GET /contacts?search=`,
- * which does not search custom-field values; `GET /search` only annotates rows already in the list
- * (ContactListViewModel.customFieldMatchByContact). A contact matching *only* by a custom field is
- * therefore not listed yet, so this test cannot seed one.
+ * Issue #3360 / #3418 / #3647: a search that only matches a normal custom-field value still
+ * surfaces the contact, and its row names the matched field and excerpts the value. Seeded
+ * through the API; the contact's name deliberately does not contain the search token, so the
+ * custom-field hit is the only explanation for the row.
  */
 @RunWith(AndroidJUnit4::class)
 class CustomFieldSearchE2eTest : E2eBaseTest() {
@@ -25,7 +22,7 @@ class CustomFieldSearchE2eTest : E2eBaseTest() {
     private val key = "e2e_search_${System.nanoTime()}"
     private val token = "Quokka${System.nanoTime()}"
     private val given = uniqueName("Search")
-    private val surname = token
+    private val surname = "Subject"
     private val displayName = "$given $surname"
 
     private lateinit var definition: E2eBackend.SeedFieldDefinition

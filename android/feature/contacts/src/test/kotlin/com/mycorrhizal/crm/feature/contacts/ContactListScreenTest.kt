@@ -1695,6 +1695,36 @@ class ContactListScreenTest {
         composeTestRule.onAllNodesWithText("Matched on", substring = true).assertCountEquals(0)
     }
 
+    // #3647: GET /contacts?search= cannot return a contact found only by a custom-field value.
+    @Test
+    fun `a contact found only by a custom field is listed with its match`() {
+        setContent(
+            ContactListUiState(
+                isLoading = false,
+                searchQuery = "hogwarts",
+                contacts = emptyList(),
+                searchResult = SearchResult(
+                    query = "hogwarts",
+                    contacts = listOf(
+                        SearchContactHit(
+                            id = 21,
+                            firstname = "Quinn",
+                            lastname = "Quokka",
+                            matchedOn = listOf("custom_field"),
+                            matchedField = "School",
+                            matchedFieldSensitivity = "normal",
+                            excerpt = "Hogwarts"
+                        )
+                    )
+                )
+            )
+        )
+        composeTestRule.onNodeWithText("Quinn Quokka").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Matched in School").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("No contacts match", substring = true)
+            .assertCountEquals(0)
+    }
+
     @Test
     fun `a private custom field match shows the label and never a value`() {
         setContent(
