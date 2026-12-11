@@ -254,6 +254,9 @@ fun ContactListScreenContent(
     val customFieldByContact = remember(uiState.searchResult, uiState.searchQuery) {
         uiState.customFieldMatchByContact()
     }
+    // #3647: the loaded rows plus contacts found only by a custom-field value. Pagination
+    // (`lastContactIndex` below) deliberately stays on the loaded rows.
+    val visibleContacts = remember(uiState) { uiState.visibleContacts() }
     // M23: inline bulk-selection mode (web parity). The selection *set* lives in the
     // ViewModel so filter changes can clear it; this flag is pure screen chrome.
     var selectMode by rememberSaveable { mutableStateOf(false) }
@@ -547,12 +550,12 @@ fun ContactListScreenContent(
                         )
                     }
                     when {
-                        uiState.isLoading && uiState.contacts.isEmpty() -> item {
+                        uiState.isLoading && visibleContacts.isEmpty() -> item {
                             LoadingSkeleton(modifier = Modifier.testTag("contact-list-loading"))
                         }
 
                         // #2614: a query that matched nothing is not the onboarding state.
-                        uiState.contacts.isEmpty() && uiState.error == null &&
+                        visibleContacts.isEmpty() && uiState.error == null &&
                             uiState.searchQuery.isNotBlank() -> item {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -572,7 +575,7 @@ fun ContactListScreenContent(
                             }
                         }
 
-                        uiState.contacts.isEmpty() && uiState.error == null -> item {
+                        visibleContacts.isEmpty() && uiState.error == null -> item {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.fillMaxWidth().padding(24.dp)
@@ -608,7 +611,7 @@ fun ContactListScreenContent(
 
                         // With nothing to list (and no saved rows to fall back on) a failed
                         // load is the shared ErrorState; Retry re-runs the load.
-                        uiState.contacts.isEmpty() && uiState.error != null -> item {
+                        visibleContacts.isEmpty() && uiState.error != null -> item {
                             ErrorState(error = uiState.error, onRetry = onRefresh)
                         }
 
@@ -618,7 +621,7 @@ fun ContactListScreenContent(
                                 // default alphabetical order (grouped by the
                                 // same lastname-else-firstname key the server
                                 // sorts on).
-                                uiState.contacts.groupBy(
+                                visibleContacts.groupBy(
                                     ::contactSectionLetter
                                 ).forEach { (letter, rows) ->
                                     stickyHeader(key = "header-$letter") {
@@ -637,7 +640,7 @@ fun ContactListScreenContent(
                                 }
                             } else {
                                 items(
-                                    uiState.contacts,
+                                    visibleContacts,
                                     key = { it.id }
                                 ) { contact -> contactRow(contact) }
                             }
@@ -736,7 +739,7 @@ fun ContactListScreenContent(
         BulkMergePrimaryDialog(
             candidates = selectedIds.map { id ->
                 id to (
-                    uiState.contacts.firstOrNull { it.id == id }?.displayName.orEmpty()
+                    visibleContacts.firstOrNull { it.id == id }?.displayName.orEmpty()
                     )
             },
             onContinue = { primary ->

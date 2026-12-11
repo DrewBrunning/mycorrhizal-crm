@@ -134,6 +134,51 @@ data class ContactListUiState(
         return result.matchedOnByContactId()
     }
 
+    /**
+     * The rows to render: the loaded [contacts], plus (#3647) contacts whose only match for the
+     * current query is a custom-field value. `GET /contacts?search=` does not search those, so
+     * without this a contact found that way — which `GET /search` reports with its match
+     * label — was missing from the list entirely.
+     *
+     * Only displayable custom-field hits qualify (a secret match is never reported, a private
+     * one is label-only), and only when the `/search` answer is for the query now in the box.
+     * Each active filter must still hold for the hit; a circle filter cannot be checked against
+     * a search hit, so it suppresses the extra rows. Under the name sort they are placed by
+     * name; under the other sorts the server's order cannot be reproduced, so they follow the
+     * loaded rows.
+     */
+    fun visibleContacts(): List<ContactSummary> {
+        val result = searchResult ?: return contacts
+        if (searchQuery.isBlank() || result.query?.trim() != searchQuery.trim()) return contacts
+        if (circleFilter != null) return contacts
+        val loaded = contacts.mapTo(HashSet()) { it.id }
+        val extras = result.contacts
+            .filter { hit ->
+                hit.id != 0 &&
+                    hit.id !in loaded &&
+                    hit.customFieldMatch() != null &&
+                    (includeArchived || !hit.archived) &&
+                    (!includeFavorites || hit.isFavorite) &&
+                    (
+                        !hasContactInfo || !hit.primaryEmail.isNullOrBlank() ||
+                            !hit.primaryPhone.isNullOrBlank()
+                        )
+            }
+            .map { it.toSummary() }
+            .distinctBy { it.id }
+        if (extras.isEmpty()) return contacts
+        if (sort != ContactSort.NAME) return contacts + extras
+        val merged = contacts.toMutableList()
+        for (extra in extras.sortedBy { it.displayName.lowercase() }) {
+            val at = merged.indexOfFirst {
+                it.displayName.lowercase() >
+                    extra.displayName.lowercase()
+            }
+            if (at < 0) merged.add(extra) else merged.add(at, extra)
+        }
+        return merged
+    }
+
     /** #3360: the custom field each row matched; same stale-query guard as [matchedOnByContact]. */
     fun customFieldMatchByContact(): Map<Int, CustomFieldMatch> {
         val result = searchResult ?: return emptyMap()
