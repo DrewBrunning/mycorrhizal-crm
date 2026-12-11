@@ -43,7 +43,7 @@ func routerForUser(db *gorm.DB, userID uint) *gin.Engine {
 func TestListWebhooks(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks", ListWebhooks)
@@ -67,7 +67,7 @@ func TestListWebhooks(t *testing.T) {
 func TestListWebhooksDeliveryHealth(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks", ListWebhooks)
@@ -120,7 +120,7 @@ func TestListWebhooksDeliveryHealth(t *testing.T) {
 func TestCreateWebhook(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/webhooks", withValidated(func() any { return &models.WebhookInput{} }), CreateWebhook)
@@ -147,7 +147,7 @@ func TestCreateWebhook(t *testing.T) {
 	assert.NotNil(t, resp["id"])
 
 	var count int64
-	db.Model(&models.Webhook{}).Where("user_id = ?", user.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Webhook{}).Where("user_id = ?", user.ID).Count(&count).Error)
 	assert.Equal(t, int64(1), count)
 }
 
@@ -159,7 +159,7 @@ func TestCreateWebhook(t *testing.T) {
 func TestCreateWebhook_TooManyEventTokens(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	// The real ValidateJSONMiddleware (not withValidated) so the max=16
@@ -186,7 +186,7 @@ func TestCreateWebhook_TooManyEventTokens(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code, "an Events array beyond the token count must be rejected")
 
 	var count int64
-	db.Model(&models.Webhook{}).Where("user_id = ?", user.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Webhook{}).Where("user_id = ?", user.ID).Count(&count).Error)
 	assert.Zero(t, count, "the over-limit webhook must not be persisted")
 }
 
@@ -199,7 +199,7 @@ func TestCreateWebhook_TooManyEventTokens(t *testing.T) {
 func TestCreateWebhookInactive(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/webhooks", withValidated(func() any { return &models.WebhookInput{} }), CreateWebhook)
@@ -230,7 +230,7 @@ func TestCreateWebhookInactive(t *testing.T) {
 func TestCreateWebhookLimit(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/webhooks", withValidated(func() any { return &models.WebhookInput{} }), CreateWebhook)
@@ -263,7 +263,7 @@ func TestCreateWebhookLimit(t *testing.T) {
 func TestGetWebhook(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks/:id", GetWebhook)
@@ -284,7 +284,7 @@ func TestGetWebhook(t *testing.T) {
 func TestGetWebhookNotFound(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks/:id", GetWebhook)
@@ -299,7 +299,7 @@ func TestGetWebhookNotFound(t *testing.T) {
 func TestUpdateWebhook(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.PUT("/webhooks/:id", withValidated(func() any { return &models.WebhookInput{} }), UpdateWebhook)
@@ -330,7 +330,7 @@ func TestUpdateWebhook(t *testing.T) {
 func TestDeleteWebhook(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.DELETE("/webhooks/:id", DeleteWebhook)
@@ -362,7 +362,7 @@ func TestTestWebhook(t *testing.T) {
 
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/webhooks/:id/test", TestWebhook)
@@ -383,7 +383,7 @@ func TestTestWebhook(t *testing.T) {
 func TestGetWebhookDeliveries(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/webhooks/:id/deliveries", GetWebhookDeliveries)
@@ -406,7 +406,7 @@ func TestGetWebhookDeliveries(t *testing.T) {
 func TestWebhookUserIsolation(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user1 models.User
-	db.First(&user1)
+	require.NoError(t, db.First(&user1).Error)
 
 	user2 := models.User{Username: "other", Password: "pass", Email: "other@example.com"}
 	require.NoError(t, db.Create(&user2).Error)

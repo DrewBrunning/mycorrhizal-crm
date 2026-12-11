@@ -20,7 +20,7 @@ func TestCreateReminder(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.Reminder{} }), CreateReminder)
 
 	// Helper for bool pointers
@@ -62,7 +62,7 @@ func TestGetReminder(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/reminders/:id", GetReminder)
 
 	// Helper for bool pointers
@@ -102,7 +102,7 @@ func TestUpdateReminder(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.PUT("/reminders/:id", withValidated(func() any { return &models.Reminder{} }), UpdateReminder)
 
 	// Helper for bool pointers
@@ -158,7 +158,7 @@ func TestDeleteReminder(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.DELETE("/reminders/:id", DeleteReminder)
 
 	// Helper for bool pointers
@@ -205,7 +205,7 @@ func TestGetRemindersForContact(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts/:id/reminders", GetRemindersForContact)
 
 	// Helper for bool pointers
@@ -257,7 +257,7 @@ func TestGetAllReminders(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/reminders", GetAllReminders)
 
 	// Helper for bool pointers
@@ -311,7 +311,7 @@ func TestGetUpcomingReminders_ReturnsAtLeastFiveWhenFewDueSoon(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/reminders/upcoming", GetUpcomingReminders)
 
 	boolPtr := func(b bool) *bool { return &b }
@@ -370,7 +370,7 @@ func TestGetUpcomingReminders_ReturnsAllWhenManyDueSoon(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/reminders/upcoming", GetUpcomingReminders)
 
 	boolPtr := func(b bool) *bool { return &b }
@@ -420,7 +420,7 @@ func TestCompleteReminder_OnceDeletesAndRecordsCompletion(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.PATCH("/reminders/:id/complete", CompleteReminder)
 
 	boolPtr := func(b bool) *bool { return &b }
@@ -455,7 +455,7 @@ func TestCompleteReminder_OnceDeletesAndRecordsCompletion(t *testing.T) {
 
 	// A completion record should have been created for the timeline.
 	var completions []models.ReminderCompletion
-	db.Where("reminder_id = ?", reminder.ID).Find(&completions)
+	require.NoError(t, db.Where("reminder_id = ?", reminder.ID).Find(&completions).Error)
 	if assert.Len(t, completions, 1) {
 		assert.Equal(t, user.ID, completions[0].UserID)
 		assert.Equal(t, contact.ID, completions[0].ContactID)
@@ -467,7 +467,7 @@ func TestCompleteReminder_RecurringReschedulesAndKeepsRecord(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.PATCH("/reminders/:id/complete", CompleteReminder)
 
 	boolPtr := func(b bool) *bool { return &b }
@@ -507,7 +507,7 @@ func TestCompleteReminder_RecurringReschedulesAndKeepsRecord(t *testing.T) {
 
 	// A completion record should still be created for the timeline.
 	var completions []models.ReminderCompletion
-	db.Where("reminder_id = ?", reminder.ID).Find(&completions)
+	require.NoError(t, db.Where("reminder_id = ?", reminder.ID).Find(&completions).Error)
 	assert.Len(t, completions, 1)
 }
 
@@ -515,7 +515,7 @@ func TestCompleteReminder_SkipDoesNotCreateCompletionRecord(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.PATCH("/reminders/:id/complete", CompleteReminder)
 
 	boolPtr := func(b bool) *bool { return &b }
@@ -545,7 +545,7 @@ func TestCompleteReminder_SkipDoesNotCreateCompletionRecord(t *testing.T) {
 	assert.Equal(t, "Reminder skipped successfully", responseBody["message"])
 
 	var completions []models.ReminderCompletion
-	db.Where("reminder_id = ?", reminder.ID).Find(&completions)
+	require.NoError(t, db.Where("reminder_id = ?", reminder.ID).Find(&completions).Error)
 	assert.Len(t, completions, 0)
 }
 
@@ -557,7 +557,7 @@ func TestDeleteReminder_ClearsNotificationDeliveries(t *testing.T) {
 	router.DELETE("/reminders/:id", DeleteReminder)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Amy", Lastname: "Lee"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -598,7 +598,7 @@ func TestCompleteReminder_RescheduleClearsNotificationDeliveries(t *testing.T) {
 	router.PATCH("/reminders/:id/complete", CompleteReminder)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Jamie", Lastname: "Smith"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -640,7 +640,7 @@ func TestGetCompletionsForContact(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts/:id/completions", GetCompletionsForContact)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Amy", Lastname: "Lee"}
@@ -702,7 +702,7 @@ func TestDeleteCompletion(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.DELETE("/completions/:id", DeleteCompletion)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Amy", Lastname: "Lee"}

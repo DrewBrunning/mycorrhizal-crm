@@ -174,7 +174,7 @@ func TestGetActivities_FeedCursorOlderThanRetention(t *testing.T) {
 func TestGetActivities_SinceFeedIncludesTombstones(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/activities", GetActivities)
 
@@ -223,7 +223,7 @@ func TestGetActivities_SinceFeedIncludesTombstones(t *testing.T) {
 func TestGetActivities_IncludeContacts(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Ada"}
 	require.NoError(t, db.Create(&contact).Error)
 	activity := models.Activity{UserID: user.ID, Title: "Coffee", Date: time.Now()}
@@ -249,7 +249,7 @@ func TestGetActivities_IncludeContacts(t *testing.T) {
 func TestGetActivities_NextCursorOnFullPage(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	for i := 0; i < 3; i++ {
 		a := models.Activity{UserID: user.ID, Title: fmt.Sprintf("A%d", i), Date: time.Now()}
 		require.NoError(t, db.Create(&a).Error)
@@ -287,7 +287,7 @@ func TestUpdateActivity_NotFound(t *testing.T) {
 func TestUpdateActivity_MissingContactIsNotFound(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	activity := models.Activity{UserID: user.ID, Title: "Old", Date: time.Now()}
 	require.NoError(t, db.Create(&activity).Error)
 
@@ -322,7 +322,7 @@ func TestDeleteActivity_NotFound(t *testing.T) {
 func TestGetActivitiesForContact_MalformedCursor(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Ada"}
 	require.NoError(t, db.Create(&contact).Error)
 

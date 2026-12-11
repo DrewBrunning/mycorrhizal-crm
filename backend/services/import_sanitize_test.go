@@ -86,8 +86,7 @@ func TestSanitizeImportedContact_NothingChanged_NoNotes(t *testing.T) {
 // row.
 func TestBuildContactFromRow_HostileControlCharactersAndInvalidUTF8_ImportsCleanly(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	headers := []string{"First Name", "Last Name", "Notes"}
 	row := []string{"Ada\x00", "Lovelace\xff", "Met at PyCon\x1b in 2019"}
@@ -116,8 +115,7 @@ func TestBuildContactFromRow_HostileControlCharactersAndInvalidUTF8_ImportsClean
 // backend half of that claim: the payload round-trips byte-for-byte.
 func TestBuildContactFromRow_HTMLScriptInFreeTextField_StoredLiterallyNotStripped(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	const payload = `<script>alert(1)</script>`
 	headers := []string{"First Name", "Last Name", "Notes"}

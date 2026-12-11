@@ -21,8 +21,7 @@ import (
 func TestParseVCF_BasicImport_VCard4(t *testing.T) {
 	db, _ := setupRouter(t)
 
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	raw := "BEGIN:VCARD\r\n" +
 		"VERSION:4.0\r\n" +
@@ -59,8 +58,7 @@ func TestParseVCF_BasicImport_VCard4(t *testing.T) {
 func TestParseVCF_VCard3Sniffing(t *testing.T) {
 	db, _ := setupRouter(t)
 
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	raw := "BEGIN:VCARD\r\n" +
 		"VERSION:3.0\r\n" +
@@ -86,8 +84,7 @@ func TestParseVCF_VCard3Sniffing(t *testing.T) {
 func TestParseVCF_MultipleCardsSplit(t *testing.T) {
 	db, _ := setupRouter(t)
 
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	raw := "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Alice A\r\nN:A;Alice;;;\r\nEND:VCARD\r\n" +
 		"BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Bob B\r\nN:B;Bob;;;\r\nEND:VCARD\r\n"
@@ -108,8 +105,7 @@ func TestParseVCF_MultipleCardsSplit(t *testing.T) {
 func TestParseVCF_DuplicateDetectionAndMerge(t *testing.T) {
 	db, _ := setupRouter(t)
 
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	existing := models.Contact{
 		UserID:    user.ID,
@@ -148,8 +144,7 @@ func TestParseVCF_DuplicateDetectionAndMerge(t *testing.T) {
 // (reported as an error preview row) without aborting the whole file.
 func TestParseVCF_ReadError(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	r := &errReader{err: fmt.Errorf("simulated read failure")}
 	_, _, _, err := ParseVCF(r, db, user.ID)
@@ -161,8 +156,7 @@ func TestParseVCF_ReadError(t *testing.T) {
 // VCF imports.
 func TestParseVCF_TooManyContacts(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	var buf strings.Builder
 	for i := 0; i <= MaxVCFContacts; i++ {
@@ -179,8 +173,7 @@ func TestParseVCF_TooManyContacts(t *testing.T) {
 // — must parse cleanly now instead of being rejected.
 func TestParseVCF_OverLegacyLimitSucceeds(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	const count = 1001
 	var buf strings.Builder
@@ -198,8 +191,7 @@ func TestParseVCF_OverLegacyLimitSucceeds(t *testing.T) {
 
 func TestParseVCF_MalformedBlockSkipped(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	// A BEGIN/END block with no colon-separated properties at all inside is
 	// still syntactically a vCard to go-vcard (empty card), so use raw bytes
@@ -215,8 +207,7 @@ func TestParseVCF_MalformedBlockSkipped(t *testing.T) {
 // services.ParseJSContact and asserts the round trip lands the same data.
 func TestParseJSContact_BasicImport(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	record := &contactmodel.Record{
 		Card: contactmodel.Card{
@@ -246,8 +237,7 @@ func TestParseJSContact_BasicImport(t *testing.T) {
 // ExportContactsAsJSContact produces is also accepted on import.
 func TestParseJSContact_ArrayForm(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	rec1 := &contactmodel.Record{Card: contactmodel.Card{Name: &contactmodel.Name{Components: []contactmodel.NameComponent{{Kind: "given", Value: "Alice"}}}}}
 	rec2 := &contactmodel.Record{Card: contactmodel.Card{Name: &contactmodel.Name{Components: []contactmodel.NameComponent{{Kind: "given", Value: "Bob"}}}}}
@@ -269,8 +259,7 @@ func TestParseJSContact_ArrayForm(t *testing.T) {
 
 func TestParseJSContact_ReadError(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	r := &errReader{err: fmt.Errorf("simulated read failure")}
 	_, _, _, err := ParseJSContact(r, db, user.ID)
@@ -280,8 +269,7 @@ func TestParseJSContact_ReadError(t *testing.T) {
 
 func TestParseJSContact_EmptyArray_Errors(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	_, _, _, err := ParseJSContact(strings.NewReader("[]"), db, user.ID)
 	require.Error(t, err)
@@ -293,8 +281,7 @@ func TestParseJSContact_EmptyArray_Errors(t *testing.T) {
 // (SuggestedAction "skip") and the rest of the batch still parses.
 func TestParseJSContact_MalformedCardInArray(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	good := &contactmodel.Record{Card: contactmodel.Card{Name: &contactmodel.Name{Components: []contactmodel.NameComponent{{Kind: "given", Value: "Carol"}}}}}
 	goodRaw, _, err := jscontact.Adapter{}.Export(good)
@@ -320,8 +307,7 @@ func TestParseJSContact_MalformedCardInArray(t *testing.T) {
 // in the file fails to parse.
 func TestParseJSContact_AllCardsFail_ReturnsNoValidContactsError(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	badRaw := json.RawMessage(`{"@type":"Card","version":"1.0","name":{"full":123}}`)
 	arr, err := json.Marshal([]json.RawMessage{badRaw})
@@ -338,8 +324,7 @@ func TestParseJSContact_AllCardsFail_ReturnsNoValidContactsError(t *testing.T) {
 // "update" suggestion rather than "add".
 func TestParseJSContact_DuplicateDetected(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	existing := models.Contact{UserID: user.ID, Firstname: "Dana", Email: "dana@example.com"}
 	require.NoError(t, db.Create(&existing).Error)
@@ -363,8 +348,7 @@ func TestParseJSContact_DuplicateDetected(t *testing.T) {
 // with ParseVCF) applies to JSContact imports too.
 func TestParseJSContact_TooManyContacts(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	raws := make([]json.RawMessage, 0, MaxVCFContacts+1)
 	for i := 0; i <= MaxVCFContacts; i++ {

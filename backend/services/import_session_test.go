@@ -893,7 +893,7 @@ func TestConfirmVCF_SkipAction_NoDBRow(t *testing.T) {
 	assert.Equal(t, 0, result.Created)
 
 	var count int64
-	db.Model(&models.Contact{}).Where("email = ?", "skipme-vcf@example.com").Count(&count)
+	require.NoError(t, db.Model(&models.Contact{}).Where("email = ?", "skipme-vcf@example.com").Count(&count).Error)
 	assert.Equal(t, int64(0), count)
 }
 

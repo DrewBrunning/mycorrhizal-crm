@@ -18,7 +18,7 @@ func TestCreateConversationAgenda(t *testing.T) {
 	router.POST("/conversation-agenda", withValidated(func() any { return &models.ConversationAgendaInput{} }), CreateConversationAgenda)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 
@@ -34,7 +34,7 @@ func TestCreateConversationAgenda(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, w.Code)
 
 	var count int64
-	db.Model(&models.ConversationAgenda{}).Count(&count)
+	require.NoError(t, db.Model(&models.ConversationAgenda{}).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 }
 
@@ -43,7 +43,7 @@ func TestCreateConversationAgendaRejectsContactFromAnotherUser(t *testing.T) {
 	router.POST("/conversation-agenda", withValidated(func() any { return &models.ConversationAgendaInput{} }), CreateConversationAgenda)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
@@ -64,7 +64,7 @@ func TestGetConversationAgenda(t *testing.T) {
 	router.GET("/conversation-agenda/:id", GetConversationAgenda)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the trip"}
@@ -89,7 +89,7 @@ func TestGetConversationAgendaScopedToUser(t *testing.T) {
 	router.GET("/conversation-agenda/:id", GetConversationAgenda)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	// Distinctive marker text the victim's row would carry into a leaked 200.
@@ -113,7 +113,7 @@ func TestListConversationAgendaFiltersByEntityID(t *testing.T) {
 	router.GET("/conversation-agenda", ListConversationAgenda)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -168,7 +168,7 @@ func TestUpdateConversationAgendaPreservesDiscussedState(t *testing.T) {
 	router.PUT("/conversation-agenda/:id", withValidated(func() any { return &models.ConversationAgendaInput{} }), UpdateConversationAgenda)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the old topic"}
@@ -188,7 +188,7 @@ func TestUpdateConversationAgendaPreservesDiscussedState(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.ConversationAgenda
-	db.First(&reloaded, "id = ?", item.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", item.ID).Error)
 	assert.Equal(t, "Ask about the new topic", reloaded.Content)
 	require.NotNil(t, reloaded.DiscussedAt, "editing content must not silently re-open a discussed item")
 	assert.Equal(t, now.Unix(), reloaded.DiscussedAt.Unix())
@@ -199,7 +199,7 @@ func TestDeleteConversationAgendaSoftDeletes(t *testing.T) {
 	router.DELETE("/conversation-agenda/:id", DeleteConversationAgenda)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the trip"}
@@ -212,11 +212,11 @@ func TestDeleteConversationAgendaSoftDeletes(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.ConversationAgenda{}).Count(&count)
+	require.NoError(t, db.Model(&models.ConversationAgenda{}).Count(&count).Error)
 	assert.Zero(t, count)
 
 	var unscopedCount int64
-	db.Unscoped().Model(&models.ConversationAgenda{}).Where("id = ?", item.ID).Count(&unscopedCount)
+	require.NoError(t, db.Unscoped().Model(&models.ConversationAgenda{}).Where("id = ?", item.ID).Count(&unscopedCount).Error)
 	assert.EqualValues(t, 1, unscopedCount, "must be a soft delete, not a hard delete")
 }
 
@@ -225,7 +225,7 @@ func TestDiscussConversationAgendaWithoutActivity(t *testing.T) {
 	router.PATCH("/conversation-agenda/:id/discuss", withValidated(func() any { return &models.ConversationAgendaDiscussInput{} }), DiscussConversationAgenda)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the garden"}
@@ -241,7 +241,7 @@ func TestDiscussConversationAgendaWithoutActivity(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.ConversationAgenda
-	db.First(&reloaded, "id = ?", item.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", item.ID).Error)
 	require.NotNil(t, reloaded.DiscussedAt, "marking discussed must set discussed_at")
 	assert.Nil(t, reloaded.ActivityID, "no activity supplied means no activity linked")
 }
@@ -251,7 +251,7 @@ func TestDiscussConversationAgendaWithActivity(t *testing.T) {
 	router.PATCH("/conversation-agenda/:id/discuss", withValidated(func() any { return &models.ConversationAgendaDiscussInput{} }), DiscussConversationAgenda)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the house"}
@@ -269,7 +269,7 @@ func TestDiscussConversationAgendaWithActivity(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.ConversationAgenda
-	db.First(&reloaded, "id = ?", item.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", item.ID).Error)
 	require.NotNil(t, reloaded.DiscussedAt)
 	require.NotNil(t, reloaded.ActivityID)
 	assert.Equal(t, activity.ID, *reloaded.ActivityID)
@@ -280,7 +280,7 @@ func TestDiscussConversationAgendaRejectsForeignActivity(t *testing.T) {
 	router.PATCH("/conversation-agenda/:id/discuss", withValidated(func() any { return &models.ConversationAgendaDiscussInput{} }), DiscussConversationAgenda)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	item := models.ConversationAgenda{UserID: user.ID, EntityID: contact.VCardUID, Content: "Ask about the house"}
@@ -301,7 +301,7 @@ func TestDiscussConversationAgendaRejectsForeignActivity(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, w.Code, "linking another user's activity must be rejected")
 
 	var reloaded models.ConversationAgenda
-	db.First(&reloaded, "id = ?", item.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", item.ID).Error)
 	assert.Nil(t, reloaded.DiscussedAt, "a rejected discuss must not mark the item discussed")
 }
 
@@ -310,7 +310,7 @@ func TestDiscussConversationAgendaScopedToUser(t *testing.T) {
 	router.PATCH("/conversation-agenda/:id/discuss", withValidated(func() any { return &models.ConversationAgendaDiscussInput{} }), DiscussConversationAgenda)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}

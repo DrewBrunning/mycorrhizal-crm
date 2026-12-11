@@ -175,6 +175,71 @@ func rawDateTimeText(t *testing.T, db *gorm.DB, query string, args ...any) strin
 	return got
 }
 
+// TestTrashRestore_SearchIndexConsistentAndSearchable pins issue #3493: the
+// FTS triggers must fire on both sides of a trash round trip. After the delete
+// the index must hold no stale/absent divergence, and after the restore a
+// missed re-insert must be visible both to CheckSearchIndexConsistency and to
+// the user-facing Search for all three record types the contact owns.
+func TestTrashRestore_SearchIndexConsistentAndSearchable(t *testing.T) {
+	f := newCascadeFixture(t)
+	f.seed(t)
+
+	uid := f.contact.VCardUID
+	// Distinctive content that appears nowhere else in the fixture, so each
+	// term identifies exactly one record type.
+	note := models.Note{UserID: f.userID, ContactID: &f.contact.ID, Content: "quokka migration notes", Date: trashNow}
+	require.NoError(t, f.db.Create(&note).Error)
+	def := models.FieldDefinition{UserID: f.userID, Label: "Harbour", Key: "harbour", Target: "contact", Type: "string", Sensitivity: "normal"}
+	require.NoError(t, f.db.Create(&def).Error)
+	require.NoError(t, f.db.Create(&models.FieldValue{
+		FieldDefinitionID: def.ID, UserID: f.userID, EntityID: uid, Value: json.RawMessage(`"narwhalton"`),
+	}).Error)
+
+	require.NoError(t, DeleteContact(f.db, f.contact, f.userID, trashNow))
+
+	afterDelete, err := CheckSearchIndexConsistency(f.db)
+	require.NoError(t, err)
+	assert.True(t, afterDelete.Clean(), "the delete must leave no FTS divergence (stale rows are tolerated by contract, missing live ones are not): %v", afterDelete.Divergences)
+
+	// Positive control on the delete side: the soft-deleted rows are gone from
+	// the user-facing index, so nothing resurrects them before the restore.
+	res, err := Search(f.db, f.userID, "quokka", 0, nil)
+	require.NoError(t, err)
+	assert.Empty(t, res.Notes, "a trashed contact's note is not searchable")
+	res, err = Search(f.db, f.userID, "narwhalton", 0, nil)
+	require.NoError(t, err)
+	assert.Empty(t, res.Contacts, "a trashed contact's custom-field value is not searchable")
+
+	restored, err := RestoreContact(f.db, f.userID, f.contact.ID, trashNow.Add(time.Hour))
+	require.NoError(t, err)
+	assert.Empty(t, restored.Skipped)
+
+	afterRestore, err := CheckSearchIndexConsistency(f.db)
+	require.NoError(t, err)
+	assert.True(t, afterRestore.Clean(), "every restored row must be re-indexed by the FTS triggers: %v", afterRestore.Divergences)
+
+	// The restored contact is findable by name.
+	res, err = Search(f.db, f.userID, f.contact.Firstname, 0, nil)
+	require.NoError(t, err)
+	require.Len(t, res.Contacts, 1, "the restored contact must be searchable by name")
+	assert.Equal(t, f.contact.ID, res.Contacts[0].ID)
+
+	// Its note is findable, attached to the restored contact.
+	res, err = Search(f.db, f.userID, "quokka", 0, nil)
+	require.NoError(t, err)
+	require.Len(t, res.Notes, 1, "the restored note must be searchable")
+	assert.Equal(t, note.ID, res.Notes[0].ID)
+	assert.Equal(t, "quokka migration notes", res.Notes[0].Content)
+
+	// Its custom-field value is findable and explains the contact hit.
+	res, err = Search(f.db, f.userID, "narwhalton", 0, nil)
+	require.NoError(t, err)
+	require.Len(t, res.Contacts, 1, "the restored custom-field value must be searchable")
+	assert.Equal(t, f.contact.ID, res.Contacts[0].ID)
+	assert.Equal(t, def.Label, res.Contacts[0].MatchedField)
+	assert.Contains(t, res.Contacts[0].MatchedOn, SearchMatchCustomField)
+}
+
 func TestRestoreContact_SkipsEdgeWhoseOtherEndpointIsGone(t *testing.T) {
 	f := newCascadeFixture(t)
 	f.seed(t)

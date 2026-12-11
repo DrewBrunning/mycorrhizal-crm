@@ -187,7 +187,7 @@ func encodeRawURL(s string) string {
 func TestGetContactsCursorStableUnderBoundaryInsert(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	for _, name := range []string{"A", "B", "C", "D", "E", "F"} {
@@ -247,7 +247,7 @@ func TestGetContactsCursorStableUnderBoundaryInsert(t *testing.T) {
 func TestChangeFeedSinceAndTombstones(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	// Seed three contacts, then archive one (archived rows must still appear
@@ -330,7 +330,7 @@ func TestChangeFeedMalformedCursor400(t *testing.T) {
 func TestChangeFeedNotesTombstones(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/notes", GetUnassignedNotes)
 
 	n1 := models.Note{UserID: user.ID, Content: "one"}
@@ -375,7 +375,7 @@ func TestChangeFeedNotesTombstones(t *testing.T) {
 func TestChangeFeedActivitiesTombstones(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/activities", GetActivities)
 
 	a1 := models.Activity{UserID: user.ID, Title: "one", Date: time.Now()}
@@ -417,7 +417,7 @@ func TestChangeFeedActivitiesTombstones(t *testing.T) {
 func TestChangeFeedLifeEventsTombstones(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/life-events", ListLifeEvents)
 
 	subject := models.Contact{UserID: user.ID, Firstname: "Subject"}
@@ -462,7 +462,7 @@ func TestChangeFeedLifeEventsTombstones(t *testing.T) {
 func TestChangeFeedPreferencesTombstones(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/preferences", ListPreferences)
 
 	subject := models.Contact{UserID: user.ID, Firstname: "Subject"}
@@ -509,7 +509,7 @@ func TestChangeFeedPreferencesTombstones(t *testing.T) {
 func TestChangeFeedConversationAgendaTombstones(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/conversation-agenda", ListConversationAgenda)
 
 	subject := models.Contact{UserID: user.ID, Firstname: "Subject"}
@@ -553,7 +553,7 @@ func TestChangeFeedConversationAgendaTombstones(t *testing.T) {
 func TestChangeFeedGiftTombstones(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/gifts", ListGifts)
 
 	subject := models.Contact{UserID: user.ID, Firstname: "Subject"}
@@ -598,7 +598,7 @@ func TestChangeFeedGiftTombstones(t *testing.T) {
 func TestChangeFeedOccasionObligationsTombstones(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/occasion-obligations", ListOccasionObligations)
 
 	subject := models.Contact{UserID: user.ID, Firstname: "Subject"}
@@ -642,7 +642,7 @@ func TestChangeFeedOccasionObligationsTombstones(t *testing.T) {
 func TestChangeFeedOccasionObligationsPaginatesWithNextCursor(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/occasion-obligations", ListOccasionObligations)
 
 	subject := models.Contact{UserID: user.ID, Firstname: "Subject"}
@@ -676,7 +676,7 @@ func TestChangeFeedOccasionObligationsPaginatesWithNextCursor(t *testing.T) {
 func TestAfterDeleteBumpsUpdatedAt(t *testing.T) {
 	db, _ := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	subject := models.Contact{UserID: user.ID, Firstname: "Subject"}
 	require.NoError(t, db.Create(&subject).Error)
@@ -772,7 +772,7 @@ func TestAfterDeleteBumpsUpdatedAt(t *testing.T) {
 func TestAfterDeleteSkipsBulkDelete(t *testing.T) {
 	db, _ := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	subject := models.Contact{UserID: user.ID, Firstname: "Subject"}
 	require.NoError(t, db.Create(&subject).Error)
