@@ -17,6 +17,10 @@ the supported upgrade floor, and the schema artifacts.
   behaviour; with the squashed baseline it destroyed the whole schema.
 - **The chain is append-only and frozen.** Never edit a shipped migration; add a new one. The
   committed per-release schema dumps are the frozen history the upgrade matrix tests against.
+- **A `.down.sql` that deletes `audit_events` rows breaks the global audit hash chain** (000099
+  discards `retire` rows). `MigrateDown` has no post-step hook, so run `make audit-backfill`
+  (`models.RecomputeAuditChain`) right after `make migrate-down` for such a migration, or the next
+  integrity pass raises a false `db.integrity_check_failed`.
 - `_txlock=immediate` in the DSN is load-bearing (backend trap #9). Do not remove it.
 
 ## Production data and the upgrade floor

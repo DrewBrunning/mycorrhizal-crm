@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"mycorrhizal/models"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -93,7 +95,20 @@ func TestMigrationsAddCustomFieldRetiredState(t *testing.T) {
 	require.NoError(t, sqlDB2.QueryRow("SELECT COUNT(*) FROM audit_events WHERE id = 7 AND hash = 'h2'").Scan(&values))
 	assert.EqualValues(t, 1, values, "every other audit row survives the down")
 
+	// The down deletes rows from the global chain (issue #3444). MigrateDown has
+	// no post-step hook, so the documented follow-up is `make audit-backfill`
+	// (RecomputeAuditChain); after it the chain verifies clean.
 	require.NoError(t, sqlDB2.Close())
+	gdb, err := OpenMigratedFile(dbPath)
+	require.NoError(t, err)
+	require.NoError(t, models.RecomputeAuditChain(gdb))
+	gaps, err := models.VerifyAuditChain(gdb)
+	require.NoError(t, err)
+	assert.Empty(t, gaps, "audit-backfill after the 000099 down leaves a valid chain")
+	gsql, err := gdb.DB()
+	require.NoError(t, err)
+	require.NoError(t, gsql.Close())
+
 	require.NoError(t, MigrateUp(dbPath))
 	sqlDB3, err := sql.Open("sqlite", openDSN(dbPath))
 	require.NoError(t, err)

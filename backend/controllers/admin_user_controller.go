@@ -757,6 +757,8 @@ func DeleteUser(c *gin.Context) {
 		return
 	}
 
+	relinkAuditChainAfterUserDelete(db, uint(id))
+
 	// Remove the user's attachment files after the transaction committed
 	// (file deletion can't be rolled back). Uses the admin's own context for
 	// the config; the deleted user's files are addressed by stored name.

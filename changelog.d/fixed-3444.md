@@ -1,0 +1,1 @@
+- **Deleting a user no longer raises a false tamper alert** ([#3444](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3444)): removing an account, by an admin or by the user, now re-links the audit log so the scheduled integrity check stays clean.

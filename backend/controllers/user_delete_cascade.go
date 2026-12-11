@@ -516,3 +516,18 @@ func flushAuditBeforeUserDelete(db *gorm.DB, userID uint) {
 		rec.Flush()
 	}
 }
+
+// relinkAuditChainAfterUserDelete re-links the global audit hash chain after a
+// user hard-delete (issue #3444). The audit_events ON DELETE CASCADE FK removes
+// the deleted user's rows from the middle of a chain that spans every user, so
+// without this the next scheduled integrity pass reports a false tamper alert
+// (db.integrity_check_failed). Mirrors PurgeExpiredAuditEvents: call it after
+// the cascade transaction commits; RecomputeAuditChain takes the recorder's
+// chain lock, so it cannot interleave with a live append. A failure is logged
+// and does not fail the delete, which has already committed.
+func relinkAuditChainAfterUserDelete(db *gorm.DB, userID uint) {
+	if err := models.RecomputeAuditChain(db); err != nil {
+		logger.Error().Err(err).Uint("user_id", userID).
+			Msg("Failed to re-link the audit hash chain after user deletion; run `make audit-backfill`")
+	}
+}
