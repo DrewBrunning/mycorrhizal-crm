@@ -161,8 +161,8 @@ data class ContactListUiState(
                     (!includeFavorites || hit.isFavorite) &&
                     (
                         !hasContactInfo || !hit.primaryEmail.isNullOrBlank() ||
-                        !hit.primaryPhone.isNullOrBlank()
-                    )
+                            !hit.primaryPhone.isNullOrBlank()
+                        )
             }
             .map { it.toSummary() }
             .distinctBy { it.id }
@@ -172,7 +172,7 @@ data class ContactListUiState(
         for (extra in extras.sortedBy { it.displayName.lowercase() }) {
             val at = merged.indexOfFirst {
                 it.displayName.lowercase() >
-                extra.displayName.lowercase()
+                    extra.displayName.lowercase()
             }
             if (at < 0) merged.add(extra) else merged.add(at, extra)
         }
