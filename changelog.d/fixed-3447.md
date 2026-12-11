@@ -1,0 +1,1 @@
+- **Address-book apps now refresh a contact when a relationship changes** ([#3447](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3447)): adding, confirming, reclassifying, retyping or removing a relationship now updates the synced card of both people, so synced apps pick up the change instead of keeping a stale card.

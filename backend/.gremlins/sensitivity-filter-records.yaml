@@ -93,6 +93,7 @@ unleash:
         - ^reach_out_suggestion\.go$
         - ^recovery_code\.go$
         - ^relationship_edge\.go$
+        - ^relationship_edge_projection_bump\.go$
         - ^relationship_type_registry\.go$
         - ^reminder\.go$
         - ^revision_cas\.go$
