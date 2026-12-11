@@ -236,7 +236,7 @@ func TestUploadCSVForImport_Success(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	_ = user
 
 	content := csvFixture([3]string{"Alice", "Smith", "alice@example.com"}, [3]string{"Bob", "Jones", "bob@example.com"})
@@ -334,7 +334,7 @@ func TestUploadCSVForImport_SessionOverLimit(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	otherUser := models.User{Username: "other-import", Password: "password123!A", Email: "other-import@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
@@ -379,7 +379,7 @@ func TestUploadVCFForImport_Success(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	content := vcfFixture("Vera", "Card", "vera@example.com", "")
 	req := newFileUploadRequest(t, "/contacts/import/vcf/upload", "contacts.vcf", content)
@@ -401,7 +401,7 @@ func TestUploadVCFForImport_DuplicateDetected(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Vera", Lastname: "Card", Email: "vera-dup@example.com"}).Error)
 
 	content := vcfFixture("Vera", "Card", "vera-dup@example.com", "")
@@ -486,7 +486,7 @@ func TestUploadJSContactForImport_Success(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	content := jsContactFixture("jscontact-ctrl-success", "Jamie", "Fixture", "jamie@example.com")
 	req := newFileUploadRequest(t, "/contacts/import/jscontact/upload", "contacts.json", content)
@@ -545,7 +545,7 @@ func TestUploadJSContactForImport_ConfirmViaVCFRoute_CreatesRealContact(t *testi
 	cfg := &config.Config{ProfilePhotoDir: t.TempDir()}
 	registerImportRoutes(router, cfg)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	content := jsContactFixture("jscontact-ctrl-confirm", "Jordan", "Card", "jordan@example.com")
 	uploadReq := newFileUploadRequest(t, "/contacts/import/jscontact/upload", "contacts.json", content)
@@ -583,7 +583,7 @@ func TestPreviewImport_Success(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	content := csvFixture([3]string{"Alice", "Smith", "alice-preview@example.com"})
 	uploadReq := newFileUploadRequest(t, "/contacts/import/upload", "contacts.csv", content)
@@ -633,7 +633,7 @@ func TestPreviewImport_WrongUser_NotFound(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other-preview", Password: "password456", Email: "other-preview@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 
@@ -682,7 +682,7 @@ func TestConfirmImport_FullCSVHappyPath_PersistsRealRow(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	content := csvFixture([3]string{"Casey", "Confirmed", "casey-confirm@example.com"})
 	uploadReq := newFileUploadRequest(t, "/contacts/import/upload", "contacts.csv", content)
@@ -727,7 +727,7 @@ func TestConfirmImport_NoPriorPreview_InvalidInput(t *testing.T) {
 	db, router := setupRouter(t)
 	registerImportRoutes(router, &config.Config{})
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	content := csvFixture([3]string{"NoPreview", "Person", "nopreview@example.com"})
 	uploadReq := newFileUploadRequest(t, "/contacts/import/upload", "contacts.csv", content)
@@ -763,7 +763,7 @@ func TestConfirmVCFImport_FullHappyPath_WithEmbeddedPhoto(t *testing.T) {
 	cfg := &config.Config{ProfilePhotoDir: t.TempDir()}
 	registerImportRoutes(router, cfg)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	photoBytes := decodeTestPNGImportCtrl(t)
 	photoDataURI := "data:image/png;base64," + base64.StdEncoding.EncodeToString(photoBytes)
@@ -830,7 +830,7 @@ func TestConfirmVCFImport_CSVSessionRejected(t *testing.T) {
 	cfg := &config.Config{ProfilePhotoDir: t.TempDir()}
 	registerImportRoutes(router, cfg)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	_ = user
 
 	content := csvFixture([3]string{"Cross", "Format", "crossformat@example.com"})
@@ -884,7 +884,7 @@ func TestConfirmImport_VCFSessionAccepted_NoPanic(t *testing.T) {
 	cfg := &config.Config{ProfilePhotoDir: t.TempDir()}
 	registerImportRoutes(router, cfg)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	_ = user
 
 	content := vcfFixture("Vice", "Versa", "vice-versa@example.com", "")

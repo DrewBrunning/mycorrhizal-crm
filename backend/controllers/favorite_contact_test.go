@@ -147,7 +147,7 @@ func TestUnfavoriteContact_ScopedToOwner(t *testing.T) {
 func TestFavoriteContact_BumpsETagAndChangeFeed(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.POST("/contacts/:id/favorite", FavoriteContact)
 	router.POST("/contacts/:id/unfavorite", UnfavoriteContact)
 	router.GET("/contacts", GetContacts)
@@ -328,7 +328,7 @@ func TestGetContacts_FavoritesFilterComposesWithSearch(t *testing.T) {
 func TestChangeFeedIgnoresFavoritesFilter(t *testing.T) {
 	db, router := setupRouterWithRetention(t, 30)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 	router.POST("/contacts/:id/favorite", FavoriteContact)
 

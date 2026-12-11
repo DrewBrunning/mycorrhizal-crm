@@ -337,9 +337,11 @@ func TestRebuildSearchIndexHandler_FailureRecordedAndReported(t *testing.T) {
 
 	require.Eventually(t, func() bool {
 		var c int64
-		db.Model(&models.JobRun{}).
+		if err := db.Model(&models.JobRun{}).
 			Where("job_name = ? AND result = ?", models.JobNameSearchIndexRebuild, models.JobRunResultFailure).
-			Count(&c)
+			Count(&c).Error; err != nil {
+			return false
+		}
 		return c == 1
 	}, 2*time.Second, 20*time.Millisecond, "the failed rebuild is recorded as a failed job run")
 }

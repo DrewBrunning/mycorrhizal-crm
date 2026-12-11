@@ -18,10 +18,11 @@ func checkedCreate(db *gorm.DB, c *Contact) error {
 	return nil
 }
 
-// Only Create is enforced in these test files for now: the unchecked
-// query/Count finishers are tracked separately, so a bare Save here is not a
+// Create and the read finishers (Count/Find/First, issue #3478) are enforced in
+// these test files: a failed read looks like "no rows". Write finishers other
+// than Create keep the historical exemption, so a bare Save is not a
 // diagnostic.
-func otherFinishersAreStillExempt(db *gorm.DB, c *Contact) {
+func otherFinishers(db *gorm.DB, c *Contact) {
 	db.Save(c)
-	db.First(c)
+	db.First(c) // want `result of \(\*gorm.DB\).First is discarded`
 }

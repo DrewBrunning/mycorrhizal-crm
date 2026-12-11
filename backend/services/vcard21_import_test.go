@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"mycorrhizal/models"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -40,8 +38,7 @@ func TestSniffVCardVersion(t *testing.T) {
 // back blank.
 func TestParseVCF_VCard21_BareTokenGrammar(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	// A real, tiny (1x1 transparent pixel) PNG, folded across two physical
 	// lines the way real 2.1 exports wrap long PHOTO values (a line
@@ -86,8 +83,7 @@ func TestParseVCF_VCard21_BareTokenGrammar(t *testing.T) {
 // go-vcard has no notion of that continuation mechanism on its own.
 func TestParseVCF_VCard21_QuotedPrintable(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	raw := "BEGIN:VCARD\r\n" +
 		"VERSION:2.1\r\n" +
@@ -118,8 +114,7 @@ func TestParseVCF_VCard21_QuotedPrintable(t *testing.T) {
 // rather than being silently dropped or aborting the whole import.
 func TestParseVCF_VCard21_MalformedQuotedPrintable_Diagnostic(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	// A raw DEL byte (0x7F) unescaped in a QUOTED-PRINTABLE body is invalid
 	// per RFC 2045 and mime/quotedprintable.Reader rejects it outright
@@ -160,8 +155,7 @@ func TestParseVCF_VCard21_MalformedQuotedPrintable_Diagnostic(t *testing.T) {
 // to vcard4 instead.
 func TestParseVCF_VCard21_RoutesThroughVCard3Adapter(t *testing.T) {
 	db, _ := setupRouter(t)
-	var user models.User
-	db.First(&user)
+	user := seedTestUser(t, db)
 
 	raw := "BEGIN:VCARD\r\n" +
 		"VERSION:2.1\r\n" +

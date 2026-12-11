@@ -72,7 +72,7 @@ func TestCreateContactRejectsUnresolvedPeriodEntry(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	var count int64
-	db.Model(&models.Contact{}).Count(&count)
+	require.NoError(t, db.Model(&models.Contact{}).Count(&count).Error)
 	assert.Zero(t, count, "an unresolved period reference must not create a contact")
 }
 
@@ -89,7 +89,7 @@ func TestCreateContactRejectsEmptyPeriod(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	var count int64
-	db.Model(&models.Contact{}).Count(&count)
+	require.NoError(t, db.Model(&models.Contact{}).Count(&count).Error)
 	assert.Zero(t, count, "an empty period must not create a contact")
 }
 

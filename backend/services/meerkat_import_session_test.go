@@ -132,7 +132,7 @@ func TestMeerkatImportSession_FullFlow_SourceUserPickerAndImport(t *testing.T) {
 	assert.Greater(t, st.Result.Created, 0)
 
 	var runs int64
-	db.Model(&models.ImportRun{}).Where("user_id = ? AND format = ?", user.ID, models.ImportFormatMeerkat).Count(&runs)
+	require.NoError(t, db.Model(&models.ImportRun{}).Where("user_id = ? AND format = ?", user.ID, models.ImportFormatMeerkat).Count(&runs).Error)
 	assert.Equal(t, int64(1), runs)
 
 	// Re-running the same import is idempotent.
@@ -196,7 +196,7 @@ func TestMeerkatImportSession_ConfirmWithMergeAction(t *testing.T) {
 
 	// Ada was merged, not duplicated.
 	var adaCount int64
-	db.Model(&models.Contact{}).Where("user_id = ? AND firstname = ? AND lastname = ?", user.ID, "Ada", "Lovelace").Count(&adaCount)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ? AND firstname = ? AND lastname = ?", user.ID, "Ada", "Lovelace").Count(&adaCount).Error)
 	assert.Equal(t, int64(1), adaCount)
 
 	var mergedAda models.Contact
@@ -205,7 +205,7 @@ func TestMeerkatImportSession_ConfirmWithMergeAction(t *testing.T) {
 
 	// CreateMergeNote wrote an audit note on the existing contact.
 	var mergeNotes int64
-	db.Model(&models.Note{}).Where("contact_id = ? AND content LIKE ?", localAda.ID, "Meerkat Import updated this contact.%").Count(&mergeNotes)
+	require.NoError(t, db.Model(&models.Note{}).Where("contact_id = ? AND content LIKE ?", localAda.ID, "Meerkat Import updated this contact.%").Count(&mergeNotes).Error)
 	assert.Equal(t, int64(1), mergeNotes, "a merge note records what the update changed")
 }
 

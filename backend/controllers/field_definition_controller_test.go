@@ -40,7 +40,7 @@ func TestCreateFieldDefinition(t *testing.T) {
 	router.POST("/field-definitions", withValidated(func() any { return &models.FieldDefinitionInput{} }), CreateFieldDefinition)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	payload := models.FieldDefinitionInput{
 		Label:      "Gender identity",
@@ -58,7 +58,7 @@ func TestCreateFieldDefinition(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, w.Code)
 
 	var count int64
-	db.Model(&models.FieldDefinition{}).Count(&count)
+	require.NoError(t, db.Model(&models.FieldDefinition{}).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 
 	var saved models.FieldDefinition
@@ -74,7 +74,7 @@ func TestCreateFieldDefinitionRejectsDuplicateKey(t *testing.T) {
 	router.POST("/field-definitions", withValidated(func() any { return &models.FieldDefinitionInput{} }), CreateFieldDefinition)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	def := createTestDefinition(t, db, user.ID, "dup_key")
 	require.NoError(t, db.Create(&def).Error)
 
@@ -93,7 +93,7 @@ func TestGetFieldDefinition(t *testing.T) {
 	router.GET("/field-definitions/:id", GetFieldDefinition)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	def := createTestDefinition(t, db, user.ID, "nickname")
 	require.NoError(t, db.Create(&def).Error)
 
@@ -124,7 +124,7 @@ func TestListFieldDefinitions(t *testing.T) {
 	router.GET("/field-definitions", ListFieldDefinitions)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	zeta := createTestDefinition(t, db, user.ID, "zeta")
 	alpha := createTestDefinition(t, db, user.ID, "alpha")
 	require.NoError(t, db.Create(&zeta).Error)
@@ -155,7 +155,7 @@ func TestUpdateFieldDefinition(t *testing.T) {
 	router.PUT("/field-definitions/:id", withValidated(func() any { return &models.FieldDefinitionInput{} }), UpdateFieldDefinition)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	def := createTestDefinition(t, db, user.ID, "nickname")
 	require.NoError(t, db.Create(&def).Error)
 
@@ -187,7 +187,7 @@ func TestDeleteFieldDefinitionRetires(t *testing.T) {
 	router.DELETE("/field-definitions/:id", DeleteFieldDefinition)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	def := createTestDefinition(t, db, user.ID, "nickname")
 	require.NoError(t, db.Create(&def).Error)
 
@@ -213,7 +213,7 @@ func TestFieldDefinitionOwnershipScoping(t *testing.T) {
 	router.DELETE("/field-definitions/:id", DeleteFieldDefinition)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "password123", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 
@@ -263,7 +263,7 @@ func setupFieldValueRoutes(t *testing.T) (*gorm.DB, *gin.Engine, models.User, mo
 	router.PUT("/contacts/:id/field-values", withValidated(func() any { return &models.ContactFieldValuesInput{} }), ReplaceContactFieldValues)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	def := createTestDefinition(t, db, user.ID, "nickname")
@@ -331,7 +331,7 @@ func TestReplaceContactFieldValues_RejectsNotOwnedDefinition(t *testing.T) {
 	db, router, _, contact, _ := setupFieldValueRoutes(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "password123", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	otherDef := createTestDefinition(t, db, otherUser.ID, "not_yours")
@@ -514,7 +514,7 @@ func reorderRoutes(t *testing.T) (*gorm.DB, *gin.Engine, models.User) {
 	router.GET("/field-definitions", ListFieldDefinitions)
 	router.PUT("/field-definitions/reorder", withValidated(func() any { return &models.FieldDefinitionReorderInput{} }), ReorderFieldDefinitions)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	return db, router, user
 }
 
@@ -542,7 +542,7 @@ func TestCreateFieldDefinitionAppendsPosition(t *testing.T) {
 	router.POST("/field-definitions", withValidated(func() any { return &models.FieldDefinitionInput{} }), CreateFieldDefinition)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	// An existing definition at a non-zero position proves append is max+1,
 	// not a row count.
 	makeOrderedDefinition(t, db, user.ID, "existing", 4)

@@ -6,9 +6,10 @@
 //
 //	cd backend && go run ./cmd/gormerrcheck ./...
 //
-// Test files are skipped except for bare Creates in controllers _test.go
-// (issue #3477), where a silently failed seed turns the request under test
-// into a route-not-found 404. CI runs it in unit-tests.yml's backend-checks
+// Test files are skipped except in controllers and services: a bare Create seed in
+// controllers (issue #3477) leaves the request under test a route-not-found 404,
+// and a discarded Count/Find/First result in either makes a failed read look
+// like "no rows" (issue #3478). CI runs it in unit-tests.yml's backend-checks
 // job; the pre-commit hook runs it for staged backend/ files.
 package main
 

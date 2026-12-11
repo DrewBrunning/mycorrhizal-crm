@@ -18,7 +18,7 @@ func TestCreateGiftDefaultsToIdea(t *testing.T) {
 	router.POST("/gifts", withValidated(func() any { return &models.GiftInput{} }), CreateGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 
@@ -38,7 +38,7 @@ func TestCreateGiftDefaultsToIdea(t *testing.T) {
 	assert.Equal(t, models.GiftStatusIdea, responseBody.Gift.Status, "a new gift must default to idea")
 
 	var count int64
-	db.Model(&models.Gift{}).Count(&count)
+	require.NoError(t, db.Model(&models.Gift{}).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 }
 
@@ -47,7 +47,7 @@ func TestCreateGiftWithExplicitStatusAndValue(t *testing.T) {
 	router.POST("/gifts", withValidated(func() any { return &models.GiftInput{} }), CreateGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 
@@ -66,7 +66,7 @@ func TestCreateGiftWithExplicitStatusAndValue(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, w.Code)
 
 	var gift models.Gift
-	db.First(&gift, "entity_id = ?", contact.VCardUID)
+	require.NoError(t, db.First(&gift, "entity_id = ?", contact.VCardUID).Error)
 	assert.Equal(t, models.GiftStatusGiven, gift.Status)
 	assert.Equal(t, "birthday", gift.Occasion)
 	assert.EqualValues(t, 12000, gift.ValueCents)
@@ -79,7 +79,7 @@ func TestCreateGiftRejectsContactFromAnotherUser(t *testing.T) {
 	router.POST("/gifts", withValidated(func() any { return &models.GiftInput{} }), CreateGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	othersContact := models.Contact{UserID: otherUser.ID, Firstname: "Not Yours"}
@@ -95,7 +95,7 @@ func TestCreateGiftRejectsContactFromAnotherUser(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, w.Code)
 
 	var count int64
-	db.Model(&models.Gift{}).Count(&count)
+	require.NoError(t, db.Model(&models.Gift{}).Count(&count).Error)
 	assert.Zero(t, count, "a rejected create must not leave a row")
 }
 
@@ -104,7 +104,7 @@ func TestCreateGiftRequiresCurrencyWithValue(t *testing.T) {
 	router.POST("/gifts", withValidated(func() any { return &models.GiftInput{} }), CreateGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 
@@ -129,7 +129,7 @@ func TestCreateGiftRequiresCurrencyWithValue(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w2.Code, "a currency without a value must be rejected")
 
 	var count int64
-	db.Model(&models.Gift{}).Count(&count)
+	require.NoError(t, db.Model(&models.Gift{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
 
@@ -138,7 +138,7 @@ func TestCreateGiftRejectsForeignLifeEvent(t *testing.T) {
 	router.POST("/gifts", withValidated(func() any { return &models.GiftInput{} }), CreateGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 
@@ -165,7 +165,7 @@ func TestCreateGiftRejectsForeignActivity(t *testing.T) {
 	router.POST("/gifts", withValidated(func() any { return &models.GiftInput{} }), CreateGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 
@@ -192,7 +192,7 @@ func TestGetGift(t *testing.T) {
 	router.GET("/gifts/:id", GetGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	gift := models.Gift{UserID: user.ID, EntityID: contact.VCardUID, Description: "A candle"}
@@ -217,7 +217,7 @@ func TestGetGiftScopedToUser(t *testing.T) {
 	router.GET("/gifts/:id", GetGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "other", Password: "x", Email: "other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 	// Distinctive marker text the victim's row would carry into a leaked 200.
@@ -241,7 +241,7 @@ func TestListGiftsFiltersByEntityID(t *testing.T) {
 	router.GET("/gifts", ListGifts)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	alice := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	bob := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	require.NoError(t, db.Create(&alice).Error)
@@ -298,7 +298,7 @@ func TestUpdateGift(t *testing.T) {
 	router.PUT("/gifts/:id", withValidated(func() any { return &models.GiftInput{} }), UpdateGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	gift := models.Gift{UserID: user.ID, EntityID: contact.VCardUID, Description: "Old idea"}
@@ -314,7 +314,7 @@ func TestUpdateGift(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var reloaded models.Gift
-	db.First(&reloaded, "id = ?", gift.ID)
+	require.NoError(t, db.First(&reloaded, "id = ?", gift.ID).Error)
 	assert.Equal(t, "Now bought", reloaded.Description)
 	assert.Equal(t, models.GiftStatusPurchased, reloaded.Status)
 }
@@ -361,7 +361,7 @@ func TestUpdateGiftRejectsForeignLifeEvent(t *testing.T) {
 	router.PUT("/gifts/:id", withValidated(func() any { return &models.GiftInput{} }), UpdateGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	gift := models.Gift{UserID: user.ID, EntityID: contact.VCardUID, Description: "Old idea"}
@@ -387,7 +387,7 @@ func TestUpdateGiftRejectsForeignActivity(t *testing.T) {
 	router.PUT("/gifts/:id", withValidated(func() any { return &models.GiftInput{} }), UpdateGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	gift := models.Gift{UserID: user.ID, EntityID: contact.VCardUID, Description: "Old idea"}
@@ -413,7 +413,7 @@ func TestDeleteGiftSoftDeletes(t *testing.T) {
 	router.DELETE("/gifts/:id", DeleteGift)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 	gift := models.Gift{UserID: user.ID, EntityID: contact.VCardUID, Description: "Old idea"}
@@ -426,10 +426,10 @@ func TestDeleteGiftSoftDeletes(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 
 	var count int64
-	db.Model(&models.Gift{}).Count(&count)
+	require.NoError(t, db.Model(&models.Gift{}).Count(&count).Error)
 	assert.Zero(t, count)
 
 	var unscopedCount int64
-	db.Unscoped().Model(&models.Gift{}).Where("id = ?", gift.ID).Count(&unscopedCount)
+	require.NoError(t, db.Unscoped().Model(&models.Gift{}).Where("id = ?", gift.ID).Count(&unscopedCount).Error)
 	assert.EqualValues(t, 1, unscopedCount, "must be a soft delete, not a hard delete")
 }

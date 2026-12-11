@@ -56,7 +56,7 @@ func TestGetGiftShoppingListReportsNeededWithNoMatchingGift(t *testing.T) {
 	registerGiftShoppingRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	now := time.Now().UTC()
 	soon := now.AddDate(0, 0, 5)
@@ -86,7 +86,7 @@ func TestGetGiftShoppingListReportsMatchedGiftStatus(t *testing.T) {
 	registerGiftShoppingRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	now := time.Now().UTC()
 	soon := now.AddDate(0, 0, 5)
@@ -123,7 +123,7 @@ func TestGetGiftShoppingListIgnoresStaleGiftOutsideWindow(t *testing.T) {
 	registerGiftShoppingRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	now := time.Now().UTC()
 	soon := now.AddDate(0, 0, 5)
@@ -160,7 +160,7 @@ func TestGetGiftShoppingListExcludesNonGiftKind(t *testing.T) {
 	registerGiftShoppingRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	now := time.Now().UTC()
 	soon := now.AddDate(0, 0, 5)
