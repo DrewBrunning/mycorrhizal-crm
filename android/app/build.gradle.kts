@@ -457,7 +457,7 @@ val buildEmbeddedServer = tasks.register<Exec>("buildEmbeddedServer") {
     environment("GOARCH", "arm64")
     // backend/go.mod pins a Go toolchain newer than some runners' preinstalled
     // `go`. auto lets whatever `go` is on PATH fetch the required toolchain
-    // instead of failing with "go.mod requires go >= 1.27.4 ... GOTOOLCHAIN=local".
+    // instead of failing with "go.mod requires go >= 1.27.5 ... GOTOOLCHAIN=local".
     environment("GOTOOLCHAIN", "auto")
     commandLine(
         "go", "build",
