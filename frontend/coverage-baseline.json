@@ -580,9 +580,9 @@
     },
     "src/api/reminders.ts": {
       "lines": 100,
-      "linesTotal": 39,
-      "branches": 91.66,
-      "branchesTotal": 24
+      "linesTotal": 44,
+      "branches": 92.85,
+      "branchesTotal": 28
     },
     "src/api/seafile.ts": {
       "lines": 100,
