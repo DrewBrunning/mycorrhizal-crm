@@ -38,13 +38,18 @@ import (
 // consumers than a reused calendar-flavored one, and it avoids coupling the
 // two sync paths' error semantics together.
 var (
-	ErrContactSyncInvalidURL     = errors.New("contact subscription URL is invalid")
-	ErrContactSyncUnauthorized   = errors.New("contact subscription authentication failed")
-	ErrContactSyncNotFound       = errors.New("contact subscription address book not found")
-	ErrContactSyncUnreachable    = errors.New("contact subscription server could not be reached")
-	ErrContactSyncInvalidData    = errors.New("contact subscription server returned data that could not be parsed")
-	ErrContactSyncTooLarge       = errors.New("contact subscription response exceeds the size limit")
-	ErrContactSyncPrivateAddress = errors.New("contact subscription URL resolves to a private or loopback address")
+	ErrContactSyncInvalidURL   = errors.New("contact subscription URL is invalid")
+	ErrContactSyncUnauthorized = errors.New("contact subscription authentication failed")
+	ErrContactSyncNotFound     = errors.New("contact subscription address book not found")
+	ErrContactSyncUnreachable  = errors.New("contact subscription server could not be reached")
+	ErrContactSyncInvalidData  = errors.New("contact subscription server returned data that could not be parsed")
+	ErrContactSyncTooLarge     = errors.New("contact subscription response exceeds the size limit")
+	// ErrContactSyncInvalidSyncToken is a server's RFC 6578 §3.2
+	// DAV:valid-sync-token precondition failure: the stored sync-token is no
+	// longer honoured. It is recoverable (refetch everything), never an
+	// authentication failure, and is handled inside fetchChanges.
+	ErrContactSyncInvalidSyncToken = errors.New("contact subscription server rejected the stored sync token")
+	ErrContactSyncPrivateAddress   = errors.New("contact subscription URL resolves to a private or loopback address")
 )
 
 const (
@@ -132,6 +137,11 @@ func (t *contactRoundTripper) RoundTrip(req *http.Request) (*http.Response, erro
 	if err != nil {
 		return nil, err
 	}
+	if req.Method == "REPORT" && (resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusConflict) &&
+		isInvalidSyncTokenResponse(resp) {
+		resp.Body.Close()
+		return nil, ErrContactSyncInvalidSyncToken
+	}
 	switch resp.StatusCode {
 	case http.StatusUnauthorized, http.StatusForbidden:
 		resp.Body.Close()
@@ -153,6 +163,21 @@ func (t *contactRoundTripper) RoundTrip(req *http.Request) (*http.Response, erro
 		resp.Body = &contactLimitedBody{inner: resp.Body, remaining: maxContactResponseBytes}
 	}
 	return resp, nil
+}
+
+// maxInvalidSyncTokenBodyBytes bounds how much of a 403/409 body is read to
+// look for the DAV:valid-sync-token precondition element.
+const maxInvalidSyncTokenBodyBytes = 16 << 10
+
+// isInvalidSyncTokenResponse reports whether an error response carries the
+// RFC 6578 §3.2 DAV:valid-sync-token precondition element (issue #3448). The
+// body is consumed; the caller closes it and discards the response either way.
+func isInvalidSyncTokenResponse(resp *http.Response) bool {
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxInvalidSyncTokenBodyBytes))
+	if err != nil {
+		return false
+	}
+	return bytes.Contains(raw, []byte("valid-sync-token"))
 }
 
 // contactLimitedBody mirrors calendar_sync_service.go's limitedBody, with
@@ -480,6 +505,28 @@ func (s *ContactSyncService) fetchChanges(ctx context.Context, client *carddav.C
 			return nil, nil, "", false, classifyContactSyncError(mgErr)
 		}
 		return full, resp.deleted, resp.SyncToken, false, nil
+	}
+
+	if errors.Is(syncErr, ErrContactSyncInvalidSyncToken) {
+		// The server no longer honours our stored token (RFC 6578 §3.2).
+		// Ask for a fresh one first (an empty token is an initial sync), then
+		// refetch the whole book; taking the token BEFORE the listing means a
+		// change landing in between is re-delivered next run, never skipped.
+		// fullRefetch makes reconcile diff membership, so deletions made
+		// while the token was stale are still archived.
+		logger.Info().Str("url", addrBookURL.Redacted()).
+			Msg("CardDAV server rejected the stored sync-token; refetching the full address book")
+		freshToken := ""
+		if first, tokErr := s.syncCollectionPage(ctx, httpClient, addrBookURL, ""); tokErr == nil {
+			freshToken = first.SyncToken
+		}
+		full, qErr := client.QueryAddressBook(ctx, addrBookURL.Path, &carddav.AddressBookQuery{
+			DataRequest: carddav.AddressDataRequest{AllProp: true},
+		})
+		if qErr != nil {
+			return nil, nil, "", false, classifyContactSyncError(qErr)
+		}
+		return full, nil, freshToken, true, nil
 	}
 
 	if isContactSyncSentinel(syncErr) {

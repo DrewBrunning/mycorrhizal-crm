@@ -563,6 +563,19 @@ func TestCardDAVReferenceServer_RoundTrip(t *testing.T) {
 	stats, err = service.SyncSubscription(context.Background(), db, cfg, sub)
 	require.NoError(t, err)
 	assert.Equal(t, ContactSyncStats{}, stats, "a quiescent real server must stay quiescent")
+
+	// --- a token the server never issued recovers, it does not lock out ------
+	// RFC 6578 §3.2 servers (SabreDAV: 403, Radicale: 403/409) answer with a
+	// DAV:valid-sync-token error; the fake models that (issue #3448), and this
+	// step is what proves the real servers do the same.
+	require.NoError(t, db.Model(sub).Update("sync_token", "bogus").Error)
+	require.NoError(t, db.First(sub, sub.ID).Error)
+	_, err = service.SyncSubscription(context.Background(), db, cfg, sub)
+	require.NoError(t, err, "%s must not turn a rejected sync-token into a failed run", serverID)
+	require.NoError(t, db.First(sub, sub.ID).Error)
+	assert.Empty(t, sub.TerminalReason, "a rejected sync-token must not be a terminal failure on %s", serverID)
+	assert.NotEqual(t, "bogus", sub.SyncToken, "the bogus token must be replaced by a server-issued one on %s", serverID)
+	assert.NotEmpty(t, sub.SyncToken)
 }
 
 // TestCardDAVRadicale_RoundTrip keeps the historical name so the pre-#681
