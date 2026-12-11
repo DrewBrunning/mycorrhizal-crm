@@ -2256,6 +2256,67 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
   # --- CardDAV sync scope by circle (issue #1993, ADR 0041) ---
+  /users/me/birthday-filter:
+    get:
+      summary: Get the caller's upcoming-birthdays filter
+      operationId: getBirthdayFilter
+      tags:
+        - Users
+      description: >
+        Returns which contacts appear in upcoming birthdays: all (the default,
+        every contact with a birthday), include (only members of the listed
+        circles) or exclude (everyone except members of the listed circles).
+        One rule governs the dashboard widget, GET /contacts/birthdays, the
+        daily reminder email and the birthday.occurred webhook. A contact that
+        is filtered out keeps its birthday and age on its card.
+      responses:
+        "200":
+          description: The current birthday filter.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BirthdayFilter"
+        "401":
+          description: Not authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      summary: Replace the caller's upcoming-birthdays filter
+      operationId: putBirthdayFilter
+      tags:
+        - Users
+      description: >
+        Whole-object replace: there is no partial update. all requires empty
+        circle_ids; include and exclude require at least one circle. Every
+        circle must belong to the caller; an unknown id and another user's id
+        are the same 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BirthdayFilter"
+      responses:
+        "200":
+          description: The saved birthday filter.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BirthdayFilter"
+        "400":
+          description: Validation or ownership failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /users/me/carddav-sync-scope:
     get:
       summary: Get the caller's CardDAV sync scope
@@ -19131,6 +19192,18 @@ components:
               type: array
               items: { type: string }
               description: Ordered favourite ISO 3166-1 alpha-2 country codes for the pickers (issue #3206); empty, never null.
+    BirthdayFilter:
+      type: object
+      required: [mode, circle_ids]
+      properties:
+        mode:
+          type: string
+          enum: [all, include, exclude]
+          example: exclude
+        circle_ids:
+          type: array
+          items: { type: string, format: uuid }
+          example: ["3f2c1f9e-3b0c-4a41-8a43-0c2a3c9d9a11"]
     CardDAVSyncScopeInput:
       type: object
       required: [mode]

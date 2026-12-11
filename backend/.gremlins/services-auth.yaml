@@ -12,6 +12,7 @@ unleash:
         - ^alerting_service\.go$
         - ^ambient_contacts\.go$
         - ^audit_purge_service\.go$
+        - ^birthday_filter\.go$
         - ^birthday_service\.go$
         - ^cadence_service\.go$
         - ^calendar_sync_service\.go$

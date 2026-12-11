@@ -332,6 +332,8 @@ func buildTable(s seeded) map[string]authzRow {
 		"GET /api/v1/users/me":                             {class: classProtected},
 		"DELETE /api/v1/account":                           {class: classProtected},
 		"PATCH /api/v1/users/me/self-contact":              {class: classProtected},
+		"GET /api/v1/users/me/birthday-filter":             {class: classProtected},
+		"PUT /api/v1/users/me/birthday-filter":             {class: classProtected},
 		"GET /api/v1/users/me/carddav-sync-scope":          {class: classProtected},
 		"PUT /api/v1/users/me/carddav-sync-scope":          {class: classProtected},
 		"POST /api/v1/users/me/carddav-sync-scope/preview": {class: classProtected},

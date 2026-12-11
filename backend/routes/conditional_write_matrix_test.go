@@ -405,6 +405,7 @@ func buildCWTable(s seeded) map[string]cwRow {
 		"PATCH /api/v1/users/favorite-countries":           exempt(reasonAuth),
 		"PATCH /api/v1/users/hide-empty-fields":            exempt(reasonAuth),
 		"PATCH /api/v1/users/me/self-contact":              exempt(reasonAuth),
+		"PUT /api/v1/users/me/birthday-filter":             exempt(reasonNonRevision),
 		"PUT /api/v1/users/me/carddav-sync-scope":          exempt(reasonIntegration),
 		"POST /api/v1/users/me/carddav-sync-scope/preview": exempt(reasonIntegration),
 		"POST /api/v1/users/2fa/setup":                     exempt(reasonAuth),

@@ -4222,6 +4222,23 @@
     "error": "Impossible de mettre à jour la politique de mot de passe CardDAV/CalDAV.",
     "loadError": "Impossible de charger la politique de mot de passe CardDAV/CalDAV."
   },
+  "birthdayFilter": {
+    "title": "Rappels d’anniversaire",
+    "description": "Choisissez les anniversaires affichés dans le tableau de bord et dans les rappels d’anniversaire, y compris l’e-mail quotidien et les webhooks d’anniversaire. « Tous les contacts » est la valeur par défaut et fonctionne exactement comme avant.",
+    "modeLabel": "Quels anniversaires afficher",
+    "modeAll": "Tous les contacts",
+    "modeInclude": "Uniquement les cercles sélectionnés",
+    "modeExclude": "Tous les contacts sauf les cercles sélectionnés",
+    "includedCircles": "Cercles inclus",
+    "excludedCircles": "Cercles exclus",
+    "help": "Les contacts écartés conservent leur anniversaire et leur âge sur leur fiche ; ils ne sont simplement ni listés ni rappelés.",
+    "save": "Enregistrer le filtre d’anniversaires",
+    "saving": "Enregistrement…",
+    "saveSuccess": "Filtre d’anniversaires enregistré.",
+    "saveError": "Impossible d’enregistrer le filtre d’anniversaires.",
+    "loadError": "Impossible de charger le filtre d’anniversaires.",
+    "loading": "Chargement du filtre d’anniversaires"
+  },
   "carddavSyncScope": {
     "title": "Portée de synchronisation CardDAV",
     "description": "Choisissez les contacts servis par l’unique carnet d’adresses CardDAV. « Tous les contacts » est la valeur par défaut et se comporte exactement comme avant. Cela ne concerne que les clients CardDAV ; l’interface web, l’API REST et l’application Android conservent toujours tous les contacts.",

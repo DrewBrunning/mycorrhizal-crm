@@ -29,6 +29,13 @@ type Circle struct {
 	// ("" = none), not arbitrary CSS, so web and Android themes stay consistent.
 	Description string `gorm:"not null;default:''" json:"description"`
 	Color       string `gorm:"not null;default:''" json:"color"`
+
+	// BirthdayFilter marks the circle as selected in the owner's birthday
+	// filter (migration 000104, issue #3441); User.BirthdayFilterMode says
+	// whether selected circles are included or excluded. Written only through
+	// PUT /users/me/birthday-filter and the account-bundle import, so it stays
+	// off the circle API.
+	BirthdayFilter bool `gorm:"column:birthday_filter;not null;default:false" json:"-"`
 }
 
 // CircleDescriptionMaxLen is the maximum rune length of Circle.Description.

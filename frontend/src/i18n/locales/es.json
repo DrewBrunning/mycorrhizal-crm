@@ -4222,6 +4222,23 @@
     "error": "No se pudo actualizar la política de contraseña de CardDAV/CalDAV.",
     "loadError": "No se pudo cargar la política de contraseña de CardDAV/CalDAV."
   },
+  "birthdayFilter": {
+    "title": "Recordatorios de cumpleaños",
+    "description": "Elige los cumpleaños que se muestran en el panel y en los recordatorios de cumpleaños, incluidos el correo diario y los webhooks de cumpleaños. «Todos los contactos» es el valor predeterminado y funciona exactamente como antes.",
+    "modeLabel": "Qué cumpleaños mostrar",
+    "modeAll": "Todos los contactos",
+    "modeInclude": "Solo los círculos seleccionados",
+    "modeExclude": "Todos los contactos excepto los círculos seleccionados",
+    "includedCircles": "Círculos incluidos",
+    "excludedCircles": "Círculos excluidos",
+    "help": "Los contactos excluidos conservan su cumpleaños y su edad en su ficha; simplemente no se muestran ni se recuerdan.",
+    "save": "Guardar filtro de cumpleaños",
+    "saving": "Guardando…",
+    "saveSuccess": "Filtro de cumpleaños guardado.",
+    "saveError": "No se pudo guardar el filtro de cumpleaños.",
+    "loadError": "No se pudo cargar el filtro de cumpleaños.",
+    "loading": "Cargando el filtro de cumpleaños"
+  },
   "carddavSyncScope": {
     "title": "Ámbito de sincronización CardDAV",
     "description": "Elige qué contactos sirve la única libreta de direcciones CardDAV. «Todos los contactos» es la opción predeterminada y se comporta exactamente como antes. Solo afecta a los clientes CardDAV; la interfaz web, la API REST y la app Android conservan siempre todos los contactos.",

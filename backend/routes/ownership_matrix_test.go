@@ -814,6 +814,13 @@ func buildBodyOwnershipTable(fx ownFixtures) map[string]ownRow {
 				},
 				h.fx.ownerC1UID, h.fx.victimC1UID, ownNonexistentUID, http.StatusNotFound, false)
 		}),
+		"BirthdayFilterInput.CircleIDs": dto(func(t *testing.T, h *ownHarness) {
+			h.assertMasked(http.MethodPut, "/api/v1/users/me/birthday-filter",
+				func(uid string) string {
+					return fmt.Sprintf(`{"mode":"include","circle_ids":[%s]}`, jstr(uid))
+				},
+				h.fx.ownerCircleID, h.fx.victimCircleID, ownNonexistentUID, http.StatusBadRequest, false)
+		}),
 		"CardDAVSyncScopeInput.CircleIDs": dto(func(t *testing.T, h *ownHarness) {
 			h.assertMasked(http.MethodPut, "/api/v1/users/me/carddav-sync-scope",
 				func(uid string) string {
@@ -1216,6 +1223,7 @@ var ownBodyFieldExemptions = func() map[string]string {
 		"AuditChainGap.EventID",
 		"Birthday.ContactID",
 		"BriefingRelationship.OtherPartyContactID",
+		"BirthdayFilterResponse.CircleIDs",
 		"CardDAVSyncScopePreviewResponse.CircleIDs",
 		"CardDAVSyncScopeResponse.CircleIDs",
 		"CardDAVSyncScopeResponse.DefaultCircleID",

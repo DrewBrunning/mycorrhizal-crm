@@ -1269,3 +1269,24 @@ type DeviceAuthApproveResponse struct {
 	Status string `json:"status"`
 	Name   string `json:"name"`
 }
+
+// Birthday filter modes (issue #3441). A user's mode is all unless they chose
+// otherwise, which is the behaviour before the filter existed.
+const (
+	BirthdayFilterModeAll     = "all"
+	BirthdayFilterModeInclude = "include"
+	BirthdayFilterModeExclude = "exclude"
+)
+
+// BirthdayFilterInput is the PUT /users/me/birthday-filter body: a whole-object
+// replace of the mode and its circle set.
+type BirthdayFilterInput struct {
+	Mode      string   `json:"mode" validate:"required,oneof=all include exclude"`
+	CircleIDs []string `json:"circle_ids" validate:"dive,uuid4"`
+}
+
+// BirthdayFilterResponse is the GET/PUT /users/me/birthday-filter response.
+type BirthdayFilterResponse struct {
+	Mode      string   `json:"mode"`
+	CircleIDs []string `json:"circle_ids"`
+}

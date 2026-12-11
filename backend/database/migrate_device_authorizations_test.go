@@ -50,6 +50,7 @@ func TestMigrationsAddDeviceAuthorizations(t *testing.T) {
 	assert.EqualValues(t, 1, n, "deleting the user removes its flows; the unowned pending flow stays")
 	require.NoError(t, sqlDB.Close())
 
+	require.NoError(t, MigrateDown(dbPath)) // 000104_birthday_filter
 	require.NoError(t, MigrateDown(dbPath)) // 000103
 	db2, err := sql.Open("sqlite", openDSN(dbPath))
 	require.NoError(t, err)
