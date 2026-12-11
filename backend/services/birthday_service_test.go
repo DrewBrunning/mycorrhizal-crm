@@ -524,3 +524,29 @@ func TestGetUpcomingBirthdays_ExcludesDeceasedContacts(t *testing.T) {
 	require.Len(t, birthdays, 1, "the deceased contact's birthday must not be surfaced")
 	assert.Equal(t, "Alive", birthdays[0].Name)
 }
+
+// TestDaysUntilBirthday_LeapDayBeforeALeapYear is the regression for #3450:
+// in the non-leap year before a leap year, a 29-Feb birthday's next occurrence
+// is the real 29-Feb of the following (leap) year, not 1 March of it. The
+// wrap-forward must recompute time.Date(Y+1, 2, 29) rather than AddDate(1,0,0)
+// on the already-normalised 1 March.
+func TestDaysUntilBirthday_LeapDayBeforeALeapYear(t *testing.T) {
+	for _, stored := range []string{"2000-02-29", "--02-29"} {
+		t.Run(stored, func(t *testing.T) {
+			cases := []struct {
+				now  time.Time
+				want int
+			}{
+				{time.Date(2027, 3, 2, 0, 0, 0, 0, time.UTC), 364}, // -> 2028-02-29
+				{time.Date(2027, 12, 1, 0, 0, 0, 0, time.UTC), 90}, // -> 2028-02-29
+				{time.Date(2028, 2, 28, 0, 0, 0, 0, time.UTC), 1},  // leap year, tomorrow
+				{time.Date(2028, 2, 29, 0, 0, 0, 0, time.UTC), 0},  // leap day itself
+				{time.Date(2027, 2, 28, 0, 0, 0, 0, time.UTC), 1},  // non-leap: 1 Mar is the rule
+				{time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC), 0},   // celebrated 1 Mar 2027
+			}
+			for _, c := range cases {
+				assert.Equal(t, c.want, DaysUntilBirthday(stored, c.now), c.now.Format("2006-01-02"))
+			}
+		})
+	}
+}

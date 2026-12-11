@@ -125,7 +125,9 @@ func isLeapYear(year int) bool {
 // today, wrapped forward a year. time.Date's day-overflow implements the
 // leap-day advance rule — a stored 29-Feb in a non-leap now.Year() becomes
 // 1 March, so the count is "days until the celebration (1 Mar)", and returns 0
-// on 1 March itself. Always forward-looking (never negative); malformed or
+// on 1 March itself. The wrap-forward recomputes the month/day in now.Year()+1
+// (not AddDate on the normalised date), so from 2 March 2027 a 29-Feb birthday
+// resolves to 29 February 2028, the real leap day. Always forward-looking (never negative); malformed or
 // year-less-too-short strings return the 999 sentinel. A value is never
 // zone-converted — now.Location() decides which calendar day is "today", and
 // the stored month/day is placed into it verbatim (Rule 2).
@@ -157,7 +159,11 @@ func DaysUntilBirthday(birthday string, now time.Time) int {
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
 	if birthdayThisYear.Before(today) {
-		birthdayThisYear = birthdayThisYear.AddDate(1, 0, 0)
+		// Recompute from the month/day for the next year rather than
+		// AddDate(1,0,0) on the already-normalised value: a 29-Feb that
+		// advanced to 1 March in a non-leap year must land on the real
+		// 29 February of a following leap year (issue #3450).
+		birthdayThisYear = time.Date(now.Year()+1, m.Month(), d.Day(), 0, 0, 0, 0, now.Location())
 	}
 
 	return calendarDaysBetween(today, birthdayThisYear)

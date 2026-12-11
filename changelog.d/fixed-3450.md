@@ -1,0 +1,1 @@
+- **29 February birthdays count down correctly before a leap year** ([#3450](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3450)): from March of a non-leap year, the days until a 29 Feb birthday (and its date in upcoming occasions) now point at the real 29 February instead of 1 March, which was a day too late.
