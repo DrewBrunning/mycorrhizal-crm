@@ -88,10 +88,10 @@ jobs:
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
 
   # Keeps the shipped container's Go version in lockstep with the version
-  # backend/go.mod declares. go.mod pins `go 1.27.4` (the module floor, which
+  # backend/go.mod declares. go.mod pins `go 1.27.5` (the module floor, which
   # go 1.21+ also uses as the default toolchain; a future `toolchain` line, if
   # re-added, takes precedence), and the Dockerfiles hardcode
-  # `golang:1.27.4-alpine` independently -- when Dependabot bumps the gomod
+  # `golang:1.27.5-alpine` independently -- when Dependabot bumps the gomod
   # version it does not touch the Dockerfile FROM line, so the two can drift
   # silently and ship a container built with an older Go than CI tested. The Go
   # version here is pinned deliberately (see /backend/AGENTS.md); this enforces
