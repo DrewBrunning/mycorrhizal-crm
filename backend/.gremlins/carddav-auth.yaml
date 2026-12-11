@@ -4,6 +4,7 @@
 unleash:
     exclude-files:
         - ^backend\.go$
+        - ^dav_response\.go$
         - ^handler\.go$
         - ^vcard_geo\.go$
         - ^vcard_mapper\.go$

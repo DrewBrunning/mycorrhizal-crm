@@ -489,6 +489,12 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 		}
 	}
 
+	// The handler answers 204 instead of go-webdav's fixed 201 for a replace
+	// (issue #3438); tell it this PUT targets an existing, in-scope contact.
+	if !isNew {
+		markPutReplaced(ctx)
+	}
+
 	// RFC 7232 §3.1/§3.2 preconditions on existence (issue #3446). The lookup
 	// above is live-only, so a trashed contact counts as absent here: an
 	// If-Match write must not resurrect it as a fresh live row, and
