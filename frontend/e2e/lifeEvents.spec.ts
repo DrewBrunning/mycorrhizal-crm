@@ -201,7 +201,7 @@ test.describe('Life events', () => {
       await page.goto(`/contacts/${subject.ID}`);
       await waitForLoading(page);
 
-      await stableClick(page.getByRole('button', { name: /add life event/i }));
+      await page.getByRole('button', { name: /add life event/i }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible({ timeout: 10000 });
 
@@ -255,7 +255,7 @@ test.describe('Life events', () => {
         await page.goto(`/contacts/${contact.ID}`);
         await waitForLoading(page);
 
-        await stableClick(page.getByRole('button', { name: /add life event/i }));
+        await page.getByRole('button', { name: /add life event/i }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible({ timeout: 10000 });
 
@@ -288,7 +288,7 @@ test.describe('Life events', () => {
         await page.goto(`/contacts/${contact.ID}`);
         await waitForLoading(page);
 
-        await stableClick(page.getByRole('button', { name: /add life event/i }));
+        await page.getByRole('button', { name: /add life event/i }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible({ timeout: 10000 });
 
@@ -341,7 +341,7 @@ test.describe('Life events', () => {
         // wrong occurrence for this exact event type.
         const card = lifeEventCard(page, 'Married');
         await card.hover();
-        await stableClick(card.getByLabel('Edit'));
+        await card.getByLabel('Edit').click();
 
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible({ timeout: 10000 });
@@ -411,7 +411,7 @@ test.describe('Life events', () => {
         // to the Life Events panel rather than a bare text= locator.
         const card = lifeEventCard(page, 'started a podcast');
         await card.hover();
-        await stableClick(card.getByLabel('Edit'));
+        await card.getByLabel('Edit').click();
 
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible({ timeout: 10000 });
