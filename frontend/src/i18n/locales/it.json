@@ -1590,6 +1590,7 @@
     "title": "Carica Foto Profilo",
     "selectImage": "Seleziona un'immagine",
     "dragOrClick": "Clicca per sfogliare o trascina e rilascia",
+    "pasteHint": "Puoi anche incollare un'immagine dagli appunti",
     "changeImage": "Cambia immagine",
     "zoom": "Zoom",
     "uploading": "Caricamento in corso...",

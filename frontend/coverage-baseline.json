@@ -1605,10 +1605,10 @@
       "branchesTotal": 4
     },
     "src/components/ProfilePictureUploadDialog.tsx": {
-      "lines": 70.64,
-      "linesTotal": 109,
-      "branches": 71.11,
-      "branchesTotal": 45
+      "lines": 76.51,
+      "linesTotal": 132,
+      "branches": 76.38,
+      "branchesTotal": 72
     },
     "src/components/ProjectedFromChip.tsx": {
       "lines": 100,
@@ -2980,9 +2980,9 @@
     },
     "src/utils/syncHealth.ts": {
       "lines": 100,
-      "linesTotal": 10,
+      "linesTotal": 11,
       "branches": 100,
-      "branchesTotal": 10
+      "branchesTotal": 13
     },
     "src/utils/urlOrigin.ts": {
       "lines": 100,
