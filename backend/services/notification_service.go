@@ -1118,6 +1118,12 @@ func SaveNotificationConfig(db *gorm.DB, jwtSecret string, userID uint, input mo
 	if nc == nil {
 		nc = &models.NotificationConfig{UserID: userID}
 	}
+	// A supplied token is always a new credential (the stored value is
+	// ciphertext with a random nonce, so it cannot be compared), and clearing a
+	// stored ntfy token changes the destination's auth too (issue #3411).
+	ntfyChanged := nc.NtfyURL != ntfyURL || nc.NtfyTopic != input.NtfyTopic ||
+		input.NtfyToken != "" || (input.ClearNtfyToken && nc.NtfyTokenEncrypted != "")
+	gotifyChanged := nc.GotifyURL != gotifyURL || input.GotifyToken != ""
 	nc.NtfyURL = ntfyURL
 	nc.NtfyTopic = input.NtfyTopic
 	nc.GotifyURL = gotifyURL
@@ -1133,6 +1139,21 @@ func SaveNotificationConfig(db *gorm.DB, jwtSecret string, userID uint, input mo
 	nc.GotifyTokenEncrypted = gotifyEnc
 	if err := db.Save(nc).Error; err != nil {
 		return nil, err
+	}
+
+	// A changed destination is the natural way to fix a failing or
+	// auto-disabled channel, so drop its health row: the health view then reads
+	// "no data yet" and the next run tries the new destination. A save that
+	// leaves a destination as it was (including a toggle-only save) keeps it.
+	if ntfyChanged {
+		if err := deleteChannelHealth(db, userID, models.ChannelNtfy); err != nil {
+			return nil, err
+		}
+	}
+	if gotifyChanged {
+		if err := deleteChannelHealth(db, userID, models.ChannelGotify); err != nil {
+			return nil, err
+		}
 	}
 
 	updates := map[string]interface{}{}
