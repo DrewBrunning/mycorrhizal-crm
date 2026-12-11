@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -260,6 +262,16 @@ func TestBirthdayFilter_ServiceEdgesAndStorageFailures(t *testing.T) {
 		_, err = GetUpcomingBirthdays(failDB, u.ID, time.Date(2026, 6, 10, 0, 0, 0, 0, time.UTC))
 		assert.Error(t, err, "the filter reads circles, so a broken schema is an error, not an unfiltered list")
 	})
+	t.Run("flagging the selected circles fails", func(t *testing.T) {
+		failDB, _ := setupRouter(t)
+		u := models.User{Username: "bf-edge-fail3", Password: "password123", Email: "bfef3@example.com"}
+		require.NoError(t, failDB.Create(&u).Error)
+		c := models.Circle{UserID: u.ID, Name: "Z"}
+		require.NoError(t, failDB.Create(&c).Error)
+		require.NoError(t, failDB.Exec(`CREATE TRIGGER fail_flag_circle BEFORE UPDATE OF birthday_filter ON circles
+			WHEN NEW.birthday_filter = 1 BEGIN SELECT RAISE(ABORT, 'injected flag failure'); END`).Error)
+		require.Error(t, ReplaceBirthdayFilter(failDB, u.ID, BirthdayFilterSelection{Mode: "include", CircleIDs: []string{c.ID}}))
+	})
 	t.Run("a failing user read surfaces as an error", func(t *testing.T) {
 		failDB, _ := setupRouter(t)
 		u := models.User{Username: "bf-edge-fail2", Password: "password123", Email: "bfef2@example.com"}
@@ -270,5 +282,42 @@ func TestBirthdayFilter_ServiceEdgesAndStorageFailures(t *testing.T) {
 		c := models.Circle{ID: "11111111-1111-4111-8111-111111111111", UserID: u.ID, Name: "Y"}
 		require.NoError(t, failDB.Create(&c).Error)
 		require.Error(t, ReplaceBirthdayFilter(failDB, u.ID, BirthdayFilterSelection{Mode: "all"}), "writing the mode fails")
+	})
+}
+
+// TestAccountBundleImport_BirthdayFilterStorageFailuresAbortTheImport: a write
+// failure while adopting the bundle's filter fails the import rather than
+// silently dropping the setting.
+func TestAccountBundleImport_BirthdayFilterStorageFailuresAbortTheImport(t *testing.T) {
+	logtest.AllowWarnings(t, "the import logs the failure it returns")
+	bundle := &models.AccountBundle{
+		Format: models.AccountBundleFormat, Version: models.AccountBundleVersion,
+		BirthdayFilterMode: models.BirthdayFilterModeExclude,
+		Plan: models.AccountBundlePlan{Circles: []models.AccountBundleCircle{
+			{ID: "11111111-1111-4111-8111-111111111111", Name: "Kids", MemberUIDs: []string{}, BirthdayFilter: true},
+		}},
+	}
+	t.Run("reading the destination's mode fails", func(t *testing.T) {
+		db, _ := setupRouter(t)
+		user := models.User{Username: "bf-imp-read", Password: "password123", Email: "bfir@example.com"}
+		require.NoError(t, db.Create(&user).Error)
+		failRead := func(tx *gorm.DB) {
+			if strings.Contains(tx.Statement.SQL.String(), "birthday_filter_mode") {
+				_ = tx.AddError(errors.New("injected mode read failure"))
+			}
+		}
+		require.NoError(t, db.Callback().Row().After("gorm:row").Register("test:fail-mode-read-row", failRead))
+		require.NoError(t, db.Callback().Query().After("gorm:query").Register("test:fail-mode-read", failRead))
+		_, _, err := ExecuteSourceImportWithActions(t.Context(), db, user.ID, MapAccountBundle(bundle), map[string]SourceContactAction{}, nil)
+		assert.Error(t, err)
+	})
+	t.Run("writing the adopted mode fails", func(t *testing.T) {
+		db, _ := setupRouter(t)
+		user := models.User{Username: "bf-imp-write", Password: "password123", Email: "bfiw@example.com"}
+		require.NoError(t, db.Create(&user).Error)
+		require.NoError(t, db.Exec(`CREATE TRIGGER fail_filter_mode_write BEFORE UPDATE OF birthday_filter_mode ON users
+			BEGIN SELECT RAISE(ABORT, 'injected mode write failure'); END`).Error)
+		_, _, err := ExecuteSourceImportWithActions(t.Context(), db, user.ID, MapAccountBundle(bundle), map[string]SourceContactAction{}, nil)
+		assert.Error(t, err)
 	})
 }

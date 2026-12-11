@@ -11,12 +11,11 @@ import (
 	"gorm.io/gorm"
 )
 
+// birthdayFilterResponse never has a nil CircleIDs: LoadBirthdayFilter and
+// ValidateBirthdayFilter both build a non-nil slice, so the JSON key is always
+// an array (frontend trap #8).
 func birthdayFilterResponse(sel services.BirthdayFilterSelection) models.BirthdayFilterResponse {
-	ids := sel.CircleIDs
-	if ids == nil {
-		ids = []string{}
-	}
-	return models.BirthdayFilterResponse{Mode: sel.Mode, CircleIDs: ids}
+	return models.BirthdayFilterResponse{Mode: sel.Mode, CircleIDs: sel.CircleIDs}
 }
 
 // GetBirthdayFilter returns the caller's upcoming-birthdays filter (issue

@@ -157,3 +157,24 @@ func TestBirthdayFilterEndpoints_StorageFailuresAre500(t *testing.T) {
 		models.BirthdayFilterInput{Mode: "include", CircleIDs: []string{"3f2c1f9e-3b0c-4a41-8a43-0c2a3c9d9a11"}})
 	assert.Equal(t, http.StatusInternalServerError, w.Code, "a failing ownership lookup is a 500, not a 400")
 }
+
+func TestBirthdayFilterEndpoints_RejectUnauthenticatedAndUnvalidatedRequests(t *testing.T) {
+	db := dbtest.New(t)
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(func(c *gin.Context) { c.Set("db", db); c.Next() }) // no userID: not signed in
+	r.GET("/f", GetBirthdayFilter)
+	r.PUT("/f", PutBirthdayFilter)
+	for _, method := range []string{http.MethodGet, http.MethodPut} {
+		w := cardDAVSyncScopeDo(t, r, method, "/f", nil)
+		assert.Equal(t, http.StatusUnauthorized, w.Code, method)
+	}
+
+	// A signed-in PUT that skipped the validation middleware has no validated
+	// body to read; the handler refuses rather than saving an empty filter.
+	r2 := gin.New()
+	r2.Use(func(c *gin.Context) { c.Set("db", db); c.Set("userID", uint(1)); c.Next() })
+	r2.PUT("/f", PutBirthdayFilter)
+	w := cardDAVSyncScopeDo(t, r2, http.MethodPut, "/f", models.BirthdayFilterInput{Mode: "all"})
+	assert.GreaterOrEqual(t, w.Code, 400)
+}
