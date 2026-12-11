@@ -118,5 +118,92 @@
     },
     "max_count": 2,
     "reason": "e2e/systemEvents.spec.ts drives ~100 permanent-404 webhook deliveries (allowlisted above), which is exactly what the scheduled alert evaluator's integrations condition watches, so the evaluator raises the alert once when its tick lands after that spec. Environment-inherent and timing-dependent (the tick interval vs the suite length), so it was absent on earlier runs and present on main run 44196347949 (failure_count 98). Scoped to condition=integrations; bound 2 = one raise x 2 for Playwright's single CI retry (#2764)."
+  },
+  {
+    "message": "DAV auth rejected: account password is not allowed",
+    "max_count": 2,
+    "reason": "e2e/vcfImportExport.spec.ts ('a 403 from the subscription URL shows the translated auth-expiry banner') points a contact subscription at this stack's own /carddav/ with the account password and DAV password policy off, so the DAV server answers 403 and the sync fails on purpose. Environment-inherent to the negative test; Logged once by the DAV auth middleware; observed 1 on run 48693588710 (Run E2E Tests); bound 2 = observed x 2 for Playwright's single CI retry (#1664)."
+  },
+  {
+    "message": "Manual contact sync failed",
+    "fields": {
+      "method": "POST",
+      "path": "/api/v1/contact-subscriptions/1/sync"
+    },
+    "max_count": 2,
+    "reason": "e2e/vcfImportExport.spec.ts ('a 403 from the subscription URL shows the translated auth-expiry banner') points a contact subscription at this stack's own /carddav/ with the account password and DAV password policy off, so the DAV server answers 403 and the sync fails on purpose. Environment-inherent to the negative test; Scoped to the sync route; observed 1 on run 48693588710 (Run E2E Tests); bound 2 = observed x 2 for Playwright's single CI retry (#1664)."
+  },
+  {
+    "message": "subscription sync failed",
+    "max_count": 2,
+    "reason": "e2e/vcfImportExport.spec.ts ('a 403 from the subscription URL shows the translated auth-expiry banner') points a contact subscription at this stack's own /carddav/ with the account password and DAV password policy off, so the DAV server answers 403 and the sync fails on purpose. Environment-inherent to the negative test; Logged by the sync event recorder; observed 1 on run 48693588710 (Run E2E Tests); bound 2 = observed x 2 for Playwright's single CI retry (#1664)."
+  },
+  {
+    "message": "HTTP request",
+    "fields": {
+      "method": "POST",
+      "path": "/api/v1/contact-subscriptions/1/sync",
+      "status": "503"
+    },
+    "max_count": 2,
+    "reason": "e2e/vcfImportExport.spec.ts ('a 403 from the subscription URL shows the translated auth-expiry banner') points a contact subscription at this stack's own /carddav/ with the account password and DAV password policy off, so the DAV server answers 403 and the sync fails on purpose. Environment-inherent to the negative test; The sync route answers 503 for the failed sync; observed 1 on run 48693588710 (Run E2E Tests); bound 2 = observed x 2 for Playwright's single CI retry (#1664)."
+  },
+  {
+    "message": "Request error",
+    "fields": {
+      "method": "POST",
+      "path": "/api/v1/contact-subscriptions/1/sync",
+      "status": "503"
+    },
+    "max_count": 2,
+    "reason": "e2e/vcfImportExport.spec.ts ('a 403 from the subscription URL shows the translated auth-expiry banner') points a contact subscription at this stack's own /carddav/ with the account password and DAV password policy off, so the DAV server answers 403 and the sync fails on purpose. Environment-inherent to the negative test; The sync route answers 503 for the failed sync; observed 1 on run 48693588710 (Run E2E Tests); bound 2 = observed x 2 for Playwright's single CI retry (#1664)."
+  },
+  {
+    "message": "Failed to trigger reminder emails",
+    "fields": {
+      "method": "POST",
+      "path": "/api/v1/admin/trigger-reminders"
+    },
+    "max_count": 6,
+    "reason": "e2e/notifications.spec.ts drives POST /admin/trigger-reminders against a notification channel that cannot deliver (accepting 200 or 500) and the health re-enable flow against a failing test channel. Environment-inherent to the negative test; Scoped to the trigger route; observed 3 on run 48693588710 (Run E2E Tests); bound 6 = observed x 2 for Playwright's single CI retry (#1664)."
+  },
+  {
+    "message": "HTTP request",
+    "fields": {
+      "method": "POST",
+      "path": "/api/v1/admin/trigger-reminders",
+      "status": "500"
+    },
+    "max_count": 6,
+    "reason": "e2e/notifications.spec.ts drives POST /admin/trigger-reminders against a notification channel that cannot deliver (accepting 200 or 500) and the health re-enable flow against a failing test channel. Environment-inherent to the negative test; Scoped to the trigger route answering 500; observed 3 on run 48693588710 (Run E2E Tests); bound 6 = observed x 2 for Playwright's single CI retry (#1664)."
+  },
+  {
+    "message": "Request error",
+    "fields": {
+      "method": "POST",
+      "path": "/api/v1/admin/trigger-reminders",
+      "status": "500"
+    },
+    "max_count": 6,
+    "reason": "e2e/notifications.spec.ts drives POST /admin/trigger-reminders against a notification channel that cannot deliver (accepting 200 or 500) and the health re-enable flow against a failing test channel. Environment-inherent to the negative test; Scoped to the trigger route answering 500; observed 3 on run 48693588710 (Run E2E Tests); bound 6 = observed x 2 for Playwright's single CI retry (#1664)."
+  },
+  {
+    "message": "Error sending notifications",
+    "max_count": 6,
+    "reason": "e2e/notifications.spec.ts drives POST /admin/trigger-reminders against a notification channel that cannot deliver (accepting 200 or 500) and the health re-enable flow against a failing test channel. Environment-inherent to the negative test; observed 3 on run 48693588710 (Run E2E Tests); bound 6 = observed x 2 for Playwright's single CI retry (#1664)."
+  },
+  {
+    "message": "notification failed",
+    "max_count": 6,
+    "reason": "e2e/notifications.spec.ts drives POST /admin/trigger-reminders against a notification channel that cannot deliver (accepting 200 or 500) and the health re-enable flow against a failing test channel. Environment-inherent to the negative test; observed 3 on run 48693588710 (Run E2E Tests); bound 6 = observed x 2 for Playwright's single CI retry (#1664)."
+  },
+  {
+    "message": "Re-enable test notification failed",
+    "fields": {
+      "method": "POST",
+      "path": "/api/v1/notifications/health/reenable"
+    },
+    "max_count": 2,
+    "reason": "e2e/notifications.spec.ts drives POST /admin/trigger-reminders against a notification channel that cannot deliver (accepting 200 or 500) and the health re-enable flow against a failing test channel. Environment-inherent to the negative test; Scoped to the re-enable route; observed 1 on run 48693588710 (Run E2E Tests); bound 2 = observed x 2 for Playwright's single CI retry (#1664)."
   }
 ]
