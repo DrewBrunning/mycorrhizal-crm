@@ -1,0 +1,1 @@
+- **Fixing a notification channel's settings brings it back** ([#3411](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3411)): saving a new ntfy URL, topic or token, or a new Gotify URL or token, now clears that channel's failure history and automatic disable, so reminders resume without a separate re-enable step.

@@ -258,6 +258,18 @@ func deleteChannelState(db *gorm.DB, userID uint, t ChannelTarget) {
 	}
 }
 
+// deleteChannelHealth removes a user's whole-channel health row (issue #3411).
+// Unlike a push device's row, which is removed with the device, this is for a
+// channel whose destination the user just changed: the row describes the OLD
+// URL/topic/token, so keeping it would leave a fixed channel auto-disabled (or
+// "failing") on evidence about something that no longer exists. The row is
+// deleted rather than reset, so the health view says "no data yet" until the
+// next run, which is accurate for a new destination.
+func deleteChannelHealth(db *gorm.DB, userID uint, ch models.NotificationChannel) error {
+	return db.Where("user_id = ? AND channel = ? AND device_kind = ? AND device_id = ?",
+		userID, string(ch), "", 0).Delete(&models.NotificationChannelState{}).Error
+}
+
 // DeleteNotificationChannelStates removes every health row of a user (account
 // deletion).
 func DeleteNotificationChannelStates(db *gorm.DB, userID uint) error {
