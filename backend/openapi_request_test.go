@@ -68,6 +68,7 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	"PATCH /users/dav-password-policy":          bindingFor(models.DAVPasswordPolicyInput{}),
 	"PATCH /users/enabled-contact-fields":       bindingFor(models.EnabledContactFieldsInput{}),
 	"PATCH /users/me/self-contact":              bindingFor(models.SelfContactInput{}),
+	"PUT /users/me/birthday-filter":             bindingFor(models.BirthdayFilterInput{}),
 	"PUT /users/me/carddav-sync-scope":          bindingFor(models.CardDAVSyncScopeInput{}),
 	"POST /users/me/carddav-sync-scope/preview": bindingFor(models.CardDAVSyncScopeInput{}),
 

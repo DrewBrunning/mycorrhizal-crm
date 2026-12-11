@@ -236,6 +236,12 @@
       "branches": 100,
       "branchesTotal": 52
     },
+    "src/api/birthdayFilter.ts": {
+      "lines": 100,
+      "linesTotal": 7,
+      "branches": 100,
+      "branchesTotal": 4
+    },
     "src/api/briefings.ts": {
       "lines": 100,
       "linesTotal": 4,
@@ -799,6 +805,12 @@
       "linesTotal": 37,
       "branches": 74.57,
       "branchesTotal": 59
+    },
+    "src/components/BirthdayFilterSettings.tsx": {
+      "lines": 98.3,
+      "linesTotal": 59,
+      "branches": 90,
+      "branchesTotal": 40
     },
     "src/components/BrandLogo.tsx": {
       "lines": 100,

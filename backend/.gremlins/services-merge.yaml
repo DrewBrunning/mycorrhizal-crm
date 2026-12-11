@@ -13,6 +13,7 @@ unleash:
         - ^ambient_contacts\.go$
         - ^api_token_service\.go$
         - ^audit_purge_service\.go$
+        - ^birthday_filter\.go$
         - ^birthday_service\.go$
         - ^cadence_service\.go$
         - ^calendar_sync_service\.go$

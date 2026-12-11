@@ -11,6 +11,7 @@ unleash:
         - ^assetlinks_controller\.go$
         - ^attachment_controller\.go$
         - ^audit_controller\.go$
+        - ^birthday_filter_controller\.go$
         - ^briefing_controller\.go$
         - ^bulk_operation_controller\.go$
         - ^bulk_update_fields\.go$

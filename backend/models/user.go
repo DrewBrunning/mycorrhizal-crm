@@ -82,6 +82,12 @@ type User struct {
 	// only; surfaced through the field-visibility endpoints, not the user JSON.
 	HideEmptyFields bool `gorm:"column:hide_empty_fields;not null;default:false" json:"-"`
 
+	// BirthdayFilterMode is the account's upcoming-birthdays filter (migration
+	// 000104, issue #3441): all | include | exclude. The selected circles are
+	// the circles with Circle.BirthdayFilter set. "all" (the default) is the
+	// pre-filter behaviour. CRM-only preference; never on the Card.
+	BirthdayFilterMode string `gorm:"column:birthday_filter_mode;not null;default:all" json:"-"`
+
 	// N8 two-factor auth (migration 000024). TOTPSecretEncrypted holds the TOTP
 	// shared secret AES-256-GCM encrypted at rest (services.EncryptCredential,
 	// HKDF-derived from JWT_SECRET_KEY) — never plaintext. The secret is stored

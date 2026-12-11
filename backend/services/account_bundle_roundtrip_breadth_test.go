@@ -82,7 +82,10 @@ func seedBundleBreadthExtras(t *testing.T, db *gorm.DB, user models.User, seed b
 		Overrides: map[string]string{"emails": "hide", "suffix": "show"}, HideEmpty: "hide",
 	}))
 	require.NoError(t, db.Model(&models.User{}).Where("id = ?", user.ID).
-		Updates(map[string]any{"time_format": "24h", "hide_empty_fields": true}).Error)
+		Updates(map[string]any{"time_format": "24h", "hide_empty_fields": true, "birthday_filter_mode": models.BirthdayFilterModeExclude}).Error)
+	// Issue #3441: one circle is selected in the birthday filter.
+	require.NoError(t, db.Model(&models.Circle{}).Where("user_id = ?", user.ID).
+		Limit(1).UpdateColumn("birthday_filter", true).Error)
 
 	var note models.Note
 	require.NoError(t, db.Where("user_id = ? AND content = ?", user.ID, "note-"+marker).First(&note).Error)
@@ -274,6 +277,15 @@ func assertBundleBreadthContent(t *testing.T, exported, reexported *models.Accou
 	// Account-level fields outside the plan.
 	assert.Equal(t, "24h", reexported.TimeFormat)
 	assert.True(t, reexported.HideEmptyFields)
+
+	// Issue #3441: the birthday filter (mode + selected circle) survives a
+	// restore into a fresh account, whose circles get new ids.
+	assert.Equal(t, models.BirthdayFilterModeExclude, exported.BirthdayFilterMode)
+	assert.Equal(t, models.BirthdayFilterModeExclude, reexported.BirthdayFilterMode)
+	restored, err := LoadBirthdayFilter(targetDB, target.ID)
+	require.NoError(t, err)
+	assert.Equal(t, models.BirthdayFilterModeExclude, restored.Mode)
+	assert.Len(t, restored.CircleIDs, 1, "exactly the selected circle is flagged on the destination")
 	assert.Equal(t, exported.SelfContactUID, reexported.SelfContactUID,
 		"the self contact pointer must survive")
 }

@@ -48,6 +48,10 @@ func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Bir
 		Where("birthday IS NOT NULL AND birthday != ''").
 		Where(monthWindow)
 
+	// The user's birthday filter (issue #3441) is applied here, once, so the
+	// widget, the list endpoint, the daily email and the webhook agree.
+	contactQuery = applyBirthdayFilter(userID, contactQuery)
+
 	if err := contactQuery.Find(&contacts).Error; err != nil {
 		return nil, fmt.Errorf("failed to retrieve upcoming birthdays: %w", err)
 	}
