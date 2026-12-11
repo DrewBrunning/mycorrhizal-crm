@@ -221,6 +221,13 @@ jobs:
       - name: Test gh-run-watch-retry script
         run: bash .github/scripts/tests/gh-run-watch-retry.test.sh
 
+      # Issue #3472: pins the instrumented-failure reporter that names failing
+      # tests in the E2E log and job summary -- nested AGP result layouts,
+      # preserved first-attempt XML, and the "never fail the job" behavior on
+      # a missing directory or malformed XML.
+      - name: Test report-failing-instrumented-tests script
+        run: bash .github/scripts/tests/report-failing-instrumented-tests.test.sh
+
       # Issue #1486: pins the manual-gate facts script -- an attested commit that
       # is not an ancestor of the release commit (diverged branch, or unknown to
       # the checkout) must read as a non-ancestor so the attestation fails

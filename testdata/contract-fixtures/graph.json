@@ -1,0 +1,63 @@
+{
+  "depth": 2,
+  "edges": [
+    {
+      "id": "e-1",
+      "label": "sibling",
+      "source": "c-11",
+      "target": "c-12",
+      "type": "relationship"
+    },
+    {
+      "id": "e-2",
+      "label": "Fixture activity",
+      "source": "c-11",
+      "target": "a-2",
+      "type": "activity"
+    }
+  ],
+  "entity_edges": [
+    {
+      "id": "ee-1",
+      "role": "employee",
+      "source": "c-11",
+      "target": "e-7b1e0c52-5d8a-4f7e-9a51-2f3c4d5e6f70"
+    }
+  ],
+  "entity_nodes": [
+    {
+      "id": "e-7b1e0c52-5d8a-4f7e-9a51-2f3c4d5e6f70",
+      "kind": "organisation",
+      "label": "Fixture Org"
+    }
+  ],
+  "from_vcard_uid": "458bc9ba-b9a7-4853-a3f8-d9cd907bbc9f",
+  "nodes": [
+    {
+      "circles": [
+        "contract-fixture-circle"
+      ],
+      "deceased": false,
+      "health_band": "moss",
+      "health_score": 72,
+      "id": "c-11",
+      "label": "Fixture Primary",
+      "photo_thumbnail": "https://example.com/thumb.jpg",
+      "type": "contact"
+    },
+    {
+      "circles": [],
+      "health_band": "chanterelle",
+      "health_score": null,
+      "id": "c-12",
+      "label": "Fixture Sibling",
+      "type": "contact"
+    },
+    {
+      "id": "a-2",
+      "label": "Fixture activity",
+      "type": "activity"
+    }
+  ],
+  "scoped": true
+}
