@@ -163,6 +163,10 @@ func TestGetContactCounts_InvalidParamsMatchList(t *testing.T) {
 		listCode, list := listGET(t, router, query+"&limit=1&include_total=true")
 		require.Equal(t, http.StatusBadRequest, countsCode, query)
 		require.Equal(t, http.StatusBadRequest, listCode, query)
+		// The envelope carries a wall-clock timestamp; two requests can straddle a
+		// second boundary, so compare everything but that field.
+		delete(list, "timestamp")
+		delete(counts, "timestamp")
 		assert.Equal(t, list, counts, "counts and list must reject %q identically", query)
 	}
 }
