@@ -111,21 +111,15 @@ func ReplaceBirthdayFilter(db *gorm.DB, userID uint, sel BirthdayFilterSelection
 // It is applied in the query, before GetUpcomingBirthdays' top-five cap, so a
 // filtered-out contact can neither appear nor crowd out a visible one. A
 // contact is "in" a selected circle through circle_members, scoped to the
-// user's own circles. Relationship-derived birthdays follow the same rule via
-// the linked contact: they are contacts here, so a linked contact is filtered
-// by its own circles and is never dropped by default.
-func applyBirthdayFilter(db *gorm.DB, userID uint, q *gorm.DB) (*gorm.DB, error) {
-	sel, err := LoadBirthdayFilter(db, userID)
-	if err != nil {
-		return nil, err
-	}
+// user's own circles. The mode is read by a scalar subquery inside the same
+// statement, so the filter adds no round trip to hot paths like the dashboard.
+// Relationship-derived birthdays follow the same rule via the linked contact:
+// they are contacts here, so a linked contact is filtered by its own circles
+// and is never dropped by default.
+func applyBirthdayFilter(userID uint, q *gorm.DB) *gorm.DB {
+	const mode = "COALESCE((SELECT birthday_filter_mode FROM users WHERE id = ?), 'all')"
 	const inSelected = "EXISTS (SELECT 1 FROM circle_members cm JOIN circles ci ON ci.id = cm.circle_id " +
 		"WHERE cm.member_vcard_uid = contacts.vcard_uid AND cm.user_id = ? AND ci.user_id = ? AND ci.birthday_filter = 1)"
-	switch sel.Mode {
-	case models.BirthdayFilterModeInclude:
-		return q.Where(inSelected, userID, userID), nil
-	case models.BirthdayFilterModeExclude:
-		return q.Where("NOT "+inSelected, userID, userID), nil
-	}
-	return q, nil
+	return q.Where("("+mode+" = 'all' OR ("+mode+" = 'include' AND "+inSelected+") OR ("+mode+" = 'exclude' AND NOT "+inSelected+"))",
+		userID, userID, userID, userID, userID, userID, userID, userID)
 }
