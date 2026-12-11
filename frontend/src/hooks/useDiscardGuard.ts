@@ -94,6 +94,10 @@ export function useDiscardGuard(isDirty: boolean, options: DiscardGuardOptions =
     setPendingClose(null);
 
     if (closeFn) {
+      // The user just confirmed the discard; the close handler may navigate
+      // (the share target goes home) and must not be re-blocked by the guard
+      // that is still armed from the dirty state it is about to clear.
+      bypassNavigationRef.current = true;
       // A pending dialog close (Cancel/Escape). The close handler already
       // performs the full discard cleanup, so run it; if a navigation is also
       // suspended underneath (Cancel pressed, then Back), let that through

@@ -723,8 +723,8 @@
       "branchesTotal": 104
     },
     "src/components/AddNoteDialog.tsx": {
-      "lines": 89.28,
-      "linesTotal": 84,
+      "lines": 89.41,
+      "linesTotal": 85,
       "branches": 82.75,
       "branchesTotal": 58
     },
@@ -1433,7 +1433,7 @@
     "src/components/NetworkGraph.tsx": {
       "lines": 79.28,
       "linesTotal": 169,
-      "branches": 58.08,
+      "branches": 58.82,
       "branchesTotal": 136
     },
     "src/components/NetworkLegend.tsx": {
@@ -2164,7 +2164,7 @@
     },
     "src/hooks/useDiscardGuard.ts": {
       "lines": 100,
-      "linesTotal": 30,
+      "linesTotal": 31,
       "branches": 100,
       "branchesTotal": 16
     },
@@ -2980,9 +2980,9 @@
     },
     "src/utils/syncHealth.ts": {
       "lines": 100,
-      "linesTotal": 10,
+      "linesTotal": 11,
       "branches": 100,
-      "branchesTotal": 10
+      "branchesTotal": 13
     },
     "src/utils/urlOrigin.ts": {
       "lines": 100,
