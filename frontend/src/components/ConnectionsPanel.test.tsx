@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
-import ConnectionsPanel from './ConnectionsPanel';
+import ConnectionsPanel, { CONNECTIONS_MIN_HEIGHT } from './ConnectionsPanel';
 
 afterEach(() => {
   cleanup();
@@ -297,4 +297,41 @@ test('a depth change re-collapses the expanded preview', async () => {
   expect(screen.getByRole('button', { name: 'View all' })).toBeInTheDocument();
   expect(screen.queryAllByText('Contact 6').length).toBe(0);
   expect(screen.queryAllByText('Contact 7').length).toBe(0);
+});
+
+// Issue #3455: the deferred fetch used to render nothing, then a spinner, then
+// the result, so every control below the panel moved while a user was
+// clicking. The results region now holds its final minimum height in every
+// state. (Real layout is measured by e2e/contactDetailLayoutShift.spec.ts;
+// jsdom has no layout, so this pins the reservation itself.)
+test('reserves the results height while loading, when empty, and when loaded', async () => {
+  let resolveFetch: (v: unknown) => void = () => {};
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    ),
+  );
+  renderPanel();
+
+  const region = screen.getByTestId('connections-results');
+  const min = `${CONNECTIONS_MIN_HEIGHT}px`;
+  expect(getComputedStyle(region).minHeight).toBe(min);
+  // Loading: a skeleton, not a spinner, at the reserved height.
+  await waitFor(() => expect(region.querySelector('.MuiSkeleton-root')).not.toBeNull());
+  expect(screen.queryByRole('progressbar')).toBeNull();
+
+  resolveFetch({
+    ok: true,
+    json: async () => ({ from_vcard_uid: 'john-uid', from_name: 'John', depth: 1, chains: [] }),
+  });
+  await screen.findByText('No connections found within this depth.');
+  // Empty keeps the height (its message is centred inside it).
+  expect(getComputedStyle(region).minHeight).toBe(min);
+  expect(region.querySelector('.MuiSkeleton-root')).toBeNull();
+  const empty = screen.getByText('No connections found within this depth.').parentElement;
+  expect(getComputedStyle(empty as Element).minHeight).toBe(min);
 });

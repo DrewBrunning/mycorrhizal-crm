@@ -1,11 +1,4 @@
-import {
-  createTestContact,
-  deleteTestContact,
-  expect,
-  stableClick,
-  test,
-  waitForLoading,
-} from './fixtures';
+import { createTestContact, deleteTestContact, expect, test, waitForLoading } from './fixtures';
 
 // Issue #557: a 401 used to be a hard `window.location.href = '/login'` from
 // inside the shared fetch wrapper -- unconditional, on any request. That
@@ -25,7 +18,7 @@ test.describe('Session expiry', () => {
       await page.goto(`/contacts/${contact.ID}`);
       await waitForLoading(page);
 
-      await stableClick(page.getByRole('button', { name: /add note/i }));
+      await page.getByRole('button', { name: /add note/i }).click();
       // Scoped to the note dialog by its title -- once the re-auth or
       // discard-confirm dialog is also open, an unfiltered `dialog` locator
       // would match more than one element.
@@ -117,7 +110,7 @@ test.describe('Session expiry', () => {
       await page.goto(`/contacts/${contact.ID}`);
       await waitForLoading(page);
 
-      await stableClick(page.getByRole('button', { name: /add note/i }));
+      await page.getByRole('button', { name: /add note/i }).click();
       // Scoped to the note dialog by its title -- once the re-auth or
       // discard-confirm dialog is also open, an unfiltered `dialog` locator
       // would match more than one element.
