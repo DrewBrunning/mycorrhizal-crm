@@ -1,0 +1,1 @@
+- **A CardDAV subscription recovers when the server forgets its sync token** ([#3448](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3448)): the address book is refetched in full instead of the subscription stopping with an authentication error.

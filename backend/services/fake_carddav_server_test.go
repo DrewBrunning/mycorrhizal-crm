@@ -42,6 +42,9 @@ import (
 //   - etagForm        — emit the RFC 7232 quoted form (default), an unquoted
 //     value, or a weak W/"…" value (issue #2003)
 //   - emptySyncToken  — omit the sync-token from sync-collection responses
+//   - invalidTokenStatus — answer an unknown sync-token with that status and
+//     a <valid-sync-token/> error body, as RFC 6578 §3.2 / SabreDAV do
+//     (issue #3448), instead of silently treating it as a first sync
 type fakeCardDAVServer struct {
 	t *testing.T
 
@@ -60,9 +63,16 @@ type fakeCardDAVServer struct {
 	suppressETags  bool
 	etagForm       fakeETagForm
 	emptySyncToken bool
+	// invalidTokenStatus, when non-zero, makes a sync-collection REPORT that
+	// carries a non-empty token the server did not issue fail with this status
+	// and a DAV:error/valid-sync-token body (RFC 6578 §3.2).
+	invalidTokenStatus int
 	// failRequests makes every request return 503 — the "server is down"
 	// mode the offline-window/reconnection test toggles.
 	failRequests bool
+	// forbidAll makes every request return a bare 403 (no error body): the
+	// "credentials are genuinely refused" mode (issue #3448).
+	forbidAll bool
 	// failQuery makes only addressbook-query REPORTs fail (503) — the
 	// "sync-collection works but the full refetch does not" degradation mode.
 	failQuery bool
@@ -179,6 +189,11 @@ func (f *fakeCardDAVServer) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if f.forbidAll {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+
 	switch r.Method {
 	case http.MethodGet:
 		f.counts.Get++
@@ -231,6 +246,13 @@ func parseFakeToken(token string) (int, bool) {
 		return 0, false
 	}
 	return n, true
+}
+
+// knowsToken reports whether the server issued token (a parseable token no
+// newer than the collection's current one).
+func (f *fakeCardDAVServer) knowsToken(token string) bool {
+	n, ok := parseFakeToken(token)
+	return ok && n <= f.nextToken
 }
 
 func xmlEscape(s string) string {
@@ -370,6 +392,13 @@ func (f *fakeCardDAVServer) serveReport(w http.ResponseWriter, r *http.Request) 
 	switch root.XMLName.Local {
 	case "sync-collection":
 		f.counts.SyncCollection++
+		if f.invalidTokenStatus != 0 && root.SyncToken != "" && !f.knowsToken(root.SyncToken) {
+			w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+			w.WriteHeader(f.invalidTokenStatus)
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?>` + "\n" +
+				`<d:error xmlns:d="DAV:"><d:valid-sync-token/></d:error>`))
+			return
+		}
 		token = f.serveSyncCollection(&sb, root.SyncToken)
 	case "addressbook-query":
 		f.counts.Query++
