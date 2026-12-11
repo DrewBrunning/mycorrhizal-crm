@@ -67,6 +67,12 @@ class AuthoringJourneysE2eTest : E2eBaseTest() {
         // The note form is prefilled with the shared text and the picked contact.
         waitForText(shared)
 
+        // A note needs a date and the form deliberately starts blank; take the picker's default
+        // (today).
+        clickContentDescription("Pick a date")
+        waitForTag("date-picker-confirm")
+        compose.onNodeWithTag("date-picker-confirm").performClick()
+
         clickTextUntil("Create note", hasText("Dashboard"))
 
         compose.waitUntil(DEFAULT_SERVER_TIMEOUT_MS) {

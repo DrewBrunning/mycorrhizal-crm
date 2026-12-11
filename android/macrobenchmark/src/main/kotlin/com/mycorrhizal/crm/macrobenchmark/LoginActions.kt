@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.macrobenchmark
 
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -18,6 +19,7 @@ internal object LoginActions {
 
     private const val EDIT_TEXT = "android.widget.EditText"
     private const val SIGN_IN = "Sign in"
+    private const val FIELD_ATTEMPTS = 3
 
     private const val LOGIN_SCREEN_TIMEOUT_MS = 20_000L
     private const val DASHBOARD_TIMEOUT_MS = 45_000L
@@ -39,20 +41,24 @@ internal object LoginActions {
             "login screen ('$SIGN_IN') never appeared"
         }
 
-        val fields = device.findObjects(By.clazz(EDIT_TEXT))
-        check(fields.size >= 3) {
-            "expected 3 login fields (server URL, username, password), found ${fields.size}"
+        val fieldCount = device.findObjects(By.clazz(EDIT_TEXT)).size
+        check(fieldCount >= 3) {
+            "expected 3 login fields (server URL, username, password), found $fieldCount"
         }
-        fields[0].replaceText(BenchmarkConfig.serverUrl)
-        fields[1].replaceText(BenchmarkConfig.SEED_USERNAME)
-        fields[2].replaceText(BenchmarkConfig.SEED_PASSWORD)
+        // Re-resolve each field right before editing it: entering the server URL recomposes the
+        // login screen (it probes the server), which stales every UiObject2 found earlier.
+        replaceFieldText(device, 0, BenchmarkConfig.serverUrl)
+        replaceFieldText(device, 1, BenchmarkConfig.SEED_USERNAME)
+        replaceFieldText(device, 2, BenchmarkConfig.SEED_PASSWORD)
 
         // Dismiss the IME so it cannot cover the button, then submit. Wait for
         // the button rather than a single `findObject`: the accessibility tree
         // is briefly unstable while the IME window is torn down, and a
         // no-retry lookup there is exactly the "'Sign in' button vanished"
         // flake this replaced.
-        device.pressBack()
+        // Only when the IME is actually up: `setText` does not always raise it, and a Back with no
+        // keyboard to dismiss leaves the login screen (and the app), so "Sign in" never returns.
+        if (isImeShown(device)) device.pressBack()
         val signIn = checkNotNull(
             device.wait(Until.findObject(By.text(SIGN_IN)), LOGIN_SCREEN_TIMEOUT_MS),
         ) { "'$SIGN_IN' button did not reappear after dismissing the keyboard" }
@@ -87,8 +93,28 @@ internal object LoginActions {
         }
     }
 
+    private fun replaceFieldText(device: UiDevice, index: Int, value: String) {
+        var lastError: StaleObjectException? = null
+        repeat(FIELD_ATTEMPTS) {
+            try {
+                val fields = device.findObjects(By.clazz(EDIT_TEXT))
+                check(fields.size > index) { "login field #$index vanished (${fields.size} left)" }
+                fields[index].replaceText(value)
+                return
+            } catch (e: StaleObjectException) {
+                lastError = e
+                device.waitForIdle()
+            }
+        }
+        throw checkNotNull(lastError)
+    }
+
+    private fun isImeShown(device: UiDevice): Boolean =
+        device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")
+
     private fun UiObject2.replaceText(value: String) {
-        click()
+        // No click(): focusing a field raises the IME, which shrinks the viewport until the lower
+        // login fields scroll out of the accessibility tree. ACTION_SET_TEXT needs no focus.
         // UiAutomator's setText replaces existing content; clear() first guards
         // against a field the app pre-populated (e.g. a remembered server URL).
         clear()

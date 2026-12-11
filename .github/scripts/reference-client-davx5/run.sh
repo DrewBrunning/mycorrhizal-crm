@@ -580,8 +580,11 @@ api_login
 # Locate the DAVx5-backed raw contact for Bob Smith, then one of its phone
 # data rows. The canonical fixture's Bob has multiple phones, so updating the
 # first is unambiguous.
+# adb shell joins its arguments and re-parses them on the device, so a --where
+# containing spaces must be wrapped in an extra layer of quotes or the device
+# shell splits it ("display_name=Bob Smith" -> SQLite syntax error).
 query_field() { # <uri> <projection> <where> <field>
-	adb shell content query --uri "$1" --projection "$2" --where "$3" 2>/dev/null \
+	adb shell content query --uri "$1" --projection "$2" --where "\"$3\"" 2>/dev/null \
 		| sed -n "s/.*$4=\\([^,}]*\\).*/\\1/p" | head -1
 }
 BOB_RAW_ID="$(query_field content://com.android.contacts/raw_contacts _id "display_name='Bob Smith'" _id)"
@@ -618,7 +621,7 @@ log "Inserting '$NEW_CONTACT_NAME' into ContactsContract account $ACCOUNT_TYPE/$
 adb shell content insert --uri content://com.android.contacts/raw_contacts \
 	--bind "account_type:s:$ACCOUNT_TYPE" --bind "account_name:s:$ACCOUNT_NAME" >/dev/null
 NEW_RAW_ID="$(adb shell content query --uri content://com.android.contacts/raw_contacts \
-	--projection _id --where "account_type='$ACCOUNT_TYPE' AND account_name='$ACCOUNT_NAME'" 2>/dev/null \
+	--projection _id --where "\"account_type='$ACCOUNT_TYPE' AND account_name='$ACCOUNT_NAME'\"" 2>/dev/null \
 	| sed -n 's/.*_id=\([0-9]*\).*/\1/p' | sort -n | tail -1)"
 if [ -z "$NEW_RAW_ID" ] || [ "$NEW_RAW_ID" = "$BOB_RAW_ID" ]; then
 	log "ERROR: could not find the new raw contact after insert"

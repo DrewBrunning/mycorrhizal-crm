@@ -7,7 +7,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -300,8 +302,13 @@ abstract class E2eBaseTest {
 
     /** Scrolls the contact detail list to a drill-down row and opens it. */
     protected fun openContactSection(label: String) {
-        scrollToNodeWhenStable("contact-detail-list", hasText(label))
-        clickTextWhenStable(label)
+        // A drill-down row renders "<label> · <count>" (contact_drilldown_count), so the bare
+        // label never equals its text.
+        val row = hasText(label) or hasText("$label · ", substring = true)
+        scrollToNodeWhenStable("contact-detail-list", row)
+        compose.waitUntil(DEFAULT_TIMEOUT_MS) {
+            runCatching { compose.onNode(row).performClick() }.isSuccess
+        }
     }
 
     // --- app-state helpers ---------------------------------------------------
@@ -399,6 +406,16 @@ abstract class E2eBaseTest {
      */
     protected fun clickBack() {
         clickContentDescription("Back")
+    }
+
+    /**
+     * Back for a full-screen dialog opened over a screen that has its own Back arrow (the contact
+     * detail's custom-field group): both arrows are in the semantics tree, and the dialog's window
+     * is the last one, so tap that.
+     */
+    protected fun clickTopmostBack() {
+        waitForContentDescription("Back")
+        compose.onAllNodesWithContentDescription("Back").onLast().performClick()
     }
 
     /**

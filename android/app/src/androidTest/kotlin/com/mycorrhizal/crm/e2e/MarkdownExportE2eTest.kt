@@ -83,8 +83,18 @@ class MarkdownExportE2eTest : E2eBaseTest() {
 
         clickContentDescription("Contact actions")
         clickTextWhenStable("Export")
-        clickTextWhenStable("Share as Markdown")
+        waitForText("Share as Markdown")
 
+        // The nested Export submenu is still animating in when the item first exists, and a tap
+        // that lands mid-animation is swallowed without closing the menu. Re-tap until the
+        // hand-off fires.
+        val deadline = System.currentTimeMillis() + 30_000L
+        while (captured.none { it.action == Intent.ACTION_CHOOSER } &&
+            System.currentTimeMillis() < deadline
+        ) {
+            runCatching { compose.onNodeWithText("Share as Markdown").performClick() }
+            Thread.sleep(1_000)
+        }
         val chooser = waitForChooser()
         val share = IntentCompat.getParcelableExtra(
             chooser,

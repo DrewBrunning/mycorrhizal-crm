@@ -17,8 +17,10 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -191,6 +193,81 @@ class RemindersViewModelTest {
         assertEquals(404, (vm.uiState.value.error as? ApiError.Client)?.code)
         assertNull(vm.uiState.value.deletingId)
     }
+
+    @Test
+    fun `resuming reloads so a reminder saved on the form shows up`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { reminderRepository.listForContact(5) } returns Result.success(emptyList())
+            val vm = viewModel()
+            advanceUntilIdle()
+            assertEquals(0, vm.uiState.value.reminders.size)
+
+            // The form ran while this list sat beneath it on the back stack, then popped back.
+            coEvery { reminderRepository.listForContact(5) } returns Result.success(
+                listOf(
+                    Reminder(id = 9, message = "New one", recurrence = ReminderRecurrence.WEEKLY)
+                )
+            )
+            vm.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(listOf("New one"), vm.uiState.value.reminders.map { it.message })
+        }
+
+    @Test
+    fun `resuming during the first load does not fetch a second time`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { reminderRepository.listForContact(5) } returns Result.success(emptyList())
+            val vm = viewModel()
+
+            // ON_RESUME fires right after composition, before the init load has settled.
+            vm.onResumed()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { reminderRepository.listForContact(5) }
+        }
+
+    @Test
+    fun `resuming after a failed first load retries and clears the error`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { reminderRepository.listForContact(5) } returns Result.failure(
+                ApiError.Client(500, "boom")
+            )
+            val vm = viewModel()
+            advanceUntilIdle()
+            assertEquals(500, (vm.uiState.value.error as? ApiError.Client)?.code)
+
+            coEvery { reminderRepository.listForContact(5) } returns Result.success(
+                listOf(Reminder(id = 3, message = "Back", recurrence = ReminderRecurrence.WEEKLY))
+            )
+            vm.onResumed()
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.error)
+            assertEquals(listOf("Back"), vm.uiState.value.reminders.map { it.message })
+        }
+
+    @Test
+    fun `resuming while a reload is in flight does not start another fetch`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val gate = CompletableDeferred<Result<List<Reminder>>>()
+            coEvery { reminderRepository.listForContact(5) } returns Result.success(emptyList())
+            val vm = viewModel()
+            advanceUntilIdle()
+
+            coEvery { reminderRepository.listForContact(5) } coAnswers { gate.await() }
+            vm.load()
+            runCurrent()
+            assertTrue(vm.uiState.value.isLoading)
+
+            vm.onResumed()
+            runCurrent()
+            gate.complete(Result.success(emptyList()))
+            advanceUntilIdle()
+
+            // One initial fetch plus the explicit load(); the resume added none.
+            coVerify(exactly = 2) { reminderRepository.listForContact(5) }
+        }
 
     @Test
     fun `complete failure surfaces the error`() = runTest(mainDispatcherRule.testDispatcher) {

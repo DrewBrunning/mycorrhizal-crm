@@ -60,7 +60,7 @@ class RetiredCustomFieldE2eTest : E2eBaseTest() {
         compose.onNodeWithTag("custom-field-group-").performClick()
         waitForText(label)
         waitForText(value)
-        clickBack()
+        clickTopmostBack()
 
         // Retire it from Settings → Contacts & fields → Custom fields.
         openCustomFieldsSettings()
