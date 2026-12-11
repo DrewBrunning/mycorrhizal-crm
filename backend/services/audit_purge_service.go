@@ -94,7 +94,7 @@ func PurgeExpiredReachOutSuggestions(db *gorm.DB, cfg config.Config) error {
 // (issue #975).
 func PurgeExpiredAuditEventsScheduled(db *gorm.DB, cfg config.Config) (err error) {
 	acquired, lockErr := acquireJobLock(db, models.JobNameAuditPurge, auditPurgeMinInterval)
-	if lockErr != nil { // # pragma: no cover — acquireJobLock never returns an error (job_lock.go returns err == nil, nil)
+	if lockErr != nil { // # pragma: no cover — this branch only propagates the error whose acquireJobLock cases are covered in job_lock_test.go
 		logger.Error().Err(lockErr).Msg("audit purge: failed to check job lock") // # pragma: no cover — see the comment above
 		return lockErr                                                           // # pragma: no cover — see the comment above
 	}

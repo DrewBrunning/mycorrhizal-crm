@@ -806,20 +806,29 @@ func collectionHasDuplicateElementID(top map[string]json.RawMessage) bool {
 // INV-A5 — every derived index is regenerable from canonical data
 // ---------------------------------------------------------------------------
 
+// derivedFTSPairs lists every FTS5 index INV-A5 count-checks against its base
+// rows; services.RebuildSearchIndexReport rebuilds the same set (a test
+// enumerates sqlite_master so a new FTS table cannot be forgotten). The
+// field-values index is fed from a view that already excludes secret values and
+// retired definitions, so its base is that view, filtered like the rebuild.
+var derivedFTSPairs = []struct {
+	fts        string
+	base       string
+	baseFilter string
+}{
+	{"contacts_fts", "contacts", "deleted_at IS NULL"},
+	{"notes_fts", "notes", "deleted_at IS NULL"},
+	{"activities_fts", "activities", "deleted_at IS NULL"},
+	{"entities_fts", "entities", "deleted_at IS NULL"},
+	{"field_values_fts", "field_values_search_source", "text IS NOT NULL"},
+}
+
 func checkDerivedIndexes(ctx context.Context, db *gorm.DB, _ config.Config) ([]IntegrityFinding, error) {
 	// The cheap version: does each FTS virtual table hold exactly one row per
 	// live base row? A mismatch means the triggers were bypassed and the
 	// index needs a rebuild (services.RebuildSearchIndex). The deep per-row
 	// content comparison is #462's scope.
-	pairs := []struct {
-		fts  string
-		base string
-	}{
-		{"contacts_fts", "contacts"},
-		{"notes_fts", "notes"},
-		{"activities_fts", "activities"},
-		{"entities_fts", "entities"},
-	}
+	pairs := derivedFTSPairs
 	var out []IntegrityFinding
 	for _, p := range pairs {
 		var ftsN, baseN int64
@@ -827,7 +836,7 @@ func checkDerivedIndexes(ctx context.Context, db *gorm.DB, _ config.Config) ([]I
 		if err := db.WithContext(ctx).Raw(fmt.Sprintf("SELECT COUNT(*) FROM %s", p.fts)).Scan(&ftsN).Error; err != nil {
 			return nil, err
 		}
-		if err := db.WithContext(ctx).Raw(fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE deleted_at IS NULL", p.base)).Scan(&baseN).Error; err != nil {
+		if err := db.WithContext(ctx).Raw(fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE %s", p.base, p.baseFilter)).Scan(&baseN).Error; err != nil {
 			return nil, err
 		}
 		if ftsN != baseN {

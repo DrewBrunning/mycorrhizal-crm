@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 
@@ -129,4 +130,149 @@ func TestAcquireJobLock_TwoMissedOccurrencesRunOnce(t *testing.T) {
 	}
 	assert.Equal(t, 1, runs, "three missed daily occurrences must produce exactly one catch-up run, not three")
 	assert.Equal(t, models.JobOutcomeDeduped, jobExec(t, db, job).LastOutcome, "the second attempt was suppressed")
+}
+
+// Issue #3457 part 1: a database failure is returned, not swallowed as a skip.
+func TestAcquireJobLock_DatabaseErrorIsReturned(t *testing.T) {
+	db := dbtest.New(t)
+	dbtest.HideTable(t, db, "job_executions")
+
+	ok, err := acquireJobLock(db, "test_lock_db_error", time.Hour)
+	require.Error(t, err)
+	assert.False(t, ok)
+}
+
+// A lock held by another instance remains a quiet skip, not an error.
+func TestAcquireJobLock_HeldByOtherInstanceIsNotAnError(t *testing.T) {
+	db := dbtest.New(t)
+	const job = "test_lock_held"
+	fake := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	defer SetClock(fake)()
+	defer asInstance("A")()
+
+	ok, err := acquireJobLock(db, job, 0)
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	restore := asInstance("B")
+	defer restore()
+	ok, err = acquireJobLock(db, job, 0)
+	require.NoError(t, err)
+	assert.False(t, ok)
+}
+
+func asInstance(id string) (restore func()) {
+	prev := jobInstanceID
+	jobInstanceID = func() string { return id }
+	return func() { jobInstanceID = prev }
+}
+
+// Issue #3457 part 2: without renewal a lock goes stale after 5 minutes and
+// another instance takes over; a renewal at minute 4 keeps it held at minute 6.
+func TestJobLock_RenewalPreventsTakeover(t *testing.T) {
+	const job = "test_lock_renewal"
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	t.Run("no renewal: stale after 6 minutes", func(t *testing.T) {
+		db := dbtest.New(t)
+		fake := clock.NewFake(start)
+		defer SetClock(fake)()
+		restoreA := asInstance("A")
+		ok, err := acquireJobLock(db, job, 0)
+		require.NoError(t, err)
+		require.True(t, ok)
+		stopJobLockRenewal(job)
+		restoreA()
+
+		fake.Advance(6 * time.Minute)
+		defer asInstance("B")()
+		ok, err = acquireJobLock(db, job, 0)
+		require.NoError(t, err)
+		assert.True(t, ok, "a lock unrenewed for 6 minutes is stale and may be taken over")
+	})
+
+	t.Run("renewed at minute 4: still held at minute 6", func(t *testing.T) {
+		db := dbtest.New(t)
+		fake := clock.NewFake(start)
+		defer SetClock(fake)()
+		restoreA := asInstance("A")
+		ok, err := acquireJobLock(db, job, 0)
+		require.NoError(t, err)
+		require.True(t, ok)
+		stopJobLockRenewal(job)
+
+		fake.Advance(4 * time.Minute)
+		require.NoError(t, renewJobLock(db, job, "A"))
+		restoreA()
+
+		fake.Advance(2 * time.Minute)
+		defer asInstance("B")()
+		ok, err = acquireJobLock(db, job, 0)
+		require.NoError(t, err)
+		assert.False(t, ok, "a renewed lock must not be taken over")
+	})
+}
+
+func TestRenewJobLock_LostLockIsReported(t *testing.T) {
+	db := dbtest.New(t)
+	require.NoError(t, db.Create(&models.JobExecution{JobName: "test_lock_lost", LastRunAt: time.Now()}).Error)
+	err := renewJobLock(db, "test_lock_lost", "A")
+	assert.ErrorIs(t, err, errJobLockLost)
+}
+
+// The ticker started by acquireJobLock re-stamps locked_at until release.
+func TestJobLock_TickerRenewsUntilRelease(t *testing.T) {
+	db := dbtest.New(t)
+	const job = "test_lock_ticker"
+	fake := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	defer SetClock(fake)()
+	defer asInstance("A")()
+	prev := jobLockRenewInterval
+	jobLockRenewInterval = 5 * time.Millisecond
+	defer func() { jobLockRenewInterval = prev }()
+
+	ok, err := acquireJobLock(db, job, 0)
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	fake.Advance(4 * time.Minute)
+	require.Eventually(t, func() bool {
+		je := jobExec(t, db, job)
+		return je.LockedAt != nil && je.LockedAt.Equal(fake.Now())
+	}, 2*time.Second, 5*time.Millisecond, "the ticker must renew locked_at")
+
+	require.NoError(t, releaseJobLock(db, job, true))
+	stamped := jobExec(t, db, job)
+	assert.Nil(t, stamped.LockedAt)
+	fake.Advance(time.Minute)
+	time.Sleep(50 * time.Millisecond)
+	assert.Nil(t, jobExec(t, db, job).LockedAt, "no renewal after release")
+}
+
+func TestRenewJobLock_DatabaseErrorIsReturned(t *testing.T) {
+	db := dbtest.New(t)
+	dbtest.HideTable(t, db, "job_executions")
+	err := renewJobLock(db, "test_lock_renew_err", "A")
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, errJobLockLost)
+}
+
+// The renewal goroutine stops by itself once the lock is lost.
+func TestJobLock_TickerStopsWhenLockLost(t *testing.T) {
+	db := dbtest.New(t)
+	const job = "test_lock_ticker_lost"
+	defer asInstance("A")()
+	prev := jobLockRenewInterval
+	jobLockRenewInterval = 5 * time.Millisecond
+	defer func() { jobLockRenewInterval = prev }()
+
+	require.NoError(t, db.Create(&models.JobExecution{JobName: job, LastRunAt: time.Now(), LockedBy: "B"}).Error)
+	exited := startJobLockRenewal(db, job)
+	defer stopJobLockRenewal(job)
+
+	select {
+	case <-exited:
+	case <-time.After(2 * time.Second):
+		t.Fatal("renewal goroutine did not stop after the lock was lost")
+	}
 }
