@@ -7,6 +7,7 @@ import {
   getCompletionsForContact,
   getRemindersForContact,
   getUpcomingReminders,
+  listAllReminders,
   type Reminder,
   type ReminderCompletion,
   type ReminderFormData,
@@ -50,6 +51,36 @@ const errorResponse = () => ({
     error: { code: 'VALIDATION_ERROR', message: 'nope', details: { message: 'Required' } },
     request_id: 'req-1',
   }),
+});
+
+describe('listAllReminders', () => {
+  test('GETs the unpaginated list URL and unwraps the reminders array', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ reminders: [reminder] }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await listAllReminders();
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/reminders$/);
+    expect(init.method).toBeUndefined();
+    expect(result).toEqual([reminder]);
+  });
+
+  test('returns an empty array when the response has no reminders key', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({}) }));
+    expect(await listAllReminders()).toEqual([]);
+  });
+
+  test('throws an ApiError when the response is not ok', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(errorResponse()));
+    await expect(listAllReminders()).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      status: 400,
+    });
+  });
 });
 
 describe('getUpcomingReminders', () => {
