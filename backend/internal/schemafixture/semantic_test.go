@@ -163,6 +163,11 @@ func seedMigrationScopeData(t *testing.T, f *Fixture) {
 	// Media, calendar and integration rows (issue #3487), grouped in their own
 	// helper so the sibling seeding issues extend one clearly scoped call.
 	seedMediaCalendarIntegrationData(t, f, now)
+
+	// The remaining user-data tables no group above owns (issue #3488): CardDAV
+	// server sync state, sync conflicts, idempotency keys, reach-out cursors and
+	// webhook delivery history.
+	seedRemainingUserData(t, f, now)
 }
 
 // authNotificationDeviceTables is the exact table set this seeding group owns,
@@ -412,8 +417,8 @@ func insertSeedRow(t *testing.T, f *Fixture, table string, columns []string, val
 }
 
 // TestSeedMigrationScopeDataPopulatesAuthNotificationDeviceTables is the
-// focused guard for issue #3485 until the parent's every-table guard (#3488)
-// lands. Loading the newest supported release plus the seed must leave every
+// focused guard for issue #3485, kept alongside the every-table guard (#3488).
+// Loading the newest supported release plus the seed must leave every
 // table this group owns non-empty, so removing one gated insert (or a version
 // gate going stale) fails by name instead of silently restoring a vacuous
 // 0-row-before/0-row-after content comparison.
