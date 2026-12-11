@@ -65,7 +65,7 @@ func TestCreateContactWeddingAnniversaryCreatesMarriedLifeEvent(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, w.Code)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	var event models.LifeEvent
 	require.NoError(t, db.Where("user_id = ? AND type = ?", user.ID, models.LifeEventTypeMarried).First(&event).Error)
 	require.NotNil(t, event.Date)
@@ -80,7 +80,7 @@ func TestUpdateContactWeddingAnniversaryUpdatesMarriedLifeEvent(t *testing.T) {
 	router.PUT("/contacts/:id", withValidated(func() any { return &models.ContactRecordInput{} }), UpdateContact)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	// Create a contact with a wedding anniversary through the API.
 	jsonValue, _ := json.Marshal(weddingContactPayload(
@@ -126,7 +126,7 @@ func TestCreateMarriedLifeEventSetsWeddingAnniversary(t *testing.T) {
 	router.POST("/life-events", withValidated(func() any { return &models.LifeEventInput{} }), CreateLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	require.NoError(t, db.Create(&contact).Error)
 
@@ -157,7 +157,7 @@ func TestDeleteMarriedLifeEventClearsWeddingAnniversary(t *testing.T) {
 	router.DELETE("/life-events/:id", DeleteLifeEvent)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := createControllerContactWithWedding(t, db, user.ID)
 
 	event := models.LifeEvent{

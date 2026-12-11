@@ -177,10 +177,11 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 # index and upgrades busybox, busybox-binsh and ssl_client together. Exact pin,
 # like the rest of this list (DL3018); if Alpine prunes r32 the build fails
 # loudly and the pin is bumped, as with libssl3 above (#1062/#1131).
+# 2026-12-10 (alpine-pin-bump, automated): nginx 1.30.8-r2 -> 1.30.9-r0. Alpine pruned the old version from the index.
 RUN apk add --no-cache \
     ca-certificates=20261020-r0 \
     tzdata=2026f-r0 \
-    nginx=1.30.8-r2 \
+    nginx=1.30.9-r0 \
     supervisor=4.3.0-r1 \
     shadow=4.20.4-r0 \
     libc6-compat=1.1.0-r4 \

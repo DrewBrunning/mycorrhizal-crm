@@ -29,7 +29,7 @@ func TestGetOccasionCardListCSVIncludesAddressedContact(t *testing.T) {
 	registerOccasionCardListRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{
 		UserID: user.ID, Firstname: "Ada", Lastname: "Lovelace",
@@ -56,7 +56,7 @@ func TestGetOccasionCardListCSVSkipsContactWithNoAddress(t *testing.T) {
 	registerOccasionCardListRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "NoAddress"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -79,7 +79,7 @@ func TestGetOccasionCardListCSVSkipsObligationWithNoMatchingContact(t *testing.T
 	registerOccasionCardListRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	// EntityID with no matching Contact row (T17: a contact hard-deleted
 	// out from under a soft-referenced obligation).
@@ -102,7 +102,7 @@ func TestGetOccasionCardListCSVPrefersNickname(t *testing.T) {
 	registerOccasionCardListRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{
 		UserID: user.ID, Firstname: "Robert", Lastname: "Smith", Nickname: "Bob",
@@ -127,7 +127,7 @@ func TestGetOccasionCardListCSVFiltersByKind(t *testing.T) {
 	registerOccasionCardListRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Gwen", Addresses: []models.ContactAddress{{City: "Paris"}}}
 	require.NoError(t, db.Create(&contact).Error)
@@ -161,7 +161,7 @@ func TestGetOccasionCardListCSVRejectsControlCharsInKind(t *testing.T) {
 	registerOccasionCardListRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	// The exact fuzzed value that reproduced the 502: control bytes and
 	// non-ASCII, URL-encoded the way Schemathesis sent it.
@@ -189,7 +189,7 @@ func TestGetOccasionCardListCSVAcceptsCustomKind(t *testing.T) {
 	registerOccasionCardListRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Cora", Addresses: []models.ContactAddress{{City: "Cork"}}}
 	require.NoError(t, db.Create(&contact).Error)
@@ -236,7 +236,7 @@ func TestGetOccasionCardListCSVSanitizesKindInFilename(t *testing.T) {
 	registerOccasionCardListRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	w := doCardListGET(router, "/occasion-obligations/card-list?kind=../my%20kind%22.csv")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
@@ -267,7 +267,7 @@ func TestGetOccasionCardListCSVSensitivityFilterDiffersFromFullExport(t *testing
 	registerOccasionCardListRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "PrivateGuest", Addresses: []models.ContactAddress{{City: "Berlin"}}}
 	require.NoError(t, db.Create(&contact).Error)
@@ -291,7 +291,7 @@ func TestGetOccasionCardListCSVNeutralizesFormulaInjection(t *testing.T) {
 	registerOccasionCardListRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{
 		UserID: user.ID, Firstname: "=cmd", Lastname: "|calc",
@@ -357,7 +357,7 @@ func TestGetOccasionCardListCSVFiltersSensitiveAddresses(t *testing.T) {
 	registerOccasionCardListRoute(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	privateFirst := models.Contact{
 		UserID: user.ID, Firstname: "PrivateFirst",

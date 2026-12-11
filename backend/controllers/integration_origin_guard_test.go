@@ -128,7 +128,7 @@ func TestUpdateSubscription_OriginChangeRequiresPassword(t *testing.T) {
 	t.Run("calendar", func(t *testing.T) {
 		db, _ := setupRouter(t)
 		var user models.User
-		db.First(&user)
+		require.NoError(t, db.First(&user).Error)
 		sub := models.CalendarSubscription{UserID: user.ID, Name: "Sub", URL: "https://cal.example/a/", PasswordEncrypted: enc, SyncEnabled: true}
 		require.NoError(t, db.Create(&sub).Error)
 		router := routerForUser(db, user.ID)
@@ -156,7 +156,7 @@ func TestUpdateSubscription_OriginChangeRequiresPassword(t *testing.T) {
 	t.Run("contacts", func(t *testing.T) {
 		db, _ := setupRouter(t)
 		var user models.User
-		db.First(&user)
+		require.NoError(t, db.First(&user).Error)
 		sub := models.ContactSubscription{UserID: user.ID, Name: "Sub", URL: "https://dav.example/book/", PasswordEncrypted: enc, SyncEnabled: true}
 		require.NoError(t, db.Create(&sub).Error)
 		router := routerForUser(db, user.ID)

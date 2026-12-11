@@ -46,7 +46,7 @@ func seedCalendarSubscription(t *testing.T, db *gorm.DB, userID uint, url string
 func TestListCalendarSubscriptions(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/calendars", ListCalendarSubscriptions)
@@ -67,7 +67,7 @@ func TestListCalendarSubscriptions(t *testing.T) {
 func TestCreateCalendarSubscription(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/calendars", withValidated(func() any { return &models.CalendarSubscriptionInput{} }), CreateCalendarSubscription)
@@ -103,7 +103,7 @@ func TestCreateCalendarSubscription(t *testing.T) {
 func TestCreateCalendarSubscriptionCustomWindow(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/calendars", withValidated(func() any { return &models.CalendarSubscriptionInput{} }), CreateCalendarSubscription)
@@ -126,7 +126,7 @@ func TestCreateCalendarSubscriptionCustomWindow(t *testing.T) {
 func TestCreateCalendarSubscriptionRejectsInvalidURL(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/calendars", withValidated(func() any { return &models.CalendarSubscriptionInput{} }), CreateCalendarSubscription)
@@ -148,7 +148,7 @@ func TestCreateCalendarSubscriptionRejectsInvalidURL(t *testing.T) {
 func TestCreateCalendarSubscriptionLimit(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/calendars", withValidated(func() any { return &models.CalendarSubscriptionInput{} }), CreateCalendarSubscription)
@@ -174,7 +174,7 @@ func TestCreateCalendarSubscriptionLimit(t *testing.T) {
 func TestUpdateCalendarSubscription(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.PUT("/calendars/:id", withValidated(func() any { return &models.CalendarSubscriptionInput{} }), UpdateCalendarSubscription)
@@ -207,7 +207,7 @@ func TestUpdateCalendarSubscription(t *testing.T) {
 func TestUpdateCalendarSubscription_ClearPassword(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	cfg := config.Config{JWTSecretKey: "test-jwt-secret-key-with-32-chars!!"}
 	encrypted, err := services.EncryptCredential(cfg.JWTSecretKey, "hunter2")
@@ -239,7 +239,7 @@ func TestUpdateCalendarSubscription_ClearPassword(t *testing.T) {
 func TestUpdateCalendarSubscription_ReplacesPassword(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	cfg := config.Config{JWTSecretKey: "test-jwt-secret-key-with-32-chars!!"}
 	encrypted, err := services.EncryptCredential(cfg.JWTSecretKey, "oldpass")
@@ -271,7 +271,7 @@ func TestUpdateCalendarSubscription_ReplacesPassword(t *testing.T) {
 func TestUpdateCalendarSubscription_RejectsInvalidURL(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	sub := seedCalendarSubscription(t, db, user.ID, "https://example.com/a/")
 
@@ -296,7 +296,7 @@ func TestUpdateCalendarSubscription_RejectsInvalidURL(t *testing.T) {
 func TestDeleteCalendarSubscription(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.DELETE("/calendars/:id", DeleteCalendarSubscription)
@@ -316,14 +316,14 @@ func TestDeleteCalendarSubscription(t *testing.T) {
 	assert.NotNil(t, deleted.DeletedAt)
 
 	var linkCount int64
-	db.Model(&models.CalendarEventLink{}).Where("subscription_id = ?", sub.ID).Count(&linkCount)
+	require.NoError(t, db.Model(&models.CalendarEventLink{}).Where("subscription_id = ?", sub.ID).Count(&linkCount).Error)
 	assert.Equal(t, int64(0), linkCount, "event links should be cleaned up on delete")
 }
 
 func TestCalendarSubscriptionUserIsolation(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user1 models.User
-	db.First(&user1)
+	require.NoError(t, db.First(&user1).Error)
 
 	user2 := models.User{Username: "other-cal", Password: "pass", Email: "other-cal@example.com"}
 	require.NoError(t, db.Create(&user2).Error)
@@ -380,7 +380,7 @@ func TestSyncCalendarSubscription_Success(t *testing.T) {
 
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	cfg := config.Config{JWTSecretKey: "test-jwt-secret-key-with-32-chars!!"}
 	sub := models.CalendarSubscription{
@@ -420,7 +420,7 @@ func TestSyncCalendarSubscription_UnauthorizedReflectsFailure(t *testing.T) {
 
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	cfg := config.Config{JWTSecretKey: "test-jwt-secret-key-with-32-chars!!"}
 	encrypted, err := services.EncryptCredential(cfg.JWTSecretKey, "wrongpass")
@@ -453,7 +453,7 @@ func TestSyncCalendarSubscription_UnauthorizedReflectsFailure(t *testing.T) {
 func TestSyncCalendarSubscription_NotFoundForOtherUser(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user1 models.User
-	db.First(&user1)
+	require.NoError(t, db.First(&user1).Error)
 
 	user2 := models.User{Username: "other-cal-sync", Password: "pass", Email: "othercalsync@example.com"}
 	require.NoError(t, db.Create(&user2).Error)
@@ -527,7 +527,7 @@ func TestCalendarSubscriptionHandlers_NoAuth_Unauthorized(t *testing.T) {
 func TestFindCalendarSubscription_NonNumericID_InvalidInput(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.DELETE("/calendars/:id", DeleteCalendarSubscription)
@@ -546,7 +546,7 @@ func TestListCalendarSubscriptions_DBError(t *testing.T) {
 	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs: Request error")
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.GET("/calendars", ListCalendarSubscriptions)
@@ -568,7 +568,7 @@ func TestCreateCalendarSubscription_DBError(t *testing.T) {
 	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs: Request error")
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.POST("/calendars", withValidated(func() any { return &models.CalendarSubscriptionInput{} }), CreateCalendarSubscription)
@@ -594,7 +594,7 @@ func TestCreateCalendarSubscription_DBError(t *testing.T) {
 func TestCreateCalendarSubscription_RealValidation_MissingRequiredFields(t *testing.T) {
 	db, _ := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router := routerForUser(db, user.ID)
 	router.Use(apperrors.ErrorHandlerMiddleware())
@@ -608,7 +608,7 @@ func TestCreateCalendarSubscription_RealValidation_MissingRequiredFields(t *test
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 
 	var count int64
-	db.Model(&models.CalendarSubscription{}).Count(&count)
+	require.NoError(t, db.Model(&models.CalendarSubscription{}).Count(&count).Error)
 	assert.Equal(t, int64(0), count, "no subscription should be created when validation fails")
 }
 

@@ -166,7 +166,7 @@ func TestGenerateHouseholdSuggestions_OtherProducesNothing(t *testing.T) {
 	assert.Empty(t, created)
 
 	var count int64
-	db.Model(&models.RelationshipEdge{}).Count(&count)
+	require.NoError(t, db.Model(&models.RelationshipEdge{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
 
@@ -194,7 +194,7 @@ func TestGenerateHouseholdSuggestions_IdempotentRerun(t *testing.T) {
 	assert.Empty(t, second, "the second run must create nothing new")
 
 	var count int64
-	db.Model(&models.RelationshipEdge{}).Count(&count)
+	require.NoError(t, db.Model(&models.RelationshipEdge{}).Count(&count).Error)
 	assert.Equal(t, int64(1), count)
 }
 
@@ -234,7 +234,7 @@ func TestGenerateHouseholdSuggestions_DoesNotDuplicateExistingConfirmedEdge(t *t
 	assert.Empty(t, created, "an existing child_of edge must be recognized as covering the parent_of suggestion")
 
 	var count int64
-	db.Model(&models.RelationshipEdge{}).Count(&count)
+	require.NoError(t, db.Model(&models.RelationshipEdge{}).Count(&count).Error)
 	assert.Equal(t, int64(1), count, "only the original confirmed edge should exist")
 }
 
