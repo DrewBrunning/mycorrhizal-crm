@@ -27,7 +27,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 
 | Package | Version | License | Source |
 |---|---|---|---|
-| `Go standard library` | `go1.27.4` | BSD-3-Clause | https://go.dev/LICENSE |
+| `Go standard library` | `go1.27.5` | BSD-3-Clause | https://go.dev/LICENSE |
 | `github.com/SherClockHolmes/webpush-go` | `v1.4.0` | MIT | https://pkg.go.dev/github.com/SherClockHolmes/webpush-go@v1.4.0 |
 | `github.com/boombuler/barcode` | `v1.0.1-0.20190219062509-6c824513bacc` | MIT | https://pkg.go.dev/github.com/boombuler/barcode@v1.0.1-0.20190219062509-6c824513bacc |
 | `github.com/coreos/go-oidc/v3` | `v3.21.0` | Apache-2.0 | https://pkg.go.dev/github.com/coreos/go-oidc/v3@v3.21.0 |
@@ -85,9 +85,9 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `github.com/yosida95/uritemplate/v3` | `v3.0.2` | BSD-3-Clause | https://pkg.go.dev/github.com/yosida95/uritemplate/v3@v3.0.2 |
 | `go.mongodb.org/mongo-driver/v2` | `v2.8.0` | Apache-2.0 | https://pkg.go.dev/go.mongodb.org/mongo-driver/v2@v2.8.0 |
 | `go.uber.org/atomic` | `v1.11.0` | MIT | https://pkg.go.dev/go.uber.org/atomic@v1.11.0 |
-| `golang.org/x/crypto` | `v0.59.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.59.0 |
+| `golang.org/x/crypto` | `v0.60.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto@v0.60.0 |
 | `golang.org/x/mod` | `v0.43.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/mod@v0.43.0 |
-| `golang.org/x/net` | `v0.63.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.63.0 |
+| `golang.org/x/net` | `v0.64.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/net@v0.64.0 |
 | `golang.org/x/oauth2` | `v0.38.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/oauth2@v0.38.0 |
 | `golang.org/x/sync` | `v0.25.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sync@v0.25.0 |
 | `golang.org/x/sys` | `v0.50.0` | BSD-3-Clause | https://pkg.go.dev/golang.org/x/sys@v0.50.0 |
