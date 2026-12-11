@@ -2,7 +2,10 @@ package services
 
 import (
 	"context"
+	"errors"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"mycorrhizal/models"
@@ -81,4 +84,33 @@ func TestCardDAVLifecycle_PlainForbiddenStaysAuthExpiry(t *testing.T) {
 
 	require.NoError(t, db.First(sub, sub.ID).Error)
 	assert.Equal(t, "auth-expiry", sub.TerminalReason)
+}
+
+func TestCardDAVLifecycle_InvalidSyncTokenKeepsTokenWhenRefetchFails(t *testing.T) {
+	db, cfg, user := setupCardDAVLifecycle(t)
+	fake := newFakeCardDAVServer(t, "/addressbooks/test/contacts/")
+	defer fake.Close()
+	fake.invalidTokenStatus = http.StatusForbidden
+	fake.failQuery = true
+
+	sub := newFakeSubscription(t, db, cfg, user.ID, fake.bookURL())
+	require.NoError(t, db.Model(sub).Update("sync_token", "stale").Error)
+	sub.SyncToken = "stale"
+
+	_, err := NewContactSyncService(false).SyncSubscription(context.Background(), db, cfg, sub)
+	require.ErrorIs(t, err, ErrContactSyncUnreachable)
+	require.NoError(t, db.First(sub, sub.ID).Error)
+	assert.Empty(t, sub.TerminalReason, "a failed recovery refetch is transient, not auth-expiry")
+}
+
+type failingBody struct{}
+
+func (failingBody) Read([]byte) (int, error) { return 0, errors.New("connection reset") }
+func (failingBody) Close() error             { return nil }
+
+func TestIsInvalidSyncTokenResponse(t *testing.T) {
+	mk := func(body io.ReadCloser) *http.Response { return &http.Response{Body: body} }
+	assert.True(t, isInvalidSyncTokenResponse(mk(io.NopCloser(strings.NewReader(`<d:error xmlns:d="DAV:"><d:valid-sync-token/></d:error>`)))))
+	assert.False(t, isInvalidSyncTokenResponse(mk(io.NopCloser(strings.NewReader(`<d:error xmlns:d="DAV:"><d:need-privileges/></d:error>`)))))
+	assert.False(t, isInvalidSyncTokenResponse(mk(failingBody{})), "an unreadable body is treated as a plain auth failure")
 }
