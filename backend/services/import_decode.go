@@ -6,6 +6,7 @@ import (
 	"mycorrhizal/contactmodel"
 
 	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/unicode"
 )
 
 // ImportEncodingFallbackMessage is the file-level warning shown when an
@@ -20,6 +21,11 @@ const ImportEncodingConcept = "encoding"
 // DecodeImportText is the single decoding layer for uploaded text files (CSV,
 // VCF) before any parser sees them. It does two things:
 //
+//  0. Decodes UTF-16 (issue #3452): a leading FF FE (little-endian) or FE FF
+//     (big-endian) byte-order mark is what Outlook and Excel's "Unicode Text"
+//     write. The file is decoded to UTF-8 and the BOM dropped, with no
+//     fallback diagnostic. Only a BOM selects UTF-16; BOM-less UTF-16 is not
+//     guessed at.
 //  1. Strips one leading UTF-8 BOM (issues #2662): Excel's "CSV UTF-8" and
 //     many Windows exporters write one, and left in place it becomes part of
 //     the first header ("\ufeffFirst Name"), which then maps to nothing.
@@ -33,6 +39,9 @@ const ImportEncodingConcept = "encoding"
 //
 // Valid UTF-8 input is returned untouched and with no diagnostic.
 func DecodeImportText(data []byte) ([]byte, []contactmodel.Diagnostic) {
+	if decoded, ok := decodeUTF16WithBOM(data); ok {
+		return decoded, nil
+	}
 	data = stripUTF8BOM(data)
 	if utf8.Valid(data) {
 		return data, nil
@@ -44,4 +53,26 @@ func DecodeImportText(data []byte) ([]byte, []contactmodel.Diagnostic) {
 		Concept:  ImportEncodingConcept,
 		Message:  ImportEncodingFallbackMessage,
 	}}
+}
+
+// decodeUTF16WithBOM decodes data to UTF-8 when it starts with a UTF-16 byte
+// order mark (FF FE little-endian, FE FF big-endian), dropping the BOM. ok is
+// false for anything else. The BOM is matched here and skipped, so the decoder
+// never has to guess; malformed units (an odd trailing byte, an unpaired
+// surrogate) decode to U+FFFD, so the output is always valid UTF-8.
+func decodeUTF16WithBOM(data []byte) (decoded []byte, ok bool) {
+	if len(data) < 2 {
+		return nil, false
+	}
+	var order unicode.Endianness
+	switch {
+	case data[0] == 0xFF && data[1] == 0xFE:
+		order = unicode.LittleEndian
+	case data[0] == 0xFE && data[1] == 0xFF:
+		order = unicode.BigEndian
+	default:
+		return nil, false
+	}
+	decoded, _ = unicode.UTF16(order, unicode.IgnoreBOM).NewDecoder().Bytes(data[2:])
+	return decoded, true
 }

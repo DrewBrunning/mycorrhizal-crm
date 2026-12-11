@@ -7,7 +7,9 @@ import (
 
 // ErrImportNotText is returned by SniffImportText (and so by ParseCSV and the
 // entity-CSV parser) when an upload is clearly binary rather than text: a
-// photo, ZIP/XLSX, PDF or UTF-16 file renamed ".csv" (issue #2688). The HTTP
+// photo, ZIP/XLSX or PDF file renamed ".csv" (issue #2688). A UTF-16 file with
+// a byte-order mark is text, not binary: it is decoded and sniffed as UTF-8
+// (issue #3452). The HTTP
 // layer maps it to a 400 with reason import_csv_not_text.
 var ErrImportNotText = errors.New("file is not a text CSV file")
 
@@ -15,9 +17,8 @@ var ErrImportNotText = errors.New("file is not a text CSV file")
 const importSniffWindow = 8 * 1024
 
 // binaryMagics are container/image signatures that never start a CSV. UTF-16
-// byte-order marks are included: DecodeImportText only understands UTF-8 and
-// Windows-1252, so a UTF-16 export (Excel's "Unicode Text") would otherwise
-// import as NUL-riddled garbage.
+// byte-order marks are deliberately absent: DecodeImportText decodes them
+// (issue #3452), and SniffImportText checks the decoded text instead.
 var binaryMagics = [][]byte{
 	[]byte("\x89PNG\r\n\x1a\n"),
 	[]byte("PK\x03\x04"), // ZIP, XLSX, DOCX
@@ -29,8 +30,6 @@ var binaryMagics = [][]byte{
 	[]byte("\xff\xd8\xff"),     // JPEG
 	[]byte("\x1f\x8b"),         // gzip
 	[]byte("\xd0\xcf\x11\xe0"), // legacy OLE (.xls)
-	{0xFF, 0xFE},               // UTF-16 LE BOM
-	{0xFE, 0xFF},               // UTF-16 BE BOM
 }
 
 // SniffImportText rejects an upload that is evidently binary, from its first
@@ -41,6 +40,12 @@ var binaryMagics = [][]byte{
 // Rules, in order: a binary magic number; a NUL byte; more than 5% C0/DEL
 // control bytes other than tab, LF, CR and form feed.
 func SniffImportText(data []byte) error {
+	// A BOM-marked UTF-16 file is NUL-laden on the wire by construction, so the
+	// raw-byte rules below would reject every one. Sniff what the decoder will
+	// actually hand the parser.
+	if decoded, ok := decodeUTF16WithBOM(data); ok {
+		data = decoded
+	}
 	for _, magic := range binaryMagics {
 		if bytes.HasPrefix(data, magic) {
 			return ErrImportNotText

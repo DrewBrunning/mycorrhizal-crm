@@ -1,0 +1,1 @@
+- **UTF-16 CSV and vCard files import correctly** ([#3452](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3452)): files saved as Unicode text by Outlook or Excel (UTF-16 with a byte-order mark) are now decoded instead of being read as garbled Windows-1252 text or rejected.
