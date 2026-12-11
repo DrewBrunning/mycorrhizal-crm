@@ -1,0 +1,1 @@
+- **Address-book sync no longer overwrites or resurrects cards on a conditional save** ([#3446](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3446)): a create-only request for a card that already exists, or an update of a card that is in Trash or gone, is now refused with 412 instead of overwriting or recreating the contact.

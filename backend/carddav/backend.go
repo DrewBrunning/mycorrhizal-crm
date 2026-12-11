@@ -489,6 +489,21 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 		}
 	}
 
+	// RFC 7232 §3.1/§3.2 preconditions on existence (issue #3446). The lookup
+	// above is live-only, so a trashed contact counts as absent here: an
+	// If-Match write must not resurrect it as a fresh live row, and
+	// If-None-Match: * (what DAVx5 and vdirsyncer send on create) must not
+	// overwrite an existing card. Runs after the scope check so a 412 can never
+	// probe an out-of-scope resource.
+	if opts != nil {
+		if !isNew && opts.IfNoneMatch.IsSet() && opts.IfNoneMatch.IsWildcard() {
+			return nil, webdav.NewHTTPError(http.StatusPreconditionFailed, fmt.Errorf("resource already exists"))
+		}
+		if isNew && opts.IfMatch.IsSet() {
+			return nil, webdav.NewHTTPError(http.StatusPreconditionFailed, fmt.Errorf("resource does not exist"))
+		}
+	}
+
 	// Check ETag for conflict detection on updates (If-Match header)
 	if !isNew && opts != nil && opts.IfMatch.IsSet() {
 		matched, err := opts.IfMatch.MatchETag(contact.ETag)
