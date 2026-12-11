@@ -3,6 +3,7 @@ import {
   createTestContact,
   deleteTestContact,
   deleteThrowawayUser,
+  dismissPasskeyOffer,
   expect,
   LOGGED_OUT,
   loginUser,
@@ -65,6 +66,9 @@ test.describe('Contact sharing', () => {
 
     const recipientContext = await browser.newContext({ storageState: LOGGED_OUT });
     const recipientPage = await recipientContext.newPage();
+    // A fresh context lacks the `page` fixture's handler for the post-sign-in
+    // passkey offer, which otherwise covers the dashboard after loginUser.
+    await dismissPasskeyOffer(recipientPage);
 
     try {
       // Sender: open the contact, share it with the recipient.
@@ -139,6 +143,9 @@ test.describe('Contact sharing', () => {
 
     const recipientContext = await browser.newContext({ storageState: LOGGED_OUT });
     const recipientPage = await recipientContext.newPage();
+    // A fresh context lacks the `page` fixture's handler for the post-sign-in
+    // passkey offer, which otherwise covers the dashboard after loginUser.
+    await dismissPasskeyOffer(recipientPage);
 
     try {
       await page.goto(`/contacts/${contact.ID}`);
