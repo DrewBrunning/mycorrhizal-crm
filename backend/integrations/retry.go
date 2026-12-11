@@ -86,7 +86,7 @@ func OutboundOperations() []OutboundOperation {
 			Integration: "caldav",
 			Summary:     "PUT a locally edited activity back to the subscribed remote calendar (two-way sync, CALDAV_TWO_WAY_ENABLED, default off).",
 			Class:       ConditionallyIdempotent,
-			Safeguard:   "The PUT carries the remote object's own UID and an `If-Match` ETag precondition (putCalendarObject), so a replay updates the same object in place and cannot create a duplicate. A 412 means the remote moved on and is resolved by the local-wins conflict policy, not retried blindly.",
+			Safeguard:   "The PUT carries the remote object's own UID and an `If-Match` ETag precondition (putCalendarObject), so a replay updates the same object in place and cannot create a duplicate. The push is a read-merge-write: it GETs the current object and changes only SUMMARY, DESCRIPTION, LOCATION and the start/end (issue #3445), so recurring series (occurrence links are never pushed), attendees, alarms, TZIDs and X- properties survive. A 412 means the object changed after that GET: it is re-fetched and retried once with the new ETag, never without `If-Match`; a second 412 records a conflict and leaves the edit pending.",
 			RetryPolicy: "No in-call retry loop. The next scheduled calendar_sync run re-pushes while link.ContentHash still shows an unsent local edit; bounded by the job lock and, on a permanent failure, the subscription's terminal-failure state (#467).",
 			SourceRef:   "services/calendar_sync_service.go:pushLocalEdits / putCalendarObject",
 		},

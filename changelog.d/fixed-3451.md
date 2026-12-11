@@ -1,0 +1,1 @@
+- **A CardDAV or CalDAV server that moves a subscription no longer breaks sync with a misleading error** ([#3451](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3451)): the subscription now stops and shows the address the server moved it to, so you can update the URL.

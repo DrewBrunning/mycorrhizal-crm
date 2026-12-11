@@ -23129,7 +23129,8 @@ components:
         last_run_duration_ms: { type: integer, nullable: true, description: "Wall-clock duration of the last run." }
         last_run_stats: { type: object, additionalProperties: { type: integer }, description: "Last run's counter tallies (created/updated/skipped, plus archived for contacts). {} before the first run." }
         terminal_failure_at: { type: string, format: date-time, nullable: true, description: "INT-04 (#467): non-null once the sync has hit a permanent error (revoked credentials, remote deleted) and the scheduler has stopped retrying it. Frozen at entry — it is 'when did this stop working'. Cleared by any success or a subscription edit." }
-        terminal_reason: { type: string, description: "Failure-mode slug behind terminal_failure_at (auth-expiry, authz-revoked, remote-resource-deleted); empty when not terminal." }
+        terminal_reason: { type: string, description: "Failure-mode slug behind terminal_failure_at (auth-expiry, authz-revoked, remote-resource-deleted, or redirected when the server moved the collection with a 301/302/303); empty when not terminal." }
+        terminal_reason_params: { type: object, additionalProperties: { type: string }, description: "Message parameters for terminal_reason (issue #3451). For redirected: {url} is the address the server redirected to (userinfo removed), absent when the server sent no usable Location. {} otherwise." }
     ContactSubscriptionInput:
       type: object
       required: [name, url]
@@ -23166,7 +23167,8 @@ components:
         last_run_duration_ms: { type: integer, nullable: true, description: "Wall-clock duration of the last run." }
         last_run_stats: { type: object, additionalProperties: { type: integer }, description: "Last run's counter tallies (created/updated/archived/skipped). {} before the first run." }
         terminal_failure_at: { type: string, format: date-time, nullable: true, description: "INT-04 (#467): non-null once the sync has hit a permanent error (revoked credentials, remote deleted). Frozen at entry. Cleared by any success or a subscription edit." }
-        terminal_reason: { type: string, description: "Failure-mode slug behind terminal_failure_at (auth-expiry, authz-revoked, remote-resource-deleted); empty when not terminal." }
+        terminal_reason: { type: string, description: "Failure-mode slug behind terminal_failure_at (auth-expiry, authz-revoked, remote-resource-deleted, or redirected when the server moved the collection with a 301/302/303); empty when not terminal." }
+        terminal_reason_params: { type: object, additionalProperties: { type: string }, description: "Message parameters for terminal_reason (issue #3451). For redirected: {url} is the address the server redirected to (userinfo removed), absent when the server sent no usable Location. {} otherwise." }
         pending_conflicts: { type: integer, description: "Unreviewed local edits this subscription's syncs have overwritten (issue #395). Contacts only." }
     DAVPasswordPolicyInput:
       type: object

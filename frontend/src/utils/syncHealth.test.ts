@@ -11,6 +11,14 @@ describe('terminalReasonKey', () => {
     expect(terminalReasonKey('client-error')).toBe('settings.syncHealth.terminalClientError');
   });
 
+  test('maps a redirect to the message that names the new address when there is one', () => {
+    expect(terminalReasonKey('redirected', { url: 'https://dav.example.com/new/' })).toBe(
+      'settings.syncHealth.terminalRedirected',
+    );
+    expect(terminalReasonKey('redirected', {})).toBe('settings.syncHealth.terminalRedirectedNoUrl');
+    expect(terminalReasonKey('redirected')).toBe('settings.syncHealth.terminalRedirectedNoUrl');
+  });
+
   test('falls back to the generic message for an unknown slug', () => {
     expect(terminalReasonKey('')).toBe('settings.syncHealth.terminalGeneric');
     expect(terminalReasonKey('something-new')).toBe('settings.syncHealth.terminalGeneric');

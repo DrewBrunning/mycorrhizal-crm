@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -211,6 +212,20 @@ func TestSyncTerminalReasonsAreDispositionPermanent(t *testing.T) {
 		require.True(t, ok, "%q is not a known FailureMode", reason)
 		assert.Equal(t, integrations.PermanentUntilHuman, disp.Persistence, "%q must be permanent", reason)
 	}
+}
+
+// TestClassifySyncFailure_Redirected pins the issue #3451 terminal reason: a
+// method-changing redirect is permanent-until-the-URL-is-edited, and carries
+// the target as the "url" param.
+func TestClassifySyncFailure_Redirected(t *testing.T) {
+	err := fmt.Errorf("Report: %w", &ErrDAVRedirect{Status: 301, Location: "https://dav.example.com/new/"})
+	assert.Equal(t, "redirected", classifySyncFailure(err))
+	assert.Equal(t, map[string]string{"url": "https://dav.example.com/new/"}, classifySyncFailureParams(err))
+
+	noLocation := &ErrDAVRedirect{Status: 302}
+	assert.Equal(t, "redirected", classifySyncFailure(noLocation))
+	assert.Nil(t, classifySyncFailureParams(noLocation), "no usable Location means no url param")
+	assert.Nil(t, classifySyncFailureParams(ErrContactSyncUnauthorized))
 }
 
 // TestContactSync_PermanentAuthFailureIsTerminal: a 401 makes the sync stop and

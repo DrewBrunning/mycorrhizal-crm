@@ -1870,6 +1870,8 @@
       "terminalAuthExpiry": "Das gespeicherte Passwort oder Token wurde abgelehnt. Aktualisieren Sie die Zugangsdaten und synchronisieren Sie erneut, um fortzufahren.",
       "terminalAuthzRevoked": "Der Zugriff auf diesen Server wurde entzogen. Stellen Sie den Zugriff auf dem Server wieder her und bearbeiten Sie dann dieses Abonnement.",
       "terminalRemoteDeleted": "Das entfernte Adressbuch oder der Kalender existiert nicht mehr. Prüfen Sie die URL oder entfernen Sie dieses Abonnement.",
+      "terminalRedirected": "Der Server hat dieses Adressbuch oder diesen Kalender nach {{url}} verschoben. Bearbeiten Sie dieses Abonnement und ändern Sie die URL auf diese Adresse.",
+      "terminalRedirectedNoUrl": "Der Server hat dieses Adressbuch oder diesen Kalender umgeleitet. Prüfen Sie die URL und bearbeiten Sie dann dieses Abonnement.",
       "terminalClientError": "Der Server hat die Anfrage abgelehnt. Prüfen Sie die URL und die Einstellungen.",
       "terminalGeneric": "Die Synchronisierung wurde gestoppt und wird nicht von selbst erneut versucht, bis dies behoben ist.",
       "staleDays_one": "Letzte erfolgreiche Synchronisierung: vor {{count}} Tag",

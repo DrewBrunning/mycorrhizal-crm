@@ -48,7 +48,8 @@ func TestMigrationsAddNotificationChannelHealth(t *testing.T) {
 	assert.Zero(t, n, "deleting the user removes its health rows")
 	require.NoError(t, sqlDB.Close())
 
-	require.NoError(t, MigrateDown(dbPath)) // 000104_birthday_filter
+	require.NoError(t, MigrateDown(dbPath)) // 000105_birthday_filter
+	require.NoError(t, MigrateDown(dbPath)) // 000104_sync_terminal_reason_params
 	require.NoError(t, MigrateDown(dbPath)) // 000103_device_authorizations
 	require.NoError(t, MigrateDown(dbPath)) // 000102_mcp_tool_calls
 	require.NoError(t, MigrateDown(dbPath)) // 000101

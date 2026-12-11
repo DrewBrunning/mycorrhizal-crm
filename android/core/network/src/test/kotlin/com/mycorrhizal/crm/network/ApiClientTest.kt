@@ -5268,6 +5268,26 @@ class ApiClientTest {
     }
 
     @Test
+    fun `list calendar subscriptions parses the redirected terminal reason and its url param`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"calendars":[
+                        {"id":1,"name":"Moved","url":"https://example.com/a/","username":"","has_password":false,
+                         "sync_enabled":true,"past_days":5,"future_days":10,"last_sync_status":"error",
+                         "terminal_failure_at":"2026-12-11T00:00:00Z","terminal_reason":"redirected",
+                         "terminal_reason_params":{"url":"https://example.com/new/"}}
+                    ]}"""
+                )
+            )
+
+            val calendar = client.listCalendarSubscriptions().getOrThrow().single()
+
+            assertEquals("redirected", calendar.terminalReason)
+            assertEquals("https://example.com/new/", calendar.terminalReasonParams["url"])
+        }
+
+    @Test
     fun `create calendar subscription posts the input and returns the raw subscription`() =
         runBlocking {
             server.enqueue(

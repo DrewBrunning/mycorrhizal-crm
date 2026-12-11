@@ -216,7 +216,9 @@ export default function ContactSyncSettings() {
           {t('settings.syncHealth.terminalTitle')}
         </Typography>
         <Typography variant="caption" component="span" sx={{ display: 'block' }}>
-          {t(terminalReasonKey(sub.terminal_reason))}
+          {t(terminalReasonKey(sub.terminal_reason, sub.terminal_reason_params), {
+            url: sub.terminal_reason_params?.url,
+          })}
         </Typography>
         <Typography variant="caption" component="span" sx={{ display: 'block' }}>
           {staleLine(sub.last_success_at)}

@@ -1915,6 +1915,8 @@
       "terminalAuthExpiry": "Le mot de passe ou le jeton enregistré a été refusé. Mettez à jour les identifiants, puis relancez la synchronisation pour reprendre.",
       "terminalAuthzRevoked": "L'accès à ce serveur a été révoqué. Rétablissez l'accès sur le serveur, puis modifiez cet abonnement.",
       "terminalRemoteDeleted": "Le carnet d'adresses ou l'agenda distant n'existe plus. Vérifiez l'URL ou supprimez cet abonnement.",
+      "terminalRedirected": "Le serveur a déplacé ce carnet d'adresses ou cet agenda vers {{url}}. Modifiez cet abonnement et remplacez son URL par cette adresse.",
+      "terminalRedirectedNoUrl": "Le serveur a redirigé ce carnet d'adresses ou cet agenda ailleurs. Vérifiez l'URL, puis modifiez cet abonnement.",
       "terminalClientError": "Le serveur a rejeté la requête. Vérifiez l'URL et les paramètres.",
       "terminalGeneric": "La synchronisation s'est arrêtée et ne réessaiera pas d'elle-même tant que ce problème n'est pas résolu.",
       "staleDays_one": "Dernière synchronisation réussie : il y a {{count}} jour",

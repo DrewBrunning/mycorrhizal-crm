@@ -13514,6 +13514,11 @@
           "required": false
         },
         {
+          "name": "terminal_reason_params",
+          "type": "object",
+          "required": false
+        },
+        {
           "name": "url",
           "type": "string",
           "required": false
@@ -16323,6 +16328,11 @@
         {
           "name": "terminal_reason",
           "type": "string",
+          "required": false
+        },
+        {
+          "name": "terminal_reason_params",
+          "type": "object",
           "required": false
         },
         {

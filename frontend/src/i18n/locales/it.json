@@ -1915,6 +1915,8 @@
       "terminalAuthExpiry": "La password o il token salvati sono stati rifiutati. Aggiorna le credenziali, poi sincronizza di nuovo per riprendere.",
       "terminalAuthzRevoked": "L'accesso a questo server è stato revocato. Ripristina l'accesso sul server, poi modifica questa sottoscrizione.",
       "terminalRemoteDeleted": "La rubrica o il calendario remoto non esiste più. Controlla l'URL oppure rimuovi questa sottoscrizione.",
+      "terminalRedirected": "Il server ha spostato questa rubrica o questo calendario su {{url}}. Modifica questa sottoscrizione e cambia il suo URL con quell'indirizzo.",
+      "terminalRedirectedNoUrl": "Il server ha reindirizzato questa rubrica o questo calendario altrove. Controlla l'URL, poi modifica questa sottoscrizione.",
       "terminalClientError": "Il server ha rifiutato la richiesta. Controlla l'URL e le impostazioni.",
       "terminalGeneric": "La sincronizzazione si è interrotta e non verrà ritentata automaticamente finché non viene risolto il problema.",
       "staleDays_one": "Ultima sincronizzazione riuscita: {{count}} giorno fa",

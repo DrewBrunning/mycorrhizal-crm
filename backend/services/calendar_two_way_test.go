@@ -39,6 +39,14 @@ type mockCalendarServer struct {
 	etag      string
 	puts      []mockPut
 	putStatus func(ifMatch string) int // nil => 200
+	gets      int                      // GETs of the event object (the push's read-merge-write fetch)
+	// onGet, when set, runs inside each GET (mock lock held) and may change
+	// m.event / m.etag to emulate a concurrent remote edit.
+	onGet func(m *mockCalendarServer)
+	// getStatus / getBody, when set, override the GET response (a failing or
+	// garbled fetch during the push).
+	getStatus int
+	getBody   string
 }
 
 type mockPut struct {
@@ -51,6 +59,30 @@ func newMockCalendarServer(event, etag string) *mockCalendarServer {
 	m.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		m.mu.Lock()
 		defer m.mu.Unlock()
+		if r.Method == http.MethodGet {
+			m.gets++
+			if m.onGet != nil {
+				m.onGet(m)
+			}
+			if m.getStatus != 0 {
+				w.WriteHeader(m.getStatus)
+				return
+			}
+			if m.getBody != "" {
+				_, _ = io.WriteString(w, m.getBody)
+				return
+			}
+			if m.event == "" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+			if m.etag != "" {
+				w.Header().Set("ETag", m.etag)
+			}
+			_, _ = io.WriteString(w, m.event)
+			return
+		}
 		if r.Method == http.MethodPut {
 			body, _ := io.ReadAll(r.Body)
 			ifMatch := r.Header.Get("If-Match")
@@ -294,12 +326,14 @@ func TestTwoWay_WeakAndBareETagsImportAndPush(t *testing.T) {
 	}
 }
 
-// TestTwoWay_WeakAndBareETagsWireFormMismatchUsesLocalWins pins the other
-// branch: a server that only accepts its own weak/bare wire form rejects the
-// normalized strong If-Match with 412. The documented local-wins policy must
-// retry without If-Match, so the local edit still lands (two PUTs) rather than
-// failing the sync or losing data.
-func TestTwoWay_WeakAndBareETagsWireFormMismatchUsesLocalWins(t *testing.T) {
+// TestTwoWay_WeakAndBareETagsWireFormMismatchNeverPushesUnconditionally pins the
+// other branch: a server that only accepts its own weak/bare wire form rejects
+// the normalized strong If-Match with 412. Since issue #3445 the push never
+// retries without a precondition (that overwrote whatever the remote held), so
+// the edit is not pushed: exactly two conditional PUTs, no unconditional one,
+// and the local edit stays on the activity for the next sync.
+func TestTwoWay_WeakAndBareETagsWireFormMismatchNeverPushesUnconditionally(t *testing.T) {
+	logtest.AllowWarnings(t, "the path under test legitimately logs: calendar push conflict")
 	cases := map[string]struct {
 		wire   string
 		stored string
@@ -332,22 +366,19 @@ func TestTwoWay_WeakAndBareETagsWireFormMismatchUsesLocalWins(t *testing.T) {
 			require.NoError(t, err)
 
 			_, activity := loadLinkAndActivity(t, db, sub)
-			editActivityLocally(t, db, sub, &activity, "Local edit wins")
+			editActivityLocally(t, db, sub, &activity, "Local edit")
 
 			_, err = service.SyncSubscription(context.Background(), db, cfg, sub)
-			require.NoError(t, err)
+			require.NoError(t, err, "a push conflict is recorded, it does not fail the sync")
 
-			require.Equal(t, 2, mock.putCount(),
-				"the strong If-Match must get 412 and the local-wins retry must run")
-			assert.Equal(t, `"`+tc.stored+`"`, mock.puts[0].ifMatch,
-				"the first PUT carries the normalized strong ETag")
-			assert.Equal(t, "", mock.puts[1].ifMatch,
-				"the 412 retry drops If-Match (documented local-wins policy)")
-			assert.Contains(t, mock.puts[1].body, "Local edit wins",
-				"the retry must send the local content, not the rejected remote state")
+			require.Equal(t, 2, mock.putCount(), "one attempt plus exactly one retry after re-fetching")
+			for i, p := range mock.puts {
+				assert.Equal(t, `"`+tc.stored+`"`, p.ifMatch, "PUT %d must stay conditional", i)
+			}
+			assert.Equal(t, 2, mock.gets, "each attempt re-fetches the remote object")
 
 			_, activity = loadLinkAndActivity(t, db, sub)
-			assert.Equal(t, "Local edit wins", activity.Title, "the local edit must not be lost")
+			assert.Equal(t, "Local edit", activity.Title, "the local edit must not be lost")
 		})
 	}
 }
@@ -435,22 +466,17 @@ func TestTwoWay_RemoteOnlyChangePullsWithoutPush(t *testing.T) {
 	assert.Equal(t, 0, mock.putCount(), "a remote-only change must not push anything")
 }
 
-func TestTwoWay_BothChanged_LocalWins(t *testing.T) {
+// TestTwoWay_BothChanged_LocalFieldsWinOnTheFreshRemoteObject: when both sides
+// edited, the push reads the remote object as it is NOW, replaces only the four
+// synced fields (local-wins for those) and PUTs it with the ETag it just read,
+// so nothing else the remote changed is overwritten (issue #3445).
+func TestTwoWay_BothChanged_LocalFieldsWinOnTheFreshRemoteObject(t *testing.T) {
 	db := setupCalendarSyncTestDB(t)
 	cfg := twoWayConfig()
 	user := createCalendarTestUser(t, db)
 
 	mock := newMockCalendarServer(vcalendarWith(importedVEvent("Original")), `"etag-remote-1"`)
 	defer mock.Close()
-
-	// The remote moved on after our last fetch: the If-Match PUT gets a 412,
-	// and the local-wins policy must retry without the precondition.
-	mock.putStatus = func(ifMatch string) int {
-		if ifMatch != "" {
-			return http.StatusPreconditionFailed
-		}
-		return http.StatusOK
-	}
 
 	sub := newTestSubscription(t, db, cfg, user.ID, mock.server.URL+"/calendars/test/", "", "")
 	service := NewCalendarSyncService(false)
@@ -463,17 +489,18 @@ func TestTwoWay_BothChanged_LocalWins(t *testing.T) {
 	editActivityLocally(t, db, sub, &activity, "Local edit wins")
 
 	mock.mu.Lock()
-	mock.event = vcalendarWith(importedVEvent("Remote edit"))
+	mock.event = vcalendarWith("BEGIN:VEVENT\nUID:event-1\nSUMMARY:Remote edit\nDTSTART:" + icalDate(2) + "\nX-REMOTE-ONLY:kept\nEND:VEVENT")
 	mock.etag = `"etag-remote-2"`
 	mock.mu.Unlock()
 
 	_, err = service.SyncSubscription(context.Background(), db, cfg, sub)
 	require.NoError(t, err)
 
-	assert.Equal(t, 2, mock.putCount(), "both-changed must push (first with stale If-Match -> 412, then retried)")
-	first := mock.puts[0]
-	assert.Equal(t, `"etag-remote-1"`, first.ifMatch, "the first PUT carries the stale ETag")
-	assert.Equal(t, "", mock.puts[1].ifMatch, "the 412 retry drops the precondition (local-wins)")
+	require.Equal(t, 1, mock.putCount(), "one conditional PUT")
+	put := mock.puts[0]
+	assert.Equal(t, `"etag-remote-2"`, put.ifMatch, "the PUT carries the ETag of the object it just read, not the stale stored one")
+	assert.Contains(t, put.body, "SUMMARY:Local edit wins")
+	assert.Contains(t, put.body, "X-REMOTE-ONLY:kept", "what the remote changed outside the synced fields survives")
 
 	_, activity = loadLinkAndActivity(t, db, sub)
 	assert.Equal(t, "Local edit wins", activity.Title, "the local edit must survive a both-changed sync (local-wins)")

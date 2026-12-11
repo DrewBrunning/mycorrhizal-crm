@@ -193,3 +193,22 @@
 # real signal and must not be pre-accepted.
 6 high /api/v1/register$  # false positive: register has no filesystem/path handling (bcrypt-hashed password + a GORM-parameterised Create); plugin 6's variance heuristic trips on the authLimiter flipping probes to 429 plus register's 201/409/400 ordering, not a traversal
 
+
+# Plugin 10105 (Weak Authentication Method) flagged the seeded
+# `PROPFIND http://localhost:7300/carddav/` (issue #3659): the 401 challenge is
+# `WWW-Authenticate: Basic realm="CardDAV"` and the scan runs over plain HTTP.
+# Accepted, by design:
+#
+#   - CardDAV/CalDAV clients (DAVx5, iOS, Thunderbird, vdirsyncer) speak only
+#     HTTP Basic, so the challenge cannot be changed without breaking every one
+#     of them (backend/carddav/auth.go#BasicAuthMiddleware).
+#   - The credential Basic carries is a scoped app password, never the account
+#     password once a second factor is enrolled, and the middleware applies the
+#     same account lockout as /login (docs/security/asvs-l2.md 1.2.3/1.2.4).
+#   - The only thing that makes it "weak" here is the plain-HTTP CI stack
+#     (localhost:7300, no TLS). A real deployment terminates TLS in front of
+#     the backend (docs/security/deployment-baseline.md).
+#
+# Scoped to the CardDAV/CalDAV mount points, not `.*`: a 10105 hit on any other
+# route would mean a new Basic/Digest surface and must not be pre-accepted.
+10105 medium /(carddav|caldav)(/|$)  # by design: DAV clients only speak HTTP Basic with scoped app passwords; "weak" only because the CI stack is plain HTTP, production terminates TLS

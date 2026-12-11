@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestMigrationsAddBirthdayFilter covers 000104 (issue #3441). Existing users
+// TestMigrationsAddBirthdayFilter covers 000105 (issue #3441). Existing users
 // and circles must keep today's behaviour (mode 'all', circle not selected)
 // with no backfill, the mode is CHECK-constrained, and the down migration
 // drops exactly the two columns while leaving the user and circle rows intact.
@@ -19,7 +19,7 @@ func TestMigrationsAddBirthdayFilter(t *testing.T) {
 	require.NoError(t, err)
 	m, err := newMigrator(sqlDB)
 	require.NoError(t, err)
-	require.NoError(t, m.Steps(103), "everything before 000104")
+	require.NoError(t, m.Steps(104), "everything before 000105")
 
 	_, err = sqlDB.Exec(`INSERT INTO users (created_at, updated_at, username, password, email) VALUES (datetime('now'), datetime('now'), 'bf', 'x', 'bf@example.com')`)
 	require.NoError(t, err)
@@ -46,7 +46,7 @@ func TestMigrationsAddBirthdayFilter(t *testing.T) {
 	assert.Error(t, err, "mode is CHECK-constrained")
 	require.NoError(t, db.Close())
 
-	require.NoError(t, MigrateDown(dbPath)) // 000104_birthday_filter
+	require.NoError(t, MigrateDown(dbPath)) // 000105_birthday_filter
 	db2, err := sql.Open("sqlite", openDSN(dbPath))
 	require.NoError(t, err)
 	defer db2.Close()

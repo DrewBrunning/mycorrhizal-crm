@@ -445,6 +445,7 @@ export type CalendarSubscriptionResponse = {
   sync_enabled?: boolean;
   terminal_failure_at?: string | null;
   terminal_reason?: string;
+  terminal_reason_params?: Record<string, string>;
   url?: string;
   username?: string;
 };
@@ -1034,6 +1035,7 @@ export type ContactSubscriptionResponse = {
   sync_enabled?: boolean;
   terminal_failure_at?: string | null;
   terminal_reason?: string;
+  terminal_reason_params?: Record<string, string>;
   url?: string;
   username?: string;
 };
