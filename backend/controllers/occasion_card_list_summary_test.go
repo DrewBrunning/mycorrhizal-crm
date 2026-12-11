@@ -56,7 +56,7 @@ func TestGetOccasionCardListSummaryCountsIncludedAndSkippedReasons(t *testing.T)
 	db, router := setupRouter(t)
 	registerCardListSummaryRoutes(router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	normal := models.RelationshipSensitivityNormal
 
 	seedSummaryRecipient(t, db, user.ID, "Addressed", []models.ContactAddress{{Street: "1 Main St", City: "London"}}, "card", normal)
@@ -104,7 +104,7 @@ func TestGetOccasionCardListSummaryNeverDisclosesNamesOrAddresses(t *testing.T) 
 	db, router := setupRouter(t)
 	registerCardListSummaryRoutes(router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	seedSummaryRecipient(t, db, user.ID, "Zebediah", []models.ContactAddress{{Street: "77 Secret Lane"}}, "card", models.RelationshipSensitivityNormal)
 	w := doCardListGET(router, cardListSummaryPath)
 	require.Equal(t, http.StatusOK, w.Code)
@@ -126,7 +126,7 @@ func TestGetOccasionCardListSummaryNeverCountsAnotherUsersData(t *testing.T) {
 	db, router := setupRouter(t)
 	registerCardListSummaryRoutes(router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	other := models.User{Username: "intruder", Password: "password123", Email: "intruder@example.com"}
 	require.NoError(t, db.Create(&other).Error)
 
@@ -161,7 +161,7 @@ func TestGetOccasionCardListSummaryMatchesCSVRowCount(t *testing.T) {
 	db, router := setupRouter(t)
 	registerCardListSummaryRoutes(router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	normal := models.RelationshipSensitivityNormal
 	seedSummaryRecipient(t, db, user.ID, "A", []models.ContactAddress{{Street: "1 St"}}, "card", normal)
 	seedSummaryRecipient(t, db, user.ID, "B", []models.ContactAddress{{Street: "2 St", Sensitivity: models.RelationshipSensitivitySecret}, {Street: "3 St"}}, "card", normal)

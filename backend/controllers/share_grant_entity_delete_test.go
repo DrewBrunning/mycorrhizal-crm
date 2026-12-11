@@ -49,7 +49,7 @@ func TestDeleteNote_RevokesStandingShareGrants(t *testing.T) {
 	db, router := setupRouter(t)
 	router.DELETE("/notes/:id", DeleteNote)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	note := models.Note{UserID: user.ID, Content: "shared note"}
 	require.NoError(t, db.Create(&note).Error)
@@ -79,7 +79,7 @@ func TestDeleteActivity_RevokesStandingShareGrants(t *testing.T) {
 	db, router := setupRouter(t)
 	router.DELETE("/activities/:id", DeleteActivity)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	act := models.Activity{UserID: user.ID, Title: "shared activity"}
 	require.NoError(t, db.Create(&act).Error)
@@ -98,7 +98,7 @@ func TestDeleteCircle_RevokesStandingShareGrants(t *testing.T) {
 	db, router := setupRouter(t)
 	router.DELETE("/circles/:id", DeleteCircle)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	circle := models.Circle{UserID: user.ID, Name: "Shared circle"}
 	require.NoError(t, db.Create(&circle).Error)
@@ -118,7 +118,7 @@ func TestDeleteNote_GrantRevokeRollsBackWithFailedDelete(t *testing.T) {
 	db, router := setupRouter(t)
 	router.DELETE("/notes/:id", DeleteNote)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	note := models.Note{UserID: user.ID, Content: "n"}
 	require.NoError(t, db.Create(&note).Error)

@@ -29,7 +29,7 @@ func TestGetContacts(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts", GetContacts)
 
@@ -106,7 +106,7 @@ func TestGetContacts(t *testing.T) {
 func TestGetContacts_RejectsOversizedSearchTerm(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts", GetContacts)
 
 	long := strings.Repeat("a", services.MaxSearchTermLen+1)
@@ -142,7 +142,7 @@ func TestGetContacts_RejectsOversizedSearchTerm(t *testing.T) {
 func TestGetContacts_SummaryHasNicknameNoCircles(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts", GetContacts)
 
@@ -181,7 +181,7 @@ func TestGetContacts_FiltersByVCardUID(t *testing.T) {
 	router.GET("/contacts", GetContacts)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	otherUser := models.User{Username: "vuid-other", Password: "x", Email: "vuid-other@example.com"}
 	require.NoError(t, db.Create(&otherUser).Error)
 
@@ -257,7 +257,7 @@ func TestGetContacts_VCardUIDFilterExcludesArchivedByDefault(t *testing.T) {
 	router.GET("/contacts", GetContacts)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	archived := models.Contact{UserID: user.ID, Firstname: "Gone", Archived: true}
 	require.NoError(t, db.Create(&archived).Error)
 
@@ -291,7 +291,7 @@ func TestGetContactsSearchMultiValue(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts", GetContacts)
 
@@ -335,7 +335,7 @@ func TestGetContactsSearchMatchesAddresses(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts", GetContacts)
 
@@ -376,7 +376,7 @@ func TestGetContactsSearchDoesNotLeakAcrossUsers(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts", GetContacts)
 
@@ -409,7 +409,7 @@ func TestGetContactsSearchMatchesPhonesNormalized(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts", GetContacts)
 
@@ -455,7 +455,7 @@ func TestGetContact(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts/:id", GetContact)
 
@@ -497,7 +497,7 @@ func TestGetContactsFieldsParamIgnored(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts", GetContacts)
 
@@ -538,7 +538,7 @@ func TestGetContactWithRelationships(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts", GetContacts)
 
@@ -627,7 +627,7 @@ func TestGetContactsArchiveAndCircleFiltering(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts", GetContacts)
 
@@ -688,7 +688,7 @@ func TestGetContactsWithSearchCriteria(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts", GetContacts)
 
@@ -927,7 +927,7 @@ func TestUpdateContact(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.PUT("/contacts/:id", withValidated(func() any { return &models.ContactRecordInput{} }), UpdateContact)
 
@@ -1090,7 +1090,7 @@ func TestDeleteContact(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.DELETE("/contacts/:id", DeleteContact)
 
@@ -1123,7 +1123,7 @@ func TestDeleteContact_CleansUpReferencingRows(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Orphan", Lastname: "Check"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -1203,7 +1203,7 @@ func TestGetCircles(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.GET("/contacts/circles", GetCircles)
 
@@ -1245,7 +1245,7 @@ func TestDeleteContactCleansUpPhotos(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.DELETE("/contacts/:id", DeleteContact)
 
@@ -1315,7 +1315,7 @@ func TestDeleteContactWithNoPhotos(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.DELETE("/contacts/:id", DeleteContact)
 
@@ -1349,7 +1349,7 @@ func TestRecreateContactAfterDeleteUsesSameVCardUID(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	router.POST("/contacts", withValidated(func() any { return &models.ContactRecordInput{} }), CreateContact)
 	router.DELETE("/contacts/:id", DeleteContact)

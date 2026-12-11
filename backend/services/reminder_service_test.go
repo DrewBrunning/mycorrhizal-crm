@@ -63,6 +63,16 @@ func setupRouter(t testing.TB) (*gorm.DB, *gin.Engine) {
 	return db, router
 }
 
+// seedTestUser inserts one user and returns it. Import/parse tests used to
+// fetch a user that setupRouter never seeds; the discarded error left the id
+// at 0 and the test passed against the wrong user (issue #3478).
+func seedTestUser(t *testing.T, db *gorm.DB) models.User {
+	t.Helper()
+	user := models.User{Username: "test-user", Password: "password123!A", Email: "test-user@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	return user
+}
+
 // TestAddMonths tests the month addition helper for edge cases
 func TestAddMonths(t *testing.T) {
 	tests := []struct {
@@ -561,7 +571,7 @@ func TestSendRemindersWithRateLimit_AllowsAfterInterval(t *testing.T) {
 
 	// Record initial last run time
 	var job models.JobExecution
-	db.Where("job_name = ?", models.JobNameDailyReminders).First(&job)
+	require.NoError(t, db.Where("job_name = ?", models.JobNameDailyReminders).First(&job).Error)
 	firstRunTime := job.LastRunAt
 
 	// Let the interval pass
@@ -584,7 +594,7 @@ func TestSendRemindersWithRateLimit_AllowsAfterInterval(t *testing.T) {
 	assert.Equal(t, 2, callCount, "Should allow run after interval passes")
 
 	// Verify last run time was updated
-	db.Where("job_name = ?", models.JobNameDailyReminders).First(&job)
+	require.NoError(t, db.Where("job_name = ?", models.JobNameDailyReminders).First(&job).Error)
 	assert.True(t, job.LastRunAt.After(firstRunTime), "LastRunAt should be updated after second run")
 }
 

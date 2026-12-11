@@ -30,7 +30,7 @@ func getContactNotesPage(t *testing.T, router http.Handler, contactID uint, quer
 func TestGetNotesForContactSortDateIgnoresLastModified(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 	contact := models.Contact{UserID: user.ID, Firstname: "C"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -60,7 +60,7 @@ func TestGetNotesForContactSortDateIgnoresLastModified(t *testing.T) {
 func TestGetNotesForContactSortDatePageBoundaryEqualDates(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 	contact := models.Contact{UserID: user.ID, Firstname: "C"}
 	other := models.Contact{UserID: user.ID, Firstname: "O"}
@@ -115,7 +115,7 @@ func TestGetNotesForContactSortDatePageBoundaryEqualDates(t *testing.T) {
 func TestGetNotesForContactSortValidation(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 	contact := models.Contact{UserID: user.ID, Firstname: "C"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -142,7 +142,7 @@ func TestGetNotesForContactSortValidation(t *testing.T) {
 func TestGetNotesForContactSortDateOwnershipIsolation(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/contacts/:id/notes", GetNotesForContact)
 	other := models.User{Username: "cnother", Password: "x", Email: "cnother@example.com"}
 	require.NoError(t, db.Create(&other).Error)

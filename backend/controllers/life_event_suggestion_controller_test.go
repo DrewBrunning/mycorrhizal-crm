@@ -154,7 +154,7 @@ func TestResolveLifeEventSuggestionRoutes(t *testing.T) {
 		middleware.ValidateJSONMiddleware(&models.LifeEventSuggestionResolutionInput{}), ResolveLifeEventSuggestion)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := models.Contact{UserID: user.ID, Firstname: "Ada"}
 	require.NoError(t, db.Create(&contact).Error)
 

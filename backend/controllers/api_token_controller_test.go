@@ -39,7 +39,7 @@ func TestListApiTokens_ReturnsScopedTokens(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	// Token for a second user — must NOT appear in the response
 	other := models.User{Username: "other", Email: "other@example.com", Password: "x"}
@@ -68,7 +68,7 @@ func TestListApiTokens_OrderedByCreatedAtDesc(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	require.NoError(t, db.Create(&models.ApiToken{UserID: user.ID, Name: "first", TokenHash: "hash-first"}).Error)
 	require.NoError(t, db.Create(&models.ApiToken{UserID: user.ID, Name: "second", TokenHash: "hash-second"}).Error)
@@ -94,7 +94,7 @@ func TestListApiTokens_RevokedTokensAreIncluded(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	now := time.Now()
 	require.NoError(t, db.Create(&models.ApiToken{UserID: user.ID, Name: "active", TokenHash: "h1"}).Error)
@@ -248,7 +248,7 @@ func TestRevokeApiToken_Success(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	token := models.ApiToken{UserID: user.ID, Name: "to-revoke", TokenHash: "somehash"}
 	require.NoError(t, db.Create(&token).Error)
@@ -266,7 +266,7 @@ func TestRevokeApiToken_Success(t *testing.T) {
 	assert.Equal(t, "Token revoked successfully", resp["message"])
 
 	var updated models.ApiToken
-	db.First(&updated, token.ID)
+	require.NoError(t, db.First(&updated, token.ID).Error)
 	assert.NotNil(t, updated.RevokedAt)
 	assert.WithinDuration(t, time.Now(), *updated.RevokedAt, 5*time.Second)
 }
@@ -306,7 +306,7 @@ func TestRevokeApiToken_WrongUser(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, w.Code)
 
 	var unchanged models.ApiToken
-	db.First(&unchanged, token.ID)
+	require.NoError(t, db.First(&unchanged, token.ID).Error)
 	assert.Nil(t, unchanged.RevokedAt)
 }
 
@@ -330,7 +330,7 @@ func TestRevokeAllApiTokens_OnlyAffectsCallersOwnTokens(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	other := models.User{Username: "other-revokeall", Email: "other-revokeall@example.com", Password: "x"}
 	require.NoError(t, db.Create(&other).Error)
@@ -357,9 +357,9 @@ func TestRevokeAllApiTokens_OnlyAffectsCallersOwnTokens(t *testing.T) {
 	assert.EqualValues(t, 2, body.Revoked)
 
 	var reloadedMine1, reloadedMine2, reloadedTheirs models.ApiToken
-	db.First(&reloadedMine1, mine1.ID)
-	db.First(&reloadedMine2, mine2.ID)
-	db.First(&reloadedTheirs, theirs.ID)
+	require.NoError(t, db.First(&reloadedMine1, mine1.ID).Error)
+	require.NoError(t, db.First(&reloadedMine2, mine2.ID).Error)
+	require.NoError(t, db.First(&reloadedTheirs, theirs.ID).Error)
 	assert.NotNil(t, reloadedMine1.RevokedAt)
 	assert.NotNil(t, reloadedMine2.RevokedAt)
 	assert.Nil(t, reloadedTheirs.RevokedAt, "another user's token must be untouched")
@@ -369,7 +369,7 @@ func TestRevokeAllApiTokens_AlreadyRevokedTokensUnaffectedAndUncounted(t *testin
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	priorRevoke := time.Now().Add(-24 * time.Hour)
 	alreadyRevoked := models.ApiToken{UserID: user.ID, Name: "already", TokenHash: "h1", RevokedAt: &priorRevoke}
@@ -392,7 +392,7 @@ func TestRevokeAllApiTokens_AlreadyRevokedTokensUnaffectedAndUncounted(t *testin
 	assert.EqualValues(t, 1, body.Revoked, "the already-revoked token must not be recounted")
 
 	var reloaded models.ApiToken
-	db.First(&reloaded, alreadyRevoked.ID)
+	require.NoError(t, db.First(&reloaded, alreadyRevoked.ID).Error)
 	assert.WithinDuration(t, priorRevoke, *reloaded.RevokedAt, time.Second, "revoked_at must not be overwritten")
 }
 
@@ -402,7 +402,7 @@ func TestRotateApiToken_Success(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	old := models.ApiToken{UserID: user.ID, Name: "sync-device", TokenHash: "oldhash", Scope: "carddav"}
 	require.NoError(t, db.Create(&old).Error)
@@ -424,7 +424,7 @@ func TestRotateApiToken_Success(t *testing.T) {
 	assert.Nil(t, resp.ExpiresAt, "a DAV app password with no expiry stays no-expiry")
 
 	var reloadedOld models.ApiToken
-	db.First(&reloadedOld, old.ID)
+	require.NoError(t, db.First(&reloadedOld, old.ID).Error)
 	assert.NotNil(t, reloadedOld.RevokedAt, "the old token must be revoked")
 
 	var newRow models.ApiToken
@@ -451,7 +451,7 @@ func TestRotateApiToken_WrongUser(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, w.Code)
 
 	var unchanged models.ApiToken
-	db.First(&unchanged, token.ID)
+	require.NoError(t, db.First(&unchanged, token.ID).Error)
 	assert.Nil(t, unchanged.RevokedAt, "a rotate attempt on someone else's token must not revoke it")
 }
 
@@ -459,7 +459,7 @@ func TestRotateApiToken_AlreadyRevoked(t *testing.T) {
 	db, router := setupRouter(t)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	revokedAt := time.Now()
 	token := models.ApiToken{UserID: user.ID, Name: "dead", TokenHash: "deadhash", RevokedAt: &revokedAt}
