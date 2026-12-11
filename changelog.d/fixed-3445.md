@@ -1,0 +1,1 @@
+- **Two-way calendar sync no longer overwrites your remote events** ([#3445](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3445)): with two-way sync on, a local edit now changes only the title, description, location and time of the remote event, so recurring series, attendees and reminders are kept; recurring occurrences are not pushed.

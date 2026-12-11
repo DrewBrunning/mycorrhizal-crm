@@ -865,11 +865,22 @@ func importEvents(db *gorm.DB, sub *models.CalendarSubscription, events []calend
 // CONFLICT POLICY — read before changing anything here.
 //
 // Local CRM edits to an imported activity are pushed back out to the
-// subscribed remote calendar; the conflict policy when both sides changed is
-// **local-wins**: the CRM is the personal relationship OS, a deliberate edit
-// about an interaction (a corrected note, a moved date) is higher-value than
-// the raw import, and a both-changed conflict is DETECTED (via the
-// activity/link UpdatedAt ordering + the remote ETag), not silently assumed.
+// subscribed remote calendar. The remote object is EDITED, never rebuilt
+// (issue #3445): the push GETs the current object, replaces only SUMMARY,
+// DESCRIPTION, LOCATION and the start/end on its one VEVENT, and PUTs it with
+// the ETag it just read. On those four fields the policy is **local-wins**:
+// the CRM is the personal relationship OS, a deliberate edit about an
+// interaction (a corrected note, a moved date) is higher-value than the raw
+// import. Everything else on the remote object (RRULE, ATTENDEE, VALARM, TZID,
+// X- properties...) is the remote's and is carried through untouched.
+//
+//   - Occurrences of a recurring series (link UID "<uid>#<occurrence>") share
+//     the series' remote object and are never pushed: the series is read-only
+//     from our side.
+//   - A 412 means the object changed between our GET and PUT. It is re-fetched
+//     and retried once with the new ETag; a PUT is NEVER made without If-Match
+//     after a rejection. A second 412 records a conflict (warning log, counted
+//     as skipped) and leaves the local edit pending for the next sync.
 //
 // Deliberately NOT inherited from contact_sync_service.go's reconcileContactSync
 // (which full-overwrites local edits on any remote change): that policy would
@@ -972,9 +983,11 @@ func resolveRemoteObjectURL(subscriptionURL, remotePath string) (*url.URL, error
 // The stored value is the opaque, strong-quoted form the fetch transport
 // normalized. RFC 9110 requires If-Match to use strong comparison, so a server
 // that issued a weak (W/"...") or bare validator may not match it even when the
-// object is unchanged and may answer 412; pushLocalEdits then applies the
-// documented local-wins retry without If-Match. That is a compatibility
-// fallback, not a change to conflict detection (which uses the content hash).
+// object is unchanged and may answer 412. Since issue #3445 that is a recorded
+// conflict, not a reason to overwrite: there is no unconditional retry.
+//
+// Callers must pass the ETag of the object they just read: pushActivityToRemote
+// re-fetches and retries once on a 412 and never retries without If-Match.
 func putCalendarObject(ctx context.Context, httpClient webdav.HTTPClient, remoteURL *url.URL, cal *ical.Calendar, ifMatch string) (string, int, error) {
 	var buf bytes.Buffer
 	if err := ical.NewEncoder(&buf).Encode(cal); err != nil {
@@ -1005,6 +1018,185 @@ func putCalendarObject(ctx context.Context, httpClient webdav.HTTPClient, remote
 	return decodeNormalizedETag(resp.Header.Get("ETag")), resp.StatusCode, nil
 }
 
+// Typed reasons a local edit is not pushed (issue #3445). They are log fields,
+// not user-facing codes: a push that does not happen never fails the sync.
+const (
+	pushReasonRecurringReadOnly = "recurring-series-read-only"
+	pushReasonRemoteUnmergeable = "remote-event-not-mergeable"
+	pushReasonConflict          = "push-conflict"
+)
+
+type pushOutcome int
+
+const (
+	pushDone pushOutcome = iota
+	pushSkippedUnmergeable
+	pushConflict
+)
+
+// isOccurrenceUID reports whether a link UID names one occurrence of a
+// recurring event (occurrenceUID's "<uid>#<occurrence>" form).
+func isOccurrenceUID(uid string) bool { return strings.Contains(uid, "#") }
+
+// loggedPushSkips remembers which links already logged a skip, so a read-only
+// series does not repeat the same line on every sync of every hour.
+var loggedPushSkips sync.Map
+
+func logPushSkipOnce(link *models.CalendarEventLink, subscriptionID uint, reason string) {
+	if _, seen := loggedPushSkips.LoadOrStore(link.ID, reason); seen {
+		return
+	}
+	logger.Info().Uint("subscription_id", subscriptionID).Str("uid", link.UID).Str("reason", reason).
+		Msg("Calendar push skipped: the local edit is not sent to the remote calendar")
+}
+
+// getCalendarObject fetches one remote calendar object and returns it with its
+// ETag (empty when the server sent none).
+func getCalendarObject(ctx context.Context, httpClient webdav.HTTPClient, remoteURL *url.URL) (*ical.Calendar, string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, remoteURL.String(), nil)
+	if err != nil {
+		return nil, "", fmt.Errorf("building fetch request: %w", err)
+	}
+	req.Header.Set("Accept", "text/calendar, */*")
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		if isCalendarSentinel(err) {
+			return nil, "", err
+		}
+		return nil, "", fmt.Errorf("%w: %v", ErrCalendarUnreachable, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, "", fmt.Errorf("%w: fetching the remote event returned status %d", ErrCalendarUnreachable, resp.StatusCode)
+	}
+	cal, err := ical.NewDecoder(resp.Body).Decode()
+	if err != nil {
+		if isCalendarSentinel(err) {
+			return nil, "", err
+		}
+		return nil, "", fmt.Errorf("%w: %v", ErrCalendarInvalidData, err)
+	}
+	return cal, decodeNormalizedETag(resp.Header.Get("ETag")), nil
+}
+
+// pushActivityToRemote writes a local edit into the remote calendar object
+// without rebuilding it (issue #3445): it GETs the current object, changes only
+// SUMMARY, DESCRIPTION, LOCATION and the start/end on the one VEVENT, and PUTs
+// the result with the ETag of the object it just read. A 412 means the object
+// changed between that GET and the PUT: it is re-fetched and retried once with
+// the new ETag. The write is never made without If-Match after a rejection.
+func pushActivityToRemote(ctx context.Context, httpClient webdav.HTTPClient, remoteURL *url.URL, link *models.CalendarEventLink, activity *models.Activity) (pushOutcome, string, error) {
+	for attempt := 0; attempt < 2; attempt++ {
+		cal, etag, err := getCalendarObject(ctx, httpClient, remoteURL)
+		if err != nil {
+			return pushDone, "", err
+		}
+		if !mergeActivityIntoCalendar(cal, link.UID, activity) {
+			logger.Info().Str("uid", link.UID).Str("reason", pushReasonRemoteUnmergeable).
+				Msg("Calendar push skipped: the remote object is not a single plain event")
+			return pushSkippedUnmergeable, "", nil
+		}
+		newETag, status, err := putCalendarObject(ctx, httpClient, remoteURL, cal, etag)
+		if err != nil {
+			return pushDone, "", err
+		}
+		switch status {
+		case http.StatusOK, http.StatusCreated, http.StatusNoContent:
+			return pushDone, newETag, nil
+		case http.StatusPreconditionFailed:
+			continue
+		default:
+			return pushDone, "", fmt.Errorf("%w: push returned status %d", ErrCalendarUnreachable, status)
+		}
+	}
+	return pushConflict, "", nil
+}
+
+// mergeActivityIntoCalendar applies the activity's four synced fields to the
+// VEVENT whose UID is uid, leaving every other property, parameter and
+// component of the calendar object as the remote wrote it. It reports false
+// when the object is not a single, non-recurring event with that UID, in which
+// case nothing may be pushed.
+func mergeActivityIntoCalendar(cal *ical.Calendar, uid string, a *models.Activity) bool {
+	var target *ical.Event
+	for _, child := range cal.Children {
+		if child.Name != ical.CompEvent {
+			continue
+		}
+		event := ical.Event{Component: child}
+		if propText(event.Props, ical.PropUID) != uid {
+			continue
+		}
+		if target != nil {
+			return false // a master plus overrides sharing the UID
+		}
+		target = &event
+	}
+	if target == nil {
+		return false
+	}
+	for _, name := range []string{ical.PropRecurrenceRule, ical.PropRecurrenceDates, ical.PropRecurrenceID} {
+		if target.Props.Get(name) != nil {
+			return false
+		}
+	}
+
+	mergeTextProp(target.Props, ical.PropSummary, a.Title, 200)
+	mergeTextProp(target.Props, ical.PropDescription, a.Description, 2000)
+	mergeTextProp(target.Props, ical.PropLocation, a.Location, 300)
+	mergeEventTimes(target, a)
+	target.Props.SetDateTime(ical.PropDateTimeStamp, Now().UTC())
+	return true
+}
+
+// mergeTextProp sets a text property only when it differs from what the import
+// would read back, so an unchanged field keeps its original value (including
+// parameters such as LANGUAGE and text longer than the import's clamp).
+func mergeTextProp(props ical.Props, name, want string, clamp int) {
+	if clampRunes(propText(props, name), clamp) == want {
+		return
+	}
+	if want == "" {
+		props.Del(name)
+		return
+	}
+	props.SetText(name, want)
+}
+
+// mergeEventTimes writes the activity's start/end onto the event only when
+// they differ from what the import reads from it. An unchanged time keeps the
+// remote's own DTSTART/DTEND, TZID parameter included. A changed single-day
+// start moves a timed event's DTEND by the same amount, keeping its length.
+func mergeEventTimes(event *ical.Event, a *models.Activity) {
+	remoteStart, err := event.DateTimeStart(time.UTC)
+	if err == nil && remoteStart.UTC().Equal(a.Date.UTC()) && sameOptionalTime(eventEndDate(event, remoteStart), a.EndDate) {
+		return
+	}
+
+	var keep time.Duration
+	if a.EndDate == nil && err == nil {
+		if remoteEnd, endErr := event.DateTimeEnd(time.UTC); endErr == nil && remoteEnd.After(remoteStart) {
+			keep = remoteEnd.Sub(remoteStart)
+		}
+	}
+	event.Props.Del(ical.PropDateTimeStart)
+	event.Props.Del(ical.PropDateTimeEnd)
+	if a.EndDate != nil {
+		event.Props.Del(ical.PropDuration)
+	}
+	SetActivityEventTimes(event, a)
+	if keep > 0 {
+		event.Props.SetDateTime(ical.PropDateTimeEnd, a.Date.UTC().Add(keep))
+	}
+}
+
+func sameOptionalTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Equal(*b)
+}
+
 // pushLocalEdits propagates local CRM edits on imported activities back out
 // to the subscribed remote calendar, per the conflict policy documented
 // above. Events fetched via the plain-ICS fallback carry no remote path and
@@ -1028,6 +1220,14 @@ func (s *CalendarSyncService) pushLocalEdits(ctx context.Context, db *gorm.DB, s
 	for i := range links {
 		link := &links[i]
 
+		// Occurrences of a recurring series share the series' remote object;
+		// rebuilding that object from one occurrence would destroy the series
+		// (issue #3445). The series is read-only from our side.
+		if isOccurrenceUID(link.UID) {
+			logPushSkipOnce(link, sub.ID, pushReasonRecurringReadOnly)
+			continue
+		}
+
 		var activity models.Activity
 		err := db.Where("id = ? AND user_id = ?", link.ActivityID, sub.UserID).First(&activity).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) || activity.DeletedAt.Valid {
@@ -1049,20 +1249,23 @@ func (s *CalendarSyncService) pushLocalEdits(ctx context.Context, db *gorm.DB, s
 			return stats, err
 		}
 
-		// Push with If-Match. A 412 means the remote moved on after our last
-		// fetch — the both-changed case — and the policy is local-wins, so
-		// retry unconditionally (the remote edit is deliberately overwritten).
-		newETag, status, err := putCalendarObject(ctx, httpClient, remoteURL, activityToICalendar(link.UID, &activity), link.RemoteETag)
-		if status == http.StatusPreconditionFailed {
-			logger.Info().Uint("subscription_id", sub.ID).Str("uid", link.UID).
-				Msg("Calendar push conflict (412) — local-wins policy overwrites the remote edit")
-			newETag, status, err = putCalendarObject(ctx, httpClient, remoteURL, activityToICalendar(link.UID, &activity), "")
-		}
+		outcome, newETag, err := pushActivityToRemote(ctx, httpClient, remoteURL, link, &activity)
 		if err != nil {
 			return stats, err
 		}
-		if status != http.StatusOK && status != http.StatusCreated && status != http.StatusNoContent {
-			return stats, fmt.Errorf("%w: push returned status %d", ErrCalendarUnreachable, status)
+		switch outcome {
+		case pushDone:
+			// fall through to the bookkeeping below
+		case pushSkippedUnmergeable:
+			continue
+		case pushConflict:
+			// Two stale-ETag rejections in a row: the remote object is being
+			// edited as fast as we can read it. Nothing was written; the local
+			// edit stays pending on the activity and the next sync retries.
+			logger.Warn().Uint("subscription_id", sub.ID).Str("uid", link.UID).Str("reason", pushReasonConflict).
+				Msg("Calendar push conflict (412 after a re-fetch); the local edit was not pushed and stays pending")
+			stats.Skipped++
+			continue
 		}
 
 		// Mark the pushed content as in sync so the next fetch recognizes it

@@ -499,7 +499,7 @@
     "services/audit_purge_service.go": 100,
     "services/birthday_service.go": 100,
     "services/cadence_service.go": 95.79,
-    "services/calendar_sync_service.go": 86.62,
+    "services/calendar_sync_service.go": 87.78,
     "services/capacity_preflight.go": 91.67,
     "services/carddav_sync_scope.go": 96.33,
     "services/clock.go": 100,
