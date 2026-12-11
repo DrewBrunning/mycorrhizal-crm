@@ -56,6 +56,10 @@ type SyncHealthFields struct {
 	// state (e.g. "auth-expiry", "remote-resource-deleted"); the frontend maps
 	// it to an actionable message. Empty exactly when TerminalFailureAt is NULL.
 	TerminalReason string `gorm:"column:terminal_reason;not null;default:''" json:"terminal_reason"`
+	// TerminalReasonParams is the JSON object of parameters the reason's
+	// message needs (issue #3451: {"url": "..."} for "redirected"); "" when the
+	// reason takes none. Cleared whenever TerminalReason is.
+	TerminalReasonParams string `gorm:"column:terminal_reason_params;not null;default:''" json:"-"`
 }
 
 // AdvanceForRun folds one completed sync run into the health state, mutating
@@ -70,7 +74,9 @@ type SyncHealthFields struct {
 // enters the terminal state — frozen at first entry; a transient failure never
 // does. Any success clears it (recovery). This is still the single writer of
 // every sync-health column.
-func (h *SyncHealthFields) AdvanceForRun(now time.Time, dur time.Duration, statsJSON string, runErr error, terminalReason string) map[string]interface{} {
+//
+// terminalParams carries the reason's message parameters (nil when none).
+func (h *SyncHealthFields) AdvanceForRun(now time.Time, dur time.Duration, statsJSON string, runErr error, terminalReason string, terminalParams map[string]string) map[string]interface{} {
 	ms := dur.Milliseconds()
 	h.LastAttemptAt = &now
 	h.LastRunDurationMS = &ms
@@ -99,8 +105,10 @@ func (h *SyncHealthFields) AdvanceForRun(now time.Time, dur time.Duration, stats
 				h.TerminalFailureAt = &now
 			}
 			h.TerminalReason = terminalReason
+			h.TerminalReasonParams = encodeTerminalParams(terminalParams)
 			updates["terminal_failure_at"] = h.TerminalFailureAt
 			updates["terminal_reason"] = h.TerminalReason
+			updates["terminal_reason_params"] = h.TerminalReasonParams
 		}
 		return updates
 	}
@@ -110,11 +118,13 @@ func (h *SyncHealthFields) AdvanceForRun(now time.Time, dur time.Duration, stats
 	h.IncidentFirstFailureAt = nil
 	h.TerminalFailureAt = nil
 	h.TerminalReason = ""
+	h.TerminalReasonParams = ""
 	updates["last_success_at"] = h.LastSuccessAt
 	updates["consecutive_failures"] = 0
 	updates["incident_first_failure_at"] = nil
 	updates["terminal_failure_at"] = nil
 	updates["terminal_reason"] = ""
+	updates["terminal_reason_params"] = ""
 	return updates
 }
 
@@ -125,9 +135,11 @@ func (h *SyncHealthFields) AdvanceForRun(now time.Time, dur time.Duration, stats
 func (h *SyncHealthFields) ClearTerminalState() map[string]interface{} {
 	h.TerminalFailureAt = nil
 	h.TerminalReason = ""
+	h.TerminalReasonParams = ""
 	return map[string]interface{}{
-		"terminal_failure_at": nil,
-		"terminal_reason":     "",
+		"terminal_failure_at":    nil,
+		"terminal_reason":        "",
+		"terminal_reason_params": "",
 	}
 }
 
@@ -149,6 +161,30 @@ type SyncHealthResponse struct {
 	// actionable message.
 	TerminalFailureAt *time.Time `json:"terminal_failure_at"`
 	TerminalReason    string     `json:"terminal_reason"`
+	// TerminalReasonParams are the message parameters for TerminalReason
+	// (issue #3451: {"url": ...} for "redirected"); {} when there are none,
+	// never null.
+	TerminalReasonParams map[string]string `json:"terminal_reason_params"`
+}
+
+// encodeTerminalParams renders params as the stored JSON object, "" when empty.
+func encodeTerminalParams(params map[string]string) string {
+	if len(params) == 0 {
+		return ""
+	}
+	// Marshalling a map[string]string cannot fail.
+	raw, _ := json.Marshal(params)
+	return string(raw)
+}
+
+func decodeTerminalParams(raw string) map[string]string {
+	out := map[string]string{}
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &out); err != nil || out == nil {
+			return map[string]string{}
+		}
+	}
+	return out
 }
 
 // NewSyncHealthResponse maps the embedded model fields to their wire form.
@@ -167,5 +203,6 @@ func NewSyncHealthResponse(h SyncHealthFields) SyncHealthResponse {
 		LastRunStats:           stats,
 		TerminalFailureAt:      h.TerminalFailureAt,
 		TerminalReason:         h.TerminalReason,
+		TerminalReasonParams:   decodeTerminalParams(h.TerminalReasonParams),
 	}
 }

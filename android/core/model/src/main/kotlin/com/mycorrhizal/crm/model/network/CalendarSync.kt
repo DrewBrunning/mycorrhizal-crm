@@ -38,7 +38,10 @@ data class CalendarSubscription(
     @Json(name = "last_run_stats") val lastRunStats: Map<String, Int> = emptyMap(),
     /** Terminal (permanent-until-human) failure state (INT-04, issue #467). */
     @Json(name = "terminal_failure_at") val terminalFailureAt: String? = null,
-    @Json(name = "terminal_reason") val terminalReason: String = ""
+    @Json(name = "terminal_reason") val terminalReason: String = "",
+    /** Message parameters for [terminalReason]; `url` is the new address for "redirected" (issue #3451). */
+    @Json(name = "terminal_reason_params")
+    val terminalReasonParams: Map<String, String> = emptyMap()
 )
 
 /** POST/PUT /api/v1/calendars request body. On update, an empty password keeps the stored one. */
@@ -94,6 +97,9 @@ data class ContactSubscription(
     @Json(name = "last_run_stats") val lastRunStats: Map<String, Int> = emptyMap(),
     @Json(name = "terminal_failure_at") val terminalFailureAt: String? = null,
     @Json(name = "terminal_reason") val terminalReason: String = "",
+    /** Message parameters for [terminalReason]; `url` is the new address for "redirected" (issue #3451). */
+    @Json(name = "terminal_reason_params")
+    val terminalReasonParams: Map<String, String> = emptyMap(),
     /** Unreviewed local edits this subscription's syncs have overwritten (issue #395). */
     @Json(name = "pending_conflicts") val pendingConflicts: Int = 0
 )

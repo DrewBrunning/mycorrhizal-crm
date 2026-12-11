@@ -26,6 +26,8 @@ export interface ContactSubscription {
   // Terminal (permanent-until-human) failure state (INT-04, issue #467).
   terminal_failure_at: string | null;
   terminal_reason: string;
+  // Message parameters for terminal_reason; `url` for "redirected" (issue #3451).
+  terminal_reason_params?: Record<string, string>;
   // Unreviewed local edits overwritten by sync (issue #395).
   pending_conflicts: number;
 }

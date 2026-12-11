@@ -1915,6 +1915,8 @@
       "terminalAuthExpiry": "La contraseña o el token guardados fueron rechazados. Actualiza las credenciales y vuelve a sincronizar para continuar.",
       "terminalAuthzRevoked": "Se revocó el acceso a este servidor. Restaura el acceso en el servidor y luego edita esta suscripción.",
       "terminalRemoteDeleted": "La libreta de direcciones o el calendario remoto ya no existe. Comprueba la URL o elimina esta suscripción.",
+      "terminalRedirected": "El servidor movió esta libreta de direcciones o calendario a {{url}}. Edita esta suscripción y cambia su URL a esa dirección.",
+      "terminalRedirectedNoUrl": "El servidor redirigió esta libreta de direcciones o calendario a otro lugar. Comprueba la URL y luego edita esta suscripción.",
       "terminalClientError": "El servidor rechazó la solicitud. Comprueba la URL y la configuración.",
       "terminalGeneric": "La sincronización se ha detenido y no se reintentará por sí sola hasta que esto se corrija.",
       "staleDays_one": "Última sincronización correcta: hace {{count}} día",

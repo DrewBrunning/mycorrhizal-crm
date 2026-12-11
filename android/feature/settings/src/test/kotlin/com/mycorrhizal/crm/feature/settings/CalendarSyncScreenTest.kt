@@ -171,6 +171,79 @@ class CalendarSyncScreenTest {
         ).assertDoesNotExist()
     }
 
+    private fun assertTerminalNotice(
+        reason: String,
+        params: Map<String, String>,
+        expected: String
+    ) {
+        val calendar = CalendarSubscription(
+            id = 1,
+            name = "Personal",
+            url = "https://example.com/a.ics",
+            terminalFailureAt = "2026-01-01T00:00:00Z",
+            terminalReason = reason,
+            terminalReasonParams = params
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                CalendarSubscriptionRow(
+                    calendar = calendar,
+                    syncing = false,
+                    onSync = {},
+                    onEdit = {},
+                    onDelete = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText(expected, substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a revoked-access terminal failure explains the revocation`() {
+        assertTerminalNotice(
+            "authz-revoked",
+            emptyMap(),
+            "Access was revoked"
+        )
+    }
+
+    @Test
+    fun `a deleted-remote terminal failure explains the missing resource`() {
+        assertTerminalNotice(
+            "remote-resource-deleted",
+            emptyMap(),
+            "no longer exists"
+        )
+    }
+
+    @Test
+    fun `a redirected terminal failure names the new address`() {
+        assertTerminalNotice(
+            "redirected",
+            mapOf("url" to "https://example.com/new/"),
+            "moved this address book or calendar to https://example.com/new/"
+        )
+    }
+
+    @Test
+    fun `a redirected terminal failure without a url falls back to generic wording`() {
+        assertTerminalNotice(
+            "redirected",
+            emptyMap(),
+            "redirected this address book or calendar elsewhere"
+        )
+    }
+
+    @Test
+    fun `an unknown terminal reason shows the generic notice`() {
+        assertTerminalNotice(
+            "something-new",
+            emptyMap(),
+            "Syncing has stopped after repeated failures"
+        )
+    }
+
     @Test
     fun `a contact subscription row is read-only and shows pending conflicts`() {
         val subscription = ContactSubscription(

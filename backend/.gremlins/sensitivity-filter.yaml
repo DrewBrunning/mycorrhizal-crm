@@ -39,6 +39,7 @@ unleash:
         - ^data_decay_service\.go$
         - ^data_integrity_repair\.go$
         - ^data_integrity_service\.go$
+        - ^dav_redirect\.go$
         - ^db_integrity_service\.go$
         - ^deep_health\.go$
         - ^derived_contact_columns_service\.go$

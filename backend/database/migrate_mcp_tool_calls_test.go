@@ -48,6 +48,7 @@ func TestMigrationsAddMCPToolCalls(t *testing.T) {
 	assert.Zero(t, n, "deleting the user removes its history")
 	require.NoError(t, sqlDB.Close())
 
+	require.NoError(t, MigrateDown(dbPath)) // 000104_sync_terminal_reason_params
 	require.NoError(t, MigrateDown(dbPath)) // 000103_device_authorizations
 	require.NoError(t, MigrateDown(dbPath)) // 000102
 	db2, err := sql.Open("sqlite", openDSN(dbPath))

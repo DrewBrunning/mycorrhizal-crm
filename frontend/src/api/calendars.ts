@@ -28,6 +28,8 @@ export interface CalendarSubscription {
   // needs user action; terminal_reason is the failure-mode slug.
   terminal_failure_at: string | null;
   terminal_reason: string;
+  // Message parameters for terminal_reason; `url` for "redirected" (issue #3451).
+  terminal_reason_params?: Record<string, string>;
 }
 
 export interface CalendarSubscriptionInput {

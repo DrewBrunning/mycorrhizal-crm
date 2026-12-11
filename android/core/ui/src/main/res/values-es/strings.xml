@@ -994,6 +994,8 @@
     <string name="settings_sync_health_terminal_auth_expiry">Las credenciales almacenadas han caducado. Edita esta suscripción con una contraseña nueva para reanudar la sincronización.</string>
     <string name="settings_sync_health_terminal_authz_revoked">Se revocó el acceso en el servidor remoto. Edita esta suscripción con una contraseña nueva para reanudar la sincronización.</string>
     <string name="settings_sync_health_terminal_remote_deleted">El calendario o la libreta de direcciones remota ya no existe. Elimina esta suscripción o apúntala a una nueva.</string>
+    <string name="settings_sync_health_terminal_redirected">El servidor movió esta libreta de direcciones o calendario a %1$s. Edita esta suscripción y cambia su URL a esa dirección.</string>
+    <string name="settings_sync_health_terminal_redirected_no_url">El servidor redirigió esta libreta de direcciones o calendario a otro lugar. Comprueba la URL y luego edita esta suscripción.</string>
     <string name="settings_sync_health_terminal_generic">La sincronización se detuvo tras fallos repetidos. Revisa la URL y las credenciales de la suscripción.</string>
     <string name="settings_sync_health_stale_never">Nunca tuvo éxito</string>
     <plurals name="settings_sync_health_stale_days">
