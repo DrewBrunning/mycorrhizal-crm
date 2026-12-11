@@ -305,3 +305,91 @@ func TestWriteServices_QuotaAndDatabaseFailures(t *testing.T) {
 		assert.Equal(t, http.StatusInternalServerError, appErr.HTTPStatus, tc.table)
 	}
 }
+
+// TestActivityWrite_UpdateFailedSaveKeepsContactLinks pins issue #3409: the
+// contact-association Replace and the row Save commit together, so a failing
+// Save must not leave the activity linked to the new contacts.
+func TestActivityWrite_UpdateFailedSaveKeepsContactLinks(t *testing.T) {
+	db := dbtest.New(t)
+	ctx := context.Background()
+	u := wsUser(t, db, "txlinks")
+	a := models.Contact{UserID: u, Firstname: "A"}
+	b := models.Contact{UserID: u, Firstname: "B"}
+	require.NoError(t, db.Create(&a).Error)
+	require.NoError(t, db.Create(&b).Error)
+	act, _, aerr := services.CreateActivity(ctx, db, config.Config{}, u, models.ActivityInput{
+		Title: "Lunch", Date: wsDate, ContactIDs: []uint{a.ID},
+	})
+	require.Nil(t, aerr)
+
+	require.NoError(t, db.Exec(
+		`CREATE TRIGGER force_fail BEFORE UPDATE OF title ON activities BEGIN SELECT RAISE(ABORT,'forced'); END`).Error)
+
+	_, aerr = services.UpdateActivity(ctx, db, config.Config{}, u, act.ID, "", models.ActivityInput{
+		Title: "renamed", Date: wsDate, ContactIDs: []uint{b.ID},
+	})
+	require.NotNil(t, aerr)
+	assert.Equal(t, http.StatusInternalServerError, aerr.HTTPStatus)
+
+	var linked []uint
+	require.NoError(t, db.Table("activity_contacts").Where("activity_id = ?", act.ID).Pluck("contact_id", &linked).Error)
+	assert.Equal(t, []uint{a.ID}, linked, "a failed save must leave the contact links unchanged")
+}
+
+// TestActivityWrite_UpdateTransactionPreservesStatuses pins that the typed
+// AppError survives the transaction closure (backend trap 8): a revision
+// moved by a concurrent write between load and save stays a 412, a failed
+// association write stays a 500, and in both cases the links roll back.
+func TestActivityWrite_UpdateTransactionPreservesStatuses(t *testing.T) {
+	cases := []struct {
+		name    string
+		trigger string
+		status  int
+		keep    bool // omit contact_ids so only the row Save runs
+	}{
+		{
+			name:    "concurrent revision bump during save is 412",
+			trigger: `CREATE TRIGGER bump_rev_save BEFORE UPDATE OF title ON activities BEGIN UPDATE activities SET revision = revision + 1 WHERE id = NEW.id; END`,
+			status:  http.StatusPreconditionFailed,
+			keep:    true,
+		},
+		{
+			name:    "concurrent revision bump during replace is 412",
+			trigger: `CREATE TRIGGER bump_rev AFTER INSERT ON activity_contacts BEGIN UPDATE activities SET revision = revision + 1 WHERE id = NEW.activity_id; END`,
+			status:  http.StatusPreconditionFailed,
+		},
+		{
+			name:    "failed association write is 500",
+			trigger: `CREATE TRIGGER fail_link BEFORE INSERT ON activity_contacts BEGIN SELECT RAISE(ABORT,'forced'); END`,
+			status:  http.StatusInternalServerError,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			db := dbtest.New(t)
+			ctx := context.Background()
+			u := wsUser(t, db, "txstatus")
+			a := models.Contact{UserID: u, Firstname: "A"}
+			b := models.Contact{UserID: u, Firstname: "B"}
+			require.NoError(t, db.Create(&a).Error)
+			require.NoError(t, db.Create(&b).Error)
+			act, _, aerr := services.CreateActivity(ctx, db, config.Config{}, u, models.ActivityInput{
+				Title: "Lunch", Date: wsDate, ContactIDs: []uint{a.ID},
+			})
+			require.Nil(t, aerr)
+			require.NoError(t, db.Exec(tc.trigger).Error)
+
+			in := models.ActivityInput{Title: "renamed", Date: wsDate, ContactIDs: []uint{b.ID}}
+			if tc.keep {
+				in.ContactIDs = nil
+			}
+			_, aerr = services.UpdateActivity(ctx, db, config.Config{}, u, act.ID, "", in)
+			require.NotNil(t, aerr)
+			assert.Equal(t, tc.status, aerr.HTTPStatus)
+
+			var linked []uint
+			require.NoError(t, db.Table("activity_contacts").Where("activity_id = ?", act.ID).Pluck("contact_id", &linked).Error)
+			assert.Equal(t, []uint{a.ID}, linked)
+		})
+	}
+}

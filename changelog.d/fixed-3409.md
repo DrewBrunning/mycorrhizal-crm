@@ -1,0 +1,1 @@
+- **Activity edits are all-or-nothing** ([#3409](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3409)): if saving an edited activity fails or conflicts with another change, the people linked to it are no longer left changed.
