@@ -62,6 +62,19 @@ class RemindersViewModel @Inject constructor(
         }
     }
 
+    /** True once the first load has settled; gates [onResumed] so it never doubles the init fetch. */
+    private var hasLoaded = false
+
+    /**
+     * ON_RESUME: this list sits beneath the create/edit form on the back stack, so its ViewModel
+     * outlives the form and would otherwise keep showing the pre-save list. A no-op until the
+     * first load has settled (ON_RESUME also fires right after the first composition).
+     */
+    fun onResumed() {
+        if (!hasLoaded || _uiState.value.isLoading) return
+        load()
+    }
+
     fun load() {
         if (contactId == 0) {
             _uiState.update {
@@ -77,9 +90,11 @@ class RemindersViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null) }
             reminderRepository.listForContact(contactId).foldApiError(
                 onSuccess = { reminders ->
+                    hasLoaded = true
                     _uiState.update { it.copy(isLoading = false, reminders = reminders) }
                 },
                 onError = { error ->
+                    hasLoaded = true
                     _uiState.update { it.copy(isLoading = false, error = error) }
                 }
             )

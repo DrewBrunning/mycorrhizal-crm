@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.e2e
 
+import androidx.compose.ui.test.hasText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -48,6 +49,7 @@ class AssistantActivityE2eTest : E2eBaseTest() {
 
         // The newest row names both the tool and the API token that made the call.
         waitForText(tool)
-        waitForText(tokenName)
+        // The row renders "<token name> · <date>" as one text node.
+        waitFor(hasText(tokenName, substring = true))
     }
 }

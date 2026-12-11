@@ -193,6 +193,39 @@ class RemindersViewModelTest {
     }
 
     @Test
+    fun `resuming reloads so a reminder saved on the form shows up`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { reminderRepository.listForContact(5) } returns Result.success(emptyList())
+            val vm = viewModel()
+            advanceUntilIdle()
+            assertEquals(0, vm.uiState.value.reminders.size)
+
+            // The form ran while this list sat beneath it on the back stack, then popped back.
+            coEvery { reminderRepository.listForContact(5) } returns Result.success(
+                listOf(
+                    Reminder(id = 9, message = "New one", recurrence = ReminderRecurrence.WEEKLY)
+                )
+            )
+            vm.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(listOf("New one"), vm.uiState.value.reminders.map { it.message })
+        }
+
+    @Test
+    fun `resuming during the first load does not fetch a second time`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            coEvery { reminderRepository.listForContact(5) } returns Result.success(emptyList())
+            val vm = viewModel()
+
+            // ON_RESUME fires right after composition, before the init load has settled.
+            vm.onResumed()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { reminderRepository.listForContact(5) }
+        }
+
+    @Test
     fun `complete failure surfaces the error`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { reminderRepository.listForContact(5) } returns Result.success(
             listOf(Reminder(id = 1, message = "Call Dana"))

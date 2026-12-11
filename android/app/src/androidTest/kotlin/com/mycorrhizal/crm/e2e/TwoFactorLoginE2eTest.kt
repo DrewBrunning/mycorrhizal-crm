@@ -74,6 +74,9 @@ class TwoFactorLoginE2eTest : E2eBaseTest() {
         // A fresh password step mints a fresh challenge; the TOTP step itself is
         // still single-use, so replaying the code that just logged in fails.
         clearSession()
+        // The login screen's ViewModel outlives the session, so it comes back on the stale 2FA
+        // step; go back to the credentials step first.
+        clickTextWhenStable("Back to sign in")
         submitPasswordStep()
         submitCode(usedCode)
 
