@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"mycorrhizal/config"
+	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
 
@@ -771,4 +772,25 @@ func TestSaveNotificationConfig_OtherUsersHealthUntouched(t *testing.T) {
 
 	assert.Nil(t, stateRow(t, db, owner.ID, models.ChannelNtfy, ChannelTarget{}))
 	assert.NotNil(t, stateRow(t, db, other.ID, models.ChannelNtfy, ChannelTarget{}), "another user's health row is never touched")
+}
+
+// A health-row delete that fails must fail the save loudly rather than leave a
+// fixed channel silently disabled while the form says "saved".
+func TestSaveNotificationConfig_HealthDeleteFailureIsReturned(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		in   func(url string) models.NotificationConfigInput
+	}{
+		{"ntfy", func(url string) models.NotificationConfigInput { return saveInput(url, "other-topic", "") }},
+		{"gotify", func(url string) models.NotificationConfigInput { return saveInput(url, "my-topic", url+"/changed") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := healthTestDB(t)
+			fake := newFakeChannelServer(t, nil)
+			user := newNotificationUser(t, db, true, true, false, fake.URL(), fake.URL())
+			dbtest.HideTable(t, db, "notification_channel_health")
+			_, err := SaveNotificationConfig(db, healthTestJWTSecret, user.ID, tc.in(fake.URL()))
+			require.Error(t, err)
+		})
+	}
 }
