@@ -93,8 +93,9 @@ func NewContactSyncService(blockPrivateURLs bool) *ContactSyncService {
 	}
 	return &ContactSyncService{
 		client: &http.Client{
-			Timeout:   contactSyncRequestTimeout,
-			Transport: &contactRoundTripper{base: transport},
+			Timeout:       contactSyncRequestTimeout,
+			Transport:     &contactRoundTripper{base: transport},
+			CheckRedirect: davCheckRedirect,
 		},
 	}
 }
@@ -136,6 +137,10 @@ func (t *contactRoundTripper) RoundTrip(req *http.Request) (*http.Response, erro
 	resp, err := t.base.RoundTrip(req)
 	if err != nil {
 		return nil, err
+	}
+	if redirect := newDAVRedirectError(req, resp); redirect != nil {
+		resp.Body.Close()
+		return nil, redirect
 	}
 	if req.Method == "REPORT" && (resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusConflict) &&
 		isInvalidSyncTokenResponse(resp) {
@@ -264,7 +269,7 @@ func (s *ContactSyncService) SyncSubscription(ctx context.Context, db *gorm.DB, 
 	// consecutive-failure / incident / last-success bookkeeping. A permanent
 	// failure also enters the terminal state (INT-04, #467) so the UI can
 	// surface "sync stopped — action needed" instead of a silent stale book.
-	for k, v := range sub.AdvanceForRun(now, runDuration, marshalSyncRunStats(stats), err, classifySyncFailure(err)) {
+	for k, v := range sub.AdvanceForRun(now, runDuration, marshalSyncRunStats(stats), err, classifySyncFailure(err), classifySyncFailureParams(err)) {
 		updates[k] = v
 	}
 
@@ -551,8 +556,10 @@ func (s *ContactSyncService) fetchChanges(ctx context.Context, client *carddav.C
 }
 
 func isContactSyncSentinel(err error) bool {
+	var redirect *ErrDAVRedirect
 	return errors.Is(err, ErrContactSyncUnauthorized) || errors.Is(err, ErrContactSyncNotFound) ||
-		errors.Is(err, ErrContactSyncTooLarge) || errors.Is(err, ErrContactSyncPrivateAddress)
+		errors.Is(err, ErrContactSyncTooLarge) || errors.Is(err, ErrContactSyncPrivateAddress) ||
+		errors.As(err, &redirect)
 }
 
 func classifyContactSyncError(err error) error {

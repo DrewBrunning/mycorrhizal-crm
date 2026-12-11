@@ -141,8 +141,9 @@ func NewCalendarSyncService(blockPrivateURLs bool) *CalendarSyncService {
 	}
 	return &CalendarSyncService{
 		client: &http.Client{
-			Timeout:   calendarRequestTimeout,
-			Transport: &calendarRoundTripper{base: transport},
+			Timeout:       calendarRequestTimeout,
+			Transport:     &calendarRoundTripper{base: transport},
+			CheckRedirect: davCheckRedirect,
 		},
 	}
 }
@@ -181,6 +182,10 @@ func (t *calendarRoundTripper) RoundTrip(req *http.Request) (*http.Response, err
 	resp, err := t.base.RoundTrip(req)
 	if err != nil {
 		return nil, err
+	}
+	if redirect := newDAVRedirectError(req, resp); redirect != nil {
+		resp.Body.Close()
+		return nil, redirect
 	}
 	switch resp.StatusCode {
 	case http.StatusUnauthorized, http.StatusForbidden:
@@ -287,7 +292,7 @@ func (s *CalendarSyncService) SyncSubscription(ctx context.Context, db *gorm.DB,
 	// consecutive-failure / incident / last-success bookkeeping. A run that
 	// failed with a permanent error also enters the terminal state (INT-04,
 	// #467) — the scheduler stops attempting it until the user acts.
-	for k, v := range sub.AdvanceForRun(now, runDuration, marshalSyncRunStats(stats), err, classifySyncFailure(err)) {
+	for k, v := range sub.AdvanceForRun(now, runDuration, marshalSyncRunStats(stats), err, classifySyncFailure(err), classifySyncFailureParams(err)) {
 		updates[k] = v
 	}
 	if saveErr := db.Model(&models.CalendarSubscription{}).Where("id = ?", sub.ID).Updates(updates).Error; saveErr != nil {
@@ -405,8 +410,10 @@ func (s *CalendarSyncService) fetchEvents(ctx context.Context, calURL *url.URL, 
 		if err == nil {
 			return filterEventsByWindow(events, windowStart, windowEnd), nil
 		}
+		var redirect *ErrDAVRedirect
 		if errors.Is(err, ErrCalendarUnauthorized) || errors.Is(err, ErrCalendarNotFound) ||
-			errors.Is(err, ErrCalendarTooLarge) || errors.Is(err, ErrCalendarPrivateAddress) {
+			errors.Is(err, ErrCalendarTooLarge) || errors.Is(err, ErrCalendarPrivateAddress) ||
+			errors.As(err, &redirect) {
 			return nil, err
 		}
 		logger.Debug().Err(err).Str("url", calURL.Redacted()).Msg("CalDAV query failed, falling back to plain GET")
@@ -530,7 +537,8 @@ func decodeCalendarSafely(decoder *ical.Decoder, windowStart, windowEnd time.Tim
 }
 
 func isCalendarSentinel(err error) bool {
-	return errors.Is(err, ErrCalendarUnauthorized) || errors.Is(err, ErrCalendarNotFound) ||
+	var redirect *ErrDAVRedirect
+	return errors.As(err, &redirect) || errors.Is(err, ErrCalendarUnauthorized) || errors.Is(err, ErrCalendarNotFound) ||
 		errors.Is(err, ErrCalendarTooLarge) || errors.Is(err, ErrCalendarPrivateAddress) ||
 		errors.Is(err, errCalendarQueryUnsupported)
 }

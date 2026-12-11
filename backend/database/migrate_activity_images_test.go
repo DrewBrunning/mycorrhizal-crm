@@ -46,6 +46,7 @@ func TestMigrationsAddActivityImages(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, sqlDB.Close())
+	require.NoError(t, MigrateDown(dbPath)) // 000104_sync_terminal_reason_params
 	require.NoError(t, MigrateDown(dbPath)) // 000103_device_authorizations
 	require.NoError(t, MigrateDown(dbPath)) // 000102_mcp_tool_calls
 	require.NoError(t, MigrateDown(dbPath)) // 000101_notification_channel_health

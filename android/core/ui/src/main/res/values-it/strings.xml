@@ -994,6 +994,8 @@
     <string name="settings_sync_health_terminal_auth_expiry">Le credenziali salvate sono scadute. Modifica questo abbonamento con una nuova password per riprendere la sincronizzazione.</string>
     <string name="settings_sync_health_terminal_authz_revoked">L\'accesso è stato revocato sul server remoto. Modifica questo abbonamento con una nuova password per riprendere la sincronizzazione.</string>
     <string name="settings_sync_health_terminal_remote_deleted">Il calendario o la rubrica remota non esiste più. Elimina questo abbonamento o puntalo a uno nuovo.</string>
+    <string name="settings_sync_health_terminal_redirected">Il server ha spostato questa rubrica o questo calendario su %1$s. Modifica questa sottoscrizione e cambia il suo URL con quell\'indirizzo.</string>
+    <string name="settings_sync_health_terminal_redirected_no_url">Il server ha reindirizzato questa rubrica o questo calendario altrove. Controlla l\'URL, poi modifica questa sottoscrizione.</string>
     <string name="settings_sync_health_terminal_generic">La sincronizzazione si è interrotta dopo errori ripetuti. Controlla l\'URL e le credenziali dell\'abbonamento.</string>
     <string name="settings_sync_health_stale_never">Mai riuscita</string>
     <plurals name="settings_sync_health_stale_days">

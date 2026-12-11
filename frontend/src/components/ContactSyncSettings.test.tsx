@@ -178,6 +178,27 @@ test('terminal notice shows a recent success as a date rather than "0 days ago"'
   ).toBeInTheDocument();
 });
 
+// Issue #3451: a server that moved the address book with a 301/302/303 stops
+// the sync with a reason that names the new address.
+test('a redirected terminal subscription names the address the server moved it to', async () => {
+  vi.mocked(getContactSubscriptions).mockResolvedValue([
+    sub({
+      name: 'Moved book',
+      terminal_failure_at: '2026-07-20T00:00:00Z',
+      terminal_reason: 'redirected',
+      terminal_reason_params: { url: 'https://dav.example.com/new/' },
+    }),
+  ]);
+  render(<ContactSyncSettings />);
+
+  await waitFor(() => expect(screen.getByText('Moved book')).toBeInTheDocument());
+  expect(
+    screen.getByText(
+      'The server moved this address book or calendar to https://dav.example.com/new/. Edit this subscription and change its URL to that address.',
+    ),
+  ).toBeInTheDocument();
+});
+
 // Issue #2917: a network failure must not surface the browser's raw
 // "Failed to fetch"; the shared getErrorMessage() names the condition.
 const NETWORK_ERROR = "Couldn't reach the server. Check your connection and try again.";

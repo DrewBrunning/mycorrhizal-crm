@@ -1910,6 +1910,8 @@
       "terminalAuthExpiry": "The saved password or token was rejected. Update the credentials, then sync again to resume.",
       "terminalAuthzRevoked": "Access to this server was revoked. Restore access on the server, then edit this subscription.",
       "terminalRemoteDeleted": "The remote address book or calendar no longer exists. Check the URL, or remove this subscription.",
+      "terminalRedirected": "The server moved this address book or calendar to {{url}}. Edit this subscription and change its URL to that address.",
+      "terminalRedirectedNoUrl": "The server redirected this address book or calendar elsewhere. Check the URL, then edit this subscription.",
       "terminalClientError": "The server rejected the request. Check the URL and settings.",
       "terminalGeneric": "Syncing has stopped and will not retry on its own until this is fixed.",
       "staleDays_one": "Last successful sync: {{count}} day ago",
