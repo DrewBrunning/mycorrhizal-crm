@@ -545,22 +545,23 @@ private fun lastSyncedLine(lastSyncedAt: String?): String = lastSyncedAt?.let {
 
 /** i18n key text for the actionable message behind a terminal failure reason (INT-04, #467). */
 @Composable
-private fun terminalReasonText(reason: String, params: Map<String, String>): String = when (reason) {
-    "auth-expiry" -> stringResource(R.string.settings_sync_health_terminal_auth_expiry)
+private fun terminalReasonText(reason: String, params: Map<String, String>): String =
+    when (reason) {
+        "auth-expiry" -> stringResource(R.string.settings_sync_health_terminal_auth_expiry)
 
-    "authz-revoked" -> stringResource(R.string.settings_sync_health_terminal_authz_revoked)
+        "authz-revoked" -> stringResource(R.string.settings_sync_health_terminal_authz_revoked)
 
-    "remote-resource-deleted" -> stringResource(
-        R.string.settings_sync_health_terminal_remote_deleted
-    )
+        "remote-resource-deleted" -> stringResource(
+            R.string.settings_sync_health_terminal_remote_deleted
+        )
 
-    // Issue #3451: the server moved the collection with a 301/302/303.
-    "redirected" -> params["url"]?.let { url ->
-        stringResource(R.string.settings_sync_health_terminal_redirected, url)
-    } ?: stringResource(R.string.settings_sync_health_terminal_redirected_no_url)
+        // Issue #3451: the server moved the collection with a 301/302/303.
+        "redirected" -> params["url"]?.let { url ->
+            stringResource(R.string.settings_sync_health_terminal_redirected, url)
+        } ?: stringResource(R.string.settings_sync_health_terminal_redirected_no_url)
 
-    else -> stringResource(R.string.settings_sync_health_terminal_generic)
-}
+        else -> stringResource(R.string.settings_sync_health_terminal_generic)
+    }
 
 /**
  * Staleness line (INT-04 #467 action 6): stays useful even when the failure
