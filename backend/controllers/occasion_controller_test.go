@@ -30,7 +30,7 @@ func TestGetUpcomingOccasionsComposesAllSources(t *testing.T) {
 	registerOccasionRoutes(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	now := time.Now().UTC()
 	soon := now.AddDate(0, 0, 5)
@@ -90,7 +90,7 @@ func TestGetUpcomingOccasionsSortedByDaysUntil(t *testing.T) {
 	registerOccasionRoutes(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	now := time.Now().UTC()
 	near := now.AddDate(0, 0, 3)
@@ -119,7 +119,7 @@ func TestGetUpcomingOccasionsSensitivityFilter(t *testing.T) {
 	registerOccasionRoutes(router)
 
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 
 	now := time.Now().UTC()
 	soon := now.AddDate(0, 0, 5)

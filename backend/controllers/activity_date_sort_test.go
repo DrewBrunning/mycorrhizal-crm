@@ -34,7 +34,7 @@ func getActivityDatePage(t *testing.T, router http.Handler, query string) (int, 
 func TestGetActivitiesSortDateIgnoresLastModified(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/activities", GetActivities)
 
 	old := models.Activity{UserID: user.ID, Title: "Old", Date: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)}
@@ -61,7 +61,7 @@ func TestGetActivitiesSortDateIgnoresLastModified(t *testing.T) {
 func TestGetActivitiesSortDatePaginationNoDupesNoGaps(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/activities", GetActivities)
 
 	const n = 9
@@ -110,7 +110,7 @@ func TestGetActivitiesSortDatePaginationNoDupesNoGaps(t *testing.T) {
 func TestGetActivitiesSortValidation(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/activities", GetActivities)
 
 	code, _ := getActivityDatePage(t, router, "sort=bogus")
@@ -157,7 +157,7 @@ func TestDateCursorDecodeRejectsMalformed(t *testing.T) {
 func TestGetActivitiesSortDateRejectsNonNumericCursorID(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/activities", GetActivities)
 
 	cursor := encodeRawURL("date:2026-06-01T00:00:00Z|abc")
@@ -169,7 +169,7 @@ func TestGetActivitiesSortDateRejectsNonNumericCursorID(t *testing.T) {
 func TestGetActivitiesRejectsNonNumericCursorID(t *testing.T) {
 	db, router := setupRouter(t)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	router.GET("/activities", GetActivities)
 
 	cursor := encodeRawURL("2026-06-01T00:00:00Z|abc")

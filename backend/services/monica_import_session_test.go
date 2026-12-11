@@ -256,14 +256,14 @@ func TestMonicaImportSession_FullFlow_AddAndMerge(t *testing.T) {
 	assert.GreaterOrEqual(t, status.Result.NotesCreated, 1)
 
 	var contactCount int64
-	db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&contactCount)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&contactCount).Error)
 	assert.Equal(t, int64(2), contactCount)
 	var mergedGrace models.Contact
 	require.NoError(t, db.First(&mergedGrace, grace.ID).Error)
 	assert.Equal(t, "grace@example.com", mergedGrace.Email, "the Monica email was merged in")
 
 	var runs int64
-	db.Model(&models.ImportRun{}).Where("user_id = ? AND format = ?", user.ID, models.ImportFormatMonica).Count(&runs)
+	require.NoError(t, db.Model(&models.ImportRun{}).Where("user_id = ? AND format = ?", user.ID, models.ImportFormatMonica).Count(&runs).Error)
 	assert.Equal(t, int64(1), runs)
 
 	assert.NotContains(t, logBuf.String(), monicaTestToken)
@@ -304,7 +304,7 @@ func TestMonicaImportSession_ReRunIsIdempotent(t *testing.T) {
 	assert.Equal(t, 2, second.Skipped, "both contacts skipped as already imported")
 
 	var contactCount int64
-	db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&contactCount)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&contactCount).Error)
 	assert.Equal(t, int64(2), contactCount)
 }
 
@@ -338,7 +338,7 @@ func TestMonicaImportSession_AvatarDownloadedAfterImport(t *testing.T) {
 	assert.Equal(t, 0, status.Result.PhotosFailed)
 
 	var withPhoto int64
-	db.Model(&models.Contact{}).Where("user_id = ? AND photo <> ''", user.ID).Count(&withPhoto)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ? AND photo <> ''", user.ID).Count(&withPhoto).Error)
 	assert.Equal(t, int64(1), withPhoto)
 }
 
@@ -378,7 +378,7 @@ func TestMonicaImportSession_AvatarFailurePathCounted(t *testing.T) {
 	assert.Contains(t, logBuf.String(), "Failed to fetch Monica avatar", "the per-photo failure is logged")
 
 	var withPhoto int64
-	db.Model(&models.Contact{}).Where("user_id = ? AND photo <> ''", user.ID).Count(&withPhoto)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ? AND photo <> ''", user.ID).Count(&withPhoto).Error)
 	assert.Equal(t, int64(1), withPhoto, "only the contact whose avatar fetched has a photo")
 	assert.NotContains(t, logBuf.String(), monicaTestToken)
 }
@@ -682,7 +682,7 @@ func TestMonicaImportManager_RunImportCancelledContext(t *testing.T) {
 	assert.Equal(t, models.MonicaPhaseCancelled, st.Phase)
 
 	var count int64
-	db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).Count(&count).Error)
 	assert.Equal(t, int64(0), count)
 }
 

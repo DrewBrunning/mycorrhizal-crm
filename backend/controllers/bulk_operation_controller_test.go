@@ -91,7 +91,7 @@ func TestBulkAddCircleCreatesMemberships(t *testing.T) {
 	assert.Len(t, result.Failures, 0)
 
 	var count int64
-	db.Model(&models.CircleMember{}).Where("circle_id = ?", circle.ID).Count(&count)
+	require.NoError(t, db.Model(&models.CircleMember{}).Where("circle_id = ?", circle.ID).Count(&count).Error)
 	assert.EqualValues(t, 2, count)
 }
 
@@ -115,7 +115,7 @@ func TestBulkAddCircleDuplicateIsSuccess(t *testing.T) {
 	assert.Equal(t, 0, result.Failed)
 
 	var count int64
-	db.Model(&models.CircleMember{}).Where("circle_id = ?", circle.ID).Count(&count)
+	require.NoError(t, db.Model(&models.CircleMember{}).Where("circle_id = ?", circle.ID).Count(&count).Error)
 	assert.EqualValues(t, 1, count) // no duplicate row
 }
 
@@ -144,7 +144,7 @@ func TestBulkOwnershipScopingPartialSuccess(t *testing.T) {
 	// Only the two owned contacts got memberships; the foreign one was not
 	// silently affected.
 	var count int64
-	db.Model(&models.CircleMember{}).Where("circle_id = ?", circle.ID).Count(&count)
+	require.NoError(t, db.Model(&models.CircleMember{}).Where("circle_id = ?", circle.ID).Count(&count).Error)
 	assert.EqualValues(t, 2, count)
 
 	// The foreign contact itself is untouched.
@@ -171,7 +171,7 @@ func TestBulkRemoveCircle(t *testing.T) {
 	assert.Equal(t, 1, result.Succeeded)
 
 	var count int64
-	db.Model(&models.CircleMember{}).Where("circle_id = ?", circle.ID).Count(&count)
+	require.NoError(t, db.Model(&models.CircleMember{}).Where("circle_id = ?", circle.ID).Count(&count).Error)
 	assert.EqualValues(t, 0, count)
 }
 
@@ -191,7 +191,7 @@ func TestBulkAddAndRemoveTag(t *testing.T) {
 	assert.Equal(t, 1, result.Succeeded)
 
 	var tagged int64
-	db.Model(&models.ContactTag{}).Where("tag_id = ?", tag.ID).Count(&tagged)
+	require.NoError(t, db.Model(&models.ContactTag{}).Where("tag_id = ?", tag.ID).Count(&tagged).Error)
 	assert.EqualValues(t, 1, tagged)
 
 	code, result = doBulk(t, router, models.BulkContactOperationInput{
@@ -202,7 +202,7 @@ func TestBulkAddAndRemoveTag(t *testing.T) {
 	assert.Equal(t, http.StatusOK, code)
 	assert.Equal(t, 1, result.Succeeded)
 
-	db.Model(&models.ContactTag{}).Where("tag_id = ?", tag.ID).Count(&tagged)
+	require.NoError(t, db.Model(&models.ContactTag{}).Where("tag_id = ?", tag.ID).Count(&tagged).Error)
 	assert.EqualValues(t, 0, tagged)
 }
 
@@ -225,7 +225,7 @@ func TestBulkArchiveAndUnarchive(t *testing.T) {
 	assert.True(t, reloaded.Archived)
 	// Archive retires reminders like the single-contact path.
 	var reminderCount int64
-	db.Model(&models.Reminder{}).Where("contact_id = ?", alice.ID).Count(&reminderCount)
+	require.NoError(t, db.Model(&models.Reminder{}).Where("contact_id = ?", alice.ID).Count(&reminderCount).Error)
 	assert.EqualValues(t, 0, reminderCount)
 
 	code, result = doBulk(t, router, models.BulkContactOperationInput{
@@ -259,10 +259,10 @@ func TestBulkDeleteRemovesContactsWithPartialSuccess(t *testing.T) {
 	// Alice is soft-deleted (hidden from scoped queries); the foreign contact
 	// is untouched.
 	var count int64
-	db.Model(&models.Contact{}).Where("id = ?", alice.ID).Count(&count)
+	require.NoError(t, db.Model(&models.Contact{}).Where("id = ?", alice.ID).Count(&count).Error)
 	assert.EqualValues(t, 0, count)
 	var foreignCount int64
-	db.Model(&models.Contact{}).Where("id = ?", foreign.ID).Count(&foreignCount)
+	require.NoError(t, db.Model(&models.Contact{}).Where("id = ?", foreign.ID).Count(&foreignCount).Error)
 	assert.EqualValues(t, 1, foreignCount)
 }
 

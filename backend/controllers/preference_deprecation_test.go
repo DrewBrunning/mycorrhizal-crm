@@ -61,7 +61,7 @@ func TestPreferenceDeprecation_CreateStillWorksAndAnnouncesHobby(t *testing.T) {
 	db, router := setupRouter(t)
 	registerPreferenceRoutes(t, router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 
 	w := createPreferenceForTest(t, router, contact, models.PreferenceCategoryHobby, "favorite", "Piano")
@@ -85,7 +85,7 @@ func TestPreferenceDeprecation_ReadAndUpdate(t *testing.T) {
 	db, router := setupRouter(t)
 	registerPreferenceRoutes(t, router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 
 	created := createPreferenceForTest(t, router, contact, models.PreferenceCategoryHobby, "like", "Chess")
@@ -118,7 +118,7 @@ func TestPreferenceDeprecation_ListSignalsWhenAPageCarriesHobby(t *testing.T) {
 	db, router := setupRouter(t)
 	registerPreferenceRoutes(t, router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 
 	// Only a food preference: no signal.
@@ -145,7 +145,7 @@ func TestPreferenceDeprecation_NewDislikeCategoryIsNotDeprecated(t *testing.T) {
 	db, router := setupRouter(t)
 	registerPreferenceRoutes(t, router)
 	var user models.User
-	db.First(&user)
+	require.NoError(t, db.First(&user).Error)
 	contact := seedPreferenceContact(t, db, user.ID)
 
 	w := createPreferenceForTest(t, router, contact, models.PreferenceCategoryDislikeActivity, "", "Crowded parties")
