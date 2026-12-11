@@ -451,6 +451,7 @@ func buildFaultAllowlist() map[string]string {
 	for _, k := range restoreSkipKeys {
 		faultSkippedTableOK["POST /trash/contacts/:id/restore|"+k] = true
 	}
+	add("post-commit audit hash-chain re-link (issue #3444): the user delete already committed; a failed RecomputeAuditChain read is logged (operator runs `make audit-backfill`) and must not report a committed erasure as failed", "DELETE /account", "query audit_events#1")
 	add(faultReasonShareNote, "DELETE /circles/:id", "create share_grant_notifications#1")
 	add("the password change and every revocation already committed atomically; minting the caller's replacement session is best-effort and the handler documents that the client re-authenticates", "POST /users/change-password", "create sessions#1")
 	add(faultReasonRemind, "POST /reminders/:id/complete",

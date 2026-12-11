@@ -1266,6 +1266,8 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 		return
 	}
 
+	relinkAuditChainAfterUserDelete(db, userID)
+
 	// Remove the user's attachment files after the transaction committed
 	// (file deletion can't be rolled back) — mirrors DeleteUser.
 	deleteUserAttachmentFiles(c, userAttachmentNames)
