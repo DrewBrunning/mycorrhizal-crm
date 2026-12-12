@@ -565,6 +565,54 @@ func addYears(t time.Time, years int) time.Time {
 	return t.AddDate(years, 0, 0)
 }
 
+// NextScheduledOccurrence returns the first occurrence of a schedule-anchored
+// recurrence (reoccur_from_completion = false) strictly after current, where the
+// series is anchor + n steps for n = 1, 2, ... Every occurrence is computed
+// from the ORIGINAL anchor, never from the previous (already clamped) one, so a
+// monthly reminder anchored on 31 January lands on 28/29 Feb, then 31 Mar,
+// 30 Apr, ... and a yearly one anchored on 29 Feb 2024 lands on 1 Mar 2025,
+// 1 Mar 2026, 1 Mar 2027 and 29 Feb 2028 (issue #3458, ADR 0015). Stepping the
+// clamped value instead drifts to the 28th and to 1 March for good.
+//
+// An unknown recurrence ("once" included) returns current unchanged. All maths
+// is in UTC, like CalculateNextReminderTime.
+func NextScheduledOccurrence(anchor, current time.Time, recurrence string) time.Time {
+	anchor, current = anchor.UTC(), current.UTC()
+	var nth func(n int) time.Time
+	switch recurrence {
+	case "weekly":
+		nth = func(n int) time.Time { return anchor.AddDate(0, 0, 7*n) }
+	case "monthly":
+		nth = func(n int) time.Time { return addMonths(anchor, n) }
+	case "quarterly":
+		nth = func(n int) time.Time { return addMonths(anchor, 3*n) }
+	case "six-months":
+		nth = func(n int) time.Time { return addMonths(anchor, 6*n) }
+	case "yearly":
+		nth = func(n int) time.Time { return addYears(anchor, n) }
+	default:
+		return current
+	}
+	// Skip straight to a series element near current instead of walking from
+	// the anchor one step at a time. The divisors are each step's LONGEST
+	// possible span, so days/stepDays never overshoots the true step count;
+	// backing off one more keeps it a strict lower bound.
+	n := 1
+	if current.After(anchor) {
+		days := int(current.Sub(anchor).Hours() / 24)
+		stepDays := map[string]int{"weekly": 7, "monthly": 31, "quarterly": 92, "six-months": 184, "yearly": 366}[recurrence]
+		if est := days/stepDays - 1; est > 1 {
+			n = est
+		}
+	}
+	for {
+		if next := nth(n); next.After(current) {
+			return next
+		}
+		n++
+	}
+}
+
 // CalculateNextReminderTime determines the next reminder date based on recurrence settings.
 // All calculations are done in UTC to ensure consistency.
 func CalculateNextReminderTime(reminder models.Reminder) time.Time {

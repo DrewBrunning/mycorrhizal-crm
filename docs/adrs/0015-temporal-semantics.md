@@ -272,6 +272,17 @@ Consequences:
 - **Monthly cadence is deliberately different.** A monthly recurrence clamps to the last real day of the
   target month (`addMonths`, Jan 31 → Feb 28/29) — that is the "monthly on the Nth" reading, not an
   annual date, and is unchanged (`reminder_service.go:535-555`).
+- **Schedule-anchored recurrence keeps its anchor (issue #3458).** When a reminder recurs on its schedule
+  rather than from completion (`reoccur_from_completion = false`), every occurrence is computed from the
+  ORIGINAL anchor, not from the previous clamped one: `NextScheduledOccurrence` (`backend/services/
+  reminder_service.go`) returns the first `anchor + n steps` after the current date. Monthly from 31 Jan
+  runs 28/29 Feb, 31 Mar, 30 Apr, 31 May, ...; yearly from 29 Feb 2024 runs 1 Mar 2025, 1 Mar 2026,
+  1 Mar 2027, 29 Feb 2028 (Rule 6 per step, the leap day returns). Stepping the already-clamped value
+  would drift to the 28th and to 1 March permanently. The anchor is the reminder's first `remind_at`; no
+  stored anchor column exists because no production path reschedules a `reoccur_from_completion = false`
+  reminder yet (the completion handler only reschedules from completion, and the one-step
+  `CalculateNextReminderTime` is unchanged). Whoever wires schedule-anchored rescheduling must persist or
+  derive the original `remind_at` (a migration) and call `NextScheduledOccurrence` with it.
 - **CalDAV caveat, stated rather than hidden:** a year-known 29-Feb life event is served as a
   `FREQ=YEARLY` VEVENT anchored on its real date. Per RFC 5545 a yearly recurrence of 29 Feb simply has
   no instance in a non-leap year, so spec-conformant calendar clients show it only in leap years —
