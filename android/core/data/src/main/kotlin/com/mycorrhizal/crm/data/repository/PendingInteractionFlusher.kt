@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.data.repository
 
 import com.mycorrhizal.crm.data.session.OutboxDrainer
 import com.mycorrhizal.crm.data.session.SessionTransitionGate
+import com.mycorrhizal.crm.domain.repository.OUTBOX_MAX_ATTEMPTS
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.model.network.Activity
@@ -23,8 +24,8 @@ import kotlinx.coroutines.sync.withLock
  *
  * ANDROID-02 (issue #479) semantics are preserved verbatim: every attempt
  * sends the row's idempotency key, a 404 on a matched contact drops the stale
- * link and retries unassociated (ADR-0009), and a plain failure leaves the row
- * for the next run.
+ * link and retries unassociated (ADR-0009), and a connectivity failure leaves the
+ * row for the next run, and (issue #3454) a 400/422 or a 20th failed 5xx attempt parks it.
  */
 class PendingInteractionFlusher @Inject constructor(
     private val pendingInteractionRepository: PendingInteractionRepository,
@@ -82,7 +83,27 @@ class PendingInteractionFlusher @Inject constructor(
             pendingInteractionRepository.markSynced(interaction.id, Instant.now().toString())
             true
         } else {
+            recordFailure(interaction.id, result.exceptionOrNull())
             false
+        }
+    }
+
+    /**
+     * Issue #3454: a 400/422 means the server will never accept this row, so it is parked; a 5xx
+     * counts as an attempt and parks the row at [OUTBOX_MAX_ATTEMPTS]. Everything else
+     * (connectivity, 401, 429, ...) says nothing about the row and leaves it for the next run.
+     */
+    private suspend fun recordFailure(id: Long, error: Throwable?) {
+        when {
+            error is ApiError.Client && error.code in PERMANENT_CLIENT_CODES ->
+                pendingInteractionRepository.markFailedPermanently(id)
+
+            error is ApiError.Server -> {
+                val attempts = pendingInteractionRepository.recordFailedAttempt(id)
+                if (attempts >= OUTBOX_MAX_ATTEMPTS) {
+                    pendingInteractionRepository.markFailedPermanently(id)
+                }
+            }
         }
     }
 
@@ -139,6 +160,7 @@ class PendingInteractionFlusher @Inject constructor(
         const val KIND_CALL = "call"
         const val KIND_MESSAGE = "message"
         const val DIR_MISSED = "missed"
+        private val PERMANENT_CLIENT_CODES = setOf(400, 422)
 
         fun formatDate(epochMillis: Long): String = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
             Instant.ofEpochMilli(epochMillis).atOffset(ZoneOffset.UTC)

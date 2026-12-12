@@ -185,6 +185,12 @@ fun TrackingSettingsContent(
                 )
             }
         }
+        // Issue #3454: outbox rows the server rejected for good no longer retry.
+        if (state.failedOutboxCount > 0) {
+            SettingsHelperText(
+                stringResource(R.string.settings_failed_outbox_count, state.failedOutboxCount)
+            )
+        }
         // Issue #1263: hidden when the deployment does not declare push.
         if (gating.notificationChannelsSupported) {
             SettingsNavigationRow(
