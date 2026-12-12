@@ -127,7 +127,14 @@ func UploadAttachment(c *gin.Context, cfg *config.Config) {
 	// Strip EXIF/GPS metadata from JPEG/PNG uploads before they ever reach
 	// disk (issue #945) — a camera's GPS coordinates and serial number
 	// otherwise ride along into downloads and operator backups unchanged.
-	data = attachments.StripImageMetadata(data, contentType)
+	// Fail closed for a malformed JPEG that carries an Exif APP1 (issue #3458):
+	// the GPS data could not be removed, so the upload is refused rather than
+	// stored with it.
+	data, err = attachments.StripImageMetadata(data, contentType)
+	if err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", "The image's metadata could not be removed").WithReason(apperrors.ReasonAttachmentMetadataStripFailed, nil))
+		return
+	}
 
 	// Opt-in per-user storage quota (issue #950): preflight before the file
 	// touches disk so a refused upload leaves nothing behind.

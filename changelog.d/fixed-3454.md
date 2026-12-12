@@ -1,0 +1,1 @@
+- **Android no longer shows a false conflict on its own saved edit** ([#3454](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3454)): a save that reached the server but lost its response is no longer replayed with a stale version, and cancelled requests stop retrying.

@@ -270,11 +270,13 @@ func referenceServerDivergences(serverID string) []serverDivergence {
 			{name: "harold", concepts: "anniversary.death;kind;language;prodid;pt.vcard", reason: "Sabre VObject 3.0 downgrade: RFC 6474 DEATHDATE lands in passthrough and is not re-read as an anniversary, KIND/LANGUAGE 4.0-only, prodid added (no email/phone to lose)"},
 		}
 		if serverID == "baikal" {
-			// eve is ACCEPTED by Baikal but its BDAY (no value-type) survives
-			// only as passthrough under the 3.0 downgrade.
+			// eve is ACCEPTED by Baikal. Her yearless BDAY now round-trips:
+			// Sabre's 3.0 downgrade writes it as BDAY;X-APPLE-OMIT-YEAR=1604
+			// and the vcard3 importer reads that back as yearless (#3439,
+			// nightly #3668), so anniversary.birth is no longer a divergence.
 			common = append(common, serverDivergence{
-				name: "eve", concepts: "anniversary.birth;kind;prodid;pt.vcard;email.label;phone.label",
-				reason: "Sabre VObject 3.0 downgrade: BDAY without a value-type survives only as passthrough; plus issue #968 (email/phone label never exported)",
+				name: "eve", concepts: "kind;prodid;pt.vcard;email.label;phone.label",
+				reason: "Sabre VObject 3.0 downgrade: kind/prodid/passthrough (the ANNIVERSARY X-ABDATE group); plus issue #968 (email/phone label never exported)",
 			})
 		} else {
 			// ... and REJECTED outright by Nextcloud.
