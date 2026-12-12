@@ -109,13 +109,14 @@ test.describe('Web Share Target through the service worker', () => {
       await page.getByRole('option', { name: `${contact.firstname} ${contact.lastname}` }).click();
       await dialog.getByRole('button', { name: 'Save' }).click();
 
-      // Deliberately assert the outcome the issue names -- the shared payload
-      // persisted as the expected note on the chosen contact -- rather than the
-      // dialog's own route change. (That post-save /notes navigation is
-      // currently suspended by AddNoteDialog's in-app discard guard even though
-      // the save succeeded; this journey exposed it, but #3519 is test-only, so
-      // it is reported on the PR rather than fixed here.) Retry the API probe:
-      // the save request is in flight right after the click.
+      // Issue #3582: a successful save closes the dialog and lands on the notes
+      // page. The dialog's own discard guard used to suspend that navigation,
+      // leaving the user on /share with an empty dialog.
+      await page.waitForURL((target) => target.pathname === '/notes', { timeout: 15000 });
+      await expect(page.getByRole('dialog', { name: 'Add Note' })).toHaveCount(0);
+
+      // And the shared payload persisted exactly once on the chosen contact.
+      // Retry the API probe: the save request may still be settling.
       let notes: Array<{ content?: string; contact_id?: number | null }> = [];
       await expect
         .poll(

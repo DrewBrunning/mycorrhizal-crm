@@ -1,0 +1,1 @@
+- **No more jumping on the contact page** ([#3455](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3455)): the Connections card now holds its space while it loads, so buttons below it such as Add Note no longer move just as you click them.

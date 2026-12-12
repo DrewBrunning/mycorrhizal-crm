@@ -50,6 +50,7 @@ func TestMigrationsAddStorageSamples(t *testing.T) {
 	// Down drops the table. 000043 is no longer the migration tip — later
 	// migrations sit on top — so roll those back first, then 000043's own down
 	// migration.
+	require.NoError(t, MigrateDown(dbPath)) // 000105_birthday_filter
 	require.NoError(t, MigrateDown(dbPath)) // 000104_sync_terminal_reason_params
 	require.NoError(t, MigrateDown(dbPath)) // 000103_device_authorizations
 	require.NoError(t, MigrateDown(dbPath)) // 000102_mcp_tool_calls

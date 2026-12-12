@@ -11044,6 +11044,41 @@
     },
     {
       "method": "GET",
+      "path": "/users/me/birthday-filter",
+      "parameters": null,
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:BirthdayFilter"
+        },
+        {
+          "status": "401",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/users/me/birthday-filter",
+      "parameters": null,
+      "request_body": "ref:BirthdayFilter",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:BirthdayFilter"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "401",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/users/me/carddav-sync-scope",
       "parameters": null,
       "responses": [
@@ -12883,6 +12918,26 @@
           "required": true,
           "enum": [
             "contact"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BirthdayFilter",
+      "properties": [
+        {
+          "name": "circle_ids",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "all",
+            "include",
+            "exclude"
           ]
         }
       ]

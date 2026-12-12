@@ -1,0 +1,1 @@
+- **Paste a profile picture** ([#3442](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3442)): with the profile picture dialog open, paste a screenshot or copied image to go straight to cropping; pasting text, or into the URL field, works as before.

@@ -54,9 +54,16 @@ type AccountBundle struct {
 	// (false) on a bundle written before the field existed. Import adopts a
 	// true value only while the destination is still on the default (off), so
 	// it never overwrites a choice made on the destination.
-	HideEmptyFields bool                      `json:"hide_empty_fields,omitempty"`
-	Plan            AccountBundlePlan         `json:"plan"`
-	Attachments     []AccountBundleAttachment `json:"attachments"`
+	HideEmptyFields bool `json:"hide_empty_fields,omitempty"`
+	// BirthdayFilterMode is the account's upcoming-birthdays filter mode
+	// (users.birthday_filter_mode, issue #3441): include or exclude; absent
+	// for "all" and on any bundle written before the field existed. The
+	// selected circles are the plan.circles entries with birthday_filter set.
+	// Import adopts it only while the destination is still on "all", so it
+	// never overwrites a filter chosen on the destination.
+	BirthdayFilterMode string                    `json:"birthday_filter_mode,omitempty"`
+	Plan               AccountBundlePlan         `json:"plan"`
+	Attachments        []AccountBundleAttachment `json:"attachments"`
 	// Images carries every gallery image (activity, note and contact) as its
 	// full variant, base64 (ADR 0040 decision 3, issue #2004). Additive to
 	// version 1 like self_contact_uid; absent on a bundle written before the
@@ -344,6 +351,9 @@ type AccountBundleCircle struct {
 	Description string   `json:"description"`
 	Color       string   `json:"color"`
 	MemberUIDs  []string `json:"member_uids"`
+	// BirthdayFilter marks the circle as selected in the birthday filter
+	// (issue #3441). Additive; absent (false) on older bundles.
+	BirthdayFilter bool `json:"birthday_filter,omitempty"`
 }
 
 // AccountBundleTag is one tag keyed by its UUID, with tagged contact uid.

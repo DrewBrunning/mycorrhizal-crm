@@ -1548,6 +1548,7 @@
     "title": "Profilbild hochladen",
     "selectImage": "Bild auswählen",
     "dragOrClick": "Klicken zum Durchsuchen oder per Drag & Drop",
+    "pasteHint": "Sie können auch ein Bild aus der Zwischenablage einfügen",
     "changeImage": "Bild ändern",
     "zoom": "Zoom",
     "uploading": "Hochladen...",
@@ -4095,6 +4096,23 @@
     "success": "Richtlinie für das CardDAV-/CalDAV-Passwort aktualisiert.",
     "error": "Die Richtlinie für das CardDAV-/CalDAV-Passwort konnte nicht aktualisiert werden.",
     "loadError": "Die Richtlinie für das CardDAV-/CalDAV-Passwort konnte nicht geladen werden."
+  },
+  "birthdayFilter": {
+    "title": "Geburtstagserinnerungen",
+    "description": "Legen Sie fest, wessen Geburtstage im Dashboard und in Geburtstagserinnerungen angezeigt werden, auch in der täglichen E-Mail und in Geburtstags-Webhooks. „Alle Kontakte“ ist die Voreinstellung und verhält sich wie bisher.",
+    "modeLabel": "Welche Geburtstage angezeigt werden",
+    "modeAll": "Alle Kontakte",
+    "modeInclude": "Nur ausgewählte Kreise",
+    "modeExclude": "Alle Kontakte außer ausgewählten Kreisen",
+    "includedCircles": "Eingeschlossene Kreise",
+    "excludedCircles": "Ausgeschlossene Kreise",
+    "help": "Ausgelassene Kontakte behalten Geburtstag und Alter auf ihrer Karte; sie werden nur nicht aufgelistet und es gibt keine Erinnerung.",
+    "save": "Geburtstagsfilter speichern",
+    "saving": "Wird gespeichert …",
+    "saveSuccess": "Geburtstagsfilter gespeichert.",
+    "saveError": "Der Geburtstagsfilter konnte nicht gespeichert werden.",
+    "loadError": "Der Geburtstagsfilter konnte nicht geladen werden.",
+    "loading": "Geburtstagsfilter wird geladen"
   },
   "carddavSyncScope": {
     "title": "CardDAV-Synchronisierungsbereich",

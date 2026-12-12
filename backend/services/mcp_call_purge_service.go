@@ -54,7 +54,7 @@ func PurgeExpiredMCPCallsScheduled(db *gorm.DB, cfg config.Config) (err error) {
 	ctx := logger.JobContext(models.JobNameMCPCallPurge)
 
 	acquired, lockErr := acquireJobLock(db, models.JobNameMCPCallPurge, mcpCallPurgeMinInterval)
-	if lockErr != nil { // # pragma: no cover — acquireJobLock never returns an error (job_lock.go returns err == nil, nil)
+	if lockErr != nil { // # pragma: no cover — this branch only propagates the error whose acquireJobLock cases are covered in job_lock_test.go
 		return lockErr // # pragma: no cover — see the comment above
 	}
 	if !acquired {

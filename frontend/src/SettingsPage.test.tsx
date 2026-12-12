@@ -49,6 +49,7 @@ vi.mock('./components/NextcloudSettings', () => ({ default: () => null }));
 vi.mock('./components/LinkFieldTypesSettings', () => ({ default: () => null }));
 vi.mock('./components/GeoPulseSettings', () => ({ default: () => null }));
 vi.mock('./components/CardDAVSyncScopeSettings', () => ({ default: () => null }));
+vi.mock('./components/BirthdayFilterSettings', () => ({ default: () => null }));
 // SessionsSettings is separately tested too; unmocked it calls getSessions on
 // mount, which rejects under jsdom and then sets state from the promise's
 // finally after teardown ("window is not defined"), failing an otherwise green

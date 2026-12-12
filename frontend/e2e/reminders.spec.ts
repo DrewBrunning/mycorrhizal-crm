@@ -17,16 +17,7 @@ import { expectFocusNotLost } from './focusOrder';
 // IntersectionObserver, shifting the page mid-click. Without them the click on
 // "Add Reminder" intermittently lands on the wrong element under parallel load.
 test.describe('Reminders', () => {
-  test('should create a reminder from a contact detail page', async ({ page, browserName }) => {
-    // Issue #1479: on Firefox the scroll that precedes the click lands the
-    // timeline's "View all" button / the jump-nav links under the sticky
-    // ContactJumpNav, so axe's target-size check fails the post-test scan
-    // (Chromium keeps them clear via scroll-padding-top, see ContactDetailPage).
-    // A genuine Firefox layout difference, not a spec bug.
-    test.fixme(
-      browserName === 'firefox',
-      'Firefox: sticky ContactJumpNav obscures the timeline View all button (axe target-size)',
-    );
+  test('should create a reminder from a contact detail page', async ({ page }) => {
     const contact = await createTestContact(page.request);
 
     try {
@@ -47,16 +38,7 @@ test.describe('Reminders', () => {
     }
   });
 
-  test('should show reminder form fields', async ({ page, browserName }) => {
-    // Issue #1479: on Firefox the scroll that precedes the click lands the
-    // timeline's "View all" button / the jump-nav links under the sticky
-    // ContactJumpNav, so axe's target-size check fails the post-test scan
-    // (Chromium keeps them clear via scroll-padding-top, see ContactDetailPage).
-    // A genuine Firefox layout difference, not a spec bug.
-    test.fixme(
-      browserName === 'firefox',
-      'Firefox: sticky ContactJumpNav obscures the timeline View all button (axe target-size)',
-    );
+  test('should show reminder form fields', async ({ page }) => {
     const contact = await createTestContact(page.request);
 
     try {
@@ -76,12 +58,7 @@ test.describe('Reminders', () => {
     }
   });
 
-  test('deleting a reminder keeps focus on the page', async ({ page, browserName }) => {
-    // Same Firefox target-size layout difference as the tests above.
-    test.fixme(
-      browserName === 'firefox',
-      'Firefox: sticky ContactJumpNav obscures the timeline View all button (axe target-size)',
-    );
+  test('deleting a reminder keeps focus on the page', async ({ page }) => {
     const contact = await createTestContact(page.request);
 
     try {

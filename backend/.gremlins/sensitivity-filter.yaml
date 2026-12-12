@@ -13,6 +13,7 @@ unleash:
         - ^ambient_contacts\.go$
         - ^api_token_service\.go$
         - ^audit_purge_service\.go$
+        - ^birthday_filter\.go$
         - ^birthday_service\.go$
         - ^cadence_service\.go$
         - ^calendar_sync_service\.go$
@@ -34,7 +35,6 @@ unleash:
         - ^contact_write\.go$
         - ^credential_crypto\.go$
         - ^custom_field_lifecycle_service\.go$
-        - ^custom_field_reindex\.go$
         - ^custom_field_service\.go$
         - ^data_decay_service\.go$
         - ^data_integrity_repair\.go$

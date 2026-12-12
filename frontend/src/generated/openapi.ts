@@ -299,6 +299,11 @@ export type Birthday = {
   type: 'contact';
 };
 
+export type BirthdayFilter = {
+  circle_ids: string[];
+  mode: 'all' | 'include' | 'exclude';
+};
+
 export type BriefingActivity = {
   date?: string;
   description?: string;

@@ -1588,6 +1588,7 @@
     "title": "Upload Profile Picture",
     "selectImage": "Select an image",
     "dragOrClick": "Click to browse or drag and drop",
+    "pasteHint": "You can also paste an image from the clipboard",
     "changeImage": "Change image",
     "zoom": "Zoom",
     "uploading": "Uploading...",
@@ -4095,6 +4096,23 @@
     "success": "CardDAV/CalDAV password policy updated.",
     "error": "Unable to update the CardDAV/CalDAV password policy.",
     "loadError": "Unable to load the CardDAV/CalDAV password policy."
+  },
+  "birthdayFilter": {
+    "title": "Birthday reminders",
+    "description": "Choose whose birthdays are listed on the dashboard and in birthday reminders, including the daily email and birthday webhooks. “All contacts” is the default and behaves exactly as before.",
+    "modeLabel": "Which birthdays to list",
+    "modeAll": "All contacts",
+    "modeInclude": "Only selected circles",
+    "modeExclude": "All contacts except selected circles",
+    "includedCircles": "Included circles",
+    "excludedCircles": "Excluded circles",
+    "help": "Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.",
+    "save": "Save birthday filter",
+    "saving": "Saving…",
+    "saveSuccess": "Birthday filter saved.",
+    "saveError": "Unable to save the birthday filter.",
+    "loadError": "Unable to load the birthday filter.",
+    "loading": "Loading the birthday filter"
   },
   "carddavSyncScope": {
     "title": "CardDAV sync scope",
