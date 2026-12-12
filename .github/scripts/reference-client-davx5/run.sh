@@ -608,8 +608,10 @@ adb shell content update --uri "content://com.android.contacts/data/$BOB_PHONE_R
 # Create a brand-new contact in the same DAVx5 account. Android stores a
 # contact as a raw_contacts row plus one data row per field, so this inserts
 # three rows (raw contact, structured name, phone).
+# content query separates projection columns with ":" (a "," is rejected by the
+# provider SqlChecker: "Non-token detected", #3640).
 ACCOUNT_ROW="$(adb shell content query --uri content://com.android.contacts/raw_contacts \
-	--projection account_type,account_name --where "_id=$BOB_RAW_ID" 2>/dev/null | head -1)"
+	--projection account_type:account_name --where "_id=$BOB_RAW_ID" 2>/dev/null | head -1)"
 ACCOUNT_TYPE="$(printf '%s' "$ACCOUNT_ROW" | sed -n 's/.*account_type=\([^,}]*\).*/\1/p')"
 ACCOUNT_NAME="$(printf '%s' "$ACCOUNT_ROW" | sed -n 's/.*account_name=\([^,}]*\).*/\1/p')"
 if [ -z "$ACCOUNT_TYPE" ] || [ -z "$ACCOUNT_NAME" ]; then
