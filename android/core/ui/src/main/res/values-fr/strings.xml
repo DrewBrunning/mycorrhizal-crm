@@ -3772,6 +3772,7 @@
     <string name="error_reason_attachment_file_missing">Aucun fichier téléversé</string>
     <string name="error_reason_attachment_file_too_large">Fichier trop volumineux. La taille maximale est de %1$s Mo</string>
     <string name="error_reason_attachment_invalid_id">ID de pièce jointe invalide</string>
+    <string name="error_reason_attachment_metadata_strip_failed">Les données de localisation et d\'appareil de la photo n\'ont pas pu être supprimées. Réenregistrez ou réexportez l\'image, puis importez-la à nouveau</string>
     <string name="error_reason_attachment_unsupported_type">Les fichiers SVG et HTML ne sont pas pris en charge</string>
     <string name="error_reason_audit_event_past_retention">Cet événement d’audit a dépassé sa période de conservation et ne peut plus être annulé</string>
     <string name="error_reason_audit_undo_entity_unsupported">l’annulation n’est pas prise en charge pour %1$s</string>

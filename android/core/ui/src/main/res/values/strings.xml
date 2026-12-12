@@ -3667,6 +3667,7 @@
     <string name="error_reason_attachment_file_missing">No file uploaded</string>
     <string name="error_reason_attachment_file_too_large">File too large. Maximum size is %1$sMB</string>
     <string name="error_reason_attachment_invalid_id">Invalid attachment ID</string>
+    <string name="error_reason_attachment_metadata_strip_failed">The photo\'s location and camera data could not be removed. Re-save or re-export the image and upload it again</string>
     <string name="error_reason_attachment_unsupported_type">SVG and HTML files are not supported</string>
     <string name="error_reason_audit_event_past_retention">This audit event is past its retention window and can no longer be undone</string>
     <string name="error_reason_audit_undo_entity_unsupported">undo is not supported for %1$s</string>
