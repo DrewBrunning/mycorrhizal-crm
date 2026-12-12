@@ -431,6 +431,80 @@ class ContactRepositoryImplTest {
     }
 
     @Test
+    fun `syncContacts bootstrap with a next cursor removes a row deleted server-side`() = runTest {
+        // Issue #3454: more than one bootstrap page used to skip the reconcile, so a contact
+        // deleted server-side while the app was closed stayed cached forever.
+        db.cachedContactDao().upsertAll(
+            listOf(
+                com.mycorrhizal.crm.data.local.CachedContact(id = 1, fn = "Alice"),
+                com.mycorrhizal.crm.data.local.CachedContact(id = 2, fn = "Bob"),
+                com.mycorrhizal.crm.data.local.CachedContact(id = 3, fn = "Deleted Carol")
+            )
+        )
+        coEvery { apiClient.listContacts(limit = 100, includeArchived = true) } returns
+            Result.success(
+                networkPage(listOf(summary(1, "Alice"), summary(2, "Bob")), nextCursor = "c1")
+            )
+        coEvery { apiClient.listContacts(since = "c1", limit = 100) } returns
+            Result.success(networkPage(emptyList(), nextCursor = ""))
+
+        val result = repository.syncContacts()
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(1, 2), db.cachedContactDao().getAll().map { it.id }.sorted())
+        assertTrue(db.cachedContactDao().getDeleted().none { it.id == 3 })
+    }
+
+    @Test
+    fun `syncContacts bootstrap keeps rows that only a later page lists`() = runTest {
+        db.cachedContactDao().upsertAll(
+            listOf(
+                com.mycorrhizal.crm.data.local.CachedContact(id = 1, fn = "Alice"),
+                com.mycorrhizal.crm.data.local.CachedContact(id = 3, fn = "Carol"),
+                com.mycorrhizal.crm.data.local.CachedContact(id = 4, fn = "Dan")
+            )
+        )
+        coEvery { apiClient.listContacts(limit = 100, includeArchived = true) } returns
+            Result.success(networkPage(listOf(summary(1, "Alice")), nextCursor = "c1"))
+        coEvery { apiClient.listContacts(since = "c1", limit = 100) } returns
+            Result.success(networkPage(listOf(summary(3, "Carol")), nextCursor = "c2"))
+        coEvery { apiClient.listContacts(since = "c2", limit = 100) } returns
+            Result.success(
+                networkPage(listOf(summary(4, "Dan").copy(deleted = true)), nextCursor = "")
+            )
+
+        val result = repository.syncContacts()
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(1, 3), db.cachedContactDao().getAll().map { it.id }.sorted())
+    }
+
+    @Test
+    fun `syncContacts bootstrap that fails on a later page does not reconcile or keep a cursor`() =
+        runTest {
+            db.cachedContactDao().upsertAll(
+                listOf(
+                    com.mycorrhizal.crm.data.local.CachedContact(id = 1, fn = "Alice"),
+                    com.mycorrhizal.crm.data.local.CachedContact(id = 3, fn = "Carol")
+                )
+            )
+            coEvery { apiClient.listContacts(limit = 100, includeArchived = true) } returns
+                Result.success(networkPage(listOf(summary(1, "Alice")), nextCursor = "c1"))
+            coEvery { apiClient.listContacts(since = "c1", limit = 100) } returnsMany listOf(
+                Result.failure(ApiError.Network(java.io.IOException("offline"))),
+                Result.success(networkPage(emptyList(), nextCursor = ""))
+            )
+
+            assertTrue(repository.syncContacts().isFailure)
+            // A partial id set must not be mistaken for the whole live set.
+            assertEquals(listOf(1, 3), db.cachedContactDao().getAll().map { it.id }.sorted())
+
+            // The failed run left no watermark, so the next run bootstraps again and reconciles.
+            assertTrue(repository.syncContacts().isSuccess)
+            assertEquals(listOf(1), db.cachedContactDao().getAll().map { it.id })
+        }
+
+    @Test
     fun `syncContacts applies a change-feed tombstone and removes the cached row`() = runTest {
         db.cachedContactDao().upsertAll(
             listOf(
@@ -448,6 +522,9 @@ class ContactRepositoryImplTest {
         } returns Result.success(
             networkPage(listOf(summary(1, "Alice"), summary(2, "Gone")), nextCursor = "cursor-1")
         )
+        // Issue #3454: the bootstrap drains the feed from its trailing cursor in the same run.
+        coEvery { apiClient.listContacts(since = "cursor-1", limit = 100) } returns
+            Result.success(networkPage(emptyList(), nextCursor = ""))
         repository.syncContacts()
 
         // The change feed returns contact 2 as a deletion tombstone.
@@ -497,6 +574,9 @@ class ContactRepositoryImplTest {
         } returns Result.success(
             networkPage(listOf(summary(1, "Alice")), nextCursor = "c1")
         )
+        // Issue #3454: the bootstrap drains the feed from its trailing cursor in the same run.
+        coEvery { apiClient.listContacts(since = "c1", limit = 100) } returns
+            Result.success(networkPage(emptyList(), nextCursor = ""))
         repository.syncContacts()
 
         coEvery { apiClient.listContacts(since = "c1", limit = 100) } returns Result.success(
@@ -512,7 +592,8 @@ class ContactRepositoryImplTest {
         // Both tombstones (2 and 3) are gone; the bootstrap's live row 1 stays.
         assertEquals(listOf(1), db.cachedContactDao().getAll().map { it.id })
         // Both feed pages were requested — draining doesn't stop at the first.
-        io.mockk.coVerify(exactly = 1) { apiClient.listContacts(since = "c1", limit = 100) }
+        // (c1 was also requested once by the bootstrap run itself.)
+        io.mockk.coVerify(exactly = 2) { apiClient.listContacts(since = "c1", limit = 100) }
         io.mockk.coVerify(exactly = 1) { apiClient.listContacts(since = "c2", limit = 100) }
     }
 
@@ -533,6 +614,9 @@ class ContactRepositoryImplTest {
         } returns Result.success(
             networkPage(listOf(summary(1, "Alice")), nextCursor = "c1")
         )
+        // Issue #3454: the bootstrap drains the feed from its trailing cursor in the same run.
+        coEvery { apiClient.listContacts(since = "c1", limit = 100) } returns
+            Result.success(networkPage(emptyList(), nextCursor = ""))
         repository.syncContacts()
         coEvery { apiClient.listContacts(since = "c1", limit = 100) } returns Result.success(
             networkPage(listOf(summary(1, "Alice")))
@@ -562,6 +646,9 @@ class ContactRepositoryImplTest {
             // After the 410 the server's live set no longer holds contact 2.
             Result.success(networkPage(listOf(summary(1, "Alice")), nextCursor = ""))
         )
+        // Issue #3454: the bootstrap drains the feed from its trailing cursor in the same run.
+        coEvery { apiClient.listContacts(since = "old-cursor", limit = 100) } returns
+            Result.success(networkPage(emptyList(), nextCursor = ""))
         repository.syncContacts()
 
         coEvery { apiClient.listContacts(since = "old-cursor", limit = 100) } returns
@@ -1292,6 +1379,9 @@ class ContactRepositoryImplTest {
         } returns Result.success(
             networkPage(listOf(summary(1, "Alice")), nextCursor = "old-cursor")
         )
+        // Issue #3454: the bootstrap drains the feed from its trailing cursor in the same run.
+        coEvery { apiClient.listContacts(since = "old-cursor", limit = 100) } returns
+            Result.success(networkPage(emptyList(), nextCursor = ""))
         repository.syncContacts()
 
         // Logout / profile switch.
