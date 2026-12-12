@@ -310,9 +310,13 @@ unchanged into every download and every operator backup that includes the attach
   visibly shift color rendering, a different problem than this issue's.
 - The PNG `eXIf` ancillary chunk only — every other chunk, including `iCCP`, is kept byte-identical.
 
-Both strippers are byte-level (no recompression, no dependency beyond stdlib) and fail open: any
-input they don't recognize as well-formed JPEG/PNG passes through unchanged rather than risk
-corrupting an upload over a best-effort scrub.
+Both strippers are byte-level (no recompression, no dependency beyond stdlib). The PNG stripper fails
+open: input it doesn't recognize as well-formed PNG passes through unchanged. The JPEG stripper fails
+**closed** where it matters (issue #3458): a malformed JPEG that contains an APP1 `Exif` segment cannot
+be scrubbed, so `StripImageMetadata` returns `ErrMetadataStripFailed` and the upload is rejected with a
+400 reason `attachment_metadata_strip_failed` and nothing stored (`controllers/attachment_real_db_test.go#
+TestAttachmentUploadRejectsMalformedJPEGWithExif`, `attachments/exif_strip_test.go`). A malformed JPEG
+with no Exif APP1 anywhere has nothing to leak and still passes through unchanged.
 
 **Accepted gap: HEIC attachments are not stripped**
 (`backend/attachments/exif_strip.go#StripImageMetadata`, doc comment) — the vendored HEIC decoder

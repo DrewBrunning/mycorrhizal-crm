@@ -449,6 +449,7 @@ const (
 	ReasonAttachmentFileMissing         ReasonCode = "attachment_file_missing"
 	ReasonAttachmentFileTooLarge        ReasonCode = "attachment_file_too_large"
 	ReasonAttachmentInvalidID           ReasonCode = "attachment_invalid_id"
+	ReasonAttachmentMetadataStripFailed ReasonCode = "attachment_metadata_strip_failed"
 	ReasonAttachmentUnsupportedType     ReasonCode = "attachment_unsupported_type"
 	ReasonAuditEventPastRetention       ReasonCode = "audit_event_past_retention"
 	ReasonAuditUndoEntityUnsupported    ReasonCode = "audit_undo_entity_unsupported"
@@ -961,6 +962,7 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonAttachmentFileMissing:                 {Template: "No file uploaded", Params: nil},
 	ReasonAttachmentFileTooLarge:                {Template: "File too large. Maximum size is {max_mb}MB", Params: []string{"max_mb"}},
 	ReasonAttachmentInvalidID:                   {Template: "Invalid attachment ID", Params: nil},
+	ReasonAttachmentMetadataStripFailed:         {Template: "The photo's location and camera data could not be removed. Re-save or re-export the image and upload it again", Params: nil},
 	ReasonAttachmentUnsupportedType:             {Template: "SVG and HTML files are not supported", Params: nil},
 	ReasonAuditEventPastRetention:               {Template: "This audit event is past its retention window and can no longer be undone", Params: nil},
 	ReasonAuditUndoEntityUnsupported:            {Template: "undo is not supported for {entity_type}", Params: []string{"entity_type"}},

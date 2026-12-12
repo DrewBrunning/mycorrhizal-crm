@@ -4632,6 +4632,7 @@
       "attachment_file_missing": "No se ha subido ningún archivo",
       "attachment_file_too_large": "Archivo demasiado grande. El tamaño máximo es {{max_mb}} MB",
       "attachment_invalid_id": "ID de adjunto no válido",
+      "attachment_metadata_strip_failed": "No se pudieron eliminar los datos de ubicación y de cámara de la foto. Vuelve a guardar o exportar la imagen y súbela de nuevo",
       "attachment_unsupported_type": "No se admiten archivos SVG ni HTML",
       "audit_event_past_retention": "Este evento de auditoría está fuera de su periodo de retención y ya no se puede deshacer",
       "audit_undo_entity_unsupported": "deshacer no es compatible con {{entity_type}}",

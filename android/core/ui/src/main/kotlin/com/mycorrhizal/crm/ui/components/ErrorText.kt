@@ -1632,6 +1632,10 @@ private fun localizedReason(reason: ErrorReason?): String? {
             R.string.error_reason_attachment_invalid_id
         )
 
+        ErrorReasonCode.ATTACHMENT_METADATA_STRIP_FAILED -> stringResource(
+            R.string.error_reason_attachment_metadata_strip_failed
+        )
+
         ErrorReasonCode.ATTACHMENT_UNSUPPORTED_TYPE -> stringResource(
             R.string.error_reason_attachment_unsupported_type
         )

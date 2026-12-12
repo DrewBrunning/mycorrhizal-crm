@@ -162,23 +162,46 @@ func UpdateActivity(ctx context.Context, db *gorm.DB, cfg config.Config, userID 
 		activity.ExternalRef = *in.ExternalRef
 	}
 
+	var contacts []models.Contact
 	if in.ContactIDs != nil {
-		contacts, cErr := activityContacts(db, userID, in.ContactIDs)
+		var cErr *apperrors.AppError
+		contacts, cErr = activityContacts(db, userID, in.ContactIDs)
 		if cErr != nil {
 			return nil, cErr
 		}
-		if err := db.Model(&activity).Association("Contacts").Replace(contacts); err != nil {
-			logger.Error().Err(err).Msg("Error updating contacts association")
-			return nil, apperrors.ErrDatabase("Failed to update contacts association").WithError(err)
-		}
 	}
 
-	if err := db.Save(&activity).Error; err != nil {
-		if conflict := ClassifyRevisionConflict("Activity", err); conflict != nil {
-			return nil, conflict
+	// The association replace and the row save commit together: a failed or
+	// conflicting save must not leave the contact links already replaced
+	// (issue #3409). The typed AppError is returned from the closure and
+	// unwrapped below so 412/500 statuses survive (backend trap 8).
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		if in.ContactIDs != nil {
+			if err := tx.Model(&activity).Association("Contacts").Replace(contacts); err != nil {
+				// Replace re-saves the owner row, so it can hit the revision
+				// compare-and-swap too.
+				if conflict := ClassifyRevisionConflict("Activity", err); conflict != nil {
+					return conflict
+				}
+				logger.Error().Err(err).Msg("Error updating contacts association")
+				return apperrors.ErrDatabase("Failed to update contacts association").WithError(err)
+			}
 		}
-		logger.Error().Err(err).Msg("Error saving activity")
-		return nil, apperrors.ErrDatabase("Failed to save activity").WithError(err)
+		if err := tx.Save(&activity).Error; err != nil {
+			if conflict := ClassifyRevisionConflict("Activity", err); conflict != nil {
+				return conflict
+			}
+			logger.Error().Err(err).Msg("Error saving activity")
+			return apperrors.ErrDatabase("Failed to save activity").WithError(err)
+		}
+		return nil
+	})
+	if txErr != nil {
+		var ae *apperrors.AppError
+		if errors.As(txErr, &ae) {
+			return nil, ae
+		}
+		return nil, apperrors.ErrDatabase("Failed to save activity").WithError(txErr)
 	}
 
 	// The write is already committed, so a failed re-read must not answer 5xx

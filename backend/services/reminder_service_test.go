@@ -1096,3 +1096,98 @@ func TestSendRemindersAt_RunsOncePerCalendarDayOnTheSameDay(t *testing.T) {
 	require.NoError(t, db.First(&reloaded, reminder.ID).Error)
 	assert.True(t, reloaded.EmailSent)
 }
+
+// Issue #3458 (decision A): schedule-anchored recurrence keeps the ORIGINAL
+// anchor day and clamps per step instead of drifting.
+func TestNextScheduledOccurrence_MonthlyFromJan31KeepsAnchorDay(t *testing.T) {
+	anchor := time.Date(2025, time.January, 31, 0, 0, 0, 0, time.UTC)
+	want := []time.Time{
+		time.Date(2025, time.February, 28, 0, 0, 0, 0, time.UTC),
+		time.Date(2025, time.March, 31, 0, 0, 0, 0, time.UTC),
+		time.Date(2025, time.April, 30, 0, 0, 0, 0, time.UTC),
+		time.Date(2025, time.May, 31, 0, 0, 0, 0, time.UTC),
+		time.Date(2025, time.June, 30, 0, 0, 0, 0, time.UTC),
+		time.Date(2025, time.July, 31, 0, 0, 0, 0, time.UTC),
+		time.Date(2025, time.August, 31, 0, 0, 0, 0, time.UTC),
+		time.Date(2025, time.September, 30, 0, 0, 0, 0, time.UTC),
+		time.Date(2025, time.October, 31, 0, 0, 0, 0, time.UTC),
+		time.Date(2025, time.November, 30, 0, 0, 0, 0, time.UTC),
+		time.Date(2025, time.December, 31, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, time.January, 31, 0, 0, 0, 0, time.UTC),
+	}
+	cur := anchor
+	for i, w := range want {
+		cur = NextScheduledOccurrence(anchor, cur, "monthly")
+		assert.Equal(t, w, cur, "step %d", i+1)
+	}
+}
+
+func TestNextScheduledOccurrence_YearlyFromFeb29(t *testing.T) {
+	anchor := time.Date(2024, time.February, 29, 0, 0, 0, 0, time.UTC)
+	want := []time.Time{
+		time.Date(2025, time.March, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2027, time.March, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2028, time.February, 29, 0, 0, 0, 0, time.UTC),
+	}
+	cur := anchor
+	for i, w := range want {
+		cur = NextScheduledOccurrence(anchor, cur, "yearly")
+		assert.Equal(t, w, cur, "step %d", i+1)
+	}
+}
+
+func TestNextScheduledOccurrence_QuarterlySixMonthlyWeeklyAndFarPast(t *testing.T) {
+	anchor := time.Date(2025, time.November, 30, 0, 0, 0, 0, time.UTC)
+	assert.Equal(t, time.Date(2026, time.February, 28, 0, 0, 0, 0, time.UTC),
+		NextScheduledOccurrence(anchor, anchor, "quarterly"))
+	assert.Equal(t, time.Date(2026, time.May, 30, 0, 0, 0, 0, time.UTC),
+		NextScheduledOccurrence(anchor, anchor, "six-months"))
+	assert.Equal(t, time.Date(2025, time.December, 7, 0, 0, 0, 0, time.UTC),
+		NextScheduledOccurrence(anchor, anchor, "weekly"))
+
+	// A current far past the anchor lands on the next series element, not on
+	// anchor+1 step and not on a drifted day: 31 Jan anchor, current 15 Jun 2030.
+	jan31 := time.Date(2025, time.January, 31, 0, 0, 0, 0, time.UTC)
+	assert.Equal(t, time.Date(2030, time.June, 30, 0, 0, 0, 0, time.UTC),
+		NextScheduledOccurrence(jan31, time.Date(2030, time.June, 15, 0, 0, 0, 0, time.UTC), "monthly"))
+	// Unknown / once: unchanged.
+	assert.Equal(t, anchor, NextScheduledOccurrence(anchor, anchor, "once"))
+	// Current before the anchor still yields the first step after it.
+	assert.Equal(t, time.Date(2025, time.December, 30, 0, 0, 0, 0, time.UTC),
+		NextScheduledOccurrence(anchor, anchor.AddDate(-1, 0, 0), "monthly"))
+}
+
+// The skip-ahead estimate must agree with walking the series from step 1.
+func TestNextScheduledOccurrence_SkipAheadMatchesWalk(t *testing.T) {
+	for _, rec := range []string{"weekly", "monthly", "quarterly", "six-months", "yearly"} {
+		for _, anchor := range []time.Time{
+			time.Date(2024, time.January, 31, 0, 0, 0, 0, time.UTC),
+			time.Date(2024, time.February, 29, 0, 0, 0, 0, time.UTC),
+			time.Date(2023, time.August, 30, 0, 0, 0, 0, time.UTC),
+		} {
+			for offset := 0; offset < 4000; offset += 37 {
+				cur := anchor.AddDate(0, 0, offset)
+				walked := 1
+				for !stepForTest(anchor, rec, walked).After(cur) {
+					walked++
+				}
+				assert.Equal(t, stepForTest(anchor, rec, walked), NextScheduledOccurrence(anchor, cur, rec), "%s anchor %s +%dd", rec, anchor.Format("2006-01-02"), offset)
+			}
+		}
+	}
+}
+
+func stepForTest(anchor time.Time, rec string, n int) time.Time {
+	switch rec {
+	case "weekly":
+		return anchor.AddDate(0, 0, 7*n)
+	case "monthly":
+		return addMonths(anchor, n)
+	case "quarterly":
+		return addMonths(anchor, 3*n)
+	case "six-months":
+		return addMonths(anchor, 6*n)
+	}
+	return addYears(anchor, n)
+}

@@ -519,7 +519,9 @@ from the Compose semantics tree before each action. It is still an
 taken non-transitively so the project keeps its pinned ATF/Guava/annotation
 graph.
 
-Issue #3472 made the Compose probe **nightly as well as on demand** so its
+Issue #3472 made the Compose probe **nightly as well as on demand** (the scheduled
+run filters to `ComposeA11yChecksTest`; the legacy `AccessibilitySweepTest` fails on
+any estimated finding by design and runs only on manual dispatch, #3637) so its
 findings stay visible and feed the nightly-failure alarm (the workflow was
 already registered there; `nightlyalertcheck` covers the registration). It is
 still **not a merge gate**, and its current findings have not all been triaged:

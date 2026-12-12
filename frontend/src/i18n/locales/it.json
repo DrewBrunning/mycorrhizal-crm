@@ -4632,6 +4632,7 @@
       "attachment_file_missing": "Nessun file caricato",
       "attachment_file_too_large": "File troppo grande. La dimensione massima è {{max_mb}} MB",
       "attachment_invalid_id": "ID allegato non valido",
+      "attachment_metadata_strip_failed": "Non è stato possibile rimuovere i dati di posizione e della fotocamera dalla foto. Salva o esporta di nuovo l'immagine e caricala ancora",
       "attachment_unsupported_type": "I file SVG e HTML non sono supportati",
       "audit_event_past_retention": "Questo evento di audit ha superato il periodo di conservazione e non può più essere annullato",
       "audit_undo_entity_unsupported": "l’annullamento non è supportato per {{entity_type}}",
