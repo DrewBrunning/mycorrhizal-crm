@@ -1089,6 +1089,9 @@ class DefaultSessionManagerTest {
         override suspend fun recordIfNew(interaction: PendingInteraction) = true
         override suspend fun setIdempotencyKey(id: Long, key: String) = Unit
         override suspend fun clearMatchedContact(id: Long) = Unit
+        override suspend fun recordFailedAttempt(id: Long): Int = 0
+        override suspend fun markFailedPermanently(id: Long) = Unit
+        override suspend fun failedPermanentlyCount(): Int = 0
         override suspend fun assignOwner(ownerKey: String) {
             for (i in owners.indices) if (owners[i] == null) owners[i] = ownerKey
         }
@@ -1236,6 +1239,9 @@ class DefaultSessionManagerTest {
         override suspend fun recordIfNew(interaction: PendingInteraction): Boolean = true
         override suspend fun setIdempotencyKey(id: Long, key: String) = Unit
         override suspend fun clearMatchedContact(id: Long) = Unit
+        override suspend fun recordFailedAttempt(id: Long): Int = 0
+        override suspend fun markFailedPermanently(id: Long) = Unit
+        override suspend fun failedPermanentlyCount(): Int = 0
     }
 
     // --- Issue #1265: attach-to-remote support ---------------------------------
