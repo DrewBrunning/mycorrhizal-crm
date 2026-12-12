@@ -5,8 +5,11 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -204,6 +207,99 @@ class RetryInterceptorTest {
             Thread.interrupted() // clear the flag for later tests
         }
 
+        assertEquals(1, attempts.get())
+    }
+
+    @Test
+    fun `does not retry a 5xx response once the call was cancelled`() {
+        val attempts = AtomicInteger()
+        lateinit var call: okhttp3.Call
+        // Behind RetryInterceptor: cancels the call, then hands back a real 503 response.
+        val canceller = Interceptor { chain ->
+            attempts.incrementAndGet()
+            call.cancel()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(503).message("unavailable").body("".toResponseBody()).build()
+        }
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 3, baseDelayMs = 1))
+            .addInterceptor(canceller)
+            .build()
+        call = client.newCall(Request.Builder().url(server.url("/x")).build())
+
+        // OkHttp itself reports a cancelled call as an IOException once the chain unwinds; what
+        // matters here is that RetryInterceptor did not send a second request first.
+        try {
+            call.execute()
+        } catch (_: IOException) {
+            // expected for a cancelled call
+        }
+
+        assertEquals(1, attempts.get())
+    }
+
+    @Test
+    fun `a failed non-cancelled call is still retried after the cancel checks`() {
+        val attempts = AtomicInteger()
+        val flaky = Interceptor { chain ->
+            if (attempts.incrementAndGet() == 1) throw IOException("reset")
+            chain.proceed(chain.request())
+        }
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 2, baseDelayMs = 1))
+            .addInterceptor(flaky)
+            .build()
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        val response = client.newCall(Request.Builder().url(server.url("/x")).build()).execute()
+
+        assertEquals(200, response.code)
+        assertEquals(2, attempts.get())
+    }
+
+    @Test
+    fun `a network error is not retried for a POST or a conditional PUT`() {
+        for (build in listOf<(Request.Builder) -> Request.Builder>(
+            { it.post("{}".toRequestBody()) },
+            { it.header("If-Match", "\"v1\"").put("{}".toRequestBody()) }
+        )) {
+            val attempts = AtomicInteger()
+            val reset = Interceptor {
+                attempts.incrementAndGet()
+                throw IOException("reset")
+            }
+            val client = OkHttpClient.Builder()
+                .addInterceptor(RetryInterceptor(maxRetries = 3, baseDelayMs = 1))
+                .addInterceptor(reset)
+                .build()
+
+            try {
+                client.newCall(build(Request.Builder().url(server.url("/x"))).build()).execute()
+                fail("expected an IOException")
+            } catch (_: IOException) {
+                // expected
+            }
+
+            assertEquals(1, attempts.get())
+        }
+    }
+
+    @Test
+    fun `a status above the 5xx range is not retried`() {
+        val attempts = AtomicInteger()
+        val odd = Interceptor { chain ->
+            attempts.incrementAndGet()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(600).message("odd").body("".toResponseBody()).build()
+        }
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 3, baseDelayMs = 1))
+            .addInterceptor(odd)
+            .build()
+
+        val response = client.newCall(Request.Builder().url(server.url("/x")).build()).execute()
+
+        assertEquals(600, response.code)
         assertEquals(1, attempts.get())
     }
 }
