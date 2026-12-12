@@ -135,6 +135,7 @@ import com.mycorrhizal.crm.domain.repository.NoteRepository
 import com.mycorrhizal.crm.domain.repository.NotificationSettingsRepository
 import com.mycorrhizal.crm.domain.repository.OccasionEventRepository
 import com.mycorrhizal.crm.domain.repository.OccasionObligationRepository
+import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PaperlessRepository
 import com.mycorrhizal.crm.domain.repository.PasskeyRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
@@ -392,6 +393,7 @@ object DataModule {
         // Provider indirection is needed here.
         pendingInteractionRepository:
         com.mycorrhizal.crm.domain.repository.PendingInteractionRepository,
+        outboxOwnership: OutboxOwnership,
         // A `Provider` breaks the cycle: the real drainer goes through
         // ApiClient → OkHttpClient → BaseUrlProvider, which is bound to the
         // SessionManager this provider is building. It is only resolved when a
@@ -408,6 +410,7 @@ object DataModule {
             localDataCleaner,
             sessionTeardown = SessionTeardown { sessionTeardown.get().beforeClear() },
             pendingInteractions = pendingInteractionRepository,
+            outboxOwnership = outboxOwnership,
             outboxDrainer = com.mycorrhizal.crm.data.session.OutboxDrainer {
                 outboxDrainer.get().drain()
             },
@@ -648,6 +651,10 @@ abstract class DataBindsModule {
     abstract fun bindPendingInteractionRepository(
         impl: PendingInteractionRepositoryImpl
     ): PendingInteractionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindOutboxOwnership(impl: PendingInteractionRepositoryImpl): OutboxOwnership
 
     @Binds
     @Singleton

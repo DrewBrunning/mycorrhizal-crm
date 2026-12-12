@@ -232,4 +232,15 @@ object LocalDatabaseSchemaFixtures {
                 "`updatedAt` TEXT, `deleted` INTEGER NOT NULL, PRIMARY KEY(`id`))"
         )
     }
+
+    /**
+     * The v20 shape (post [MIGRATION_19_20]): v19 plus `description`/`color` on `cached_circles`.
+     * The "before" database for the v20→v21 hop ([MIGRATION_20_21] adds
+     * `pending_interactions.ownerKey`). Does not set `db.version`.
+     */
+    fun createV20Tables(db: SQLiteDatabase) {
+        createV19Tables(db)
+        db.execSQL("ALTER TABLE `cached_circles` ADD COLUMN `description` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `cached_circles` ADD COLUMN `color` TEXT NOT NULL DEFAULT ''")
+    }
 }

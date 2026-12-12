@@ -9,8 +9,30 @@ interface PendingInteractionDao {
     @Insert
     suspend fun insert(interaction: PendingInteraction): Long
 
-    @Query("SELECT * FROM pending_interactions WHERE synced = 0 ORDER BY timestampMillis ASC")
+    /** Live rows only: rows retained across a session expiry (#3453) wait for their owner's login. */
+    @Query(
+        "SELECT * FROM pending_interactions WHERE synced = 0 AND ownerKey IS NULL " +
+            "ORDER BY timestampMillis ASC"
+    )
     suspend fun getUnsynced(): List<PendingInteraction>
+
+    /** Issue #3453: stamps the live unsynced rows with the expiring session's owner. */
+    @Query(
+        "UPDATE pending_interactions SET ownerKey = :ownerKey WHERE synced = 0 AND ownerKey IS NULL"
+    )
+    suspend fun assignOwner(ownerKey: String)
+
+    /** Issue #3453: a different user signed in — their predecessor's retained rows are not theirs. */
+    @Query("DELETE FROM pending_interactions WHERE ownerKey IS NOT NULL AND ownerKey != :ownerKey")
+    suspend fun deleteOwnedByOthers(ownerKey: String)
+
+    /** Issue #3453: the same user signed back in — their retained rows are live again. */
+    @Query("UPDATE pending_interactions SET ownerKey = NULL WHERE ownerKey = :ownerKey")
+    suspend fun releaseOwned(ownerKey: String)
+
+    /** Issue #3453: every unsynced row, retained or live — the cleaner snapshots these. */
+    @Query("SELECT * FROM pending_interactions WHERE synced = 0 ORDER BY id ASC")
+    suspend fun getAllUnsynced(): List<PendingInteraction>
 
     @Query("UPDATE pending_interactions SET synced = 1, syncedAt = :syncedAt WHERE id = :id")
     suspend fun markSynced(id: Long, syncedAt: String)
