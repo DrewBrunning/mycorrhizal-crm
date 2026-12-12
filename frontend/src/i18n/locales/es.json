@@ -1590,6 +1590,7 @@
     "title": "Subir Foto de Perfil",
     "selectImage": "Seleccionar una imagen",
     "dragOrClick": "Haz clic para explorar o arrastra y suelta",
+    "pasteHint": "También puedes pegar una imagen desde el portapapeles",
     "changeImage": "Cambiar imagen",
     "zoom": "Zoom",
     "uploading": "Subiendo...",
