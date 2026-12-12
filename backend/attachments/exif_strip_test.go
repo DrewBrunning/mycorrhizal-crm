@@ -59,7 +59,8 @@ func TestStripJPEGExif(t *testing.T) {
 		withExif := spliceJPEGAPP1(t, original, "Exif\x00\x00", bytes.Repeat([]byte{0xAB}, 40)) // stand-in GPS IFD bytes
 		require.NotEqual(t, original, withExif)
 
-		stripped := stripJPEGExif(withExif)
+		stripped, err := stripJPEGExif(withExif)
+		require.NoError(t, err)
 		assert.Equal(t, original, stripped)
 		assert.False(t, bytes.Contains(stripped, []byte("Exif")), "no Exif signature should survive")
 	})
@@ -68,22 +69,63 @@ func TestStripJPEGExif(t *testing.T) {
 		xmpSignature := "http://ns.adobe.com/xap/1.0/\x00"
 		withXMP := spliceJPEGAPP1(t, original, xmpSignature, []byte("<x:xmpmeta/>"))
 
-		stripped := stripJPEGExif(withXMP)
+		stripped, err := stripJPEGExif(withXMP)
+		require.NoError(t, err)
 		assert.Equal(t, withXMP, stripped, "non-Exif APP1 must survive untouched")
 	})
 
 	t.Run("is a no-op on a JPEG with no Exif segment", func(t *testing.T) {
-		assert.Equal(t, original, stripJPEGExif(original))
+		got, err := stripJPEGExif(original)
+		require.NoError(t, err)
+		assert.Equal(t, original, got)
 	})
 
-	t.Run("fails open on truncated/malformed input", func(t *testing.T) {
+	t.Run("fails open on truncated input that carries no Exif APP1", func(t *testing.T) {
 		truncated := []byte{0xFF, 0xD8, 0xFF, 0xE1, 0x00}
-		assert.Equal(t, truncated, stripJPEGExif(truncated))
+		got, err := stripJPEGExif(truncated)
+		require.NoError(t, err)
+		assert.Equal(t, truncated, got)
 	})
 
 	t.Run("fails open on non-JPEG bytes", func(t *testing.T) {
 		notJPEG := []byte("%PDF-1.4\n...")
-		assert.Equal(t, notJPEG, stripJPEGExif(notJPEG))
+		got, err := stripJPEGExif(notJPEG)
+		require.NoError(t, err)
+		assert.Equal(t, notJPEG, got)
+	})
+
+	// Issue #3458: failing open here shipped the original bytes, GPS included.
+	t.Run("rejects a truncated-segment JPEG that carries an Exif APP1", func(t *testing.T) {
+		withExif := spliceJPEGAPP1(t, original, "Exif\x00\x00", bytes.Repeat([]byte{0xAB}, 40))
+		// Cut inside a later segment so the walk fails after the Exif APP1.
+		truncated := withExif[:len(withExif)-len(original)+8]
+		got, err := stripJPEGExif(truncated)
+		assert.ErrorIs(t, err, ErrMetadataStripFailed)
+		assert.Nil(t, got, "no bytes may be returned alongside the failure")
+
+		// The Exif segment itself cut short (length runs past the end).
+		cutInsideExif := withExif[:12]
+		_, err = stripJPEGExif(cutInsideExif)
+		assert.ErrorIs(t, err, ErrMetadataStripFailed)
+	})
+
+	t.Run("rejects a JPEG whose walk breaks after an Exif APP1", func(t *testing.T) {
+		withExif := spliceJPEGAPP1(t, original, "Exif\x00\x00", []byte{1, 2, 3})
+		// Garbage where the next marker must start.
+		broken := append(append([]byte{}, withExif[:2+2+2+6+3]...), 0x00, 0x11, 0x22, 0x33)
+		_, err := stripJPEGExif(broken)
+		assert.ErrorIs(t, err, ErrMetadataStripFailed)
+	})
+
+	t.Run("an RST marker before SOS does not stop the walk: APP1 after it is still stripped", func(t *testing.T) {
+		// SOI, RST0, <Exif APP1>, rest of the JPEG. RSTn has no length field.
+		withExif := spliceJPEGAPP1(t, original, "Exif\x00\x00", bytes.Repeat([]byte{0xCD}, 20))
+		withRST := append([]byte{0xFF, 0xD8, 0xFF, 0xD0}, withExif[2:]...)
+		want := append([]byte{0xFF, 0xD8, 0xFF, 0xD0}, original[2:]...)
+		got, err := stripJPEGExif(withRST)
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+		assert.False(t, bytes.Contains(got, []byte("Exif")))
 	})
 }
 
@@ -165,19 +207,31 @@ func TestStripImageMetadata_Dispatch(t *testing.T) {
 	t.Run("routes image/jpeg through the JPEG stripper", func(t *testing.T) {
 		original := tinyJPEG(t)
 		withExif := spliceJPEGAPP1(t, original, "Exif\x00\x00", []byte{0x01, 0x02})
-		assert.Equal(t, original, StripImageMetadata(withExif, "image/jpeg"))
+		got, err := StripImageMetadata(withExif, "image/jpeg")
+		require.NoError(t, err)
+		assert.Equal(t, original, got)
 	})
 
 	t.Run("routes image/png through the PNG stripper", func(t *testing.T) {
 		original := tinyPNG(t)
 		withExif := splicePNGChunk(t, original, "eXIf", []byte{0x01, 0x02})
-		assert.Equal(t, original, StripImageMetadata(withExif, "image/png"))
+		got, err := StripImageMetadata(withExif, "image/png")
+		require.NoError(t, err)
+		assert.Equal(t, original, got)
 	})
 
 	t.Run("passes through every other content type unchanged, including HEIC and non-images", func(t *testing.T) {
 		for _, contentType := range []string{"image/heic", "image/heif", "application/pdf", "text/plain"} {
 			data := []byte("arbitrary bytes for " + contentType)
-			assert.Equal(t, data, StripImageMetadata(data, contentType), contentType)
+			got, err := StripImageMetadata(data, contentType)
+			require.NoError(t, err)
+			assert.Equal(t, data, got, contentType)
 		}
+	})
+
+	t.Run("a malformed JPEG with an Exif APP1 surfaces ErrMetadataStripFailed", func(t *testing.T) {
+		withExif := spliceJPEGAPP1(t, tinyJPEG(t), "Exif\x00\x00", []byte{1, 2, 3})
+		_, err := StripImageMetadata(withExif[:14], "image/jpeg")
+		assert.ErrorIs(t, err, ErrMetadataStripFailed)
 	})
 }

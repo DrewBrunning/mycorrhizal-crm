@@ -364,3 +364,35 @@ func TestDeleteContactRemovesAttachmentFiles(t *testing.T) {
 func itoa2(id uint) string {
 	return strconv.FormatUint(uint64(id), 10)
 }
+
+// TestAttachmentUploadRejectsMalformedJPEGWithExif is the issue #3458 proof:
+// a JPEG whose Exif APP1 cannot be stripped because the file is malformed is
+// refused with a typed 400 reason, and nothing is stored (it used to be saved
+// with the GPS bytes intact).
+func TestAttachmentUploadRejectsMalformedJPEGWithExif(t *testing.T) {
+	db, router, user, dir := setupAttachmentRouter(t)
+	contact := models.Contact{UserID: user.ID, Firstname: "Ada"}
+	require.NoError(t, db.Create(&contact).Error)
+
+	malformed := jpegWithFakeExif(t)[:60] // cut mid-structure, Exif APP1 intact
+	require.Contains(t, string(malformed), "Exif")
+
+	rec := uploadFile(t, router, itoa2(contact.ID), "photo.jpg", "image/jpeg", malformed)
+	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+	var env struct {
+		Error struct {
+			ReasonCode string `json:"reason_code"`
+		} `json:"error"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &env), rec.Body.String())
+	assert.Equal(t, "attachment_metadata_strip_failed", env.Error.ReasonCode)
+
+	var count int64
+	require.NoError(t, db.Model(&models.Attachment{}).Where("user_id = ?", user.ID).Count(&count).Error)
+	assert.Zero(t, count, "a rejected upload leaves no attachment row")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		require.True(t, os.IsNotExist(err), "unexpected error reading the attachments dir: %v", err)
+	}
+	assert.Empty(t, entries, "a rejected upload leaves nothing on disk")
+}

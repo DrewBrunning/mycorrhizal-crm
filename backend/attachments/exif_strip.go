@@ -3,7 +3,14 @@ package attachments
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 )
+
+// ErrMetadataStripFailed means a JPEG carries an APP1 Exif segment that could
+// not be removed because the file is malformed. The upload must be rejected:
+// returning the original bytes would ship the camera's GPS coordinates and
+// serial number into downloads and backups (issue #3458).
+var ErrMetadataStripFailed = errors.New("attachments: could not strip EXIF metadata from a malformed JPEG")
 
 // jpegExifSignature is the fixed 6-byte prefix ("Exif\x00\x00") that marks a
 // JPEG APP1 segment as carrying EXIF (as opposed to XMP, which also lives in
@@ -26,23 +33,44 @@ var jpegExifSignature = []byte("Exif\x00\x00")
 //     needs real box-editing that isn't implemented here — a documented gap,
 //     not a silent one (see docs/security/asvs-l2.md P10).
 //
-// Both strippers fail open: any structure they don't recognize as well-formed
-// JPEG/PNG returns the original bytes unchanged rather than risk truncating
-// or corrupting the upload over a best-effort metadata scrub.
-func StripImageMetadata(data []byte, contentType string) []byte {
+// The PNG stripper fails open: a structure it doesn't recognize as
+// well-formed PNG returns the original bytes unchanged. The JPEG stripper
+// fails closed only where it matters (issue #3458): a malformed JPEG that
+// contains an APP1 Exif segment returns ErrMetadataStripFailed, so the caller
+// rejects the upload instead of storing GPS data it could not remove. A
+// malformed JPEG with no Exif APP1 anywhere has nothing to leak and still
+// passes through unchanged.
+func StripImageMetadata(data []byte, contentType string) ([]byte, error) {
 	switch contentType {
 	case "image/jpeg":
 		return stripJPEGExif(data)
 	case "image/png":
-		return stripPNGExif(data)
+		return stripPNGExif(data), nil
 	default:
-		return data
+		return data, nil
 	}
+}
+
+// containsExifAPP1 reports whether data holds an APP1 marker (FF E1, a 2-byte
+// length, then "Exif\x00\x00") anywhere, parsed or not. It is the fail-closed
+// test when the segment walk cannot complete.
+func containsExifAPP1(data []byte) bool {
+	for i := bytes.Index(data, jpegExifSignature); i >= 0; {
+		if i >= 4 && data[i-4] == 0xFF && data[i-3] == 0xE1 {
+			return true
+		}
+		next := bytes.Index(data[i+1:], jpegExifSignature)
+		if next < 0 {
+			return false
+		}
+		i += 1 + next
+	}
+	return false
 }
 
 // stripJPEGExif walks JPEG segment markers from the SOI and drops any APP1
 // segment signed as EXIF. See StripImageMetadata's doc comment for scope.
-func stripJPEGExif(data []byte) []byte {
+func stripJPEGExif(data []byte) ([]byte, error) {
 	const (
 		markerPrefix = 0xFF
 		soi          = 0xD8
@@ -51,8 +79,18 @@ func stripJPEGExif(data []byte) []byte {
 		app1         = 0xE1
 	)
 
+	// failed is the one exit for every structure the walk cannot follow: reject
+	// when an Exif APP1 is present anywhere (it could not be removed), else
+	// pass the original through unchanged — there is no metadata to leak.
+	failed := func() ([]byte, error) {
+		if containsExifAPP1(data) {
+			return nil, ErrMetadataStripFailed
+		}
+		return data, nil
+	}
+
 	if len(data) < 4 || data[0] != markerPrefix || data[1] != soi {
-		return data // not a JPEG (or too short) — fail open
+		return failed() // not a JPEG (or too short)
 	}
 
 	out := make([]byte, 0, len(data))
@@ -61,23 +99,23 @@ func stripJPEGExif(data []byte) []byte {
 
 	for {
 		if pos+2 > len(data) {
-			return data // ran off the end mid-structure — fail open on the original
+			return failed() // ran off the end mid-structure
 		}
 		if data[pos] != markerPrefix {
-			return data // not a marker where one was expected — fail open
+			return failed() // not a marker where one was expected
 		}
 		marker := data[pos+1]
 
 		if marker == eoi {
 			out = append(out, data[pos], data[pos+1])
-			return out
+			return out, nil
 		}
 		if marker == sos {
 			// Compressed scan data (and any subsequent scans/markers for a
 			// progressive JPEG) follows verbatim; nothing past this point is
 			// an APPn segment.
 			out = append(out, data[pos:]...)
-			return out
+			return out, nil
 		}
 		if marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7) {
 			// TEM / RSTn: standalone, no length field.
@@ -87,11 +125,11 @@ func stripJPEGExif(data []byte) []byte {
 		}
 
 		if pos+4 > len(data) {
-			return data // fail open
+			return failed()
 		}
 		segmentLen := int(binary.BigEndian.Uint16(data[pos+2 : pos+4]))
 		if segmentLen < 2 || pos+2+segmentLen > len(data) {
-			return data // fail open
+			return failed()
 		}
 		segment := data[pos : pos+2+segmentLen]
 
