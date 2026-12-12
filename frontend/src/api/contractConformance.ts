@@ -90,7 +90,12 @@ import type {
 } from './dashboard';
 import type { DataDecayHealth, DataDecayPolicy, OverdueDataDecayPolicy } from './dataDecayPolicies';
 import type { DeviceGrant } from './deviceGrants';
-import type { DuplicatePair, DuplicatePairsResponse, DuplicateReason } from './duplicates';
+import type {
+  DuplicatePair,
+  DuplicatePairDTO,
+  DuplicatePairsResponse,
+  DuplicateReason,
+} from './duplicates';
 import type {
   ContactEntityLink,
   ContactEntityLinkAdoptResponse,
@@ -295,24 +300,13 @@ export type NoDrift<
  *    runtime, and the client flattens an entity node's `kind` onto entity_kind
  *    whereas the spec separates entity nodes into GraphEntityNode. The wire
  *    fields that remain are pinned.
- *  - GraphChain.target_id / GraphChainStep.contact_id — the backend emits the
- *    numeric row ids in graph traversal responses but the spec does not declare
- *    them. The client uses them for React keys, so they stay required; the
- *    spec fix is a follow-up under #3466.
  *  - AuditEvent.entity_type / operation — the spec grew newer tokens the web UI
- *    does not render yet (share_grant, two_factor_admin_reset, webauthn_*,
+ *    does not render yet (share_grant, contact_share, device_auth, two_factor_admin_reset, webauthn_*,
  *    accept/decline/expire/reconfirm). The EnumConformance entries below pin
  *    every other token exactly, so a further addition still fails.
- *  - ContactShare.responded_at — the spec (and the server) can emit null before
- *    the recipient responds; the hand type narrows it to string. The wire shape
- *    below adds `| null` explicitly so the nullability is still visible here.
- *  - ApiToken.scope / ApiTokenCreateResponse.scope — the spec types the
- *    deprecated legacy `scope` response field as a free-form string and only
- *    constrains the input token enum; the hand union is pinned as the input
- *    subset plus the legacy `custom` value (see EnumConformance).
  *  - DuplicatePair.a / DuplicatePair.b — the hand type is the post-adapter flat
  *    `Contact` (summaryToLegacyContact), not the wire `ContactSummary`. The
- *    adapter source is pinned by the ContactSummaryDTO line above.
+ *    wire shape is pinned separately via DuplicatePairDTO.
  *  - ContactValue.pref/label/contexts/features and ContactAddress
  *    periodStartYear/periodEndYear/countryCode/passthrough/timeZone/pref/full
  *    — rich editing passthrough the merge dialog round-trips; the spec's
@@ -355,26 +349,13 @@ type GraphEdgeWire = Omit<Partial<GraphEdge>, 'source' | 'target'> & {
   source?: string;
   target?: string;
 };
-type GraphChainStepWire = Partial<DeliberateException<GraphChainStep, 'contact_id'>>;
-type GraphChainWire = Partial<DeliberateException<GraphChain, 'target_id' | 'steps'>> & {
-  steps?: GraphChainStepWire[];
-};
 type GraphResponseWire = Omit<GraphResponse, 'nodes' | 'edges'> & {
   nodes: GraphNodeWire[];
   edges: GraphEdgeWire[];
 };
-type GraphConnectionsResponseWire = Omit<GraphConnectionsResponse, 'chains'> & {
-  chains: GraphChainWire[];
-};
 
 // The server serializes responded_at as null until the recipient responds;
 // the hand type narrows it to string.
-type ContactShareWire = Partial<DeliberateException<ContactShare, 'responded_at'>> & {
-  responded_at?: string | null;
-};
-type ContactShareListResponseWire = Omit<ContactShareListResponse, 'contact_shares'> & {
-  contact_shares: ContactShareWire[];
-};
 
 // GET /users/directory's element schema is inline in openapi.yaml, so
 // gentsapi emits no component for it. Transcribed here until it moves into
@@ -384,18 +365,11 @@ type SpecUserDirectoryEntry = { id?: number; username?: string };
 
 // user_id and duration_ms are nullable columns (null once known, and for
 // instantaneous events) though the hand type omits `| null`.
-type SystemEventWire = Partial<Omit<SystemEvent, 'user_id' | 'duration_ms'>> & {
-  user_id?: number | null;
-  duration_ms?: number | null;
-};
-type SystemEventsResponseWire = Omit<SystemEventsResponse, 'system_events'> & {
-  system_events: SystemEventWire[];
-};
 // GET /admin/system-events' 200 envelope is inline in the spec; build its
 // spec side from the generated element schema.
 type SpecSystemEventsResponse = {
-  system_events?: S.SystemEvent[];
-  total?: number;
+  system_events: S.SystemEvent[];
+  total: number;
 };
 
 type AuditEventWire = Partial<DeliberateException<AuditEvent, 'entity_type' | 'operation'>>;
@@ -405,8 +379,8 @@ type AuditEventsResponseWire = Omit<AuditEventsResponse, 'audit_events'> & {
 // GET /audit's 200 envelope is inline in the spec; build its spec side from
 // the generated element schema.
 type SpecAuditEventsResponse = {
-  audit_events?: S.AuditEvent[];
-  total?: number;
+  audit_events: S.AuditEvent[];
+  total: number;
 };
 
 // ------------------------------------------ second batch wire shapes (#3507)
@@ -417,8 +391,8 @@ type SpecAuditEventsResponse = {
 // widened the same way. Unknown fields, enum drift and nullability are still
 // checked; the omissions are named in the DeliberateException register above.
 
-type ApiTokenWire = Partial<DeliberateException<ApiToken, 'scope'>>;
-type ApiTokenCreateResponseWire = Partial<DeliberateException<ApiTokenCreateResponse, 'scope'>>;
+type ApiTokenWire = Partial<ApiToken>;
+type ApiTokenCreateResponseWire = Partial<ApiTokenCreateResponse>;
 type ApiTokensListResponseWire = Omit<ApiTokensListResponse, 'tokens'> & {
   tokens?: ApiTokenWire[];
 };
@@ -447,27 +421,18 @@ type ContactAddressWire = Partial<
     | 'full'
   >
 >;
-type ContactMergeFieldConflictWire = Partial<ContactMergeFieldConflict>;
-type ContactMergeAssociationCountsWire = Partial<ContactMergeAssociationCounts>;
-type ContactMergeResolutionWire = Partial<
-  Omit<
-    ContactMergeResolution,
-    'emails' | 'phones' | 'addresses' | 'urls' | 'impps' | 'conflicts' | 'field_value_conflicts'
-  >
+type ContactMergeResolutionWire = Omit<
+  ContactMergeResolution,
+  'emails' | 'phones' | 'addresses' | 'urls' | 'impps'
 > & {
-  emails?: ContactValueWire[];
-  phones?: ContactValueWire[];
-  addresses?: ContactAddressWire[];
-  urls?: ContactValueWire[];
-  impps?: ContactValueWire[];
-  conflicts?: ContactMergeFieldConflictWire[];
-  field_value_conflicts?: ContactMergeFieldConflictWire[];
+  emails: ContactValueWire[];
+  phones: ContactValueWire[];
+  addresses: ContactAddressWire[];
+  urls: ContactValueWire[];
+  impps: ContactValueWire[];
 };
-type ContactMergePreviewResponseWire = Partial<
-  Omit<ContactMergePreviewResponse, 'resolution' | 'association_counts'>
-> & {
-  resolution?: ContactMergeResolutionWire;
-  association_counts?: ContactMergeAssociationCountsWire;
+type ContactMergePreviewResponseWire = Omit<ContactMergePreviewResponse, 'resolution'> & {
+  resolution: ContactMergeResolutionWire;
 };
 
 type ColumnMappingWire = Partial<ColumnMapping>;
@@ -721,7 +686,7 @@ export type Conformance = [
   NoDrift<ResponseDrift<GeoPulseSuggestionsResponse, S.GeoPulseSuggestionsResponse>>,
   // Issue #3506: first batch of unpinned modules (search, graph, users,
   // contact shares, system events, audit). See the wire-shape block above.
-  NoDrift<ResponseDrift<Partial<SearchContactHit>, S.SearchContactHit>>,
+  NoDrift<ResponseDrift<SearchContactHit, S.SearchContactHit>>,
   NoDrift<ResponseDrift<Partial<SearchNoteHit>, S.SearchNoteHit>>,
   NoDrift<ResponseDrift<Partial<SearchActivityHit>, S.SearchActivityHit>>,
   NoDrift<ResponseDrift<Partial<SearchEntityHit>, S.SearchEntityHit>>,
@@ -729,18 +694,18 @@ export type Conformance = [
   NoDrift<ResponseDrift<GraphNodeWire, S.GraphNode>>,
   NoDrift<ResponseDrift<GraphEdgeWire, S.GraphEdge>>,
   NoDrift<ResponseDrift<Partial<GraphResponseWire>, S.GraphResponse>>,
-  NoDrift<ResponseDrift<GraphChainStepWire, S.GraphChainStep>>,
-  NoDrift<ResponseDrift<GraphChainWire, S.GraphChain>>,
-  NoDrift<ResponseDrift<Partial<GraphConnectionsResponseWire>, S.GraphConnectionsResponse>>,
+  NoDrift<ResponseDrift<GraphChainStep, S.GraphChainStep>>,
+  NoDrift<ResponseDrift<GraphChain, S.GraphChain>>,
+  NoDrift<ResponseDrift<GraphConnectionsResponse, S.GraphConnectionsResponse>>,
   NoDrift<ResponseDrift<TwoFactorStatus, S.TwoFactorStatusResponse>>,
   NoDrift<ResponseDrift<TwoFactorSetupResult, S.TwoFactorSetupResponse>>,
   NoDrift<ResponseDrift<Partial<RecoveryCodesResult>, S.TwoFactorConfirmResponse>>,
-  NoDrift<ResponseDrift<ContactShareWire, S.ContactShare>>,
+  NoDrift<ResponseDrift<ContactShare, S.ContactShare>>,
   NoDrift<ResponseDrift<ContactShareInput, S.ContactShareInput>>,
-  NoDrift<ResponseDrift<Partial<ContactShareListResponseWire>, S.ContactShareListResponse>>,
+  NoDrift<ResponseDrift<ContactShareListResponse, S.ContactShareListResponse>>,
   NoDrift<ResponseDrift<Partial<UserDirectoryEntry>, SpecUserDirectoryEntry>>,
-  NoDrift<ResponseDrift<SystemEventWire, S.SystemEvent>>,
-  NoDrift<ResponseDrift<Partial<SystemEventsResponseWire>, SpecSystemEventsResponse>>,
+  NoDrift<ResponseDrift<SystemEvent, S.SystemEvent>>,
+  NoDrift<ResponseDrift<SystemEventsResponse, SpecSystemEventsResponse>>,
   NoDrift<ResponseDrift<AuditEventWire, S.AuditEvent>>,
   NoDrift<ResponseDrift<Partial<AuditEventsResponseWire>, SpecAuditEventsResponse>>,
   // Issue #3507: second batch of unpinned modules (API tokens, duplicates,
@@ -750,10 +715,10 @@ export type Conformance = [
   NoDrift<ResponseDrift<ApiTokenCreateResponseWire, S.ApiTokenCreateResponse>>,
   NoDrift<ResponseDrift<ApiTokensListResponseWire, { tokens?: S.ApiTokenResponse[] }>>,
   NoDrift<ResponseDrift<RevokeAllApiTokensResponseWire, { revoked?: number }>>,
-  NoDrift<ResponseDrift<DuplicatePairWire, S.DuplicatePair>>,
+  NoDrift<ResponseDrift<DuplicatePairDTO, S.DuplicatePair>>,
   NoDrift<ResponseDrift<DuplicatePairsResponseWire, S.DuplicatePairsResponse>>,
-  NoDrift<ResponseDrift<ContactMergeFieldConflictWire, S.ContactMergeFieldConflict>>,
-  NoDrift<ResponseDrift<ContactMergeAssociationCountsWire, S.ContactMergeAssociationCounts>>,
+  NoDrift<ResponseDrift<ContactMergeFieldConflict, S.ContactMergeFieldConflict>>,
+  NoDrift<ResponseDrift<ContactMergeAssociationCounts, S.ContactMergeAssociationCounts>>,
   NoDrift<ResponseDrift<ContactMergeResolutionWire, S.ContactMergeResolution>>,
   NoDrift<ResponseDrift<ContactMergePreviewResponseWire, S.ContactMergePreviewResponse>>,
   NoDrift<ResponseDrift<ColumnMappingWire, S.ColumnMapping>>,
@@ -778,7 +743,7 @@ export type Conformance = [
   NoDrift<ResponseDrift<JobRunsResponseWire, { job_runs?: S.JobRun[]; total?: number }>>,
   NoDrift<ResponseDrift<JobRunHealthWire, S.JobRunHealth>>,
   NoDrift<ResponseDrift<JobRunHealthResponseWire, { jobs?: S.JobRunHealth[] }>>,
-  NoDrift<ResponseDrift<NotificationChannelHealthWire, S.NotificationChannelHealth>>,
+  NoDrift<ResponseDrift<NotificationChannelHealth, S.NotificationChannelHealth>>,
   NoDrift<
     ResponseDrift<
       NotificationChannelHealthResponseWire,
@@ -835,7 +800,10 @@ export type EnumConformance = [
   // Audit tokens the web client does not render yet are excluded by name, not
   // widened: any other spec addition still fails this line (see register).
   Assert<
-    SameMembers<AuditEntityType, Exclude<Defined<S.AuditEvent['entity_type']>, 'share_grant'>>
+    SameMembers<
+      AuditEntityType,
+      Exclude<Defined<S.AuditEvent['entity_type']>, 'share_grant' | 'contact_share' | 'device_auth'>
+    >
   >,
   Assert<
     SameMembers<

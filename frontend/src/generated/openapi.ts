@@ -254,7 +254,7 @@ export type ApiTokenResponse = {
   last_used_at?: string | null;
   name?: string;
   revoked_at?: string | null;
-  scope?: string;
+  scope?: 'full' | 'carddav' | 'custom';
   scopes?: ('carddav' | 'caldav' | 'api:read' | 'api:write' | 'mcp')[];
 };
 
@@ -279,7 +279,7 @@ export type AuditEvent = {
   before_snapshot?: string;
   created_at?: string;
   entity_id?: string;
-  entity_type?: 'contact' | 'note' | 'activity' | 'life_event' | 'gift' | 'circle' | 'tag' | 'household' | 'reminder' | 'field_definition' | 'share_grant' | 'user' | 'auth' | 'api_token' | 'feed';
+  entity_type?: 'contact' | 'note' | 'activity' | 'life_event' | 'gift' | 'circle' | 'tag' | 'household' | 'reminder' | 'field_definition' | 'share_grant' | 'contact_share' | 'user' | 'auth' | 'api_token' | 'feed' | 'device_auth';
   hash?: string;
   id?: number;
   operation?: 'create' | 'update' | 'delete' | 'login' | 'login_failed' | 'register' | 'password_change' | 'password_reset' | 'password_reset_requested' | 'totp_enable' | 'totp_disable' | 'recovery_regenerate' | 'revoke' | 'role_change' | 'two_factor_admin_reset' | 'webauthn_register' | 'webauthn_revoke' | 'restore' | 'purge' | 'accept' | 'decline' | 'expire' | 'reconfirm' | 'retire';
@@ -827,39 +827,41 @@ export type ContactMapResponse = {
 };
 
 export type ContactMergeAssociationCounts = {
-  activities?: number;
-  attachments?: number;
-  cadence_policies?: number;
-  circle_memberships?: number;
-  contact_sync_links?: number;
-  data_decay_policies?: number;
-  external_activities?: number;
-  external_identities?: number;
-  field_values?: number;
-  household_memberships?: number;
-  life_event_references?: number;
-  life_events?: number;
-  notes?: number;
-  preferences?: number;
-  reach_out_suggestions?: number;
-  relationship_edges?: number;
-  reminder_completions?: number;
-  reminders?: number;
-  tags?: number;
+  activities: number;
+  attachments: number;
+  cadence_policies: number;
+  circle_memberships: number;
+  contact_sync_links: number;
+  conversation_agenda_items: number;
+  data_decay_policies: number;
+  external_activities: number;
+  external_identities: number;
+  field_values: number;
+  gift_items: number;
+  household_memberships: number;
+  life_event_references: number;
+  life_events: number;
+  notes: number;
+  preferences: number;
+  reach_out_suggestions: number;
+  relationship_edges: number;
+  reminder_completions: number;
+  reminders: number;
+  tags: number;
 };
 
 export type ContactMergeFieldConflict = {
-  field?: string;
-  keeper_value?: string;
-  label?: string;
-  loser_value?: string;
+  field: string;
+  keeper_value: string;
+  label: string;
+  loser_value: string;
 };
 
 export type ContactMergePreviewResponse = {
-  association_counts?: ContactMergeAssociationCounts;
-  keep_id?: number;
-  merge_id?: number;
-  resolution?: ContactMergeResolution;
+  association_counts: ContactMergeAssociationCounts;
+  keep_id: number;
+  merge_id: number;
+  resolution: ContactMergeResolution;
 };
 
 export type ContactMergeRequest = {
@@ -869,15 +871,15 @@ export type ContactMergeRequest = {
 };
 
 export type ContactMergeResolution = {
-  addresses?: ContactAddress[];
-  circles?: string[];
-  conflicts?: ContactMergeFieldConflict[];
-  emails?: ContactEmail[];
-  field_value_conflicts?: ContactMergeFieldConflict[];
-  impps?: ContactIMPP[];
-  phones?: ContactPhone[];
-  resolved_scalars?: Record<string, string>;
-  urls?: ContactURL[];
+  addresses: ContactAddress[];
+  circles: string[];
+  conflicts: ContactMergeFieldConflict[];
+  emails: ContactEmail[];
+  field_value_conflicts: ContactMergeFieldConflict[];
+  impps: ContactIMPP[];
+  phones: ContactPhone[];
+  resolved_scalars: Record<string, string>;
+  urls: ContactURL[];
 };
 
 export type ContactPhone = {
@@ -982,14 +984,14 @@ export type ContactScoreTarget = {
 };
 
 export type ContactShare = {
-  contact_display_name?: string;
-  created_at?: string;
-  from_user_id?: number;
-  id?: string;
+  contact_display_name: string;
+  created_at: string;
+  from_user_id: number;
+  id: string;
   responded_at?: string | null;
-  status?: 'pending' | 'accepted' | 'declined';
-  to_user_id?: number;
-  updated_at?: string;
+  status: 'pending' | 'accepted' | 'declined';
+  to_user_id: number;
+  updated_at: string;
 };
 
 export type ContactShareInput = {
@@ -1000,11 +1002,11 @@ export type ContactShareInput = {
 };
 
 export type ContactShareListResponse = {
-  contact_shares?: ContactShare[];
-  limit?: number;
-  next_cursor?: string;
-  total?: number;
-  usernames?: Record<string, string>;
+  contact_shares: ContactShare[];
+  limit: number;
+  next_cursor: string;
+  total: number;
+  usernames: Record<string, string>;
 };
 
 export type ContactSubscriptionInput = {
@@ -1883,27 +1885,27 @@ export type GrammaticalGender = {
 
 export type GraphChain = {
   deceased?: boolean;
-  depth?: number;
+  depth: number;
   health_band?: 'moss' | 'chanterelle' | 'russula';
   health_score?: number | null;
-  steps?: GraphChainStep[];
-  target_id?: number;
-  target_name?: string;
-  target_vcard_uid?: string;
+  steps: GraphChainStep[];
+  target_id: number;
+  target_name: string;
+  target_vcard_uid: string;
 };
 
 export type GraphChainStep = {
-  contact_id?: number;
-  contact_name?: string;
-  contact_vcard_uid?: string;
-  relation?: string;
+  contact_id: number;
+  contact_name: string;
+  contact_vcard_uid: string;
+  relation: string;
 };
 
 export type GraphConnectionsResponse = {
-  chains?: GraphChain[];
-  depth?: number;
-  from_name?: string;
-  from_vcard_uid?: string;
+  chains: GraphChain[];
+  depth: number;
+  from_name: string;
+  from_vcard_uid: string;
 };
 
 export type GraphEdge = {
@@ -2657,20 +2659,20 @@ export type NoteInput = {
 };
 
 export type NotificationChannelHealth = {
-  attempted_count?: number;
-  channel?: 'email' | 'ntfy' | 'gotify' | 'push';
-  configured?: boolean;
-  consecutive_failures?: number;
-  delivered_count?: number;
-  device_count?: number;
-  enabled_user_count?: number;
-  fcm_configured?: boolean;
-  last_attempt_at?: string | null;
-  last_error?: string;
-  last_failed_at?: string | null;
-  last_sent_at?: string | null;
-  reachable?: boolean;
-  status?: 'unconfigured' | 'no_devices' | 'healthy' | 'failing';
+  attempted_count: number;
+  channel: 'email' | 'ntfy' | 'gotify' | 'push';
+  configured: boolean;
+  consecutive_failures: number;
+  delivered_count: number;
+  device_count: number;
+  enabled_user_count: number;
+  fcm_configured: boolean;
+  last_attempt_at: string | null;
+  last_error: string;
+  last_failed_at: string | null;
+  last_sent_at: string | null;
+  reachable: boolean;
+  status: 'unconfigured' | 'no_devices' | 'healthy' | 'failing';
 };
 
 export type NotificationChannelUserHealth = {
@@ -3203,24 +3205,24 @@ export type SearchActivityHit = {
 };
 
 export type SearchContactHit = {
-  archived?: boolean;
-  birthday?: string;
+  archived: boolean;
+  birthday: string;
   excerpt?: string;
-  firstname?: string;
-  fn?: string;
-  id?: number;
-  lastname?: string;
+  firstname: string;
+  fn: string;
+  id: number;
+  lastname: string;
   matched_field?: string;
   matched_field_sensitivity?: 'normal' | 'private';
   matched_on?: ('name' | 'organization' | 'email' | 'phone' | 'address' | 'custom_field')[];
-  nickname?: string;
-  org?: string;
-  photo?: string;
+  nickname: string;
+  org: string;
+  photo: string;
   photo_thumbnail?: string;
-  primary_email?: string;
-  primary_phone?: string;
+  primary_email: string;
+  primary_phone: string;
   snippet?: string;
-  uid?: string;
+  uid: string;
 };
 
 export type SearchEntityHit = {
@@ -3397,18 +3399,18 @@ export type SyncInfo = {
 };
 
 export type SystemEvent = {
-  component?: string;
-  correlation_id?: string;
-  created_at?: string;
+  component: string;
+  correlation_id: string;
+  created_at: string;
   detail?: string;
   duration_ms?: number | null;
   error?: string;
-  event_type?: 'application_started' | 'application_stopped' | 'migration_started' | 'migration_completed' | 'migration_failed' | 'job_started' | 'job_completed' | 'job_failed' | 'sync_started' | 'sync_completed' | 'sync_failed' | 'notification_sent' | 'notification_failed' | 'backup_completed' | 'backup_failed' | 'restore_test_completed' | 'integration_failed';
-  id?: number;
-  occurred_at?: string;
+  event_type: 'application_started' | 'application_stopped' | 'migration_started' | 'migration_completed' | 'migration_failed' | 'job_started' | 'job_completed' | 'job_failed' | 'sync_started' | 'sync_completed' | 'sync_failed' | 'notification_sent' | 'notification_failed' | 'backup_completed' | 'backup_failed' | 'restore_test_completed' | 'integration_failed';
+  id: number;
+  occurred_at: string;
   operation?: string;
   result?: 'success' | 'failure' | 'skipped';
-  severity?: 'info' | 'warn' | 'error';
+  severity: 'info' | 'warn' | 'error';
   user_id?: number | null;
 };
 
