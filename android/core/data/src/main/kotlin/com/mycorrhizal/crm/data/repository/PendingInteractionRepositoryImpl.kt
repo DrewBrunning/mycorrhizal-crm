@@ -77,6 +77,17 @@ class PendingInteractionRepositoryImpl @Inject constructor(
     override suspend fun clearMatchedContact(id: Long) {
         dao.clearMatchedContact(id)
     }
+
+    override suspend fun recordFailedAttempt(id: Long): Int = database.withTransaction {
+        dao.incrementAttempts(id)
+        dao.attemptsOf(id) ?: 0
+    }
+
+    override suspend fun markFailedPermanently(id: Long) {
+        dao.markFailedPermanently(id)
+    }
+
+    override suspend fun failedPermanentlyCount(): Int = dao.countFailedPermanently()
 }
 
 private fun com.mycorrhizal.crm.data.local.PendingInteraction.toDomain(): DomainPendingInteraction =
@@ -89,7 +100,9 @@ private fun com.mycorrhizal.crm.data.local.PendingInteraction.toDomain(): Domain
         matchedContactId = matchedContactId,
         synced = synced,
         syncedAt = syncedAt,
-        idempotencyKey = idempotencyKey
+        idempotencyKey = idempotencyKey,
+        attempts = attempts,
+        failedPermanently = failedPermanently
     )
 
 private fun DomainPendingInteraction.toEntity(): com.mycorrhizal.crm.data.local.PendingInteraction =
@@ -102,5 +115,7 @@ private fun DomainPendingInteraction.toEntity(): com.mycorrhizal.crm.data.local.
         matchedContactId = matchedContactId,
         synced = synced,
         syncedAt = syncedAt,
-        idempotencyKey = idempotencyKey ?: UUID.randomUUID().toString()
+        idempotencyKey = idempotencyKey ?: UUID.randomUUID().toString(),
+        attempts = attempts,
+        failedPermanently = failedPermanently
     )

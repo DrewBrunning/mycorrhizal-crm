@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -34,5 +35,15 @@ data class PendingInteraction(
     val synced: Boolean = false,
     val syncedAt: String? = null,
     /** CON-04/ADR-0010 retry key (v17); null only pre-backfill. */
-    val idempotencyKey: String? = null
+    val idempotencyKey: String? = null,
+    /**
+     * Issue #3454: failed 5xx sync attempts so far. Connectivity failures do not count; a row
+     * that reaches [com.mycorrhizal.crm.domain.repository.OUTBOX_MAX_ATTEMPTS] is parked.
+     */
+    @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
+    /**
+     * Issue #3454: the server will never accept this row (a 400/422, or too many 5xx attempts).
+     * It stays unsynced but leaves the retry queue, so it cannot be retried forever.
+     */
+    @ColumnInfo(defaultValue = "0") val failedPermanently: Boolean = false
 )

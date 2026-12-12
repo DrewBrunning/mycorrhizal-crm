@@ -321,4 +321,26 @@ class PendingInteractionRepositoryImplTest {
 
         assertEquals(OUTBOX_UNSYNCED_CAP, db.pendingInteractionDao().countUnsynced())
     }
+
+    @Test
+    fun `recordFailedAttempt counts each failure and returns the running total`() = runRepoTest {
+        repository.record(PendingInteraction(timestampMillis = 1, kind = "call", phoneNumber = "1"))
+        val id = repository.unsynced().single().id
+
+        assertEquals(1, repository.recordFailedAttempt(id))
+        assertEquals(2, repository.recordFailedAttempt(id))
+        assertEquals(2, repository.unsynced().single().attempts)
+    }
+
+    @Test
+    fun `a row marked failed permanently leaves the unsynced queue and is counted`() = runRepoTest {
+        repository.record(PendingInteraction(timestampMillis = 1, kind = "call", phoneNumber = "1"))
+        repository.record(PendingInteraction(timestampMillis = 2, kind = "call", phoneNumber = "2"))
+        val poison = repository.unsynced().first().id
+
+        repository.markFailedPermanently(poison)
+
+        assertEquals(listOf("2"), repository.unsynced().map { it.phoneNumber })
+        assertEquals(1, repository.failedPermanentlyCount())
+    }
 }

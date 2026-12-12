@@ -276,11 +276,14 @@ class InteractionSyncWorkerLogicTest {
         coEvery { apiClient.createActivity(any(), "key-8") } returns
             Result.failure(ApiError.Client(400, "bad request"))
         coEvery { pendingRepo.deleteSynced() } returns Unit
+        coEvery { pendingRepo.markFailedPermanently(8) } returns Unit
 
         worker().doWork()
 
         coVerify(exactly = 0) { pendingRepo.clearMatchedContact(8) }
         coVerify(exactly = 0) { pendingRepo.markSynced(8, any()) }
+        // Issue #3454: a 400 is permanent, so the row is parked instead of retried forever.
+        coVerify(exactly = 1) { pendingRepo.markFailedPermanently(8) }
     }
 
     @Test

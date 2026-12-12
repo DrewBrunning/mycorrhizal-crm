@@ -9,14 +9,30 @@ interface PendingInteractionDao {
     @Insert
     suspend fun insert(interaction: PendingInteraction): Long
 
-    @Query("SELECT * FROM pending_interactions WHERE synced = 0 ORDER BY timestampMillis ASC")
+    @Query(
+        "SELECT * FROM pending_interactions WHERE synced = 0 AND failedPermanently = 0 ORDER BY timestampMillis ASC"
+    )
     suspend fun getUnsynced(): List<PendingInteraction>
 
     @Query("UPDATE pending_interactions SET synced = 1, syncedAt = :syncedAt WHERE id = :id")
     suspend fun markSynced(id: Long, syncedAt: String)
 
-    @Query("SELECT COUNT(*) FROM pending_interactions WHERE synced = 0")
+    @Query("SELECT COUNT(*) FROM pending_interactions WHERE synced = 0 AND failedPermanently = 0")
     suspend fun countUnsynced(): Int
+
+    /** Issue #3454: counts one more failed 5xx attempt on the row. */
+    @Query("UPDATE pending_interactions SET attempts = attempts + 1 WHERE id = :id")
+    suspend fun incrementAttempts(id: Long)
+
+    @Query("SELECT attempts FROM pending_interactions WHERE id = :id")
+    suspend fun attemptsOf(id: Long): Int?
+
+    /** Issue #3454: parks a row the server will never accept; it leaves [getUnsynced]. */
+    @Query("UPDATE pending_interactions SET failedPermanently = 1 WHERE id = :id")
+    suspend fun markFailedPermanently(id: Long)
+
+    @Query("SELECT COUNT(*) FROM pending_interactions WHERE synced = 0 AND failedPermanently = 1")
+    suspend fun countFailedPermanently(): Int
 
     @Query("DELETE FROM pending_interactions WHERE synced = 1")
     suspend fun deleteSynced()

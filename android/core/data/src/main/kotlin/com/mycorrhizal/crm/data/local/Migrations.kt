@@ -170,11 +170,29 @@ val MIGRATION_19_20: Migration = object : Migration(startVersion = 19, endVersio
 }
 
 /**
+ * Issue #3454: `pending_interactions` gains `attempts` and `failedPermanently` so a row the
+ * server rejects for good (400/422) or that keeps failing with a 5xx can be parked instead of
+ * retried forever. Existing rows get 0/0 and keep syncing as before. Hand-written for the same
+ * reason as every migration since 13: the destructive fallback drops `pending_interactions`.
+ */
+val MIGRATION_20_21: Migration = object : Migration(startVersion = 20, endVersion = 21) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "ALTER TABLE `pending_interactions` ADD COLUMN `attempts` INTEGER NOT NULL DEFAULT 0"
+        )
+        connection.execSQL(
+            "ALTER TABLE `pending_interactions` ADD COLUMN `failedPermanently` " +
+                "INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+}
+
+/**
  * The [AppDatabase] schema version. A `const val` (rather than a bare `18` in the `@Database`
  * annotation) so [MigrationVersionCoverageTest] can read the exact same value the annotation
  * compiles with, instead of a second, independently-maintained copy of the number.
  */
-const val CURRENT_VERSION: Int = 20
+const val CURRENT_VERSION: Int = 21
 
 /**
  * Issue #480: the lowest [AppDatabase] version this repo has any evidence of shipping.
@@ -199,7 +217,8 @@ val REGISTERED_MIGRATIONS: List<Migration> = listOf(
     MIGRATION_16_17,
     MIGRATION_17_18,
     MIGRATION_18_19,
-    MIGRATION_19_20
+    MIGRATION_19_20,
+    MIGRATION_20_21
 )
 
 /**

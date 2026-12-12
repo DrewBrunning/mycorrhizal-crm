@@ -17,6 +17,7 @@ import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
@@ -78,6 +79,8 @@ data class SettingsUiState(
     val includeUnknownNumbers: Boolean = false,
     /** Issue #1029: local-only count of interactions the capture policy dropped. */
     val filteredUnknownCount: Int = 0,
+    /** Issue #3454: outbox rows the server rejected for good; shown in Settings > Tracking. */
+    val failedOutboxCount: Int = 0,
     val themePreference: String = AppSettingsRepository.THEME_SYSTEM,
     val themeId: String = AppSettingsRepository.THEME_ID_DEFAULT,
     val isChangingPassword: Boolean = false,
@@ -130,6 +133,7 @@ sealed interface SettingsEvent {
 class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val trackingSettings: TrackingSettingsRepository,
+    private val pendingInteractions: PendingInteractionRepository,
     private val appSettings: AppSettingsRepository,
     private val localAuthSettings: LocalAuthSettingsRepository,
     private val localAuthCapabilities: LocalAuthCapabilities,
@@ -259,7 +263,8 @@ class SettingsViewModel @Inject constructor(
                     // diagnostics counter are plain reads (not flows), refreshed
                     // with the rest of the tracking state.
                     includeUnknownNumbers = trackingSettings.includeUnknownNumbers(),
-                    filteredUnknownCount = trackingSettings.filteredUnknownCount()
+                    filteredUnknownCount = trackingSettings.filteredUnknownCount(),
+                    failedOutboxCount = pendingInteractions.failedPermanentlyCount()
                 )
             }
         }
