@@ -4502,6 +4502,7 @@
       "attachment_file_missing": "Keine Datei hochgeladen",
       "attachment_file_too_large": "Datei zu groß. Die maximale Größe ist {{max_mb}} MB",
       "attachment_invalid_id": "Ungültige Anhang-ID",
+      "attachment_metadata_strip_failed": "Standort- und Kameradaten des Fotos konnten nicht entfernt werden. Speichern oder exportieren Sie das Bild erneut und laden Sie es noch einmal hoch",
       "attachment_unsupported_type": "SVG- und HTML-Dateien werden nicht unterstützt",
       "audit_event_past_retention": "Dieses Audit-Ereignis liegt außerhalb der Aufbewahrungsfrist und kann nicht mehr rückgängig gemacht werden",
       "audit_undo_entity_unsupported": "Rückgängig machen wird für {{entity_type}} nicht unterstützt",

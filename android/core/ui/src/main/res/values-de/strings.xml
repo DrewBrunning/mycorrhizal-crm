@@ -3640,6 +3640,7 @@
     <string name="error_reason_attachment_file_missing">Keine Datei hochgeladen</string>
     <string name="error_reason_attachment_file_too_large">Datei zu groß. Die maximale Größe ist %1$s MB</string>
     <string name="error_reason_attachment_invalid_id">Ungültige Anhang-ID</string>
+    <string name="error_reason_attachment_metadata_strip_failed">Standort- und Kameradaten des Fotos konnten nicht entfernt werden. Speichern oder exportieren Sie das Bild erneut und laden Sie es noch einmal hoch</string>
     <string name="error_reason_attachment_unsupported_type">SVG- und HTML-Dateien werden nicht unterstützt</string>
     <string name="error_reason_audit_event_past_retention">Dieses Audit-Ereignis liegt außerhalb der Aufbewahrungsfrist und kann nicht mehr rückgängig gemacht werden</string>
     <string name="error_reason_audit_undo_entity_unsupported">Rückgängig machen wird für %1$s nicht unterstützt</string>

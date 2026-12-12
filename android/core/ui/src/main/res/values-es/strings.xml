@@ -3770,6 +3770,7 @@
     <string name="error_reason_attachment_file_missing">No se ha subido ningún archivo</string>
     <string name="error_reason_attachment_file_too_large">Archivo demasiado grande. El tamaño máximo es %1$s MB</string>
     <string name="error_reason_attachment_invalid_id">ID de adjunto no válido</string>
+    <string name="error_reason_attachment_metadata_strip_failed">No se pudieron eliminar los datos de ubicación y de cámara de la foto. Vuelve a guardar o exportar la imagen y súbela de nuevo</string>
     <string name="error_reason_attachment_unsupported_type">No se admiten archivos SVG ni HTML</string>
     <string name="error_reason_audit_event_past_retention">Este evento de auditoría está fuera de su periodo de retención y ya no se puede deshacer</string>
     <string name="error_reason_audit_undo_entity_unsupported">deshacer no es compatible con %1$s</string>

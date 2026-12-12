@@ -3770,6 +3770,7 @@
     <string name="error_reason_attachment_file_missing">Nessun file caricato</string>
     <string name="error_reason_attachment_file_too_large">File troppo grande. La dimensione massima è %1$s MB</string>
     <string name="error_reason_attachment_invalid_id">ID allegato non valido</string>
+    <string name="error_reason_attachment_metadata_strip_failed">Non è stato possibile rimuovere i dati di posizione e della fotocamera dalla foto. Salva o esporta di nuovo l\'immagine e caricala ancora</string>
     <string name="error_reason_attachment_unsupported_type">I file SVG e HTML non sono supportati</string>
     <string name="error_reason_audit_event_past_retention">Questo evento di audit ha superato il periodo di conservazione e non può più essere annullato</string>
     <string name="error_reason_audit_undo_entity_unsupported">l’annullamento non è supportato per %1$s</string>

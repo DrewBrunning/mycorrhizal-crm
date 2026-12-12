@@ -381,6 +381,7 @@ object ErrorReasonCode {
     const val ATTACHMENT_FILE_MISSING = "attachment_file_missing"
     const val ATTACHMENT_FILE_TOO_LARGE = "attachment_file_too_large"
     const val ATTACHMENT_INVALID_ID = "attachment_invalid_id"
+    const val ATTACHMENT_METADATA_STRIP_FAILED = "attachment_metadata_strip_failed"
     const val ATTACHMENT_UNSUPPORTED_TYPE = "attachment_unsupported_type"
     const val AUDIT_EVENT_PAST_RETENTION = "audit_event_past_retention"
     const val AUDIT_UNDO_ENTITY_UNSUPPORTED = "audit_undo_entity_unsupported"

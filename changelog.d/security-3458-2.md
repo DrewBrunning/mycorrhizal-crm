@@ -1,0 +1,1 @@
+- **Photos whose location data cannot be removed are now refused** ([#3458](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3458)): attaching a damaged JPEG that still carries camera and GPS (EXIF) data now fails with a clear message instead of storing the location data. Re-saving or re-exporting the image fixes it.
