@@ -70,9 +70,9 @@ const (
 	// include_sensitive is true (the REST ?include_sensitive=true contract).
 	// For a write tool it governs the response projection only (ADR 0047 s3).
 	MCPSensitivityOptIn MCPSensitivityPolicy = "opt_in"
-	// MCPSensitivityPrivateCeiling: the output never contains secret data and
-	// contains private data only when the token scope allows it. There is no
-	// include_sensitive input; the ceiling is derived from the credential.
+	// MCPSensitivityPrivateCeiling: the output never contains secret data;
+	// private data is included only when the input's include_sensitive is true
+	// (it raises the ceiling to private, never to secret).
 	MCPSensitivityPrivateCeiling MCPSensitivityPolicy = "private_ceiling"
 )
 

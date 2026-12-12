@@ -16,7 +16,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Cropper, { type Area } from 'react-easy-crop';
 import { useTranslation } from 'react-i18next';
 import { API_BASE_URL, apiFetch } from '../api/client';
@@ -97,6 +97,31 @@ function createImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+// True when a paste landed in something the user is typing into; those keep
+// the browser's normal paste.
+function isEditableTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.closest('input, textarea, select') !== null)
+  );
+}
+
+// The first image on the clipboard. Files come first; some browsers expose a
+// screenshot only as a file-kind item, so those are the fallback.
+function firstClipboardImage(data: DataTransfer | null): File | null {
+  if (!data) return null;
+  for (const file of Array.from(data.files ?? [])) {
+    if (file.type.startsWith('image/')) return file;
+  }
+  for (const item of Array.from(data.items ?? [])) {
+    if (item.kind === 'file' && item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (file) return file;
+    }
+  }
+  return null;
+}
+
 export default function ProfilePictureUploadDialog({
   open,
   onClose,
@@ -120,10 +145,9 @@ export default function ProfilePictureUploadDialog({
     setCroppedAreaPixels(croppedAreaPixels);
   }, []);
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
+  // The one entry into the decode -> crop -> upload path for a local file:
+  // the file input and a clipboard paste (issue #3442) both land here.
+  const loadFile = (file: File) => {
     setError(null);
 
     // Validate file type
@@ -146,6 +170,33 @@ export default function ProfilePictureUploadDialog({
     });
     reader.readAsDataURL(file);
   };
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    loadFile(file);
+  };
+
+  // Issue #3442: paste a screenshot / copied image straight into the dialog.
+  // Registered on the document (the dialog has no single focus target) only
+  // while the dialog is open and the Immich picker is not on top. Text-only
+  // pastes and non-image files are ignored untouched, and a paste inside any
+  // editable control (the URL field) keeps its normal behaviour. The latest
+  // loadFile is kept in a ref so the listener is not re-bound every render.
+  const loadFileRef = useRef(loadFile);
+  loadFileRef.current = loadFile;
+  useEffect(() => {
+    if (!open || immichPickerOpen) return;
+    const onPaste = (event: ClipboardEvent) => {
+      if (event.defaultPrevented || isEditableTarget(event.target)) return;
+      const file = firstClipboardImage(event.clipboardData);
+      if (!file) return;
+      event.preventDefault();
+      loadFileRef.current(file);
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [open, immichPickerOpen]);
 
   const handleFetchFromUrl = async () => {
     if (!imageUrl.trim()) return;
@@ -285,6 +336,14 @@ export default function ProfilePictureUploadDialog({
                 }}
               >
                 {t('profilePicture.dragOrClick')}
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
+                {t('profilePicture.pasteHint')}
               </Typography>
             </Box>
 

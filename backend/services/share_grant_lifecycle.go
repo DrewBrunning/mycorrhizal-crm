@@ -152,7 +152,7 @@ func RunShareGrantLifecycleScheduled(db *gorm.DB, cfg config.Config) (int, error
 	ctx := logger.JobContext(models.JobNameShareGrantLifecycle)
 	acquired, err := acquireJobLock(db, models.JobNameShareGrantLifecycle, shareGrantLifecycleMinInterval)
 	if err != nil {
-		return 0, err // # pragma: no cover — acquireJobLock never returns an error (job_lock.go returns err == nil, nil)
+		return 0, err // # pragma: no cover — this branch only propagates the error whose acquireJobLock cases are covered in job_lock_test.go
 	}
 	if !acquired {
 		return 0, ErrJobSkipped

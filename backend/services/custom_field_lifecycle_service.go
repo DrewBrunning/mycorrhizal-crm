@@ -110,16 +110,6 @@ func (s *CustomFieldService) Update(ctx context.Context, userID uint, id string,
 	}
 	// Key is the stable machine name and is deliberately never assigned.
 
-	valueCount, countErr := fieldValueCount(db, def.ID)
-	if countErr != nil {
-		return nil, apperrors.ErrDatabase("Failed to count field values").WithError(countErr)
-	}
-	if valueCount > 0 && (input.Type != def.Type || input.Constraints.Multi != def.Constraints.Multi) {
-		return nil, apperrors.ErrInvalidInput("type", "a field definition's type and multi setting cannot be changed once values exist").
-			WithReason(apperrors.ReasonContactFieldDefinitionShapeImmutable, nil).
-			WithDetails("value_count", valueCount)
-	}
-
 	updated := *def
 	updated.Label = input.Label
 	updated.Type = input.Type
@@ -134,19 +124,36 @@ func (s *CustomFieldService) Update(ctx context.Context, userID uint, id string,
 		updated.Group = trimmedGroup(input.Group)
 	}
 
-	if err := revalidateFieldValues(db, updated); err != nil {
-		return nil, err
-	}
-
 	before := *def
+	// The value count, shape check and revalidation run in the same
+	// transaction as the save, so a value written concurrently cannot slip
+	// between the check and the save (issue #3410; _txlock=immediate takes the
+	// write lock at BEGIN, backend trap 9). Refusals are typed AppErrors
+	// returned from the closure and unwrapped below (trap 8).
 	txErr := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(&updated).Error; err != nil {
+		valueCount, countErr := fieldValueCount(tx, def.ID)
+		if countErr != nil {
+			return apperrors.ErrDatabase("Failed to count field values").WithError(countErr)
+		}
+		if valueCount > 0 && (input.Type != def.Type || input.Constraints.Multi != def.Constraints.Multi) {
+			return apperrors.ErrInvalidInput("type", "a field definition's type and multi setting cannot be changed once values exist").
+				WithReason(apperrors.ReasonContactFieldDefinitionShapeImmutable, nil).
+				WithDetails("value_count", valueCount)
+		}
+		if err := revalidateFieldValues(tx, updated); err != nil {
 			return err
+		}
+		if err := tx.Save(&updated).Error; err != nil {
+			return apperrors.ErrDatabase("Failed to save field definition").WithError(err)
 		}
 		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, updated.ID, models.AuditOpUpdate, userID, &before)
 		return nil
 	})
 	if txErr != nil {
+		var ae *apperrors.AppError
+		if errors.As(txErr, &ae) {
+			return nil, ae
+		}
 		return nil, apperrors.ErrDatabase("Failed to save field definition").WithError(txErr)
 	}
 	return &updated, nil
@@ -172,9 +179,7 @@ func (s *CustomFieldService) Retire(ctx context.Context, userID uint, id string)
 			return err
 		}
 		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpRetire, userID, &before)
-		retired := *def
-		retired.RetiredAt = &retiredAt
-		return reindexFieldDefinition(ctx, tx, retired)
+		return nil
 	})
 	if txErr != nil {
 		return nil, apperrors.ErrDatabase("Failed to retire field definition").WithError(txErr)
@@ -206,10 +211,7 @@ func (s *CustomFieldService) Restore(ctx context.Context, userID uint, id string
 			return err
 		}
 		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpRestore, userID, &before)
-		restored := *def
-		restored.RetiredAt = nil
-		restored.Position = position
-		return reindexFieldDefinition(ctx, tx, restored)
+		return nil
 	})
 	if txErr != nil {
 		return nil, apperrors.ErrDatabase("Failed to restore field definition").WithError(txErr)

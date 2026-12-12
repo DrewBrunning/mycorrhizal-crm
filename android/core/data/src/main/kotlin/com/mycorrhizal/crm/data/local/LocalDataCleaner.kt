@@ -16,8 +16,9 @@ import kotlinx.coroutines.withContext
  * data outside the (now encrypted) database.
  *
  * The not-yet-synced `pending_interactions` outbox is intentionally cleared
- * here too: ending a session is an explicit hand-over of the device, and the
- * privacy wipe takes precedence over that rebuildable-from-phone-metadata data.
+ * by [clear] too: an explicit sign-out is a hand-over of the device, and the
+ * privacy wipe takes precedence. A session EXPIRY is not a hand-over, so
+ * [clearKeepingOutbox] (issue #3453) keeps the owner-tagged rows.
  */
 class LocalDataCleaner(
     private val context: Context,
@@ -30,6 +31,24 @@ class LocalDataCleaner(
             // Issue #2065: quiesce cache writers — see CacheSessionGuard.
             guard.wipe {
                 database.clearAllTables()
+                context.cacheDir.deleteRecursively()
+            }
+        }
+    }
+
+    /**
+     * Issue #3453: an EXPIRED session keeps the owner-tagged unsynced outbox
+     * (and, untouched here, the call/SMS watermarks) so queued interactions are
+     * not lost; everything else is wiped as in [clear]. Rows are re-inserted
+     * with their ids, so the `device:<id>` external ref and the idempotency key
+     * stay stable and a later flush cannot duplicate a server activity.
+     */
+    override suspend fun clearKeepingOutbox() {
+        withContext(Dispatchers.IO) {
+            guard.wipe {
+                val retained = database.pendingInteractionDao().getAllUnsynced()
+                database.clearAllTables()
+                retained.forEach { database.pendingInteractionDao().insert(it) }
                 context.cacheDir.deleteRecursively()
             }
         }

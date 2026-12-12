@@ -1548,6 +1548,7 @@
     "title": "Profilbild hochladen",
     "selectImage": "Bild auswählen",
     "dragOrClick": "Klicken zum Durchsuchen oder per Drag & Drop",
+    "pasteHint": "Sie können auch ein Bild aus der Zwischenablage einfügen",
     "changeImage": "Bild ändern",
     "zoom": "Zoom",
     "uploading": "Hochladen...",

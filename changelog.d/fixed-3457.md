@@ -1,0 +1,1 @@
+- **Scheduled jobs no longer fail silently or start twice** ([#3457](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3457)): a database error taking a job lock is now reported as a failed run, long jobs keep their lock so another instance cannot start them again, and the integrity check covers the custom-field search index.

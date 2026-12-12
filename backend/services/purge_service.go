@@ -315,7 +315,7 @@ func PurgeSoftDeletedRows(db *gorm.DB, cfg config.Config) error {
 // last_run_at untouched so job_stopped can detect a purge that keeps failing.
 func PurgeDeletedRows(db *gorm.DB, cfg config.Config) (err error) {
 	acquired, lockErr := acquireJobLock(db, models.JobNamePurgeDeleted, purgeMinInterval)
-	if lockErr != nil { // # pragma: no cover — acquireJobLock never returns an error (job_lock.go returns err == nil, nil)
+	if lockErr != nil { // # pragma: no cover — this branch only propagates the error whose acquireJobLock cases are covered in job_lock_test.go
 		logger.Error().Err(lockErr).Msg("purge: failed to check job lock") // # pragma: no cover — see the comment above
 		return lockErr                                                     // # pragma: no cover — see the comment above
 	}

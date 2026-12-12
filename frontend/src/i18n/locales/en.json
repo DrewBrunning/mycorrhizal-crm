@@ -1588,6 +1588,7 @@
     "title": "Upload Profile Picture",
     "selectImage": "Select an image",
     "dragOrClick": "Click to browse or drag and drop",
+    "pasteHint": "You can also paste an image from the clipboard",
     "changeImage": "Change image",
     "zoom": "Zoom",
     "uploading": "Uploading...",
