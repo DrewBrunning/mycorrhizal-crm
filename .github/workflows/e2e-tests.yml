@@ -366,6 +366,25 @@ jobs:
           path: frontend/test-results/
           retention-days: 7
 
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
+
       # Issue #1474: a green run can hide a misbehaving server (#1471 shipped
       # 698 FK-failing audit WARN lines inside one). Fail on any warn/error
       # server log line that is not in the reason-bearing allowlist
@@ -608,6 +627,25 @@ jobs:
           name: test-results-prod-defaults
           path: frontend/test-results/
           retention-days: 7
+
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces-prod-defaults
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -933,6 +971,25 @@ jobs:
           path: frontend/test-results/
           retention-days: 7
 
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces-webkit
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Show container logs on failure
         if: failure()
         run: |
@@ -1107,6 +1164,25 @@ jobs:
           path: frontend/test-results/
           retention-days: 7
 
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces-firefox
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Show container logs on failure
         if: failure()
         run: |
@@ -1264,6 +1340,25 @@ jobs:
           name: test-results-a11y-sweep
           path: frontend/test-results/
           retention-days: 7
+
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces-a11y-sweep
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Show container logs on failure
         if: failure()
@@ -1441,6 +1536,25 @@ jobs:
           name: test-results-firefox-full
           path: frontend/test-results/
           retention-days: 7
+
+      # Issue #3676: the failed FIRST attempt of a test that passed on retry
+      # (a flake) leaves a trace + error-context + screenshot under
+      # test-results/. The step above only uploads when the job fails, so
+      # stage and upload that evidence from green runs too. Inspect with
+      # `npx playwright show-trace <dir>/trace.zip`.
+      - name: Stage flaky-test traces
+        if: always()
+        working-directory: frontend
+        run: bash ../.github/scripts/stage-flaky-traces.sh flaky-traces 150
+
+      - name: Upload flaky-test traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: flaky-traces-firefox-full
+          path: frontend/flaky-traces/
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Show container logs on failure
         if: failure()

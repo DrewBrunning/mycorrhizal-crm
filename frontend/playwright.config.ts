@@ -58,8 +58,12 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:7300',
 
-    // Collect trace when retrying the failed test
-    trace: 'on-first-retry',
+    // Issue #3676: record the FIRST attempt and keep its trace only when it
+    // fails -- including when the retry then passes (a flake). `on-first-retry`
+    // only ever recorded the passing retry, so a flaky first attempt left no
+    // evidence. Passing tests write no trace. e2e-tests.yml uploads these
+    // from green runs too (artifact `flaky-traces-*`).
+    trace: 'retain-on-first-failure',
 
     screenshot: 'only-on-failure',
     video: 'on-first-retry',

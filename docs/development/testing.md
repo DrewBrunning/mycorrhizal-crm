@@ -1725,6 +1725,25 @@ count or timeout is not a resolution. Events at or before an issue's close time
 do not count towards re-opening it, so a closed issue is not undone by the
 same events still inside the window; a recurrence opens a fresh one.
 
+**Flaky traces (issue #3676).** The ledger says *which* test flaked; the
+evidence of *why* is the first attempt. Playwright runs with
+`trace: 'retain-on-first-failure'`, so a failed first attempt keeps its
+`trace.zip` (plus `error-context.md` and the failure screenshot) even when the
+retry passes; passing tests write no trace. Every `e2e-tests.yml` job that uses
+`playwright.config.ts` stages those files with
+`.github/scripts/stage-flaky-traces.sh` (150 MB cap on the zips) and uploads
+them as `flaky-traces[-<job>]` on green and red runs alike, 7-day retention
+(`flaky-traces` for the main `e2e` job). To open one: download the artifact
+from the run page, then
+
+```bash
+npx playwright show-trace flaky-traces/<test-dir>/trace.zip
+```
+
+The `-retry1` sibling directory is the passing retry, for comparison. The
+nightly `schedule` run has no retries, so its failures land in the existing
+`test-results` artifact instead.
+
 **Advisory.** The ledger never fails a PR and is not a required check. Its own
 failures (API outage, missing artifacts) are warnings in the log; a red
 `flake-ledger.yml` run is reported by `nightly-failure-alert.yml` like any
