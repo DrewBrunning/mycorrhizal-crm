@@ -262,6 +262,18 @@ class PendingInteractionRepositoryImplTest {
             assertEquals("deleteSynced must remove the row markSynced flipped", 0, totalRows)
         }
 
+    @Test
+    fun `parking a row nested in a caller's transaction completes without the DAO suspending`() =
+        runRepoTest {
+            db.withTransaction { repository.record(interaction(1000L)) }
+            val id = repository.unsynced().single().id
+
+            db.withTransaction { repository.markFailedPermanently(id) }
+
+            assertTrue(repository.unsynced().isEmpty())
+            assertEquals(1, repository.failedPermanentlyCount())
+        }
+
     // --- Issue #721: recordIfNew exact-match dedupe --------------------------
 
     @Test
