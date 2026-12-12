@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.network
 
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -10,6 +11,12 @@ import okhttp3.Response
  * 5xx responses with exponential backoff. Non-idempotent requests (POST) are
  * never retried to avoid duplicating server side effects. Interceptors are
  * synchronous, so backoff uses a blocking sleep.
+ *
+ * A request carrying `If-Match` is never retried: a write that committed and then
+ * lost its response would be replayed with a stale precondition and surface as a
+ * 412 conflict on the user's own write. A cancelled call and an interrupted
+ * thread stop immediately, and 429 is never retried (it is not a 5xx; the caller
+ * decides how to back off).
  */
 class RetryInterceptor(private val maxRetries: Int = 3, private val baseDelayMs: Long = 500) :
     Interceptor {
@@ -18,13 +25,15 @@ class RetryInterceptor(private val maxRetries: Int = 3, private val baseDelayMs:
         var attempt = 0
         while (true) {
             val request = chain.request()
-            val idempotent = request.method in IDEMPOTENT_METHODS
+            val idempotent = request.method in IDEMPOTENT_METHODS &&
+                request.header("If-Match") == null
 
             try {
                 val response = chain.proceed(request)
                 val retryable = idempotent &&
                     attempt < maxRetries &&
-                    response.code in 500..599
+                    response.code in 500..599 &&
+                    !chain.call().isCanceled()
                 if (retryable) {
                     response.close()
                     attempt++
@@ -33,7 +42,7 @@ class RetryInterceptor(private val maxRetries: Int = 3, private val baseDelayMs:
                 }
                 return response
             } catch (e: IOException) {
-                if (attempt >= maxRetries || !idempotent) throw e
+                if (attempt >= maxRetries || !idempotent || chain.call().isCanceled()) throw e
                 attempt++
                 sleep(backoffMillis(attempt))
             }
@@ -45,8 +54,9 @@ class RetryInterceptor(private val maxRetries: Int = 3, private val baseDelayMs:
     private fun sleep(millis: Long) {
         try {
             TimeUnit.MILLISECONDS.sleep(millis)
-        } catch (_: InterruptedException) {
+        } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
+            throw InterruptedIOException("Retry backoff interrupted").apply { initCause(e) }
         }
     }
 

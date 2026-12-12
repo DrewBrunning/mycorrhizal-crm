@@ -111,4 +111,99 @@ class RetryInterceptorTest {
 
         assertEquals(1 + 2, attempts.get())
     }
+
+    @Test
+    fun `does not retry a PUT carrying If-Match on 502`() {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 2, baseDelayMs = 1)).build()
+        server.enqueue(MockResponse().setResponseCode(502))
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        val response = client.newCall(
+            Request.Builder().url(server.url("/x")).header("If-Match", "\"v1\"")
+                .put("{}".toRequestBody()).build()
+        ).execute()
+
+        assertEquals(502, response.code)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `retries a DELETE without If-Match on 500`() {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 2, baseDelayMs = 1)).build()
+        server.enqueue(MockResponse().setResponseCode(500))
+        server.enqueue(MockResponse().setResponseCode(204))
+
+        val response = client.newCall(
+            Request.Builder().url(server.url("/x")).delete().build()
+        ).execute()
+
+        assertEquals(204, response.code)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `does not retry a 429`() {
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 2, baseDelayMs = 1)).build()
+        server.enqueue(MockResponse().setResponseCode(429))
+        server.enqueue(MockResponse().setResponseCode(200))
+
+        val response = client.newCall(Request.Builder().url(server.url("/x")).build()).execute()
+
+        assertEquals(429, response.code)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `does not retry a cancelled call after a failure`() {
+        val attempts = AtomicInteger()
+        lateinit var call: okhttp3.Call
+        // Behind RetryInterceptor: counts attempts, cancels the call and fails like a dropped socket.
+        val thrower = Interceptor { chain ->
+            attempts.incrementAndGet()
+            call.cancel()
+            throw IOException("Canceled")
+        }
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 3, baseDelayMs = 1))
+            .addInterceptor(thrower)
+            .build()
+        call = client.newCall(Request.Builder().url(server.url("/x")).build())
+
+        try {
+            call.execute()
+            fail("expected an IOException")
+        } catch (_: IOException) {
+            // expected
+        }
+
+        assertEquals(1, attempts.get())
+    }
+
+    @Test
+    fun `stops retrying when the thread is interrupted during backoff`() {
+        val attempts = AtomicInteger()
+        val thrower = Interceptor {
+            attempts.incrementAndGet()
+            throw IOException("boom")
+        }
+        val client = OkHttpClient.Builder()
+            .addInterceptor(RetryInterceptor(maxRetries = 3, baseDelayMs = 10_000))
+            .addInterceptor(thrower)
+            .build()
+
+        Thread.currentThread().interrupt()
+        try {
+            client.newCall(Request.Builder().url(server.url("/x")).build()).execute()
+            fail("expected an IOException")
+        } catch (_: IOException) {
+            // expected
+        } finally {
+            Thread.interrupted() // clear the flag for later tests
+        }
+
+        assertEquals(1, attempts.get())
+    }
 }
