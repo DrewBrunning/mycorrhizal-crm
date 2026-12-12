@@ -235,3 +235,45 @@ func TestStripImageMetadata_Dispatch(t *testing.T) {
 		assert.ErrorIs(t, err, ErrMetadataStripFailed)
 	})
 }
+
+// The fail-closed test is "an APP1 marker + length + Exif signature exists
+// anywhere", not a bare substring match.
+func TestContainsExifAPP1(t *testing.T) {
+	t.Parallel()
+	sig := []byte("Exif\x00\x00")
+
+	assert.False(t, containsExifAPP1([]byte("no signature at all")))
+	assert.False(t, containsExifAPP1(append([]byte("text mentions "), sig...)), "the bare signature without an APP1 marker is not metadata")
+	assert.True(t, containsExifAPP1(append([]byte{0xFF, 0xE1, 0x00, 0x10}, sig...)))
+
+	// A decoy first, the real APP1 later: the scan must keep looking.
+	data := append(append([]byte("decoy "), sig...), 0x00, 0x01)
+	data = append(data, 0xFF, 0xE1, 0x00, 0x10)
+	data = append(data, sig...)
+	assert.True(t, containsExifAPP1(data))
+	assert.False(t, containsExifAPP1(append(append([]byte("decoy "), sig...), append([]byte(" and again "), sig...)...)))
+}
+
+func TestStripJPEGExif_StructuralFailuresWithoutExifPassThrough(t *testing.T) {
+	t.Parallel()
+	for name, data := range map[string][]byte{
+		"marker with no length bytes":    {0xFF, 0xD8, 0xFF, 0xE0, 0x00},
+		"segment length below 2":         {0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x01, 0x00, 0x00},
+		"segment runs past the end":      {0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x20, 0x01},
+		"byte that is not a marker":      {0xFF, 0xD8, 0x00, 0x00, 0x00, 0x00},
+		"ends right after SOI":           {0xFF, 0xD8},
+		"one stray byte after a segment": {0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x02, 0xFF},
+	} {
+		got, err := stripJPEGExif(data)
+		require.NoError(t, err, name)
+		assert.Equal(t, data, got, name)
+	}
+}
+
+func TestStripJPEGExif_EOIWithoutScanEndsCleanly(t *testing.T) {
+	t.Parallel()
+	data := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x02, 0xFF, 0xD9}
+	got, err := stripJPEGExif(data)
+	require.NoError(t, err)
+	assert.Equal(t, data, got)
+}
