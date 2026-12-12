@@ -405,7 +405,9 @@ class AuthRepositoryImpl @Inject constructor(
             // Roll back the half-established session: leaving isLoggedIn=true
             // with an empty profile would let the app navigate into the main
             // UI despite this function reporting failure.
-            sessionManager.clearSession()
+            // Issue #3453: this rollback is not a sign-out; a retained outbox waiting for
+            // the same user's login must survive a transient profile-fetch failure.
+            sessionManager.clearSession(retainOutbox = true)
             return Result.failure(error.toApiError())
         }
         persistSession(token, profile)

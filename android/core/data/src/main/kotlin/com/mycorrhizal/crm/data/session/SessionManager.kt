@@ -64,11 +64,20 @@ interface SessionPrefsStorage {
  */
 interface SessionDataCleaner {
     suspend fun clear()
+
+    /**
+     * Issue #3453: like [clear], but the unsynced `pending_interactions` rows
+     * survive (they were already tagged with their owner by
+     * `PendingInteractionRepository.assignOwner`). Used only for an
+     * expiry-driven session end.
+     */
+    suspend fun clearKeepingOutbox()
 }
 
 /** [SessionDataCleaner] that does nothing — the unit-test default. */
 object NoopSessionDataCleaner : SessionDataCleaner {
     override suspend fun clear() = Unit
+    override suspend fun clearKeepingOutbox() = Unit
 }
 
 /**
@@ -187,8 +196,15 @@ interface SessionManager :
      * the session, so logout leaves it in place and the login screen can
      * pre-fill it. Pass `keepServerUrl = false` only when the URL itself must
      * go too (an explicit "forget this server" action, if one is ever added).
+     *
+     * Issue #3453: [retainOutbox] is for a session that EXPIRED (a failed 401
+     * refresh) or a half-established login rolled back — not for an explicit
+     * sign-out, which keeps wiping the outbox. The unsynced call/SMS rows stay,
+     * tagged with the last signed-in user, and flush only when that same user
+     * signs back in; any other user's login deletes them. It takes effect only
+     * when the owner is known, otherwise the full wipe runs.
      */
-    suspend fun clearSession(keepServerUrl: Boolean = true)
+    suspend fun clearSession(keepServerUrl: Boolean = true, retainOutbox: Boolean = false)
 
     /**
      * True while [clearSession] is actively running its authenticated

@@ -321,4 +321,49 @@ class PendingInteractionRepositoryImplTest {
 
         assertEquals(OUTBOX_UNSYNCED_CAP, db.pendingInteractionDao().countUnsynced())
     }
+
+    @Test
+    fun `assignOwner hides rows from the sync path and adoptOwner releases only the same owner`() =
+        runRepoTest {
+            repository.record(interaction(1000L))
+            repository.record(interaction(2000L))
+
+            repository.assignOwner("p1:7")
+            assertEquals(0, repository.unsynced().size)
+
+            repository.adoptOwner("p1:7")
+            assertEquals(listOf(1000L, 2000L), repository.unsynced().map { it.timestampMillis })
+        }
+
+    @Test
+    fun `adoptOwner for a different owner deletes the retained rows`() = runRepoTest {
+        repository.record(interaction(1000L))
+        repository.assignOwner("p1:7")
+
+        repository.adoptOwner("p1:8")
+
+        assertEquals(0, db.pendingInteractionDao().getAllUnsynced().size)
+        assertEquals(0, repository.unsynced().size)
+    }
+
+    @Test
+    fun `adoptOwner leaves live rows alone`() = runRepoTest {
+        repository.record(interaction(1000L))
+
+        repository.adoptOwner("p1:8")
+
+        assertEquals(1, repository.unsynced().size)
+    }
+
+    @Test
+    fun `owner tagging nested in a caller's transaction completes without the DAO suspending`() =
+        runRepoTest {
+            db.withTransaction { repository.record(interaction(1000L)) }
+
+            db.withTransaction { repository.assignOwner("p1:7") }
+            assertEquals(0, repository.unsynced().size)
+
+            db.withTransaction { repository.adoptOwner("p1:7") }
+            assertEquals(1, repository.unsynced().size)
+        }
 }

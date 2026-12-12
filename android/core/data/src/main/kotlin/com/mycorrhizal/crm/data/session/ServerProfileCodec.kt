@@ -11,7 +11,8 @@ import java.net.URLEncoder
  * (with URL-encoded URL/label fields) rather than a general JSON binding: the
  * shape is fixed and the parser must be trivially unit-testable on the JVM.
  *
- * A row is `id \t kind \t encodedUrl \t encodedLabel [\t archived]`; the fifth
+ * A row is `id \t kind \t encodedUrl \t encodedLabel [\t archived [\t lastUserId]]` (issue #3453
+ * adds the sixth, with an empty fifth when not archived); the fifth
  * column (`1` = read-only archive, issue #1265) is absent on rows written before
  * it existed and decodes as not archived. Malformed rows are
  * dropped rather than throwing — a corrupt prefs entry must not brick startup
@@ -31,7 +32,15 @@ internal object ServerProfileCodec {
             }
             val url = profile.remoteUrl.orEmpty()
             val columns = listOf(profile.id, kind, enc(url), enc(profile.label))
-            (if (profile.archived) columns + ARCHIVED_FLAG else columns).joinToString("\t")
+            val archived = if (profile.archived) ARCHIVED_FLAG else ""
+            when {
+                profile.lastUserId != null ->
+                    columns + archived + profile.lastUserId.toString()
+
+                profile.archived -> columns + archived
+
+                else -> columns
+            }.joinToString("\t")
         }
 
     fun decode(raw: String?, activeId: String?): ProfilesSnapshot {
@@ -48,7 +57,7 @@ internal object ServerProfileCodec {
     private fun decodeRow(row: String): ServerProfile? {
         if (row.isBlank()) return null
         val parts = row.split('\t')
-        if (parts.size != 4 && parts.size != 5) return null
+        if (parts.size !in 4..6) return null
         val id = parts[0].takeIf { it.isNotBlank() } ?: return null
         val label = dec(parts[3])
         val kind = when (parts[1]) {
@@ -60,7 +69,8 @@ internal object ServerProfileCodec {
             id = id,
             kind = kind,
             label = label,
-            archived = parts.getOrNull(4) == ARCHIVED_FLAG
+            archived = parts.getOrNull(4) == ARCHIVED_FLAG,
+            lastUserId = parts.getOrNull(5)?.toIntOrNull()
         )
     }
 

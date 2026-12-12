@@ -170,11 +170,22 @@ val MIGRATION_19_20: Migration = object : Migration(startVersion = 19, endVersio
 }
 
 /**
+ * Issue #3453: `pending_interactions` gains a nullable `ownerKey`. Existing rows stay null
+ * (live, belonging to the signed-in session), so an upgrade loses nothing. Hand-written because
+ * the destructive fallback would drop the not-yet-synced outbox.
+ */
+val MIGRATION_20_21: Migration = object : Migration(startVersion = 20, endVersion = 21) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `pending_interactions` ADD COLUMN `ownerKey` TEXT")
+    }
+}
+
+/**
  * The [AppDatabase] schema version. A `const val` (rather than a bare `18` in the `@Database`
  * annotation) so [MigrationVersionCoverageTest] can read the exact same value the annotation
  * compiles with, instead of a second, independently-maintained copy of the number.
  */
-const val CURRENT_VERSION: Int = 20
+const val CURRENT_VERSION: Int = 21
 
 /**
  * Issue #480: the lowest [AppDatabase] version this repo has any evidence of shipping.
@@ -199,7 +210,8 @@ val REGISTERED_MIGRATIONS: List<Migration> = listOf(
     MIGRATION_16_17,
     MIGRATION_17_18,
     MIGRATION_18_19,
-    MIGRATION_19_20
+    MIGRATION_19_20,
+    MIGRATION_20_21
 )
 
 /**

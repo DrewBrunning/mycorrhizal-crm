@@ -4,6 +4,7 @@ import com.mycorrhizal.crm.domain.profile.LOCAL_PROFILE_LABEL
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.profile.defaultProfileLabel
+import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.network.LOCAL_SERVER_SENTINEL_URL
@@ -37,6 +38,8 @@ class DefaultSessionManager(
     // that only exercise session state need not build a Room-backed repo.
     private val pendingInteractions: PendingInteractionRepository? = null,
     private val outboxDrainer: OutboxDrainer = NoopOutboxDrainer,
+    // Issue #3453: tags the outbox with its owner around a session expiry.
+    private val outboxOwnership: OutboxOwnership? = null,
     // Per-profile non-JWT secrets (device grant, OIDC pending) — migrated off
     // the legacy slots and dropped when a profile is removed. Default no-op.
     private val profileSecretStorage: ProfileSecretStorage = NoopProfileSecretStorage,
@@ -228,6 +231,7 @@ class DefaultSessionManager(
             sessionEpoch.incrementAndGet()
             cachedToken = token
             tokenStorage.save(activeId, token)
+            state.userId?.let { adoptSignedInUser(activeId, it) }
             persistProfiles()
             refreshProfiles()
             sessionState.value = state.copy(
@@ -237,7 +241,30 @@ class DefaultSessionManager(
         }
     }
 
+    /**
+     * Issue #3453: records [userId] as the profile's signed-in user and settles the
+     * outbox rows retained across an expiry — the same user's become live again, any
+     * other user's are deleted. Caller holds [stateMutex]; persisting is the caller's.
+     */
+    private suspend fun adoptSignedInUser(profileId: String, userId: Int) {
+        cachedProfiles = cachedProfiles.map {
+            if (it.id == profileId) it.copy(lastUserId = userId) else it
+        }
+        outboxOwnership?.adoptOwner(outboxOwnerKey(profileId, userId))
+    }
+
+    private fun outboxOwnerKey(profileId: String, userId: Int) = "$profileId:$userId"
+
     override suspend fun setProfile(profile: ProfileUpdate) {
+        val userId = profile.userId
+        val activeId = cachedActiveProfileId
+        if (userId != null && activeId != null && cachedToken != null) {
+            stateMutex.withLock {
+                adoptSignedInUser(activeId, userId)
+                persistProfiles()
+                refreshProfiles()
+            }
+        }
         val current = sessionState.value
         sessionState.value = current.copy(
             userId = profile.userId ?: current.userId,
@@ -280,7 +307,7 @@ class DefaultSessionManager(
             true
         }
 
-    override suspend fun clearSession(keepServerUrl: Boolean) {
+    override suspend fun clearSession(keepServerUrl: Boolean, retainOutbox: Boolean) {
         transition {
             // Issue #2051: keep the clearing guard up for the whole teardown and
             // wipe, not just the teardown call. A 401 that arrives after the
@@ -305,6 +332,30 @@ class DefaultSessionManager(
                 // Local re-mint that captured the old epoch is rejected instead of
                 // persisting a fresh credential after this logout.
                 sessionEpoch.incrementAndGet()
+                // Issue #3453: an expired session keeps its unsynced outbox, tagged with
+                // the owner. Without a known owner (or with "forget this server", which
+                // removes the profile the rows belong to) nothing is retained.
+                val ownerKey = if (retainOutbox && keepServerUrl) {
+                    val profile = activeProfileSync()
+                    val userId = sessionState.value.userId ?: profile?.lastUserId
+                    if (profile != null && userId != null) {
+                        outboxOwnerKey(profile.id, userId)
+                    } else {
+                        null
+                    }
+                } else {
+                    null
+                }
+                if (ownerKey != null) outboxOwnership?.assignOwner(ownerKey)
+                if (!retainOutbox) {
+                    // Explicit sign-out: forget who was signed in (privacy), like the outbox.
+                    cachedActiveProfileId?.let { id ->
+                        cachedProfiles = cachedProfiles.map {
+                            if (it.id == id) it.copy(lastUserId = null) else it
+                        }
+                        persistProfiles()
+                    }
+                }
                 cachedToken = null
                 cachedActiveProfileId?.let { tokenStorage.clear(it) }
                 // Issue #723: logout keeps the server profile (issue #723 / ADR 0028):
@@ -321,7 +372,11 @@ class DefaultSessionManager(
                 }
                 // Issue #385: purge the offline PII mirror + image cache on logout /
                 // account removal so a dropped session leaves no contact data on disk.
-                localDataCleaner.clear()
+                if (ownerKey != null) {
+                    localDataCleaner.clearKeepingOutbox()
+                } else {
+                    localDataCleaner.clear()
+                }
                 // Issue #2065: forgetting the server promotes another profile; load
                 // its credential rather than leaving it active but token-less.
                 if (!keepServerUrl) {

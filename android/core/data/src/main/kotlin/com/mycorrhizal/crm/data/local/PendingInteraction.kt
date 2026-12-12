@@ -34,5 +34,13 @@ data class PendingInteraction(
     val synced: Boolean = false,
     val syncedAt: String? = null,
     /** CON-04/ADR-0010 retry key (v17); null only pre-backfill. */
-    val idempotencyKey: String? = null
+    val idempotencyKey: String? = null,
+    /**
+     * Issue #3453 (v21): null while the row belongs to the live session. Set to
+     * `<profileId>:<userId>` when a session EXPIRES with this row unsynced, so
+     * it survives the expiry wipe and is flushed only after the SAME user on
+     * the SAME server profile signs back in (a different user's login deletes
+     * it). Never read by the sync path as data: the flusher ignores tagged rows.
+     */
+    val ownerKey: String? = null
 )
