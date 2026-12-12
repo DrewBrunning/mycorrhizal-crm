@@ -89,7 +89,7 @@ func TestReleaseJobLock_RetriesTransientBusy(t *testing.T) {
 	const job = "test_release_busy_retry"
 	window := JobCatchupWindow(time.Hour)
 
-	ok, err := acquireJobLock(db, job, window)
+	ok, err := acquireJobLockT(t, db, job, window)
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.NotNil(t, jobExec(t, db, job).LockedAt, "precondition: the job is locked")
@@ -117,7 +117,7 @@ func TestReleaseJobLock_SustainedBusyIsBounded(t *testing.T) {
 	const job = "test_release_busy_exhausted"
 	window := JobCatchupWindow(time.Hour)
 
-	ok, err := acquireJobLock(db, job, window)
+	ok, err := acquireJobLockT(t, db, job, window)
 	require.NoError(t, err)
 	require.True(t, ok)
 
@@ -141,7 +141,7 @@ func TestReleaseJobLock_NonBusyErrorIsNotRetried(t *testing.T) {
 	const job = "test_release_nonbusy"
 	window := JobCatchupWindow(time.Hour)
 
-	ok, err := acquireJobLock(db, job, window)
+	ok, err := acquireJobLockT(t, db, job, window)
 	require.NoError(t, err)
 	require.True(t, ok)
 
@@ -177,7 +177,7 @@ func TestAcquireJobLock_RetriesTransientBusy(t *testing.T) {
 
 	seen := failUpdatesWithBusy(t, db, 1)
 
-	ok, err := acquireJobLock(db, job, window)
+	ok, err := acquireJobLockT(t, db, job, window)
 	require.NoError(t, err)
 	require.True(t, ok, "a transient busy must not suppress the run")
 	assert.Equal(t, int32(2), atomic.LoadInt32(seen), "acquire must retry the busy once")
@@ -200,7 +200,7 @@ func TestAcquireJobLock_RetriesTransientBusyOnCreate(t *testing.T) {
 			}
 		}))
 
-	ok, err := acquireJobLock(db, job, window)
+	ok, err := acquireJobLockT(t, db, job, window)
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Equal(t, int32(2), atomic.LoadInt32(&seen), "the INSERT must be retried once")

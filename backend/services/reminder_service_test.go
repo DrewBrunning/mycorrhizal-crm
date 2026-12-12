@@ -614,7 +614,7 @@ func TestAcquireJobLock_LockedByAnotherInstance(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&job).Error)
 
-	acquired, err := acquireJobLock(db, models.JobNameDailyReminders, 1*time.Hour)
+	acquired, err := acquireJobLockT(t, db, models.JobNameDailyReminders, 1*time.Hour)
 	assert.NoError(t, err)
 	assert.False(t, acquired, "should not acquire a lock currently held by another instance")
 
@@ -639,7 +639,7 @@ func TestAcquireJobLock_TakesOverStaleLock(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&job).Error)
 
-	acquired, err := acquireJobLock(db, models.JobNameDailyReminders, 1*time.Hour)
+	acquired, err := acquireJobLockT(t, db, models.JobNameDailyReminders, 1*time.Hour)
 	assert.NoError(t, err)
 	assert.True(t, acquired, "should take over a stale lock from a crashed instance")
 
