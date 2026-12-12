@@ -567,7 +567,7 @@
     "services/import_source_idmap.go": 100,
     "services/integration_fault_seam.go": 100,
     "services/integration_terminal.go": 100,
-    "services/job_lock.go": 96.25,
+    "services/job_lock.go": 98.4,
     "services/job_run_health.go": 89.09,
     "services/job_run_purge_service.go": 100,
     "services/life_event_suggestion_service.go": 94.55,
