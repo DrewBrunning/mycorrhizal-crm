@@ -1590,6 +1590,7 @@
     "title": "Carica Foto Profilo",
     "selectImage": "Seleziona un'immagine",
     "dragOrClick": "Clicca per sfogliare o trascina e rilascia",
+    "pasteHint": "Puoi anche incollare un'immagine dagli appunti",
     "changeImage": "Cambia immagine",
     "zoom": "Zoom",
     "uploading": "Caricamento in corso...",
@@ -4223,6 +4224,23 @@
     "success": "Politica della password CardDAV/CalDAV aggiornata.",
     "error": "Impossibile aggiornare la politica della password CardDAV/CalDAV.",
     "loadError": "Impossibile caricare la politica della password CardDAV/CalDAV."
+  },
+  "birthdayFilter": {
+    "title": "Promemoria dei compleanni",
+    "description": "Scegli quali compleanni mostrare nella dashboard e nei promemoria dei compleanni, inclusi l’e-mail giornaliera e i webhook dei compleanni. «Tutti i contatti» è l’impostazione predefinita e funziona esattamente come prima.",
+    "modeLabel": "Quali compleanni mostrare",
+    "modeAll": "Tutti i contatti",
+    "modeInclude": "Solo i cerchi selezionati",
+    "modeExclude": "Tutti i contatti tranne i cerchi selezionati",
+    "includedCircles": "Cerchi inclusi",
+    "excludedCircles": "Cerchi esclusi",
+    "help": "I contatti esclusi mantengono compleanno ed età nella loro scheda; semplicemente non vengono elencati né ricordati.",
+    "save": "Salva filtro compleanni",
+    "saving": "Salvataggio…",
+    "saveSuccess": "Filtro compleanni salvato.",
+    "saveError": "Impossibile salvare il filtro compleanni.",
+    "loadError": "Impossibile caricare il filtro compleanni.",
+    "loading": "Caricamento del filtro compleanni"
   },
   "carddavSyncScope": {
     "title": "Ambito di sincronizzazione CardDAV",

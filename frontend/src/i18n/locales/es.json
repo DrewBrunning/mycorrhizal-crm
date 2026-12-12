@@ -1590,6 +1590,7 @@
     "title": "Subir Foto de Perfil",
     "selectImage": "Seleccionar una imagen",
     "dragOrClick": "Haz clic para explorar o arrastra y suelta",
+    "pasteHint": "También puedes pegar una imagen desde el portapapeles",
     "changeImage": "Cambiar imagen",
     "zoom": "Zoom",
     "uploading": "Subiendo...",
@@ -4223,6 +4224,23 @@
     "success": "Política de contraseña de CardDAV/CalDAV actualizada.",
     "error": "No se pudo actualizar la política de contraseña de CardDAV/CalDAV.",
     "loadError": "No se pudo cargar la política de contraseña de CardDAV/CalDAV."
+  },
+  "birthdayFilter": {
+    "title": "Recordatorios de cumpleaños",
+    "description": "Elige los cumpleaños que se muestran en el panel y en los recordatorios de cumpleaños, incluidos el correo diario y los webhooks de cumpleaños. «Todos los contactos» es el valor predeterminado y funciona exactamente como antes.",
+    "modeLabel": "Qué cumpleaños mostrar",
+    "modeAll": "Todos los contactos",
+    "modeInclude": "Solo los círculos seleccionados",
+    "modeExclude": "Todos los contactos excepto los círculos seleccionados",
+    "includedCircles": "Círculos incluidos",
+    "excludedCircles": "Círculos excluidos",
+    "help": "Los contactos excluidos conservan su cumpleaños y su edad en su ficha; simplemente no se muestran ni se recuerdan.",
+    "save": "Guardar filtro de cumpleaños",
+    "saving": "Guardando…",
+    "saveSuccess": "Filtro de cumpleaños guardado.",
+    "saveError": "No se pudo guardar el filtro de cumpleaños.",
+    "loadError": "No se pudo cargar el filtro de cumpleaños.",
+    "loading": "Cargando el filtro de cumpleaños"
   },
   "carddavSyncScope": {
     "title": "Ámbito de sincronización CardDAV",

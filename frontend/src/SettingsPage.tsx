@@ -70,6 +70,7 @@ import { updateDateFormat, updateLanguage, updateSelfContact, updateTimeFormat }
 import { fetchAndCacheUserInfo, isAdmin } from './auth';
 import AppDialog from './components/AppDialog';
 import AssistantActivitySettings from './components/AssistantActivitySettings';
+import BirthdayFilterSettings from './components/BirthdayFilterSettings';
 import BuildVersionCard from './components/BuildVersionCard';
 import CardDAVSyncScopeSettings from './components/CardDAVSyncScopeSettings';
 import DAVPasswordSettings from './components/DAVPasswordSettings';
@@ -744,6 +745,9 @@ export default function SettingsPage() {
 
       {/* Issue #2010: CardDAV/CalDAV account-password policy */}
       <DAVPasswordSettings />
+
+      {/* Issue #3441: whose birthdays are listed and reminded, by circle */}
+      <BirthdayFilterSettings />
 
       {/* Issue #1993 / ADR 0041: which circles the CardDAV address book serves */}
       <CardDAVSyncScopeSettings />

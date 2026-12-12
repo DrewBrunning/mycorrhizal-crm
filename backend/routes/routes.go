@@ -219,6 +219,10 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			// T90: mark a contact as "Me". Single-purpose, follows the shape of
 			// the other /users mutation routes above.
 			protected.PATCH("/users/me/self-contact", middleware.ValidateJSONMiddleware(&models.SelfContactInput{}), controllers.UpdateSelfContact)
+			// Upcoming-birthdays filter by circle (issue #3441). A user with no
+			// saved filter is "all", exactly the behaviour before it existed.
+			protected.GET("/users/me/birthday-filter", controllers.GetBirthdayFilter)
+			protected.PUT("/users/me/birthday-filter", middleware.ValidateJSONMiddleware(&models.BirthdayFilterInput{}), controllers.PutBirthdayFilter)
 			if !cfg.IsEmbedded() {
 				// CardDAV sync scope by circle (issue #1993, ADR 0041). A user
 				// with no saved scope is "all", exactly today's behaviour.

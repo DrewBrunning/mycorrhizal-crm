@@ -236,6 +236,12 @@
       "branches": 100,
       "branchesTotal": 52
     },
+    "src/api/birthdayFilter.ts": {
+      "lines": 100,
+      "linesTotal": 7,
+      "branches": 100,
+      "branchesTotal": 4
+    },
     "src/api/briefings.ts": {
       "lines": 100,
       "linesTotal": 4,
@@ -723,8 +729,8 @@
       "branchesTotal": 104
     },
     "src/components/AddNoteDialog.tsx": {
-      "lines": 89.28,
-      "linesTotal": 84,
+      "lines": 89.41,
+      "linesTotal": 85,
       "branches": 82.75,
       "branchesTotal": 58
     },
@@ -799,6 +805,12 @@
       "linesTotal": 37,
       "branches": 74.57,
       "branchesTotal": 59
+    },
+    "src/components/BirthdayFilterSettings.tsx": {
+      "lines": 98.3,
+      "linesTotal": 59,
+      "branches": 90,
+      "branchesTotal": 40
     },
     "src/components/BrandLogo.tsx": {
       "lines": 100,
@@ -891,8 +903,8 @@
       "branchesTotal": 0
     },
     "src/components/ConnectionsPanel.tsx": {
-      "lines": 81.81,
-      "linesTotal": 44,
+      "lines": 82.22,
+      "linesTotal": 45,
       "branches": 75,
       "branchesTotal": 36
     },
@@ -1433,7 +1445,7 @@
     "src/components/NetworkGraph.tsx": {
       "lines": 79.28,
       "linesTotal": 169,
-      "branches": 58.08,
+      "branches": 58.82,
       "branchesTotal": 136
     },
     "src/components/NetworkLegend.tsx": {
@@ -1605,10 +1617,10 @@
       "branchesTotal": 4
     },
     "src/components/ProfilePictureUploadDialog.tsx": {
-      "lines": 70.64,
-      "linesTotal": 109,
-      "branches": 71.11,
-      "branchesTotal": 45
+      "lines": 76.51,
+      "linesTotal": 132,
+      "branches": 76.38,
+      "branchesTotal": 72
     },
     "src/components/ProjectedFromChip.tsx": {
       "lines": 100,
@@ -2164,7 +2176,7 @@
     },
     "src/hooks/useDiscardGuard.ts": {
       "lines": 100,
-      "linesTotal": 30,
+      "linesTotal": 31,
       "branches": 100,
       "branchesTotal": 16
     },
@@ -2980,9 +2992,9 @@
     },
     "src/utils/syncHealth.ts": {
       "lines": 100,
-      "linesTotal": 10,
+      "linesTotal": 11,
       "branches": 100,
-      "branchesTotal": 10
+      "branchesTotal": 13
     },
     "src/utils/urlOrigin.ts": {
       "lines": 100,
