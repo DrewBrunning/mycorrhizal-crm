@@ -661,8 +661,12 @@ design is ADR-0010 / CON-04, issue #479).
 - **Deletion / propagation**: capture stops (and the stored opt-in flag is reconciled to off) when the
   user turns a tracking toggle off or revokes the matching runtime permission in system settings
   (`SettingsViewModel.refreshPermissionState`, issue #721) — a revoked permission also makes the
-  capture workers no-op rather than crash. On logout or an invalidated session, `LocalDataCleaner`
-  wipes the whole Room DB (`clearAllTables()`), the outbox included. Deleting the matching server
+  capture workers no-op rather than crash. On an explicit logout or profile switch, `LocalDataCleaner`
+  wipes the whole Room DB (`clearAllTables()`), the outbox included. A session that *expires*
+  (failed 401 refresh, issue #3453) wipes everything except the unsynced outbox rows, which are
+  tagged with `<profileId>:<userId>`, hidden from the sync path, and flushed only when that same
+  user signs back in; a different user's login deletes them. The retained rows never leave the
+  encrypted DB and are never logged. Deleting the matching server
   contact does not cascade to the outbox; instead the queued interaction syncs unassociated per
   ADR-0009 (its stale link is dropped on the next sync).
 - **Backups**: none — device-local, deleted with the DB; nothing here is in any server backup (§10).
