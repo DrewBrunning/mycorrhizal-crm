@@ -1,0 +1,1 @@
+- **Turning two-factor authentication on or off now fails safely** ([#3458](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3458)): if signing out your other sessions and remembered devices fails, the change is undone and an error is shown instead of leaving 2FA changed with old sessions still signed in.
