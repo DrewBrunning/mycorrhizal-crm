@@ -192,6 +192,20 @@ func ConfirmTwoFactor(c *gin.Context) {
 		if err := services.StoreRecoveryCodes(tx, user.ID, recoveryCodes); err != nil {
 			return err
 		}
+		// Issue #722 / #866 / #3458: enabling 2FA ends every device grant and
+		// server-side session, in the SAME transaction as the enablement. A
+		// grant minted under the pre-2FA posture let a stolen device mint
+		// sessions without the new second factor, so a failed revocation must
+		// not leave 2FA enabled with those doors open: it rolls the whole
+		// change back (including the burned totp_last_used_step, so the same
+		// code can be retried) and the caller sees a 500. reissueSessionToken
+		// below gives the caller a fresh session.
+		if _, err := services.RevokeAllDeviceGrants(tx, user.ID); err != nil {
+			return err
+		}
+		if _, err := services.RevokeAllSessions(tx, user.ID); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
@@ -209,18 +223,6 @@ func ConfirmTwoFactor(c *gin.Context) {
 		logger.FromContext(c).Error().Err(err).Uint("user_id", userID).Msg("Failed to reload user after 2FA enrollment")
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("query user").WithError(err))
 		return
-	}
-	// Issue #722: enabling 2FA ends every device grant. A grant minted under
-	// the pre-2FA posture let a stolen device mint sessions without the new
-	// second factor; remembered devices re-enroll on their next interactive
-	// login, which now stands behind the freshly-enabled 2FA.
-	if _, err := services.RevokeAllDeviceGrants(db, user.ID); err != nil {
-		logger.FromContext(c).Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke device grants after 2FA enrollment") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
-	}
-	// Issue #866: mark the server-side session rows revoked alongside the
-	// token_version bump; reissueSessionToken below gives the caller a fresh one.
-	if _, err := services.RevokeAllSessions(db, user.ID); err != nil {
-		logger.FromContext(c).Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke sessions after 2FA enrollment") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
 	}
 	// T18 audit: 2FA enabled (issue #381).
 	models.RecordAuditEvent(db, models.AuditEntityUser, fmt.Sprintf("%d", user.ID), models.AuditOpTOTPEnable, user.ID)
@@ -286,6 +288,18 @@ func DisableTwoFactor(c *gin.Context) {
 				return err
 			}
 		}
+		// Issue #722 / #866 / #3458: disabling 2FA revokes every device grant
+		// and session in the same transaction. The TOTP that used to back a
+		// stolen grant is gone, so a failed revocation must not leave 2FA
+		// off with the grants alive: it rolls the disable back and returns
+		// 500. (The proof code burned by requireSecondFactorProof stays
+		// burned, like any single-use TOTP; the retry needs the next code.)
+		if _, err := services.RevokeAllDeviceGrants(tx, user.ID); err != nil {
+			return err
+		}
+		if _, err := services.RevokeAllSessions(tx, user.ID); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
@@ -301,17 +315,6 @@ func DisableTwoFactor(c *gin.Context) {
 		logger.FromContext(c).Error().Err(err).Uint("user_id", userID).Msg("Failed to reload user after disabling 2FA")
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("query user").WithError(err))
 		return
-	}
-	// Issue #722: disabling 2FA revokes every device grant — the TOTP that
-	// used to back a stolen grant is gone, so remembered devices must
-	// re-enroll under the weakened posture rather than quietly keeping a
-	// passwordless door open.
-	if _, err := services.RevokeAllDeviceGrants(db, user.ID); err != nil {
-		logger.FromContext(c).Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke device grants after disabling 2FA") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
-	}
-	// Issue #866: revoke the server-side session rows too (see ConfirmTwoFactor).
-	if _, err := services.RevokeAllSessions(db, user.ID); err != nil {
-		logger.FromContext(c).Error().Err(err).Uint("user_id", user.ID).Msg("Failed to revoke sessions after disabling 2FA") // # pragma: no cover — best-effort post-success revocation; only a failing store trips this
 	}
 	// T18 audit: 2FA disabled (issue #381).
 	models.RecordAuditEvent(db, models.AuditEntityUser, fmt.Sprintf("%d", user.ID), models.AuditOpTOTPDisable, user.ID)
