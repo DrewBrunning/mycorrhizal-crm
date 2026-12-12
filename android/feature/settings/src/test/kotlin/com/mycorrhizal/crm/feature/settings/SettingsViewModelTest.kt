@@ -11,6 +11,7 @@ import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
@@ -47,6 +48,7 @@ class SettingsViewModelTest {
 
     private val authRepository = mockk<AuthRepository>()
     private val trackingSettings = mockk<TrackingSettingsRepository>()
+    private val pendingInteractions = mockk<PendingInteractionRepository>()
     private val appSettings = mockk<AppSettingsRepository>()
     private val permissionChecker = mockk<PermissionChecker>()
     private val catchUpScheduler = mockk<TrackingCatchUpScheduler>(relaxed = true)
@@ -82,7 +84,8 @@ class SettingsViewModelTest {
         healthThrows: Throwable? = null,
         enrollment: BiometricEnrollmentStatus = BiometricEnrollmentStatus.UNASKED,
         localAuthSupported: Boolean = true,
-        requireLocalAuth: Boolean = false
+        requireLocalAuth: Boolean = false,
+        failedOutboxCount: Int = 0
     ): SettingsViewModel {
         if (healthThrows != null) {
             coEvery { serverCompatibility.getServerHealth() } throws healthThrows
@@ -94,6 +97,7 @@ class SettingsViewModelTest {
         coEvery { trackingSettings.notificationsEnabled() } returns notificationsStored
         coEvery { trackingSettings.includeUnknownNumbers() } returns includeUnknown
         coEvery { trackingSettings.filteredUnknownCount() } returns filteredCount
+        coEvery { pendingInteractions.failedPermanentlyCount() } returns failedOutboxCount
         coEvery { trackingSettings.setCallTrackingEnabled(any()) } returns Unit
         coEvery { trackingSettings.setSmsTrackingEnabled(any()) } returns Unit
         coEvery { trackingSettings.setNotificationsEnabled(any()) } returns Unit
@@ -126,6 +130,7 @@ class SettingsViewModelTest {
         return SettingsViewModel(
             authRepository,
             trackingSettings,
+            pendingInteractions,
             appSettings,
             localAuthSettings,
             localAuthCapabilities,
@@ -286,6 +291,15 @@ class SettingsViewModelTest {
                 vm.uiState.value.pendingPermissionRequest
             )
             coVerify(exactly = 0) { trackingSettings.setSmsTrackingEnabled(true) }
+        }
+
+    @Test
+    fun `exposes the count of outbox rows that failed permanently (issue 3454)`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = viewModel(failedOutboxCount = 4)
+            advanceUntilIdle()
+
+            assertEquals(4, vm.uiState.value.failedOutboxCount)
         }
 
     @Test

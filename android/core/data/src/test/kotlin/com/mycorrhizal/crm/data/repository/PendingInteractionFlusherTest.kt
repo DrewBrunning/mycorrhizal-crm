@@ -171,4 +171,72 @@ class PendingInteractionFlusherTest {
         assertTrue(flusher.drain())
         gate.mutex.unlock()
     }
+
+    @Test
+    fun `a 422 row is marked permanent and the next row still syncs`() = runTest {
+        val a = interaction(id = 1, key = "key-a")
+        val b = interaction(id = 2, key = "key-b")
+        coEvery { repository.unsynced() } returnsMany listOf(listOf(a, b), emptyList())
+        coEvery { api.createActivity(any(), "key-a") } returns
+            Result.failure(ApiError.Client(422, "invalid"))
+        coEvery { api.createActivity(any(), "key-b") } returns Result.success(Activity(id = 2))
+
+        flusher.flush()
+
+        coVerify(exactly = 1) { repository.markFailedPermanently(1) }
+        coVerify(exactly = 1) { repository.markSynced(2, any()) }
+        coVerify(exactly = 0) { repository.markSynced(1, any()) }
+    }
+
+    @Test
+    fun `a 400 row is marked permanent`() = runTest {
+        coEvery { repository.unsynced() } returnsMany listOf(listOf(interaction()), emptyList())
+        coEvery { api.createActivity(any(), any()) } returns
+            Result.failure(ApiError.Client(400, "bad"))
+
+        flusher.flush()
+
+        coVerify(exactly = 1) { repository.markFailedPermanently(1) }
+    }
+
+    @Test
+    fun `a 500 increments attempts and keeps the row retryable`() = runTest {
+        coEvery { repository.unsynced() } returns listOf(interaction())
+        coEvery { repository.recordFailedAttempt(1) } returns 3
+        coEvery { api.createActivity(any(), any()) } returns
+            Result.failure(ApiError.Server(500, "boom"))
+
+        flusher.flush()
+
+        coVerify(exactly = 1) { repository.recordFailedAttempt(1) }
+        coVerify(exactly = 0) { repository.markFailedPermanently(any()) }
+    }
+
+    @Test
+    fun `the 20th failed 5xx attempt marks the row permanent`() = runTest {
+        coEvery { repository.unsynced() } returns listOf(interaction())
+        coEvery { repository.recordFailedAttempt(1) } returns 20
+        coEvery { api.createActivity(any(), any()) } returns
+            Result.failure(ApiError.Server(503, "down"))
+
+        flusher.flush()
+
+        coVerify(exactly = 1) { repository.markFailedPermanently(1) }
+    }
+
+    @Test
+    fun `connectivity failures and other statuses do not count as attempts`() = runTest {
+        coEvery { repository.unsynced() } returns listOf(interaction())
+        for (error in listOf(
+            ApiError.Network(java.io.IOException("offline")),
+            ApiError.Client(401, "expired"),
+            ApiError.Client(429, "slow down")
+        )) {
+            coEvery { api.createActivity(any(), any()) } returns Result.failure(error)
+            flusher.flush()
+        }
+
+        coVerify(exactly = 0) { repository.recordFailedAttempt(any()) }
+        coVerify(exactly = 0) { repository.markFailedPermanently(any()) }
+    }
 }
