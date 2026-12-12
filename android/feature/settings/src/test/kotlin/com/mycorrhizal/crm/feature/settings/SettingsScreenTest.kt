@@ -43,6 +43,7 @@ import com.mycorrhizal.crm.domain.repository.AutoLockDelay
 import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TrackingSettingsRepository
 import com.mycorrhizal.crm.model.network.ServerHealth
@@ -964,6 +965,18 @@ class SettingsScreenTest {
         composeTestRule.onNodeWithText("Unknown numbers filtered: 12").assertIsDisplayed()
     }
 
+    @Test
+    fun `the failed outbox count is shown when nonzero (issue 3454)`() {
+        show { TrackingSettingsContent(state = SettingsUiState(failedOutboxCount = 3)) }
+        composeTestRule.onNodeWithText("Interactions that could not sync: 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the failed outbox count is hidden at zero (issue 3454)`() {
+        show { TrackingSettingsContent(state = SettingsUiState(failedOutboxCount = 0)) }
+        composeTestRule.onNodeWithText("Interactions that could not sync: 0").assertDoesNotExist()
+    }
+
     // --- Issue #721: tracking-permission denial dialogs ----------------------------------------
 
     @Test
@@ -1369,6 +1382,7 @@ class SettingsScreenTest {
         return SettingsViewModel(
             authRepository,
             trackingSettings,
+            mockk<PendingInteractionRepository>(relaxed = true),
             appSettings,
             localAuthSettings,
             localAuthCapabilities,

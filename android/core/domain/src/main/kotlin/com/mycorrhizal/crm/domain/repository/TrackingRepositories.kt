@@ -21,8 +21,18 @@ data class PendingInteraction(
      * server replay its stored response instead (exactly-once). Null only for
      * rows written before the key column existed and not yet backfilled.
      */
-    val idempotencyKey: String? = null
+    val idempotencyKey: String? = null,
+    /** Issue #3454: failed 5xx sync attempts so far (connectivity failures do not count). */
+    val attempts: Int = 0,
+    /** Issue #3454: the server will never accept this row; it no longer retries. */
+    val failedPermanently: Boolean = false
 )
+
+/**
+ * Issue #3454: a row whose sync keeps failing with a 5xx is parked after this many attempts,
+ * so one bad row cannot be retried forever.
+ */
+const val OUTBOX_MAX_ATTEMPTS: Int = 20
 
 /**
  * ANDROID-02 (issue #479) recommended action 7: the unsynced outbox is
@@ -84,6 +94,18 @@ interface PendingInteractionRepository {
      * row stuck in the queue forever.
      */
     suspend fun clearMatchedContact(id: Long)
+
+    /** Issue #3454: counts one more failed 5xx attempt and returns the row's new total. */
+    suspend fun recordFailedAttempt(id: Long): Int
+
+    /**
+     * Issue #3454: parks the row — the server rejected it for good (400/422) or it reached
+     * [OUTBOX_MAX_ATTEMPTS]. It stays stored, but [unsynced] no longer returns it.
+     */
+    suspend fun markFailedPermanently(id: Long)
+
+    /** Issue #3454: rows parked by [markFailedPermanently], shown in Settings > Tracking. */
+    suspend fun failedPermanentlyCount(): Int
 }
 
 /**

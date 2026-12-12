@@ -243,4 +243,14 @@ object LocalDatabaseSchemaFixtures {
         db.execSQL("ALTER TABLE `cached_circles` ADD COLUMN `description` TEXT NOT NULL DEFAULT ''")
         db.execSQL("ALTER TABLE `cached_circles` ADD COLUMN `color` TEXT NOT NULL DEFAULT ''")
     }
+
+    /**
+     * The v21 shape (post [MIGRATION_20_21]): v20 plus `pending_interactions.ownerKey`. The
+     * "before" database for the v21→v22 hop ([MIGRATION_21_22] adds the outbox's `attempts` and
+     * `failedPermanently`). Does not set `db.version`.
+     */
+    fun createV21Tables(db: SQLiteDatabase) {
+        createV20Tables(db)
+        db.execSQL("ALTER TABLE `pending_interactions` ADD COLUMN `ownerKey` TEXT")
+    }
 }

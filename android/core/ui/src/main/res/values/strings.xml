@@ -683,6 +683,7 @@
     <!-- Issue #1029: known-contacts-only capture filter + its local diagnostics counter. -->
     <string name="settings_include_unknown_numbers">Log unknown numbers too</string>
     <string name="settings_filtered_unknown_count">Unknown numbers filtered: %1$d</string>
+    <string name="settings_failed_outbox_count">Interactions that could not sync: %1$d</string>
     <!-- Issue #1200: shown instead of the call/SMS toggles in distribution builds that omit them. -->
     <string name="settings_call_sms_unavailable">Call and message logging is not available in this build.</string>
     <!-- Issue #721: runtime-permission flow for the tracking toggles. -->

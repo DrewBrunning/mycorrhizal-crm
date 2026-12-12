@@ -9,10 +9,13 @@ interface PendingInteractionDao {
     @Insert
     suspend fun insert(interaction: PendingInteraction): Long
 
-    /** Live rows only: rows retained across a session expiry (#3453) wait for their owner's login. */
+    /**
+     * Live, retryable rows only: rows retained across a session expiry (#3453) wait for their
+     * owner's login, and rows parked as permanently failed (#3454) never retry.
+     */
     @Query(
         "SELECT * FROM pending_interactions WHERE synced = 0 AND ownerKey IS NULL " +
-            "ORDER BY timestampMillis ASC"
+            "AND failedPermanently = 0 ORDER BY timestampMillis ASC"
     )
     suspend fun getUnsynced(): List<PendingInteraction>
 
@@ -37,8 +40,26 @@ interface PendingInteractionDao {
     @Query("UPDATE pending_interactions SET synced = 1, syncedAt = :syncedAt WHERE id = :id")
     suspend fun markSynced(id: Long, syncedAt: String)
 
-    @Query("SELECT COUNT(*) FROM pending_interactions WHERE synced = 0")
+    @Query("SELECT COUNT(*) FROM pending_interactions WHERE synced = 0 AND failedPermanently = 0")
     suspend fun countUnsynced(): Int
+
+    /** Issue #3454: counts one more failed 5xx attempt on the row. */
+    @Query("UPDATE pending_interactions SET attempts = attempts + 1 WHERE id = :id")
+    suspend fun incrementAttempts(id: Long)
+
+    @Query("SELECT attempts FROM pending_interactions WHERE id = :id")
+    suspend fun attemptsOf(id: Long): Int?
+
+    /** Issue #3454: parks a row the server will never accept; it leaves [getUnsynced]. */
+    @Query("UPDATE pending_interactions SET failedPermanently = 1 WHERE id = :id")
+    suspend fun markFailedPermanently(id: Long)
+
+    /** Issue #3454: live parked rows (a retained owner's rows are not this session's to show). */
+    @Query(
+        "SELECT COUNT(*) FROM pending_interactions WHERE synced = 0 AND failedPermanently = 1 " +
+            "AND ownerKey IS NULL"
+    )
+    suspend fun countFailedPermanently(): Int
 
     @Query("DELETE FROM pending_interactions WHERE synced = 1")
     suspend fun deleteSynced()
