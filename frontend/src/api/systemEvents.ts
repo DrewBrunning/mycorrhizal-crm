@@ -74,12 +74,12 @@ export interface SystemEvent {
   severity: SystemEventSeverity;
   component: string;
   operation?: string;
-  duration_ms?: number;
+  duration_ms?: number | null;
   result?: SystemEventResult;
   correlation_id: string;
   error?: string;
   detail?: string;
-  user_id?: number;
+  user_id?: number | null;
 }
 
 export interface SystemEventsResponse {

@@ -121,4 +121,28 @@ class ServerProfileCodecTest {
 
         assertEquals(3, encoded.count { it == '\t' })
     }
+
+    @Test
+    fun `lastUserId round-trips for archived and unarchived profiles`() {
+        val snapshot = ProfilesSnapshot(
+            profiles = listOf(
+                remote("p1", "https://one.example.com", "One").copy(lastUserId = 7),
+                ServerProfile(
+                    "p2",
+                    ServerProfileKind.Local,
+                    "Local",
+                    archived = true,
+                    lastUserId = 9
+                ),
+                remote("p3", "https://three.example.com", "Three")
+            ),
+            activeProfileId = "p1"
+        )
+
+        val decoded = ServerProfileCodec.decode(ServerProfileCodec.encode(snapshot), "p1")
+
+        assertEquals(snapshot, decoded)
+        assertEquals(listOf<Int?>(7, 9, null), decoded.profiles.map { it.lastUserId })
+        assertEquals(false, decoded.profiles[0].archived)
+    }
 }

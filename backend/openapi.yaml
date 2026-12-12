@@ -14962,6 +14962,7 @@ paths:
                     items:
                       $ref: "#/components/schemas/AuditEvent"
                   total: { type: integer }
+                required: [audit_events, total]
 
   /audit/{id}/undo:
     post:
@@ -17476,6 +17477,7 @@ paths:
                     items:
                       $ref: "#/components/schemas/SystemEvent"
                   total: { type: integer }
+                required: [system_events, total]
               examples:
                 populated:
                   value:
@@ -20166,6 +20168,7 @@ components:
           $ref: "#/components/schemas/ContactMergeResolution"
         association_counts:
           $ref: "#/components/schemas/ContactMergeAssociationCounts"
+      required: [keep_id, merge_id, resolution, association_counts]
     ContactMergeResolution:
       type: object
       properties:
@@ -20197,6 +20200,7 @@ components:
         field_value_conflicts:
           type: array
           items: { $ref: "#/components/schemas/ContactMergeFieldConflict" }
+      required: [emails, phones, addresses, urls, impps, circles, resolved_scalars, conflicts, field_value_conflicts]
     ContactMergeFieldConflict:
       type: object
       properties:
@@ -20204,6 +20208,7 @@ components:
         label: { type: string }
         keeper_value: { type: string }
         loser_value: { type: string }
+      required: [field, label, keeper_value, loser_value]
     ContactMergeAssociationCounts:
       type: object
       properties:
@@ -20226,6 +20231,9 @@ components:
         cadence_policies: { type: integer, description: "0 or 1 -- at most one per contact." }
         reach_out_suggestions: { type: integer, description: "Issue #177." }
         data_decay_policies: { type: integer, description: "Issue #352. 0 or 1 -- at most one per contact." }
+        conversation_agenda_items: { type: integer, description: "Agenda items keyed to the loser (re-pointed)." }
+        gift_items: { type: integer, description: "Gift records keyed to the loser (re-pointed)." }
+      required: [notes, activities, reminders, reminder_completions, relationship_edges, household_memberships, circle_memberships, tags, life_events, life_event_references, conversation_agenda_items, gift_items, field_values, contact_sync_links, attachments, preferences, external_identities, external_activities, cadence_policies, reach_out_suggestions, data_decay_policies]
 
     # --- Notes / Activities / Reminders (gorm.Model PascalCase identity) ---
     Note:
@@ -20557,6 +20565,7 @@ components:
         contact_display_name: { type: string }
         status: { type: string, enum: [pending, accepted, declined] }
         responded_at: { type: string, format: date-time, nullable: true }
+      required: [id, created_at, updated_at, from_user_id, to_user_id, contact_display_name, status]
     ContactShareListResponse:
       type: object
       properties:
@@ -20571,6 +20580,7 @@ components:
         total: { type: integer }
         next_cursor: { type: string }
         limit: { type: integer }
+      required: [contact_shares, usernames, total, next_cursor, limit]
     ShareGrantInput:
       type: object
       required: [to_user_id, entity_type, entity_id]
@@ -20909,6 +20919,7 @@ components:
         error: { type: string, description: "Sanitized, length-capped error string on the failure path" }
         detail: { type: string, description: "Bounded low-cardinality context (counts, subsystem names) — never a contact id or raw URL" }
         user_id: { type: integer, nullable: true, description: "The acting user when attributable; absent for background work" }
+      required: [id, created_at, occurred_at, event_type, severity, component, correlation_id]
     SubsystemHealth:
       type: object
       description: >
@@ -21016,6 +21027,7 @@ components:
         last_error: { type: string, description: "Length-capped error of the most recent failed delivery; empty unless status is failing" }
         attempted_count: { type: integer, description: "Terminal delivery attempts (sent + failed); pending rows are not attempts" }
         delivered_count: { type: integer, description: "Successfully-delivered rows" }
+      required: [channel, status, configured, reachable, enabled_user_count, device_count, fcm_configured, last_attempt_at, last_sent_at, last_failed_at, consecutive_failures, last_error, attempted_count, delivered_count]
     DiagnosticCheck:
       type: object
       description: >
@@ -21330,7 +21342,7 @@ components:
       properties:
         id: { type: integer }
         created_at: { type: string, format: date-time }
-        entity_type: { type: string, enum: [contact, note, activity, life_event, gift, circle, tag, household, reminder, field_definition, share_grant, user, auth, api_token, feed] }
+        entity_type: { type: string, enum: [contact, note, activity, life_event, gift, circle, tag, household, reminder, field_definition, share_grant, contact_share, user, auth, api_token, feed, device_auth] }
         entity_id: { type: string }
         operation: { type: string, enum: [create, update, delete, login, login_failed, register, password_change, password_reset, password_reset_requested, totp_enable, totp_disable, recovery_regenerate, revoke, role_change, two_factor_admin_reset, webauthn_register, webauthn_revoke, restore, purge, accept, decline, expire, reconfirm, retire] }
         before_snapshot: { type: string, description: "Redacted JSON of the pre-update/pre-delete state (empty for creates)" }
@@ -23197,7 +23209,7 @@ components:
         last_used_at: { type: string, format: date-time, nullable: true }
         revoked_at: { type: string, format: date-time, nullable: true }
         expires_at: { type: string, format: date-time, nullable: true }
-        scope: { type: string, deprecated: true, description: "**Deprecated; removed in v2.0.0** (issues #2887, #2023). Legacy single-scope view: full, carddav, or custom. Use scopes instead. Every list/create/rotate response that carries this field also sends the RFC 8594 Deprecation and Sunset headers." }
+        scope: { type: string, enum: [full, carddav, custom], deprecated: true, description: "**Deprecated; removed in v2.0.0** (issues #2887, #2023). Legacy single-scope view: full, carddav, or custom. Use scopes instead. Every list/create/rotate response that carries this field also sends the RFC 8594 Deprecation and Sunset headers." }
         scopes:
           type: array
           items: { type: string, enum: [carddav, caldav, api:read, api:write, mcp] }
@@ -23652,6 +23664,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GraphChain"
+      required: [from_vcard_uid, from_name, depth, chains]
     GraphChain:
       type: object
       description: >
@@ -23670,6 +23683,7 @@ components:
         health_score: { type: integer, nullable: true, description: "Issue #383 relationship health score, 0-100." }
         health_band: { type: string, enum: [moss, chanterelle, russula] }
         deceased: { type: boolean, description: "Issue #1193: true when the target contact records a death anniversary (Card.Anniversaries[kind=death])." }
+      required: [target_id, target_vcard_uid, target_name, depth, steps]
     GraphChainStep:
       type: object
       properties:
@@ -23677,6 +23691,7 @@ components:
         contact_vcard_uid: { type: string, format: uuid }
         contact_name: { type: string }
         relation: { type: string, description: "Display relation token (inverse already applied when the hop walked against the stored edge direction)." }
+      required: [contact_id, contact_vcard_uid, contact_name, relation]
     SearchResult:
       type: object
       description: Grouped full-text search results (T11).
@@ -23767,6 +23782,7 @@ components:
         excerpt:
           type: string
           description: Short excerpt of the matching value (at most 160 characters). Present only when matched_field_sensitivity is `normal`; never for a private match.
+      required: [id, uid, firstname, lastname, nickname, fn, primary_email, primary_phone, birthday, org, photo, archived]
     SearchNoteHit:
       type: object
       description: A matched note with its owning contact's name and a snippet.

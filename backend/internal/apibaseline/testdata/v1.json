@@ -12624,7 +12624,12 @@
         {
           "name": "scope",
           "type": "string",
-          "required": false
+          "required": false,
+          "enum": [
+            "full",
+            "carddav",
+            "custom"
+          ]
         },
         {
           "name": "scopes",
@@ -12708,7 +12713,12 @@
         {
           "name": "scope",
           "type": "string",
-          "required": false
+          "required": false,
+          "enum": [
+            "full",
+            "carddav",
+            "custom"
+          ]
         },
         {
           "name": "scopes",
@@ -12820,10 +12830,12 @@
             "reminder",
             "field_definition",
             "share_grant",
+            "contact_share",
             "user",
             "auth",
             "api_token",
-            "feed"
+            "feed",
+            "device_auth"
           ]
         },
         {
@@ -15237,97 +15249,107 @@
         {
           "name": "activities",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "attachments",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "cadence_policies",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "circle_memberships",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "contact_sync_links",
           "type": "integer",
-          "required": false
+          "required": true
+        },
+        {
+          "name": "conversation_agenda_items",
+          "type": "integer",
+          "required": true
         },
         {
           "name": "data_decay_policies",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "external_activities",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "external_identities",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "field_values",
           "type": "integer",
-          "required": false
+          "required": true
+        },
+        {
+          "name": "gift_items",
+          "type": "integer",
+          "required": true
         },
         {
           "name": "household_memberships",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "life_event_references",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "life_events",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "notes",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "preferences",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "reach_out_suggestions",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "relationship_edges",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "reminder_completions",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "reminders",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "tags",
           "type": "integer",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -15337,22 +15359,22 @@
         {
           "name": "field",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "keeper_value",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "label",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "loser_value",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -15362,22 +15384,22 @@
         {
           "name": "association_counts",
           "type": "ref:ContactMergeAssociationCounts",
-          "required": false
+          "required": true
         },
         {
           "name": "keep_id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "merge_id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "resolution",
           "type": "ref:ContactMergeResolution",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -15407,47 +15429,47 @@
         {
           "name": "addresses",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "circles",
           "type": "array\u003cstring\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "conflicts",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "emails",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "field_value_conflicts",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "impps",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "phones",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "resolved_scalars",
           "type": "object",
-          "required": false
+          "required": true
         },
         {
           "name": "urls",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -16103,22 +16125,22 @@
         {
           "name": "contact_display_name",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "created_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "from_user_id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "id",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "responded_at",
@@ -16128,7 +16150,7 @@
         {
           "name": "status",
           "type": "string",
-          "required": false,
+          "required": true,
           "enum": [
             "pending",
             "accepted",
@@ -16138,12 +16160,12 @@
         {
           "name": "to_user_id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "updated_at",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -16178,27 +16200,27 @@
         {
           "name": "contact_shares",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "limit",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "next_cursor",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "total",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "usernames",
           "type": "object",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -20114,7 +20136,7 @@
         {
           "name": "depth",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "health_band",
@@ -20134,22 +20156,22 @@
         {
           "name": "steps",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "target_id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "target_name",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "target_vcard_uid",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -20159,22 +20181,22 @@
         {
           "name": "contact_id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "contact_name",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "contact_vcard_uid",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "relation",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -20184,22 +20206,22 @@
         {
           "name": "chains",
           "type": "array\u003cobject\u003e",
-          "required": false
+          "required": true
         },
         {
           "name": "depth",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "from_name",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "from_vcard_uid",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -23476,12 +23498,12 @@
         {
           "name": "attempted_count",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "channel",
           "type": "string",
-          "required": false,
+          "required": true,
           "enum": [
             "email",
             "ntfy",
@@ -23492,62 +23514,62 @@
         {
           "name": "configured",
           "type": "boolean",
-          "required": false
+          "required": true
         },
         {
           "name": "consecutive_failures",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "delivered_count",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "device_count",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "enabled_user_count",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "fcm_configured",
           "type": "boolean",
-          "required": false
+          "required": true
         },
         {
           "name": "last_attempt_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "last_error",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "last_failed_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "last_sent_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "reachable",
           "type": "boolean",
-          "required": false
+          "required": true
         },
         {
           "name": "status",
           "type": "string",
-          "required": false,
+          "required": true,
           "enum": [
             "unconfigured",
             "no_devices",
@@ -25793,12 +25815,12 @@
         {
           "name": "archived",
           "type": "boolean",
-          "required": false
+          "required": true
         },
         {
           "name": "birthday",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "excerpt",
@@ -25808,22 +25830,22 @@
         {
           "name": "firstname",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "fn",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "lastname",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "matched_field",
@@ -25847,17 +25869,17 @@
         {
           "name": "nickname",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "org",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "photo",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "photo_thumbnail",
@@ -25867,12 +25889,12 @@
         {
           "name": "primary_email",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "primary_phone",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "snippet",
@@ -25882,7 +25904,7 @@
         {
           "name": "uid",
           "type": "string",
-          "required": false
+          "required": true
         }
       ]
     },
@@ -26556,17 +26578,17 @@
         {
           "name": "component",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "correlation_id",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "created_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "detail",
@@ -26586,7 +26608,7 @@
         {
           "name": "event_type",
           "type": "string",
-          "required": false,
+          "required": true,
           "enum": [
             "application_started",
             "application_stopped",
@@ -26610,12 +26632,12 @@
         {
           "name": "id",
           "type": "integer",
-          "required": false
+          "required": true
         },
         {
           "name": "occurred_at",
           "type": "string",
-          "required": false
+          "required": true
         },
         {
           "name": "operation",
@@ -26635,7 +26657,7 @@
         {
           "name": "severity",
           "type": "string",
-          "required": false,
+          "required": true,
           "enum": [
             "info",
             "warn",

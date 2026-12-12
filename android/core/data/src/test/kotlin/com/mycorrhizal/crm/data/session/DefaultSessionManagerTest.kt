@@ -3,6 +3,7 @@ package com.mycorrhizal.crm.data.session
 import app.cash.turbine.test
 import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
+import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
@@ -32,6 +33,7 @@ class DefaultSessionManagerTest {
         cleaner: SessionDataCleaner = NoopSessionDataCleaner,
         teardown: SessionTeardown = NoopSessionTeardown,
         pending: PendingInteractionRepository? = null,
+        ownership: OutboxOwnership? = null,
         drainer: OutboxDrainer = NoopOutboxDrainer,
         secrets: ProfileSecretStorage = NoopProfileSecretStorage
     ): DefaultSessionManager {
@@ -42,6 +44,7 @@ class DefaultSessionManagerTest {
             localDataCleaner = cleaner,
             sessionTeardown = teardown,
             pendingInteractions = pending,
+            outboxOwnership = ownership,
             outboxDrainer = drainer,
             profileSecretStorage = secrets,
             newProfileId = ids::new
@@ -296,6 +299,10 @@ class DefaultSessionManagerTest {
     private class RecordingSessionDataCleaner : SessionDataCleaner {
         var clearCount = 0
         override suspend fun clear() {
+            clearCount++
+        }
+
+        override suspend fun clearKeepingOutbox() {
             clearCount++
         }
     }
@@ -942,6 +949,10 @@ class DefaultSessionManagerTest {
                     override suspend fun clear() {
                         cleared += "clear"
                     }
+
+                    override suspend fun clearKeepingOutbox() {
+                        cleared += "clear"
+                    }
                 },
                 transitionGate = gate
             )
@@ -1056,6 +1067,165 @@ class DefaultSessionManagerTest {
         manager.switchProfile(remote.id)
 
         assertEquals("https://remote.example.com", manager.baseUrl())
+    }
+
+    // --- Issue #3453: session expiry keeps the owner-tagged outbox --------------
+
+    /** Outbox fake that models the owner tag: live rows (owner null) vs retained ones. */
+    private class OwnerAwareOutbox(rows: Int) :
+        PendingInteractionRepository,
+        OutboxOwnership {
+        val owners = MutableList<String?>(rows) { null }
+        val live get() = owners.count { it == null }
+        override suspend fun record(interaction: PendingInteraction) = Unit
+        override suspend fun unsynced(): List<PendingInteraction> =
+            owners.withIndex().filter { it.value == null }
+                .map { row ->
+                    PendingInteraction(id = row.index.toLong(), timestampMillis = 0, kind = "call")
+                }
+
+        override suspend fun markSynced(id: Long, syncedAt: String) = Unit
+        override suspend fun deleteSynced() = Unit
+        override suspend fun recordIfNew(interaction: PendingInteraction) = true
+        override suspend fun setIdempotencyKey(id: Long, key: String) = Unit
+        override suspend fun clearMatchedContact(id: Long) = Unit
+        override suspend fun recordFailedAttempt(id: Long): Int = 0
+        override suspend fun markFailedPermanently(id: Long) = Unit
+        override suspend fun failedPermanentlyCount(): Int = 0
+        override suspend fun assignOwner(ownerKey: String) {
+            for (i in owners.indices) if (owners[i] == null) owners[i] = ownerKey
+        }
+
+        override suspend fun adoptOwner(ownerKey: String) {
+            owners.removeAll { it != null && it != ownerKey }
+            for (i in owners.indices) if (owners[i] == ownerKey) owners[i] = null
+        }
+    }
+
+    /** Cleaner that wipes the fake outbox unless asked to keep it, like the real one. */
+    private class OutboxWipingCleaner(private val outbox: OwnerAwareOutbox) : SessionDataCleaner {
+        var keepingCalls = 0
+        override suspend fun clear() = outbox.owners.clear()
+        override suspend fun clearKeepingOutbox() {
+            keepingCalls++
+        }
+    }
+
+    @Test
+    fun `an expiry-driven clearSession keeps the outbox and the owner's login flushes it`() =
+        runTest {
+            val outbox = OwnerAwareOutbox(rows = 2)
+            val cleaner = OutboxWipingCleaner(outbox)
+            val manager = manager(cleaner = cleaner, pending = outbox, ownership = outbox)
+            manager.init()
+            manager.setServerUrl("https://crm.example.com")
+            manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+            assertEquals(2, manager.pendingInteractionCount())
+
+            manager.clearSession(retainOutbox = true)
+
+            assertEquals(1, cleaner.keepingCalls)
+            assertEquals(2, outbox.owners.size)
+            assertEquals(
+                "retained rows are hidden from the sync path",
+                0,
+                manager.pendingInteractionCount()
+            )
+
+            manager.setSession("https://crm.example.com", "jwt-2", SessionState(userId = 7))
+
+            assertEquals("same user: rows are live again", 2, manager.pendingInteractionCount())
+        }
+
+    @Test
+    fun `a different user's login deletes the retained outbox`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val manager = manager(
+            cleaner = OutboxWipingCleaner(outbox),
+            pending = outbox,
+            ownership = outbox
+        )
+        manager.init()
+        manager.setServerUrl("https://crm.example.com")
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+        manager.clearSession(retainOutbox = true)
+
+        manager.setSession("https://crm.example.com", "jwt-2", SessionState(userId = 8))
+
+        assertEquals(0, outbox.owners.size)
+        assertEquals(0, manager.pendingInteractionCount())
+    }
+
+    @Test
+    fun `an explicit clearSession still wipes the outbox`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 2)
+        val cleaner = OutboxWipingCleaner(outbox)
+        val manager = manager(cleaner = cleaner, pending = outbox, ownership = outbox)
+        manager.init()
+        manager.setServerUrl("https://crm.example.com")
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+
+        manager.clearSession()
+
+        assertEquals(0, cleaner.keepingCalls)
+        assertEquals(0, outbox.owners.size)
+    }
+
+    @Test
+    fun `an expiry before the user is known wipes rather than retain an unowned outbox`() =
+        runTest {
+            val outbox = OwnerAwareOutbox(rows = 2)
+            val cleaner = OutboxWipingCleaner(outbox)
+            val manager = manager(cleaner = cleaner, pending = outbox, ownership = outbox)
+            manager.init()
+            manager.setServerUrl("https://crm.example.com")
+            manager.setSession("https://crm.example.com", "jwt-1", SessionState())
+
+            manager.clearSession(retainOutbox = true)
+
+            assertEquals(0, cleaner.keepingCalls)
+            assertEquals(0, outbox.owners.size)
+        }
+
+    @Test
+    fun `the owner survives a process restart between the expiry and the login`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 1)
+        val tokens = FakeTokenStorage()
+        val prefs = FakeSessionPrefsStorage()
+        val first = manager(
+            tokenStorage = tokens,
+            prefsStorage = prefs,
+            cleaner = OutboxWipingCleaner(outbox),
+            pending = outbox
+        )
+        first.init()
+        first.setServerUrl("https://crm.example.com")
+        first.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+        // New process: the in-memory userId is gone before the 401 lands.
+        val restarted = manager(
+            tokenStorage = tokens,
+            prefsStorage = prefs,
+            cleaner = OutboxWipingCleaner(outbox),
+            pending = outbox
+        )
+        restarted.init()
+
+        restarted.clearSession(retainOutbox = true)
+        restarted.setSession("https://crm.example.com", "jwt-2", SessionState(userId = 7))
+
+        assertEquals(1, outbox.live)
+    }
+
+    @Test
+    fun `an explicit sign-out forgets the last user so a later expiry cannot retain`() = runTest {
+        val outbox = OwnerAwareOutbox(rows = 1)
+        val cleaner = OutboxWipingCleaner(outbox)
+        val manager = manager(cleaner = cleaner, pending = outbox, ownership = outbox)
+        manager.init()
+        manager.setServerUrl("https://crm.example.com")
+        manager.setSession("https://crm.example.com", "jwt-1", SessionState(userId = 7))
+        manager.clearSession()
+        assertNull(manager.activeProfile()?.lastUserId)
     }
 
     /** Minimal pending-interactions fake: only the count is exercised here. */

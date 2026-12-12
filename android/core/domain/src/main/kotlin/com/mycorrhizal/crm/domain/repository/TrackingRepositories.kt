@@ -108,6 +108,29 @@ interface PendingInteractionRepository {
     suspend fun failedPermanentlyCount(): Int
 }
 
+/**
+ * Issue #3453: the outbox's ownership tagging, kept apart from
+ * [PendingInteractionRepository] so capture/sync code never sees it: only the
+ * session manager tags rows around an expiry and settles them at the next login.
+ */
+interface OutboxOwnership {
+    /**
+     * Issue #3453: a session is expiring with unsynced rows. Tags every live
+     * unsynced row with [ownerKey] (`<profileId>:<userId>`) so it survives the
+     * expiry wipe, and hides it from [PendingInteractionRepository.unsynced] (the sync path) until that
+     * owner signs back in.
+     */
+    suspend fun assignOwner(ownerKey: String)
+
+    /**
+     * Issue #3453: [ownerKey] just signed in. Rows retained for any OTHER
+     * owner are deleted (a different user must never receive, or sync, a
+     * predecessor's call/SMS metadata); rows retained for [ownerKey] become
+     * live again and flush on the next sync run.
+     */
+    suspend fun adoptOwner(ownerKey: String)
+}
+
 /** User prefs controlling which device features are enabled (§8.3 opt-in toggles). */
 interface TrackingSettingsRepository {
     suspend fun callTrackingEnabled(): Boolean

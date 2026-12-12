@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.mycorrhizal.crm.data.local.AppDatabase
 import com.mycorrhizal.crm.data.local.PendingInteractionDao
 import com.mycorrhizal.crm.domain.repository.OUTBOX_UNSYNCED_CAP
+import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PendingInteraction as DomainPendingInteraction
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import java.util.UUID
@@ -36,7 +37,8 @@ import javax.inject.Inject
 class PendingInteractionRepositoryImpl @Inject constructor(
     private val dao: PendingInteractionDao,
     private val database: AppDatabase
-) : PendingInteractionRepository {
+) : PendingInteractionRepository,
+    OutboxOwnership {
     override suspend fun record(interaction: DomainPendingInteraction) {
         database.withTransaction {
             dao.insert(interaction.toEntity())
@@ -67,6 +69,17 @@ class PendingInteractionRepositoryImpl @Inject constructor(
                 dao.trimUnsynced(OUTBOX_UNSYNCED_CAP)
                 true
             }
+        }
+    }
+
+    override suspend fun assignOwner(ownerKey: String) {
+        dao.assignOwner(ownerKey)
+    }
+
+    override suspend fun adoptOwner(ownerKey: String) {
+        database.withTransaction {
+            dao.deleteOwnedByOthers(ownerKey)
+            dao.releaseOwned(ownerKey)
         }
     }
 

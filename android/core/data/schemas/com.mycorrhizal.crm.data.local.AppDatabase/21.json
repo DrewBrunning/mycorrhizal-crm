@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 21,
-    "identityHash": "e2c77c680fc8020c30a5f1799729cd4b",
+    "identityHash": "6f27993eb0ceaefed65f1d3ccbc20515",
     "entities": [
       {
         "tableName": "cached_contacts",
@@ -911,7 +911,7 @@
       },
       {
         "tableName": "pending_interactions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestampMillis` INTEGER NOT NULL, `kind` TEXT NOT NULL, `direction` TEXT, `phoneNumber` TEXT, `matchedContactId` INTEGER, `synced` INTEGER NOT NULL, `syncedAt` TEXT, `idempotencyKey` TEXT, `attempts` INTEGER NOT NULL DEFAULT 0, `failedPermanently` INTEGER NOT NULL DEFAULT 0)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestampMillis` INTEGER NOT NULL, `kind` TEXT NOT NULL, `direction` TEXT, `phoneNumber` TEXT, `matchedContactId` INTEGER, `synced` INTEGER NOT NULL, `syncedAt` TEXT, `idempotencyKey` TEXT, `ownerKey` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -963,18 +963,9 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "attempts",
-            "columnName": "attempts",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "0"
-          },
-          {
-            "fieldPath": "failedPermanently",
-            "columnName": "failedPermanently",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "0"
+            "fieldPath": "ownerKey",
+            "columnName": "ownerKey",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -1035,7 +1026,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e2c77c680fc8020c30a5f1799729cd4b')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6f27993eb0ceaefed65f1d3ccbc20515')"
     ]
   }
 }

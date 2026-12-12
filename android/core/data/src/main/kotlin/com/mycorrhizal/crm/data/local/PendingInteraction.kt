@@ -37,13 +37,23 @@ data class PendingInteraction(
     /** CON-04/ADR-0010 retry key (v17); null only pre-backfill. */
     val idempotencyKey: String? = null,
     /**
-     * Issue #3454: failed 5xx sync attempts so far. Connectivity failures do not count; a row
-     * that reaches [com.mycorrhizal.crm.domain.repository.OUTBOX_MAX_ATTEMPTS] is parked.
+     * Issue #3453 (v21): null while the row belongs to the live session. Set to
+     * `<profileId>:<userId>` when a session EXPIRES with this row unsynced, so
+     * it survives the expiry wipe and is flushed only after the SAME user on
+     * the SAME server profile signs back in (a different user's login deletes
+     * it). Never read by the sync path as data: the flusher ignores tagged rows.
+     */
+    val ownerKey: String? = null,
+    /**
+     * Issue #3454 (v22): failed 5xx sync attempts so far. Connectivity failures do not count; a
+     * row that reaches [com.mycorrhizal.crm.domain.repository.OUTBOX_MAX_ATTEMPTS] is parked.
      */
     @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
     /**
-     * Issue #3454: the server will never accept this row (a 400/422, or too many 5xx attempts).
-     * It stays unsynced but leaves the retry queue, so it cannot be retried forever.
+     * Issue #3454 (v22): the server will never accept this row (a 400/422, or too many 5xx
+     * attempts). It stays unsynced but leaves the retry queue, so it cannot be retried forever.
+     * Independent of [ownerKey]: a parked row retained across a session expiry stays parked when
+     * its owner signs back in.
      */
     @ColumnInfo(defaultValue = "0") val failedPermanently: Boolean = false
 )

@@ -58,7 +58,7 @@ const RESULT_COLORS: Record<string, 'success' | 'error' | 'default'> = {
   skipped: 'default',
 };
 
-function formatDuration(ms?: number): string {
+function formatDuration(ms?: number | null): string {
   if (ms == null) return '—';
   if (ms < 1000) return `${ms} ms`;
   return `${(ms / 1000).toFixed(1)} s`;

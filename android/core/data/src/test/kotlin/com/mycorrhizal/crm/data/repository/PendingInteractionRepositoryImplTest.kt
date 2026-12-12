@@ -323,6 +323,51 @@ class PendingInteractionRepositoryImplTest {
     }
 
     @Test
+    fun `assignOwner hides rows from the sync path and adoptOwner releases only the same owner`() =
+        runRepoTest {
+            repository.record(interaction(1000L))
+            repository.record(interaction(2000L))
+
+            repository.assignOwner("p1:7")
+            assertEquals(0, repository.unsynced().size)
+
+            repository.adoptOwner("p1:7")
+            assertEquals(listOf(1000L, 2000L), repository.unsynced().map { it.timestampMillis })
+        }
+
+    @Test
+    fun `adoptOwner for a different owner deletes the retained rows`() = runRepoTest {
+        repository.record(interaction(1000L))
+        repository.assignOwner("p1:7")
+
+        repository.adoptOwner("p1:8")
+
+        assertEquals(0, db.pendingInteractionDao().getAllUnsynced().size)
+        assertEquals(0, repository.unsynced().size)
+    }
+
+    @Test
+    fun `adoptOwner leaves live rows alone`() = runRepoTest {
+        repository.record(interaction(1000L))
+
+        repository.adoptOwner("p1:8")
+
+        assertEquals(1, repository.unsynced().size)
+    }
+
+    @Test
+    fun `owner tagging nested in a caller's transaction completes without the DAO suspending`() =
+        runRepoTest {
+            db.withTransaction { repository.record(interaction(1000L)) }
+
+            db.withTransaction { repository.assignOwner("p1:7") }
+            assertEquals(0, repository.unsynced().size)
+
+            db.withTransaction { repository.adoptOwner("p1:7") }
+            assertEquals(1, repository.unsynced().size)
+        }
+
+    @Test
     fun `recordFailedAttempt counts each failure and returns the running total`() = runRepoTest {
         repository.record(PendingInteraction(timestampMillis = 1, kind = "call", phoneNumber = "1"))
         val id = repository.unsynced().single().id
@@ -342,5 +387,48 @@ class PendingInteractionRepositoryImplTest {
 
         assertEquals(listOf("2"), repository.unsynced().map { it.phoneNumber })
         assertEquals(1, repository.failedPermanentlyCount())
+    }
+
+    @Test
+    fun `parked poison rows and retained owner-tagged rows coexist (issue 3454 and 3453)`() =
+        runRepoTest {
+            repository.record(
+                PendingInteraction(timestampMillis = 1, kind = "call", phoneNumber = "1")
+            )
+            repository.record(
+                PendingInteraction(timestampMillis = 2, kind = "call", phoneNumber = "2")
+            )
+            repository.record(
+                PendingInteraction(timestampMillis = 3, kind = "call", phoneNumber = "3")
+            )
+            val (poison, retained, live) = repository.unsynced().map { it.id }
+            repository.markFailedPermanently(poison)
+
+            // A session expiry tags every unsynced row, parked or not, with its owner.
+            db.pendingInteractionDao().assignOwner("p1:u1")
+            assertTrue(repository.unsynced().isEmpty())
+            assertEquals(0, repository.failedPermanentlyCount())
+
+            // The same user signs back in: rows go live again, but the parked row stays parked.
+            db.pendingInteractionDao().releaseOwned("p1:u1")
+            assertEquals(listOf(retained, live), repository.unsynced().map { it.id })
+            assertEquals(1, repository.failedPermanentlyCount())
+        }
+
+    @Test
+    fun `a different user's login deletes the retained rows including parked ones`() = runRepoTest {
+        repository.record(
+            PendingInteraction(timestampMillis = 1, kind = "call", phoneNumber = "1")
+        )
+        repository.record(
+            PendingInteraction(timestampMillis = 2, kind = "call", phoneNumber = "2")
+        )
+        repository.markFailedPermanently(repository.unsynced().first().id)
+        db.pendingInteractionDao().assignOwner("p1:u1")
+
+        db.pendingInteractionDao().deleteOwnedByOthers("p1:u2")
+
+        assertTrue(db.pendingInteractionDao().getAllUnsynced().isEmpty())
+        assertEquals(0, repository.failedPermanentlyCount())
     }
 }
