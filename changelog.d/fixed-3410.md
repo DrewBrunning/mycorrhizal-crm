@@ -1,0 +1,1 @@
+- **Editing a custom field checks existing values safely** ([#3410](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3410)): a value saved at the same moment as a field-definition edit can no longer slip past the check that every existing value still fits the new settings.
