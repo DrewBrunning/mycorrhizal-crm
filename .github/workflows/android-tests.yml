@@ -1582,6 +1582,13 @@ jobs:
       # No retry on purpose: a red run IS the output of this job. The findings
       # land in the JUnit failure text and the job summary; a retry would only
       # double the report (and hide the first one).
+      #
+      # The nightly runs ONLY ComposeA11yChecksTest (issue #3637): the legacy
+      # hierarchy probe AccessibilitySweepTest is kept for manual comparison, fails on
+      # any finding by design, and its KDoc says a red run is not a regression
+      # (ATF estimates colours from a screenshot and NOT_RUNs most checks on
+      # Compose). Scheduling it turned the nightly alarm red every night. A
+      # manual dispatch still runs both.
       - name: Run the ATF scan
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -1594,7 +1601,7 @@ jobs:
           disable-animations: true
           script: |
             adb reverse tcp:7300 tcp:7300
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.annotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.annotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan ${{ github.event_name == 'schedule' && '-Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.ComposeA11yChecksTest' || '' }}
 
       # The findings are the point of the run, so surface them where they can be
       # read without downloading the artifact.
