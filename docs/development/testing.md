@@ -1554,8 +1554,8 @@ the real-server leg goes red.
 
 ## CI plumbing around the suites
 
-Three workflows exist to make the suites above trustworthy rather than to test
-anything themselves; none is a merge gate.
+Four groups of workflows exist to make the suites above trustworthy rather than
+to test anything themselves; none is a merge gate.
 
 - **Test Report** (`test-report.yml`, issue #268): a `workflow_run` job that turns
   each suite's JUnit artifact into a check run. Since issue #1687 its job-level
@@ -1582,6 +1582,20 @@ anything themselves; none is a merge gate.
   absent from the ruleset and `release-gates.json`; semantics, the 40-minute
   settle window for checks still running at merge, and the `issues: write`
   scope are in [`repo-governance.md`](repo-governance.html).
+- **On-demand nightly wrappers** (`nightly-tests-on-demand.yml`,
+  `nightly-everything-on-demand.yml`): dispatch-only, never scheduled, so
+  neither needs alert registration. The first composes the nightly **test**
+  suites through `workflow_call` with a `scope` input (`all`, `core`,
+  `nightly-only`, `release-tier`, `advisory`, `security`, `weekly`) and gives
+  the battery one aggregate result; its `nightly: true` input is what enables
+  the jobs that otherwise run only on `schedule` (long fuzz, Android FOSS E2E,
+  a11y, deep property budgets, no-retry emulator semantics). The second
+  discovers every workflow with a `schedule:` trigger from the tree, dispatches
+  each through its own `workflow_dispatch` path, and watches them to completion
+  — that is why `nightlyalertcheck` now also requires every scheduled workflow
+  to declare `workflow_dispatch:`. Dispatch with
+  `gh workflow run nightly-tests-on-demand.yml -f scope=nightly-only` (or `all`)
+  and `gh workflow run nightly-everything-on-demand.yml`.
 
 ## Layers vs CI path gating
 

@@ -25,8 +25,18 @@ on:
         required: false
         type: boolean
         default: false
+      nightly:
+        description: 'Run the nightly tier now: FOSS E2E, a11y scan, PIT mutation, and no-retry emulator semantics (schedule-equivalent).'
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
+      nightly:
+        description: 'Run the nightly tier now: FOSS E2E, a11y scan, PIT mutation, and no-retry emulator semantics (schedule-equivalent).'
+        required: false
+        type: boolean
+        default: false
       release_compose:
         description: 'True when called by the release composer (release-validate.yml): skip non-gating advisory jobs to reduce runner contention (issue #1174).'
         required: false
@@ -245,7 +255,7 @@ jobs:
       - name: Unit + integration tests (incl. Robolectric)
         working-directory: android
         env:
-          RERUN_FLAG: ${{ github.event_name == 'schedule' && '--rerun-tasks' || '' }}
+          RERUN_FLAG: ${{ (github.event_name == 'schedule' || inputs.nightly) && '--rerun-tasks' || '' }}
         run: bash "$GITHUB_WORKSPACE/.github/scripts/gradle-retry-transient.sh" --warning-mode=fail ${RERUN_FLAG:+"$RERUN_FLAG"} testDebugUnitTest :app:testObtainiumDebugUnitTest :app:testFossDebugUnitTest -Proborazzi.test.verify=true
 
       # Issue #2534: the goldens are verified by the unit-test step above; this
@@ -706,7 +716,7 @@ jobs:
     name: Android mutation (pitest, non-gating)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 60
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.nightly)
 
     steps:
       - name: Checkout repository
@@ -896,7 +906,7 @@ jobs:
         # fresh-emulator retry runs. The suite is ~13 min (79 tests on
         # 2026-12-12) plus boot and install; the build is done above.
         timeout-minutes: 25
-        continue-on-error: ${{ github.event_name != 'schedule' }}
+        continue-on-error: ${{ !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -934,7 +944,7 @@ jobs:
         # fresh-emulator retry runs. The suite is ~13 min (79 tests on
         # 2026-12-12) plus boot and install; the build is done above.
         timeout-minutes: 25
-        if: ${{ steps.android-e2e-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
+        if: ${{ steps.android-e2e-attempt-1.outcome == 'failure' && !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -1171,7 +1181,7 @@ jobs:
     timeout-minutes: 45
     # Nightly is the zero-retry flake signal, and this leg is only useful as a
     # nightly signal; forks have no upstream scheduled runs.
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' && github.repository == 'DrewBrunning/mycorrhizal-crm')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name == 'schedule' || inputs.nightly) && github.repository == 'DrewBrunning/mycorrhizal-crm')
 
     steps:
       - name: Checkout repository
@@ -1349,7 +1359,7 @@ jobs:
         # fresh-emulator retry runs. The suite is ~13 min (79 tests on
         # 2026-12-12) plus boot and install; the build is done above.
         timeout-minutes: 25
-        continue-on-error: ${{ github.event_name != 'schedule' }}
+        continue-on-error: ${{ !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 26
@@ -1382,7 +1392,7 @@ jobs:
         # fresh-emulator retry runs. The suite is ~13 min (79 tests on
         # 2026-12-12) plus boot and install; the build is done above.
         timeout-minutes: 25
-        if: ${{ steps.android-e2e-min-sdk-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
+        if: ${{ steps.android-e2e-min-sdk-attempt-1.outcome == 'failure' && !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 26
@@ -1503,7 +1513,7 @@ jobs:
 
       - name: Assert install fails clearly on an API 24 device (below minSdk 26)
         id: below-minsdk-attempt-1
-        continue-on-error: ${{ github.event_name != 'schedule' }}
+        continue-on-error: ${{ !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 24
@@ -1520,7 +1530,7 @@ jobs:
 
       - name: Assert install fails clearly on an API 24 device (retry, fresh emulator)
         id: below-minsdk-attempt-2
-        if: ${{ steps.below-minsdk-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
+        if: ${{ steps.below-minsdk-attempt-1.outcome == 'failure' && !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 24
@@ -1553,7 +1563,7 @@ jobs:
     name: Android a11y scan (ATF, nightly)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 40
-    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_a11y_scan))) }}
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && (github.event_name == 'schedule' || inputs.nightly || (github.event_name == 'workflow_dispatch' && inputs.run_a11y_scan))) }}
 
     steps:
       - name: Checkout repository
@@ -1622,7 +1632,7 @@ jobs:
           disable-animations: true
           script: |
             adb reverse tcp:7300 tcp:7300
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.annotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan ${{ github.event_name == 'schedule' && '-Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.ComposeA11yChecksTest' || '' }}
+            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.annotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan ${{ (github.event_name == 'schedule' || inputs.nightly) && '-Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.ComposeA11yChecksTest' || '' }}
 
       # The findings are the point of the run, so surface them where they can be
       # read without downloading the artifact.
@@ -1748,7 +1758,7 @@ jobs:
         # job before the retry step is evaluated. The helper is advisory, but
         # the nightly tier stays zero-retry so a red nightly remains the flake
         # signal (docs/development/testing.md, "Nightly failure alerting").
-        continue-on-error: ${{ github.event_name != 'schedule' }}
+        continue-on-error: ${{ !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -1763,7 +1773,7 @@ jobs:
 
       - name: Run macrobenchmark (retry, fresh emulator)
         id: macrobenchmark-attempt-2
-        if: ${{ steps.macrobenchmark-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
+        if: ${{ steps.macrobenchmark-attempt-1.outcome == 'failure' && !(github.event_name == 'schedule' || inputs.nightly) }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35

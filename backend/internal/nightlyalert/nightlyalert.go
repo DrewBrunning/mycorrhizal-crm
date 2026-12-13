@@ -13,6 +13,11 @@
 // blind spot, so this package's check fails CI the moment a scheduled
 // workflow is added (or renamed) without also updating both registration
 // lists.
+//
+// It also enforces that every scheduled workflow is manually dispatchable
+// (has a `workflow_dispatch:` trigger), because
+// nightly-everything-on-demand.yml discovers the scheduled set from the tree
+// and runs each one through that path.
 package nightlyalert
 
 import (
@@ -119,6 +124,47 @@ func ScheduledWorkflowFiles(files map[string][]byte) (paths []string, findings [
 		paths = append(paths, p)
 	}
 	return paths, findings
+}
+
+// ScheduledWorkflowsMissingDispatch parses every file in files (same shape as
+// ScheduledWorkflowNames) and returns one finding for each workflow that has a
+// top-level `schedule:` trigger but no `workflow_dispatch:` trigger.
+//
+// nightly-everything-on-demand.yml discovers the scheduled set from the tree
+// and runs each one through its own dispatch path (so a write-heavy or
+// cost-bearing workflow does not need workflow_call). A schedule-only workflow
+// would be silently skipped by that wrapper, so the invariant is enforced
+// here rather than left to a hand-maintained list.
+//
+// Parse errors are not reported here: ScheduledWorkflowNames and
+// ScheduledWorkflowFiles already emit one finding per unparseable file.
+func ScheduledWorkflowsMissingDispatch(files map[string][]byte) []string {
+	var sorted []string
+	for p := range files {
+		sorted = append(sorted, p)
+	}
+	sort.Strings(sorted)
+
+	var findings []string
+	for _, p := range sorted {
+		var wf struct {
+			On map[string]any `yaml:"on"`
+		}
+		if err := yaml.Unmarshal(files[p], &wf); err != nil {
+			continue
+		}
+		schedule, ok := wf.On["schedule"].([]any)
+		if !ok || len(schedule) == 0 {
+			continue
+		}
+		if _, ok := wf.On["workflow_dispatch"]; ok {
+			continue
+		}
+		findings = append(findings, fmt.Sprintf(
+			"%s has a schedule: trigger but no workflow_dispatch: -- nightly-everything-on-demand.yml cannot run it", p))
+	}
+	sort.Strings(findings)
+	return findings
 }
 
 // ReconcileWorkflowFiles parses the reconciliation workflow's raw YAML (the

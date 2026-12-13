@@ -68,12 +68,14 @@ on:
 	writeWorkflow(t, root, "unit-tests.yml", `
 name: Unit Tests
 on:
+  workflow_dispatch: {}
   schedule:
     - cron: '5 2 * * *'
 `)
 	writeWorkflow(t, root, "chaos-tests.yml", `
 name: Chaos Tests (failure injection)
 on:
+  workflow_dispatch: {}
   schedule:
     - cron: '55 3 * * *'
 `)
@@ -101,6 +103,7 @@ on:
 	writeWorkflow(t, root, "unit-tests.yml", `
 name: Unit Tests
 on:
+  workflow_dispatch: {}
   schedule:
     - cron: '5 2 * * *'
 `)
@@ -125,6 +128,7 @@ on:
 	writeWorkflow(t, root, "unit-tests.yml", `
 name: Unit Tests
 on:
+  workflow_dispatch: {}
   schedule:
     - cron: '5 2 * * *'
 `)
@@ -142,11 +146,41 @@ on:
 	assert.Contains(t, out.String(), "1 scheduled workflow(s)")
 }
 
+// TestRunAtReportsMissingDispatch guards the invariant the
+// nightly-everything-on-demand.yml wrapper depends on: it discovers every
+// scheduled workflow from the tree and dispatches it through its own
+// workflow_dispatch path, so a schedule-only workflow would be silently
+// skipped.
+func TestRunAtReportsMissingDispatch(t *testing.T) {
+	root := t.TempDir()
+	writeWorkflow(t, root, "nightly-failure-alert.yml", `
+name: Nightly failure alert
+on:
+  workflow_run:
+    workflows: ["Schedule only"]
+    types: [completed]
+`)
+	writeWorkflow(t, root, "schedule-only.yml", `
+name: Schedule only
+on:
+  schedule:
+    - cron: '5 2 * * *'
+`)
+	writeReconcileWorkflow(t, root, "schedule-only.yml")
+
+	var out bytes.Buffer
+	code := runAt(&out, root)
+	require.Equal(t, 1, code)
+	assert.Contains(t, out.String(), "schedule-only.yml")
+	assert.Contains(t, out.String(), "no workflow_dispatch")
+}
+
 func TestRunAtMissingAlertFile(t *testing.T) {
 	root := t.TempDir()
 	writeWorkflow(t, root, "unit-tests.yml", `
 name: Unit Tests
 on:
+  workflow_dispatch: {}
   schedule:
     - cron: '5 2 * * *'
 `)
@@ -237,12 +271,14 @@ on:
 	writeWorkflow(t, root, "unit-tests.yml", `
 name: Unit Tests
 on:
+  workflow_dispatch: {}
   schedule:
     - cron: '5 2 * * *'
 `)
 	writeWorkflow(t, root, "chaos-tests.yml", `
 name: Chaos Tests (failure injection)
 on:
+  workflow_dispatch: {}
   schedule:
     - cron: '55 3 * * *'
 `)
@@ -270,6 +306,7 @@ on:
 	writeWorkflow(t, root, "unit-tests.yml", `
 name: Unit Tests
 on:
+  workflow_dispatch: {}
   schedule:
     - cron: '5 2 * * *'
 `)

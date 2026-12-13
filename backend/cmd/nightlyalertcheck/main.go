@@ -10,8 +10,13 @@
 // a `schedule:` trigger -- this command fails the build the moment those two
 // sets diverge, in either direction.
 //
-// Exit 0: the two sets match. Exit 1: at least one finding. Exit 2: could not
-// run.
+// It also enforces the invariant nightly-everything-on-demand.yml depends on:
+// every scheduled workflow must have a `workflow_dispatch:` trigger, because
+// that wrapper discovers the scheduled set from the tree and runs each one
+// through its own dispatch path.
+//
+// Exit 0: the sets match and every scheduled workflow is dispatchable.
+// Exit 1: at least one finding. Exit 2: could not run.
 package main
 
 import (
@@ -89,6 +94,7 @@ func runAt(w io.Writer, root string) int {
 
 	scheduledFiles, fileFindings := nightlyalert.ScheduledWorkflowFiles(files)
 	findings = append(findings, fileFindings...)
+	findings = append(findings, nightlyalert.ScheduledWorkflowsMissingDispatch(files)...)
 	reconciled, err := nightlyalert.ReconcileWorkflowFiles(reconcileBytes)
 	if err != nil {
 		fmt.Fprintln(w, err.Error())
@@ -97,7 +103,7 @@ func runAt(w io.Writer, root string) int {
 	findings = append(findings, nightlyalert.CheckFileDrift(scheduledFiles, reconciled)...)
 
 	if len(findings) == 0 {
-		fmt.Fprintf(w, "nightlyalertcheck OK: %d scheduled workflow(s), all registered in %s\n",
+		fmt.Fprintf(w, "nightlyalertcheck OK: %d scheduled workflow(s), all registered in %s and dispatchable\n",
 			len(scheduled), nightlyalert.AlertWorkflowFile)
 		return 0
 	}

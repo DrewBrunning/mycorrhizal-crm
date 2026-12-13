@@ -50,6 +50,8 @@ on:
       - 'docs/golden-fixtures/**'
   schedule:
     - cron: '10 2 * * *' # 02:10 UTC nightly (issue #578: consolidated nightly suite)
+  # Exposed so nightly-everything-on-demand.yml can run every scheduled check.
+  workflow_dispatch:
 
 # Branch-scoped cancellation: a force-push to an open PR cancels this
 # workflow's own still-running superseded run instead of paying for the old
@@ -112,7 +114,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || needs.changes.outputs['go-manifests'] == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs['go-manifests'] == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
@@ -176,7 +178,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || needs.changes.outputs['npm-manifests'] == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs['npm-manifests'] == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
@@ -234,7 +236,7 @@ jobs:
     permissions:
       contents: read
     needs: changes
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || needs.changes.outputs['gradle-manifests'] == 'true' || needs.changes.outputs.workflows == 'true')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs['gradle-manifests'] == 'true' || needs.changes.outputs.workflows == 'true')
 
     steps:
       - name: Checkout repository
