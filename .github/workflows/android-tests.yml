@@ -792,7 +792,7 @@ jobs:
       actions: read
     name: Android E2E (emulator)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
-    timeout-minutes: 60
+    timeout-minutes: 75
     needs: changes
     # Unconditional on schedule/dispatch; path-gated on push:main (android/**,
     # the openapi contract, infra). Pure backend/** changes don't re-run the
@@ -869,6 +869,14 @@ jobs:
       # adb reverse tunnels the device's 127.0.0.1:7300 to the host loopback
       # (the Pixel 8a runbook's exact path), immune to emulator NAT quirks.
       #
+      # Issue #3697: assemble before the emulator starts. On 2026-12-12 (run
+      # 49036361905) a cold build spent ~10 of attempt 1's 20 minutes, so the
+      # timeout fired ~2.5 minutes before the ~13-minute suite could finish.
+      # The build now has its own budget and the retry reuses its outputs.
+      - name: Build instrumented test APKs
+        working-directory: android
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/gradle-retry-transient.sh" :app:assembleObtainiumDebug :app:assembleObtainiumDebugAndroidTest
+
       # Issue #268: retried once on failure -- AGP's connected tasks have no
       # test-retry-plugin equivalent, so this job does it manually. Two
       # attempts, each a FRESH emulator boot: a retry inside `script` reuses
@@ -878,12 +886,16 @@ jobs:
       # retry); attempt 2 runs only when attempt 1 failed and not scheduled.
       # Attempt 1's JUnit XML is preserved under app/build/flaky-attempt-1/
       # as the flake signal.
+      #
+      # Issue #3697: the action cannot be trusted to finish its own teardown
+      # (see android-e2e-run.sh), so the suite is launched through that wrapper.
       - name: Run instrumented E2E tests
         id: android-e2e-attempt-1
         # A hung test (#2494: LocalizedErrorE2eTest never finished) otherwise
         # burns the whole job timeout; a step timeout fails it fast so the
-        # fresh-emulator retry runs. A full pass takes ~10 min.
-        timeout-minutes: 20
+        # fresh-emulator retry runs. The suite is ~13 min (79 tests on
+        # 2026-12-12) plus boot and install; the build is done above.
+        timeout-minutes: 25
         continue-on-error: ${{ github.event_name != 'schedule' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -900,7 +912,7 @@ jobs:
             adb reverse tcp:7300 tcp:7300
             adb reverse tcp:7301 tcp:7301
             adb reverse tcp:7302 tcp:7302
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
 
       - name: Preserve attempt-1 instrumented results (flake triage)
         if: steps.android-e2e-attempt-1.outcome == 'failure'
@@ -919,8 +931,9 @@ jobs:
         id: android-e2e-attempt-2
         # A hung test (#2494: LocalizedErrorE2eTest never finished) otherwise
         # burns the whole job timeout; a step timeout fails it fast so the
-        # fresh-emulator retry runs. A full pass takes ~10 min.
-        timeout-minutes: 20
+        # fresh-emulator retry runs. The suite is ~13 min (79 tests on
+        # 2026-12-12) plus boot and install; the build is done above.
+        timeout-minutes: 25
         if: ${{ steps.android-e2e-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -934,7 +947,7 @@ jobs:
             adb reverse tcp:7300 tcp:7300
             adb reverse tcp:7301 tcp:7301
             adb reverse tcp:7302 tcp:7302
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
 
       # Issue #3472: name the failing tests. Nightly runs 47028902610 and
       # 47271195185 failed with only "There were failing tests" in the log, so
@@ -1095,7 +1108,7 @@ jobs:
           disable-animations: true
           script: |
             adb reverse tcp:7300 tcp:7300
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.OfflineSyncE2eTest#queueWhileOfflineThenReconnect_syncsExactlyOneServerRecordPerEntry,com.mycorrhizal.crm.e2e.DeepLinkE2eTest
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.OfflineSyncE2eTest#queueWhileOfflineThenReconnect_syncsExactlyOneServerRecordPerEntry,com.mycorrhizal.crm.e2e.DeepLinkE2eTest
 
       - name: Preserve attempt-1 smoke results
         if: steps.android-e2e-smoke-attempt-1.outcome == 'failure'
@@ -1121,7 +1134,7 @@ jobs:
           disable-animations: true
           script: |
             adb reverse tcp:7300 tcp:7300
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.OfflineSyncE2eTest#queueWhileOfflineThenReconnect_syncsExactlyOneServerRecordPerEntry,com.mycorrhizal.crm.e2e.DeepLinkE2eTest
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.class=com.mycorrhizal.crm.e2e.LoginListDetailEditTest,com.mycorrhizal.crm.e2e.OfflineSyncE2eTest#queueWhileOfflineThenReconnect_syncsExactlyOneServerRecordPerEntry,com.mycorrhizal.crm.e2e.DeepLinkE2eTest
 
       # Issue #3472: a red retry names the tests instead of only "There were
       # failing tests"; a green retry still names the attempt-1 flake.
@@ -1264,7 +1277,7 @@ jobs:
       actions: read
     name: Android E2E (emulator, minSdk 26)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
-    timeout-minutes: 60
+    timeout-minutes: 75
     if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && ((github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')))
 
     steps:
@@ -1320,6 +1333,12 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Issue #3697: same split as android-e2e above -- the cold build must not
+      # eat the emulator step's budget, and the shared wrapper owns teardown.
+      - name: Build instrumented test APKs (API 26)
+        working-directory: android
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/gradle-retry-transient.sh" :app:assembleObtainiumDebug :app:assembleObtainiumDebugAndroidTest
+
       # Two attempts, each a FRESH emulator boot (see android-e2e above).
       # Attempt 1 is continue-on-error except on `schedule` (#974); attempt 2
       # runs only when attempt 1 failed and we are not on `schedule`.
@@ -1327,8 +1346,9 @@ jobs:
         id: android-e2e-min-sdk-attempt-1
         # A hung test (#2494: LocalizedErrorE2eTest never finished) otherwise
         # burns the whole job timeout; a step timeout fails it fast so the
-        # fresh-emulator retry runs. A full pass takes ~10 min.
-        timeout-minutes: 20
+        # fresh-emulator retry runs. The suite is ~13 min (79 tests on
+        # 2026-12-12) plus boot and install; the build is done above.
+        timeout-minutes: 25
         continue-on-error: ${{ github.event_name != 'schedule' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -1342,7 +1362,7 @@ jobs:
             adb reverse tcp:7300 tcp:7300
             adb reverse tcp:7301 tcp:7301
             adb reverse tcp:7302 tcp:7302
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
 
       - name: Preserve attempt-1 instrumented results (API 26, flake triage)
         if: steps.android-e2e-min-sdk-attempt-1.outcome == 'failure'
@@ -1359,8 +1379,9 @@ jobs:
         id: android-e2e-min-sdk-attempt-2
         # A hung test (#2494: LocalizedErrorE2eTest never finished) otherwise
         # burns the whole job timeout; a step timeout fails it fast so the
-        # fresh-emulator retry runs. A full pass takes ~10 min.
-        timeout-minutes: 20
+        # fresh-emulator retry runs. The suite is ~13 min (79 tests on
+        # 2026-12-12) plus boot and install; the build is done above.
+        timeout-minutes: 25
         if: ${{ steps.android-e2e-min-sdk-attempt-1.outcome == 'failure' && github.event_name != 'schedule' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -1374,7 +1395,7 @@ jobs:
             adb reverse tcp:7300 tcp:7300
             adb reverse tcp:7301 tcp:7301
             adb reverse tcp:7302 tcp:7302
-            ./gradlew :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
+            bash "$GITHUB_WORKSPACE/.github/scripts/android-e2e-run.sh" :app:connectedObtainiumDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.serverUrl=http://127.0.0.1:7300 -Pandroid.testInstrumentationRunnerArguments.requireReferences=true -Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.mycorrhizal.crm.e2e.OnDemandA11yScan
 
       # Issue #3472: same failure visibility as the API-35 job above -- a green
       # retry still names the first attempt's failing tests, and a hard failure
