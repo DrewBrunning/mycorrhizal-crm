@@ -620,8 +620,13 @@ if [ -z "$ACCOUNT_TYPE" ] || [ -z "$ACCOUNT_NAME" ]; then
 	exit 1
 fi
 log "Inserting '$NEW_CONTACT_NAME' into ContactsContract account $ACCOUNT_TYPE/$ACCOUNT_NAME"
+# adb shell re-parses its arguments on the device, so a bind value containing
+# spaces must be wrapped in an extra layer of quotes or the device shell splits
+# it. Both the account name ("Contacts (pentest) #2", whose parenthesis is a
+# syntax error to /system/bin/sh) and the new contact's display name ("DAVx5
+# Write Path") carry spaces (#3702, the same class as the --where fix above).
 adb shell content insert --uri content://com.android.contacts/raw_contacts \
-	--bind "account_type:s:$ACCOUNT_TYPE" --bind "account_name:s:$ACCOUNT_NAME" >/dev/null
+	--bind "account_type:s:$ACCOUNT_TYPE" --bind "account_name:s:'$ACCOUNT_NAME'" >/dev/null
 NEW_RAW_ID="$(adb shell content query --uri content://com.android.contacts/raw_contacts \
 	--projection _id --where "\"account_type='$ACCOUNT_TYPE' AND account_name='$ACCOUNT_NAME'\"" 2>/dev/null \
 	| sed -n 's/.*_id=\([0-9]*\).*/\1/p' | sort -n | tail -1)"
@@ -632,7 +637,7 @@ if [ -z "$NEW_RAW_ID" ] || [ "$NEW_RAW_ID" = "$BOB_RAW_ID" ]; then
 fi
 adb shell content insert --uri content://com.android.contacts/data \
 	--bind "raw_contact_id:i:$NEW_RAW_ID" --bind "mimetype:s:vnd.android.cursor.item/name" \
-	--bind "data1:s:$NEW_CONTACT_NAME" --bind "data2:s:Write" --bind "data3:s:Path" >/dev/null
+	--bind "data1:s:'$NEW_CONTACT_NAME'" --bind "data2:s:Write" --bind "data3:s:Path" >/dev/null
 adb shell content insert --uri content://com.android.contacts/data \
 	--bind "raw_contact_id:i:$NEW_RAW_ID" --bind "mimetype:s:vnd.android.cursor.item/phone_v2" \
 	--bind "data1:s:$NEW_PHONE" --bind "data2:i:2" >/dev/null
@@ -699,8 +704,11 @@ fi
 
 # Multi-valued fields survived the round trip: Ada's second EMAIL is on the
 # device as its own data row (a single-valued importer would have dropped it).
+# Same device-side re-parse as the helper above: without the extra layer of
+# quotes /system/bin/sh strips the SQL string literal and the query matches
+# nothing (#3702).
 if ! adb shell content query --uri content://com.android.contacts/data \
-	--projection data1 --where "mimetype='vnd.android.cursor.item/email_v2'" 2>/dev/null \
+	--projection data1 --where "\"mimetype='vnd.android.cursor.item/email_v2'\"" 2>/dev/null \
 	| grep -qF "augusta@babbage.example"; then
 	log "ERROR: Ada's second EMAIL (augusta@babbage.example) is not present in ContactsContract"
 	capture_failure_diagnostics "write-second-email-missing"

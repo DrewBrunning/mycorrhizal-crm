@@ -860,6 +860,9 @@ test.describe('keyboard focus', {
           await page.waitForLoadState('networkidle');
           await expect(page.getByRole('heading', { level: 1, name: readyHeading })).toBeVisible();
           const walk = await walkTabOrder(page, MAX_TAB_STEPS, { direction });
+          // An incomplete walk proves only the stops it happened to visit; a
+          // budget-exhausted sweep must not pass vacuously (#3703).
+          expect(walk.completed, `${name} ${direction}`).toBe(true);
           expect(obscuredStops(walk.stops)).toEqual([]);
         });
       }
@@ -878,6 +881,11 @@ test.describe('keyboard focus', {
       await expect(page.getByRole('combobox', { name: /per page/i })).toBeAttached();
       for (const direction of ['forward', 'backward'] as const) {
         const walk = await walkTabOrder(page, MAX_TAB_STEPS, { direction });
+        // An incomplete walk proves only the stops it happened to visit; a
+        // budget-exhausted sweep must not pass vacuously. The backward walk on
+        // /contacts used to never detect its wrap and ran all 400 steps, which
+        // is what timed this test out on a slow runner (#3703).
+        expect(walk.completed, direction).toBe(true);
         expect(obscuredStops(walk.stops), direction).toEqual([]);
       }
     });
