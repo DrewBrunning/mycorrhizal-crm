@@ -1,11 +1,13 @@
 package services
 
 import (
+	"errors"
 	"testing"
 	"time"
 
 	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
+	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/assert"
@@ -274,5 +276,58 @@ func TestJobLock_TickerStopsWhenLockLost(t *testing.T) {
 	case <-exited:
 	case <-time.After(2 * time.Second):
 		t.Fatal("renewal goroutine did not stop after the lock was lost")
+	}
+}
+
+// A renewal goroutine must stop, quietly, once its database handle closes. In
+// production a graceful shutdown closes the DB while a job may still be
+// finishing; in tests a renewer that outlives its test would otherwise keep
+// warning against the closed handle every interval, and whichever later test
+// happens to be running when it ticks fails its logtest guard for a leak it did
+// not cause (the services-1 flake on #3686).
+func TestJobLock_TickerStopsWhenDatabaseClosed(t *testing.T) {
+	db := dbtest.New(t)
+	const job = "test_lock_ticker_db_closed"
+	defer asInstance("A")()
+	prev := jobLockRenewInterval
+	jobLockRenewInterval = 5 * time.Millisecond
+	defer func() { jobLockRenewInterval = prev }()
+
+	now := Now()
+	require.NoError(t, db.Create(&models.JobExecution{
+		JobName: job, LastRunAt: now, LockedAt: &now, LockedBy: "A",
+	}).Error)
+
+	rec := logtest.Capture(t)
+	exited := startJobLockRenewal(db, job)
+	defer stopJobLockRenewal(job)
+
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	select {
+	case <-exited:
+	case <-time.After(2 * time.Second):
+		t.Fatal("renewal goroutine did not stop after its database handle was closed")
+	}
+	rec.AssertNoWarnings(t)
+}
+
+func TestIsDBClosed(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"nil", nil, false},
+		{"unrelated", errors.New("database is locked"), false},
+		{"database closed", errors.New("sql: database is closed"), true},
+		{"connection closed", errors.New("sql: connection is already closed"), true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, isDBClosed(tc.err))
+		})
 	}
 }
