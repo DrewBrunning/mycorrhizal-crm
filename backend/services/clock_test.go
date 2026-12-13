@@ -284,18 +284,18 @@ func TestAcquireJobLock_MinIntervalBoundaryOnClock(t *testing.T) {
 	clk := useFakeClock(t, svcT0)
 	const job = models.JobNameDailyReminders
 
-	ok, err := acquireJobLock(db, job, time.Hour)
+	ok, err := acquireJobLockT(t, db, job, time.Hour)
 	require.NoError(t, err)
 	require.True(t, ok, "first run acquires")
 	require.NoError(t, releaseJobLock(db, job, true))
 
 	clk.Set(svcT0.Add(time.Hour - time.Nanosecond))
-	ok, err = acquireJobLock(db, job, time.Hour)
+	ok, err = acquireJobLockT(t, db, job, time.Hour)
 	require.NoError(t, err)
 	assert.False(t, ok, "1ns inside the window is suppressed")
 
 	clk.Set(svcT0.Add(time.Hour))
-	ok, err = acquireJobLock(db, job, time.Hour)
+	ok, err = acquireJobLockT(t, db, job, time.Hour)
 	require.NoError(t, err)
 	assert.True(t, ok, "exactly minInterval later runs")
 }

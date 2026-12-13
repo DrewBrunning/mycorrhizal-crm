@@ -228,6 +228,13 @@ jobs:
       - name: Test report-failing-instrumented-tests script
         run: bash .github/scripts/tests/report-failing-instrumented-tests.test.sh
 
+      # Issue #3697: pins the instrumented-E2E wrapper's exit-status and
+      # teardown contract -- a failing suite still fails, the emulator is shut
+      # down either way, and a wedged qemu gets a bounded wait then SIGKILL so
+      # the action cannot hang after a green suite.
+      - name: Test android-e2e-run script
+        run: bash .github/scripts/tests/android-e2e-run.test.sh
+
       # Issue #1486: pins the manual-gate facts script -- an attested commit that
       # is not an ancestor of the release commit (diverged branch, or unknown to
       # the checkout) must read as a non-ancestor so the attestation fails

@@ -108,6 +108,23 @@ func isSQLiteBusy(err error) bool {
 	return strings.Contains(msg, "database is locked") || strings.Contains(msg, "sqlite_busy")
 }
 
+// isDBClosed reports whether err is database/sql's closed-handle error
+// ("sql: database is closed"; a checked-out connection closed underneath the
+// pool reports "sql: connection is already closed"). A renewal ticker cannot
+// outlive its handle: a graceful shutdown closes the DB while a job may still
+// be finishing, and a handle closed at test cleanup otherwise leaves the
+// goroutine warning every interval forever against a database it can no longer
+// reach — into whichever test happens to be running when it ticks (the
+// services-1 flake on #3686). The driver's sentinel for a closed DB is
+// unexported, so match on the message like isSQLiteBusy does.
+func isDBClosed(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "database is closed") || strings.Contains(msg, "connection is already closed")
+}
+
 // retryJobLockOnBusy runs op, retrying only when it fails with SQLite's
 // lock-busy backstop. A busy means the failed transaction rolled back and
 // persisted nothing, so re-running it is safe and idempotent; the retry is
@@ -282,6 +299,13 @@ func startJobLockRenewal(db *gorm.DB, jobName string) (exited <-chan struct{}) {
 				return
 			case <-ticker.C:
 				if err := renewJobLock(db, jobName, instanceID); err != nil {
+					if isDBClosed(err) {
+						// The handle is gone (shutdown, or a test's cleanup
+						// closing its database): there is nothing left to
+						// renew and nothing actionable to warn about.
+						logger.Debug().Err(err).Str("job", jobName).Msg("Job lock renewal stopped: database closed")
+						return
+					}
 					logger.Warn().Err(err).Str("job", jobName).Msg("Job lock renewal failed")
 					if errors.Is(err, errJobLockLost) {
 						return

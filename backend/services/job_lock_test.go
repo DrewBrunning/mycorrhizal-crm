@@ -1,11 +1,13 @@
 package services
 
 import (
+	"errors"
 	"testing"
 	"time"
 
 	"mycorrhizal/internal/clock"
 	"mycorrhizal/internal/dbtest"
+	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/assert"
@@ -62,7 +64,7 @@ func TestAcquireJobLock_RecordsOutcome(t *testing.T) {
 	window := JobCatchupWindow(24 * time.Hour)
 
 	// First ever run: acquired, transiently "running", finalised to "ran".
-	ok, err := acquireJobLock(db, job, window)
+	ok, err := acquireJobLockT(t, db, job, window)
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Equal(t, models.JobOutcomeRunning, jobExec(t, db, job).LastOutcome)
@@ -74,7 +76,7 @@ func TestAcquireJobLock_RecordsOutcome(t *testing.T) {
 
 	// Immediate retry (inside the window): suppressed and recorded as deduped,
 	// LastRunAt untouched.
-	ok, err = acquireJobLock(db, job, window)
+	ok, err = acquireJobLockT(t, db, job, window)
 	require.NoError(t, err)
 	require.False(t, ok, "a run inside the de-dup window must be suppressed")
 	deduped := jobExec(t, db, job)
@@ -85,7 +87,7 @@ func TestAcquireJobLock_RecordsOutcome(t *testing.T) {
 	// catch-up, and the marker survives release.
 	require.NoError(t, db.Model(&models.JobExecution{}).Where("job_name = ?", job).
 		Update("last_run_at", time.Now().Add(-3*window)).Error)
-	ok, err = acquireJobLock(db, job, window)
+	ok, err = acquireJobLockT(t, db, job, window)
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Equal(t, models.JobOutcomeCaughtUp, jobExec(t, db, job).LastOutcome)
@@ -95,7 +97,7 @@ func TestAcquireJobLock_RecordsOutcome(t *testing.T) {
 	// A failing run is recorded as failed.
 	require.NoError(t, db.Model(&models.JobExecution{}).Where("job_name = ?", job).
 		Update("last_run_at", time.Now().Add(-3*window)).Error)
-	ok, err = acquireJobLock(db, job, window)
+	ok, err = acquireJobLockT(t, db, job, window)
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.NoError(t, releaseJobLock(db, job, false))
@@ -121,7 +123,7 @@ func TestAcquireJobLock_TwoMissedOccurrencesRunOnce(t *testing.T) {
 
 	runs := 0
 	for i := 0; i < 2; i++ {
-		ok, err := acquireJobLock(db, job, window)
+		ok, err := acquireJobLockT(t, db, job, window)
 		require.NoError(t, err)
 		if ok {
 			runs++
@@ -137,7 +139,7 @@ func TestAcquireJobLock_DatabaseErrorIsReturned(t *testing.T) {
 	db := dbtest.New(t)
 	dbtest.HideTable(t, db, "job_executions")
 
-	ok, err := acquireJobLock(db, "test_lock_db_error", time.Hour)
+	ok, err := acquireJobLockT(t, db, "test_lock_db_error", time.Hour)
 	require.Error(t, err)
 	assert.False(t, ok)
 }
@@ -150,13 +152,13 @@ func TestAcquireJobLock_HeldByOtherInstanceIsNotAnError(t *testing.T) {
 	defer SetClock(fake)()
 	defer asInstance("A")()
 
-	ok, err := acquireJobLock(db, job, 0)
+	ok, err := acquireJobLockT(t, db, job, 0)
 	require.NoError(t, err)
 	require.True(t, ok)
 
 	restore := asInstance("B")
 	defer restore()
-	ok, err = acquireJobLock(db, job, 0)
+	ok, err = acquireJobLockT(t, db, job, 0)
 	require.NoError(t, err)
 	assert.False(t, ok)
 }
@@ -178,7 +180,7 @@ func TestJobLock_RenewalPreventsTakeover(t *testing.T) {
 		fake := clock.NewFake(start)
 		defer SetClock(fake)()
 		restoreA := asInstance("A")
-		ok, err := acquireJobLock(db, job, 0)
+		ok, err := acquireJobLockT(t, db, job, 0)
 		require.NoError(t, err)
 		require.True(t, ok)
 		stopJobLockRenewal(job)
@@ -186,7 +188,7 @@ func TestJobLock_RenewalPreventsTakeover(t *testing.T) {
 
 		fake.Advance(6 * time.Minute)
 		defer asInstance("B")()
-		ok, err = acquireJobLock(db, job, 0)
+		ok, err = acquireJobLockT(t, db, job, 0)
 		require.NoError(t, err)
 		assert.True(t, ok, "a lock unrenewed for 6 minutes is stale and may be taken over")
 	})
@@ -196,7 +198,7 @@ func TestJobLock_RenewalPreventsTakeover(t *testing.T) {
 		fake := clock.NewFake(start)
 		defer SetClock(fake)()
 		restoreA := asInstance("A")
-		ok, err := acquireJobLock(db, job, 0)
+		ok, err := acquireJobLockT(t, db, job, 0)
 		require.NoError(t, err)
 		require.True(t, ok)
 		stopJobLockRenewal(job)
@@ -207,7 +209,7 @@ func TestJobLock_RenewalPreventsTakeover(t *testing.T) {
 
 		fake.Advance(2 * time.Minute)
 		defer asInstance("B")()
-		ok, err = acquireJobLock(db, job, 0)
+		ok, err = acquireJobLockT(t, db, job, 0)
 		require.NoError(t, err)
 		assert.False(t, ok, "a renewed lock must not be taken over")
 	})
@@ -231,7 +233,7 @@ func TestJobLock_TickerRenewsUntilRelease(t *testing.T) {
 	jobLockRenewInterval = 5 * time.Millisecond
 	defer func() { jobLockRenewInterval = prev }()
 
-	ok, err := acquireJobLock(db, job, 0)
+	ok, err := acquireJobLockT(t, db, job, 0)
 	require.NoError(t, err)
 	require.True(t, ok)
 
@@ -274,5 +276,58 @@ func TestJobLock_TickerStopsWhenLockLost(t *testing.T) {
 	case <-exited:
 	case <-time.After(2 * time.Second):
 		t.Fatal("renewal goroutine did not stop after the lock was lost")
+	}
+}
+
+// A renewal goroutine must stop, quietly, once its database handle closes. In
+// production a graceful shutdown closes the DB while a job may still be
+// finishing; in tests a renewer that outlives its test would otherwise keep
+// warning against the closed handle every interval, and whichever later test
+// happens to be running when it ticks fails its logtest guard for a leak it did
+// not cause (the services-1 flake on #3686).
+func TestJobLock_TickerStopsWhenDatabaseClosed(t *testing.T) {
+	db := dbtest.New(t)
+	const job = "test_lock_ticker_db_closed"
+	defer asInstance("A")()
+	prev := jobLockRenewInterval
+	jobLockRenewInterval = 5 * time.Millisecond
+	defer func() { jobLockRenewInterval = prev }()
+
+	now := Now()
+	require.NoError(t, db.Create(&models.JobExecution{
+		JobName: job, LastRunAt: now, LockedAt: &now, LockedBy: "A",
+	}).Error)
+
+	rec := logtest.Capture(t)
+	exited := startJobLockRenewal(db, job)
+	defer stopJobLockRenewal(job)
+
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	select {
+	case <-exited:
+	case <-time.After(2 * time.Second):
+		t.Fatal("renewal goroutine did not stop after its database handle was closed")
+	}
+	rec.AssertNoWarnings(t)
+}
+
+func TestIsDBClosed(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"nil", nil, false},
+		{"unrelated", errors.New("database is locked"), false},
+		{"database closed", errors.New("sql: database is closed"), true},
+		{"connection closed", errors.New("sql: connection is already closed"), true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, isDBClosed(tc.err))
+		})
 	}
 }
