@@ -301,12 +301,16 @@ var Scopes = []Scope{
 		TargetFiles:    []string{"contact_sync_service.go"},
 		Efficacy:       95,
 		MutantCoverage: 83,
-		Reason: "baseline 2026-12-10 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
+		Reason: "baseline 2026-12-12 (INVERT_LOGICAL enabled; gremlins v0.6.0," +
 			"workers=4, timeout-coefficient=30, cold test cache) on " +
 			"contact_sync_service.go (reconcileContactSync, full-overwrite by " +
-			"design): 56 killed / 0 lived / 7 not covered / 0 timed out (efficacy " +
-			"100.0%, mcover 88.9%); floor set below measured to absorb CI-runner " +
-			"timeout variance",
+			"design): 83 killed / 0 lived / 16 not covered / 0 timed out (efficacy " +
+			"100.0%, mcover 83.8%). The 2026-12-10 figure (88.9%) predated the " +
+			"sync-token refetch and redirect work (#3656, #3657) and undercounted " +
+			"the structurally uncoverable mutants: 14 of the 16 are const " +
+			"arithmetic and switch `case` expressions (issue #3463) plus one " +
+			"unreachable importer-error arm; issue #3669 added tests for the two " +
+			"coverable arms. Floor stays at 83 (deterministic, not timing-bound)",
 	},
 	{
 		Name:           "carddav-backend",
