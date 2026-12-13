@@ -68,6 +68,8 @@ on:
   schedule:
     - cron: '30 2 * * *' # 02:30 UTC nightly
   workflow_dispatch:
+  # Exposed so nightly-tests-on-demand.yml can compose the whole nightly tier.
+  workflow_call:
 
 permissions:
   contents: read

@@ -19,6 +19,21 @@ on:
     # Nightly (issue #578: consolidated nightly suite) so fresh query packs get
     # a chance to run against the latest code every day.
     - cron: '5 3 * * *'
+  workflow_dispatch:
+    inputs:
+      nightly:
+        description: 'Analyze every language now, ignoring path filters (schedule-equivalent).'
+        required: false
+        type: boolean
+        default: false
+  # Exposed so nightly-tests-on-demand.yml can compose the whole nightly tier.
+  workflow_call:
+    inputs:
+      nightly:
+        description: 'Analyze every language now, ignoring path filters (schedule-equivalent).'
+        required: false
+        type: boolean
+        default: false
 
 # Branch-scoped cancellation: a force-push to an open PR cancels this
 # workflow's own still-running superseded run instead of paying for the old
@@ -93,7 +108,7 @@ jobs:
       actions: read
       security-events: write
     needs: changes
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || inputs.nightly || needs.changes.outputs.backend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -119,13 +134,21 @@ jobs:
         with:
           category: '/language:go'
           output: sarif-results
+          # Composed runs analyze but do not upload: the push/schedule run
+          # owns the code-scanning result for this commit, matching the other
+          # SARIF-uploading checks composed by release-validate.yml.
+          upload: ${{ github.event_name == 'workflow_call' && 'never' || 'always' }}
 
       # Dismiss alerts the SARIF marks as suppressed (via `// codeql[...]`
       # comments), so deliberate findings like the dastcanary XSS are recorded
       # and auto-re-opened if the comment is removed. Runs on the default
       # branch only — dismissal is a global property (dismiss-alerts README).
       - name: Dismiss suppressed alerts
-        if: github.ref == 'refs/heads/main'
+        # Dismissal is a global write. Keep it on the push/schedule runs that
+        # own the main-branch result; a composed/on-demand analysis (including
+        # release-validate.yml and nightly-tests-on-demand.yml) must not mutate
+        # alert state just because its caller ran on main.
+        if: github.ref == 'refs/heads/main' && github.event_name != 'workflow_call' && github.event_name != 'workflow_dispatch'
         uses: advanced-security/dismiss-alerts@a18f986bdb40edba0dd7a74382c15d4a3d50a1c8 # v2.0.3
         with:
           sarif-id: ${{ steps.analyze.outputs.sarif-id }}
@@ -142,7 +165,7 @@ jobs:
       actions: read
       security-events: write
     needs: changes
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || inputs.nightly || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -161,6 +184,7 @@ jobs:
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: '/language:javascript-typescript'
+          upload: ${{ github.event_name == 'workflow_call' && 'never' || 'always' }}
 
   analyze-java-kotlin:
     name: Analyze (java-kotlin)
@@ -171,7 +195,7 @@ jobs:
       actions: read
       security-events: write
     needs: changes
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (github.event_name == 'schedule' || inputs.nightly || needs.changes.outputs.android == 'true' || needs.changes.outputs.openapi == 'true' || needs.changes.outputs.workflows == 'true'))
 
     steps:
       - name: Checkout repository
@@ -221,3 +245,4 @@ jobs:
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: '/language:java-kotlin'
+          upload: ${{ github.event_name == 'workflow_call' && 'never' || 'always' }}

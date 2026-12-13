@@ -1,0 +1,239 @@
+name: Nightly everything (on demand)
+
+# Run EVERY workflow that declares a top-level `schedule:` trigger, now.
+# This is the "all scheduled workflows" wrapper, including the meta and
+# maintenance jobs (alerts, flake ledger, pin bumps, governance, release
+# rehearsal). Use nightly-tests-on-demand.yml when you only want the test
+# battery with one aggregate conclusion.
+#
+# It dispatches each workflow through its own `workflow_dispatch` path, so it
+# does not need `workflow_call` on write-heavy or cost-bearing workflows and
+# each result stays attached to the workflow it belongs to. The dispatch job
+# then watches every run and fails the umbrella if any concludes non-green.
+#
+# This is deliberately dispatch-only and never scheduled, so
+# cmd/nightlyalertcheck does not register it. The set of scheduled workflows
+# is discovered from the tree, not hand-written, so a newly scheduled workflow
+# is covered automatically -- and, because this wrapper requires every one of
+# them to be manually dispatchable, `cmd/nightlyalertcheck` fails if a
+# scheduled workflow lacks `workflow_dispatch` (the invariant this wrapper
+# depends on).
+#
+# Side effects are the same as the schedule's: alpine-pin-bump can open/update
+# a PR, flake-ledger and nightly-failure-reconcile can open/close issues, and
+# release-dry-run dispatches a dry-run release. Agent eval is opt-in because it
+# spends model credits.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch to dispatch every workflow against.'
+        required: true
+        type: string
+        default: main
+      include_agent_eval:
+        description: 'Also run the weekly agent-eval collector (spends model credits).'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: nightly-everything-on-demand
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: Dispatch every scheduled workflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      runs: ${{ steps.dispatch.outputs.runs }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Dispatch
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF: ${{ inputs.ref }}
+          INCLUDE_AGENT_EVAL: ${{ inputs.include_agent_eval }}
+        run: |
+          set -euo pipefail
+          since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "Dispatching scheduled workflows against ${REF} since ${since}."
+
+          # Discover the scheduled set from the tree. This is the same set
+          # cmd/nightlyalertcheck registers with the nightly alarm.
+          mapfile -t files < <(grep -lE '^  schedule:' .github/workflows/*.yml | sort)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::no scheduled workflows found"
+            exit 1
+          fi
+
+          dispatched=()
+          failed=0
+          for path in "${files[@]}"; do
+            wf="$(basename "$path")"
+            if [ "$wf" = "agent-eval-collect.yml" ] && [ "$INCLUDE_AGENT_EVAL" != "true" ]; then
+              echo "Skipping ${wf} (set include_agent_eval=true to run it)."
+              continue
+            fi
+
+            echo "::group::${wf}"
+            case "$wf" in
+              # The suites whose deep/nightly-only jobs are gated on the
+              # nightly input rather than only on `schedule`.
+              unit-tests.yml|android-tests.yml|e2e-tests.yml|schemathesis.yml|reference-clients-e2e.yml|deploy-smoke.yml|reproducibility.yml|codeql.yml)
+                if ! gh workflow run "$wf" --ref "$REF" -f nightly=true; then
+                  echo "::error::failed to dispatch ${wf}"
+                  failed=$((failed + 1))
+                else
+                  dispatched+=("$wf")
+                fi
+                ;;
+              agent-eval-collect.yml)
+                if ! gh workflow run "$wf" --ref "$REF" -f allow_peak=false; then
+                  echo "::error::failed to dispatch ${wf}"
+                  failed=$((failed + 1))
+                else
+                  dispatched+=("$wf")
+                fi
+                ;;
+              *)
+                if ! gh workflow run "$wf" --ref "$REF"; then
+                  echo "::error::failed to dispatch ${wf}"
+                  failed=$((failed + 1))
+                else
+                  dispatched+=("$wf")
+                fi
+                ;;
+            esac
+            echo "::endgroup::"
+          done
+
+          if [ "${#dispatched[@]}" -eq 0 ]; then
+            echo "::error::no workflows were dispatched"
+            exit 1
+          fi
+
+          # gh workflow run does not return the created run, so find each
+          # workflow's newest dispatch run created at/after the dispatch
+          # cutoff. Retry: the run list is eventually consistent.
+          echo '{}' > "$RUNNER_TEMP/dispatched.json"
+          missing=("${dispatched[@]}")
+          for attempt in $(seq 1 12); do
+            : > "$RUNNER_TEMP/next-missing.txt"
+            for wf in "${missing[@]}"; do
+              found=""
+              if ! found="$(gh run list --workflow "$wf" --branch "$REF" \
+                --event workflow_dispatch --limit 50 \
+                --json databaseId,createdAt,url \
+                --jq "[.[] | select(.createdAt >= \"$since\")] | sort_by(.createdAt) | last // empty" 2>/dev/null)"; then
+                found=""
+              fi
+              if [ -n "$found" ]; then
+                jq --arg wf "$wf" --argjson run "$found" \
+                  '. + {($wf): $run}' "$RUNNER_TEMP/dispatched.json" \
+                  > "$RUNNER_TEMP/dispatched.next.json"
+                mv "$RUNNER_TEMP/dispatched.next.json" "$RUNNER_TEMP/dispatched.json"
+              else
+                printf '%s\n' "$wf" >> "$RUNNER_TEMP/next-missing.txt"
+              fi
+            done
+            mapfile -t missing < "$RUNNER_TEMP/next-missing.txt"
+            if [ "${#missing[@]}" -eq 0 ]; then
+              break
+            fi
+            echo "Waiting for ${#missing[@]} dispatched run(s) to appear (attempt ${attempt}/12)..."
+            sleep 5
+          done
+
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "::error::could not find dispatched runs for: ${missing[*]}"
+            cat "$RUNNER_TEMP/dispatched.json"
+            exit 1
+          fi
+
+          jq -r 'to_entries[] | "\(.key)\t\(.value.databaseId)\t\(.value.url)"' \
+            "$RUNNER_TEMP/dispatched.json" | sort | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "runs=$(jq -c . "$RUNNER_TEMP/dispatched.json")" >> "$GITHUB_OUTPUT"
+
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::${failed} scheduled workflow(s) could not be dispatched"
+            exit 1
+          fi
+
+  watch:
+    name: Watch dispatched runs
+    needs: dispatch
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Watch every dispatched run to completion
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUNS: ${{ needs.dispatch.outputs.runs }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$RUNS" > "$RUNNER_TEMP/runs.json"
+          mapfile -t ids < <(jq -r 'to_entries[] | "\(.key)\t\(.value.databaseId)"' "$RUNNER_TEMP/runs.json" | sort)
+
+          echo '{}' > "$RUNNER_TEMP/status.json"
+          pending_rows=("${ids[@]}")
+          while [ "${#pending_rows[@]}" -gt 0 ]; do
+            : > "$RUNNER_TEMP/pending.txt"
+            for row in "${pending_rows[@]}"; do
+              wf="${row%%$'\t'*}"
+              id="${row##*$'\t'}"
+              view=""
+              for attempt in 1 2 3; do
+                if view="$(gh run view "$id" --json status,conclusion,url,workflowName \
+                  --jq '{status,conclusion,url,workflowName}' 2>/dev/null)"; then
+                  break
+                fi
+                echo "Transient failure reading run ${id} (attempt ${attempt}/3); retrying..."
+                sleep 5
+              done
+              if [ -z "$view" ]; then
+                echo "::error::could not read run ${id}"
+                exit 1
+              fi
+              status="$(printf '%s' "$view" | jq -r '.status')"
+              if [ "$status" != "completed" ]; then
+                printf '%s\t%s\n' "$wf" "$id" >> "$RUNNER_TEMP/pending.txt"
+              fi
+              jq --arg wf "$wf" --argjson view "$view" \
+                '. + {($wf): $view}' "$RUNNER_TEMP/status.json" \
+                > "$RUNNER_TEMP/status.next.json"
+              mv "$RUNNER_TEMP/status.next.json" "$RUNNER_TEMP/status.json"
+            done
+            mapfile -t pending_rows < "$RUNNER_TEMP/pending.txt"
+            if [ "${#pending_rows[@]}" -gt 0 ]; then
+              # 5-minute granularity: the GITHUB_TOKEN rate limit is shared
+              # per repository, and 37 runs polled every 30s would exhaust it.
+              echo "${#pending_rows[@]} run(s) still in progress; sleeping 5m..."
+              sleep 300
+            fi
+          done
+
+          jq -r 'to_entries[] | "\(.value.conclusion)\t\(.key)\t\(.value.url)"' \
+            "$RUNNER_TEMP/status.json" | sort | tee -a "$GITHUB_STEP_SUMMARY"
+          failed="$(jq -r '[to_entries[] | select(.value.conclusion != "success" and .value.conclusion != "skipped")] | length' "$RUNNER_TEMP/status.json")"
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::${failed} dispatched scheduled workflow(s) did not pass"
+            exit 1
+          fi

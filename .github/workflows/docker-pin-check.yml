@@ -24,6 +24,8 @@ on:
   schedule:
     - cron: '15 4 * * *' # 04:15 UTC nightly, trailing the consolidated suite
   workflow_dispatch:
+  # Exposed so nightly-tests-on-demand.yml can compose the whole nightly tier.
+  workflow_call:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
