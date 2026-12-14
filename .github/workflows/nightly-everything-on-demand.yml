@@ -186,6 +186,10 @@ jobs:
       - name: Watch every dispatched run to completion
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # This job has no checkout step, so `gh` has no git remote to infer
+          # the target repo from ("not a git repository") -- GH_REPO points it
+          # at one without needing a checkout (same gap as docker-publish.yml).
+          GH_REPO: ${{ github.repository }}
           RUNS: ${{ needs.dispatch.outputs.runs }}
         run: |
           set -euo pipefail
@@ -200,16 +204,18 @@ jobs:
               wf="${row%%$'\t'*}"
               id="${row##*$'\t'}"
               view=""
+              view_err=""
               for attempt in 1 2 3; do
                 if view="$(gh run view "$id" --json status,conclusion,url,workflowName \
-                  --jq '{status,conclusion,url,workflowName}' 2>/dev/null)"; then
+                  --jq '{status,conclusion,url,workflowName}' 2>"$RUNNER_TEMP/view.err")"; then
                   break
                 fi
-                echo "Transient failure reading run ${id} (attempt ${attempt}/3); retrying..."
+                view_err="$(cat "$RUNNER_TEMP/view.err")"
+                echo "Transient failure reading run ${id} (attempt ${attempt}/3): ${view_err}"
                 sleep 5
               done
               if [ -z "$view" ]; then
-                echo "::error::could not read run ${id}"
+                echo "::error::could not read run ${id}: ${view_err}"
                 exit 1
               fi
               status="$(printf '%s' "$view" | jq -r '.status')"
