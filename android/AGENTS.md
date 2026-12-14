@@ -186,7 +186,9 @@ The rendered per-theme goldens are in "Screenshot goldens". Snackbars use the th
 for `mycorrhizal`, `high-contrast` and `inkcap` (greyscale), writing `theme_id` to the DataStore first, and scans the
 dashboard, a contact's detail and Settings with ATF's hierarchy checks over `UiAutomation`'s accessibility tree (ATF 4.1.1),
 which includes the Compose nodes. A missing label fails the run and names the node. It requires the app's own window to be
-in front (`awaitAppRoot` fails naming the package that has focus, e.g. a system dialog) and a Compose-sized tree (30+ elements;
+in front (`awaitAppRoot` first answers a framework "… isn't responding" ANR dialog that a cold emulator raises over the app
+— closing another process, waiting on our own — then fails naming the package that has focus if something else is still
+there) and a Compose-sized tree (30+ elements;
 the screens measure 43-67), so it cannot pass blind. ATF's own `TextContrastCheck`, `ImageContrastCheck` and `TextSizeCheck`
 are `NOT_RUN` for node-info trees, so `RenderedTextContrast` (#3169) measures text contrast itself. In the screenshot taken after
 `awaitAppRoot`, it crops every visible, enabled text node with ATF's `ContrastSwatch` estimate. It fails below the theme tier's text
