@@ -145,6 +145,17 @@ not attempted at all:
   older server answers `404`. The web client
   needs no such gate: it is served by the same release as the API.
 
+Two Android tests keep this from drifting (issue #3714). `ServerFeatureEndpointFloorTest`
+(`android/core/domain`) scans `ApiClient.kt` for the endpoints it calls and fails when one that
+was not in the v1.8.0 app is neither mapped to a `ServerFeature` floor above the baseline nor
+listed with a written reason, so a new endpoint cannot ship ungated by accident; its failure
+message prints the line to add to `endpoint-floors/classified-since-v1.8.0.txt`. It cannot see
+a new query parameter, or changed behaviour on a route the app already called, so those are gated
+by hand. `OldServerCompatibilityTest` (`android/app`) covers the other half: a fake server reports
+`v1.8.2` on `/health`, the real client and view model resolve it, and the custom-field edit
+screen, the contact Export submenu and Settings > Account must show the `v1.8.x` behaviour (with a
+`v1.9.0` control) and never request a `v1.9.0` route.
+
 ## Server-side floor enforcement
 
 The client-side force-update screen is the UX layer; the authoritative backstop
