@@ -95,7 +95,8 @@ none is planned for this surface.
   unassigned note); `update_note` is a full replacement, so an omitted `contact_id` unlinks the note, as
   `PUT` does. `create_activity` links the contacts in `contact_ids`; on `update_activity` an omitted
   `description`, `location`, `end_date`, `type` or `contact_ids` keeps the stored value, `""` clears
-  `description`/`location`/`end_date`/`type` and `[]` unlinks every contact. A contact, note or
+  `description`/`location`/`end_date`/`type` and `[]` unlinks every contact. `create_note` and `update_note` return a flat note object (`id`, `contact_id`, `content`, `date`, `uuid`,
+  `revision`, `created_at`, `updated_at`), not the embedded-contact REST model. A contact, note or
   activity id that is not yours is "not found". Notes and activities have no private/secret tier, so
   there is nothing to withhold or preserve; free text (note content, titles, descriptions) is never
   stored in the call history. Images and attachments are not available over MCP.
