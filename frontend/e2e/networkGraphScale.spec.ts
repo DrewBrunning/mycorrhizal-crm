@@ -95,10 +95,18 @@ test.describe('Network graph scale benchmark', {
       let jank = 0;
       if (overBudget) {
         await expect(notice).toBeVisible({ timeout: DECISION_TIMEOUT });
-        await expect(canvas).toHaveCount(0);
+        // The notice can paint before NetworkListView's 15 000-row build
+        // releases the main thread, and Playwright cannot evaluate the
+        // locator until it does -- the default 5 s expect timeout then
+        // expires with "Received: undefined" (nightly failure #3706). Every
+        // assertion after a navigation here gets the render-decision budget;
+        // reproduced locally with CDP Emulation.setCPUThrottlingRate 20.
+        await expect(canvas).toHaveCount(0, { timeout: DECISION_TIMEOUT });
       } else {
         await expect(canvas).toHaveCount(1, { timeout: DECISION_TIMEOUT });
-        await expect(notice).toHaveCount(0);
+        // Same starvation on this branch: the force layout's first ticks can
+        // hold the main thread past 5 s on a loaded runner.
+        await expect(notice).toHaveCount(0, { timeout: DECISION_TIMEOUT });
         jank = await measureJank(page, 2000);
       }
       const wall = Date.now() - started;
