@@ -110,6 +110,7 @@ import AuditPage from './AuditPage';
 import { getShareGrantNotifications } from './api/shareGrants';
 import { APP_BAR_HEIGHT } from './appBarHeight';
 import {
+  consumeOidcReturnPath,
   fetchAndCacheUserInfo,
   getToken,
   isAdmin,
@@ -1136,6 +1137,10 @@ function App() {
       if (!info) return;
       if (!hadSession) setToken(getToken());
       applyAccountLanguage(info.language);
+      // Issue #3748: an SSO callback always lands on "/", so restore the
+      // validated relative page the user started from (e.g. /device?user_code=).
+      const returnPath = consumeOidcReturnPath();
+      if (returnPath !== null) void router.navigate(returnPath, { replace: true });
     });
   }, []);
 
