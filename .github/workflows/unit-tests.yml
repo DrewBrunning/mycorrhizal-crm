@@ -44,8 +44,12 @@ on:
 # matrix to finish. The group is event-partitioned so `schedule` and
 # `push:main` runs never share a group (which would serialize them) and are
 # never cancelled by a PR; only `pull_request` events cancel in progress.
+# Issue #3707: `github.workflow` is the CALLER's name when this runs as a
+# reusable workflow, so release.yml and nightly-tests-on-demand.yml (both
+# workflow_dispatch on main) get separate lanes instead of queueing behind --
+# or cancelling -- each other (internal/compatci/reusable_concurrency_test.go).
 concurrency:
-  group: unit-tests-${{ github.event_name }}-${{ github.ref }}
+  group: unit-tests-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

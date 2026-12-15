@@ -150,7 +150,9 @@ trigger type is missing; it runs in the required `Docs & security-doc citations`
 Per-PR cancellation is expected. Every PR-triggered check carries
 `group: <workflow>-${{ github.event_name }}-${{ github.ref }}` and
 `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`, so a superseded push cancels only
-its own PR run and never a push/schedule/release run. Preserve that shape; never add
+its own PR run and never a push/schedule/release run. A reusable (`workflow_call`) workflow also puts
+`${{ github.workflow }}` (the caller's name) in its group, so two callers on one ref never share a
+lane (issue #3707; `internal/compatci/reusable_concurrency_test.go`). Preserve that shape; never add
 `cancel-in-progress: true` to release/deploy/publish/promote workflows. `reap-branch-runs.yml` is
 the exception (it is the cleanup job that cancels a closed branch's leftover runs, not a check).
 
