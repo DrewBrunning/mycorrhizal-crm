@@ -582,18 +582,19 @@ func TestDeviceAuth_ApprovalIsCredentialManagementRoute(t *testing.T) {
 	assert.True(t, middleware.IsCredentialManagementRoute("/api/v1/device-auth/verify"))
 }
 
-// Starting a flow purges rows that expired more than a day ago, so the table
-// cannot grow without bound from abandoned flows.
-func TestDeviceAuth_StartPurgesLongExpiredRows(t *testing.T) {
+// Starting a flow never deletes anything: the public, unauthenticated route
+// carries no table-wide DELETE. Expired rows are purged by the scheduled
+// device_auth_purge job (services.PurgeExpiredDeviceAuthorizations).
+func TestDeviceAuth_StartDoesNotDeleteLongExpiredRows(t *testing.T) {
 	e := newDeviceAuthEnv(t)
 	old := e.start("Old phone")
 	e.clk.Advance(models.DeviceAuthTTL + models.DeviceAuthRetention + time.Second)
 	e.start("New phone")
 
 	var names []string
-	require.NoError(t, e.db.Model(&models.DeviceAuthorization{}).Pluck("client_name", &names).Error)
-	assert.Equal(t, []string{"New phone"}, names)
-	assertPollError(t, e.poll(old.DeviceCode), "invalid_grant", "auth_device_auth_invalid_grant")
+	require.NoError(t, e.db.Model(&models.DeviceAuthorization{}).Order("id").Pluck("client_name", &names).Error)
+	assert.Equal(t, []string{"Old phone", "New phone"}, names)
+	assertPollError(t, e.poll(old.DeviceCode), "expired_token", "auth_device_auth_expired")
 }
 
 // A correct user code never resets the guess counter: an attacker can always

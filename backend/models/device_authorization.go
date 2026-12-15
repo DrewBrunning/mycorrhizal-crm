@@ -17,7 +17,7 @@ const (
 	// client polls too fast (RFC 8628 §3.5 slow_down).
 	DeviceAuthSlowDownStepSeconds = 5
 	// DeviceAuthRetention is how long a flow is kept after it expires before
-	// the next flow start hard-deletes it.
+	// the scheduled device_auth_purge job hard-deletes it.
 	DeviceAuthRetention = 24 * time.Hour
 	// DeviceAuthVerificationPath is the web approval screen, relative to the
 	// frontend origin.
@@ -40,7 +40,7 @@ const (
 // are returned once to the client that started the flow. UserID is nil until a
 // signed-in user approves or denies the flow; ApiTokenID names the single API
 // token the flow minted. Rows are short-lived operational records and are
-// hard-deleted (no deleted_at): a day after expiry on the next flow start, and
+// hard-deleted (no deleted_at): a day after expiry by the device_auth_purge job, and
 // with the account.
 type DeviceAuthorization struct {
 	ID              uint      `gorm:"primaryKey"`
