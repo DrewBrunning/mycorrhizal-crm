@@ -1552,6 +1552,9 @@
     <string name="settings_custom_fields_new_title">New custom field</string>
     <string name="settings_custom_fields_edit_title">Edit custom field</string>
     <string name="settings_custom_fields_delete_named">Delete %1$s</string>
+    <string name="settings_custom_fields_delete_button">Delete custom field</string>
+    <string name="settings_custom_fields_delete_title">Delete custom field?</string>
+    <string name="settings_custom_fields_delete_confirm">Delete “%1$s”? This also removes its saved values.</string>
     <string name="settings_custom_fields_retire_button">Retire custom field</string>
     <string name="settings_custom_fields_retire_title">Retire custom field?</string>
     <string name="settings_custom_fields_retire_confirm">Retire “%1$s”? It disappears from forms, but its saved values are kept. You can restore it any time from Retired fields.</string>
