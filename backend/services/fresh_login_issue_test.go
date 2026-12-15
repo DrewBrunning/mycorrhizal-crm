@@ -22,8 +22,8 @@ func TestIssueInteractiveSession_OpensTheWindowForItsSession(t *testing.T) {
 
 	var s models.Session
 	require.NoError(t, db.Where("user_id = ?", uid).First(&s).Error)
-	assert.True(t, DefaultFreshLogins.Take(s.ID), "the new session's window is open")
-	assert.False(t, DefaultFreshLogins.Take(s.ID), "and single use")
+	assert.True(t, DefaultFreshLogins.Take(s.ID, FreshLoginEnrolment), "the new session's window is open")
+	assert.False(t, DefaultFreshLogins.Take(s.ID, FreshLoginEnrolment), "and single use")
 }
 
 // When the session row cannot be written, no token is issued (and so no

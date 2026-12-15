@@ -150,7 +150,7 @@ func CreateDeviceGrant(c *gin.Context) {
 		cfg := currentConfig(c)
 		confirmedTOTP := user.TOTPEnabled && user.TOTPSecretEncrypted != nil && *user.TOTPSecretEncrypted != ""
 		in := reauthInput{CurrentPassword: input.CurrentPassword, secondFactorProofInput: secondFactorProofInput{Code: input.Code}}
-		if !requireReauthentication(c, db, &cfg, &user, nil, in, confirmedTOTP) {
+		if !requireReauthentication(c, db, &cfg, &user, nil, in, confirmedTOTP, services.FreshLoginEnrolment) {
 			return
 		}
 	}

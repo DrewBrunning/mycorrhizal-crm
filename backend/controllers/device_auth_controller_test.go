@@ -682,5 +682,5 @@ func TestDeviceAuth_ApproveHonoursThePostLoginWindow(t *testing.T) {
 	}
 	w := approve()
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.False(t, services.DefaultFreshLogins.Take(sid), "approval consumes the window")
+	assert.False(t, services.DefaultFreshLogins.Take(sid, services.FreshLoginDeviceAuthApproval), "approval consumes the window")
 }
