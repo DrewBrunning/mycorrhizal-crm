@@ -113,9 +113,15 @@ The at-rest layer (`backend/atrest`) is the issue #380 implementation. Three wri
    contact search fields are indexed by FTS5 via SQL triggers that read the base columns directly
    (migrations `000007`/`000010`/`000020`, `services/search_service.go` `RebuildSearchIndex`). SQL
    cannot decrypt, so those columns are deliberately NOT encrypted — encrypting them would silently
-   break search. They are the documented searchable-plaintext set; everything sensitive that is not
-   searched (contact free text, the neutral card, life-event/reminder/gift/preference/conversation
-   text, audit snapshots, sync-conflict copies) IS encrypted.
+   break search. They are the documented searchable-plaintext set, which also includes entity names
+   (`entities_fts`; the encrypted `entities.core` is never indexed) and custom-field values
+   (`field_values.value`, indexed by `field_values_fts` since migration `000100`). Everything
+   sensitive that is not searched (contact free text, the neutral card,
+   life-event/reminder/gift/preference/conversation text, audit snapshots, sync-conflict copies) IS
+   encrypted, **with one recorded exception:** `field_values.value` is a single plaintext column for
+   every sensitivity, so a `secret` custom-field value — never indexed, never projected outward — is
+   still stored in plaintext at rest. Its protection is the sensitivity filter on every outward
+   surface plus disk/volume encryption, not the at-rest layer (verification report row 2.53).
 2. **Single wrapped DEK, not per-row keys.** The issue recommends "envelope-encrypt per-row data
    keys so rotation doesn't require re-writing the whole DB". A single deployment DEK wrapped by the
    master key achieves the same rotation property strictly more cheaply: rotating the master key is
