@@ -139,7 +139,7 @@ func WebAuthnRegisterBegin(c *gin.Context) {
 	// bar), or the post-login window of a fresh interactive sign-in.
 	user := waUser.User
 	confirmedTOTP := user.TOTPEnabled && user.TOTPSecretEncrypted != nil && *user.TOTPSecretEncrypted != ""
-	if !requireReauthentication(c, db, &cfg, &user, waUser, input.reauthInput, confirmedTOTP || len(waUser.Credentials) > 0) {
+	if !requireReauthentication(c, db, &cfg, &user, waUser, input.reauthInput, confirmedTOTP || len(waUser.Credentials) > 0, services.FreshLoginEnrolment) {
 		return
 	}
 

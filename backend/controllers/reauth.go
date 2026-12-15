@@ -26,11 +26,14 @@ func (in reauthInput) empty() bool {
 
 // requireReauthentication gates enrolling a passwordless sign-in credential —
 // a passkey (WebAuthnRegisterBegin) or an Android device grant
-// (CreateDeviceGrant). Either of two things satisfies it:
+// (CreateDeviceGrant) — and approving an RFC 8628 device flow
+// (ApproveDeviceAuth). purpose picks which fresh-login window the caller may
+// consume. Either of two things satisfies it:
 //
 //   - the caller's session was minted by an interactive sign-in less than
 //     services.FreshLoginWindow ago and has not used its window yet (the
-//     post-login enrolment offer). Only a request that carries no credentials
+//     post-login enrolment offer, or a device approval). Each purpose has its
+//     own window, so spending one never spends another. Only a request that carries no credentials
 //     consumes it, so a Settings request with a typo'd password never burns
 //     the window; or
 //   - the account password (current_password) and, when needFactor says the
@@ -40,10 +43,10 @@ func (in reauthInput) empty() bool {
 // A wrong password counts toward the same per-account proof bucket as a wrong
 // code (secondFactorProofLockKey), so a stolen session cannot guess either.
 // Returns false after aborting the request.
-func requireReauthentication(c *gin.Context, db *gorm.DB, cfg *config.Config, user *models.User, waUser *services.WebAuthnUser, in reauthInput, needFactor bool) bool {
+func requireReauthentication(c *gin.Context, db *gorm.DB, cfg *config.Config, user *models.User, waUser *services.WebAuthnUser, in reauthInput, needFactor bool, purpose services.FreshLoginPurpose) bool {
 	if in.empty() {
 		if sid, _ := c.Get("sessionID"); sid != nil {
-			if s, ok := sid.(string); ok && services.DefaultFreshLogins.Take(s) {
+			if s, ok := sid.(string); ok && services.DefaultFreshLogins.Take(s, purpose) {
 				return true
 			}
 		}
