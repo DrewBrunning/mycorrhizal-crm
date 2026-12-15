@@ -321,6 +321,7 @@ fun ContactDetailScreen(
     var revealedFields by remember { mutableStateOf(emptySet<ContactFieldKey>()) }
     // Issue #3201: the entities row count needs a v1.7.0 server; report the capability.
     val entitiesSupported = isServerFeatureSupported(ServerFeature.ENTITIES)
+    val markdownExportSupported = isServerFeatureSupported(ServerFeature.MARKDOWN_EXPORT)
     LaunchedEffect(entitiesSupported) { viewModel.setEntitiesSupported(entitiesSupported) }
     val snackbarHostState = remember { SnackbarHostState() }
     // Issue #3358: Save as Markdown. The document waits here while the system picker is open;
@@ -781,34 +782,41 @@ fun ContactDetailScreen(
                                         )
                                         // Issue #3358: the Markdown export, as a share sheet
                                         // hand-off or a Storage Access Framework save.
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    stringResource(
-                                                        R.string.contact_export_markdown_share
+                                        // A v1.8.x server has no export.md (MARKDOWN_EXPORT).
+                                        if (markdownExportSupported) {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        stringResource(
+                                                            R.string.contact_export_markdown_share
+                                                        )
                                                     )
-                                                )
-                                            },
-                                            onClick = {
-                                                exportExpanded = false
-                                                menuExpanded = false
-                                                viewModel.exportMarkdown(MarkdownExportMode.Share)
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    stringResource(
-                                                        R.string.contact_export_markdown_save
+                                                },
+                                                onClick = {
+                                                    exportExpanded = false
+                                                    menuExpanded = false
+                                                    viewModel.exportMarkdown(
+                                                        MarkdownExportMode.Share
                                                     )
-                                                )
-                                            },
-                                            onClick = {
-                                                exportExpanded = false
-                                                menuExpanded = false
-                                                viewModel.exportMarkdown(MarkdownExportMode.Save)
-                                            }
-                                        )
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        stringResource(
+                                                            R.string.contact_export_markdown_save
+                                                        )
+                                                    )
+                                                },
+                                                onClick = {
+                                                    exportExpanded = false
+                                                    menuExpanded = false
+                                                    viewModel.exportMarkdown(
+                                                        MarkdownExportMode.Save
+                                                    )
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                                 HorizontalDivider()

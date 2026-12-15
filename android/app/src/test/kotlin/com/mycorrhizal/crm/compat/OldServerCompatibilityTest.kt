@@ -1,0 +1,306 @@
+package com.mycorrhizal.crm.compat
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.mycorrhizal.crm.MainViewModel
+import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
+import com.mycorrhizal.crm.data.local.LocalServerHost
+import com.mycorrhizal.crm.data.repository.ServerCompatibilityRepositoryImpl
+import com.mycorrhizal.crm.data.session.AppLockController
+import com.mycorrhizal.crm.data.session.AppLockState
+import com.mycorrhizal.crm.data.session.SessionManager
+import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
+import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.SessionState
+import com.mycorrhizal.crm.feature.contacts.ContactDetailEvent
+import com.mycorrhizal.crm.feature.contacts.ContactDetailScreen
+import com.mycorrhizal.crm.feature.contacts.ContactDetailUiState
+import com.mycorrhizal.crm.feature.contacts.ContactDetailViewModel
+import com.mycorrhizal.crm.feature.settings.AccountSettingsContent
+import com.mycorrhizal.crm.feature.settings.FieldDefinitionFormContent
+import com.mycorrhizal.crm.feature.settings.FieldDefinitionFormState
+import com.mycorrhizal.crm.feature.settings.SettingsUiState
+import com.mycorrhizal.crm.model.AppVersion
+import com.mycorrhizal.crm.model.network.Card
+import com.mycorrhizal.crm.model.network.ContactRecordResponse
+import com.mycorrhizal.crm.model.network.Name
+import com.mycorrhizal.crm.network.ApiClient
+import com.mycorrhizal.crm.network.BaseUrlInterceptor
+import com.mycorrhizal.crm.network.BaseUrlProvider
+import com.mycorrhizal.crm.network.NetworkFactory
+import com.mycorrhizal.crm.testing.MainDispatcherRule
+import com.mycorrhizal.crm.ui.LocalServerCapabilities
+import com.mycorrhizal.crm.ui.LocalServerVersion
+import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Issue #3714: the end-to-end old-server contract. Each screen's floor already has an isolated
+ * test that PROVIDES a version; this one RESOLVES it the way the app does — a fake HTTP server
+ * answers `GET /health`, the real [ApiClient] and [ServerCompatibilityRepositoryImpl] read it, the
+ * real [MainViewModel] turns it into the session's server version, and that value (not a literal
+ * in the test) feeds [LocalServerVersion] under the real screens.
+ *
+ * The fake is a v1.8.x server in the way that matters: it serves only `/health` and answers every
+ * other path 404, as a v1.8.x server does for the v1.9.0 routes, and the tests assert the app never
+ * even asked for one. If a screen stops reading the resolved version (a floor dropped, a literal
+ * substituted, the wiring from /health to the composition local broken), one of these fails.
+ *
+ * Runs as a Robolectric unit test: nothing here needs a device, so there is no `androidTest`.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = android.app.Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class OldServerCompatibilityTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
+
+    private val requestedPaths = mutableListOf<String>()
+    private var healthVersion = "1.8.2"
+
+    private val server = MockWebServer().apply {
+        dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                requestedPaths += request.path.orEmpty()
+                return if (request.path == "/health") {
+                    MockResponse().setResponseCode(HTTP_OK).setBody(
+                        """{"status":"healthy","version":"$healthVersion","api_contract_version":"v1","min_client_version":"1.0.0"}"""
+                    )
+                } else {
+                    MockResponse().setResponseCode(
+                        HTTP_NOT_FOUND
+                    ).setBody("""{"error":"not found"}""")
+                }
+            }
+        }
+        start()
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    private class Resolved(val version: AppVersion?, val capabilities: ServerCapabilitiesInfo)
+
+    /** `/health` → ApiClient → repository → MainViewModel: what the app root provides to the tree. */
+    private fun resolveAgainstServerReporting(version: String): Resolved {
+        healthVersion = version
+        val okHttp = OkHttpClient.Builder()
+            .addInterceptor(
+                BaseUrlInterceptor(BaseUrlProvider { server.url("/").toString().trimEnd('/') })
+            )
+            .build()
+        val sessionManager = mockk<SessionManager> {
+            every { observeSession() } returns MutableStateFlow(
+                SessionState(serverUrl = server.url("/").toString(), isLoggedIn = false)
+            )
+            coEvery { activeProfile() } returns null
+        }
+        val appLock = mockk<AppLockController> {
+            every { state } returns MutableStateFlow(AppLockState.Resolving)
+        }
+        val viewModel = MainViewModel(
+            sessionManager,
+            appLock,
+            ServerCompatibilityRepositoryImpl(ApiClient(okHttp, NetworkFactory.moshi())),
+            mockk<AuthRepository>(),
+            DefaultServerCapabilitiesStore(),
+            mockk<LocalServerHost>(relaxed = true)
+        )
+        val resolved = runBlocking {
+            withTimeout(RESOLVE_TIMEOUT_MS) { viewModel.serverVersion.filterNotNull().first() }
+        }
+        return Resolved(resolved, viewModel.serverCapabilities.value)
+    }
+
+    private fun setContent(resolved: Resolved, content: @Composable () -> Unit) {
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalServerVersion provides resolved.version,
+                LocalServerCapabilities provides resolved.capabilities
+            ) {
+                MycorrhizalTheme { content() }
+            }
+        }
+    }
+
+    // --- the three v1.9.0 behaviours, against a v1.8.2 server ----------------------------------
+
+    @Test
+    fun `a v1_8_2 server resolves from the real health call`() {
+        val resolved = resolveAgainstServerReporting("1.8.2")
+
+        assertEquals(AppVersion(1, 8, 2), resolved.version)
+        assertEquals(listOf("/health"), requestedPaths)
+    }
+
+    @Test
+    fun `custom-field edit against a v1_8_2 server says Delete and warns the values go`() {
+        val resolved = resolveAgainstServerReporting("1.8.2")
+
+        setContent(resolved) { EditFieldForm() }
+
+        composeTestRule.onNodeWithText("Retire custom field").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Delete custom field").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Delete custom field?").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "removes its saved values",
+            substring = true
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "saved values are kept",
+            substring = true
+        ).assertDoesNotExist()
+        assertOnlyHealthWasRequested()
+    }
+
+    @Test
+    fun `contact export against a v1_8_2 server offers vCard but no Markdown`() {
+        val resolved = resolveAgainstServerReporting("1.8.2")
+
+        setContent(resolved) { ContactDetail() }
+        openExportSubmenu()
+
+        composeTestRule.onNodeWithText("vCard 4.0", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Share as Markdown").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Save as Markdown").assertDoesNotExist()
+        assertOnlyHealthWasRequested()
+    }
+
+    @Test
+    fun `account settings against a v1_8_2 server has no Assistant activity`() {
+        val resolved = resolveAgainstServerReporting("1.8.2")
+
+        setContent(resolved) { AccountSettingsContent(state = settingsState()) }
+
+        composeTestRule.onNodeWithText("Assistant activity").assertDoesNotExist()
+        assertOnlyHealthWasRequested()
+    }
+
+    // --- positive control: the same wiring on v1.9.0 turns the v1.9 behaviour on ---------------
+
+    @Test
+    fun `against a v1_9_0 server the custom-field edit screen says Retire`() {
+        val resolved = resolveAgainstServerReporting("1.9.0")
+        assertEquals(AppVersion(1, 9, 0), resolved.version)
+
+        setContent(resolved) { EditFieldForm() }
+        composeTestRule.onNodeWithText("Retire custom field").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Delete custom field").assertDoesNotExist()
+    }
+
+    @Test
+    fun `against a v1_9_0 server the export submenu offers Markdown`() {
+        val resolved = resolveAgainstServerReporting("1.9.0")
+
+        setContent(resolved) { ContactDetail() }
+        openExportSubmenu()
+
+        composeTestRule.onNodeWithText("Share as Markdown").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save as Markdown").assertIsDisplayed()
+    }
+
+    @Test
+    fun `against a v1_9_0 server account settings offers Assistant activity`() {
+        val resolved = resolveAgainstServerReporting("1.9.0")
+
+        setContent(resolved) { AccountSettingsContent(state = settingsState()) }
+
+        composeTestRule.onNodeWithText("Assistant activity").performScrollTo().assertIsDisplayed()
+    }
+
+    // --- fixtures ---------------------------------------------------------------------------
+
+    @Composable
+    private fun EditFieldForm() {
+        FieldDefinitionFormContent(
+            state = FieldDefinitionFormState(fieldDefinitionId = "d1", label = "Coffee order"),
+            onLabelChange = {},
+            onKeyChange = {},
+            onTypeChange = {},
+            onMultiChange = {},
+            onMinChange = {},
+            onMaxChange = {},
+            onMaxLengthChange = {},
+            onPatternChange = {},
+            onAddEnumValue = {},
+            onUpdateEnumValue = { _, _ -> },
+            onRemoveEnumValue = {},
+            onProjectionModeChange = {},
+            onVcardNameChange = {},
+            onSensitivityChange = {}
+        )
+    }
+
+    @Composable
+    private fun ContactDetail() {
+        val viewModel = mockk<ContactDetailViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            ContactDetailUiState(
+                contact = ContactRecordResponse(
+                    id = 5,
+                    card = Card(name = Name(full = "Dana White"))
+                )
+            )
+        )
+        every { viewModel.events } returns MutableStateFlow<ContactDetailEvent?>(null)
+        ContactDetailScreen(onBack = {}, viewModel = viewModel)
+    }
+
+    private fun openExportSubmenu() {
+        composeTestRule.onNodeWithContentDescription("Contact actions").performClick()
+        composeTestRule.onNodeWithText("Export").performClick()
+    }
+
+    private fun settingsState() = SettingsUiState(
+        session = SessionState(serverUrl = server.url("/").toString(), username = "alice")
+    )
+
+    private fun assertOnlyHealthWasRequested() {
+        assertTrue(
+            "a v1.8.x server must never be asked for a v1.9.0 route, but saw $requestedPaths",
+            requestedPaths.all { it == "/health" }
+        )
+    }
+
+    private companion object {
+        const val HTTP_OK = 200
+        const val HTTP_NOT_FOUND = 404
+        const val RESOLVE_TIMEOUT_MS = 10_000L
+    }
+}

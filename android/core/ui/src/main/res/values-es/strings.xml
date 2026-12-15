@@ -1571,6 +1571,9 @@
     <string name="settings_custom_fields_new_title">Nuevo campo personalizado</string>
     <string name="settings_custom_fields_edit_title">Editar campo personalizado</string>
     <string name="settings_custom_fields_delete_named">Eliminar %1$s</string>
+    <string name="settings_custom_fields_delete_button">Eliminar campo personalizado</string>
+    <string name="settings_custom_fields_delete_title">¿Eliminar campo personalizado?</string>
+    <string name="settings_custom_fields_delete_confirm">¿Eliminar «%1$s»? Esto también elimina sus valores guardados.</string>
     <string name="settings_custom_fields_retire_button">Retirar campo personalizado</string>
     <string name="settings_custom_fields_retire_title">¿Retirar el campo personalizado?</string>
     <string name="settings_custom_fields_retire_confirm">¿Retirar «%1$s»? Desaparece de los formularios, pero se conservan sus valores guardados. Puedes restaurarlo cuando quieras desde Campos retirados.</string>

@@ -127,6 +127,29 @@ class ServerCapabilitiesTest {
     }
 
     @Test
+    fun `custom-field lifecycle is floored at 1_9_0`() {
+        // ADR 0046: before v1.9.0, DELETE /field-definitions/{id} hard-deletes the definition and
+        // (ON DELETE CASCADE) every saved value; from v1.9.0 the same call retires it.
+        val feature = ServerFeature.CUSTOM_FIELD_LIFECYCLE
+        assertEquals(v(1, 9, 0), feature.minServerVersion)
+        assertFalse(ServerCapabilities.isSupported(v(1, 8, 0), feature))
+        assertFalse(ServerCapabilities.isSupported(v(1, 8, 2), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 9, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(v(2, 0, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(null, feature))
+    }
+
+    @Test
+    fun `Markdown export is floored at 1_9_0`() {
+        // GET /contacts/{id}/export.md first ships in v1.9.0 (#3154); a v1.8.x server 404s it.
+        val feature = ServerFeature.MARKDOWN_EXPORT
+        assertEquals(v(1, 9, 0), feature.minServerVersion)
+        assertFalse(ServerCapabilities.isSupported(v(1, 8, 2), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 9, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(null, feature))
+    }
+
+    @Test
     fun `a post-baseline floor does not hide a baseline capability from a 1_6_0 server`() {
         // The 1.7.0 floors must not leak onto capabilities that shipped by the baseline.
         ServerFeature.entries
@@ -139,7 +162,7 @@ class ServerCapabilitiesTest {
     @Test
     fun `no feature floor is above the newest released server tag`() {
         // The registry may only name versions that ship (or will ship) as released tags; the
-        // highest floor is the unreleased v1.9.0 (MCP_CALLS, #3354), which this test pins so a typo
+        // highest floor is the unreleased v1.9.0 (MCP_CALLS, CUSTOM_FIELD_LIFECYCLE, MARKDOWN_EXPORT), which this test pins so a typo
         // (1.90.0) fails.
         assertEquals(v(1, 9, 0), ServerFeature.entries.maxOf { it.minServerVersion })
     }

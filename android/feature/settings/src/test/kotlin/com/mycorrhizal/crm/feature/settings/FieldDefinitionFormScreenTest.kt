@@ -241,14 +241,21 @@ class FieldDefinitionFormScreenTest {
 
     @Test
     fun `retire is shown in edit mode only`() {
-        setContent(FieldDefinitionFormState(fieldDefinitionId = "d1"))
+        setContent(
+            FieldDefinitionFormState(fieldDefinitionId = "d1"),
+            serverVersion = AppVersion(1, 9, 0)
+        )
         composeTestRule.onNodeWithText("Retire custom field").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun `retire is absent in create mode`() {
-        setContent(FieldDefinitionFormState(fieldDefinitionId = null))
+        setContent(
+            FieldDefinitionFormState(fieldDefinitionId = null),
+            serverVersion = AppVersion(1, 9, 0)
+        )
         composeTestRule.onNodeWithText("Retire custom field").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Delete custom field").assertDoesNotExist()
     }
 
     @Test
@@ -256,7 +263,8 @@ class FieldDefinitionFormScreenTest {
         var deleted = false
         setContent(
             FieldDefinitionFormState(fieldDefinitionId = "d1", label = "Coffee order"),
-            onDelete = { deleted = true }
+            onDelete = { deleted = true },
+            serverVersion = AppVersion(1, 9, 0)
         )
 
         composeTestRule.onNodeWithText("Retire custom field").performScrollTo().performClick()
@@ -269,6 +277,44 @@ class FieldDefinitionFormScreenTest {
         ).assertIsDisplayed()
         composeTestRule.onNodeWithText("Retire").performClick()
         assertEquals(true, deleted)
+    }
+
+    /**
+     * Before v1.9.0 the same DELETE hard-deletes the definition and every saved value (ADR 0046),
+     * so the button and dialog must say Delete and warn that values go, never promise a restore.
+     */
+    private fun assertDeleteWordingAgainst(serverVersion: AppVersion) {
+        var deleted = false
+        setContent(
+            FieldDefinitionFormState(fieldDefinitionId = "d1", label = "Coffee order"),
+            onDelete = { deleted = true },
+            serverVersion = serverVersion
+        )
+
+        composeTestRule.onNodeWithText("Retire custom field").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Delete custom field").performScrollTo().performClick()
+        assertEquals(false, deleted)
+
+        composeTestRule.onNodeWithText("Delete custom field?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("removes its saved values", substring = true)
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("saved values are kept", substring = true)
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithText("Delete").performClick()
+        assertEquals(true, deleted)
+    }
+
+    @Test
+    fun `a pre-1_9 server gets delete wording that warns values are removed`() {
+        assertDeleteWordingAgainst(AppVersion(1, 8, 2))
+    }
+
+    @Test
+    fun `an unknown server version keeps the retire wording (fail-open)`() {
+        // A released server always stamps its version; null is a dev build or an unreachable
+        // /health, and the app-wide rule (ServerCapabilities) is to fail open.
+        setContent(FieldDefinitionFormState(fieldDefinitionId = "d1"), serverVersion = null)
+        composeTestRule.onNodeWithText("Retire custom field").performScrollTo().assertIsDisplayed()
     }
 
     private fun refusalState(code: String, params: Map<String, Any?> = emptyMap()) =

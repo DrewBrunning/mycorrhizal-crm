@@ -1,0 +1,1 @@
+- **Android adapts v1.9 features to an older server** ([#3710](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3710)): on a v1.8 server, deleting a custom field warns that its values are removed instead of offering Retire, and the Markdown export options are hidden.
