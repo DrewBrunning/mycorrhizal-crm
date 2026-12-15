@@ -2584,7 +2584,10 @@
       "scopeCalDAV": "Calendar (CalDAV)",
       "scopeBoth": "Contacts + calendar",
       "scopeAPI": "API / automation",
+      "scopeAPIRead": "API (read only)",
+      "scopeAPIWrite": "API (read and write)",
       "scopeMCP": "MCP / AI assistant",
+      "scopeMCPWrite": "MCP / AI assistant (write tools available)",
       "scopeHelp": {
         "full": "All scopes. Credential and identity management still require an interactive session.",
         "contacts": "Read/write contacts over CardDAV only.",
