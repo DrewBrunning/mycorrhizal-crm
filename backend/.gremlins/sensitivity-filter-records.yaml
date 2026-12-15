@@ -59,6 +59,7 @@ unleash:
         - ^external_identity\.go$
         - ^feed\.go$
         - ^field_definition\.go$
+        - ^field_projection_bump\.go$
         - ^geopulse_config\.go$
         - ^gift\.go$
         - ^gift_date\.go$
