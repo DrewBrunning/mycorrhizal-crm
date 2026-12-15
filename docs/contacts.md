@@ -22,7 +22,13 @@ Open **Contacts** in the sidebar. Type in **Search contacts** to narrow the list
 - turn on **Only with contact info** to hide contacts with no email, phone or address,
 - turn on **Show archived** to see contacts you have archived.
 
-The search box at the top of every page looks through contacts, notes, activities and places together.
+The search box at the top of the sidebar (**Ctrl K**) looks through contacts, notes, activities and organisations, places and pets together.
+
+Search also finds **custom-field values**. Search for a detail you remember, such as a school, a diet or a date. The result names the field that matched, with a short excerpt. Custom-field sensitivity still applies:
+
+- a **normal** field matches with an excerpt of the value;
+- a **private** field matches only where private data is allowed: your own organisations, places and pets, or the API or an MCP assistant when you ask for sensitive data. The result then names the field but never shows the value. Elsewhere, including contact search in the web app, a private value does not match;
+- a **secret** field never matches.
 
 ## Add a contact
 
@@ -42,6 +48,7 @@ Choose a contact in the list to open it.
 - The buttons at the top right are **Stay in touch**, **Prep view**, **Share contact** and **More**.
 - The tabs organise the rest: **Overview**, **Skills & interests**, **Work**, **Organisations, places & pets**, **People**, **Timeline**, **Cadence & follow-up**, **Data verification**, **Gifts** and **Occasions**.
 - **Overview** holds the basic details (birthday, phone, email, address and more). Use **Customize fields** to choose which fields appear; fields you hide keep their data. [Settings](settings.html#contact-fields-and-hide-empty-fields) explains the same choice for all contacts.
+- To set a profile picture, choose the contact's photo (or initials) at the top left. You can browse for a file, drag one in, fetch an image from a URL or choose one from Immich. You can also paste a screenshot or a copied image while the dialog is open; it goes straight to cropping. Pasting text, or pasting into the URL field, works as before.
 - Phone numbers that start with **+** are shown in international format, and addresses use their country's line order. The country field is a searchable list that still accepts any text.
 
 ## Organise contacts
@@ -54,6 +61,14 @@ Choose a contact in the list to open it.
 ## Share a contact
 
 **Share contact** on a contact's page shares it with another user on the same server, who chooses whether to accept. Pick the **Kind of share**: a **One-time copy** sends a snapshot of the contact as it is now, and a **Standing share** gives read-only, live access you can revoke at any time. Revoking stops future access but cannot take back what was already seen. Private and secret items are never shared. Shares are managed under **Settings**: **Shares** for one-time copies, and **Shared with me** and **Shared by me** for standing shares.
+
+## Export a contact as Markdown
+
+**More** on a contact's page offers **Export as Markdown** (downloads a `.md` file) and **Copy as Markdown** (puts the same text on the clipboard). On Android, the contact's Export menu has **Share as Markdown** and **Save as Markdown**. The document is one readable page about the person, in your language. It covers their names, details, custom fields, relationships, timeline, reminders, gifts and the names of their attachments. It is meant for handing to another person or pasting into an assistant.
+
+Private and secret details are left out of the web and Android exports. To include them, use the API: `GET /api/v1/contacts/{id}/export.md?include_sensitive=true` returns private and secret details too (see the [API reference](api-reference.html)). An AI assistant connected over [MCP](mcp.html) can fetch the same document with the `export_contact_markdown` tool. There, asking for sensitive data adds private details only; secret details are never sent to an assistant.
+
+For other formats, the same menu exports vCard 4.0, vCard 3.0 and JSContact. For a full backup, use the account bundle or CSV export (see [Settings](settings.html#account-bundle-export)).
 
 ## Delete and restore
 

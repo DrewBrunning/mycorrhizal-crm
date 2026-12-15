@@ -239,6 +239,64 @@ func TestUpdateFieldDefinitionConstraintWideningAndNarrowing(t *testing.T) {
 	assert.EqualValues(t, 1, valueCount)
 }
 
+// Issue #3733: retiring, restoring or re-projecting a vcard:X-... custom-field
+// definition changes the card CardDAV serves for every contact with a value
+// for it, so the contact revision/ETag must advance through the HTTP lifecycle.
+func TestFieldDefinitionProjectionLifecycleBumpsContactETag(t *testing.T) {
+	db, router, user := setupLifecycleRoutes(t)
+	models.NewAuditRecorder(db, models.WithSync())
+	def := createTestDefinition(t, db, user.ID, "club")
+	def.Projection = "vcard:X-CLUB"
+	require.NoError(t, db.Create(&def).Error)
+	contact := models.Contact{UserID: user.ID, Firstname: "Ada"}
+	require.NoError(t, db.Create(&contact).Error)
+	require.NoError(t, db.Create(&models.FieldValue{
+		FieldDefinitionID: def.ID, UserID: user.ID, EntityID: contact.VCardUID,
+		Value: json.RawMessage(`"Chess"`),
+	}).Error)
+
+	readStamp := func() (int64, string) {
+		var s struct {
+			Revision int64
+			ETag     string `gorm:"column:etag"`
+		}
+		require.NoError(t, db.Table("contacts").Select("revision", "etag").Where("id = ?", contact.ID).Scan(&s).Error)
+		return s.Revision, s.ETag
+	}
+	rev, etag := readStamp()
+	assert.Equal(t, fmt.Sprintf("e-%d-%d", contact.ID, rev), etag)
+
+	w := doLifecycle(t, router, http.MethodDelete, "/field-definitions/"+def.ID, nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	afterRev, afterETag := readStamp()
+	assert.Equal(t, rev+1, afterRev, "retiring must bump the contact revision")
+	assert.Equal(t, fmt.Sprintf("e-%d-%d", contact.ID, afterRev), afterETag)
+
+	rev = afterRev
+	w = doLifecycle(t, router, http.MethodPost, "/field-definitions/"+def.ID+"/restore", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	afterRev, afterETag = readStamp()
+	assert.Equal(t, rev+1, afterRev, "restoring must bump the contact revision")
+	assert.Equal(t, fmt.Sprintf("e-%d-%d", contact.ID, afterRev), afterETag)
+
+	rev = afterRev
+	w = doLifecycle(t, router, http.MethodPut, "/field-definitions/"+def.ID, models.FieldDefinitionInput{
+		Label: def.Label, Key: def.Key, Type: def.Type, Projection: "vcard:X-CLUB-2", Sensitivity: models.RelationshipSensitivityNormal,
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	afterRev, afterETag = readStamp()
+	assert.Equal(t, rev+1, afterRev, "changing the projection must bump the contact revision")
+	assert.Equal(t, fmt.Sprintf("e-%d-%d", contact.ID, afterRev), afterETag)
+
+	rev = afterRev
+	w = doLifecycle(t, router, http.MethodPut, "/field-definitions/"+def.ID, models.FieldDefinitionInput{
+		Label: def.Label, Key: def.Key, Type: def.Type, Projection: "vcard:X-CLUB-2", Sensitivity: models.RelationshipSensitivityPrivate,
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	afterRev, _ = readStamp()
+	assert.Equal(t, rev+1, afterRev, "a sensitivity change that removes the sync property must bump the contact revision")
+}
+
 func TestUpdateRetiredFieldDefinitionRefused(t *testing.T) {
 	db, router, user := setupLifecycleRoutes(t)
 	def := createLifecycleDefinition(t, db, user.ID, "nickname")
