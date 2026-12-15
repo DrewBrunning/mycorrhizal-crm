@@ -38,7 +38,11 @@ class ServerFeatureEndpointFloorTest {
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .associate { line ->
                 val parts = line.split(" | ", limit = 2)
-                assertEquals("malformed line (want 'KEY | FEATURE X' or 'KEY | ALLOW why'): $line", 2, parts.size)
+                assertEquals(
+                    "malformed line (want 'KEY | FEATURE X' or 'KEY | ALLOW why'): $line",
+                    2,
+                    parts.size
+                )
                 parts[0].trim() to parts[1].trim()
             }
     }
@@ -61,7 +65,9 @@ class ServerFeatureEndpointFloorTest {
                     "floor. Gate each behind a ServerFeature (floor above " +
                     "${ServerCapabilities.MIN_SUPPORTED_SERVER_VERSION}) or explain why none is " +
                     "needed, then add the line to endpoint-floors/classified-since-v1.8.0.txt:\n" +
-                    unclassified.joinToString("\n") { "$it | FEATURE <NAME>   (or: ALLOW <reason>)" }
+                    unclassified.joinToString(
+                        "\n"
+                    ) { "$it | FEATURE <NAME>   (or: ALLOW <reason>)" }
             )
         }
     }
@@ -85,7 +91,11 @@ class ServerFeatureEndpointFloorTest {
     fun `every classification is FEATURE or an ALLOW with a written reason`() {
         for ((key, decision) in classified) {
             val ok = decision.startsWith("FEATURE ") ||
-                (decision.startsWith("ALLOW ") && decision.removePrefix("ALLOW ").trim().length >= MIN_REASON)
+                (
+                    decision.startsWith(
+                        "ALLOW "
+                    ) && decision.removePrefix("ALLOW ").trim().length >= MIN_REASON
+                    )
             assertTrue("$key: '$decision' is neither FEATURE <name> nor ALLOW <reason>", ok)
         }
     }
@@ -95,7 +105,10 @@ class ServerFeatureEndpointFloorTest {
         val stale = classified.keys.filter { it !in current }
         assertTrue("classified but no longer called (delete the line): $stale", stale.isEmpty())
         val inBaseline = classified.keys.filter { it in baseline }
-        assertTrue("already in the v1.8.0 baseline (delete the line): $inBaseline", inBaseline.isEmpty())
+        assertTrue(
+            "already in the v1.8.0 baseline (delete the line): $inBaseline",
+            inBaseline.isEmpty()
+        )
     }
 
     // --- the scanner itself, on synthetic source ---------------------------------------------

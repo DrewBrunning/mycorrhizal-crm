@@ -90,7 +90,12 @@ internal object ApiEndpointScanner {
         }
         val withoutLiterals = chunk.replace(STRING_LITERAL, "\"\"")
         for (bare in BARE_PATH.findAll(withoutLiterals)) {
-            consts[bare.groupValues[1]]?.let { normalize(it, consts)?.let { path -> paths += path } }
+            consts[bare.groupValues[1]]?.let {
+                normalize(
+                    it,
+                    consts
+                )?.let { path -> paths += path }
+            }
         }
         return paths
     }

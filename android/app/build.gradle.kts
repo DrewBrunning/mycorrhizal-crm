@@ -337,6 +337,9 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    // Issue #3714: OldServerCompatibilityTest fakes an old server's /health over real HTTP (the
+    // same library :core:network and :core:data tests use, and :app's androidTest already has).
+    testImplementation(libs.mockwebserver)
     // Issue #2535: the en-XA pseudo-locale goldens and the hardcoded-string
     // sweep. The capture extensions (SemanticsNodeInteraction.captureRoboImage
     // + RobolectricDeviceQualifiers) ship in `roborazzi` itself.
