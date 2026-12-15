@@ -108,6 +108,18 @@
           "skipped": 0,
           "failures": 0,
           "junit_sha256": "8b86a9a4318fe62363f5a625d25de90422063501c1b29b785bbd2d6d3dab53d0"
+        },
+        {
+          "date": "2026-12-15",
+          "commit": "d253d94321b26174c3669e796a7c9e822a7a9fcf",
+          "attester": "Drew Brunning",
+          "evidence": ".github/manual-gates-evidence/android-local-mode-device/2026-12-15-d253d94.xml",
+          "device": "Pixel 8a",
+          "abi": "arm64-v8a",
+          "tests": 2,
+          "skipped": 0,
+          "failures": 0,
+          "junit_sha256": "ad6e4bed4de9165f945f7e4140a8281c522bffc5ab7ccafdf2ef991b384c882f"
         }
       ]
     }
