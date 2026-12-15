@@ -138,6 +138,23 @@ func filterSensitivePersonalInfo(entries []contactmodel.PersonalInfo, meta map[s
 //
 // Neither input slice or map is mutated. A nil/empty metadata map means there
 // is nothing to preserve, so incoming is returned unchanged.
+//
+// Matching policy (deliberately NOT shared with the MCP helper): by stable ID,
+// then case-insensitive kind+value for ID-less entries (vCard 3 and plain
+// CardDAV clients echo no ID); a match inherits the local ID and keeps the
+// local metadata. Absence of a sensitive entry is never a delete; absence of a
+// normal entry is, and its metadata is dropped with it (the returned map holds
+// only metadata for surviving entries).
+//
+// Callers: carddav.Backend.PutAddressObject (the PUT half, paired with
+// PreserveSensitiveAddresses) and services/contact_sync_service.go (the
+// inbound subscription reconcile, which needs the same ID inheritance and
+// metadata-drop semantics). services.PreserveHiddenSensitiveElements (MCP
+// update_contact, ADR 0047 section 4) matches by ID only, never inherits an
+// ID, keeps the caller's copy on an ID match (the assistant may have read with
+// include_sensitive) and keeps the whole stored metadata map when the caller
+// sent none. controllers/sensitive_preservation_equivalence_test.go pins the
+// outcomes the surfaces must share.
 func MergePersonalInfoFromRemote(
 	existing []contactmodel.PersonalInfo,
 	existingMeta map[string]contactmodel.PersonalInfoMeta,
