@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.model.network.Birthday
@@ -694,7 +695,9 @@ class DashboardScreenTest {
         coEvery { apiClient.getUpcomingOccasions(any()) } returns
             Result.success(com.mycorrhizal.crm.model.network.UpcomingOccasionsResponse())
         val authRepository = mockk<AuthRepository>()
+        val sessionManager = mockk<SessionManager>()
         every { authRepository.observeSession() } returns flowOf(SessionState())
+        every { sessionManager.observeActiveProfile() } returns flowOf(null)
         coEvery { apiClient.getDashboard() } returns Result.success(fullDashboard())
         val viewModel = DashboardViewModel(
             apiClient,
@@ -704,7 +707,8 @@ class DashboardScreenTest {
                     com.mycorrhizal.crm.domain.backup.BundleBackupStatus()
                 )
             },
-            mockk<com.mycorrhizal.crm.domain.repository.ActivityRepository>(relaxed = true)
+            mockk<com.mycorrhizal.crm.domain.repository.ActivityRepository>(relaxed = true),
+            sessionManager
         )
 
         composeTestRule.setContent {
