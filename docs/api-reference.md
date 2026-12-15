@@ -252,9 +252,9 @@ pasting into a note, or handing to an assistant.
 - **Query:** `include_sensitive=true` (or `1`) adds private/secret rows. It is the same opt-in as
   every other outward-copy surface; any other value, or none, excludes them. Exclusion happens in
   the queries (custom fields, relationships, preferences, occasions, linked organisations/places/
-  pets) and in the Card projection (addresses, hobby interests). The web download sends it for the
-  owner's own copy; a client acting for a restricted scope (the Android default, an MCP tool)
-  omits it.
+  pets) and in the Card projection (addresses, hobby interests). The web app's download and copy
+  and the Android share/save never send it, so they leave private and secret rows out; the MCP
+  tool has its own private-only ceiling (see [MCP](mcp.html#sensitivity)).
 - **Response:** `200`, `Content-Type: text/markdown; charset=utf-8`, `Content-Disposition:
   attachment; filename="<ascii>.md"; filename*=UTF-8''<utf8>.md`, `Content-Language` (the language of
   the headings), `Cache-Control: no-store`. The filename is made safe for common filesystems

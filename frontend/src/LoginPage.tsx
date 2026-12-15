@@ -2,9 +2,10 @@ import KeyIcon from '@mui/icons-material/Key';
 import { Alert, Box, Button, Divider, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { notifySessionRestored } from './api/sessionExpiry';
 import {
+  consumeOidcReturnPath,
   isAuthenticated,
   login2FA,
   loginUser,
@@ -22,6 +23,7 @@ import i18n from './i18n/config';
 import { requestPasskeyOffer } from './passkeyOffer';
 import { initializeTimeFormatFromBackend } from './timeFormat';
 import { getErrorMessageOr } from './utils/errorHandler';
+import { safeReturnPath } from './utils/returnPath';
 import { isCeremonyCancelled, isWebAuthnSupported } from './webauthnCeremony';
 
 type LoginPageProps = {
@@ -43,6 +45,8 @@ export default function LoginPage({ setToken }: LoginPageProps) {
   const { t } = useTranslation();
   useDocumentTitle(t('login.title'));
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const locationPath = `${location.pathname}${location.search}${location.hash}`;
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -105,7 +109,11 @@ export default function LoginPage({ setToken }: LoginPageProps) {
     // app-shell session-expired notice too (the modal gate does the same).
     notifySessionRestored();
 
-    void navigate('/');
+    // Issue #3748: return to the page that rendered this login form (for
+    // example /device?user_code=...), or to a validated OIDC return path that
+    // survived the full-page round trip. safeReturnPath blocks open redirects.
+    const returnPath = consumeOidcReturnPath() ?? safeReturnPath(locationPath);
+    void navigate(returnPath);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -337,7 +345,7 @@ export default function LoginPage({ setToken }: LoginPageProps) {
                     variant="outlined"
                     color="primary"
                     onClick={() => {
-                      startOidcLogin();
+                      startOidcLogin(locationPath);
                     }}
                   >
                     {t('login.ssoButton', { provider: oidcConfig.provider_name })}
