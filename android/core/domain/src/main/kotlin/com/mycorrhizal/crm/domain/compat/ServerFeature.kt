@@ -36,7 +36,7 @@ private val SERVER_BASELINE: AppVersion = AppVersion(1, 0, 0)
  * baseline, so the baseline gate dominates and none of them hides anything on a supported
  * server. A capability added after v1.0.0 gets a floor above the baseline, which is the only
  * case [ServerCapabilities.isSupported] can act on: SHARE_GRANTS, ENTITIES and IMPORT_RUN_REPORT
- * (v1.7.0, issue #2527) are the first, followed by IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720); their
+ * (v1.7.0, issue #2527) are the first, followed by IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720), then MCP_CALLS and CUSTOM_FIELD_LIFECYCLE (v1.9.0, ADR 0046/0047); their
  * entry points are hidden on a v1.6.x server.
  *
  * Raising a floor (moving a capability onto a newer server) is a MAINT-02
@@ -233,5 +233,16 @@ enum class ServerFeature(val minServerVersion: AppVersion) {
      * release, after v1.8.0). Gates Settings > Account > Assistant activity; the embedded
      * (on-device) server does not serve it either, so that screen is also hidden there.
      */
-    MCP_CALLS(AppVersion(1, 9, 0))
+    MCP_CALLS(AppVersion(1, 9, 0)),
+
+    /**
+     * The custom-field lifecycle (ADR 0046; first in the v1.9.0 release, after v1.8.0):
+     * `DELETE /field-definitions/{id}` RETIRES the definition and keeps its values. A v1.8.x
+     * server answers the same call with a hard delete that cascades to every saved value, so the
+     * edit form's Retire button and dialog (which promise the values are kept and restorable) fall
+     * back to the v1.8 "Delete custom field" wording that warns the values go. Restore, purge and
+     * migrate are reachable only from a v1.9.0 server's own responses (the retired list and the
+     * guarded-edit refusal), so they need no separate gate.
+     */
+    CUSTOM_FIELD_LIFECYCLE(AppVersion(1, 9, 0))
 }

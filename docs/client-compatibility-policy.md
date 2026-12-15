@@ -133,7 +133,13 @@ not attempted at all:
   in the import review (`IMPORT_ROW_DATE_EDITS`, issue #2720: a `v1.7.x` server
   ignores the `birthday`/`anniversary` fields of a row edit) first ship in
   `v1.8.0`, so their floor is `v1.8.0` and the date rows are hidden against a
-  `v1.7.x` server. The web client
+  `v1.7.x` server. Two capabilities first ship in `v1.9.0`: the MCP call
+  history (`MCP_CALLS`, issue #3354), hidden against a `v1.8.x` server, and
+  the custom-field lifecycle (`CUSTOM_FIELD_LIFECYCLE`, ADR 0046). The same
+  `DELETE /field-definitions/{id}` retires a field on `v1.9.0` but hard-deletes
+  it and every saved value on `v1.8.x`, so against a `v1.8.x` server the edit
+  form says "Delete custom field" and warns that the values are removed instead
+  of promising a restore. The web client
   needs no such gate: it is served by the same release as the API.
 
 ## Server-side floor enforcement

@@ -1,0 +1,1 @@
+- **Android no longer promises a restore when deleting a custom field on an older server** ([#3710](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3710)): against a v1.8 server, where deleting a field still removes its saved values, the app says Delete and warns about the values instead of offering Retire.

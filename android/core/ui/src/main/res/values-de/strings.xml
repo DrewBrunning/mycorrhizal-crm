@@ -1525,6 +1525,9 @@
     <string name="settings_custom_fields_new_title">Neues benutzerdefiniertes Feld</string>
     <string name="settings_custom_fields_edit_title">Benutzerdefiniertes Feld bearbeiten</string>
     <string name="settings_custom_fields_delete_named">%1$s löschen</string>
+    <string name="settings_custom_fields_delete_button">Benutzerdefiniertes Feld löschen</string>
+    <string name="settings_custom_fields_delete_title">Benutzerdefiniertes Feld löschen?</string>
+    <string name="settings_custom_fields_delete_confirm">„%1$s“ löschen? Dies entfernt auch die gespeicherten Werte.</string>
     <string name="settings_custom_fields_retire_button">Benutzerdefiniertes Feld stilllegen</string>
     <string name="settings_custom_fields_retire_title">Benutzerdefiniertes Feld stilllegen?</string>
     <string name="settings_custom_fields_retire_confirm">„%1$s“ stilllegen? Es verschwindet aus den Formularen, die gespeicherten Werte bleiben jedoch erhalten. Sie können es jederzeit unter „Stillgelegte Felder“ wiederherstellen.</string>

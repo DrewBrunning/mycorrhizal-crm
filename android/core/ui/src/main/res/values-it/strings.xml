@@ -1571,6 +1571,9 @@
     <string name="settings_custom_fields_new_title">Nuovo campo personalizzato</string>
     <string name="settings_custom_fields_edit_title">Modifica campo personalizzato</string>
     <string name="settings_custom_fields_delete_named">Elimina %1$s</string>
+    <string name="settings_custom_fields_delete_button">Elimina campo personalizzato</string>
+    <string name="settings_custom_fields_delete_title">Eliminare il campo personalizzato?</string>
+    <string name="settings_custom_fields_delete_confirm">Eliminare “%1$s”? Verranno rimossi anche i valori salvati.</string>
     <string name="settings_custom_fields_retire_button">Ritira campo personalizzato</string>
     <string name="settings_custom_fields_retire_title">Ritirare il campo personalizzato?</string>
     <string name="settings_custom_fields_retire_confirm">Ritirare “%1$s”? Scompare dai moduli, ma i valori salvati vengono conservati. Puoi ripristinarlo in qualsiasi momento da Campi ritirati.</string>
