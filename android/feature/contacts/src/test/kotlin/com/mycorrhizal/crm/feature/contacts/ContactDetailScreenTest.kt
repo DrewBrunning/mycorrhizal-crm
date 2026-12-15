@@ -3091,6 +3091,29 @@ class ContactDetailScreenTest {
     }
 
     @Test
+    fun `a pre-1_9 server's export submenu has vCard but no Markdown`() {
+        // GET /contacts/{id}/export.md first ships in v1.9.0 (#3154); a v1.8.x server 404s it.
+        val contact = ContactRecordResponse(id = 5, card = Card(name = Name(full = "Dana White")))
+        val viewModel = mockk<ContactDetailViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            ContactDetailUiState(contact = contact)
+        )
+        every { viewModel.events } returns MutableStateFlow<ContactDetailEvent?>(null)
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalServerVersion provides AppVersion(1, 8, 2)) {
+                MycorrhizalTheme { ContactDetailScreen(onBack = {}, viewModel = viewModel) }
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("Contact actions").performClick()
+        composeTestRule.onNodeWithText("Export").performClick()
+        composeTestRule.onNodeWithText("vCard 4.0", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Share as Markdown").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Save as Markdown").assertDoesNotExist()
+    }
+
+    @Test
     fun `a Markdown share that cannot be staged announces a translated failure`() {
         val contact = ContactRecordResponse(id = 5, card = Card(name = Name(full = "Dana White")))
         val viewModel = mockk<ContactDetailViewModel>(relaxed = true)

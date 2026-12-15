@@ -36,7 +36,7 @@ private val SERVER_BASELINE: AppVersion = AppVersion(1, 0, 0)
  * baseline, so the baseline gate dominates and none of them hides anything on a supported
  * server. A capability added after v1.0.0 gets a floor above the baseline, which is the only
  * case [ServerCapabilities.isSupported] can act on: SHARE_GRANTS, ENTITIES and IMPORT_RUN_REPORT
- * (v1.7.0, issue #2527) are the first, followed by IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720), then MCP_CALLS and CUSTOM_FIELD_LIFECYCLE (v1.9.0, ADR 0046/0047); their
+ * (v1.7.0, issue #2527) are the first, followed by IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720), then MCP_CALLS, CUSTOM_FIELD_LIFECYCLE and MARKDOWN_EXPORT (v1.9.0); their
  * entry points are hidden on a v1.6.x server.
  *
  * Raising a floor (moving a capability onto a newer server) is a MAINT-02
@@ -244,5 +244,16 @@ enum class ServerFeature(val minServerVersion: AppVersion) {
      * migrate are reachable only from a v1.9.0 server's own responses (the retired list and the
      * guarded-edit refusal), so they need no separate gate.
      */
-    CUSTOM_FIELD_LIFECYCLE(AppVersion(1, 9, 0))
+    CUSTOM_FIELD_LIFECYCLE(AppVersion(1, 9, 0)),
+
+    /**
+     * One contact as a Markdown document: `GET /contacts/{id}/export.md` (#3154, #3358; first in
+     * the v1.9.0 release, after v1.8.0). Gates the "Share as Markdown" / "Save as Markdown" items
+     * in the contact's Export submenu; a v1.8.x server would answer 404.
+     *
+     * Notification delivery health (`GET /notifications/health`, #3157) needs no entry: the
+     * section loads lazily and stays hidden when the call fails, so a v1.8.x server degrades on
+     * its own. The birthday circle filter (#3441) has no Android surface.
+     */
+    MARKDOWN_EXPORT(AppVersion(1, 9, 0))
 }
