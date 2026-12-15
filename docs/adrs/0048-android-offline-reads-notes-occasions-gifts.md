@@ -1,6 +1,6 @@
 # ADR 0048: Android offline reads for notes, occasions and gifts
 
-- **Status:** proposed
+- **Status:** accepted as a design only — implementation is tracked in #3361 (target v1.10.0) and is not shipped in v1.9.0.
 - **Date:** 2026-12-07
 - **Decides:** issue #2802. This ADR is the design pass; implementation is a v1.10.0 target, not
   v1.9.0 code.

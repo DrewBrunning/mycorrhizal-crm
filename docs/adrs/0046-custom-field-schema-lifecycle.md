@@ -1,6 +1,6 @@
 # ADR 0046: Custom-field schema lifecycle — retire, guarded edits, and no silent data loss
 
-- **Status:** proposed
+- **Status:** accepted — shipped in v1.9.0 (#3150; retire state, guarded edits and the audit vocabulary landed with #3343 / PR #3364).
 - **Date:** 2026-12-07
 - **Decides:** issue #3150. Folds in #3151 (target extension).
 - **Related:** ADR 0001 (neutral hub-and-spoke contact model), ADR 0004 (soft vs hard delete),
