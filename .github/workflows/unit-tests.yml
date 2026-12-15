@@ -899,6 +899,15 @@ jobs:
           PKGS: ${{ steps.pkgs.outputs.list }}
           RUN: ${{ steps.pkgs.outputs.run }}
           RERUN_FAILS: ${{ (github.event_name == 'schedule' || inputs.nightly) && '0' || '1' }}
+          # Issue #3707 follow-up: at nightly depth the `property` leg's
+          # -race pass took 2h26m-3h34m of its 240-minute limit, because the
+          # race detector instruments the pure-Go SQLite engine
+          # (modernc.org/sqlite) -- the same 8000 checks without -race take
+          # ~15m. Race findings depend on concurrency, not on how many
+          # generated inputs are tried, so this pass stays at the push tier
+          # for that leg and the gating "Deep property pass" step below
+          # carries the 8000-check search (internal/compatci/property_depth_test.go).
+          RAPID_CHECKS: ${{ (matrix.leg == 'property' && (github.event_name == 'schedule' || inputs.nightly)) && '1000' || env.RAPID_CHECKS }}
         run: >
           go tool -modfile=tools.mod gotestsum
           --rerun-fails="$RERUN_FAILS" --rerun-fails-max-failures=20
@@ -913,8 +922,25 @@ jobs:
       # from failing the leg; the aggregator drops the Codecov upload
       # entirely if a leg's profile is missing rather than uploading a
       # partial (carryforward holds the last known number).
+      # Issue #3707 follow-up: the property leg's nightly-depth search (job
+      # RAPID_CHECKS, 8000) without -race. Gating, zero-retry (the schedule
+      # policy), and it writes the leg's coverprofile, so the coverage pass
+      # below skips this leg at nightly depth instead of running the same
+      # 8000 checks a second time. !cancelled() so a red -race pass still
+      # gets the deep search's signal.
+      - name: Deep property pass (nightly depth, no -race)
+        if: "!cancelled() && matrix.leg == 'property' && (github.event_name == 'schedule' || inputs.nightly)"
+        working-directory: backend
+        env:
+          LEG: ${{ matrix.leg }}
+          PKGS: ${{ steps.pkgs.outputs.list }}
+          RUN: ${{ steps.pkgs.outputs.run }}
+        run: |
+          read -ra pkgs <<< "$PKGS"
+          go test "${pkgs[@]}" -run "$RUN" -timeout="$GO_TEST_TIMEOUT" -coverprofile="coverage-${LEG}.out" -covermode=atomic
+
       - name: Collect coverage (no retry)
-        if: always()
+        if: always() && (matrix.leg != 'property' || !(github.event_name == 'schedule' || inputs.nightly))
         continue-on-error: true
         working-directory: backend
         env:

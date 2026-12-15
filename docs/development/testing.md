@@ -1965,6 +1965,18 @@ developer-specific state:
   do not depend on local state or ordering (Playwright reuses a `storageState`
   captured in the `setup` project).
 
+### Nightly property depth runs without `-race` (issue #3707 follow-up)
+
+At nightly depth (`schedule` or `inputs.nightly`), `unit-tests.yml`'s `backend-tests` job
+runs the `property` leg's gated `-race` pass at the push tier (`RAPID_CHECKS=1000`). A
+separate gating step, **Deep property pass (nightly depth, no -race)**, then runs the
+8000-check search and writes the leg's coverprofile, so the coverage pass skips that leg.
+The backend's SQLite is pure Go (`modernc.org/sqlite`), so `-race` instruments the whole
+database engine. The 8000-check `-race` pass took 2h26m–3h34m of the 240-minute job
+limit, against about 15 minutes for the same checks without it. Race findings depend on
+concurrency, not on how many generated inputs are tried, so depth and race detection
+are split. `internal/compatci/property_depth_test.go` pins the split.
+
 ### Order-dependence pass (issue #1492)
 
 CI otherwise runs tests in declaration order with `-count=1`, which hides a test that
