@@ -6,6 +6,7 @@ import type { ApiTokenAccessScope } from './api/apiTokens';
 import { type DeviceAuthPending, decideDeviceAuth, verifyDeviceAuth } from './api/deviceAuth';
 import { getTwoFactorStatus } from './api/users';
 import Surface from './components/Surface';
+import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { getErrorMessage } from './utils/errorHandler';
 
 type Outcome = 'approved' | 'denied';
@@ -33,6 +34,7 @@ const SCOPE_LABEL_KEYS: Record<ApiTokenAccessScope, string> = {
  */
 export default function DeviceAuthPage() {
   const { t } = useTranslation();
+  useDocumentTitle(t('deviceAuth.title'));
   const [searchParams] = useSearchParams();
   const [userCode, setUserCode] = useState(searchParams.get('user_code') ?? '');
   const [pending, setPending] = useState<DeviceAuthPending | null>(null);

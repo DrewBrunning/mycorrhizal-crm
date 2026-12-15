@@ -131,6 +131,23 @@ test('shows the code to compare with the device and the access it asks for', asy
   expect(items).toHaveLength(2);
 });
 
+test('sets the document title to the page heading through the sign-in steps', async () => {
+  document.title = 'Mycorrhizal CRM';
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('post', '/device-auth/verify', pending);
+  mockApi('post', '/device-auth/approve', { status: 'approved', name: 'Pixel 8a' });
+  renderPage();
+
+  expect(document.title).toBe('Sign in a device · Mycorrhizal CRM');
+  await lookUp();
+  expect(document.title).toBe('Sign in a device · Mycorrhizal CRM');
+
+  fireEvent.change(screen.getByLabelText(/^Current password/), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  await screen.findByText(/Pixel 8a is signed in/);
+  expect(document.title).toBe('Sign in a device · Mycorrhizal CRM');
+});
+
 test('formatUserCode normalises a typed code to the device format', () => {
   expect(formatUserCode('wdjb mjht')).toBe('WDJB-MJHT');
   expect(formatUserCode('WDJB-MJHT')).toBe('WDJB-MJHT');
