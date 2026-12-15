@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { AppThemeProvider } from './AppThemeProvider';
 import {
@@ -61,6 +61,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   unstubWebAuthn();
+  sessionStorage.clear();
 });
 
 function renderLogin(initialEntries: string[] = ['/login']) {
@@ -72,6 +73,134 @@ function renderLogin(initialEntries: string[] = ['/login']) {
     </MemoryRouter>,
   );
 }
+
+function LocationProbe() {
+  const location = useLocation();
+  return (
+    <div data-testid="location">{`${location.pathname}${location.search}${location.hash}`}</div>
+  );
+}
+
+function renderLoginWithLocation(initialEntries: string[]) {
+  return render(
+    <MemoryRouter initialEntries={initialEntries}>
+      <AppThemeProvider>
+        <LoginPage setToken={() => {}} />
+        <LocationProbe />
+      </AppThemeProvider>
+    </MemoryRouter>,
+  );
+}
+
+// Issue #3748: an unauthenticated deep link keeps its path and query across
+// every web login path, and a stored return path is validated as relative.
+describe('LoginPage post-login return path', () => {
+  function submitCredentials() {
+    fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: 'alice' } });
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'secret123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+  }
+
+  async function expectReturnedToDevice() {
+    await waitFor(() => expect(isAuthenticatedMock).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.getByTestId('location')).toHaveTextContent('/device?user_code=ABCD-EFGH');
+  }
+
+  test('returns to /device?user_code=… after a password login', async () => {
+    loginUserMock.mockResolvedValue({ language: 'en' });
+    isAuthenticatedMock.mockReturnValue(true);
+    renderLoginWithLocation(['/device?user_code=ABCD-EFGH']);
+
+    submitCredentials();
+
+    await expectReturnedToDevice();
+  });
+
+  test('returns to /device?user_code=… after the 2FA step', async () => {
+    loginUserMock.mockResolvedValue({ two_factor_required: true });
+    login2FAMock.mockResolvedValue({ language: 'en' });
+    isAuthenticatedMock.mockReturnValue(true);
+    renderLoginWithLocation(['/device?user_code=ABCD-EFGH']);
+
+    submitCredentials();
+    await waitFor(() => expect(screen.getByLabelText(/verification code/i)).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText(/verification code/i), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+
+    await expectReturnedToDevice();
+  });
+
+  test('returns to /device?user_code=… after a passwordless passkey login', async () => {
+    stubWebAuthn();
+    loginWithPasskeyPasswordlessMock.mockResolvedValue({ language: 'en' });
+    isAuthenticatedMock.mockReturnValue(true);
+    renderLoginWithLocation(['/device?user_code=ABCD-EFGH']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with a passkey' }));
+
+    await expectReturnedToDevice();
+  });
+
+  test('returns to /device?user_code=… after a passkey used as the second factor', async () => {
+    stubWebAuthn();
+    loginUserMock.mockResolvedValue({ two_factor_required: true, methods: ['totp', 'webauthn'] });
+    loginWithPasskeyMock.mockResolvedValue({ language: 'en' });
+    isAuthenticatedMock.mockReturnValue(true);
+    renderLoginWithLocation(['/device?user_code=ABCD-EFGH']);
+
+    submitCredentials();
+    const passkeyButton = await screen.findByRole('button', { name: 'Use a passkey instead' });
+    fireEvent.click(passkeyButton);
+
+    await expectReturnedToDevice();
+  });
+
+  test('returns to a stored return path after the OIDC second-factor step', async () => {
+    login2FAMock.mockResolvedValue({ language: 'en' });
+    isAuthenticatedMock.mockReturnValue(true);
+    sessionStorage.setItem('oidc_return_path', '/device?user_code=ABCD-EFGH');
+    renderLoginWithLocation(['/login?second_factor=totp']);
+
+    fireEvent.change(screen.getByLabelText(/verification code/i), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+
+    await expectReturnedToDevice();
+    expect(sessionStorage.getItem('oidc_return_path')).toBeNull();
+  });
+
+  test('falls back to the dashboard for an unsafe stored return path', async () => {
+    loginUserMock.mockResolvedValue({ language: 'en' });
+    isAuthenticatedMock.mockReturnValue(true);
+    sessionStorage.setItem('oidc_return_path', 'https://evil.example/device');
+    renderLoginWithLocation(['/login']);
+
+    submitCredentials();
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/));
+  });
+
+  test('the SSO button stores the current relative path across the redirect', () => {
+    useOIDCConfigMock.mockReturnValue({
+      enabled: true,
+      provider_name: 'Authentik',
+      registration_disabled: false,
+    });
+    const originalLocation = window.location;
+    const fakeLocation = { ...originalLocation, href: originalLocation.href };
+    Object.defineProperty(window, 'location', { configurable: true, value: fakeLocation });
+    try {
+      renderLoginWithLocation(['/device?user_code=ABCD-EFGH']);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Login with Authentik' }));
+
+      expect(fakeLocation.href).toBe(`${API_BASE_URL}/auth/oidc/login`);
+      expect(sessionStorage.getItem('oidc_return_path')).toBe('/device?user_code=ABCD-EFGH');
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+    }
+  });
+});
 
 // N8 (issue #158): the two-step login flow for 2FA-enabled accounts.
 describe('LoginPage two-factor step', () => {
