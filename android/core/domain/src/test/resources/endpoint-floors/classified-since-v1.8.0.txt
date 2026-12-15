@@ -1,0 +1,33 @@
+# Endpoints ApiClient.kt calls that the v1.8.0 app did not (issue #3714), each with its decision.
+# Format:  VERB /path/{}  | FEATURE <ServerFeature name>   - gated behind that feature's floor
+#          VERB /path/{}  | ALLOW <reason, >= 12 chars>    - no floor, and why that is safe
+# The guard test (ServerFeatureEndpointFloorTest) prints the exact key to add when you add an
+# endpoint; a line whose endpoint is no longer called must be deleted.
+#
+# Not covered by this list: an EXISTING endpoint whose behaviour changed in a newer server (for
+# example DELETE /field-definitions/{} retires from v1.9.0 and hard-deletes before it, so it is
+# not new). Gate those by hand and pin them in OldServerCompatibilityTest.
+
+# v1.9.0 MCP call history (#3351): Settings > Account > Assistant activity is hidden below 1.9.0.
+GET /mcp-calls | FEATURE MCP_CALLS
+GET /mcp-calls/{} | FEATURE MCP_CALLS
+
+# v1.9.0 Markdown contact export (#3154): the Export submenu hides the Markdown items below 1.9.0.
+GET /contacts/{}/export.md | FEATURE MARKDOWN_EXPORT
+
+# v1.9.0 custom-field lifecycle (ADR 0046). Restore, migrate and purge are reachable only from a
+# v1.9.0 server's own responses (the retired list and the guarded-edit refusal), and the edit
+# form's Delete/Retire wording is floored on the same feature.
+POST /field-definitions/{}/restore | FEATURE CUSTOM_FIELD_LIFECYCLE
+POST /field-definitions/{}/migrate | FEATURE CUSTOM_FIELD_LIFECYCLE
+POST /field-definitions/{}/migrate/preview | FEATURE CUSTOM_FIELD_LIFECYCLE
+DELETE /field-definitions/{}/purge | FEATURE CUSTOM_FIELD_LIFECYCLE
+
+# v1.9.0 notification delivery health (#3157). The section loads lazily and hides itself when the
+# call fails, so a v1.8.x server's 404 degrades on its own.
+GET /notifications/health | ALLOW the section hides on a failed load, so a 404 shows nothing
+POST /notifications/health/reenable | ALLOW only reachable from the health section, hidden on a failed load
+
+# The route predates v1.8.0 (backend routes.go, v1.8.0); only the Android call is new, so a
+# server the app supports already answers it.
+GET /auth/device/grants | ALLOW server route exists since v1.8.0 (routes.go at the v1.8.0 tag); only the Android call is new
