@@ -115,13 +115,10 @@ func FuzzCursors(f *testing.F) {
 
 		// parseCursorID must agree with strconv.ParseUint: never ok=true for
 		// a non-numeric id, and the value must match when it parses.
-		n, numErr := strconv.ParseUint(id, 10, 64)
+		n, numErr := strconv.ParseUint(id, 10, strconv.IntSize)
 		got, ok := parseCursorID(&Cursor{ID: id})
 		if ok {
-			// parseUintID narrows the parsed value to uint; only compare
-			// where that narrowing is lossless (all supported targets are
-			// 64-bit, but the guard keeps this correct on a 32-bit one).
-			if numErr != nil || (n <= uint64(^uint(0)) && uint64(got) != n) {
+			if numErr != nil || uint64(got) != n {
 				t.Fatalf("parseCursorID(%q) = (%d, true); ParseUint err=%v value=%d", id, got, numErr, n)
 			}
 		} else if numErr == nil {
