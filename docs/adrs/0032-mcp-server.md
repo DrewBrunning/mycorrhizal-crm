@@ -1,6 +1,7 @@
 # ADR 0032: MCP server — streamable-HTTP, read-only high-level tools, opt-in sensitivity
 
 - **Status:** accepted — shipped in v1.4.0 (#176 / PR #1423, the read-only `POST /mcp` surface).
+- **Partially superseded:** decision 3 (the read-only tool set) is superseded by ADR 0047 (MCP write surface and agent audit). Decisions 1, 2, 4 and 5 (streamable HTTP, same-token auth, opt-in sensitivity, Go SDK) remain in force.
 - **Date:** 2026-09-28 (proposed); 2026-10-04 (accepted)
 - **Implements:** issue #176 ("MCP server: expose the CRM over Model Context Protocol"). #176's own
   "Done when" states this design pass, resolved and written down, as its v1.4.0 deliverable — this

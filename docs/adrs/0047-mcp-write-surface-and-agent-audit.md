@@ -1,6 +1,6 @@
 # ADR 0047: MCP write surface and agent audit
 
-- **Status:** proposed
+- **Status:** accepted — shipped in v1.9.0 (#3152; the MCP write surface and agent audit).
 - **Date:** 2026-12-07
 - **Decides:** issue #3152 Phase 0 (the MCP contract). Phase 1 is the correspondence test; Phase 2 is the
   call history; Phase 3 is the write surface below. Phase 4 (`QUERY`) is deferred to #3161; Phase 5
