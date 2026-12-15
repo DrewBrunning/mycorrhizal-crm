@@ -214,6 +214,58 @@ describe('LoginPage registration gate', () => {
 // OIDC: the login page receives redirect errors as a query param and offers
 // the provider button when discovery says SSO is enabled.
 describe('LoginPage OIDC', () => {
+  // GHSA-vc54-fx27-hrjw: every OIDC redirect error code is a translated
+  // message, never the raw i18n key.
+  test.each([
+    ['oidc_denied', 'login.oidcDenied'],
+    ['oidc_no_account', 'login.oidcNoAccount'],
+    ['oidc_no_email', 'login.oidcNoEmail'],
+    ['oidc_error', 'login.oidcError'],
+    ['oidc_link_requires_sign_in', 'login.oidcLinkRequiresSignIn'],
+    ['oidc_second_factor_required', 'login.oidcSecondFactorRequired'],
+  ])('%s shows its translated message', (code, key) => {
+    renderLogin([`/login?error=${code}`]);
+    const alert = screen.getByRole('alert');
+    expect(i18n.exists(key)).toBe(true);
+    expect(alert).toHaveTextContent(i18n.t(key));
+    expect(alert).not.toHaveTextContent(key);
+  });
+
+  // GHSA-vc54-fx27-hrjw: a single-factor SSO sign-in to an account with a
+  // local second factor lands here mid-login; the page opens on the 2FA step
+  // and completes through the same /login/2fa call as a password sign-in.
+  test('second_factor redirect opens the code step and completes the sign-in', async () => {
+    login2FAMock.mockResolvedValue({});
+    renderLogin(['/login?second_factor=totp']);
+
+    expect(
+      screen.getByRole('heading', { name: i18n.t('login.twoFactorTitle') }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('login.oidcSecondFactorDescription'))).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: i18n.t('login.passkeyOption') }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(`${i18n.t('login.twoFactorCode')} *`), {
+      target: { value: ' 123456 ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('login.loginButton') }));
+    await waitFor(() => expect(login2FAMock).toHaveBeenCalledWith('123456'));
+    expect(loginUserMock).not.toHaveBeenCalled();
+  });
+
+  test('second_factor redirect offers the passkey when the account has one', () => {
+    stubWebAuthn();
+    try {
+      renderLogin(['/login?second_factor=totp%2Cwebauthn']);
+      expect(
+        screen.getByRole('button', { name: i18n.t('login.passkeyOption') }),
+      ).toBeInTheDocument();
+    } finally {
+      unstubWebAuthn();
+    }
+  });
+
   test('shows the error for an OIDC redirect failure', () => {
     renderLogin(['/login?error=oidc_denied']);
 

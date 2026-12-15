@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"mycorrhizal/config"
 	apperrors "mycorrhizal/errors"
@@ -277,6 +278,11 @@ func OIDCCallbackHandler(provider *services.OIDCProvider, cfg *config.Config) gi
 				oidcErrorRedirect(c, android, "oidc_no_account")
 				return
 			}
+			if errors.Is(err, services.ErrOIDCLinkRequiresSignIn) {
+				log.Warn().Msg("OIDC callback: refused to link the provider identity by email to a protected account")
+				oidcErrorRedirect(c, android, "oidc_link_requires_sign_in")
+				return
+			}
 			if errors.Is(err, services.ErrOIDCNoEmail) {
 				log.Error().Msg("OIDC: provider returned no email; check that the 'email' scope is granted and the UserInfo endpoint is reachable")
 				oidcErrorRedirect(c, android, "oidc_no_email")
@@ -284,6 +290,40 @@ func OIDCCallbackHandler(provider *services.OIDCProvider, cfg *config.Config) gi
 			}
 			log.Error().Err(err).Msg("OIDC: failed to find or provision user")
 			oidcErrorRedirect(c, android, "oidc_error")
+			return
+		}
+
+		// GHSA-vc54-fx27-hrjw: every sign-in reaches two factors. An account
+		// with a local second factor (TOTP or a passkey) accepts the
+		// provider's sign-in as both only when the provider says it used two
+		// (amr, RFC 8176); otherwise the provider's sign-in is the first
+		// factor and the account's own second factor is still required — the
+		// same 2fa_pending challenge a correct password earns.
+		methods, err := services.SecondFactorMethods(db, *user)
+		if err != nil {
+			log.Error().Err(err).Uint("user_id", user.ID).Msg("OIDC: failed to query second factors")
+			oidcErrorRedirect(c, android, "oidc_error")
+			return
+		}
+		if len(methods) > 0 && !services.OIDCAMRIsMultiFactor(claims.AMR) {
+			if android {
+				// The app cannot yet continue into the 2FA step from a deep
+				// link, so it fails closed with a distinct code rather than
+				// minting an exchange code for a single-factor sign-in.
+				oidcErrorRedirect(c, android, "oidc_second_factor_required")
+				return
+			}
+			pendingToken, err := services.Generate2FAChallengeToken(*user, cfg)
+			if err != nil {
+				log.Error().Err(err).Uint("user_id", user.ID).Msg("OIDC: failed to mint the two-factor challenge")
+				oidcErrorRedirect(c, android, "oidc_error")
+				return
+			}
+			// Same cookie as LoginUser's 2FA branch (issue #392: Strict; it is
+			// read only by the SPA's same-origin POST /login/2fa).
+			c.SetSameSite(http.SameSiteStrictMode)
+			c.SetCookie("2fa_pending", pendingToken, 600, "/", cfg.CookieDomain, cfg.CookieSecure, true)
+			c.Redirect(http.StatusFound, "/login?"+url.Values{"second_factor": {strings.Join(methods, ",")}}.Encode())
 			return
 		}
 

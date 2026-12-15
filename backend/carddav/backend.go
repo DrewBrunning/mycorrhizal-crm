@@ -585,6 +585,15 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 	if err := models.SuppressEntityProjectionEcho(b.getDB(ctx), &contact, record); err != nil {
 		return nil, webdav.NewHTTPError(http.StatusInternalServerError, fmt.Errorf("carddav: failed to check entity projection: %w", err))
 	}
+	// Same for RELATED: the graph's projected edges are never stored passthrough
+	// (GHSA-vc54-fx27-hrjw).
+	if err := models.SuppressRelationshipProjectionEcho(b.getDB(ctx), &contact, record); err != nil {
+		return nil, webdav.NewHTTPError(http.StatusInternalServerError, fmt.Errorf("carddav: failed to check relationship projection: %w", err))
+	}
+	// And for the projected hobby preferences and X- custom fields.
+	if err := models.SuppressPreferenceAndFieldProjectionEcho(b.getDB(ctx), &contact, record); err != nil {
+		return nil, webdav.NewHTTPError(http.StatusInternalServerError, fmt.Errorf("carddav: failed to check preference and field projection: %w", err))
+	}
 
 	// The same full-overwrite rule applies to personalInfo (issue #1738): an
 	// above-normal hobby is withheld by RecordForContactForSync, so this PUT

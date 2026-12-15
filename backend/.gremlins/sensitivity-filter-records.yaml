@@ -90,6 +90,7 @@ unleash:
         - ^paperless_config\.go$
         - ^phonekey\.go$
         - ^preference\.go$
+        - ^projection_echo\.go$
         - ^reach_out_suggestion\.go$
         - ^recovery_code\.go$
         - ^relationship_edge\.go$

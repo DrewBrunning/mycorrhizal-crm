@@ -708,7 +708,9 @@ func TestSaveNotificationConfig_ChangedGotifyClearsAutoDisable(t *testing.T) {
 		name   string
 		mutate func(in *models.NotificationConfigInput)
 	}{
-		{"url", func(in *models.NotificationConfigInput) { in.GotifyURL = "https://gotify.example.org" }},
+		// Same origin, new path: a cross-origin move that keeps the stored token is refused
+		// outright (GHSA-vc54-fx27-hrjw), so it never reaches the clear-auto-disable path.
+		{"url", func(in *models.NotificationConfigInput) { in.GotifyURL += "/moved" }},
 		{"token", func(in *models.NotificationConfigInput) { in.GotifyToken = "new-gotify-token" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -106,6 +106,8 @@
     <string name="login_sso">Accedi con SSO</string>
     <string name="login_sso_disabled_hint">Inserisci l\'URL di un server per usare l\'SSO</string>
     <string name="oidc_login_failed">Accesso SSO non riuscito. Riprova oppure accedi con la tua password.</string>
+    <string name="oidc_second_factor_required">Questo account usa l\'autenticazione a due fattori e l\'app non può ancora completare questo passaggio dopo l\'SSO. Accedi con la password e il secondo fattore, oppure usa l\'SSO nell\'app web.</string>
+    <string name="oidc_link_requires_sign_in">Esiste già un account con questa email protetto dall\'autenticazione a due fattori. Accedi con la tua password o passkey.</string>
     <string name="login_sign_in">Accedi</string>
     <string name="login_error_valid_server_url">Inserisci un URL del server valido, es. https://crm.example.com</string>
     <string name="login_error_identifier_required">Nome utente o email richiesti</string>

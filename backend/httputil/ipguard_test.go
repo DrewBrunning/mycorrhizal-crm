@@ -58,6 +58,20 @@ func TestIsPublicIP(t *testing.T) {
 		{"NAT64 wrapping loopback", "64:ff9b::7f00:1", false},
 		{"NAT64 wrapping private", "64:ff9b::a00:1", false},
 		{"NAT64 wrapping public", "64:ff9b::808:808", true},
+		// GHSA-vc54-fx27-hrjw: non-public ranges net.IP's predicates accept.
+		{"this-network 0/8", "0.1.2.3", false},
+		{"this-network 0/8 high", "0.255.255.255", false},
+		{"IPv4-compatible loopback", "::127.0.0.1", false},
+		{"IPv4-compatible metadata", "::a9fe:a9fe", false},
+		{"IPv4-compatible public", "::808:808", false},
+		{"site-local IPv6 (deprecated)", "fec0::1", false},
+		{"local-use NAT64 wrapping loopback", "64:ff9b:1::7f00:1", false},
+		{"local-use NAT64 wrapping public", "64:ff9b:1::808:808", false},
+		{"Teredo", "2001:0:4136:e378:8000:63bf:3fff:fdd2", false},
+		{"IPv6 documentation", "2001:db8::1", false},
+		{"IPv6 discard-only", "100::1", false},
+		{"just above 0/8", "1.0.0.1", true},
+		{"just above Teredo", "2001:1::1", true},
 		// IPv6 addresses that share a byte with the 6to4/NAT64 prefixes but
 		// are not those forms must stay public; a loose prefix match would
 		// unwrap them into a private embedded IPv4 and block the connection.

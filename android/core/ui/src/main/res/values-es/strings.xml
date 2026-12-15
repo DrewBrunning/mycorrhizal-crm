@@ -106,6 +106,8 @@
     <string name="login_sso">Iniciar sesión con SSO</string>
     <string name="login_sso_disabled_hint">Introduce la URL de un servidor para usar SSO</string>
     <string name="oidc_login_failed">El inicio de sesión con SSO falló. Inténtalo de nuevo o inicia sesión con tu contraseña.</string>
+    <string name="oidc_second_factor_required">Esta cuenta usa la verificación en dos pasos y la app todavía no puede completar ese paso después del SSO. Inicia sesión con tu contraseña y tu segundo factor, o usa el SSO en la app web.</string>
+    <string name="oidc_link_requires_sign_in">Ya existe una cuenta con este correo protegida con autenticación en dos pasos. Inicia sesión con tu contraseña o llave de acceso.</string>
     <string name="login_sign_in">Iniciar sesión</string>
     <string name="login_error_valid_server_url">Introduce una URL de servidor válida, p. ej. https://crm.example.com</string>
     <string name="login_error_identifier_required">Se requiere nombre de usuario o correo electrónico</string>

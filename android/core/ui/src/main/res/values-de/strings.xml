@@ -98,6 +98,8 @@
     <string name="login_sso">Mit SSO anmelden</string>
     <string name="login_sso_disabled_hint">Geben Sie eine Server-URL ein, um SSO zu nutzen</string>
     <string name="oidc_login_failed">Die SSO-Anmeldung ist fehlgeschlagen. Versuchen Sie es erneut oder melden Sie sich mit Ihrem Passwort an.</string>
+    <string name="oidc_second_factor_required">Dieses Konto verwendet die Zwei-Faktor-Authentifizierung, und die App kann diesen Schritt nach der SSO-Anmeldung noch nicht abschließen. Melden Sie sich mit Ihrem Passwort und dem zweiten Faktor an oder verwenden Sie SSO in der Web-App.</string>
+    <string name="oidc_link_requires_sign_in">Ein Konto mit dieser E-Mail-Adresse existiert bereits und ist mit Zwei-Faktor-Authentifizierung geschützt. Melden Sie sich stattdessen mit Ihrem Passwort oder Passkey an.</string>
     <string name="login_sign_in">Anmelden</string>
     <string name="login_error_valid_server_url">Geben Sie eine gültige Server-URL ein, z. B. https://crm.example.com</string>
     <string name="login_error_identifier_required">Benutzername oder E-Mail ist erforderlich</string>

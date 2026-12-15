@@ -289,7 +289,14 @@
     "passkeyLoginFailed": "Die Anmeldung mit Passkey ist fehlgeschlagen. Versuchen Sie es erneut oder verwenden Sie Ihr Passwort.",
     "tooManyAttempts": "Zu viele fehlgeschlagene Versuche. Bitte versuchen Sie es später erneut.",
     "passkeyStartFailed": "Die Anmeldung mit Passkey konnte nicht gestartet werden.",
-    "passkeyVerifyFailed": "Der Passkey konnte nicht überprüft werden."
+    "passkeyVerifyFailed": "Der Passkey konnte nicht überprüft werden.",
+    "oidcDenied": "Die SSO-Anmeldung wurde abgebrochen oder abgelehnt.",
+    "oidcNoAccount": "Für Ihre SSO-Identität wurde kein Konto gefunden. Wenden Sie sich an Ihre Administration.",
+    "oidcNoEmail": "Ihr SSO-Anbieter hat keine E-Mail-Adresse übermittelt. Bitten Sie Ihre Administration, den Scope 'email' freizugeben.",
+    "oidcError": "Bei der SSO-Anmeldung ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
+    "oidcLinkRequiresSignIn": "Ein Konto mit dieser E-Mail-Adresse existiert bereits und ist mit Zwei-Faktor-Authentifizierung geschützt. Melden Sie sich stattdessen mit Ihrem Passwort oder Passkey an.",
+    "oidcSecondFactorRequired": "Dieses Konto verwendet Zwei-Faktor-Authentifizierung. Melden Sie sich mit Passwort und Code oder mit einem Passkey an.",
+    "oidcSecondFactorDescription": "Sie haben sich per SSO angemeldet. Ihr Konto verwendet zusätzlich Zwei-Faktor-Authentifizierung: Geben Sie den 6-stelligen Code aus Ihrer Authentifizierungs-App oder einen Ihrer Wiederherstellungscodes ein."
   },
   "sessionExpired": {
     "bannerMessage": "Ihre Sitzung ist abgelaufen.",

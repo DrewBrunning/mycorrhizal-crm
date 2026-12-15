@@ -14,6 +14,7 @@ import (
 
 	"mycorrhizal/atrest"
 	"mycorrhizal/config"
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/database"
 	"mycorrhizal/models"
 	"mycorrhizal/routes"
@@ -271,6 +272,65 @@ func verifyStartupBackfills(t *testing.T, db *gorm.DB) {
 	}
 	require.True(t, foundHobby, "the pre-existing hobby must land on the upgraded contact's card")
 
+	// RELATED projection-echo strip (GHSA-vc54-fx27-hrjw), same order as
+	// embedded/server.go: after the card rewrites, before the audit-chain
+	// recompute. Seed a stored echo of a confirmed edge between two upgraded
+	// contacts, the shape a pre-fix CardDAV/REST round trip left behind.
+	var echoContacts []models.Contact
+	require.NoError(t, db.Where("user_id = ?", hobbyContact.UserID).Order("id ASC").Limit(2).Find(&echoContacts).Error)
+	require.Len(t, echoContacts, 2, "the upgraded fixture needs two contacts of one user")
+	parentC, childC := echoContacts[0], echoContacts[1]
+	require.NoError(t, db.Create(&models.RelationshipEdge{
+		ID: "6f1d2c3b-4a59-4e6f-8a7b-9c0d1e2f3a4b", UserID: parentC.UserID, SourceID: parentC.VCardUID, TargetID: childC.VCardUID,
+		Type: "parent_of", Directional: true,
+		Status: models.RelationshipStatusConfirmed, Sensitivity: models.RelationshipSensitivitySecret,
+	}).Error)
+	echoRec := models.RecordForContact(&parentC, "", nil)
+	echoRec.Card.RelatedTo = append(echoRec.Card.RelatedTo, contactmodel.Relation{Target: "urn:uuid:" + childC.VCardUID, Relations: []string{"child"}})
+	models.ApplyRecordToContact(&parentC, echoRec, "")
+	require.NoError(t, db.Save(&parentC).Error)
+
+	echoStats, err := services.StripProjectedRelatedEchoes(db)
+	require.NoError(t, err,
+		"the RELATED echo backfill must rewrite pre-existing contact cards without tripping a table invariant")
+	require.False(t, echoStats.AlreadyDone)
+	require.EqualValues(t, 1, echoStats.RelationsRemoved)
+	var stripped models.Contact
+	require.NoError(t, db.First(&stripped, parentC.ID).Error)
+	for _, rel := range stripped.Card.RelatedTo {
+		if rel.Target == "urn:uuid:"+childC.VCardUID {
+			require.NotContains(t, rel.Relations, "child", "the stored echo of the secret edge must be gone")
+		}
+	}
+
+	// Preference/custom-field projection-echo strip (GHSA-vc54-fx27-hrjw), right
+	// after the RELATED strip: seed a stored copy of a secret X- field value on
+	// an upgraded contact.
+	shoeDef := models.FieldDefinition{
+		UserID: parentC.UserID, Label: "Shoe size", Key: "ghsa_shoe_size", Target: "contact", Type: "string",
+		Projection: "vcard:X-GHSA-SHOE", Sensitivity: models.RelationshipSensitivitySecret,
+	}
+	require.NoError(t, db.Create(&shoeDef).Error)
+	require.NoError(t, db.Create(&models.FieldValue{
+		FieldDefinitionID: shoeDef.ID, UserID: parentC.UserID, EntityID: parentC.VCardUID, Value: []byte(`"42"`),
+	}).Error)
+	require.NoError(t, db.First(&parentC, parentC.ID).Error)
+	fieldRec := models.RecordForContact(&parentC, "", nil)
+	fieldRec.Passthrough.VCard = append(fieldRec.Passthrough.VCard,
+		contactmodel.JCardProp{Name: "X-GHSA-SHOE", Type: "text", Value: []byte(`"42"`)})
+	models.ApplyRecordToContact(&parentC, fieldRec, "")
+	require.NoError(t, db.Save(&parentC).Error)
+
+	fieldStats, err := services.StripProjectedPreferenceAndFieldEchoes(db)
+	require.NoError(t, err,
+		"the preference/field echo backfill must rewrite pre-existing contact cards without tripping a table invariant")
+	require.False(t, fieldStats.AlreadyDone)
+	require.EqualValues(t, 1, fieldStats.FieldsRemoved)
+	require.NoError(t, db.First(&stripped, parentC.ID).Error)
+	for _, prop := range stripped.Passthrough.VCard {
+		require.NotEqual(t, "X-GHSA-SHOE", prop.Name, "the stored copy of the secret field must be gone")
+	}
+
 	require.NoError(t, models.RecomputeAuditChain(db),
 		"the audit hash-chain backfill must succeed after the at-rest and NFC backfills")
 
@@ -311,6 +371,14 @@ func verifyStartupBackfills(t *testing.T, db *gorm.DB) {
 	require.NoError(t, err)
 	require.True(t, secondHobby.AlreadyDone,
 		"the data_backfills ledger short-circuits the hobby preference backfill on the second boot")
+	secondEcho, err := services.StripProjectedRelatedEchoes(db)
+	require.NoError(t, err)
+	require.True(t, secondEcho.AlreadyDone,
+		"the data_backfills ledger short-circuits the RELATED echo backfill on the second boot")
+	secondFieldEcho, err := services.StripProjectedPreferenceAndFieldEchoes(db)
+	require.NoError(t, err)
+	require.True(t, secondFieldEcho.AlreadyDone,
+		"the data_backfills ledger short-circuits the preference/field echo backfill on the second boot")
 	require.NoError(t, models.RecomputeAuditChain(db))
 
 	gaps, err = models.VerifyAuditChain(db)

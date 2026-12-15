@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"mycorrhizal/contactmodel"
+	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/assert"
@@ -346,4 +348,83 @@ func TestBulkUpdateFieldsRejectionCarriesReasonCode(t *testing.T) {
 	assert.Equal(t, "contact_bulk_field_not_editable", env.Error.ReasonCode)
 	assert.Equal(t, map[string]any{"field": "notes"}, env.Error.ReasonParams)
 	assert.Equal(t, "notes is not bulk-editable", env.Error.Message)
+}
+
+// GHSA-vc54-fx27-hrjw: the bulk Record round trip reads the projected RELATED
+// and must not store it as Card.RelatedTo passthrough.
+func TestBulkUpdateFieldsDoesNotStoreProjectedRelated(t *testing.T) {
+	db, router := bulkTestRouter(t)
+	user := createBulkTestUser(t, db)
+	alice := createBulkContact(t, db, user.ID, "Alice")
+	bob := createBulkContact(t, db, user.ID, "Bob")
+	require.NoError(t, db.Create(&models.RelationshipEdge{
+		ID: "8c1f6a52-6c43-4b8e-9d4c-2f1a7a3e9b10", UserID: user.ID, SourceID: alice.VCardUID, TargetID: bob.VCardUID,
+		Type: "parent_of", Directional: true,
+		Status: models.RelationshipStatusConfirmed, Sensitivity: models.RelationshipSensitivityNormal,
+	}).Error)
+
+	code, result := doBulk(t, router, models.BulkContactOperationInput{
+		Action: "update_fields", VCardUIDs: []string{alice.VCardUID}, Set: map[string]string{"organization": "Acme"},
+	})
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, 1, result.Succeeded)
+	c := reloadBulkContact(t, db, alice.ID)
+	assert.Equal(t, "Acme", c.Organization)
+	assert.Empty(t, c.Card.RelatedTo, "the projected RELATED must not be stored")
+}
+
+// GHSA-vc54-fx27-hrjw: the same read-modify-write must not store the projected
+// hobby preference or vcard:X- custom field either.
+func TestBulkUpdateFieldsDoesNotStoreProjectedPreferenceOrField(t *testing.T) {
+	db, router := bulkTestRouter(t)
+	user := createBulkTestUser(t, db)
+	alice := createBulkContact(t, db, user.ID, "Alice")
+	require.NoError(t, db.Create(&models.Preference{
+		UserID: user.ID, EntityID: alice.VCardUID, Category: models.PreferenceCategoryHobby,
+		Value: "Bouldering", Sensitivity: models.RelationshipSensitivityNormal,
+	}).Error)
+	def := models.FieldDefinition{
+		UserID: user.ID, Label: "Shoe size", Key: "shoe_size", Target: "contact", Type: "string",
+		Projection: "vcard:X-SHOE-SIZE", Sensitivity: models.RelationshipSensitivityNormal,
+	}
+	require.NoError(t, db.Create(&def).Error)
+	require.NoError(t, db.Create(&models.FieldValue{
+		FieldDefinitionID: def.ID, UserID: user.ID, EntityID: alice.VCardUID, Value: []byte(`"42"`),
+	}).Error)
+
+	code, result := doBulk(t, router, models.BulkContactOperationInput{
+		Action: "update_fields", VCardUIDs: []string{alice.VCardUID}, Set: map[string]string{"organization": "Acme"},
+	})
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, 1, result.Succeeded)
+	c := reloadBulkContact(t, db, alice.ID)
+	assert.Equal(t, "Acme", c.Organization)
+	assert.Empty(t, c.Card.PersonalInfo, "the projected hobby must not be stored")
+	assert.Empty(t, c.Passthrough.VCard, "the projected custom field must not be stored")
+}
+
+// Suppression fails closed: if a projection lookup fails, the contact's update
+// fails rather than storing what may be an echo.
+func TestBulkUpdateFieldsFailsWhenAnEchoLookupFails(t *testing.T) {
+	for _, table := range []string{"relationship_edges", "preferences", "field_values"} {
+		t.Run(table, func(t *testing.T) {
+			logtest.AllowWarnings(t, "the dropped table makes the best-effort read projections log their lookup failure")
+			db, router := bulkTestRouter(t)
+			user := createBulkTestUser(t, db)
+			alice := createBulkContact(t, db, user.ID, "Alice")
+			rec := models.RecordForContact(&alice, "", nil)
+			rec.Card.RelatedTo = []contactmodel.Relation{{Target: "urn:uuid:7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", Relations: []string{"friend"}}}
+			rec.Card.PersonalInfo = []contactmodel.PersonalInfo{{ID: "pi1", Kind: "hobby", Value: "Origami"}}
+			rec.Passthrough.VCard = []contactmodel.JCardProp{{Name: "X-IMPORTED", Type: "text", Value: []byte(`"yes"`)}}
+			models.ApplyRecordToContact(&alice, rec, "")
+			require.NoError(t, db.Save(&alice).Error)
+			require.NoError(t, db.Exec("DROP TABLE "+table).Error)
+
+			_, result := doBulk(t, router, models.BulkContactOperationInput{
+				Action: "update_fields", VCardUIDs: []string{alice.VCardUID}, Set: map[string]string{"organization": "Acme"},
+			})
+			assert.Equal(t, 0, result.Succeeded, "a failed %s lookup must not save", table)
+			assert.Empty(t, reloadBulkContact(t, db, alice.ID).Organization)
+		})
+	}
 }

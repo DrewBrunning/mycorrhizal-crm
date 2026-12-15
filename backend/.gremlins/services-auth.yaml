@@ -113,9 +113,11 @@ unleash:
         - ^origin\.go$
         - ^paperless_client\.go$
         - ^paperless_service\.go$
+        - ^projection_echo_backfill\.go$
         - ^purge_service\.go$
         - ^reach_out_target_service\.go$
         - ^reach_out_trigger_service\.go$
+        - ^related_echo_backfill\.go$
         - ^reminder_service\.go$
         - ^restore_drill_service\.go$
         - ^seafile_client\.go$

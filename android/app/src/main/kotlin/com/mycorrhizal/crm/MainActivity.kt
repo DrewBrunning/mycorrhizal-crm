@@ -451,8 +451,9 @@ class MainActivity : FragmentActivity() {
      */
     private fun handleOidcReturn(uri: Uri?) {
         lifecycleScope.launch {
-            if (oidcLogin.onCallback(parseOidcReturn(uri)) == OidcCallbackOutcome.Failed) {
-                oidcError.value = getString(R.string.oidc_login_failed)
+            val parsed = parseOidcReturn(uri)
+            if (oidcLogin.onCallback(parsed) == OidcCallbackOutcome.Failed) {
+                oidcError.value = getString(oidcFailureMessage(parsed))
             }
         }
     }
@@ -704,8 +705,21 @@ internal sealed interface OidcReturn {
         val dateFormat: String?
     ) : OidcReturn
 
-    data object Failure : OidcReturn
+    /** [error] is the backend's `error` code, e.g. `oidc_second_factor_required`. */
+    data class Failure(val error: String) : OidcReturn
 }
+
+/**
+ * GHSA-vc54-fx27-hrjw: the string to show for a failed OIDC return. The two
+ * refusals for an account with a local second factor get their own message,
+ * since retrying SSO cannot succeed for them; anything else is the generic one.
+ */
+internal fun oidcFailureMessage(result: OidcReturn?): Int =
+    when ((result as? OidcReturn.Failure)?.error) {
+        "oidc_second_factor_required" -> R.string.oidc_second_factor_required
+        "oidc_link_requires_sign_in" -> R.string.oidc_link_requires_sign_in
+        else -> R.string.oidc_login_failed
+    }
 
 internal fun parseOidcReturn(uri: Uri?): OidcReturn? {
     if (uri == null || uri.scheme != "mycorrhizal" || uri.host != "oidc") return null
@@ -713,7 +727,7 @@ internal fun parseOidcReturn(uri: Uri?): OidcReturn? {
     // the device could otherwise hit us with an explicit-component VIEW intent
     // (review-pass fix).
     if (uri.path != "/callback") return null
-    if (uri.getQueryParameter("error") != null) return OidcReturn.Failure
+    uri.getQueryParameter("error")?.let { return OidcReturn.Failure(it) }
     // #965: the code + state are the exchange contract. A raw token (the old
     // shape) is not accepted — only a code redeemable with the on-device PKCE
     // verifier is.

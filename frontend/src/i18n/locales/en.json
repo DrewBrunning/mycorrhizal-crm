@@ -289,7 +289,14 @@
     "passkeyLoginFailed": "Passkey sign-in failed. Try again or use your password.",
     "tooManyAttempts": "Too many failed attempts. Please try again later.",
     "passkeyStartFailed": "Unable to start passkey sign-in.",
-    "passkeyVerifyFailed": "Passkey could not be verified."
+    "passkeyVerifyFailed": "Passkey could not be verified.",
+    "oidcDenied": "SSO sign-in was cancelled or denied.",
+    "oidcNoAccount": "No account found for your SSO identity. Contact your administrator.",
+    "oidcNoEmail": "Your SSO provider did not return an email address. Ask your administrator to grant the 'email' scope.",
+    "oidcError": "An error occurred during SSO sign-in. Please try again.",
+    "oidcLinkRequiresSignIn": "An account with this email already exists and is protected by two-factor authentication. Sign in with your password or passkey instead.",
+    "oidcSecondFactorRequired": "This account uses two-factor authentication. Sign in with your password and code, or with a passkey.",
+    "oidcSecondFactorDescription": "You signed in with SSO. Your account also uses two-factor authentication: enter the 6-digit code from your authenticator app, or one of your recovery codes."
   },
   "sessionExpired": {
     "bannerMessage": "Your session has expired.",

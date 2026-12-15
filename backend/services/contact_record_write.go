@@ -136,6 +136,15 @@ func UpdateContactFromRecord(ctx context.Context, db *gorm.DB, cfg config.Config
 	if err := models.SuppressEntityProjectionEcho(db, &contact, record); err != nil {
 		return nil, apperrors.ErrDatabase("Failed to check entity links").WithError(err)
 	}
+	// Same for RELATED: the graph's projected edges are never stored passthrough
+	// (GHSA-vc54-fx27-hrjw).
+	if err := models.SuppressRelationshipProjectionEcho(db, &contact, record); err != nil {
+		return nil, apperrors.ErrDatabase("Failed to check relationship edges").WithError(err)
+	}
+	// And for the projected hobby preferences and X- custom fields.
+	if err := models.SuppressPreferenceAndFieldProjectionEcho(db, &contact, record); err != nil {
+		return nil, apperrors.ErrDatabase("Failed to check preferences and custom fields").WithError(err)
+	}
 	if opts.PreserveSensitive {
 		PreserveHiddenSensitiveElements(&contact, record)
 	}
