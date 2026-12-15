@@ -15,6 +15,11 @@ package controllers
 // entry points (never the preserve helpers), so the test survives the planned
 // merge of those helpers into one models helper.
 //
+// The surfaces intentionally differ on an ID match (CardDAV: server copy wins,
+// the client never saw the element; MCP: caller's copy wins, it may have read
+// with include_sensitive) and on the ID-less matching rule; those differences
+// are pinned by each helper's unit tests, not here (ADR 0047 section 4).
+//
 // Normalisation (cosmetic differences that are not data loss): element IDs the
 // server mints, ordering, and the display label (Address.Full) of an address a
 // vCard cannot carry verbatim are excluded from the comparison; see summarize.

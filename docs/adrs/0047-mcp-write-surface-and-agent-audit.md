@@ -146,6 +146,16 @@ rule applies here as much as it does to #3150.
   the "blind assistant erased a secret" failure without requiring the assistant to see every secret
   just to update a phone number.
 
+This preservation is intentionally **separate** from CardDAV PUT's
+(`models.PreserveSensitiveAddresses` and `models.MergePersonalInfoFromRemote`), which also serves the
+subscription sync. The policies differ because the callers differ: a DAV client never saw a hidden
+element, so on an id match the server copy wins; an MCP caller may have read with `include_sensitive`,
+so on an id match the caller's copy wins. ID-less matching also differs (CardDAV: normalized address
+line, and kind+value for personalInfo; MCP: full component list for addresses, no personalInfo
+fallback). Merging the helpers would change one surface's behaviour, so they stay apart.
+`controllers/sensitive_preservation_equivalence_test.go` (#3715) drives both surfaces end to end and
+guards the outcomes they must share; each helper's doc comment states its own policy.
+
 Notes and activities have no sensitivity tiers today. If they gain one, the same rule applies: an
 update must preserve hidden elements rather than treat absence as deletion.
 

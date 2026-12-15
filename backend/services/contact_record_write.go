@@ -162,6 +162,24 @@ func UpdateContactFromRecord(ctx context.Context, db *gorm.DB, cfg config.Config
 // addresses (Address.Sensitivity) and personalInfo entries (CRM
 // personalInfoMeta). Relationship edges, custom-field values and the other
 // graph entities are separate rows a contact PUT never touches.
+//
+// Matching policy (deliberately NOT shared with the CardDAV helpers):
+//   - ID match: the CALLER's copy wins. The assistant may have read the
+//     contact with include_sensitive, so a supplied element is a deliberate
+//     edit. (CardDAV PUT and the subscription sync do the opposite: the server
+//     copy wins, because those clients never saw the hidden element.)
+//   - ID-less addresses (pre-#1433 data): an incoming address with the same
+//     full component list counts as the caller's copy; the normalized line is
+//     not consulted.
+//   - personalInfo: ID match only, no kind+value fallback and no ID
+//     inheritance. If the caller sent no metadata map, the stored one is the
+//     starting point; a supplied map is extended, never replaced.
+//
+// models.PreserveSensitiveAddresses and models.MergePersonalInfoFromRemote are
+// the CardDAV PUT counterparts (MergePersonalInfoFromRemote also serves
+// services/contact_sync_service.go). They are kept separate because merging
+// would change one surface's behaviour; the shared outcomes are guarded by
+// controllers/sensitive_preservation_equivalence_test.go (#3715).
 func PreserveHiddenSensitiveElements(existing *models.Contact, incoming *contactmodel.Record) {
 	if existing == nil || incoming == nil {
 		return
