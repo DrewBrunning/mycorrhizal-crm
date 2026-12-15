@@ -37,7 +37,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: zap-dast
+  group: zap-dast-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
