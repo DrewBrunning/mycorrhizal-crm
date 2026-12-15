@@ -39,6 +39,17 @@ private val SERVER_BASELINE: AppVersion = AppVersion(1, 0, 0)
  * (v1.7.0, issue #2527) are the first, followed by IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720), then MCP_CALLS, CUSTOM_FIELD_LIFECYCLE and MARKDOWN_EXPORT (v1.9.0); their
  * entry points are hidden on a v1.6.x server.
  *
+ * ## Adding an endpoint (issue #3714)
+ *
+ * A new endpoint in `ApiClient.kt` needs a floor here, or a written reason it needs none.
+ * `ServerFeatureEndpointFloorTest` (`:core:domain`) fails until the endpoint is classified in
+ * `src/test/resources/endpoint-floors/classified-since-v1.8.0.txt` as `FEATURE <this enum's name>`
+ * or `ALLOW <reason>`; its failure message prints the line to add. It cannot see a new query
+ * parameter or changed semantics on a route the app already called (`DELETE /field-definitions/{id}`
+ * retiring instead of deleting is the example), so gate those by hand and pin them in
+ * `OldServerCompatibilityTest` (`:app`), which resolves a v1.8.2 `/health` through the real
+ * client and view model into the real screens.
+ *
  * Raising a floor (moving a capability onto a newer server) is a MAINT-02
  * breaking-change event and needs a recorded rationale, exactly like the
  * server-side MIN_CLIENT_VERSION floor (docs/client-compatibility-policy.md).
