@@ -1,0 +1,1 @@
+- **Android contact search chips count custom-field matches** ([#3734](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3734)): when a search finds a contact only through a custom field, the All, Favorites and Has contact info chips now include it and stay enabled instead of showing 0.

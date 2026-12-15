@@ -513,7 +513,7 @@ fun ContactListScreenContent(
                             includeArchived = uiState.includeArchived,
                             includeFavorites = uiState.includeFavorites,
                             hasContactInfo = uiState.hasContactInfo,
-                            counts = uiState.counts,
+                            counts = uiState.effectiveCounts(),
                             sort = uiState.sort,
                             onCircleFilterChange = onCircleFilterChange,
                             onIncludeArchivedChange = onIncludeArchivedChange,
