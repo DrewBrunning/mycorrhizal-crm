@@ -153,13 +153,17 @@ class AssistantActivityScreenTest {
         content(
             loaded(
                 call(1, result = "refused", reason = "not_served"),
-                call(2, result = "error", reason = "brand_new_code")
+                call(2, result = "error", reason = "brand_new_code"),
+                call(3, result = "refused", reason = "auth_token_scope_required")
             )
         )
         composeTestRule.onNodeWithText(
             "The tool is not available to this credential"
         ).assertExists()
         composeTestRule.onNodeWithText("Reason code: brand_new_code").assertExists()
+        composeTestRule.onNodeWithText(
+            "This token can only read; it needs write access"
+        ).assertExists()
     }
 
     @Test

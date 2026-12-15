@@ -2746,7 +2746,19 @@
       "tool_error": "Das Werkzeug hat einen Fehler gemeldet",
       "internal_error": "Auf dem Server ist ein interner Fehler aufgetreten",
       "cancelled": "Der Client hat den Aufruf abgebrochen",
-      "deadline_exceeded": "Der Aufruf hat zu lange gedauert"
+      "deadline_exceeded": "Der Aufruf hat zu lange gedauert",
+      "auth_token_scope_required": "Dieses Token darf nur lesen; es benötigt Schreibzugriff",
+      "validation_request_failed": "Die Anfrage war ungültig",
+      "common_precondition_failed": "Der Eintrag wurde inzwischen geändert; lesen Sie ihn erneut und versuchen Sie es noch einmal",
+      "contact_uid_immutable": "Die Kennung eines Kontakts kann nicht geändert werden",
+      "note_requires_content_or_image": "Eine Notiz benötigt Text oder mindestens ein Bild",
+      "activity_end_before_start": "Das Enddatum darf nicht vor dem Startdatum liegen",
+      "account_resource_quota_reached": "Das Konto hat das Limit für diesen Eintrag erreicht",
+      "common_idempotency_key_too_long": "Der Wiederholungsschlüssel ist zu lang",
+      "common_idempotency_key_reused": "Der Wiederholungsschlüssel wurde bereits für eine andere Anfrage verwendet",
+      "common_request_in_progress": "Eine Anfrage mit diesem Wiederholungsschlüssel läuft noch",
+      "common_request_result_unavailable": "Eine frühere Anfrage mit diesem Wiederholungsschlüssel wurde abgeschlossen, ihr Ergebnis ist aber nicht verfügbar; wiederholen Sie sie nicht",
+      "common_request_body_unreadable": "Die Anfrage konnte nicht gelesen werden"
     },
     "from": "Von"
   },

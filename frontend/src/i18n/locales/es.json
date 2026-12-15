@@ -2837,7 +2837,19 @@
       "tool_error": "La herramienta notificó un error",
       "internal_error": "El servidor tuvo un error interno",
       "cancelled": "El cliente canceló la llamada",
-      "deadline_exceeded": "La llamada tardó demasiado"
+      "deadline_exceeded": "La llamada tardó demasiado",
+      "auth_token_scope_required": "Este token solo puede leer; necesita permiso de escritura",
+      "validation_request_failed": "La solicitud no era válida",
+      "common_precondition_failed": "El elemento cambió desde que se leyó; vuelva a leerlo e inténtelo de nuevo",
+      "contact_uid_immutable": "El identificador de un contacto no se puede cambiar",
+      "note_requires_content_or_image": "Una nota necesita texto o al menos una imagen",
+      "activity_end_before_start": "La fecha de fin no puede ser anterior a la fecha de inicio",
+      "account_resource_quota_reached": "La cuenta ha alcanzado su límite para este elemento",
+      "common_idempotency_key_too_long": "La clave de reintento es demasiado larga",
+      "common_idempotency_key_reused": "La clave de reintento ya se usó para otra solicitud",
+      "common_request_in_progress": "Una solicitud con esta clave de reintento sigue en curso",
+      "common_request_result_unavailable": "Una solicitud anterior con esta clave de reintento se completó, pero su resultado no está disponible; no la repita",
+      "common_request_body_unreadable": "No se pudo leer la solicitud"
     },
     "from": "Desde"
   },

@@ -82,5 +82,17 @@ internal fun mcpReasonLabelRes(code: String): Int? = when (code) {
     "internal_error" -> R.string.assistant_activity_reason_internal_error
     "cancelled" -> R.string.assistant_activity_reason_cancelled
     "deadline_exceeded" -> R.string.assistant_activity_reason_deadline_exceeded
+    "auth_token_scope_required" -> R.string.assistant_activity_reason_auth_token_scope_required
+    "validation_request_failed" -> R.string.assistant_activity_reason_validation_request_failed
+    "common_precondition_failed" -> R.string.assistant_activity_reason_common_precondition_failed
+    "contact_uid_immutable" -> R.string.assistant_activity_reason_contact_uid_immutable
+    "note_requires_content_or_image" -> R.string.assistant_activity_reason_note_requires_content_or_image
+    "activity_end_before_start" -> R.string.assistant_activity_reason_activity_end_before_start
+    "account_resource_quota_reached" -> R.string.assistant_activity_reason_account_resource_quota_reached
+    "common_idempotency_key_too_long" -> R.string.assistant_activity_reason_common_idempotency_key_too_long
+    "common_idempotency_key_reused" -> R.string.assistant_activity_reason_common_idempotency_key_reused
+    "common_request_in_progress" -> R.string.assistant_activity_reason_common_request_in_progress
+    "common_request_result_unavailable" -> R.string.assistant_activity_reason_common_request_result_unavailable
+    "common_request_body_unreadable" -> R.string.assistant_activity_reason_common_request_body_unreadable
     else -> null
 }
