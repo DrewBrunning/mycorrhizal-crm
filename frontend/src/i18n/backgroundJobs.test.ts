@@ -31,6 +31,7 @@ const KNOWN_JOB_KEYS = [
   'search_index_rebuild',
   'derived_columns_rebuild',
   'mcp_call_purge',
+  'device_auth_purge',
 ] as const;
 
 const LOCALES = { en, de, es, fr, it };
