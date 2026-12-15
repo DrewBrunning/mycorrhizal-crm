@@ -27,6 +27,8 @@ data class NotificationChannelsUiState(
     val testingChannel: String? = null,
     // ntfy
     val ntfyUrl: String = "",
+    /** Last URL loaded from or saved to the server; a different URL needs the token re-entered. */
+    val ntfySavedUrl: String = "",
     val ntfyTopic: String = "",
     val ntfyHasToken: Boolean = false,
     /** Write-only: what the user typed this session. Empty on save keeps the stored token. */
@@ -36,6 +38,7 @@ data class NotificationChannelsUiState(
     val notifyNtfy: Boolean = false,
     // gotify
     val gotifyUrl: String = "",
+    val gotifySavedUrl: String = "",
     val gotifyHasToken: Boolean = false,
     val notifyGotify: Boolean = false,
     /** Write-only: what the user typed this session. Empty on save keeps the stored token. */
@@ -128,10 +131,12 @@ class NotificationChannelsViewModel @Inject constructor(
                         it.copy(
                             isLoading = false,
                             ntfyUrl = config.ntfyUrl,
+                            ntfySavedUrl = config.ntfyUrl,
                             ntfyTopic = config.ntfyTopic,
                             ntfyHasToken = config.ntfyHasToken,
                             notifyNtfy = config.notifyNtfy,
                             gotifyUrl = config.gotifyUrl,
+                            gotifySavedUrl = config.gotifyUrl,
                             gotifyHasToken = config.gotifyHasToken,
                             notifyGotify = config.notifyGotify
                         )
@@ -217,10 +222,12 @@ class NotificationChannelsViewModel @Inject constructor(
                         it.copy(
                             isSaving = false,
                             ntfyUrl = config.ntfyUrl,
+                            ntfySavedUrl = config.ntfyUrl,
                             ntfyTopic = config.ntfyTopic,
                             ntfyHasToken = config.ntfyHasToken,
                             notifyNtfy = config.notifyNtfy,
                             gotifyUrl = config.gotifyUrl,
+                            gotifySavedUrl = config.gotifyUrl,
                             gotifyHasToken = config.gotifyHasToken,
                             notifyGotify = config.notifyGotify,
                             // The token is write-only — clear what the user typed
@@ -273,6 +280,14 @@ class NotificationChannelsViewModel @Inject constructor(
                     )
                 }
                 return@launch
+            }
+            saved.onSuccess { cfg ->
+                _uiState.update {
+                    it.copy(
+                        ntfySavedUrl = cfg.ntfyUrl,
+                        gotifySavedUrl = cfg.gotifyUrl
+                    )
+                }
             }
             repository.test(channel)
                 .onSuccess { result ->

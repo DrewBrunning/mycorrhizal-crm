@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.ui
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -163,6 +164,42 @@ class LocalesConsistencyTest {
 
     /** The key's namespace/prefix group: everything before the first underscore. */
     private fun namespaceOf(key: String): String = key.substringBefore('_')
+
+    @Test
+    fun `notification token reentry strings name the token and never a password in every locale`() {
+        val tokenWords = mapOf(
+            "values" to "token",
+            "values-de" to "Token",
+            "values-es" to "token",
+            "values-fr" to "jeton",
+            "values-it" to "token"
+        )
+        val passwordWords = mapOf(
+            "values" to "password",
+            "values-de" to "Passwort",
+            "values-es" to "contraseña",
+            "values-fr" to "mot de passe",
+            "values-it" to "password"
+        )
+        val keys = listOf(
+            "error_reason_integration_token_reentry_required",
+            "settings_notifications_token_hint_url_changed"
+        )
+        for (locale in locales) {
+            val values = valuesFor(locale)
+            for (key in keys) {
+                val text = values[key] ?: error("$locale is missing $key")
+                assertTrue(
+                    "$locale $key must name the token: $text",
+                    text.contains(tokenWords.getValue(locale), ignoreCase = true)
+                )
+                assertFalse(
+                    "$locale $key must not mention a password: $text",
+                    text.contains(passwordWords.getValue(locale), ignoreCase = true)
+                )
+            }
+        }
+    }
 
     /**
      * Mirrors the frontend's `locales.test.ts` per-namespace check: a whole

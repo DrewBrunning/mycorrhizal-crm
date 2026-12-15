@@ -189,6 +189,38 @@ class NotificationChannelsViewModelTest {
         }
 
     @Test
+    fun `saved urls follow load and successful save for token re-entry hints`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(
+            config(
+                ntfyUrl = "https://ntfy.sh",
+                gotifyUrl = "http://gotify:8080",
+                gotifyHasToken = true
+            )
+        )
+        coEvery { repository.save(any()) } returns Result.success(
+            config(
+                ntfyUrl = "https://ntfy.sh",
+                gotifyUrl = "http://other:8080",
+                gotifyHasToken = true
+            )
+        )
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        assertEquals("https://ntfy.sh", vm.uiState.value.ntfySavedUrl)
+        assertEquals("http://gotify:8080", vm.uiState.value.gotifySavedUrl)
+
+        vm.onGotifyUrlChange("http://other:8080")
+        assertEquals("http://gotify:8080", vm.uiState.value.gotifySavedUrl)
+
+        vm.save()
+        advanceUntilIdle()
+        assertEquals("http://other:8080", vm.uiState.value.gotifySavedUrl)
+    }
+
+    @Test
     fun `save failure surfaces the save error`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { repository.config() } returns Result.success(config())
         coEvery {
