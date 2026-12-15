@@ -197,6 +197,10 @@ func mcpCallPurgeTask(db *gorm.DB, cfg config.Config) func() error {
 	return func() error { return services.PurgeExpiredMCPCallsScheduled(db, cfg) }
 }
 
+func deviceAuthPurgeTask(db *gorm.DB) func() error {
+	return func() error { return services.PurgeExpiredDeviceAuthorizationsScheduled(db) }
+}
+
 func webhookDeliveryPurgeTask(db *gorm.DB, cfg config.Config) func() error {
 	return func() error { return services.PurgeExpiredWebhookDeliveriesScheduled(db, cfg) }
 }

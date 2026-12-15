@@ -113,6 +113,11 @@ const (
 	// mcp_tool_calls history past its retention window (issue #3351).
 	JobNameMCPCallPurge = "mcp_call_purge"
 
+	// JobNameDeviceAuthPurge is the job name for the periodic hard-deletion of
+	// device_authorizations flows expired for longer than DeviceAuthRetention
+	// (issue #3440).
+	JobNameDeviceAuthPurge = "device_auth_purge"
+
 	// JobNameImageSweep is the daily sweep of unreferenced gallery files, stale
 	// *.tmp files and lapsed empty notes (ADR 0040 decision 5, issue #2004).
 	JobNameImageSweep = "image_sweep"

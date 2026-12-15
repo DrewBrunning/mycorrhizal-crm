@@ -368,8 +368,10 @@ Session/JWT cookies, TOTP recovery codes, WebAuthn passkey credentials, password
   **RFC 8628 device-authorization flows** (issue #3440, migration `000103`) persist as
   `device_authorizations` rows: SHA-256 hashes of the device and user codes, the client's
   self-chosen name, status, the deciding user and the minted token's id. A flow lives ten minutes and
-  is single use; rows are hard-deleted (no `deleted_at`) a day after expiry, on the next flow start,
-  and with the account (`DeleteUser`'s cascade list, plus the `user_id` FK). The token a flow mints
+  is single use; rows are hard-deleted (no `deleted_at`) a day after expiry by the scheduled
+  `device_auth_purge` job (`PurgeExpiredDeviceAuthorizations`,
+  `backend/services/device_auth_purge_service.go`, daily; `POST /device-auth` deletes nothing), and
+  with the account (`DeleteUser`'s cascade list, plus the `user_id` FK). The token a flow mints
   is an ordinary `api_tokens` row with the API-token lifecycle above.
 - **Deletion / propagation**: logout revokes this device's `sessions` row server-side (`RevokeSession`)
   and clears the cookie + `USER_INFO_KEY` client-side (`frontend/src/auth.ts:224`); a password / 2FA

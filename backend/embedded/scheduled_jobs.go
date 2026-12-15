@@ -211,6 +211,10 @@ func scheduledJobRegistrations(db *gorm.DB, cfg *config.Config) []scheduledJobRe
 			return s.Every(24).Hours().Do(
 				recoverJob(db, models.JobNameMCPCallPurge, models.JobTriggerScheduled, mcpCallPurgeTask(db, *cfg)))
 		}},
+		{models.JobNameDeviceAuthPurge, func(s *gocron.Scheduler) (*gocron.Job, error) {
+			return s.Every(24).Hours().Do(
+				recoverJob(db, models.JobNameDeviceAuthPurge, models.JobTriggerScheduled, deviceAuthPurgeTask(db)))
+		}},
 		{models.JobNameNotificationDeliveryPurge, func(s *gocron.Scheduler) (*gocron.Job, error) {
 			return s.Every(24).Hours().Do(
 				recoverJob(db, models.JobNameNotificationDeliveryPurge, models.JobTriggerScheduled, notificationDeliveryPurgeTask(db, *cfg)))

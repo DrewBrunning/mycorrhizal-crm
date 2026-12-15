@@ -222,12 +222,10 @@ func StartDeviceAuth(c *gin.Context, cfg *config.Config) {
 	db := c.MustGet("db").(*gorm.DB)
 	now := clock.FromContext(c).Now()
 
-	// Abandoned flows are hard-deleted a day after they expire, so the table
-	// is bounded by recent traffic rather than growing forever.
-	if err := db.Where("expires_at < ?", now.Add(-models.DeviceAuthRetention)).Delete(&models.DeviceAuthorization{}).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("delete").WithError(err))
-		return
-	}
+	// No cleanup here: this route is public and unauthenticated, so it carries
+	// no table-wide DELETE. Abandoned flows are hard-deleted a day after they
+	// expire by the scheduled device_auth_purge job
+	// (services.PurgeExpiredDeviceAuthorizations).
 
 	var deviceCode, userCode string
 	var created bool
