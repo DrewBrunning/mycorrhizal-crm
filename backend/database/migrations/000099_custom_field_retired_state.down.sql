@@ -48,4 +48,22 @@ BEGIN
     SELECT RAISE(ABORT, 'audit_events is append-only: UPDATE is not allowed');
 END;
 
+-- A retired vcard:X-... definition becomes active again when retired_at is
+-- dropped. Bump every contact carrying a value for one so CardDAV clients
+-- refetch the card whose projected property just reappeared (issue #3733).
+UPDATE contacts
+SET revision = revision + 1,
+    etag = 'e-' || id || '-' || (revision + 1),
+    updated_at = datetime('now')
+WHERE deleted_at IS NULL
+  AND vcard_uid IN (
+      SELECT fv.entity_id
+      FROM field_values fv
+      JOIN field_definitions fd ON fd.id = fv.field_definition_id
+      WHERE fd.user_id = contacts.user_id
+        AND fd.retired_at IS NOT NULL
+        AND fd.projection LIKE 'vcard:%'
+        AND length(substr(fd.projection, 7)) > 0
+  );
+
 ALTER TABLE field_definitions DROP COLUMN retired_at;
