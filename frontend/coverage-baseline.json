@@ -75,8 +75,8 @@
       "branchesTotal": 224
     },
     "src/DeviceAuthPage.tsx": {
-      "lines": 95.74,
-      "linesTotal": 47,
+      "lines": 95.55,
+      "linesTotal": 45,
       "branches": 100,
       "branchesTotal": 22
     },
@@ -153,10 +153,10 @@
       "branchesTotal": 83
     },
     "src/SettingsPage.tsx": {
-      "lines": 84.8,
-      "linesTotal": 250,
-      "branches": 76.15,
-      "branchesTotal": 130
+      "lines": 84.42,
+      "linesTotal": 244,
+      "branches": 75.2,
+      "branchesTotal": 125
     },
     "src/ShareTargetPage.tsx": {
       "lines": 92.85,
@@ -1617,7 +1617,7 @@
       "branchesTotal": 4
     },
     "src/components/ProfilePictureUploadDialog.tsx": {
-      "lines": 76.51,
+      "lines": 75.75,
       "linesTotal": 132,
       "branches": 76.38,
       "branchesTotal": 72
@@ -2719,6 +2719,12 @@
       "linesTotal": 39,
       "branches": 92.1,
       "branchesTotal": 38
+    },
+    "src/utils/apiTokenScopeLabels.ts": {
+      "lines": 100,
+      "linesTotal": 11,
+      "branches": 91.66,
+      "branchesTotal": 12
     },
     "src/utils/avatarPalette.ts": {
       "lines": 100,
