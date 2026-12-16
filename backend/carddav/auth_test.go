@@ -20,6 +20,18 @@ import (
 	"gorm.io/gorm"
 )
 
+// isolateAccountLimiter gives the calling test a clean process-wide login
+// limiter and guarantees the next one gets the same (issues #1492, #3764).
+// BasicAuthMiddleware shares middleware.GetAccountRateLimiter(), whose
+// lockouts are keyed by username/IP; under -count=2 or -shuffle a retry of a
+// test that locks an account starts already locked and gets 429 on attempt 1.
+func isolateAccountLimiter(t testing.TB) {
+	t.Helper()
+	l := middleware.GetAccountRateLimiter()
+	l.Reset()
+	t.Cleanup(l.Reset)
+}
+
 // newAuthTestRouter builds an in-memory-SQLite-backed gin router with
 // BasicAuthMiddleware wired ahead of a probe route that echoes the
 // authenticated userID, mirroring controllers/activity_controller_test.go's
@@ -27,6 +39,7 @@ import (
 func newAuthTestRouter(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	gin.SetMode(gin.ReleaseMode)
+	isolateAccountLimiter(t)
 
 	db := dbtest.New(t)
 
@@ -47,6 +60,7 @@ func newAuthTestRouter(t *testing.T) (*gorm.DB, *gin.Engine) {
 func newDAVPathTestRouter(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	gin.SetMode(gin.ReleaseMode)
+	isolateAccountLimiter(t)
 
 	db := dbtest.New(t)
 
