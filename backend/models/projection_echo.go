@@ -82,7 +82,7 @@ func ProjectedHobbyValues(db *gorm.DB, userID uint, uid string) (map[string]bool
 // retirement filters.
 func ProjectedCustomFieldKeys(db *gorm.DB, userID uint, uid string) (map[[2]string]bool, error) {
 	type row struct {
-		Value      json.RawMessage `gorm:"serializer:json"`
+		Value      json.RawMessage `gorm:"serializer:encryptedjsonpassthrough"`
 		Projection string
 	}
 	var rows []row

@@ -219,6 +219,13 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 		}
 	}
 
+	// Secret custom-field values at rest (issue #3728): a one-shot, ledgered
+	// job that encrypts pre-existing values of secret definitions (normal and
+	// private values stay plaintext for the search triggers).
+	if _, err := services.EncryptSecretFieldValuesAtRest(db); err != nil {
+		return fail(fmt.Errorf("backfilling secret custom-field value encryption: %w", err))
+	}
+
 	// I18N-02 Unicode NFC normalization (issue #485).
 	if _, err := services.NormalizeContactRecordsToNFC(db); err != nil {
 		return fail(fmt.Errorf("backfilling Unicode NFC normalization: %w", err))

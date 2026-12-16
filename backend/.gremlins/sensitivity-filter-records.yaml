@@ -60,6 +60,7 @@ unleash:
         - ^feed\.go$
         - ^field_definition\.go$
         - ^field_projection_bump\.go$
+        - ^field_value_atrest\.go$
         - ^geopulse_config\.go$
         - ^gift\.go$
         - ^gift_date\.go$
