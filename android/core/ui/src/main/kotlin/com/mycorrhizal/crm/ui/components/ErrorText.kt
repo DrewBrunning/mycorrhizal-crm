@@ -18,7 +18,10 @@ import com.mycorrhizal.crm.ui.R
  */
 @Composable
 fun ApiError.localizedMessage(): String {
-    val base = localizedReason(reasonOrNull()) ?: localizedValidationFields() ?: clientMessage()
+    val base = localizedReason(
+        reasonOrNull(),
+        fieldOrNull()
+    ) ?: localizedValidationFields() ?: clientMessage()
     val requestId = (this as? ApiError.Server)?.requestId
     return if (requestId != null) {
         "$base ${stringResource(R.string.error_request_ref, requestId)}"
@@ -111,6 +114,12 @@ private fun ApiError.reasonOrNull(): ErrorReason? = when (this) {
     else -> null
 }
 
+private fun ApiError.fieldOrNull(): String? = when (this) {
+    is ApiError.Client -> details?.get("field") as? String
+    is ApiError.Server -> details?.get("field") as? String
+    else -> null
+}
+
 /**
  * The translated template for [reason], or null when this build does not know
  * the code or a param is missing or has the wrong type, so the caller falls back
@@ -121,7 +130,7 @@ private fun ApiError.reasonOrNull(): ErrorReason? = when (this) {
  * referenced by name.
  */
 @Composable
-private fun localizedReason(reason: ErrorReason?): String? {
+private fun localizedReason(reason: ErrorReason?, errorField: String? = null): String? {
     reason ?: return null
     val field = reason.str("field")
     return when (reason.code) {
@@ -1476,9 +1485,12 @@ private fun localizedReason(reason: ErrorReason?): String? {
             R.string.error_reason_integration_id_invalid
         )
 
-        ErrorReasonCode.INTEGRATION_PASSWORD_REENTRY_REQUIRED -> stringResource(
-            R.string.error_reason_integration_password_reentry_required
-        )
+        ErrorReasonCode.INTEGRATION_PASSWORD_REENTRY_REQUIRED ->
+            if (errorField == "ntfy_token" || errorField == "gotify_token") {
+                stringResource(R.string.error_reason_integration_token_reentry_required)
+            } else {
+                stringResource(R.string.error_reason_integration_password_reentry_required)
+            }
 
         ErrorReasonCode.INTEGRATION_WEBHOOK_LIMIT -> stringResource(
             R.string.error_reason_integration_webhook_limit

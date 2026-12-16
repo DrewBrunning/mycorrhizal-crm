@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -26,8 +28,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -39,6 +46,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.model.network.ErrorReasonCode
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -119,6 +128,38 @@ fun NotificationChannelsContent(
     onSave: () -> Unit = {},
     onReenable: (channel: String, deviceKind: String?, deviceId: Int?) -> Unit = { _, _, _ -> }
 ) {
+    val saveError = state.saveError
+    val tokenErrorField = saveError?.notificationTokenField()
+    val tokenError = saveError?.takeIf {
+        tokenErrorField == "ntfy_token" || tokenErrorField == "gotify_token"
+    }
+    val tokenErrorText = tokenError?.let { it.localizedMessage() }
+    val genericSaveError = saveError?.takeIf { tokenErrorField == null }
+    val ntfyUrlChanged = state.ntfyUrl.trim().isNotBlank() &&
+        state.ntfyUrl.trim() != state.ntfySavedUrl
+    val gotifyUrlChanged = state.gotifyUrl.trim().isNotBlank() &&
+        state.gotifyUrl.trim() != state.gotifySavedUrl
+    val ntfyTokenFocusRequester = remember { FocusRequester() }
+    val ntfyTokenBringIntoView = remember { BringIntoViewRequester() }
+    val gotifyTokenFocusRequester = remember { FocusRequester() }
+    val gotifyTokenBringIntoView = remember { BringIntoViewRequester() }
+
+    LaunchedEffect(tokenErrorField) {
+        when (tokenErrorField) {
+            "ntfy_token" -> {
+                withFrameNanos { }
+                ntfyTokenBringIntoView.bringIntoView()
+                ntfyTokenFocusRequester.requestFocus()
+            }
+
+            "gotify_token" -> {
+                withFrameNanos { }
+                gotifyTokenBringIntoView.bringIntoView()
+                gotifyTokenFocusRequester.requestFocus()
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -145,7 +186,7 @@ fun NotificationChannelsContent(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
                 )
             }
-            state.saveError?.let {
+            genericSaveError?.let {
                 Text(
                     it.localizedMessage(),
                     color = MaterialTheme.colorScheme.error,
@@ -187,22 +228,39 @@ fun NotificationChannelsContent(
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                isError = tokenErrorField == "ntfy_token",
                 supportingText = {
-                    Text(
-                        stringResource(
-                            when {
-                                state.clearNtfyToken ->
-                                    R.string.settings_notifications_ntfy_token_hint_removing
-
-                                state.ntfyHasToken ->
-                                    R.string.settings_notifications_ntfy_token_hint_existing
-
-                                else -> R.string.settings_notifications_ntfy_token_hint_new
+                    if (tokenErrorField == "ntfy_token" && tokenErrorText != null) {
+                        Text(
+                            tokenErrorText,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics {
+                                liveRegion = LiveRegionMode.Assertive
                             }
                         )
-                    )
+                    } else {
+                        Text(
+                            stringResource(
+                                when {
+                                    state.clearNtfyToken ->
+                                        R.string.settings_notifications_ntfy_token_hint_removing
+
+                                    state.ntfyHasToken && ntfyUrlChanged ->
+                                        R.string.settings_notifications_token_hint_url_changed
+
+                                    state.ntfyHasToken ->
+                                        R.string.settings_notifications_ntfy_token_hint_existing
+
+                                    else -> R.string.settings_notifications_ntfy_token_hint_new
+                                }
+                            )
+                        )
+                    }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringIntoViewRequester(ntfyTokenBringIntoView)
+                    .focusRequester(ntfyTokenFocusRequester)
             )
             if (state.ntfyHasToken && !state.clearNtfyToken) {
                 TextButton(onClick = onClearNtfyToken, modifier = Modifier.focusRing()) {
@@ -241,18 +299,36 @@ fun NotificationChannelsContent(
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                isError = tokenErrorField == "gotify_token",
                 supportingText = {
-                    Text(
-                        if (state.gotifyHasToken) {
+                    if (tokenErrorField == "gotify_token" && tokenErrorText != null) {
+                        Text(
+                            tokenErrorText,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics {
+                                liveRegion = LiveRegionMode.Assertive
+                            }
+                        )
+                    } else {
+                        Text(
                             stringResource(
-                                R.string.settings_notifications_gotify_token_hint_existing
+                                when {
+                                    state.gotifyHasToken && gotifyUrlChanged ->
+                                        R.string.settings_notifications_token_hint_url_changed
+
+                                    state.gotifyHasToken ->
+                                        R.string.settings_notifications_gotify_token_hint_existing
+
+                                    else -> R.string.settings_notifications_gotify_token_hint_new
+                                }
                             )
-                        } else {
-                            stringResource(R.string.settings_notifications_gotify_token_hint_new)
-                        }
-                    )
+                        )
+                    }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringIntoViewRequester(gotifyTokenBringIntoView)
+                    .focusRequester(gotifyTokenFocusRequester)
             )
             TestButton(
                 enabled = state.notifyGotify && state.gotifyUrl.isNotBlank(),
@@ -369,4 +445,19 @@ private fun resultMessage(channel: String, ok: Boolean, error: String?): String 
         R.string.settings_notifications_test_failed,
         error ?: stringResource(R.string.error_client_unknown)
     )
+}
+
+private fun ApiError.notificationTokenField(): String? {
+    val code = when (this) {
+        is ApiError.Client -> reason?.code
+        is ApiError.Server -> reason?.code
+        else -> null
+    }
+    if (code != ErrorReasonCode.INTEGRATION_PASSWORD_REENTRY_REQUIRED) return null
+    val field = when (this) {
+        is ApiError.Client -> details?.get("field") as? String
+        is ApiError.Server -> details?.get("field") as? String
+        else -> null
+    }
+    return field?.takeIf { it == "ntfy_token" || it == "gotify_token" }
 }

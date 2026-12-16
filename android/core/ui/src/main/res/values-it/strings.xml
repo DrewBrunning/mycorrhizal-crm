@@ -1018,6 +1018,7 @@
     <string name="settings_notifications_ntfy_token">Token di accesso ntfy</string>
     <string name="settings_notifications_ntfy_token_hint_new">Facoltativo. Serve solo se il tuo server ntfy richiede l\'autenticazione per pubblicare.</string>
     <string name="settings_notifications_ntfy_token_hint_existing">Un token è già salvato. Lascia il campo vuoto per mantenerlo.</string>
+    <string name="settings_notifications_token_hint_url_changed">L\'URL del server è cambiata. Reinserisci il token durante il salvataggio.</string>
     <string name="settings_notifications_ntfy_token_hint_removing">Il token salvato verrà rimosso al salvataggio.</string>
     <string name="settings_notifications_ntfy_token_remove">Rimuovi token</string>
     <string name="settings_notifications_gotify">Gotify</string>
@@ -3747,6 +3748,7 @@
     <string name="error_reason_integration_request_invalid">Convalida della richiesta non riuscita</string>
     <string name="error_reason_integration_id_invalid">Deve essere un numero intero positivo</string>
     <string name="error_reason_integration_password_reentry_required">Reinserisci la password quando cambi il server</string>
+    <string name="error_reason_integration_token_reentry_required">Reinserisci il token quando cambi il server</string>
     <string name="error_reason_integration_webhook_limit">Raggiunto il massimo di 20 webhook per utente</string>
     <string name="error_reason_calendar_subscription_limit">Raggiunto il massimo di 10 iscrizioni al calendario per utente</string>
     <string name="error_reason_calendar_url_scheme_invalid">Deve essere un URL http, https o webcal</string>
@@ -4257,6 +4259,18 @@
     <string name="assistant_activity_reason_internal_error">Il server ha avuto un errore interno</string>
     <string name="assistant_activity_reason_cancelled">Il client ha annullato la chiamata</string>
     <string name="assistant_activity_reason_deadline_exceeded">La chiamata ha richiesto troppo tempo</string>
+    <string name="assistant_activity_reason_auth_token_scope_required">Questo token può solo leggere; richiede l’accesso in scrittura</string>
+    <string name="assistant_activity_reason_validation_request_failed">La richiesta non era valida</string>
+    <string name="assistant_activity_reason_common_precondition_failed">L’elemento è cambiato dopo la lettura; rileggilo e riprova</string>
+    <string name="assistant_activity_reason_contact_uid_immutable">L’identificatore di un contatto non può essere modificato</string>
+    <string name="assistant_activity_reason_note_requires_content_or_image">Una nota richiede testo o almeno un’immagine</string>
+    <string name="assistant_activity_reason_activity_end_before_start">La data di fine non può precedere la data di inizio</string>
+    <string name="assistant_activity_reason_account_resource_quota_reached">L’account ha raggiunto il limite per questo elemento</string>
+    <string name="assistant_activity_reason_common_idempotency_key_too_long">La chiave di nuovo tentativo è troppo lunga</string>
+    <string name="assistant_activity_reason_common_idempotency_key_reused">La chiave di nuovo tentativo è già stata usata per un’altra richiesta</string>
+    <string name="assistant_activity_reason_common_request_in_progress">Una richiesta con questa chiave di nuovo tentativo è ancora in corso</string>
+    <string name="assistant_activity_reason_common_request_result_unavailable">Una richiesta precedente con questa chiave di nuovo tentativo è stata completata, ma il risultato non è disponibile; non inviarla di nuovo</string>
+    <string name="assistant_activity_reason_common_request_body_unreadable">Non è stato possibile leggere la richiesta</string>
     <string name="settings_api_tokens_mcp_read_only">MCP: sola lettura</string>
     <string name="settings_api_tokens_mcp_read_write">MCP: lettura e scrittura</string>
     <string name="settings_api_tokens_scope_api_help">Accesso in lettura e scrittura all\'API per script e automazione. Non può essere usato tramite MCP. La gestione delle credenziali richiede sempre una sessione attiva.</string>

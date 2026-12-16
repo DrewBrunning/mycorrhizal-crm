@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -16,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.model.network.ErrorReason
+import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.NotificationChannelHealth
 import com.mycorrhizal.crm.model.network.NotificationDeviceHealth
 import com.mycorrhizal.crm.model.network.NotificationHealth
@@ -85,6 +88,32 @@ class NotificationChannelsScreenTest {
             "A token is already stored. Leave the field empty to keep it."
         )
             .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `token hint asks for the token again when the url differs from the saved one`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        ntfyUrl = "https://new.example",
+                        ntfySavedUrl = "https://old.example",
+                        ntfyHasToken = true,
+                        gotifyUrl = "http://new-gotify:8080",
+                        gotifySavedUrl = "http://gotify:8080",
+                        gotifyHasToken = true
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onAllNodesWithText(
+            "The server URL changed. Re-enter the token when saving."
+        ).assertCountEquals(2)
+        composeTestRule.onAllNodesWithText(
+            "A token is already stored. Leave the field empty to keep it."
+        ).assertCountEquals(0)
     }
 
     @Test
@@ -207,6 +236,72 @@ class NotificationChannelsScreenTest {
                     LiveRegionMode.Assertive
                 )
             )
+    }
+
+    private fun tokenReentryError(field: String) = ApiError.Client(
+        400,
+        "Invalid value for field '$field'",
+        reason = ErrorReason(
+            ErrorReasonCode.INTEGRATION_PASSWORD_REENTRY_REQUIRED,
+            emptyMap()
+        ),
+        details = mapOf("field" to field)
+    )
+
+    @Test
+    fun `gotify token reentry error is attached to the token field, visible, focused and announced`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        gotifyHasToken = true,
+                        gotifyUrl = "https://other.example",
+                        gotifySavedUrl = "https://gotify.example",
+                        saveError = tokenReentryError("gotify_token")
+                    )
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("re-enter the token when changing the server")
+            .assertIsDisplayed()
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Assertive
+                )
+            )
+        composeTestRule.onNodeWithText("App token")
+            .assertIsDisplayed()
+            .assertIsFocused()
+        composeTestRule.onAllNodesWithText("re-enter the password when changing the server")
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun `ntfy token reentry error is attached to the ntfy token field and focuses it`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        ntfyHasToken = true,
+                        ntfyUrl = "https://other.example",
+                        ntfySavedUrl = "https://ntfy.example",
+                        saveError = tokenReentryError("ntfy_token")
+                    )
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("re-enter the token when changing the server")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("ntfy access token")
+            .assertIsDisplayed()
+            .assertIsFocused()
     }
 
     private fun healthState(

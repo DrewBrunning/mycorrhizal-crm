@@ -2840,7 +2840,19 @@
       "tool_error": "Lo strumento ha segnalato un errore",
       "internal_error": "Il server ha riscontrato un errore interno",
       "cancelled": "Il client ha annullato la chiamata",
-      "deadline_exceeded": "La chiamata ha impiegato troppo tempo"
+      "deadline_exceeded": "La chiamata ha impiegato troppo tempo",
+      "auth_token_scope_required": "Questo token può solo leggere; richiede l’accesso in scrittura",
+      "validation_request_failed": "La richiesta non era valida",
+      "common_precondition_failed": "L’elemento è cambiato dopo la lettura; rileggilo e riprova",
+      "contact_uid_immutable": "L’identificatore di un contatto non può essere modificato",
+      "note_requires_content_or_image": "Una nota richiede testo o almeno un’immagine",
+      "activity_end_before_start": "La data di fine non può precedere la data di inizio",
+      "account_resource_quota_reached": "L’account ha raggiunto il limite per questo elemento",
+      "common_idempotency_key_too_long": "La chiave di nuovo tentativo è troppo lunga",
+      "common_idempotency_key_reused": "La chiave di nuovo tentativo è già stata usata per un’altra richiesta",
+      "common_request_in_progress": "Una richiesta con questa chiave di nuovo tentativo è ancora in corso",
+      "common_request_result_unavailable": "Una richiesta precedente con questa chiave di nuovo tentativo è stata completata, ma il risultato non è disponibile; non inviarla di nuovo",
+      "common_request_body_unreadable": "Non è stato possibile leggere la richiesta"
     },
     "from": "Dal"
   },
