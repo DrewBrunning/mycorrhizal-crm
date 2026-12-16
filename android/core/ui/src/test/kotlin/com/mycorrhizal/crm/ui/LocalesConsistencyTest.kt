@@ -63,6 +63,23 @@ class LocalesConsistencyTest {
         }
     }
 
+    /** Issue #3747: the no-OIDC SSO reason is real copy in every locale, not English. */
+    @Test
+    fun `the no-sso reason is translated in every non-English locale`() {
+        fun value(dir: String, key: String): String =
+            Regex("""<string name="${Regex.escape(key)}"[^>]*>([^<]*)</string>""")
+                .find(contentFor(dir))?.groupValues?.get(1) ?: error("$key missing in $dir")
+        val key = "login_sso_not_configured_hint"
+        val english = value("values", key)
+        for (locale in locales.drop(1)) {
+            val translated = value(locale, key)
+            assertTrue(
+                "$key is still the English text in $locale",
+                translated != english
+            )
+        }
+    }
+
     /** Issue #2626: English copy spells it "Organisation" and "colour" everywhere. */
     @Test
     fun `English copy uses one spelling for organisation and colour`() {

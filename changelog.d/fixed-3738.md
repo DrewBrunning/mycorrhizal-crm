@@ -1,0 +1,1 @@
+- **Custom-field migration counts read correctly for a single value** ([#3738](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3738)): the confirmation, preview, result, and toast now use singular wording when one value is involved.
