@@ -24,24 +24,19 @@ func (in reauthInput) empty() bool {
 	return in.CurrentPassword == "" && in.Code == "" && len(in.Assertion) == 0
 }
 
-// requireReauthentication gates enrolling a passwordless sign-in credential —
+// requireReauthentication gates enrolling a passwordless sign-in credential:
 // a passkey (WebAuthnRegisterBegin) or an Android device grant
-// (CreateDeviceGrant) — and approving an RFC 8628 device flow
-// (ApproveDeviceAuth). purpose picks which fresh-login window the caller may
+// (CreateDeviceGrant). purpose picks which fresh-login window the caller may
 // consume. Either of two things satisfies it:
 //
 //   - the caller's session was minted by an interactive sign-in less than
 //     services.FreshLoginWindow ago and has not used its window yet (the
-//     post-login enrolment offer, or a device approval). Each purpose has its
-//     own window, so spending one never spends another. Only a request that carries no credentials
+//     post-login enrolment offer). Only a request that carries no credentials
 //     consumes it, so a Settings request with a typo'd password never burns
 //     the window; or
-//   - the account password (current_password) and, when needFactor says the
-//     account holds a second factor, a live proof (code or assertion) checked
-//     by requireSecondFactorProof.
+//   - requirePasswordReauthentication: the account password and, when the
+//     account holds a second factor, a live proof.
 //
-// A wrong password counts toward the same per-account proof bucket as a wrong
-// code (secondFactorProofLockKey), so a stolen session cannot guess either.
 // Returns false after aborting the request.
 func requireReauthentication(c *gin.Context, db *gorm.DB, cfg *config.Config, user *models.User, waUser *services.WebAuthnUser, in reauthInput, needFactor bool, purpose services.FreshLoginPurpose) bool {
 	if in.empty() {
@@ -51,6 +46,21 @@ func requireReauthentication(c *gin.Context, db *gorm.DB, cfg *config.Config, us
 			}
 		}
 	}
+	return requirePasswordReauthentication(c, db, cfg, user, waUser, in, needFactor)
+}
+
+// requirePasswordReauthentication demands the account password
+// (current_password) and, when needFactor says the account holds a second
+// factor, a live proof (code or assertion) checked by requireSecondFactorProof.
+// No fresh-login window satisfies it. ApproveDeviceAuth calls it directly: an
+// approval hands a token to another device, and the approval link can be built
+// by whoever started the flow, so a recent sign-in proves nothing about intent
+// (#3774).
+//
+// A wrong password counts toward the same per-account proof bucket as a wrong
+// code (secondFactorProofLockKey), so a stolen session cannot guess either.
+// Returns false after aborting the request.
+func requirePasswordReauthentication(c *gin.Context, db *gorm.DB, cfg *config.Config, user *models.User, waUser *services.WebAuthnUser, in reauthInput, needFactor bool) bool {
 	if in.CurrentPassword == "" {
 		apperrors.AbortWithError(c, apperrors.ErrMissingField("current_password"))
 		return false

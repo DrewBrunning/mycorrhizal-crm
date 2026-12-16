@@ -19,9 +19,9 @@ import (
 const FreshLoginWindow = 5 * time.Minute
 
 // FreshLoginPurpose names what a fresh-login window authorises. Each purpose
-// has its own single-use window, so spending one never spends another: a user
-// who approves a device right after signing in still gets the passkey offer
-// without a password prompt.
+// has its own single-use window. Only passwordless enrolment has one:
+// approving an RFC 8628 device flow hands a token to another device, so it
+// always re-authenticates and never rides a window (#3774).
 type FreshLoginPurpose string
 
 const (
@@ -29,13 +29,10 @@ const (
 	// (WebAuthnRegisterBegin) or an Android biometric device grant
 	// (CreateDeviceGrant).
 	FreshLoginEnrolment FreshLoginPurpose = "enrolment"
-	// FreshLoginDeviceAuthApproval covers approving an RFC 8628 device flow
-	// (ApproveDeviceAuth).
-	FreshLoginDeviceAuthApproval FreshLoginPurpose = "device_auth_approval"
 )
 
 // freshLoginPurposes is the closed set Mark opens a window for.
-var freshLoginPurposes = []FreshLoginPurpose{FreshLoginEnrolment, FreshLoginDeviceAuthApproval}
+var freshLoginPurposes = []FreshLoginPurpose{FreshLoginEnrolment}
 
 type freshLoginKey struct {
 	sid     string

@@ -16,12 +16,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The post-login "fresh login" window is per purpose: approving an RFC 8628
-// device flow and enrolling a passwordless credential (passkey, Android device
-// grant) each get their own single-use window from one interactive sign-in, so
-// neither consumes the other's. Before this, the two shared one window and
-// approving a device right after sign-in made the passkey offer ask for a
-// password (v1.9.0 review, #3678).
+// The post-login "fresh login" window covers passwordless enrolment (passkey,
+// Android device grant) only. Approving an RFC 8628 device flow always needs
+// the password (#3774), and neither a refused nor a password-backed approval
+// spends the enrolment window, so the passkey offer still works after a user
+// approves a device right after signing in (#3678 review).
 
 // mountDeviceAuth adds the device-flow start (public) and approve (session)
 // routes to the waEnv router.
@@ -46,10 +45,14 @@ func (e *waEnv) startDeviceFlow() string {
 	return resp.UserCode
 }
 
-// approveDevice approves a fresh device flow with no credentials.
-func (e *waEnv) approveDevice(tok string) *httptest.ResponseRecorder {
+// approveDevice approves a fresh device flow, with the given password ("" for none).
+func (e *waEnv) approveDevice(tok, password string) *httptest.ResponseRecorder {
 	e.t.Helper()
-	w, _ := e.do("POST", "/device-auth/approve", map[string]any{"user_code": e.startDeviceFlow(), "decision": "approve"}, tok)
+	body := map[string]any{"user_code": e.startDeviceFlow(), "decision": "approve"}
+	if password != "" {
+		body["current_password"] = password
+	}
+	w, _ := e.do("POST", "/device-auth/approve", body, tok)
 	return w
 }
 
@@ -59,35 +62,33 @@ func (e *waEnv) registerBegin(tok string) *httptest.ResponseRecorder {
 	return w
 }
 
-func TestFreshLoginWindows_ArePerPurpose(t *testing.T) {
-	t.Run("approving a device does not spend the passkey offer", func(t *testing.T) {
+func TestFreshLoginWindow_NeverApprovesADevice(t *testing.T) {
+	t.Run("a fresh sign-in still needs the password to approve", func(t *testing.T) {
 		e := newWAEnv(t)
 		e.mountDeviceAuth()
 		tok := e.passwordLogin()
-		w := e.approveDevice(tok)
-		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		w := e.approveDevice(tok, "")
+		require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+		assert.Contains(t, w.Body.String(), "current_password")
 		w = e.registerBegin(tok)
-		assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		assert.Equal(t, http.StatusOK, w.Code, "a refused approval leaves the passkey offer: %s", w.Body.String())
 	})
-	t.Run("enrolling a passkey does not spend the device approval", func(t *testing.T) {
-		e := newWAEnv(t)
-		e.mountDeviceAuth()
-		tok := e.passwordLogin()
-		w := e.registerBegin(tok)
-		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-		w = e.approveDevice(tok)
-		assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	})
-	t.Run("each window is still single use", func(t *testing.T) {
+	t.Run("approving with the password does not spend the passkey offer", func(t *testing.T) {
 		e := newWAEnv(t)
 		resetEnrollLock(t, e)
 		e.mountDeviceAuth()
 		tok := e.passwordLogin()
-		require.Equal(t, http.StatusOK, e.approveDevice(tok).Code)
-		w := e.approveDevice(tok)
-		assert.Equal(t, http.StatusBadRequest, w.Code, "a second credential-less approval needs the password: %s", w.Body.String())
-		require.Equal(t, http.StatusOK, e.registerBegin(tok).Code)
+		w := e.approveDevice(tok, strongPassword)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 		w = e.registerBegin(tok)
+		assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	})
+	t.Run("the enrolment window is still single use", func(t *testing.T) {
+		e := newWAEnv(t)
+		e.mountDeviceAuth()
+		tok := e.passwordLogin()
+		require.Equal(t, http.StatusOK, e.registerBegin(tok).Code)
+		w := e.registerBegin(tok)
 		assert.Equal(t, http.StatusBadRequest, w.Code, "a second credential-less enrolment needs the password: %s", w.Body.String())
 	})
 }
