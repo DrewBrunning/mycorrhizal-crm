@@ -48,7 +48,9 @@ make backup                      # checkpoint + VACUUM INTO → <db-dir>/<name>-
 sqlite3 "$SQLITE_DB_PATH" "VACUUM INTO '/path/off-host/evidence-<timestamp>.db'"
 
 # 2. Prove the audit trail hasn't been tampered with, and keep the result.
-SQLITE_DB_PATH=/path/to/mycorrhizal.db go run ./cmd/audit-verify | tee evidence-audit-verify-<timestamp>.txt
+SQLITE_DB_PATH=/path/to/mycorrhizal.db JWT_SECRET_KEY=<same key/DATA_ENCRYPTION_KEY as the server> go run ./cmd/audit-verify | tee evidence-audit-verify-<timestamp>.txt
+#   Needs the server's at-rest key (audit snapshots are encrypted) and a binary from the same release as the DB schema:
+#   it never migrates the file and refuses a schema-version mismatch (exit 1).
 #   → "Audit hash chain is intact on <path>"  (exit 0)
 #   → a non-zero exit and a reported first-gap row means rows were edited or deleted; keep that output.
 

@@ -37,20 +37,17 @@ func TestFreshLoginStore_SingleUseAndExpiry(t *testing.T) {
 	assert.True(t, s.Take("d", FreshLoginEnrolment))
 }
 
-func TestFreshLoginStore_PurposesAreIndependent(t *testing.T) {
+// The window covers passwordless enrolment only. Device-flow approval hands a
+// token to another device, so a fresh sign-in must never open a window for it
+// (#3774); "device_auth_approval" was that purpose's name.
+func TestFreshLoginStore_OpensOnlyTheEnrolmentWindow(t *testing.T) {
 	fake := clock.NewFake(time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
 	defer SetClock(fake)()
 	s := NewFreshLoginStore()
 
 	s.Mark("a")
-	assert.True(t, s.Take("a", FreshLoginDeviceAuthApproval))
-	assert.False(t, s.Take("a", FreshLoginDeviceAuthApproval), "each purpose's window is single use")
-	assert.True(t, s.Take("a", FreshLoginEnrolment), "spending one purpose leaves the other open")
+	assert.False(t, s.Take("a", FreshLoginPurpose("device_auth_approval")), "a fresh sign-in opens no device-approval window")
+	assert.False(t, s.Take("a", FreshLoginPurpose("unknown")))
+	assert.True(t, s.Take("a", FreshLoginEnrolment), "a failed take of another purpose leaves the enrolment window open")
 	assert.False(t, s.Take("a", FreshLoginEnrolment))
-
-	s.Mark("b")
-	fake.Advance(FreshLoginWindow)
-	assert.False(t, s.Take("b", FreshLoginEnrolment), "every purpose closes at FreshLoginWindow")
-	assert.False(t, s.Take("b", FreshLoginDeviceAuthApproval))
-	assert.False(t, s.Take("b", FreshLoginPurpose("unknown")))
 }

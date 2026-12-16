@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"mycorrhizal/atrest"
 	"mycorrhizal/database"
 	"mycorrhizal/models"
 
@@ -46,4 +47,47 @@ func TestRun_BackfillsLegacyRows(t *testing.T) {
 func TestRun_OpenFailure(t *testing.T) {
 	err := run(filepath.Join(t.TempDir(), "no", "such", "dir", "x.db"))
 	require.ErrorContains(t, err, "failed to open database")
+}
+
+func TestRun_EncryptedAuditRowsBackfill(t *testing.T) {
+	t.Setenv("JWT_SECRET_KEY", "audit-cli-test-secret-key-32+chars-long")
+	t.Setenv("DATA_ENCRYPTION_KEY", "")
+	t.Setenv("DATA_ENCRYPTION_KEY_FILE", "")
+	t.Cleanup(atrest.ResetForTest)
+	path := filepath.Join(t.TempDir(), "enc.db")
+	db, err := database.InitDB(path)
+	require.NoError(t, err)
+	kek, err := atrest.EncryptionKey()
+	require.NoError(t, err)
+	require.NoError(t, atrest.Initialize(db, kek))
+	user := models.User{Username: "enc", Password: "password123!A", Email: "enc@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Create(&models.AuditEvent{
+		EntityType: models.AuditEntityAuth, EntityID: "a", Operation: models.AuditOpLogin, UserID: user.ID,
+		BeforeSnapshot: `{"secret":"x"}`,
+	}).Error)
+	atrest.ResetForTest()
+
+	require.NoError(t, run(path), "backfill must read encrypted snapshots (issue #3731)")
+	atrest.ResetForTest()
+	db2, err := database.OpenMigratedFile(path)
+	require.NoError(t, err)
+	require.NoError(t, atrest.Initialize(db2, kek))
+	gaps, err := models.VerifyAuditChain(db2)
+	require.NoError(t, err)
+	require.Empty(t, gaps)
+}
+
+func TestRun_StaleSchemaIsRefusedNotMigrated(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "stale.db")
+	_, err := database.InitDB(path)
+	require.NoError(t, err)
+	require.NoError(t, database.MigrateDown(path))
+	before, _, _, err := database.MigrationVersion(path)
+	require.NoError(t, err)
+	require.ErrorContains(t, run(path), "schema version")
+	after, _, _, err := database.MigrationVersion(path)
+	require.NoError(t, err)
+	require.Equal(t, before, after, "audit-backfill must not migrate the file")
+	require.NoDirExists(t, filepath.Join(filepath.Dir(path), "pre-migration"))
 }

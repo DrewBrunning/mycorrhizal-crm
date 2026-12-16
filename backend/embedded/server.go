@@ -71,6 +71,10 @@ type Options struct {
 	// before the timer" is a fact of construction rather than a race against
 	// the wall clock on a loaded runner.
 	afterFunc func(d time.Duration, fn func()) stoppableTimer
+
+	// beforeInitialTriggers is a test-only seam, called synchronously just
+	// before the boot-time catch-up triggers are dispatched.
+	beforeInitialTriggers func(db *gorm.DB)
 }
 
 // stoppableTimer is the slice of *time.Timer the catch-up runner needs.
@@ -284,14 +288,20 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 	// may be deferred so the first request is not stuck behind them (spike
 	// #1256).
 	bg = &initialRunner{afterFunc: opts.afterFunc}
-	dispatchInitial := func() { dispatchInitialTriggers(db, cfg, bg.spawn) }
+	dispatchInitial := func() {
+		if opts.beforeInitialTriggers != nil {
+			opts.beforeInitialTriggers(db)
+		}
+		dispatchInitialTriggers(db, cfg, bg.spawn)
+	}
 	deferredCatchUp := false
+	immediateCatchUp := false
 	switch {
 	case opts.disableInitialTriggers: // test-only seam; no production caller sets it
 	case cfg.IsEmbedded() && opts.CatchUpDelay > 0:
 		deferredCatchUp = true
 	default:
-		dispatchInitial()
+		immediateCatchUp = true
 	}
 
 	// StartAsync (not `go StartBlocking()`): it marks the scheduler running
@@ -354,10 +364,17 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 		}
 	}()
 
-	// Arm the deferred catch-up only now that the server is ready, so the delay
-	// is measured from readiness (not from a slow boot) and no failed-Start path
-	// above has a live timer to clean up.
-	if deferredCatchUp {
+	// Start the immediate catch-up burst only after the embedded local user is
+	// provisioned and the server is listening: dispatching it before
+	// provisioning makes Start race the burst for the SQLite write queue, and
+	// on a loaded runner provisioning can time out and fail Start. Arm the
+	// deferred catch-up only now too, so the delay is measured from readiness
+	// (not from a slow boot) and no failed-Start path above has a live timer to
+	// clean up.
+	switch {
+	case immediateCatchUp:
+		dispatchInitial()
+	case deferredCatchUp:
 		bg.deferStart(opts.CatchUpDelay, dispatchInitial)
 	}
 

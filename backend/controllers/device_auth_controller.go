@@ -489,7 +489,8 @@ func VerifyDeviceAuth(c *gin.Context) {
 
 // ApproveDeviceAuth (POST /device-auth/approve, session only) records the
 // signed-in user's decision. Approving hands a long-lived credential to
-// another device, so it needs re-authentication (requireReauthentication);
+// another device, so it always needs re-authentication
+// (requirePasswordReauthentication);
 // denying hands out nothing and needs none. A flow is decided exactly once.
 func ApproveDeviceAuth(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
@@ -516,15 +517,16 @@ func ApproveDeviceAuth(c *gin.Context) {
 			apperrors.AbortWithError(c, apperrors.ErrDatabase("query user").WithError(err))
 			return
 		}
-		// The same gate as enabling passwordless sign-in: password, plus a
-		// live code when TOTP is on, or the post-login window of a fresh
-		// interactive sign-in. OIDC-provisioned accounts hold no local
-		// password to re-prove and keep the session-only bar.
+		// The password, plus a live code when TOTP is on, every time: unlike
+		// passwordless enrolment, no post-login window applies, because the
+		// approval link can be built by whoever started the flow (#3774).
+		// OIDC-provisioned accounts hold no local password to re-prove and
+		// keep the session-only bar.
 		if !isOIDCUser(user) {
 			cfg := currentConfig(c)
 			confirmedTOTP := user.TOTPEnabled && user.TOTPSecretEncrypted != nil && *user.TOTPSecretEncrypted != ""
 			in := reauthInput{CurrentPassword: input.CurrentPassword, secondFactorProofInput: secondFactorProofInput{Code: input.Code}}
-			if !requireReauthentication(c, db, &cfg, &user, nil, in, confirmedTOTP, services.FreshLoginDeviceAuthApproval) {
+			if !requirePasswordReauthentication(c, db, &cfg, &user, nil, in, confirmedTOTP) {
 				return
 			}
 		}
