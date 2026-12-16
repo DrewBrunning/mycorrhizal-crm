@@ -6,6 +6,7 @@
 import i18n from './i18n/config';
 import { localizeReason } from './i18n/reason';
 import { initializeTimeFormatFromBackend } from './timeFormat';
+import { currentLocationPath, safeReturnPath } from './utils/returnPath';
 import { clearAllSessionDrafts } from './utils/sessionDraftStorage';
 import { UserFacingError } from './utils/userFacingError';
 import { getAssertion, type WireRequestOptions } from './webauthnCeremony';
@@ -281,15 +282,38 @@ export async function fetchAndCacheUserInfo(): Promise<FetchedUserInfo | null> {
 // sessionStorage. Without it (a plain signed-out visit) the start-up
 // /users/me probe would only produce a 401 console error.
 const OIDC_PENDING_KEY = 'oidc_pending';
+// Issue #3748: the same round trip is full-page, so the validated relative
+// return path (for example /device?user_code=...) also waits in sessionStorage.
+const OIDC_RETURN_KEY = 'oidc_return_path';
 
-// Start the SSO sign-in: leave the hint, then hand the tab to the provider.
-export function startOidcLogin(): void {
+// Start the SSO sign-in: leave the hint and return path, then hand the tab to
+// the provider.
+export function startOidcLogin(returnPath?: string): void {
+  const target = safeReturnPath(returnPath ?? currentLocationPath());
   try {
     sessionStorage.setItem(OIDC_PENDING_KEY, '1');
+    if (target === '/') {
+      sessionStorage.removeItem(OIDC_RETURN_KEY);
+    } else {
+      sessionStorage.setItem(OIDC_RETURN_KEY, target);
+    }
   } catch {
     // Storage blocked: the return trip then relies on a manual reload.
   }
   window.location.href = `${API_BASE_URL}/auth/oidc/login`;
+}
+
+// Take the OIDC return path at most once after the session is established.
+// Re-validates on read so a tampered storage value cannot become an open
+// redirect; null means no stored target (caller falls back to current path).
+export function consumeOidcReturnPath(): string | null {
+  try {
+    const raw = sessionStorage.getItem(OIDC_RETURN_KEY);
+    sessionStorage.removeItem(OIDC_RETURN_KEY);
+    return raw === null ? null : safeReturnPath(raw);
+  } catch {
+    return null;
+  }
 }
 
 // Whether the app should ask /users/me at start: always for a cached user (to

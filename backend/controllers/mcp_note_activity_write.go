@@ -48,6 +48,21 @@ func mcpEntityResult(entity any) (any, *MCPToolError) {
 	return out, nil
 }
 
+// mcpNoteResult is the stable MCP note DTO (issue #3743): lower-case keys and
+// the owning contact_id only. The bare gorm model would leak the capitalised
+// ID/CreatedAt keys and an empty zero-valued embedded contact.
+func mcpNoteResult(n *models.Note) (any, *MCPToolError) {
+	var contactID any
+	if n.ContactID != nil {
+		contactID = *n.ContactID
+	}
+	return mcpEntityResult(mcpJSONObject{
+		"id": n.ID, "contact_id": contactID, "content": n.Content, "date": n.Date,
+		"uuid": n.UUID, "revision": n.Revision,
+		"created_at": n.CreatedAt, "updated_at": n.UpdatedAt,
+	})
+}
+
 func (b mcpNoteBody) noteInput() (models.NoteInput, *MCPToolError) {
 	in := models.NoteInput{Content: b.Content, Date: b.Date}
 	if b.ContactID != nil {
@@ -107,7 +122,7 @@ func invokeCreateNote(ctx context.Context, env MCPToolEnv, in mcpCreateNoteInput
 		if appErr != nil {
 			return nil, mcpToolErrorFromApp(appErr)
 		}
-		return mcpEntityResult(note)
+		return mcpNoteResult(note)
 	})
 }
 
@@ -123,7 +138,7 @@ func invokeUpdateNote(ctx context.Context, env MCPToolEnv, in mcpUpdateNoteInput
 	if appErr != nil {
 		return nil, mcpToolErrorFromApp(appErr)
 	}
-	return mcpEntityResult(note)
+	return mcpNoteResult(note)
 }
 
 func invokeCreateActivity(ctx context.Context, env MCPToolEnv, in mcpCreateActivityInput) (any, *MCPToolError) {
