@@ -100,9 +100,10 @@ class LoginScreenshotTest {
         val OUTPUT_DIR = File("src/test/screenshots")
 
         /**
-         * Fixed credentials-mode state: password sign-in with a typed server URL,
-         * so SSO is enabled and the "enter a URL" hint is absent. The blank-URL
-         * disabled-SSO hint (#1760) is asserted in `LoginScreenTest`, not pinned
+         * Fixed credentials-mode state: password sign-in with a typed server URL
+         * whose OIDC config enables SSO, so SSO is enabled and the "enter a URL"
+         * hint is absent. The blank-URL disabled-SSO hint (#1760) and the
+         * no-OIDC reason (#3747) are asserted in `LoginScreenTest`, not pinned
          * here, to keep each golden attributable to one state.
          */
         val SERVERS = listOf(
@@ -124,7 +125,8 @@ class LoginScreenshotTest {
 
         val CREDENTIALS = LoginUiState(
             serverUrl = "https://crm.example.com",
-            mode = LoginMode.PASSWORD
+            mode = LoginMode.PASSWORD,
+            ssoEnabled = true
         )
     }
 }

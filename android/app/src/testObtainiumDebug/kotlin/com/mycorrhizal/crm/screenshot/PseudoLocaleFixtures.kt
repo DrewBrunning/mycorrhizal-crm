@@ -68,6 +68,7 @@ internal object PseudoLocaleFixtures {
     val LOGIN_STATE = LoginUiState(
         serverUrl = "https://crm.example.com",
         mode = LoginMode.PASSWORD,
+        ssoEnabled = true,
         // Issue #3148: the remembered-servers list is part of the signed-out surface.
         servers = listOf(
             RememberedServer(

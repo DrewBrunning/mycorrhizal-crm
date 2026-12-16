@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"strconv"
 	"strings"
@@ -85,7 +86,7 @@ func TestMCPRegistry_NoteActivityToolsInvokeSharedServicesAsOwner(t *testing.T) 
 		assert.Equal(t, uint(42), f.userIDs[1])
 		require.NotNil(t, f.noteWrite.noteIn.ContactID)
 		assert.Equal(t, uint(9), *f.noteWrite.noteIn.ContactID)
-		assert.EqualValues(t, 5, out.(mcpJSONObject)["ID"])
+		assert.EqualValues(t, 5, out.(mcpJSONObject)["id"])
 	})
 	t.Run("create_note without contact is the unassigned path", func(t *testing.T) {
 		f := &fakeMCPServices{}
@@ -254,7 +255,7 @@ func TestMCP_CreateNote_AssociatedAndUnassociated(t *testing.T) {
 	r := f.call(t, f.alice.ID, "create_note", args)
 	require.False(t, r.isError, r.text)
 	var n models.Note
-	require.NoError(t, f.db.First(&n, uint(r.structured["ID"].(float64))).Error)
+	require.NoError(t, f.db.First(&n, uint(r.structured["id"].(float64))).Error)
 	assert.Equal(t, f.alice.ID, n.UserID)
 	require.NotNil(t, n.ContactID)
 	assert.Equal(t, c.ID, *n.ContactID)
@@ -263,7 +264,7 @@ func TestMCP_CreateNote_AssociatedAndUnassociated(t *testing.T) {
 	r = f.call(t, f.alice.ID, "create_note", noteArgs("floating"))
 	require.False(t, r.isError, r.text)
 	var floating models.Note
-	require.NoError(t, f.db.First(&floating, uint(r.structured["ID"].(float64))).Error)
+	require.NoError(t, f.db.First(&floating, uint(r.structured["id"].(float64))).Error)
 	assert.Nil(t, floating.ContactID)
 	assert.Zero(t, countOwnedRows(t, f.db, &models.Note{}, f.bob.ID))
 
@@ -308,7 +309,7 @@ func TestMCP_CreateNote_IdempotencyKey(t *testing.T) {
 	require.False(t, first.isError, first.text)
 	second := f.call(t, f.alice.ID, "create_note", args)
 	require.False(t, second.isError, second.text)
-	assert.Equal(t, first.structured["ID"], second.structured["ID"])
+	assert.Equal(t, first.structured["id"], second.structured["id"])
 	assert.EqualValues(t, 1, countOwnedRows(t, f.db, &models.Note{}, f.alice.ID))
 
 	other := noteArgs("different")
@@ -591,5 +592,43 @@ func TestMCP_NoteActivityTools_HaveNoSensitiveSurface(t *testing.T) {
 		for field := range mcpDeclaredFields(typ) {
 			assert.NotContains(t, strings.ToLower(field), "sensitivity", "%s gained a sensitivity tier: MCP updates must preserve it (ADR 0047 section 4) and this test must be replaced", typ.Name())
 		}
+	}
+}
+
+// Issue #3743: the note write tools return a stable DTO (lower-case keys, no
+// embedded zero-valued contact), and the call history records the real note
+// id and contact_id.
+func TestMCP_NoteWriteResultIsStableDTO(t *testing.T) {
+	f := newMCPFixture(t)
+	c := seedMCPContacts(t, f.db, f.alice.ID, 1, "Dto")[0]
+	args := noteArgs("dto")
+	args["contact_id"] = c.ID
+	r := f.call(t, f.alice.ID, "create_note", args)
+	require.False(t, r.isError, r.text)
+	for _, k := range []string{"ID", "CreatedAt", "UpdatedAt", "DeletedAt", "contact"} {
+		assert.NotContains(t, r.structured, k)
+	}
+	assert.EqualValues(t, c.ID, r.structured["contact_id"])
+	for _, k := range []string{"id", "content", "date", "uuid", "revision", "created_at", "updated_at"} {
+		assert.Contains(t, r.structured, k)
+	}
+	noteID := r.structured["id"]
+
+	upd := noteArgs("dto2")
+	upd["id"] = noteID
+	upd["contact_id"] = c.ID
+	r = f.call(t, f.alice.ID, "update_note", upd)
+	require.False(t, r.isError, r.text)
+	assert.NotContains(t, r.structured, "ID")
+	assert.NotContains(t, r.structured, "contact")
+	assert.Equal(t, noteID, r.structured["id"])
+
+	rows := mcpCallRows(t, f.db, f.alice.ID)
+	require.Len(t, rows, 2)
+	var got map[string]any
+	for _, row := range rows {
+		require.NoError(t, json.Unmarshal([]byte(row.Response), &got), row.Response)
+		assert.Equal(t, noteID, got["id"], row.Response)
+		assert.EqualValues(t, c.ID, got["contact_id"], row.Response)
 	}
 }

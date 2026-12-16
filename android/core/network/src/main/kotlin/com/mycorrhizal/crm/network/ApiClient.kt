@@ -832,8 +832,8 @@ class ApiClient(
 
     /**
      * GET /api/v1/auth/oidc/config — public, unauthenticated. Fetched by
-     * RegisterScreen to show a "registration disabled" notice up front
-     * instead of only via the eventual 403 on submit.
+     * RegisterScreen to show a "registration disabled" notice up front and by
+     * LoginScreen to decide whether the server advertises SSO.
      */
     suspend fun getAuthConfig(): Result<AuthConfig> =
         executeGet("$PLACEHOLDER_ORIGIN$AUTH_CONFIG_PATH") { _, body ->
