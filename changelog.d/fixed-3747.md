@@ -1,0 +1,1 @@
+- **Android login only offers single sign-on when the server supports it** ([#3747](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3747)): servers without SSO now explain why the option is disabled instead of opening a browser 404 page.

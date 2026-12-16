@@ -389,3 +389,20 @@ func TestMCPCallHistory_DeletedWithAccount(t *testing.T) {
 	require.NoError(t, deleteUserCascade(f.db, f.alice.ID))
 	assert.Empty(t, mcpCallRows(t, f.db, f.alice.ID))
 }
+
+// Issue #3743: a note write result is a flat object with id and contact_id;
+// the masked summary keeps both numbers and no values.
+func TestMaskMCPResponse_NoteWrite(t *testing.T) {
+	m := maskMCPResponse(map[string]any{"id": 7, "contact_id": 3, "content": "CANARY", "uuid": "CANARY"})
+	assert.NotContains(t, m.Text, "CANARY")
+	var got map[string]any
+	require.NoError(t, json.Unmarshal([]byte(m.Text), &got))
+	assert.EqualValues(t, 7, got["id"])
+	assert.EqualValues(t, 3, got["contact_id"])
+
+	// An unassigned note (null contact_id) records no contact_id.
+	m = maskMCPResponse(map[string]any{"id": 7, "contact_id": nil})
+	got = map[string]any{}
+	require.NoError(t, json.Unmarshal([]byte(m.Text), &got))
+	assert.NotContains(t, got, "contact_id")
+}

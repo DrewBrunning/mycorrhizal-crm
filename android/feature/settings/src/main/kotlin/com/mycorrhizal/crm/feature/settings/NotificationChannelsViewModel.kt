@@ -230,6 +230,9 @@ class NotificationChannelsViewModel @Inject constructor(
                             clearNtfyToken = false
                         )
                     }
+                    // A changed URL/token clears that channel's failure state
+                    // server-side (#3411); reload health so the card shows it.
+                    loadHealth()
                 }
                 .onFailure { e ->
                     _uiState.update { it.copy(isSaving = false, saveError = e.toApiError()) }

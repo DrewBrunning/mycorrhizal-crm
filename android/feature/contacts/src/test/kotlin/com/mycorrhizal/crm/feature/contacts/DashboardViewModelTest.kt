@@ -1,6 +1,9 @@
 package com.mycorrhizal.crm.feature.contacts
 
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.backup.BundleBackupStatus
+import com.mycorrhizal.crm.domain.profile.ServerProfile
+import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.BundleBackupRepository
@@ -57,14 +60,17 @@ class DashboardViewModelTest {
     private fun newViewModel(): Triple<DashboardViewModel, ApiClient, AuthRepository> {
         val apiClient = mockk<ApiClient>()
         val authRepository = mockk<AuthRepository>()
+        val sessionManager = mockk<SessionManager>()
         every { authRepository.observeSession() } returns flowOf(SessionState())
+        every { sessionManager.observeActiveProfile() } returns flowOf(null)
         coEvery { apiClient.getUpcomingOccasions(any()) } returns
             Result.success(UpcomingOccasionsResponse())
         val vm = DashboardViewModel(
             apiClient,
             authRepository,
             bundleBackupRepository,
-            activityRepository
+            activityRepository,
+            sessionManager
         )
         vm.nowMillis = { NOW }
         return Triple(vm, apiClient, authRepository)
@@ -664,20 +670,104 @@ class DashboardViewModelTest {
             coEvery { apiClient.getUpcomingOccasions(any()) } returns
                 Result.success(com.mycorrhizal.crm.model.network.UpcomingOccasionsResponse())
             val authRepository = mockk<AuthRepository>()
+            val sessionManager = mockk<SessionManager>()
             every { authRepository.observeSession() } returns flowOf(
                 SessionState(dateFormat = "us")
             )
+            every { sessionManager.observeActiveProfile() } returns flowOf(null)
             coEvery { apiClient.getDashboard() } returns Result.success(DashboardResponse())
 
             val viewModel = DashboardViewModel(
                 apiClient,
                 authRepository,
                 bundleBackupRepository,
-                activityRepository
+                activityRepository,
+                sessionManager
             )
             advanceUntilIdle()
 
             assertEquals("us", viewModel.uiState.value.dateFormat)
+        }
+
+    @Test
+    fun `switching the active profile clears dashboard data and refetches from the new server`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val apiClient = mockk<ApiClient>()
+            val authRepository = mockk<AuthRepository>()
+            val sessionManager = mockk<SessionManager>()
+            val profileA = ServerProfile(
+                id = "a",
+                kind = ServerProfileKind.Remote("https://a.example.com"),
+                label = "A"
+            )
+            val profileB = ServerProfile(
+                id = "b",
+                kind = ServerProfileKind.Remote("https://b.example.com"),
+                label = "B"
+            )
+            val activeProfile = MutableStateFlow<ServerProfile?>(profileA)
+            every { sessionManager.observeActiveProfile() } returns activeProfile
+            every { authRepository.observeSession() } returns flowOf(SessionState())
+            coEvery { apiClient.getUpcomingOccasions(any()) } returns
+                Result.success(UpcomingOccasionsResponse())
+            val secondLoad = CompletableDeferred<Result<DashboardResponse>>()
+            var dashboardCalls = 0
+            coEvery { apiClient.getDashboard() } coAnswers {
+                if (dashboardCalls++ == 0) {
+                    Result.success(fullDashboard())
+                } else {
+                    secondLoad.await()
+                }
+            }
+
+            val vm = DashboardViewModel(
+                apiClient,
+                authRepository,
+                bundleBackupRepository,
+                activityRepository,
+                sessionManager
+            )
+            advanceUntilIdle()
+            assertEquals("Zebra", vm.uiState.value.favorites.single().firstname)
+
+            activeProfile.value = profileB
+            runCurrent()
+
+            // Previous-account data is gone immediately, before the new server answers.
+            val cleared = vm.uiState.value
+            assertTrue(cleared.birthdays.isEmpty())
+            assertTrue(cleared.upcomingReminders.isEmpty())
+            assertTrue(cleared.randomContacts.isEmpty())
+            assertTrue(cleared.overdueCadences.isEmpty())
+            assertTrue(cleared.favorites.isEmpty())
+            assertTrue(cleared.reachOutSuggestions.isEmpty())
+            assertTrue(cleared.dataDecayOverdue.isEmpty())
+            assertTrue(cleared.occasions.isEmpty())
+            assertEquals(DashboardSummary(), cleared.summary)
+            assertEquals(DashboardTotals(), cleared.totals)
+
+            secondLoad.complete(
+                Result.success(
+                    DashboardResponse(
+                        favorites = listOf(
+                            DashboardRandomContact(
+                                id = 9,
+                                firstname = "Olga",
+                                lastname = "Old"
+                            )
+                        ),
+                        contactsTotal = 2,
+                        favoritesTotal = 0,
+                        remindersDueWeekTotal = 0
+                    )
+                )
+            )
+            advanceUntilIdle()
+
+            val loaded = vm.uiState.value
+            assertEquals("Olga", loaded.favorites.single().firstname)
+            assertEquals(2, loaded.summary.contacts)
+            coVerify(exactly = 2) { apiClient.getDashboard() }
         }
 
     @Test
@@ -687,7 +777,9 @@ class DashboardViewModelTest {
             coEvery { apiClient.getUpcomingOccasions(any()) } returns
                 Result.success(com.mycorrhizal.crm.model.network.UpcomingOccasionsResponse())
             val authRepository = mockk<AuthRepository>()
+            val sessionManager = mockk<SessionManager>()
             every { authRepository.observeSession() } returns flowOf(SessionState())
+            every { sessionManager.observeActiveProfile() } returns flowOf(null)
             // Init load fails (drives the error state), the retry succeeds.
             coEvery { apiClient.getDashboard() } returns
                 Result.failure(ApiError.Server(500, "boom")) andThen
@@ -697,7 +789,8 @@ class DashboardViewModelTest {
                 apiClient,
                 authRepository,
                 bundleBackupRepository,
-                activityRepository
+                activityRepository,
+                sessionManager
             )
             advanceUntilIdle()
             assertTrue(viewModel.uiState.value.error is ApiError.Server)

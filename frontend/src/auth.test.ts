@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   API_BASE_URL,
+  consumeOidcReturnPath,
   fetchAndCacheUserInfo,
   getCachedSelfContactVCardUID,
   isAdmin,
@@ -699,5 +700,61 @@ describe('startOidcLogin', () => {
     startOidcLogin();
     expect(fakeLocation.href).toBe(`${API_BASE_URL}/auth/oidc/login`);
     expect(sessionStorage.getItem('oidc_pending')).toBe('1');
+    expect(sessionStorage.getItem('oidc_return_path')).toBeNull();
+  });
+
+  // Issue #3748: the return path survives the full-page OIDC round trip.
+  test('stores a validated relative return path', () => {
+    const fakeLocation = { href: '' };
+    vi.stubGlobal('location', fakeLocation);
+    startOidcLogin('/device?user_code=ABCD-EFGH');
+    expect(fakeLocation.href).toBe(`${API_BASE_URL}/auth/oidc/login`);
+    expect(sessionStorage.getItem('oidc_return_path')).toBe('/device?user_code=ABCD-EFGH');
+  });
+
+  test('does not store an unsafe return path', () => {
+    const fakeLocation = { href: '' };
+    vi.stubGlobal('location', fakeLocation);
+    startOidcLogin('https://evil.example/device');
+    expect(sessionStorage.getItem('oidc_return_path')).toBeNull();
+  });
+
+  test('defaults to the current relative browser location', () => {
+    const fakeLocation = {
+      href: '',
+      pathname: '/device',
+      search: '?user_code=ABCD-EFGH',
+      hash: '#approve',
+    };
+    vi.stubGlobal('location', fakeLocation);
+    startOidcLogin();
+    expect(sessionStorage.getItem('oidc_return_path')).toBe('/device?user_code=ABCD-EFGH#approve');
+  });
+});
+
+describe('consumeOidcReturnPath', () => {
+  test('returns null when nothing was stored', () => {
+    expect(consumeOidcReturnPath()).toBeNull();
+  });
+
+  test('returns the validated path at most once', () => {
+    sessionStorage.setItem('oidc_return_path', '/device?user_code=ABCD-EFGH');
+    expect(consumeOidcReturnPath()).toBe('/device?user_code=ABCD-EFGH');
+    expect(consumeOidcReturnPath()).toBeNull();
+  });
+
+  test('sanitizes a tampered stored target', () => {
+    sessionStorage.setItem('oidc_return_path', 'https://evil.example/device');
+    expect(consumeOidcReturnPath()).toBe('/');
+  });
+
+  test('fails closed when session storage throws', () => {
+    vi.stubGlobal('sessionStorage', {
+      getItem: vi.fn(() => {
+        throw new DOMException('blocked', 'SecurityError');
+      }),
+      removeItem: vi.fn(),
+    });
+    expect(consumeOidcReturnPath()).toBeNull();
   });
 });

@@ -225,6 +225,10 @@ describe.each(Object.entries(allLocales))('%s plural resolution', (name, locale)
       'duplicates.count',
       'prep.upcomingDates.inDays',
       'contactMerge.associationSummaryNotes',
+      'customFields.migrate.previewCounts',
+      'customFields.migrate.confirm',
+      'customFields.migrate.appliedSummary',
+      'customFields.migrate.appliedToast',
     ]) {
       const one = instance.t(base, { count: 1 });
       const other = instance.t(base, { count: 2 });
