@@ -150,6 +150,9 @@ shipped broken at least once. Test against the real migrated schema, never `Auto
   enumerated by `models/contact_record_outward_census_test.go`; a new one fails until it is
   classified (filtered / owner-backup / internal) with a written reason, and a "filtered" row may
   not call the unfiltered builder.
+  Custom-field values follow the same rule: the owner's contact detail (`buildContactDetailScoped`)
+  carries every tier, so a copy-out that reuses it (MCP `get_contact`) filters by definition sensitivity.
+  Secret values are ciphertext (`encv1:`) in `field_values.value` (#3728): go through `FieldValue`, never raw SQL.
 - **Domain notes:** a `RelationshipEdge.Type` describes the source's role relative to the target
   (`parent_of` from A to B means A is B's parent); only one direction is stored, the inverse is
   derived from `models/relationship_type_registry.go`. Only `status: confirmed` edges are fact —
