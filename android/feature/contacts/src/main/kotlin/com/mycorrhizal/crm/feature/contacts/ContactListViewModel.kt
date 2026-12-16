@@ -17,6 +17,7 @@ import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.CustomFieldMatch
+import com.mycorrhizal.crm.model.network.SearchContactHit
 import com.mycorrhizal.crm.model.network.SearchResult
 import com.mycorrhizal.crm.model.network.Tag
 import com.mycorrhizal.crm.network.ApiClient
@@ -148,7 +149,7 @@ data class ContactListUiState(
      * loaded rows.
      */
     fun visibleContacts(): List<ContactSummary> {
-        val extras = customFieldOnlyExtras()
+        val extras = customFieldOnlyHits()
             .filter { hit ->
                 (!includeFavorites || hit.isFavorite) &&
                     (
@@ -156,6 +157,7 @@ data class ContactListUiState(
                             !hit.primaryPhone.isNullOrBlank()
                         )
             }
+            .map { it.toSummary() }
         if (extras.isEmpty()) return contacts
         if (sort != ContactSort.NAME) return contacts + extras
         val merged = contacts.toMutableList()
@@ -178,7 +180,7 @@ data class ContactListUiState(
      */
     fun effectiveCounts(): ContactCounts? {
         val base = counts ?: return null
-        val extras = customFieldOnlyExtras()
+        val extras = customFieldOnlyHits()
         if (extras.isEmpty()) return base
         return ContactCounts(
             all = base.all + extras.size,
@@ -195,7 +197,7 @@ data class ContactListUiState(
      * quick-filter lens is applied by [visibleContacts]; [effectiveCounts] needs the scope-wide
      * set instead.
      */
-    private fun customFieldOnlyExtras(): List<ContactSummary> {
+    private fun customFieldOnlyHits(): List<SearchContactHit> {
         val result = searchResult ?: return emptyList()
         if (searchQuery.isBlank() || result.query?.trim() != searchQuery.trim()) return emptyList()
         if (circleFilter != null) return emptyList()
@@ -207,7 +209,6 @@ data class ContactListUiState(
                     hit.customFieldMatch() != null &&
                     (includeArchived || !hit.archived)
             }
-            .map { it.toSummary() }
             .distinctBy { it.id }
     }
 
