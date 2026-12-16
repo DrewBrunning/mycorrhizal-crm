@@ -105,7 +105,7 @@ master key — `DATA_ENCRYPTION_KEY`/`DATA_ENCRYPTION_KEY_FILE`, falling back to
 derivation from `JWT_SECRET_KEY` for zero-config deployments (see **P4**). A dedicated key is
 recommended so rotating `JWT_SECRET_KEY` never affects at-rest data.
 
-### P4 — At-rest field encryption: FTS-plaintext exception, single wrapped DEK, lost-key posture (#380)
+### P4 — At-rest field encryption: FTS-plaintext exception, single wrapped DEK, lost-key posture (#380, #3728)
 
 The at-rest layer (`backend/atrest`) is the issue #380 implementation. Three written-down positions:
 
@@ -114,14 +114,23 @@ The at-rest layer (`backend/atrest`) is the issue #380 implementation. Three wri
    (migrations `000007`/`000010`/`000020`, `services/search_service.go` `RebuildSearchIndex`). SQL
    cannot decrypt, so those columns are deliberately NOT encrypted — encrypting them would silently
    break search. They are the documented searchable-plaintext set, which also includes entity names
-   (`entities_fts`; the encrypted `entities.core` is never indexed) and custom-field values
-   (`field_values.value`, indexed by `field_values_fts` since migration `000100`). Everything
-   sensitive that is not searched (contact free text, the neutral card,
-   life-event/reminder/gift/preference/conversation text, audit snapshots, sync-conflict copies) IS
-   encrypted, **with one recorded exception:** `field_values.value` is a single plaintext column for
-   every sensitivity, so a `secret` custom-field value — never indexed, never projected outward — is
-   still stored in plaintext at rest. Its protection is the sensitivity filter on every outward
-   surface plus disk/volume encryption, not the at-rest layer (verification report row 2.53).
+   (`entities_fts`; the encrypted `entities.core` is never indexed) and the custom-field values that
+   `field_values_fts` indexes since migration `000100` (`field_values.value` of `normal`/`private`
+   definitions only; secret definitions are excluded from the view). **Secret custom-field values are
+   encrypted at rest** (issue #3728): `models/field_value_atrest.go#FieldValue.BeforeSave` seals the
+   value with `atrest.Encrypt` when the definition's sensitivity is `secret`, the
+   `encryptedjsonpassthrough` serializer decrypts prefixed ciphertext on every GORM/raw-row read while
+   passing plaintext JSON through, `services/custom_field_lifecycle_service.go#CustomFieldService.Update`
+   decrypts before leaving secret and re-encrypts after entering secret in the same transaction, the
+   contact-merge raw `UPDATE` seals secret resolutions
+   (`services/contact_merge_service.go#RepointContactAssociations`), and the ledgered startup backfill
+   `services/secret_field_value_backfill.go#EncryptSecretFieldValuesAtRest` encrypts pre-existing
+   secret rows. Everything sensitive that is not searched (contact free text, the neutral card,
+   life-event/reminder/gift/preference/conversation text, audit snapshots, sync-conflict copies, and
+   secret custom-field values) IS encrypted; only the FTS-searchable `normal`/`private` custom-field
+   values remain plaintext. Migration `000106_secret_field_values_atrest` records that data-format
+   boundary: older binaries refuse the ahead schema on startup, and its down migration refuses to roll
+   back while encrypted custom-field values exist (rollback is restore-from-pre-upgrade-backup).
 2. **Single wrapped DEK, not per-row keys.** The issue recommends "envelope-encrypt per-row data
    keys so rotation doesn't require re-writing the whole DB". A single deployment DEK wrapped by the
    master key achieves the same rotation property strictly more cheaply: rotating the master key is
@@ -634,7 +643,7 @@ L3-only, out of scope: none in this chapter (5.4 is L2).
 
 | ID | Requirement (abbrev.) | Status | Evidence |
 |---|---|---|---|
-| 6.1.1 | Regulated private data encrypted at rest | satisfied | Secrets (TOTP, integration credentials) AES-256-GCM encrypted (`backend/services/credential_crypto.go#EncryptCredential`); user-authored PII field-level AES-256-GCM encrypted at rest — `backend/atrest` (issue #380): contact free-text/neutral card/crm/passthrough, `life_events.description`, `reminders.message`, `reminder_completions.message`, `gifts`, `preferences`, `conversation_agenda`, `audit_events.before_snapshot`, sync-conflict copies. Wrapped-DEK envelope: master key from `DATA_ENCRYPTION_KEY`/`_FILE` (HKDF-JWT fallback), DEK AES-GCM-wrapped into `data_encryption_keys`, ciphertext `encv1:`-prefixed (migration `000033`, backfill `atrest/backfill.go`). **Deliberate exception:** FTS5-indexed columns (`notes.content`, `activities.*`, flat contact search fields) stay plaintext so search works — documented in `docs/security/threat-model.md` (Gating decision 1). Backups inherit this same encryption: a `VACUUM INTO` snapshot carries the ciphertext + wrapped DEK, and the master key is never in the backup (issue #420, **P5**). Fail-closed decryption failures are typed — `backend/atrest/errors.go#ErrAuthFailed` (wrong key / tampered data), `backend/atrest/errors.go#ErrMalformed`, `backend/atrest/errors.go#ErrNotInitialized` — and the tests pin which one (`backend/atrest/atrest_test.go#TestDecrypt_WrongKeyFailsClosed`, `backend/atrest/atrest_test.go#TestDecrypt_CorruptedCiphertextFailsClosed`; issue #1594). |
+| 6.1.1 | Regulated private data encrypted at rest | satisfied | Secrets (TOTP, integration credentials) AES-256-GCM encrypted (`backend/services/credential_crypto.go#EncryptCredential`); user-authored PII field-level AES-256-GCM encrypted at rest — `backend/atrest` (issue #380): contact free-text/neutral card/crm/passthrough, `life_events.description`, `reminders.message`, `reminder_completions.message`, `gifts`, `preferences`, `conversation_agenda`, `audit_events.before_snapshot`, sync-conflict copies, and secret custom-field values (`field_values.value`, issue #3728: `models/field_value_atrest.go#FieldValue.BeforeSave`, `services/custom_field_lifecycle_service.go#CustomFieldService.Update`, `services/secret_field_value_backfill.go#EncryptSecretFieldValuesAtRest`, passthrough serializer in `backend/atrest/serializers.go#encryptedJSONPassthroughSerializer`; pinned by `backend/models/field_value_atrest_test.go#TestFieldValue_SecretStoredAsCiphertextAndRoundTrips`, `backend/services/field_value_atrest_test.go#TestCustomFieldService_SensitivityTransitionsEncryptDecryptAndReindex`, `backend/services/field_value_atrest_test.go#TestRepointContactAssociations_SealsSecretFieldValueRawUpdate` and `backend/services/secret_field_value_backfill_test.go#TestEncryptSecretFieldValuesAtRest_EncryptsOnlySecretValuesOnce`). Wrapped-DEK envelope: master key from `DATA_ENCRYPTION_KEY`/`_FILE` (HKDF-JWT fallback), DEK AES-GCM-wrapped into `data_encryption_keys`, ciphertext `encv1:`-prefixed (migration `000033`, backfill `atrest/backfill.go`; `field_values.value` is in `atrest.ConditionallyEncryptedColumns` — only secret rows are sealed). **Deliberate exception:** FTS5-indexed columns (`notes.content`, `activities.*`, flat contact search fields, and `normal`/`private` custom-field values) stay plaintext so search works — documented in `docs/security/threat-model.md` (Gating decision 1). Backups inherit this same encryption: a `VACUUM INTO` snapshot carries the ciphertext + wrapped DEK, and the master key is never in the backup (issue #420, **P5**). Fail-closed decryption failures are typed — `backend/atrest/errors.go#ErrAuthFailed` (wrong key / tampered data), `backend/atrest/errors.go#ErrMalformed`, `backend/atrest/errors.go#ErrNotInitialized` — and the tests pin which one (`backend/atrest/atrest_test.go#TestDecrypt_WrongKeyFailsClosed`, `backend/atrest/atrest_test.go#TestDecrypt_CorruptedCiphertextFailsClosed`; issue #1594). |
 | 6.1.2 | Regulated health data at rest | not-applicable | Neutral contact model has no medical fields; no regulated health data by design |
 | 6.1.3 | Regulated financial data at rest | not-applicable | Gift records are non-sensitive user-authored notes (no account/credit/tax data) |
 | 6.2.1 | Crypto fails securely, no padding oracle | satisfied | AEAD (GCM) — no padding to oracle; failures are generic 500s (`errors/errors.go#GetAppError`) |

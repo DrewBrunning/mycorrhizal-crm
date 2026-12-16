@@ -579,9 +579,13 @@ func RepointContactAssociations(
 		if !ok {
 			return 0, fmt.Errorf("contact merge: unresolved field value conflict for %q", conflict.Field)
 		}
+		storedValue, sealErr := models.SealFieldValueForDefinition(tx, userID, conflict.Field, chosen)
+		if sealErr != nil {
+			return 0, fmt.Errorf("contact merge: sealing field value for %q: %w", conflict.Label, sealErr)
+		}
 		if err := tx.Exec(
 			"UPDATE field_values SET value = ? WHERE entity_id = ? AND user_id = ? AND field_definition_id = ?",
-			chosen, keeper.VCardUID, userID, conflict.Field,
+			storedValue, keeper.VCardUID, userID, conflict.Field,
 		).Error; err != nil {
 			return 0, err
 		}
