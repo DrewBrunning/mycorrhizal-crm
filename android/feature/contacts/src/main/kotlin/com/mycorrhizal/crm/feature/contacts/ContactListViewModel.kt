@@ -17,6 +17,7 @@ import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.CustomFieldMatch
+import com.mycorrhizal.crm.model.network.SearchContactHit
 import com.mycorrhizal.crm.model.network.SearchResult
 import com.mycorrhizal.crm.model.network.Tag
 import com.mycorrhizal.crm.network.ApiClient
@@ -148,24 +149,15 @@ data class ContactListUiState(
      * loaded rows.
      */
     fun visibleContacts(): List<ContactSummary> {
-        val result = searchResult ?: return contacts
-        if (searchQuery.isBlank() || result.query?.trim() != searchQuery.trim()) return contacts
-        if (circleFilter != null) return contacts
-        val loaded = contacts.mapTo(HashSet()) { it.id }
-        val extras = result.contacts
+        val extras = customFieldOnlyHits()
             .filter { hit ->
-                hit.id != 0 &&
-                    hit.id !in loaded &&
-                    hit.customFieldMatch() != null &&
-                    (includeArchived || !hit.archived) &&
-                    (!includeFavorites || hit.isFavorite) &&
+                (!includeFavorites || hit.isFavorite) &&
                     (
                         !hasContactInfo || !hit.primaryEmail.isNullOrBlank() ||
                             !hit.primaryPhone.isNullOrBlank()
                         )
             }
             .map { it.toSummary() }
-            .distinctBy { it.id }
         if (extras.isEmpty()) return contacts
         if (sort != ContactSort.NAME) return contacts + extras
         val merged = contacts.toMutableList()
@@ -177,6 +169,47 @@ data class ContactListUiState(
             if (at < 0) merged.add(extra) else merged.add(at, extra)
         }
         return merged
+    }
+
+    /**
+     * Issue #3734: the quick-filter totals for the chips. `GET /contacts/counts` searches the
+     * same fields as `GET /contacts`, so it misses the custom-field-only hits [visibleContacts]
+     * merges in and the chips would read 0 and disable while those rows are on screen. Add the
+     * scope's custom-field-only hits to each total. The totals stay scope-wide regardless of the
+     * active Favorites / Has-contact-info lens, matching the server's counts.
+     */
+    fun effectiveCounts(): ContactCounts? {
+        val base = counts ?: return null
+        val extras = customFieldOnlyHits()
+        if (extras.isEmpty()) return base
+        return ContactCounts(
+            all = base.all + extras.size,
+            favorites = base.favorites + extras.count { it.isFavorite },
+            hasContactInfo = base.hasContactInfo + extras.count {
+                !it.primaryEmail.isNullOrBlank() || !it.primaryPhone.isNullOrBlank()
+            }
+        )
+    }
+
+    /**
+     * Displayable custom-field-only hits from the current `/search` answer that belong in the
+     * list's scope (current query, circle, archive) and are not already loaded rows. The
+     * quick-filter lens is applied by [visibleContacts]; [effectiveCounts] needs the scope-wide
+     * set instead.
+     */
+    private fun customFieldOnlyHits(): List<SearchContactHit> {
+        val result = searchResult ?: return emptyList()
+        if (searchQuery.isBlank() || result.query?.trim() != searchQuery.trim()) return emptyList()
+        if (circleFilter != null) return emptyList()
+        val loaded = contacts.mapTo(HashSet()) { it.id }
+        return result.contacts
+            .filter { hit ->
+                hit.id != 0 &&
+                    hit.id !in loaded &&
+                    hit.customFieldMatch() != null &&
+                    (includeArchived || !hit.archived)
+            }
+            .distinctBy { it.id }
     }
 
     /** #3360: the custom field each row matched; same stale-query guard as [matchedOnByContact]. */

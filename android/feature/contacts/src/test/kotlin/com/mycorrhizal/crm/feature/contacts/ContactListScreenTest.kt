@@ -1725,6 +1725,45 @@ class ContactListScreenTest {
             .assertCountEquals(0)
     }
 
+    // #3734: GET /contacts/counts does not search custom fields either, so a custom-field-only
+    // hit must still count toward — and keep enabled — the quick-filter chips.
+    @Test
+    fun `count chips include a contact found only by a custom field`() {
+        setContent(
+            ContactListUiState(
+                isLoading = false,
+                searchQuery = "pottery",
+                contacts = emptyList(),
+                counts = ContactCounts(all = 0, favorites = 0, hasContactInfo = 0),
+                searchResult = SearchResult(
+                    query = "pottery",
+                    contacts = listOf(
+                        SearchContactHit(
+                            id = 21,
+                            firstname = "Priya",
+                            lastname = "Raman",
+                            primaryEmail = "priya@example.com",
+                            isFavorite = true,
+                            matchedOn = listOf("custom_field"),
+                            matchedField = "Old hobby",
+                            matchedFieldSensitivity = "normal",
+                            excerpt = "pottery"
+                        )
+                    )
+                )
+            )
+        )
+        composeTestRule.onNodeWithTag("all-toggle")
+            .assertTextContains("All 1", substring = true)
+            .assertIsEnabled()
+        composeTestRule.onNodeWithTag("favorites-toggle")
+            .assertTextContains("Favorites 1", substring = true)
+            .assertIsEnabled()
+        composeTestRule.onNodeWithTag("has-contact-info-toggle")
+            .assertTextContains("Has contact info 1", substring = true)
+            .assertIsEnabled()
+    }
+
     @Test
     fun `a private custom field match shows the label and never a value`() {
         setContent(
