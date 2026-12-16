@@ -29,7 +29,7 @@ Set either the Resend or the SMTP variables in your `.env` — or both, in which
 Email behaves differently from the other three channels in two ways worth knowing:
 
 - **It is opt-in per reminder.** A reminder only produces an email if **Send email notification** is ticked on that reminder. The other channels are all-or-nothing per user: once enabled, they deliver every due reminder.
-- **It is a daily digest, and it carries birthdays.** All of a day's reminders arrive in one message, and birthdays falling today are included. The other channels send one message per reminder and **do not** include birthdays — if birthday notifications matter to you, keep email on.
+- **It is a daily digest, and it carries birthdays.** All of a day's reminders arrive in one message, and birthdays falling today are included (for the contacts your [birthday filter](settings.html#birthday-reminders-birthday-filter) lists). The other channels send one message per reminder and **do not** include birthdays — if birthday notifications matter to you, keep email on.
 
 Sending email also requires a valid email address on your account.
 
@@ -65,6 +65,8 @@ A registration can lapse — if you clear site data, or the browser's push servi
 - **Failing** — three or more daily runs in a row failed. The reason is one of: the service rejected the credentials, the address no longer exists, the service is rate limiting or erroring, the request was rejected, the service could not be reached, the address is blocked by the server's outbound policy, or the channel is not fully configured. One run counts once however many reminders it carried, and one success resets the count.
 - **Disabled** — the channel was switched off after repeated failures (see below). Reminders are no longer sent through it until you press **Re-enable**, which clears the state and sends a test notification right away; a failing test is reported with the same translated reason class as the health row and starts a fresh count.
 
+Fixing a channel's settings also brings it back. Saving a new ntfy URL, topic or token, or a new Gotify URL or token, clears that channel's failure count and any automatic disable, so reminders resume without a separate **Re-enable**.
+
 Only counters and the failure *class* are stored — never a token, topic, push endpoint, address or message body.
 
 ### Automatic disabling (`NOTIFICATION_AUTO_DISABLE`)
@@ -98,4 +100,4 @@ The same setting also governs outgoing webhooks. The settings screen warns when 
 - **Email only.** Confirm your account has an email address, and that the reminder has **Send email notification** ticked. Reminders do not email by default.
 - **ntfy or Gotify only.** Use **Send test notification** — it shows the translated reason class. A private-address target with `WEBHOOK_BLOCK_PRIVATE_URLS=true` is the common one (shown as blocked by the server's outbound policy).
 - **Browser push only.** Confirm the site is served over HTTPS, that the browser's notification permission is granted, and that the device still appears in the registered list.
-- **Birthdays specifically.** Only email carries birthdays. The other channels send reminders only.
+- **Birthdays specifically.** Only email carries birthdays. The other channels send reminders only. Also check **Settings → Birthday reminders**: a contact left out by the [birthday filter](settings.html#birthday-reminders-birthday-filter) is not in the email or the `birthday.occurred` webhook.

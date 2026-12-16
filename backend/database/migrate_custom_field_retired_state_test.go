@@ -2,13 +2,17 @@ package database
 
 import (
 	"database/sql"
+	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // TestMigrationsAddCustomFieldRetiredState covers 000099 (ADR 0046, issue
@@ -117,4 +121,85 @@ func TestMigrationsAddCustomFieldRetiredState(t *testing.T) {
 		"SELECT COUNT(*) FROM pragma_table_info('field_definitions') WHERE name = 'retired_at'",
 	).Scan(&columnCount))
 	assert.EqualValues(t, 1, columnCount, "re-applying the migration restores the column")
+}
+
+// Rolling back 000099 makes every retired definition active again. A retired
+// vcard:X-... definition therefore reappears as a projected property on every
+// contact carrying a value for it; the down migration must bump those
+// contacts' revision/ETag so CardDAV clients refetch (issue #3733).
+func TestMigrationsAddCustomFieldRetiredState_DownBumpsProjectedContacts(t *testing.T) {
+	t.Parallel()
+	dbPath := filepath.Join(t.TempDir(), "custom-field-retired-bump.db")
+	db, err := InitDB(dbPath)
+	require.NoError(t, err)
+	user := models.User{Username: "retired-bump", Password: "password123!A", Email: "retired-bump@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	withValue := models.Contact{UserID: user.ID, Firstname: "WithValue"}
+	noValue := models.Contact{UserID: user.ID, Firstname: "NoValue"}
+	internalOnly := models.Contact{UserID: user.ID, Firstname: "InternalOnly"}
+	for _, c := range []*models.Contact{&withValue, &noValue, &internalOnly} {
+		require.NoError(t, db.Create(c).Error)
+	}
+	require.NoError(t, db.Model(&models.Contact{}).Where("user_id = ?", user.ID).
+		UpdateColumn("updated_at", time.Now().Add(-48*time.Hour)).Error)
+
+	retiredAt := time.Now().UTC()
+	projected := models.FieldDefinition{
+		UserID: user.ID, Label: "Club", Key: "club", Target: models.FieldDefinitionTargetContact,
+		Type: models.FieldTypeString, Projection: "vcard:X-CLUB", Sensitivity: models.RelationshipSensitivityNormal,
+		RetiredAt: &retiredAt,
+	}
+	hidden := models.FieldDefinition{
+		UserID: user.ID, Label: "Hidden", Key: "hidden", Target: models.FieldDefinitionTargetContact,
+		Type: models.FieldTypeString, Projection: "internal-only", Sensitivity: models.RelationshipSensitivityNormal,
+		RetiredAt: &retiredAt,
+	}
+	require.NoError(t, db.Create(&projected).Error)
+	require.NoError(t, db.Create(&hidden).Error)
+	require.NoError(t, db.Create(&models.FieldValue{
+		FieldDefinitionID: projected.ID, UserID: user.ID, EntityID: withValue.VCardUID, Value: json.RawMessage(`"Member"`),
+	}).Error)
+	require.NoError(t, db.Create(&models.FieldValue{
+		FieldDefinitionID: hidden.ID, UserID: user.ID, EntityID: internalOnly.VCardUID, Value: json.RawMessage(`"Secret"`),
+	}).Error)
+
+	type stamp struct {
+		Revision int64
+		ETag     string `gorm:"column:etag"`
+	}
+	readStamps := func(t *testing.T, queryDB interface {
+		Raw(string, ...interface{}) *gorm.DB
+	}) map[uint]stamp {
+		t.Helper()
+		out := map[uint]stamp{}
+		for _, c := range []models.Contact{withValue, noValue, internalOnly} {
+			var s stamp
+			require.NoError(t, queryDB.Raw("SELECT revision, etag FROM contacts WHERE id = ?", c.ID).Scan(&s).Error)
+			out[c.ID] = s
+		}
+		return out
+	}
+	before := readStamps(t, db)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	latest, err := LatestMigrationVersion()
+	require.NoError(t, err)
+	for version := latest; version > 98; version-- {
+		require.NoError(t, MigrateDown(dbPath))
+	}
+
+	afterDB, err := OpenMigratedFile(dbPath)
+	require.NoError(t, err)
+	after := readStamps(t, afterDB)
+	afterSQL, err := afterDB.DB()
+	require.NoError(t, err)
+	require.NoError(t, afterSQL.Close())
+
+	assert.Equal(t, before[withValue.ID].Revision+1, after[withValue.ID].Revision,
+		"the contact whose retired projected field reappears must be bumped once")
+	assert.Equal(t, fmt.Sprintf("e-%d-%d", withValue.ID, after[withValue.ID].Revision), after[withValue.ID].ETag)
+	assert.Equal(t, before[noValue.ID], after[noValue.ID], "a contact with no value is untouched")
+	assert.Equal(t, before[internalOnly.ID], after[internalOnly.ID], "a non-projected retired definition does not bump")
 }

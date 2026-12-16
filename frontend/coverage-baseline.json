@@ -9,10 +9,10 @@
       "branchesTotal": 94
     },
     "src/App.tsx": {
-      "lines": 96.74,
-      "linesTotal": 123,
-      "branches": 94.93,
-      "branchesTotal": 79
+      "lines": 96.8,
+      "linesTotal": 125,
+      "branches": 96.29,
+      "branchesTotal": 81
     },
     "src/AppThemeProvider.tsx": {
       "lines": 90.27,
@@ -99,10 +99,10 @@
       "branchesTotal": 30
     },
     "src/LoginPage.tsx": {
-      "lines": 97.67,
-      "linesTotal": 86,
-      "branches": 98.21,
-      "branchesTotal": 56
+      "lines": 97.75,
+      "linesTotal": 89,
+      "branches": 98.27,
+      "branchesTotal": 58
     },
     "src/MapPage.tsx": {
       "lines": 100,
@@ -700,9 +700,9 @@
     },
     "src/auth.ts": {
       "lines": 100,
-      "linesTotal": 104,
+      "linesTotal": 114,
       "branches": 100,
-      "branchesTotal": 76
+      "branchesTotal": 82
     },
     "src/components/Abbr.tsx": {
       "lines": 100,
@@ -2953,6 +2953,12 @@
       "linesTotal": 4,
       "branches": 100,
       "branchesTotal": 4
+    },
+    "src/utils/returnPath.ts": {
+      "lines": 100,
+      "linesTotal": 16,
+      "branches": 89.28,
+      "branchesTotal": 28
     },
     "src/utils/scoreReason.ts": {
       "lines": 100,

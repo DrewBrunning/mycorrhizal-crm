@@ -112,7 +112,7 @@ export default function CustomFieldsSettings() {
   const handleMigrationApplied = (result: FieldDefinitionMigrationResult) => {
     showSuccess(
       t('customFields.migrate.appliedToast', {
-        migrated: result.migrated,
+        count: result.migrated,
         name: result.new_definition.label,
       }),
     );

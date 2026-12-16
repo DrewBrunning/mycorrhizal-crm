@@ -179,7 +179,7 @@ export default function MigrateFieldDialog({
             <>
               <Alert severity="success" role="status">
                 {t('customFields.migrate.appliedSummary', {
-                  migrated: result.migrated,
+                  count: result.migrated,
                   dropped: result.dropped,
                   name: result.new_definition.label,
                 })}
@@ -284,7 +284,7 @@ export default function MigrateFieldDialog({
                     <Stack spacing={0.5}>
                       <Typography variant="body2">
                         {t('customFields.migrate.previewCounts', {
-                          total: preview.total_values,
+                          count: preview.total_values,
                           migrated: preview.migrated,
                           dropped: preview.dropped,
                         })}
@@ -328,7 +328,7 @@ export default function MigrateFieldDialog({
                   />
                 }
                 label={t('customFields.migrate.confirm', {
-                  migrated: preview?.migrated ?? 0,
+                  count: preview?.migrated ?? 0,
                   dropped: preview?.dropped ?? 0,
                 })}
               />
