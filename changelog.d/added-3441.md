@@ -1,1 +1,0 @@
-- **Choose whose birthdays are reminded, by circle** ([#3441](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3441)): a new Birthday filter setting lists all contacts, only selected circles, or everyone except selected circles on the dashboard, in the daily email and in birthday webhooks. Left-out contacts keep their birthday on their card.

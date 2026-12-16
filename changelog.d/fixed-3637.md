@@ -1,1 +1,0 @@
-- **A new or edited reminder shows up in the list straight away** ([#3637](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3637)): on Android, going back from the reminder form to a contact's Reminders list now refreshes it instead of showing the old list until you pull to refresh.

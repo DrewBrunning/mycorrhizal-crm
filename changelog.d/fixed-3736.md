@@ -1,1 +1,0 @@
-- **Excluded birthdays no longer show in Upcoming Occasions** ([#3736](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3736)): the birthday filter now applies to the dashboard's Upcoming Occasions list too, while anniversaries and other occasions stay listed.
