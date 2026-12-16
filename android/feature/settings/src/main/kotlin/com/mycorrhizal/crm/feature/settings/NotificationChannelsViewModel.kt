@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mycorrhizal.crm.domain.repository.NotificationSettingsRepository
 import com.mycorrhizal.crm.model.network.NotificationConfigInput
 import com.mycorrhizal.crm.model.network.NotificationHealth
+import com.mycorrhizal.crm.model.network.NotificationReasonParams
 import com.mycorrhizal.crm.model.network.NotificationReenableRequest
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.toApiError
@@ -50,23 +51,26 @@ data class NotificationChannelsUiState(
     val reenableOutcome: ReenableOutcome? = null
 )
 
-/** Result of the last Re-enable. [name] is the channel/device key the UI localizes. */
+/** Result of the last Re-enable. [key] is the channel/device key the UI localizes. */
 data class ReenableOutcome(
     val key: String,
     val ok: Boolean,
     val error: ApiError? = null,
-    val detail: String? = null
+    /** Health-row reason class from the server; the UI translates it. */
+    val reason: String? = null,
+    val reasonParams: NotificationReasonParams? = null
 )
 
 /** Row key for [NotificationChannelsUiState.reenablingKey]. */
 fun healthKey(channel: String, kind: String? = null, id: Int? = null): String =
     if (kind == null) channel else "$channel:$kind:$id"
 
-/** [detail] is server-reported text; [error] is a failed request, localized in the UI. */
+/** [reason] is the server's health-row reason class (translated in the UI); [error] is a failed request. */
 data class NotificationTestOutcome(
     val ok: Boolean,
     val error: ApiError? = null,
-    val detail: String? = null
+    val reason: String? = null,
+    val reasonParams: NotificationReasonParams? = null
 )
 
 @HiltViewModel
@@ -104,7 +108,12 @@ class NotificationChannelsViewModel @Inject constructor(
                         it.copy(
                             reenablingKey = null,
                             health = r.health ?: it.health,
-                            reenableOutcome = ReenableOutcome(key, r.ok, detail = r.error)
+                            reenableOutcome = ReenableOutcome(
+                                key = key,
+                                ok = r.ok,
+                                reason = r.reason,
+                                reasonParams = r.reasonParams
+                            )
                         )
                     }
                 }
@@ -282,7 +291,8 @@ class NotificationChannelsViewModel @Inject constructor(
                             testResult = it.testResult + (
                                 channel to NotificationTestOutcome(
                                     ok = result.ok,
-                                    detail = result.error
+                                    reason = result.reason,
+                                    reasonParams = result.reasonParams
                                 )
                                 )
                         )

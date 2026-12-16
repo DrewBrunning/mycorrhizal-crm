@@ -98,7 +98,9 @@ func ReenableNotificationChannel(c *gin.Context) {
 	resp := gin.H{"ok": testErr == nil, "health": health}
 	if testErr != nil {
 		logger.FromContext(c).Warn().Err(testErr).Str("channel", input.Channel).Msg("Re-enable test notification failed")
-		resp["error"] = services.NotificationTestErrorMessage(cfg, testErr)
+		reason, params := services.NotificationTestFailureReason(testErr)
+		resp["reason"] = reason
+		resp["reason_params"] = params
 	}
 	c.JSON(http.StatusOK, resp)
 }

@@ -237,7 +237,7 @@ class NotificationChannelsViewModelTest {
         coEvery { repository.config() } returns Result.success(config())
         coEvery { repository.save(any()) } returns Result.success(config())
         coEvery { repository.test("gotify") } returns Result.success(
-            NotificationTestResult(ok = false, error = "gotify is not configured")
+            NotificationTestResult(ok = false, reason = "not_configured")
         )
         val vm = NotificationChannelsViewModel(repository)
         advanceUntilIdle()
@@ -249,7 +249,7 @@ class NotificationChannelsViewModelTest {
 
         val outcome = vm.uiState.value.testResult["gotify"]
         assertTrue(outcome?.ok == false)
-        assertEquals("gotify is not configured", outcome?.detail)
+        assertEquals("not_configured", outcome?.reason)
     }
 
     @Test
@@ -385,7 +385,7 @@ class NotificationChannelsViewModelTest {
         )
         coEvery { repository.reenable(any()) } returnsMany listOf(
             Result.success(
-                NotificationReenableResult(ok = false, error = "refused", health = null)
+                NotificationReenableResult(ok = false, reason = "unreachable", health = null)
             ),
             Result.failure(RuntimeException("offline"))
         )
@@ -395,7 +395,7 @@ class NotificationChannelsViewModelTest {
         vm.reenable("ntfy")
         advanceUntilIdle()
         assertTrue(!vm.uiState.value.reenableOutcome!!.ok)
-        assertEquals("refused", vm.uiState.value.reenableOutcome!!.detail)
+        assertEquals("unreachable", vm.uiState.value.reenableOutcome!!.reason)
         assertEquals("disabled", vm.uiState.value.health?.channels?.single()?.state)
 
         vm.reenable("ntfy")

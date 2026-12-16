@@ -50,9 +50,9 @@ const (
 
 // maxNotificationHealthErrorLen bounds the failure reason surfaced in the
 // admin health view. The stored delivery error is a diagnostic for the
-// operator, so it is not collapsed the way NotificationTestErrorMessage
-// collapses the SSRF-guard sentinels for a client-facing surface (#606) — but
-// an arbitrary upstream body must still be bounded.
+// operator, so it is not collapsed the way the client-facing test/health
+// endpoints collapse reason classes (#606, #3737) — but an arbitrary upstream
+// body must still be bounded.
 const maxNotificationHealthErrorLen = 512
 
 // NotificationChannelHealth is the delivery-health state of one channel.

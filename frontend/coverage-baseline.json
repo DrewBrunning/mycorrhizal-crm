@@ -99,10 +99,10 @@
       "branchesTotal": 30
     },
     "src/LoginPage.tsx": {
-      "lines": 97.59,
-      "linesTotal": 83,
-      "branches": 95.83,
-      "branchesTotal": 48
+      "lines": 97.67,
+      "linesTotal": 86,
+      "branches": 98.21,
+      "branchesTotal": 56
     },
     "src/MapPage.tsx": {
       "lines": 100,
@@ -1445,7 +1445,7 @@
     "src/components/NetworkGraph.tsx": {
       "lines": 79.28,
       "linesTotal": 169,
-      "branches": 58.82,
+      "branches": 58.08,
       "branchesTotal": 136
     },
     "src/components/NetworkLegend.tsx": {
@@ -1479,10 +1479,10 @@
       "branchesTotal": 0
     },
     "src/components/NotificationDeliveryHealth.tsx": {
-      "lines": 92.06,
-      "linesTotal": 63,
-      "branches": 87.09,
-      "branchesTotal": 62
+      "lines": 98.11,
+      "linesTotal": 53,
+      "branches": 94.11,
+      "branchesTotal": 51
     },
     "src/components/NotificationHealthPanel.tsx": {
       "lines": 100,
@@ -1491,10 +1491,10 @@
       "branchesTotal": 23
     },
     "src/components/NotificationSettings.tsx": {
-      "lines": 80.12,
+      "lines": 80.76,
       "linesTotal": 156,
-      "branches": 77.58,
-      "branchesTotal": 116
+      "branches": 78.81,
+      "branchesTotal": 118
     },
     "src/components/OccasionEventAttendeesDialog.tsx": {
       "lines": 100,
@@ -2923,6 +2923,12 @@
       "linesTotal": 61,
       "branches": 100,
       "branchesTotal": 47
+    },
+    "src/utils/notificationReason.ts": {
+      "lines": 100,
+      "linesTotal": 10,
+      "branches": 100,
+      "branchesTotal": 9
     },
     "src/utils/notificationTarget.ts": {
       "lines": 100,

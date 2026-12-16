@@ -1040,8 +1040,8 @@ const rows: Row[] = [
     method: 'post',
     route: '/notifications/config/test',
     body: { channel: 'gotify' },
-    ok: { ok: false, error: 'blocked' },
-    result: { ok: false, error: 'blocked' },
+    ok: { ok: false, reason: 'blocked_address', reason_params: {} },
+    result: { ok: false, reason: 'blocked_address', reason_params: {} },
   },
   {
     name: 'notifications.getPushSubscriptions',

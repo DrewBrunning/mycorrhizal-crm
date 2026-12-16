@@ -186,12 +186,15 @@ func TestNotificationConfig_TestUnconfiguredChannel(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	// A diagnosed failure is a successful response carrying the reason.
+	// A diagnosed failure is a successful response carrying the health-row
+	// reason class, never the raw Go diagnostic (issue #3737).
 	assert.Equal(t, http.StatusOK, w.Code)
 	var result map[string]any
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &result))
 	assert.Equal(t, false, result["ok"])
-	assert.Contains(t, result["error"], "not configured")
+	assert.Equal(t, "not_configured", result["reason"])
+	assert.NotContains(t, result["error"], "set a URL and topic and save first",
+		"the legacy error field must be a safe generic sentence, not the raw Go error")
 }
 
 func TestNotificationConfig_TestUnknownChannel(t *testing.T) {
@@ -233,15 +236,13 @@ func testChannel(t *testing.T, router http.Handler, channel string) map[string]a
 	return result
 }
 
-// TestNotificationConfig_TestNtfy_ErrorTruncated pins issue #606's bounding:
-// an upstream error is echoed only up to a fixed length, even on the default
-// (unguarded) policy where the diagnostic is legitimately wanted. A hostname
-// long enough that the dial error — which echoes the hostname — exceeds the
-// bound is refused by DNS (.invalid never resolves), so the Settings card
-// gets the beginning of the real dial error, truncated, never the full
-// unbounded text.
-func TestNotificationConfig_TestNtfy_ErrorTruncated(t *testing.T) {
-	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs a warn/error line")
+// TestNotificationConfig_TestNtfy_NoRawErrorLeak pins issue #3737 on the older
+// "Send test notification" path: whatever WEBHOOK_BLOCK_PRIVATE_URLS is set
+// to, the response carries only a health-row reason class (+ params) and a
+// safe legacy fallback, never the raw Go transport error / resolver address.
+// The full diagnostic still reaches the server log.
+func TestNotificationConfig_TestNtfy_NoRawErrorLeak(t *testing.T) {
+	logtest.AllowWarnings(t, "the path under test logs the raw test-notification failure")
 	router := newNotificationTestRouter(t, config.Config{})
 	buf := captureTestLogger(t) // after the router: its Guard swaps the logger (issue #1474)
 
@@ -255,26 +256,26 @@ func TestNotificationConfig_TestNtfy_ErrorTruncated(t *testing.T) {
 
 	result := testChannel(t, router, "ntfy")
 	assert.Equal(t, false, result["ok"])
-	errMsg, ok := result["error"].(string)
-	require.True(t, ok)
-	assert.LessOrEqual(t, len(errMsg), 256,
-		"the echoed diagnostic must be bounded to the 256-byte cap the service enforces")
-	assert.True(t, strings.HasPrefix(errMsg, `Post "http://`),
-		"the truncated message must still be the beginning of the real dial error")
-	assert.False(t, strings.Contains(errMsg, long),
-		"the truncated message must not carry the full hostname")
+	assert.Equal(t, "unreachable", result["reason"])
+	bodyText, _ := json.Marshal(result)
+	for _, leaked := range []string{"Post \"http://", long, "no such host", "dial tcp"} {
+		assert.NotContains(t, string(bodyText), leaked,
+			"the client response must never echo the raw Go transport error")
+	}
+	assert.Equal(t, "the service could not be reached", result["error"],
+		"the legacy error field carries a safe English fallback only")
 
 	// The full diagnostic — unbounded — still reaches the server log.
 	assert.Contains(t, buf.String(), "no such host", "the raw dial error must be logged server-side")
 }
 
 // TestNotificationConfig_TestNtfy_PrivateAddressCollapsedWhenGuarded pins
-// issue #606's core fix: with WEBHOOK_BLOCK_PRIVATE_URLS on, a private-address
-// target does not report *which* rule it tripped. The client-visible text is
-// the neutral outbound-policy message, and the distinct sentinel stays in the
-// server log.
+// issue #606's core fix in the reason-code world: with
+// WEBHOOK_BLOCK_PRIVATE_URLS on, a private-address target reports the same
+// blocked_address reason class regardless of which guard rule it tripped, and
+// the distinct sentinel stays in the server log.
 func TestNotificationConfig_TestNtfy_PrivateAddressCollapsedWhenGuarded(t *testing.T) {
-	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs a warn/error line")
+	logtest.AllowWarnings(t, "the path under test logs the raw test-notification failure")
 	router := newNotificationTestRouter(t, config.Config{WebhookBlockPrivateURLs: true})
 	buf := captureTestLogger(t) // after the router: its Guard swaps the logger (issue #1474)
 
@@ -287,19 +288,22 @@ func TestNotificationConfig_TestNtfy_PrivateAddressCollapsedWhenGuarded(t *testi
 
 	result := testChannel(t, router, "ntfy")
 	assert.Equal(t, false, result["ok"])
-	assert.Equal(t, "the configured endpoint is not reachable under this instance's outbound policy", result["error"],
-		"a private-address target must collapse to the neutral outbound-policy message")
+	assert.Equal(t, "blocked_address", result["reason"],
+		"a private-address target must report the blocked_address reason class")
+	bodyText, _ := json.Marshal(result)
+	assert.NotContains(t, string(bodyText), "127.0.0.1")
+	assert.NotContains(t, string(bodyText), "private or loopback")
 	assert.Contains(t, buf.String(), "notification URL resolves to a private or loopback address",
 		"the raw guard sentinel must still be distinguishable in the server log")
 }
 
 // TestNotificationConfig_TestNtfy_UnresolvableCollapsedWhenGuarded is the
 // unresolvable-target half of issue #606's collapse: under the same hardened
-// policy, a target that cannot be resolved yields exactly the SAME client-visible
-// text as a private-address target, so the flag cannot be used to probe which
-// rule a target tripped.
+// policy, a target that cannot be resolved yields exactly the SAME
+// blocked_address reason class as a private-address target, so the flag cannot
+// be used to probe which rule a target tripped.
 func TestNotificationConfig_TestNtfy_UnresolvableCollapsedWhenGuarded(t *testing.T) {
-	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs a warn/error line")
+	logtest.AllowWarnings(t, "the path under test logs the raw test-notification failure")
 	router := newNotificationTestRouter(t, config.Config{WebhookBlockPrivateURLs: true})
 	buf := captureTestLogger(t) // after the router: its Guard swaps the logger (issue #1474)
 
@@ -312,8 +316,11 @@ func TestNotificationConfig_TestNtfy_UnresolvableCollapsedWhenGuarded(t *testing
 
 	result := testChannel(t, router, "ntfy")
 	assert.Equal(t, false, result["ok"])
-	assert.Equal(t, "the configured endpoint is not reachable under this instance's outbound policy", result["error"],
-		"an unresolvable target must collapse to the same message as a private-address target")
+	assert.Equal(t, "blocked_address", result["reason"],
+		"an unresolvable target must collapse to the same reason class as a private-address target")
+	bodyText, _ := json.Marshal(result)
+	assert.NotContains(t, string(bodyText), "nonexistent.invalid")
+	assert.NotContains(t, string(bodyText), "no such host")
 	assert.Contains(t, buf.String(), "notification URL resolves to a private or loopback address",
 		"the raw guard sentinel must still be distinguishable in the server log")
 }
