@@ -198,8 +198,9 @@ func TestPurgeExpiredAuditEvents_RecomputeFailureIsReturned(t *testing.T) {
 
 	// A second BEFORE UPDATE trigger makes the re-link fail: RecomputeAuditChain
 	// only drops its own audit_events_no_update trigger, so this one survives
-	// and rejects the hash/prev_hash UPDATE. The purge must still delete the
-	// aged-out row and report the re-link failure rather than swallow it.
+	// and rejects the hash/prev_hash UPDATE. The purge must report the re-link
+	// failure rather than swallow it, and (issue #3744) the delete and re-link
+	// are one transaction, so the failed re-link rolls the delete back.
 	require.NoError(t, db.Exec("CREATE TRIGGER audit_events_block_update "+
 		"BEFORE UPDATE ON audit_events BEGIN SELECT RAISE(ABORT, 'blocked'); END").Error)
 
@@ -209,6 +210,39 @@ func TestPurgeExpiredAuditEvents_RecomputeFailureIsReturned(t *testing.T) {
 
 	var remaining []models.AuditEvent
 	require.NoError(t, db.Find(&remaining).Error)
-	require.Len(t, remaining, 1, "the aged-out row must still be purged even though re-linking failed")
-	assert.Equal(t, "bob", remaining[0].EntityID)
+	require.Len(t, remaining, 2, "the delete rolls back with the failed re-link: no half-purged chain")
+}
+
+// Issue #3744: a retention purge on an already-broken chain deletes but must not
+// re-hash, so the earlier tamper stays detectable.
+func TestPurgeExpiredAuditEvents_DoesNotLaunderBrokenChain(t *testing.T) {
+	db := dbtest.New(t)
+	user := models.User{Username: "auditpurgebroken", Password: "password123!A", Email: "auditpurgebroken@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	for i := 0; i < 4; i++ {
+		age := time.Now().UTC()
+		if i < 2 {
+			age = time.Now().AddDate(0, 0, -40).UTC()
+		}
+		require.NoError(t, db.Create(&models.AuditEvent{EntityType: models.AuditEntityAuth, EntityID: "alice", Operation: models.AuditOpLogin, UserID: user.ID, CreatedAt: age}).Error)
+	}
+	require.NoError(t, models.RecomputeAuditChain(db))
+
+	var victim models.AuditEvent
+	require.NoError(t, db.Order("id desc").First(&victim).Error)
+	require.NoError(t, db.Exec("DROP TRIGGER IF EXISTS audit_events_no_update").Error)
+	require.NoError(t, db.Exec("UPDATE audit_events SET entity_id = 'tampered' WHERE id = ?", victim.ID).Error)
+	require.NoError(t, db.Exec("CREATE TRIGGER audit_events_no_update BEFORE UPDATE ON audit_events BEGIN SELECT RAISE(ABORT, 'audit_events is append-only: UPDATE is not allowed'); END").Error)
+
+	require.NoError(t, PurgeExpiredAuditEvents(db, config.Config{AuditRetentionDays: 30}))
+
+	var n int64
+	require.NoError(t, db.Model(&models.AuditEvent{}).Count(&n).Error)
+	assert.EqualValues(t, 2, n, "the purge still deletes expired rows")
+	gaps, err := models.VerifyAuditChain(db)
+	require.NoError(t, err)
+	require.NotEmpty(t, gaps, "a sanctioned delete must not erase an earlier tamper")
+	var sysEvents int64
+	require.NoError(t, db.Model(&models.SystemEvent{}).Where("component = ? AND operation = ?", "audit_chain", "retention_purge").Count(&sysEvents).Error)
+	assert.EqualValues(t, 1, sysEvents, "the gap is reported as a system event")
 }

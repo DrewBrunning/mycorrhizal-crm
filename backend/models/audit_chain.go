@@ -1,11 +1,14 @@
 package models
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"mycorrhizal/logger"
 
 	"gorm.io/gorm"
 )
@@ -20,10 +23,18 @@ import (
 //
 // The chain detects tampering; it does not prevent it (an attacker with full
 // DB write access can always recompute the chain, same as they can drop the
-// immutability trigger). The two sanctioned writers — the recorder's insert
-// path and RecomputeAuditChain (startup backfill + retention-purge re-link) —
-// are the only code that ever produces a hash, and they serialize on the
-// recorder's chainMu so a live append can never interleave with a recompute.
+// immutability trigger). The sanctioned writers — the recorder's insert path,
+// BackfillAuditChain (startup: hashes only rows that have no hash yet),
+// GuardedAuditDelete (retention purge / user delete: verifies, deletes, and
+// re-links only if the chain was intact beforehand) and RecomputeAuditChain
+// (operator-invoked repair via cmd/audit-backfill) — are the only code that
+// ever produces a hash, and they serialize on the recorder's chainMu so a
+// live append can never interleave with a recompute.
+//
+// Tamper evidence must survive a restart (issue #3744): nothing on the server
+// start or request path re-hashes a row that already carries a hash unless the
+// chain was verified intact first. A break is reported (error log, system
+// event, the scheduled integrity check) and left in place for the operator.
 
 // auditChainGenesis is the PrevHash of the first row. Empty string is chosen
 // over a fixed constant so the chain is deterministic and trivially inspectable.
@@ -82,39 +93,48 @@ func AuditChainHash(prevHash string, e *AuditEvent) string {
 }
 
 // RecomputeAuditChain rewrites hash/prev_hash for every audit row, in id
-// order, so the chain is complete and consistent. It is used for:
+// order, so the chain is complete and consistent. It is the explicit OPERATOR
+// repair (cmd/audit-backfill) and is used by the sanctioned-delete helper once
+// the chain has been verified intact. It is NOT called on server start any
+// more: the server uses BackfillAuditChain, which refuses to touch rows that
+// already carry a hash when the hashed prefix is broken (issue #3744).
 //
-//   - the one-time backfill after migration 000034 (rows carry hash=” until
-//     this runs — the server does it at startup, cmd/audit-backfill does it for
-//     migrate-up-only workflows);
-//   - re-linking after the retention purge, whose sanctioned DELETE of old rows
-//     breaks the chain at the head.
+// Idempotent and write-free when the chain is already consistent. Because the
+// immutability trigger blocks UPDATE, it drops and re-creates that trigger
+// around its writes, inside a single transaction — exactly the pattern
+// migration 000034 itself uses. It takes the recorder's chainMu so it can
+// never interleave with a live append.
 //
-// Idempotent and write-free when the chain is already consistent (a fresh boot
-// touches nothing). Because the immutability trigger blocks UPDATE, it drops
-// and re-creates that trigger around its writes, inside a single transaction —
-// exactly the pattern migration 000034 itself uses. It takes the recorder's
-// chainMu so it can never interleave with a live append.
-//
-// NOTE: this is a maintenance operation, not a verifier. It recalculates
+// WARNING: this is a maintenance operation, not a verifier. It recalculates
 // hashes for rows that already carry one, so running it against a tampered
-// chain would "repair" the tampering. It is deliberately never called by
-// VerifyAuditChain.
+// chain ERASES the evidence ("repairs" the tampering). Only an operator who has
+// looked at the gap (cmd/audit-verify) should run it.
 func RecomputeAuditChain(db *gorm.DB) error {
 	if db == nil {
 		return nil
 	}
+	unlock := lockAuditChain(db)
+	defer unlock()
+	return relinkAuditChain(db, 0)
+}
 
+func lockAuditChain(db *gorm.DB) func() {
 	if rec, ok := AuditRecorderFor(db).(*auditLogger); ok {
 		rec.chainMu.Lock()
-		defer rec.chainMu.Unlock()
+		return rec.chainMu.Unlock
 	}
+	return func() {}
+}
 
+// relinkAuditChain rewrites the chain from the row at index `from` (in id
+// order) onward, assuming rows before it are already verified. Caller holds
+// chainMu. Runs its writes on db, which may itself be a transaction.
+func relinkAuditChain(db *gorm.DB, from int) error {
 	var events []AuditEvent
 	if err := db.Order("id asc").Find(&events).Error; err != nil {
 		return fmt.Errorf("audit chain: read events: %w", err)
 	}
-	if len(events) == 0 {
+	if len(events) == 0 || from >= len(events) {
 		return nil
 	}
 
@@ -125,7 +145,10 @@ func RecomputeAuditChain(db *gorm.DB) error {
 	}
 	var updates []chainUpdate
 	prev := auditChainGenesis
-	for _, e := range events {
+	if from > 0 {
+		prev = events[from-1].Hash
+	}
+	for _, e := range events[from:] {
 		hash := AuditChainHash(prev, &e)
 		if e.PrevHash != prev || e.Hash != hash {
 			updates = append(updates, chainUpdate{id: e.ID, prevHash: prev, hash: hash})
@@ -136,7 +159,7 @@ func RecomputeAuditChain(db *gorm.DB) error {
 		return nil
 	}
 
-	return db.Transaction(func(tx *gorm.DB) error {
+	apply := func(tx *gorm.DB) error {
 		if err := tx.Exec("DROP TRIGGER IF EXISTS audit_events_no_update").Error; err != nil {
 			return fmt.Errorf("audit chain: drop immutability trigger: %w", err)
 		}
@@ -152,7 +175,129 @@ func RecomputeAuditChain(db *gorm.DB) error {
 			return fmt.Errorf("audit chain: recreate immutability trigger: %w", err)
 		}
 		return nil
+	}
+	// gorm's Transaction on an open transaction nests as a savepoint.
+	return db.Transaction(apply)
+}
+
+// BackfillAuditChain is the server-start chain step (issue #3744). It verifies
+// the rows that already carry a hash, then hashes and links only the rows from
+// the first empty-hash row onward (the migration-000034 backfill rows and rows
+// appended unhashed by startup jobs). If the hashed prefix has a gap it writes
+// NOTHING and returns the gap so the caller can report it and keep booting;
+// repair is the explicit operator action (cmd/audit-backfill).
+//
+// It is write-free on an intact, fully-hashed chain.
+func BackfillAuditChain(db *gorm.DB) (*AuditChainGap, error) {
+	if db == nil {
+		return nil, nil
+	}
+	unlock := lockAuditChain(db)
+	defer unlock()
+
+	var events []AuditEvent
+	if err := db.Order("id asc").Find(&events).Error; err != nil {
+		return nil, fmt.Errorf("audit chain: read events: %w", err)
+	}
+	n := len(events)
+	for i, e := range events {
+		if e.Hash == "" {
+			n = i
+			break
+		}
+	}
+	if gap := firstChainGap(events[:n]); gap != nil {
+		return gap, nil
+	}
+	return nil, relinkAuditChain(db, n)
+}
+
+// GuardedAuditDelete runs fn (a sanctioned delete of audit rows — the
+// retention purge or a user-delete cascade) in one transaction under the
+// recorder's chainMu. The chain is verified BEFORE fn runs: if it was intact
+// (or only had unhashed rows pending) the survivors are re-linked in the same
+// transaction; if it was already broken the delete still happens but nothing
+// is re-hashed, and the pre-existing gap is returned so the caller reports it
+// — a sanctioned delete can never launder an earlier break (issue #3744).
+func GuardedAuditDelete(db *gorm.DB, fn func(tx *gorm.DB) error) (*AuditChainGap, error) {
+	unlock := lockAuditChain(db)
+	defer unlock()
+	if rec, ok := AuditRecorderFor(db).(*auditLogger); ok && rec.sync {
+		rec.guarded.Store(true)
+		defer rec.guarded.Store(false)
+	}
+
+	var gap *AuditChainGap
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var events []AuditEvent
+		if err := tx.Order("id asc").Find(&events).Error; err != nil {
+			return fmt.Errorf("audit chain: read events: %w", err)
+		}
+		n := len(events)
+		for i, e := range events {
+			if e.Hash == "" {
+				n = i
+				break
+			}
+		}
+		gap = firstChainGap(events[:n])
+		if err := fn(tx); err != nil {
+			return err
+		}
+		if gap != nil {
+			return nil
+		}
+		return relinkAuditChain(tx, 0)
 	})
+	if err != nil {
+		return nil, err
+	}
+	return gap, nil
+}
+
+// ReportAuditChainGap logs a broken chain at error level and records a
+// system_events row so it is visible in admin diagnostics. Best-effort.
+// source names the code path that found it ("startup", "retention_purge",
+// "user_delete").
+func ReportAuditChainGap(ctx context.Context, db *gorm.DB, gap *AuditChainGap, source string) {
+	if gap == nil {
+		return
+	}
+	logger.Ctx(ctx).Error().Uint("event_id", gap.EventID).Str("source", source).
+		Msg("audit chain BROKEN — tamper evidence preserved, chain NOT re-hashed; investigate, then run `make audit-backfill` to repair")
+	failure := "failure"
+	RecordSystemEvent(ctx, db, SystemEvent{
+		EventType: SysEventIntegrationFailed,
+		Severity:  "error",
+		Component: "audit_chain",
+		Operation: source,
+		Result:    &failure,
+		Error:     gap.Message,
+		Detail:    fmt.Sprintf("first gap at audit event %d", gap.EventID),
+	})
+}
+
+// firstChainGap verifies events (id order, all expected to carry a hash) and
+// returns the first gap, or nil.
+func firstChainGap(events []AuditEvent) *AuditChainGap {
+	prev := auditChainGenesis
+	for _, e := range events {
+		if e.Hash == "" {
+			return &AuditChainGap{EventID: e.ID, Message: fmt.Sprintf(
+				"event %d has no hash (chain backfill pending: run the server once or `make audit-backfill`)", e.ID)}
+		}
+		if e.PrevHash != prev {
+			return &AuditChainGap{EventID: e.ID, Message: fmt.Sprintf(
+				"event %d prev_hash mismatch: stored %q, expected %q (a row was deleted, inserted, or reordered)", e.ID, e.PrevHash, prev)}
+		}
+		expected := AuditChainHash(prev, &e)
+		if e.Hash != expected {
+			return &AuditChainGap{EventID: e.ID, Message: fmt.Sprintf(
+				"event %d hash mismatch: stored %q, expected %q (content was modified after recording)", e.ID, e.Hash, expected)}
+		}
+		prev = e.Hash
+	}
+	return nil
 }
 
 // VerifyAuditChain recomputes the hash chain and returns the FIRST gap, or nil
@@ -178,22 +323,8 @@ func VerifyAuditChain(db *gorm.DB) ([]AuditChainGap, error) {
 		return nil, nil
 	}
 
-	prev := auditChainGenesis
-	for _, e := range events {
-		if e.Hash == "" {
-			return []AuditChainGap{{EventID: e.ID, Message: fmt.Sprintf(
-				"event %d has no hash (chain backfill pending: run the server once or `make audit-backfill`)", e.ID)}}, nil
-		}
-		if e.PrevHash != prev {
-			return []AuditChainGap{{EventID: e.ID, Message: fmt.Sprintf(
-				"event %d prev_hash mismatch: stored %q, expected %q (a row was deleted, inserted, or reordered)", e.ID, e.PrevHash, prev)}}, nil
-		}
-		expected := AuditChainHash(prev, &e)
-		if e.Hash != expected {
-			return []AuditChainGap{{EventID: e.ID, Message: fmt.Sprintf(
-				"event %d hash mismatch: stored %q, expected %q (content was modified after recording)", e.ID, e.Hash, expected)}}, nil
-		}
-		prev = e.Hash
+	if gap := firstChainGap(events); gap != nil {
+		return []AuditChainGap{*gap}, nil
 	}
 	return nil, nil
 }

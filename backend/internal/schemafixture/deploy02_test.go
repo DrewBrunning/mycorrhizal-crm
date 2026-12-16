@@ -366,8 +366,10 @@ func verifyStartupBackfills(t *testing.T, db *gorm.DB) {
 		require.NotEqual(t, "X-GHSA-SHOE", prop.Name, "the stored copy of the secret field must be gone")
 	}
 
-	require.NoError(t, models.RecomputeAuditChain(db),
+	startupGap, err := models.BackfillAuditChain(db)
+	require.NoError(t, err,
 		"the audit hash-chain backfill must succeed after the at-rest and NFC backfills")
+	require.Nil(t, startupGap, "the post-000034 rows (hash='') are hashed and linked, not reported as a gap (issue #3744)")
 
 	// The seeded plaintext audit snapshot is now ciphertext at rest and
 	// decrypts back through the serializer.
@@ -418,7 +420,9 @@ func verifyStartupBackfills(t *testing.T, db *gorm.DB) {
 	require.NoError(t, err)
 	require.True(t, secondFieldEcho.AlreadyDone,
 		"the data_backfills ledger short-circuits the preference/field echo backfill on the second boot")
-	require.NoError(t, models.RecomputeAuditChain(db))
+	secondGap, err := models.BackfillAuditChain(db)
+	require.NoError(t, err)
+	require.Nil(t, secondGap)
 
 	gaps, err = models.VerifyAuditChain(db)
 	require.NoError(t, err)

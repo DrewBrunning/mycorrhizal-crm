@@ -259,9 +259,13 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 	}
 
 	// T18 audit hash chain (issue #381).
-	if err := models.RecomputeAuditChain(db); err != nil {
+	// Hashes only rows with no hash yet; a broken hashed prefix is reported and
+	// left in place (issue #3744) — startup never erases tamper evidence.
+	chainGap, err := models.BackfillAuditChain(db)
+	if err != nil {
 		return fail(fmt.Errorf("backfilling the audit hash chain: %w", err))
 	}
+	models.ReportAuditChainGap(context.Background(), db, chainGap, "startup")
 
 	logger.Info().Msg("Initializing i18n translations...")
 	if err := i18n.Init(); err != nil {
