@@ -26,6 +26,7 @@ import com.mycorrhizal.crm.domain.repository.PasswordlessPasskeyChallenge
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.usecase.LoginUseCase
 import com.mycorrhizal.crm.domain.usecase.LoginWithApiTokenUseCase
+import com.mycorrhizal.crm.model.network.AuthConfig
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.testing.FakePasskeyClient
 import com.mycorrhizal.crm.testing.MainDispatcherRule
@@ -37,6 +38,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -87,11 +89,17 @@ class LoginViewModelTest {
         profiles: MutableStateFlow<List<ServerProfile>> = MutableStateFlow(emptyList()),
         activeProfile: MutableStateFlow<ServerProfile?> = MutableStateFlow(null),
         enrollmentStatus: MutableStateFlow<BiometricEnrollmentStatus> =
-            MutableStateFlow(BiometricEnrollmentStatus.UNASKED)
+            MutableStateFlow(BiometricEnrollmentStatus.UNASKED),
+        oidcEnabled: Boolean = false
     ): Harness {
         val authRepository = mockk<AuthRepository>()
         coEvery { authRepository.observeSession() } returns MutableStateFlow(SessionState())
         coEvery { authRepository.complete2faLogin(any()) } returns Result.success(Unit)
+        // Issue #3747: the login screen checks the server's OIDC config before
+        // offering SSO. Default off so existing tests stay unaffected.
+        coEvery { authRepository.getAuthConfig() } returns Result.success(
+            AuthConfig(enabled = oidcEnabled)
+        )
         val sessionManager = mockk<SessionManager>()
         every { sessionManager.observeSession() } returns MutableStateFlow(SessionState())
         coEvery { sessionManager.setServerUrl(any()) } returns Unit
@@ -187,6 +195,99 @@ class LoginViewModelTest {
         assertEquals("", h.viewModel.uiState.value.serverUrl)
     }
 
+    // --- Issue #3747: SSO availability comes from the server's OIDC config ---
+
+    @Test
+    fun `init checks oidc config for the persisted server url`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val h = harness(
+            storedServerUrl = "https://crm.example.com",
+            oidcEnabled = true
+        )
+        advanceUntilIdle()
+
+        assertTrue(h.viewModel.uiState.value.ssoEnabled)
+        coVerify(exactly = 1) { h.authRepository.getAuthConfig() }
+    }
+
+    @Test
+    fun `a server without oidc keeps sso disabled`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val h = harness(
+            storedServerUrl = "https://crm.example.com",
+            oidcEnabled = false
+        )
+        advanceUntilIdle()
+
+        assertFalse(h.viewModel.uiState.value.ssoEnabled)
+        coVerify(exactly = 1) { h.authRepository.getAuthConfig() }
+    }
+
+    @Test
+    fun `entering a server url checks oidc config and enables sso when supported`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val h = harness(oidcEnabled = true)
+        advanceUntilIdle()
+
+        h.viewModel.onServerUrlChange("https://crm.example.com")
+        advanceUntilIdle()
+
+        assertTrue(h.viewModel.uiState.value.ssoEnabled)
+        coVerify(exactly = 1) { h.authRepository.getAuthConfig() }
+    }
+
+    @Test
+    fun `a failed oidc config check leaves sso disabled`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val h = harness()
+        coEvery { h.authRepository.getAuthConfig() } returns Result.failure(
+            ApiError.Client(500, "boom")
+        )
+
+        h.viewModel.onServerUrlChange("https://crm.example.com")
+        advanceUntilIdle()
+
+        assertFalse(h.viewModel.uiState.value.ssoEnabled)
+    }
+
+    @Test
+    fun `clearing the server url disables sso without another config request`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val h = harness(
+            storedServerUrl = "https://crm.example.com",
+            oidcEnabled = true
+        )
+        advanceUntilIdle()
+        assertTrue(h.viewModel.uiState.value.ssoEnabled)
+
+        h.viewModel.onServerUrlChange("")
+        advanceUntilIdle()
+
+        assertFalse(h.viewModel.uiState.value.ssoEnabled)
+        coVerify(exactly = 1) { h.authRepository.getAuthConfig() }
+    }
+
+    @Test
+    fun `typing a server url debounces the oidc config check`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val h = harness(oidcEnabled = true)
+        advanceUntilIdle()
+
+        h.viewModel.onServerUrlChange("https://first.example.com")
+        advanceTimeBy(100)
+        h.viewModel.onServerUrlChange("https://second.example.com")
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { h.authRepository.getAuthConfig() }
+        assertTrue(h.viewModel.uiState.value.ssoEnabled)
+    }
+
     // Issue #723: hydration must not clobber a URL the user has already typed
     // in the (tiny) window before the stored value finishes loading.
     @Test
@@ -239,6 +340,8 @@ class LoginViewModelTest {
             assertNull(manager.bearerToken())
             val authRepository = mockk<AuthRepository>()
             coEvery { authRepository.observeSession() } returns MutableStateFlow(SessionState())
+            coEvery { authRepository.getAuthConfig() } returns
+                Result.success(AuthConfig(enabled = false))
             val viewModel = LoginViewModel(
                 loginUseCase = LoginUseCase(authRepository),
                 loginWithApiTokenUseCase = LoginWithApiTokenUseCase(authRepository),
@@ -272,6 +375,8 @@ class LoginViewModelTest {
             manager.init()
             val authRepository = mockk<AuthRepository>()
             coEvery { authRepository.observeSession() } returns MutableStateFlow(SessionState())
+            coEvery { authRepository.getAuthConfig() } returns
+                Result.success(AuthConfig(enabled = false))
             coEvery { authRepository.login("alice", "secret") } returns
                 Result.success(LoginOutcome.SessionEstablished)
             val viewModel = LoginViewModel(
