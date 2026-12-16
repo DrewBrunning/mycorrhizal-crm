@@ -84,7 +84,7 @@ tracked follow-ups, not silently assumed done. Until they land, a bulk path is b
 
 | Asset | Where it lives | What "compromised" means |
 |---|---|---|
-| Contact/note/activity/life-event content (PII) | SQLite, field-level AES-256-GCM encrypted at rest (`backend/atrest`, issue #380) except FTS-indexed columns (plaintext by necessity — see Gating decision 1) | Disclosure of a user's personal relationship data; on a *live* DB this is scoped per-user by every query (`asvs-l2.md` V4/API1) |
+| Contact/note/activity/life-event content (PII) and secret custom-field values | SQLite, field-level AES-256-GCM encrypted at rest (`backend/atrest`, issue #380; secret `field_values.value` issue #3728) except FTS-indexed columns (plaintext by necessity — see Gating decision 1) | Disclosure of a user's personal relationship data; on a *live* DB this is scoped per-user by every query (`asvs-l2.md` V4/API1) |
 | Password hashes | `users.password_hash`, bcrypt cost 10 | Offline cracking attempt only — bcrypt cost 10 is the throttle (`asvs-l2.md` P1) |
 | JWT signing key (`JWT_SECRET_KEY`) | Operator env var/file | Forge any session for any user; boot-time strength validation is the only defense (`asvs-l2.md` P2, V1.6.1) |
 | TOTP seeds + recovery codes | AES-256-GCM encrypted, key HKDF-derived from `JWT_SECRET_KEY` (`backend/services/credential_crypto.go`) | Bypass a user's second factor |
@@ -284,13 +284,15 @@ issue asked for, each with a **keep** or **reverse** and why.
 **Keep — encrypted, not just "operator owns the disk."** SQLite stores user-authored PII plaintext
 by default; issue #380 added field-level AES-256-GCM encryption for everything sensitive that isn't
 searched (contact free text, the neutral card, life events, reminders, gifts, preferences, conversation
-notes, audit snapshots, sync-conflict copies), via a single wrapped-DEK envelope
-(`backend/atrest`, `asvs-l2.md` V6.1.1 + P4). **Deliberate exception:** FTS5-indexed columns
-(`notes.content`, `activities.*`, flat contact search fields) stay plaintext because SQL triggers can't
-decrypt for indexing — this is the searchable-plaintext set referenced throughout this doc as the one
-gap in an otherwise encrypted-at-rest dataset. The compensating control for that exception is still the
-self-hosted boundary: those columns are protected the same way the *whole* DB was before #380 (operator
-owns the disk), not left unprotected relative to some higher bar.
+notes, audit snapshots, sync-conflict copies, and — issue #3728 — `secret` custom-field values in
+`field_values.value`), via a single wrapped-DEK envelope (`backend/atrest`, `asvs-l2.md` V6.1.1 + P4).
+**Deliberate exception:** FTS5-indexed columns (`notes.content`, `activities.*`, flat contact search
+fields, and `normal`/`private` custom-field values) stay plaintext because SQL triggers can't decrypt
+for indexing — this is the searchable-plaintext set referenced throughout this doc as the one gap in
+an otherwise encrypted-at-rest dataset (`secret` custom-field values are never indexed, so they are
+encrypted). The compensating control for that exception is still the self-hosted boundary: those
+columns are protected the same way the *whole* DB was before #380 (operator owns the disk), not left
+unprotected relative to some higher bar.
 
 ### 2. JWT key management (ASVS V6.4.1)
 

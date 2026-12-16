@@ -143,8 +143,38 @@ func (s *CustomFieldService) Update(ctx context.Context, userID uint, id string,
 		if err := revalidateFieldValues(tx, updated); err != nil {
 			return err
 		}
+		var projSnap *models.FieldDefinitionProjectionSnapshot
+		if before.Projection != updated.Projection || before.Sensitivity != updated.Sensitivity {
+			var snapErr *apperrors.AppError
+			projSnap, snapErr = snapshotFieldProjection(tx, userID, def.ID)
+			if snapErr != nil {
+				return snapErr
+			}
+		}
+		// Sensitivity transitions and the at-rest representation of
+		// field_values.value are one transaction (issue #3728). Leaving secret
+		// decrypts the values BEFORE the definition update because
+		// field_definitions_fts_au re-derives the index text from the rows on
+		// that UPDATE; entering secret updates the definition first (the view
+		// already excludes secret, so the trigger drops the index rows), then
+		// seals the values.
+		enteringSecret := before.Sensitivity != models.RelationshipSensitivitySecret && updated.Sensitivity == models.RelationshipSensitivitySecret
+		leavingSecret := before.Sensitivity == models.RelationshipSensitivitySecret && updated.Sensitivity != models.RelationshipSensitivitySecret
+		if leavingSecret {
+			if _, err := models.DecryptFieldValuesForDefinition(tx, userID, def.ID); err != nil {
+				return apperrors.ErrDatabase("Failed to decrypt field values for at-rest storage").WithError(err)
+			}
+		}
 		if err := tx.Save(&updated).Error; err != nil {
 			return apperrors.ErrDatabase("Failed to save field definition").WithError(err)
+		}
+		if enteringSecret {
+			if _, err := models.SealFieldValuesForDefinition(tx, userID, def.ID); err != nil {
+				return apperrors.ErrDatabase("Failed to encrypt field values for at-rest storage").WithError(err)
+			}
+		}
+		if bumpErr := bumpFieldProjection(tx, projSnap); bumpErr != nil {
+			return bumpErr
 		}
 		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, updated.ID, models.AuditOpUpdate, userID, &before)
 		return nil
@@ -173,10 +203,21 @@ func (s *CustomFieldService) Retire(ctx context.Context, userID uint, id string)
 	before := *def
 	retiredAt := Now().UTC()
 	txErr := db.Transaction(func(tx *gorm.DB) error {
+		var projSnap *models.FieldDefinitionProjectionSnapshot
+		if definitionProjectsToVCard(def.Projection) {
+			var snapErr *apperrors.AppError
+			projSnap, snapErr = snapshotFieldProjection(tx, userID, def.ID)
+			if snapErr != nil {
+				return snapErr
+			}
+		}
 		if err := tx.Model(&models.FieldDefinition{}).
 			Where("id = ? AND user_id = ?", def.ID, userID).
 			Update("retired_at", retiredAt).Error; err != nil {
 			return err
+		}
+		if bumpErr := bumpFieldProjection(tx, projSnap); bumpErr != nil {
+			return bumpErr
 		}
 		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpRetire, userID, &before)
 		return nil
@@ -205,10 +246,21 @@ func (s *CustomFieldService) Restore(ctx context.Context, userID uint, id string
 	}
 	before := *def
 	txErr := db.Transaction(func(tx *gorm.DB) error {
+		var projSnap *models.FieldDefinitionProjectionSnapshot
+		if definitionProjectsToVCard(def.Projection) {
+			var snapErr *apperrors.AppError
+			projSnap, snapErr = snapshotFieldProjection(tx, userID, def.ID)
+			if snapErr != nil {
+				return snapErr
+			}
+		}
 		if err := tx.Model(&models.FieldDefinition{}).
 			Where("id = ? AND user_id = ?", def.ID, userID).
 			Updates(map[string]any{"retired_at": nil, "position": position}).Error; err != nil {
 			return err
+		}
+		if bumpErr := bumpFieldProjection(tx, projSnap); bumpErr != nil {
+			return bumpErr
 		}
 		models.RecordAuditEventWithSnapshot(tx, models.AuditEntityFieldDefinition, def.ID, models.AuditOpRestore, userID, &before)
 		return nil
@@ -747,6 +799,38 @@ func revalidateFieldValues(db *gorm.DB, def models.FieldDefinition) *apperrors.A
 		WithReason(apperrors.ReasonContactFieldDefinitionConstraintsIncompatible, map[string]any{"count": total}).
 		WithDetails("incompatible_count", total).
 		WithDetails("incompatible_entity_ids", incompatible)
+}
+
+// definitionProjectsToVCard reports whether def can add a property to a
+// contact card (the same "vcard:X-..." shape projectCustomFields matches).
+func definitionProjectsToVCard(projection string) bool {
+	if !strings.HasPrefix(projection, "vcard:") {
+		return false
+	}
+	return strings.TrimPrefix(projection, "vcard:") != ""
+}
+
+// snapshotFieldProjection captures the card projection of every contact that
+// has a value for defID before a definition change, so the change can bump the
+// contacts whose served card moved (issue #3733).
+func snapshotFieldProjection(tx *gorm.DB, userID uint, definitionID string) (*models.FieldDefinitionProjectionSnapshot, *apperrors.AppError) {
+	snap, err := models.SnapshotFieldDefinitionProjection(tx, userID, definitionID)
+	if err != nil {
+		return nil, apperrors.ErrDatabase("Failed to snapshot field projection").WithError(err)
+	}
+	return snap, nil
+}
+
+// bumpFieldProjection bumps the revision/ETag of every snapshotted contact
+// whose projection actually changed. A nil snapshot is a no-op.
+func bumpFieldProjection(tx *gorm.DB, snap *models.FieldDefinitionProjectionSnapshot) *apperrors.AppError {
+	if snap == nil {
+		return nil
+	}
+	if _, err := snap.BumpChanged(tx); err != nil {
+		return apperrors.ErrDatabase("Failed to bump contact revisions for changed field projection").WithError(err)
+	}
+	return nil
 }
 
 func nextActiveFieldDefinitionPosition(db *gorm.DB, userID uint) (int, error) {

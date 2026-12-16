@@ -44,6 +44,14 @@ var EncryptedColumns = []string{
 	"mcp_tool_calls.response",
 }
 
+// ConditionallyEncryptedColumns lists columns whose rows are encrypted only
+// when their owning definition is secret (issue #3728). They use the
+// "encryptedjsonpassthrough" serializer and are deliberately NOT in
+// EncryptedColumns: Backfill must never encrypt every row of a mixed
+// plaintext/ciphertext column. The secret-only rows are encrypted by the
+// ledgered services.EncryptSecretFieldValuesAtRest startup backfill.
+var ConditionallyEncryptedColumns = []string{"field_values.value"}
+
 // auditEventsTable and auditEventsNoUpdateTrigger name the append-only audit
 // log and the BEFORE UPDATE trigger that enforces its immutability (migration
 // 000016, carried verbatim through the 000034 table rebuild). The trigger

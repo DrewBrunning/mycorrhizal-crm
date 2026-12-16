@@ -30,6 +30,10 @@ test.describe('Occasions', () => {
   test('obligation on a contact shows on /occasions, completes, and dies with the contact', async ({
     page,
   }) => {
+    // The UI journey plus several reloads runs ~29s under the four-worker
+    // Firefox nightly, so the 30s default left no margin at the final API
+    // assertions (#3766).
+    test.setTimeout(60_000);
     const contact = await createTestContact(page.request, {
       firstname: `${E2E_CONTACT_PREFIX}Occasion`,
       lastname: 'Giftee',

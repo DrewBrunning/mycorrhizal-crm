@@ -71,7 +71,19 @@ class AssistantActivityFormatTest {
             "tool_error",
             "internal_error",
             "cancelled",
-            "deadline_exceeded"
+            "deadline_exceeded",
+            "auth_token_scope_required",
+            "validation_request_failed",
+            "common_precondition_failed",
+            "contact_uid_immutable",
+            "note_requires_content_or_image",
+            "activity_end_before_start",
+            "account_resource_quota_reached",
+            "common_idempotency_key_too_long",
+            "common_idempotency_key_reused",
+            "common_request_in_progress",
+            "common_request_result_unavailable",
+            "common_request_body_unreadable"
         ).forEach { assertNotNull(it, mcpReasonLabelRes(it)) }
         assertNull(mcpResultLabelRes("brand_new"))
         assertNull(mcpReasonLabelRes("brand_new"))

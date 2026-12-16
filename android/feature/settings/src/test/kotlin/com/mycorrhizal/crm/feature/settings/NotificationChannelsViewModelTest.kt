@@ -189,6 +189,38 @@ class NotificationChannelsViewModelTest {
         }
 
     @Test
+    fun `saved urls follow load and successful save for token re-entry hints`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(
+            config(
+                ntfyUrl = "https://ntfy.sh",
+                gotifyUrl = "http://gotify:8080",
+                gotifyHasToken = true
+            )
+        )
+        coEvery { repository.save(any()) } returns Result.success(
+            config(
+                ntfyUrl = "https://ntfy.sh",
+                gotifyUrl = "http://other:8080",
+                gotifyHasToken = true
+            )
+        )
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+
+        assertEquals("https://ntfy.sh", vm.uiState.value.ntfySavedUrl)
+        assertEquals("http://gotify:8080", vm.uiState.value.gotifySavedUrl)
+
+        vm.onGotifyUrlChange("http://other:8080")
+        assertEquals("http://gotify:8080", vm.uiState.value.gotifySavedUrl)
+
+        vm.save()
+        advanceUntilIdle()
+        assertEquals("http://other:8080", vm.uiState.value.gotifySavedUrl)
+    }
+
+    @Test
     fun `save failure surfaces the save error`() = runTest(mainDispatcherRule.testDispatcher) {
         coEvery { repository.config() } returns Result.success(config())
         coEvery {
@@ -237,7 +269,7 @@ class NotificationChannelsViewModelTest {
         coEvery { repository.config() } returns Result.success(config())
         coEvery { repository.save(any()) } returns Result.success(config())
         coEvery { repository.test("gotify") } returns Result.success(
-            NotificationTestResult(ok = false, error = "gotify is not configured")
+            NotificationTestResult(ok = false, reason = "not_configured")
         )
         val vm = NotificationChannelsViewModel(repository)
         advanceUntilIdle()
@@ -249,7 +281,7 @@ class NotificationChannelsViewModelTest {
 
         val outcome = vm.uiState.value.testResult["gotify"]
         assertTrue(outcome?.ok == false)
-        assertEquals("gotify is not configured", outcome?.detail)
+        assertEquals("not_configured", outcome?.reason)
     }
 
     @Test
@@ -385,7 +417,7 @@ class NotificationChannelsViewModelTest {
         )
         coEvery { repository.reenable(any()) } returnsMany listOf(
             Result.success(
-                NotificationReenableResult(ok = false, error = "refused", health = null)
+                NotificationReenableResult(ok = false, reason = "unreachable", health = null)
             ),
             Result.failure(RuntimeException("offline"))
         )
@@ -395,7 +427,7 @@ class NotificationChannelsViewModelTest {
         vm.reenable("ntfy")
         advanceUntilIdle()
         assertTrue(!vm.uiState.value.reenableOutcome!!.ok)
-        assertEquals("refused", vm.uiState.value.reenableOutcome!!.detail)
+        assertEquals("unreachable", vm.uiState.value.reenableOutcome!!.reason)
         assertEquals("disabled", vm.uiState.value.health?.channels?.single()?.state)
 
         vm.reenable("ntfy")
@@ -425,5 +457,51 @@ class NotificationChannelsViewModelTest {
         gate.complete(Unit)
         advanceUntilIdle()
         coVerify(exactly = 1) { repository.reenable(any()) }
+    }
+
+    @Test
+    fun `a successful save reloads delivery health so the reset channel is shown`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.config() } returns Result.success(
+            config(gotifyUrl = "http://gotify:8080", notifyGotify = true)
+        )
+        coEvery { repository.health() } returnsMany listOf(
+            Result.success(
+                health(
+                    NotificationChannelHealth(
+                        channel = "gotify",
+                        state = "failing",
+                        consecutiveFailures = 4,
+                        reason = "auth_rejected"
+                    )
+                )
+            ),
+            Result.success(
+                health(
+                    NotificationChannelHealth(
+                        channel = "gotify",
+                        state = "ok",
+                        consecutiveFailures = 0
+                    )
+                )
+            )
+        )
+        coEvery { repository.save(any()) } returns Result.success(
+            config(gotifyUrl = "http://gotify.example:8080", notifyGotify = true)
+        )
+        val vm = NotificationChannelsViewModel(repository)
+        advanceUntilIdle()
+        assertEquals("failing", vm.uiState.value.health?.channels?.single()?.state)
+
+        vm.onGotifyUrlChange("http://gotify.example:8080")
+        vm.onGotifyTokenChange("tok-123")
+        vm.save()
+        advanceUntilIdle()
+
+        val gotify = vm.uiState.value.health?.channels?.single()
+        assertEquals("ok", gotify?.state)
+        assertEquals(0, gotify?.consecutiveFailures)
+        coVerify(exactly = 2) { repository.health() }
     }
 }

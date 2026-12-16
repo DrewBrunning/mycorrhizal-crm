@@ -199,15 +199,15 @@ func TestFullInstallUpgrade(t *testing.T) {
 // verifyStartupBackfills runs the post-migration startup jobs against an
 // upgraded install in the exact order main.go runs them after database.InitDB
 // (at-rest backfill first, so the audit chain hashes the decrypted
-// before_snapshot; then the Unicode NFC backfill, which rewrites contact cards
-// through the model save path with encryption already armed; then the audit
-// hash-chain recompute, which links the audit rows the NFC saves appended),
-// and asserts each succeeds against the fixture's real pre-existing rows —
-// audit history is seeded by seedMigrationScopeData — that the encrypted-at-rest
-// audit snapshot round-trips, that the append-only audit_events trigger is
-// enforcing again afterwards, and that the hash chain verifies. It is the
-// end-to-end regression guard for a startup backfill that collides with a
-// table invariant.
+// before_snapshot; then the secret custom-field value encryption backfill;
+// then the Unicode NFC backfill, which rewrites contact cards through the model
+// save path with encryption already armed; then the audit hash-chain recompute,
+// which links the audit rows the NFC saves appended), and asserts each succeeds
+// against the fixture's real pre-existing rows — audit history is seeded by
+// seedMigrationScopeData — that the encrypted-at-rest audit snapshot
+// round-trips, that the append-only audit_events trigger is enforcing again
+// afterwards, and that the hash chain verifies. It is the end-to-end regression
+// guard for a startup backfill that collides with a table invariant.
 func verifyStartupBackfills(t *testing.T, db *gorm.DB) {
 	t.Helper()
 
@@ -233,8 +233,43 @@ func verifyStartupBackfills(t *testing.T, db *gorm.DB) {
 	}
 	require.NoError(t, db.Create(&hobbyPref).Error)
 
+	// A pre-existing plaintext secret custom-field value (issue #3728): raw SQL
+	// bypasses the write-path hook, the shape an older install has on disk.
+	secretDef := models.FieldDefinition{
+		UserID: hobbyContact.UserID, Label: "Upgrade secret", Key: "upgrade_secret_atrest_3728",
+		Target: models.FieldDefinitionTargetContact, Type: models.FieldTypeString,
+		Projection: "internal-only", Sensitivity: models.RelationshipSensitivitySecret,
+	}
+	require.NoError(t, db.Create(&secretDef).Error)
+	require.NoError(t, db.Exec(
+		"INSERT INTO field_values (created_at, updated_at, field_definition_id, user_id, entity_id, value) VALUES (datetime('now'), datetime('now'), ?, ?, ?, ?)",
+		secretDef.ID, hobbyContact.UserID, hobbyContact.VCardUID, `"upgrade-secret-value"`,
+	).Error)
+	var preBackfillSecretRaw string
+	require.NoError(t, db.Raw("SELECT value FROM field_values WHERE field_definition_id = ?", secretDef.ID).Scan(&preBackfillSecretRaw).Error)
+	require.Equal(t, `"upgrade-secret-value"`, preBackfillSecretRaw, "the seeded pre-existing secret value starts plaintext")
+
 	require.NoError(t, atrest.Backfill(db),
 		"the at-rest backfill must encrypt pre-existing rows without tripping a table invariant")
+
+	// Secret custom-field value encryption (issue #3728), same order as
+	// embedded/server.go: right after atrest.Backfill.
+	secretFieldStats, err := services.EncryptSecretFieldValuesAtRest(db)
+	require.NoError(t, err,
+		"the secret field value backfill must encrypt pre-existing secret values without tripping a table invariant")
+	require.NotNil(t, secretFieldStats)
+	require.False(t, secretFieldStats.AlreadyDone,
+		"the data_backfills ledger must be empty on a fresh upgrade, so the secret field value backfill actually runs")
+	require.Positive(t, secretFieldStats.ValuesEncrypted,
+		"the seeded pre-existing secret value must be encrypted")
+	var postBackfillSecretRaw string
+	require.NoError(t, db.Raw("SELECT value FROM field_values WHERE field_definition_id = ?", secretDef.ID).Scan(&postBackfillSecretRaw).Error)
+	require.Contains(t, postBackfillSecretRaw, "encv1:",
+		"field_values.value of a secret definition must be ciphertext at rest after the backfill")
+	var decryptedSecret models.FieldValue
+	require.NoError(t, db.Where("field_definition_id = ?", secretDef.ID).First(&decryptedSecret).Error)
+	require.JSONEq(t, `"upgrade-secret-value"`, string(decryptedSecret.Value),
+		"the encrypted secret value must round-trip through the passthrough serializer")
 
 	// Unicode NFC normalization backfill (#485, v0.6.11 / migration 000052).
 	// Runs after at-rest encryption is armed (it reads and rewrites the
@@ -365,6 +400,10 @@ func verifyStartupBackfills(t *testing.T, db *gorm.DB) {
 
 	// A second boot's jobs are a no-op and still leave the invariants intact.
 	require.NoError(t, atrest.Backfill(db))
+	secondSecretFields, err := services.EncryptSecretFieldValuesAtRest(db)
+	require.NoError(t, err)
+	require.True(t, secondSecretFields.AlreadyDone,
+		"the data_backfills ledger short-circuits the secret field value backfill on the second boot")
 	secondNFC, err := services.NormalizeContactRecordsToNFC(db)
 	require.NoError(t, err)
 	require.True(t, secondNFC.AlreadyDone,

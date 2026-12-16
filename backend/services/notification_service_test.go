@@ -9,10 +9,10 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -20,7 +20,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"mycorrhizal/config"
 	"mycorrhizal/i18n"
@@ -1358,64 +1357,77 @@ func TestTestNotificationChannel_FCMDeviceWithoutServerConfig(t *testing.T) {
 	assert.Contains(t, err.Error(), "not configured")
 }
 
-// TestNotificationTestErrorMessage_TruncatesLongError pins issue #606's
-// bounding: an arbitrary upstream error must not be reflected wholesale into
-// the Settings card, no matter how long it is. The truncated message stays a
-// prefix of the raw error (it is a cut, not a substitute), cut at a rune
-// boundary.
-func TestNotificationTestErrorMessage_TruncatesLongError(t *testing.T) {
-	long := strings.Repeat("a", 500)
-	err := fmt.Errorf("upstream: %s", long)
-	got := NotificationTestErrorMessage(config.Config{}, err)
+// TestNotificationTestFailureReason_ClassifiesRawTransportError pins issue
+// #3737: a dial/DNS failure is reduced to the same health-row reason class the
+// Settings health row renders ("unreachable"). The raw Go error — including
+// the server's resolver address — is never part of the returned reason or
+// params; the caller logs it server-side.
+func TestNotificationTestFailureReason_ClassifiesRawTransportError(t *testing.T) {
+	raw := &url.Error{
+		Op:  "Post",
+		URL: "https://ntfy.invalid.example/",
+		Err: errors.New("dial tcp: lookup ntfy.invalid.example on 127.0.0.53:53: no such host"),
+	}
+	reason, params := NotificationTestFailureReason(raw)
 
-	assert.LessOrEqual(t, len(got), maxTestNotificationErrorLen,
-		"the echoed diagnostic must be bounded to %d bytes", maxTestNotificationErrorLen)
-	assert.True(t, strings.HasPrefix(err.Error(), got),
-		"the truncated message must be a prefix of the raw error")
+	assert.Equal(t, FailureReasonUnreachable, reason)
+	assert.Empty(t, params, "a transport failure has no status param")
+	for _, secret := range []string{"127.0.0.53", "dial tcp", "ntfy.invalid.example", "no such host"} {
+		assert.NotContains(t, reason, secret)
+	}
 }
 
-// TestNotificationTestErrorMessage_TruncatesAtRuneBoundary ensures a multi-byte
-// upstream message is cut without splitting a UTF-8 sequence, so the JSON
-// response body stays valid.
-func TestNotificationTestErrorMessage_TruncatesAtRuneBoundary(t *testing.T) {
-	long := strings.Repeat("\u00e9", 500) // é is 2 bytes
-	got := NotificationTestErrorMessage(config.Config{}, fmt.Errorf("%s", long))
+// TestNotificationTestFailureReason_CarriesHTTPStatus pins the HTTP rejection
+// half of the vocabulary: the class and its numeric status (used by the
+// translated "HTTP {{status}}" strings) come from the same classifier as the
+// health row.
+func TestNotificationTestFailureReason_CarriesHTTPStatus(t *testing.T) {
+	reason, params := NotificationTestFailureReason(errors.New("unexpected status 401 from notification endpoint"))
 
-	assert.LessOrEqual(t, len(got), maxTestNotificationErrorLen)
-	assert.True(t, utf8.ValidString(got), "the truncated message must be valid UTF-8")
+	assert.Equal(t, FailureReasonAuthRejected, reason)
+	assert.Equal(t, map[string]any{"status": 401}, params)
 }
 
-// TestNotificationTestErrorMessage_CollapsesGuardSentinels pins issue #606's
-// central fix: with WEBHOOK_BLOCK_PRIVATE_URLS on, the three distinct
-// SSRF-guard rejections (notification pre-flight + both guarded-dialer
-// sentinels) must yield the SAME client-visible message, so the hardening flag
-// cannot turn the test endpoint into an address-reachability oracle. The raw
-// errors remain distinguishable — that is what the server-side log carries.
-func TestNotificationTestErrorMessage_CollapsesGuardSentinels(t *testing.T) {
-	cfg := config.Config{WebhookBlockPrivateURLs: true}
-
+// TestNotificationTestFailureReason_GuardSentinelsAlwaysBlockedAddress keeps
+// issue #606's anti-oracle property after the reason-code migration: each
+// distinct SSRF sentinel maps to the SAME blocked_address reason class,
+// independent of WEBHOOK_BLOCK_PRIVATE_URLS (the helper no longer takes a
+// config), while the raw sentinels remain distinguishable in the server log.
+func TestNotificationTestFailureReason_GuardSentinelsAlwaysBlockedAddress(t *testing.T) {
 	sentinels := []error{ErrNotificationPrivateAddress, ErrWebhookUnreachable, ErrWebhookPrivateAddress}
 	for _, s := range sentinels {
-		got := NotificationTestErrorMessage(cfg, s)
-		assert.Equal(t, NotificationOutboundPolicyMessage, got,
-			"sentinel %q must collapse to the neutral outbound-policy message", s.Error())
+		reason, params := NotificationTestFailureReason(s)
+		assert.Equal(t, FailureReasonBlockedAddress, reason,
+			"sentinel %q must collapse to the blocked_address reason class", s.Error())
+		assert.Empty(t, params)
 	}
 
-	// The sentinels are genuinely distinct — the collapse is what makes them
-	// indistinguishable to the client, not an accident of identical text.
 	assert.NotEqual(t, ErrWebhookUnreachable.Error(), ErrWebhookPrivateAddress.Error())
 	assert.NotEqual(t, ErrNotificationPrivateAddress.Error(), ErrWebhookUnreachable.Error())
 	assert.NotEqual(t, ErrNotificationPrivateAddress.Error(), ErrWebhookPrivateAddress.Error())
 }
 
-// TestNotificationTestErrorMessage_LeavesOtherErrorsAlone ensures the collapse
-// is narrowly scoped: with the flag on, a non-guard diagnostic still reaches
-// the client verbatim (bounded), because the whole point of the endpoint is to
-// tell the user why their own target rejected the message.
-func TestNotificationTestErrorMessage_LeavesOtherErrorsAlone(t *testing.T) {
-	cfg := config.Config{WebhookBlockPrivateURLs: true}
-	short := "ntfy is not configured — set a URL and topic and save first"
-	assert.Equal(t, short, NotificationTestErrorMessage(cfg, errors.New(short)))
+// TestNotificationTestErrorFallback_IsSafeEnglish keeps the legacy `error`
+// field (retained for pre-1.9 clients) free of raw Go diagnostics: every
+// reason class maps to one fixed sentence, never err.Error().
+func TestNotificationTestErrorFallback_IsSafeEnglish(t *testing.T) {
+	for _, tc := range []struct {
+		reason string
+		want   string
+	}{
+		{FailureReasonAuthRejected, "the service rejected the credentials"},
+		{FailureReasonEndpointNotFound, "the address no longer exists"},
+		{FailureReasonRateLimited, "the service is rate limiting requests"},
+		{FailureReasonProviderUnavailable, "the service had an error"},
+		{FailureReasonRequestRejected, "the service rejected the request"},
+		{FailureReasonUnreachable, "the service could not be reached"},
+		{FailureReasonBlockedAddress, "the address is blocked by this server's outbound policy"},
+		{FailureReasonNotConfigured, "the channel is not fully configured"},
+		{FailureReasonUnknown, "an unexpected error"},
+		{"some_newer_reason", "an unexpected error"},
+	} {
+		assert.Equal(t, tc.want, NotificationTestErrorFallback(tc.reason))
+	}
 }
 
 // TestSaveNotificationConfig_NtfyToken covers issue #2339: the ntfy access

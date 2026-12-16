@@ -1,9 +1,11 @@
 package com.mycorrhizal.crm.feature.contacts
 
+import com.mycorrhizal.crm.model.network.ContactCounts
 import com.mycorrhizal.crm.model.network.ContactSummary
 import com.mycorrhizal.crm.model.network.SearchContactHit
 import com.mycorrhizal.crm.model.network.SearchResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -124,5 +126,79 @@ class ContactListVisibleContactsTest {
         val byRecent = state(listOf(customFieldHit())) { copy(sort = ContactSort.RECENTLY_ADDED) }
 
         assertEquals(listOf(1, 3, 2), byRecent.visibleContacts().map { it.id })
+    }
+
+    // --- Issue #3734: quick-filter chip counts include custom-field-only hits ---
+
+    @Test
+    fun `effective counts add custom-field-only hits to all three totals`() {
+        val hit = customFieldHit(favorite = true, email = "quinn@example.com")
+        val withCounts = state(listOf(hit)) {
+            copy(counts = ContactCounts(all = 2, favorites = 0, hasContactInfo = 0))
+        }
+
+        assertEquals(
+            ContactCounts(all = 3, favorites = 1, hasContactInfo = 1),
+            withCounts.effectiveCounts()
+        )
+    }
+
+    @Test
+    fun `effective counts are the scope totals regardless of the selected quick-filter lens`() {
+        val hit = customFieldHit(favorite = true, email = "quinn@example.com")
+        val withLens = state(listOf(hit)) {
+            copy(
+                includeFavorites = true,
+                hasContactInfo = true,
+                counts = ContactCounts(all = 2, favorites = 0, hasContactInfo = 0)
+            )
+        }
+
+        assertEquals(
+            ContactCounts(all = 3, favorites = 1, hasContactInfo = 1),
+            withLens.effectiveCounts()
+        )
+    }
+
+    @Test
+    fun `effective counts only add hits that qualify for the current scope`() {
+        val base = ContactCounts(all = 2, favorites = 0, hasContactInfo = 0)
+        val archivedHit = customFieldHit(
+            id = 4,
+            archived = true,
+            favorite = true,
+            email = "a@example.com"
+        )
+        val scope = state(
+            listOf(
+                archivedHit,
+                customFieldHit(id = 1, favorite = true, email = "a@example.com"),
+                customFieldHit(
+                    id = 5,
+                    sensitivity = "secret",
+                    favorite = true,
+                    email = "a@example.com"
+                )
+            )
+        ) { copy(counts = base) }
+
+        assertEquals(base, scope.effectiveCounts())
+        assertEquals(
+            ContactCounts(all = 3, favorites = 1, hasContactInfo = 1),
+            scope.copy(includeArchived = true).effectiveCounts()
+        )
+        assertEquals(
+            base,
+            scope.copy(includeArchived = true, circleFilter = "Family").effectiveCounts()
+        )
+        assertEquals(
+            base,
+            scope.copy(includeArchived = true, searchQuery = "clubhouse").effectiveCounts()
+        )
+    }
+
+    @Test
+    fun `effective counts stay null when the server totals are unavailable`() {
+        assertNull(state(listOf(customFieldHit())).effectiveCounts())
     }
 }

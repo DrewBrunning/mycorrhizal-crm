@@ -13,6 +13,7 @@ import {
 import { useSnackbar } from '../context/SnackbarContext';
 import { formatDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
+import { notificationReasonLabel } from '../utils/notificationReason';
 
 // Per-channel delivery health (issue #3157): whether reminders are actually
 // arriving, which channel stopped and why, and a one-click Re-enable that
@@ -29,32 +30,6 @@ function stateLabel(t: TFn, state: ChannelHealthState): string {
       return t('notifications.health.state.disabled');
     default:
       return t('notifications.health.state.ok');
-  }
-}
-
-// One literal key per reason class the backend can return, so the key-usage
-// scan sees each. An unrecognised class (a newer server) falls back to the
-// generic text rather than rendering a raw key.
-function reasonLabel(t: TFn, reason: string, status?: number): string {
-  switch (reason) {
-    case 'auth_rejected':
-      return t('notifications.health.reasons.auth_rejected', { status });
-    case 'endpoint_not_found':
-      return t('notifications.health.reasons.endpoint_not_found', { status });
-    case 'rate_limited':
-      return t('notifications.health.reasons.rate_limited');
-    case 'provider_unavailable':
-      return t('notifications.health.reasons.provider_unavailable', { status });
-    case 'request_rejected':
-      return t('notifications.health.reasons.request_rejected', { status });
-    case 'unreachable':
-      return t('notifications.health.reasons.unreachable');
-    case 'blocked_address':
-      return t('notifications.health.reasons.blocked_address');
-    case 'not_configured':
-      return t('notifications.health.reasons.not_configured');
-    default:
-      return t('notifications.health.reasons.unknown');
   }
 }
 
@@ -110,7 +85,9 @@ function HealthRow({
   const when = (iso: string | null) => (iso ? formatDateTime(new Date(iso)) : null);
   const lastSuccess = when(item.last_success_at);
   const lastFailure = when(item.last_failure_at);
-  const reason = item.reason ? reasonLabel(t, item.reason, item.reason_params?.status) : '';
+  const reason = item.reason
+    ? notificationReasonLabel(t, item.reason, item.reason_params?.status)
+    : '';
   const stateText = stateLabel(t, item.state);
 
   return (
@@ -168,7 +145,7 @@ function HealthRow({
           >
             {t('notifications.health.disabledNotice', {
               count: disableThreshold,
-              reason: reason || reasonLabel(t, 'unknown'),
+              reason: reason || notificationReasonLabel(t, 'unknown'),
             })}
           </Alert>
         )}
@@ -220,7 +197,7 @@ export default function NotificationDeliveryHealth() {
         showError(
           t('notifications.health.reenableTestFailed', {
             name,
-            error: result.error || t('notifications.health.reasons.unknown'),
+            error: notificationReasonLabel(t, result.reason, result.reason_params?.status),
           }),
         );
       }

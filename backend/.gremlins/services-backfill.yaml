@@ -129,6 +129,7 @@ unleash:
         - ^search_consistency_service\.go$
         - ^search_custom_fields\.go$
         - ^search_service\.go$
+        - ^secret_field_value_backfill\.go$
         - ^self_contact\.go$
         - ^session_service\.go$
         - ^share_grant\.go$

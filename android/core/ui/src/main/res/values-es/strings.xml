@@ -105,6 +105,7 @@
     <string name="login_api_token_hint">mycorrhizal_…</string>
     <string name="login_sso">Iniciar sesión con SSO</string>
     <string name="login_sso_disabled_hint">Introduce la URL de un servidor para usar SSO</string>
+    <string name="login_sso_not_configured_hint">Este servidor no tiene el inicio de sesión único (SSO) configurado</string>
     <string name="oidc_login_failed">El inicio de sesión con SSO falló. Inténtalo de nuevo o inicia sesión con tu contraseña.</string>
     <string name="oidc_second_factor_required">Esta cuenta usa la verificación en dos pasos y la app todavía no puede completar ese paso después del SSO. Inicia sesión con tu contraseña y tu segundo factor, o usa el SSO en la app web.</string>
     <string name="oidc_link_requires_sign_in">Ya existe una cuenta con este correo protegida con autenticación en dos pasos. Inicia sesión con tu contraseña o llave de acceso.</string>
@@ -1017,6 +1018,7 @@
     <string name="settings_notifications_ntfy_token">Token de acceso de ntfy</string>
     <string name="settings_notifications_ntfy_token_hint_new">Opcional. Solo es necesario si tu servidor ntfy exige autenticación para publicar.</string>
     <string name="settings_notifications_ntfy_token_hint_existing">Ya hay un token guardado. Déjalo vacío para mantenerlo.</string>
+    <string name="settings_notifications_token_hint_url_changed">La URL del servidor ha cambiado. Vuelve a introducir el token al guardar.</string>
     <string name="settings_notifications_ntfy_token_hint_removing">El token guardado se eliminará al guardar.</string>
     <string name="settings_notifications_ntfy_token_remove">Quitar token</string>
     <string name="settings_notifications_gotify">Gotify</string>
@@ -3746,6 +3748,7 @@
     <string name="error_reason_integration_request_invalid">Falló la validación de la solicitud</string>
     <string name="error_reason_integration_id_invalid">Debe ser un número entero positivo</string>
     <string name="error_reason_integration_password_reentry_required">Vuelve a introducir la contraseña al cambiar el servidor</string>
+    <string name="error_reason_integration_token_reentry_required">Vuelve a introducir el token al cambiar el servidor</string>
     <string name="error_reason_integration_webhook_limit">Se alcanzó el máximo de 20 webhooks por usuario</string>
     <string name="error_reason_calendar_subscription_limit">Se alcanzó el máximo de 10 suscripciones de calendario por usuario</string>
     <string name="error_reason_calendar_url_scheme_invalid">Debe ser una URL http, https o webcal</string>
@@ -4256,6 +4259,18 @@
     <string name="assistant_activity_reason_internal_error">El servidor tuvo un error interno</string>
     <string name="assistant_activity_reason_cancelled">El cliente canceló la llamada</string>
     <string name="assistant_activity_reason_deadline_exceeded">La llamada tardó demasiado</string>
+    <string name="assistant_activity_reason_auth_token_scope_required">Este token solo puede leer; necesita permiso de escritura</string>
+    <string name="assistant_activity_reason_validation_request_failed">La solicitud no era válida</string>
+    <string name="assistant_activity_reason_common_precondition_failed">El elemento cambió desde que se leyó; vuelva a leerlo e inténtelo de nuevo</string>
+    <string name="assistant_activity_reason_contact_uid_immutable">El identificador de un contacto no se puede cambiar</string>
+    <string name="assistant_activity_reason_note_requires_content_or_image">Una nota necesita texto o al menos una imagen</string>
+    <string name="assistant_activity_reason_activity_end_before_start">La fecha de fin no puede ser anterior a la fecha de inicio</string>
+    <string name="assistant_activity_reason_account_resource_quota_reached">La cuenta ha alcanzado su límite para este elemento</string>
+    <string name="assistant_activity_reason_common_idempotency_key_too_long">La clave de reintento es demasiado larga</string>
+    <string name="assistant_activity_reason_common_idempotency_key_reused">La clave de reintento ya se usó para otra solicitud</string>
+    <string name="assistant_activity_reason_common_request_in_progress">Una solicitud con esta clave de reintento sigue en curso</string>
+    <string name="assistant_activity_reason_common_request_result_unavailable">Una solicitud anterior con esta clave de reintento se completó, pero su resultado no está disponible; no la repita</string>
+    <string name="assistant_activity_reason_common_request_body_unreadable">No se pudo leer la solicitud</string>
     <string name="settings_api_tokens_mcp_read_only">MCP: solo lectura</string>
     <string name="settings_api_tokens_mcp_read_write">MCP: lectura y escritura</string>
     <string name="settings_api_tokens_scope_api_help">Acceso de lectura y escritura a la API para scripts y automatización. No se puede usar mediante MCP. La gestión de credenciales siempre requiere una sesión iniciada.</string>

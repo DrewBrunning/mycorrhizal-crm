@@ -615,6 +615,9 @@ test.describe('status text and landmarks (#1792)', {
       page,
       request,
     }) => {
+      // Four themed page loads plus full axe scans: ~29s on the four-worker
+      // Firefox nightly, which left no margin inside the 30s default (#3766).
+      test.setTimeout(60_000);
       // Unique names: this test runs once per theme and its contacts are
       // soft-deleted into the Trash, where same-named rows from earlier runs
       // tripped the Trash route scan's repeated-accessible-name check.

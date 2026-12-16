@@ -75,6 +75,7 @@ unleash:
         - ^mcp_call_recorder\.go$
         - ^mcp_contact_write\.go$
         - ^mcp_note_activity_write\.go$
+        - ^mcp_reason_codes\.go$
         - ^meerkat_import_controller\.go$
         - ^metrics_controller\.go$
         - ^monica_import_controller\.go$

@@ -97,6 +97,7 @@
     <string name="login_api_token_hint">mycorrhizal_…</string>
     <string name="login_sso">Mit SSO anmelden</string>
     <string name="login_sso_disabled_hint">Geben Sie eine Server-URL ein, um SSO zu nutzen</string>
+    <string name="login_sso_not_configured_hint">Auf diesem Server ist kein Single Sign-On (SSO) eingerichtet</string>
     <string name="oidc_login_failed">Die SSO-Anmeldung ist fehlgeschlagen. Versuchen Sie es erneut oder melden Sie sich mit Ihrem Passwort an.</string>
     <string name="oidc_second_factor_required">Dieses Konto verwendet die Zwei-Faktor-Authentifizierung, und die App kann diesen Schritt nach der SSO-Anmeldung noch nicht abschließen. Melden Sie sich mit Ihrem Passwort und dem zweiten Faktor an oder verwenden Sie SSO in der Web-App.</string>
     <string name="oidc_link_requires_sign_in">Ein Konto mit dieser E-Mail-Adresse existiert bereits und ist mit Zwei-Faktor-Authentifizierung geschützt. Melden Sie sich stattdessen mit Ihrem Passwort oder Passkey an.</string>
@@ -987,6 +988,7 @@
     <string name="settings_notifications_ntfy_token">ntfy-Zugriffstoken</string>
     <string name="settings_notifications_ntfy_token_hint_new">Optional. Nur nötig, wenn Ihr ntfy-Server zum Veröffentlichen eine Anmeldung verlangt.</string>
     <string name="settings_notifications_ntfy_token_hint_existing">Ein Token ist bereits gespeichert. Leer lassen, um es zu behalten.</string>
+    <string name="settings_notifications_token_hint_url_changed">Die Server-URL hat sich geändert. Geben Sie das Token beim Speichern erneut ein.</string>
     <string name="settings_notifications_ntfy_token_hint_removing">Das gespeicherte Token wird beim Speichern entfernt.</string>
     <string name="settings_notifications_ntfy_token_remove">Token entfernen</string>
     <string name="settings_notifications_gotify">Gotify</string>
@@ -3616,6 +3618,7 @@
     <string name="error_reason_integration_request_invalid">Anfragevalidierung fehlgeschlagen</string>
     <string name="error_reason_integration_id_invalid">Muss eine positive ganze Zahl sein</string>
     <string name="error_reason_integration_password_reentry_required">Passwort beim Ändern des Servers erneut eingeben</string>
+    <string name="error_reason_integration_token_reentry_required">Token beim Ändern des Servers erneut eingeben</string>
     <string name="error_reason_integration_webhook_limit">Das Maximum von 20 Webhooks pro Benutzer ist erreicht</string>
     <string name="error_reason_calendar_subscription_limit">Das Maximum von 10 Kalenderabonnements pro Benutzer ist erreicht</string>
     <string name="error_reason_calendar_url_scheme_invalid">Muss eine http-, https- oder webcal-URL sein</string>
@@ -4113,6 +4116,18 @@
     <string name="assistant_activity_reason_internal_error">Der Server hatte einen internen Fehler</string>
     <string name="assistant_activity_reason_cancelled">Der Client hat den Aufruf abgebrochen</string>
     <string name="assistant_activity_reason_deadline_exceeded">Der Aufruf hat zu lange gedauert</string>
+    <string name="assistant_activity_reason_auth_token_scope_required">Dieses Token darf nur lesen; es benötigt Schreibzugriff</string>
+    <string name="assistant_activity_reason_validation_request_failed">Die Anfrage war ungültig</string>
+    <string name="assistant_activity_reason_common_precondition_failed">Der Eintrag wurde inzwischen geändert; lesen Sie ihn erneut und versuchen Sie es noch einmal</string>
+    <string name="assistant_activity_reason_contact_uid_immutable">Die Kennung eines Kontakts kann nicht geändert werden</string>
+    <string name="assistant_activity_reason_note_requires_content_or_image">Eine Notiz benötigt Text oder mindestens ein Bild</string>
+    <string name="assistant_activity_reason_activity_end_before_start">Das Enddatum darf nicht vor dem Startdatum liegen</string>
+    <string name="assistant_activity_reason_account_resource_quota_reached">Das Konto hat das Limit für diesen Eintrag erreicht</string>
+    <string name="assistant_activity_reason_common_idempotency_key_too_long">Der Wiederholungsschlüssel ist zu lang</string>
+    <string name="assistant_activity_reason_common_idempotency_key_reused">Der Wiederholungsschlüssel wurde bereits für eine andere Anfrage verwendet</string>
+    <string name="assistant_activity_reason_common_request_in_progress">Eine Anfrage mit diesem Wiederholungsschlüssel läuft noch</string>
+    <string name="assistant_activity_reason_common_request_result_unavailable">Eine frühere Anfrage mit diesem Wiederholungsschlüssel wurde abgeschlossen, ihr Ergebnis ist aber nicht verfügbar; wiederholen Sie sie nicht</string>
+    <string name="assistant_activity_reason_common_request_body_unreadable">Die Anfrage konnte nicht gelesen werden</string>
     <string name="settings_api_tokens_mcp_read_only">MCP: nur lesen</string>
     <string name="settings_api_tokens_mcp_read_write">MCP: lesen und schreiben</string>
     <string name="settings_api_tokens_scope_api_help">Lese- und Schreibzugriff auf die API für Skripte und Automatisierung. Über MCP nutzbar ist es nicht. Die Verwaltung von Anmeldedaten erfordert immer eine angemeldete Sitzung.</string>

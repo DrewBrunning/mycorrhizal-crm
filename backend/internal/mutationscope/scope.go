@@ -404,7 +404,7 @@ var Scopes = []Scope{
 	{
 		Name:           "controllers-mcp",
 		PackageDir:     "controllers",
-		TargetFiles:    []string{"mcp_registry.go", "mcp_controller.go"},
+		TargetFiles:    []string{"mcp_registry.go", "mcp_controller.go", "mcp_field_value_sensitivity.go"},
 		Efficacy:       95,
 		MutantCoverage: 92,
 		Reason: "baseline 2026-12-09 (issue #3497, workers=4, timeout-" +
