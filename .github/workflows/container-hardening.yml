@@ -217,7 +217,7 @@ jobs:
 
       - name: Upload Trivy misconfig results to GitHub Security tab
         if: always() && github.event_name != 'workflow_call'
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: 'trivy-config-results.sarif'
           category: 'trivy-config'
@@ -256,7 +256,7 @@ jobs:
         # A fork PR's GITHUB_TOKEN is read-only, so the SARIF upload would 403;
         # the scan itself still runs and fails the job on a finding.
         if: always() && github.event_name != 'workflow_call' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: 'trivy-secret-results.sarif'
           category: 'trivy-secret'
