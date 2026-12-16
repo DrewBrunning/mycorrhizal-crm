@@ -658,19 +658,21 @@ func TestDeviceAuth_MintFromStaleSnapshotMintsNothing(t *testing.T) {
 	assert.Equal(t, int64(1), e.apiTokenCount(alice.ID))
 }
 
-// Approving a device right after an interactive sign-in rides the same
-// single-use post-login window as passwordless enrolment (requireReauthentication):
-// the user has just proved every factor, so the approval asks for nothing.
-func TestDeviceAuth_ApproveHonoursThePostLoginWindow(t *testing.T) {
+// Approving hands a long-lived token to another device, and the approval link
+// can be built by whoever started the flow, so it always re-authenticates: the
+// post-login window that lets the passkey offer skip the password does not
+// cover it (#3774). A refused attempt leaves the flow pending and the
+// enrolment window unspent.
+func TestDeviceAuth_ApproveIgnoresThePostLoginWindow(t *testing.T) {
 	e := newDeviceAuthEnv(t)
 	alice := e.user("alice")
 	resp := e.start("Pixel 8a")
 	sid := "device-auth-fresh-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	services.DefaultFreshLogins.Mark(sid)
 
-	approve := func() *httptest.ResponseRecorder {
+	approve := func(body map[string]any) *httptest.ResponseRecorder {
 		var buf bytes.Buffer
-		require.NoError(t, json.NewEncoder(&buf).Encode(map[string]any{"user_code": resp.UserCode, "decision": "approve"}))
+		require.NoError(t, json.NewEncoder(&buf).Encode(body))
 		req := httptest.NewRequest(http.MethodPost, "/device-auth/approve", &buf)
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Test-User", strconv.FormatUint(uint64(alice.ID), 10))
@@ -680,7 +682,13 @@ func TestDeviceAuth_ApproveHonoursThePostLoginWindow(t *testing.T) {
 		e.router.ServeHTTP(w, req)
 		return w
 	}
-	w := approve()
+	w := approve(map[string]any{"user_code": resp.UserCode, "decision": "approve"})
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	assert.Equal(t, "MISSING_FIELD", decodeDeviceAuthErr(t, w).Error.Code)
+	assertPollError(t, e.poll(resp.DeviceCode), "authorization_pending", "auth_device_auth_pending")
+	assert.Empty(t, e.auditOps(models.AuditEntityDeviceAuth))
+
+	w = approve(map[string]any{"user_code": resp.UserCode, "decision": "approve", "current_password": strongPassword})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.False(t, services.DefaultFreshLogins.Take(sid, services.FreshLoginDeviceAuthApproval), "approval consumes the window")
+	assert.True(t, services.DefaultFreshLogins.Take(sid, services.FreshLoginEnrolment), "approval never spends the enrolment window")
 }
