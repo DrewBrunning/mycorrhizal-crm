@@ -4712,7 +4712,7 @@ class ApiClientTest {
     fun `re-enable posts the target and parses the refreshed health`() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(200).setBody(
-                """{"ok":false,"error":"connection refused","health":{"channels":[{"channel":"ntfy","state":"ok"}]}}"""
+                """{"ok":false,"reason":"unreachable","reason_params":{},"health":{"channels":[{"channel":"ntfy","state":"ok"}]}}"""
             )
         )
 
@@ -4721,7 +4721,7 @@ class ApiClientTest {
         ).getOrThrow()
 
         assertEquals(false, result.ok)
-        assertEquals("connection refused", result.error)
+        assertEquals("unreachable", result.reason)
         assertEquals("ok", result.health?.channels?.single()?.state)
         val request = server.takeRequest()
         assertEquals("POST", request.method)
@@ -4791,7 +4791,7 @@ class ApiClientTest {
     fun `test notification channel parses a diagnosed failure as ok false`() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(200).setBody(
-                """{"ok": false, "error": "ntfy is not configured - set a URL and topic and save first"}"""
+                """{"ok": false, "reason": "not_configured", "reason_params": {}}"""
             )
         )
 
@@ -4799,7 +4799,7 @@ class ApiClientTest {
 
         assertTrue(result.isSuccess)
         assertTrue(!result.getOrThrow().ok)
-        assertTrue(result.getOrThrow().error!!.contains("not configured"))
+        assertEquals("not_configured", result.getOrThrow().reason)
     }
 
     @Test

@@ -179,10 +179,12 @@ test('test notification shows the backend-diagnosed success', async () => {
   );
 });
 
-test('test failure surfaces the backend reason, not a generic message', async () => {
+test('test failure surfaces the translated backend reason, not the raw error', async () => {
   mockFetchByUrl({
     '/notifications/config/test': () => ({
       ok: false,
+      reason: 'auth_rejected',
+      reason_params: { status: 401 },
       error: 'unexpected status 401 from notification endpoint',
     }),
     '/notifications/config': () => ({
@@ -214,9 +216,78 @@ test('test failure surfaces the backend reason, not a generic message', async ()
 
   await waitFor(() => {
     expect(
-      screen.getByText(/unexpected status 401 from notification endpoint/),
+      screen.getByText(/the service rejected the credentials \(HTTP 401\)/),
     ).toBeInTheDocument();
   });
+  expect(screen.queryByText(/unexpected status 401 from notification endpoint/)).toBeNull();
+});
+
+test('test failure without a reason shows the translated unknown fallback', async () => {
+  mockFetchByUrl({
+    '/notifications/config/test': () => ({ ok: false }),
+    '/notifications/config': () => ({
+      ntfy_url: 'https://ntfy.example.com',
+      ntfy_topic: 'alerts',
+      gotify_url: '',
+      gotify_has_token: false,
+      notify_ntfy: true,
+      notify_gotify: false,
+      notify_push: false,
+      vapid_public_key: 'public-key-abc',
+    }),
+    '/notifications/push-subscriptions': () => ({ subscriptions: [] }),
+    '/notifications/devices': () => ({ devices: [] }),
+  });
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole('button', { name: 'Send test notification' })[0],
+    ).toBeInTheDocument(),
+  );
+  fireEvent.click(screen.getAllByRole('button', { name: 'Send test notification' })[0]);
+  expect(await screen.findByText('Test failed: an unexpected error')).toBeInTheDocument();
+});
+
+test('test request transport failure surfaces a translated client error', async () => {
+  mockFetchByUrl({
+    '/notifications/config/test': () => {
+      throw new Error('Failed to fetch');
+    },
+    '/notifications/config': () => ({
+      ntfy_url: 'https://ntfy.example.com',
+      ntfy_topic: 'alerts',
+      gotify_url: '',
+      gotify_has_token: false,
+      notify_ntfy: true,
+      notify_gotify: false,
+      notify_push: false,
+      vapid_public_key: 'public-key-abc',
+    }),
+    '/notifications/push-subscriptions': () => ({ subscriptions: [] }),
+    '/notifications/devices': () => ({ devices: [] }),
+  });
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole('button', { name: 'Send test notification' })[0],
+    ).toBeInTheDocument(),
+  );
+  fireEvent.click(screen.getAllByRole('button', { name: 'Send test notification' })[0]);
+  const alert = await screen.findByText(/Test failed: (Couldn't reach the server|You're offline)/);
+  expect(alert).toBeInTheDocument();
+  expect(screen.queryByText(/Failed to fetch/)).toBeNull();
 });
 
 test('registered devices are listed and can be removed', async () => {

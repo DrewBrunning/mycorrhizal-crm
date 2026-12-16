@@ -51,7 +51,10 @@ export interface PushSubscriptionInput {
 
 export interface NotificationTestResult {
   ok: boolean;
-  error?: string;
+  /** Failure reason class from the health-row vocabulary; present when ok is false. */
+  reason?: string;
+  /** `{status}` for an HTTP rejection; otherwise empty. */
+  reason_params?: { status?: number };
 }
 
 // DeviceRegistration is a mobile push device token registered by a native
@@ -196,7 +199,10 @@ export interface NotificationHealth {
 
 export interface ReenableResult {
   ok: boolean;
-  error?: string;
+  /** Failure reason class from the health-row vocabulary; present when ok is false. */
+  reason?: string;
+  /** `{status}` for an HTTP rejection; otherwise empty. */
+  reason_params?: { status?: number };
   health: NotificationHealth;
 }
 

@@ -64,6 +64,38 @@ class LocalesConsistencyTest {
         }
     }
 
+    /**
+     * Issue #3737: the notification health/test reason strings are the UI's
+     * translated vocabulary for backend reason codes, so every non-English
+     * locale must actually translate them rather than carrying English text.
+     */
+    @Test
+    fun `notification health reason strings are translated in every non-English locale`() {
+        fun value(dir: String, key: String): String =
+            Regex("""<string name="${Regex.escape(key)}"[^>]*>([^<]*)</string>""")
+                .find(contentFor(dir))?.groupValues?.get(1) ?: error("$key missing in $dir")
+        val keys = listOf(
+            "notif_health_reason_auth_rejected",
+            "notif_health_reason_endpoint_not_found",
+            "notif_health_reason_rate_limited",
+            "notif_health_reason_provider_unavailable",
+            "notif_health_reason_request_rejected",
+            "notif_health_reason_unreachable",
+            "notif_health_reason_blocked_address",
+            "notif_health_reason_not_configured",
+            "notif_health_reason_unknown"
+        )
+        for (key in keys) {
+            val english = value("values", key)
+            for (locale in locales.drop(1)) {
+                assertTrue(
+                    "$key is still the English text in $locale",
+                    value(locale, key) != english
+                )
+            }
+        }
+    }
+
     /** Issue #3747: the no-OIDC SSO reason is real copy in every locale, not English. */
     @Test
     fun `the no-sso reason is translated in every non-English locale`() {
