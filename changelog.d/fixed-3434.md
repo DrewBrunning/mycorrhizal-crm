@@ -1,1 +1,0 @@
-- **Bulk actions respond on the first click** ([#3434](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3434)): focusing a control in the pinned search and bulk-action bar no longer scrolls the page under the pointer, which could swallow the click.

@@ -1,1 +1,0 @@
-- **A failed notification test no longer shows a raw network error** ([#3737](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3737)): Re-enable and Send test notification now show a translated reason on web and Android, keeping server network details in the server log.

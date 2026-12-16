@@ -1,1 +1,0 @@
-- **CardDAV refetches contacts after a projected custom field changes** ([#3733](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3733)): retiring, restoring, re-projecting, or changing the sensitivity of a `vcard:X-...` field definition now bumps the revision and ETag of every affected contact.

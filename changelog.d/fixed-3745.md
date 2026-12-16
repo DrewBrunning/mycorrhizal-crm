@@ -1,1 +1,0 @@
-- **Android dashboard refreshes after switching servers** ([#3745](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3745)): the Dashboard clears the previous account's contacts, favorites, birthdays and reminders and reloads from the newly selected server.

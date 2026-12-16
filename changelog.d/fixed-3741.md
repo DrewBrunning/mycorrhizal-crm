@@ -1,1 +1,0 @@
-- **Android explains when a changed notification server needs its token re-entered** ([#3741](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3741)): changing an ntfy or Gotify URL now prompts for the token and moves the error to the token field.
