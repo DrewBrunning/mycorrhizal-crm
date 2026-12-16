@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"mycorrhizal/config"
+	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -130,6 +131,31 @@ func TestStop_BeforeDeferredCatchUp_CancelsBurst(t *testing.T) {
 		require.NotEqual(t, "initial", o.trigger, "job %s must not run after Stop cancelled the deferred burst", o.job)
 	}
 	rec.requireAllDBOpen(t)
+}
+
+// An immediate embedded catch-up burst must not race provisioning of the
+// local user: on a loaded CI runner the burst's concurrent writers can starve
+// provisioning past the write gate timeout and fail Start ("provisioning local
+// user: database is locked (timed out waiting for the write queue)").
+func TestStart_EmbeddedImmediateCatchUpSeesProvisionedLocalUser(t *testing.T) {
+	cfg := newTestConfig(t, config.DeploymentEmbedded)
+	ln, _ := listenUnix(t, "order.sock")
+	dispatches := 0
+	var usersAtDispatch int64
+	srv, err := Start(context.Background(), cfg, Options{
+		Listener: ln,
+		beforeInitialTriggers: func(db *gorm.DB) {
+			dispatches++
+			require.NoError(t, db.Model(&models.User{}).Count(&usersAtDispatch).Error)
+		},
+	})
+	require.NoError(t, err)
+	defer func() { require.NoError(t, srv.Stop(context.Background())) }()
+
+	require.Equal(t, 1, dispatches, "the immediate burst must be dispatched once")
+	require.Equal(t, int64(1), usersAtDispatch,
+		"the embedded local user must exist before catch-up jobs are dispatched")
+	require.NotZero(t, srv.LocalUserID())
 }
 
 // Stop must not return until the in-flight catch-up jobs have finished, and
