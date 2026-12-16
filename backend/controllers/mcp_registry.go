@@ -610,7 +610,15 @@ func (s dbMCPServices) OwnedContact(userID uint, id int) (*models.Contact, bool)
 }
 
 func (s dbMCPServices) ContactDetail(ctx context.Context, userID uint, contact *models.Contact, cfg config.Config, includeSensitive bool, excluded []string) (*models.ContactDetailResponse, error) {
-	return buildContactDetailScoped(ctx, s.db, userID, contact, cfg, includeSensitive, excluded)
+	detail, err := buildContactDetailScoped(ctx, s.db, userID, contact, cfg, includeSensitive, excluded)
+	if err != nil || includeSensitive {
+		return detail, err
+	}
+	detail.FieldValues, err = mcpWithholdSensitiveFieldValues(s.db, userID, detail.FieldValues)
+	if err != nil {
+		return nil, err
+	}
+	return detail, nil
 }
 
 func (s dbMCPServices) ComposeTimeline(userID uint, q services.TimelineQuery) ([]models.TimelineItem, error) {

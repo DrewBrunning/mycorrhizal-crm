@@ -107,19 +107,26 @@ func ReplaceBirthdayFilter(db *gorm.DB, userID uint, sel BirthdayFilterSelection
 	})
 }
 
-// applyBirthdayFilter narrows a contacts query by the user's birthday filter.
-// It is applied in the query, before GetUpcomingBirthdays' top-five cap, so a
-// filtered-out contact can neither appear nor crowd out a visible one. A
-// contact is "in" a selected circle through circle_members, scoped to the
-// user's own circles. The mode is read by a scalar subquery inside the same
-// statement, so the filter adds no round trip to hot paths like the dashboard.
-// Relationship-derived birthdays follow the same rule via the linked contact:
-// they are contacts here, so a linked contact is filtered by its own circles
-// and is never dropped by default.
-func applyBirthdayFilter(userID uint, q *gorm.DB) *gorm.DB {
+// birthdayFilterPredicate returns the SQL predicate and bind args for the
+// user's birthday filter. It assumes the contacts table is referenced as
+// `contacts`. A contact is "in" a selected circle through circle_members,
+// scoped to the user's own circles. The mode is read by a scalar subquery
+// inside the same statement, so the filter adds no round trip to hot paths
+// like the dashboard. Relationship-derived birthdays follow the same rule via
+// the linked contact: they are contacts here, so a linked contact is filtered
+// by its own circles and is never dropped by default.
+func birthdayFilterPredicate(userID uint) (string, []any) {
 	const mode = "COALESCE((SELECT birthday_filter_mode FROM users WHERE id = ?), 'all')"
 	const inSelected = "EXISTS (SELECT 1 FROM circle_members cm JOIN circles ci ON ci.id = cm.circle_id " +
 		"WHERE cm.member_vcard_uid = contacts.vcard_uid AND cm.user_id = ? AND ci.user_id = ? AND ci.birthday_filter = 1)"
-	return q.Where("("+mode+" = 'all' OR ("+mode+" = 'include' AND "+inSelected+") OR ("+mode+" = 'exclude' AND NOT "+inSelected+"))",
-		userID, userID, userID, userID, userID, userID, userID, userID)
+	sql := "(" + mode + " = 'all' OR (" + mode + " = 'include' AND " + inSelected + ") OR (" + mode + " = 'exclude' AND NOT " + inSelected + "))"
+	return sql, []any{userID, userID, userID, userID, userID, userID, userID}
+}
+
+// applyBirthdayFilter narrows a contacts query by the user's birthday filter.
+// It is applied in the query, before GetUpcomingBirthdays' top-five cap, so a
+// filtered-out contact can neither appear nor crowd out a visible one.
+func applyBirthdayFilter(userID uint, q *gorm.DB) *gorm.DB {
+	cond, args := birthdayFilterPredicate(userID)
+	return q.Where(cond, args...)
 }

@@ -1,0 +1,1 @@
+- **The device sign-in page shows its name in the browser tab** ([#3739](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3739)): the title stays "Sign in a device" through the code, approval and confirmation steps, so the page is easier to identify and announce to screen readers.

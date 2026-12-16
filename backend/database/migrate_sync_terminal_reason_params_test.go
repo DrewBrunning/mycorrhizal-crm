@@ -41,6 +41,8 @@ func TestMigrationsAddSyncTerminalReasonParams(t *testing.T) {
 	assert.Empty(t, params)
 	require.NoError(t, db2.Close())
 
+	require.NoError(t, MigrateDown(dbPath)) // 000106_secret_field_values_atrest
+
 	require.NoError(t, MigrateDown(dbPath)) // 000105_birthday_filter
 	require.NoError(t, MigrateDown(dbPath)) // 000104
 	db3, err := sql.Open("sqlite", openDSN(dbPath))

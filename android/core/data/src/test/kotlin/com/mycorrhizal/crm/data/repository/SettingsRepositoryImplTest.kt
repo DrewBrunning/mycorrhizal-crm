@@ -393,13 +393,13 @@ class NotificationSettingsRepositoryImplTest {
     @Test
     fun `test surfaces a failed channel test`() = runTest {
         coEvery { apiClient.testNotificationChannel("ntfy") } returns Result.success(
-            NotificationTestResult(ok = false, error = "unauthorized")
+            NotificationTestResult(ok = false, reason = "auth_rejected")
         )
 
         val result = repository.test("ntfy")
 
         assertTrue(result.isSuccess)
-        assertEquals("unauthorized", result.getOrThrow().error)
+        assertEquals("auth_rejected", result.getOrThrow().reason)
     }
 
     @Test

@@ -156,7 +156,7 @@ test('a disabled channel explains why and Re-enable sends the request then shows
   expect(screen.queryByRole('button', { name: 'Re-enable ntfy' })).toBeNull();
 });
 
-test('a failed re-enable test is reported but the refreshed state is shown', async () => {
+test('a failed re-enable test shows the translated reason, never the raw transport error', async () => {
   const disabled: ChannelHealth = {
     ...base,
     state: 'disabled',
@@ -167,14 +167,47 @@ test('a failed re-enable test is reported but the refreshed state is shown', asy
     () => health([disabled]),
     () => ({
       ok: false,
-      error: 'connection refused',
+      reason: 'unreachable',
+      reason_params: {},
+      // A legacy/raw diagnostic in the payload must never be rendered.
+      error:
+        'Post "https://ntfy.invalid.example/": dial tcp: lookup ntfy.invalid.example on 127.0.0.53:53: no such host',
       health: health([{ ...base, consecutive_failures: 1 }]),
     }),
   ]);
   renderIt();
   fireEvent.click(await screen.findByRole('button', { name: 'Re-enable ntfy' }));
   expect(
-    await screen.findByText('ntfy re-enabled, but the test failed: connection refused'),
+    await screen.findByText(
+      'ntfy re-enabled, but the test failed: the service could not be reached',
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/ntfy\.invalid\.example|dial tcp|127\.0\.0\.53/)).toBeNull();
+});
+
+test('a failed re-enable test carries the HTTP status into the translated reason', async () => {
+  const disabled: ChannelHealth = {
+    ...base,
+    state: 'disabled',
+    consecutive_failures: 10,
+    reason: 'auth_rejected',
+    reason_params: { status: 401 },
+  };
+  mockFetch([
+    () => health([disabled]),
+    () => ({
+      ok: false,
+      reason: 'auth_rejected',
+      reason_params: { status: 401 },
+      health: health([{ ...base, consecutive_failures: 1 }]),
+    }),
+  ]);
+  renderIt();
+  fireEvent.click(await screen.findByRole('button', { name: 'Re-enable ntfy' }));
+  expect(
+    await screen.findByText(
+      'ntfy re-enabled, but the test failed: the service rejected the credentials (HTTP 401)',
+    ),
   ).toBeInTheDocument();
 });
 

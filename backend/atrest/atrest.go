@@ -67,12 +67,14 @@ import (
 	"gorm.io/gorm"
 )
 
-// ciphertextPrefix marks a value as at-rest-encrypted and carries the format
+// CiphertextPrefix marks a value as at-rest-encrypted and carries the format
 // version. Any value without this prefix is treated as legacy plaintext
 // (pre-backfill rows, or tests that never initialized the layer) and passed
 // through unchanged — that pass-through is what makes Backfill idempotent
 // and the migration window safe.
-const ciphertextPrefix = "encv1:"
+const CiphertextPrefix = "encv1:"
+
+const ciphertextPrefix = CiphertextPrefix
 
 // keyID identifies the wrapped DEK row. Fixed per deployment today; kept in
 // the ciphertext so a future key-rotation that adds a second DEK can still
@@ -278,6 +280,14 @@ func ResetForTest() {
 	engine.dek = nil
 	engine.kek = nil
 	engine.mu.Unlock()
+}
+
+// Armed reports whether the at-rest layer is initialized and sealing values.
+// Startup backfills use it to avoid recording completion before a key exists.
+func Armed() bool {
+	engine.mu.RLock()
+	defer engine.mu.RUnlock()
+	return engine.on
 }
 
 // loadOrCreateDEK reads the deployment's wrapped DEK and unwraps it with the

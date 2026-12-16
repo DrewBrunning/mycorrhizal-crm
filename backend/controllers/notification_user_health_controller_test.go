@@ -145,12 +145,69 @@ func TestUserNotificationHealth_ReenableFailedTestIsOKFalse(t *testing.T) {
 	w := doHealthJSON(router, "POST", "/notifications/health/reenable", `{"channel":"email"}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var resp struct {
-		OK    bool   `json:"ok"`
-		Error string `json:"error"`
+		OK           bool           `json:"ok"`
+		Reason       string         `json:"reason"`
+		ReasonParams map[string]any `json:"reason_params"`
+		Error        *string        `json:"error"`
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.False(t, resp.OK)
-	assert.NotEmpty(t, resp.Error)
+	assert.Equal(t, "not_configured", resp.Reason)
+	assert.Empty(t, resp.ReasonParams)
+	assert.Nil(t, resp.Error, "the re-enable response carries a reason class, not a raw error string")
+}
+
+func TestUserNotificationHealth_ReenableReportsReasonAndKeepsRawErrorInLog(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		guarded      bool
+		wantReason   string
+		logMustMatch string
+	}{
+		{"unguarded dial failure is unreachable", false, "unreachable", "ntfy.invalid.example"},
+		{"guarded unresolvable target is blocked_address", true, "blocked_address", "private or loopback address"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logtest.AllowWarnings(t, "the re-enable test logs the raw failed test notification")
+			db, baseRouter := setupRouter(t)
+			uid := healthRouterUser(t, db, baseRouter)
+			buf := captureTestLogger(t)
+
+			require.NoError(t, db.Model(&models.User{}).Where("id = ?", uid).Update("notify_ntfy", true).Error)
+			require.NoError(t, db.Create(&models.NotificationConfig{
+				UserID: uid, NtfyURL: "https://ntfy.invalid.example/", NtfyTopic: "x",
+			}).Error)
+
+			cfg := config.Config{WebhookBlockPrivateURLs: tc.guarded}
+			r := gin.New()
+			r.Use(func(c *gin.Context) {
+				c.Set("db", db)
+				c.Set("userID", uid)
+				c.Set("cfg", cfg)
+				c.Next()
+			})
+			r.POST("/notifications/health/reenable", ReenableNotificationChannel)
+
+			w := doHealthJSON(r, "POST", "/notifications/health/reenable", `{"channel":"ntfy"}`)
+			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+			var resp struct {
+				OK           bool           `json:"ok"`
+				Reason       string         `json:"reason"`
+				ReasonParams map[string]any `json:"reason_params"`
+				Error        *string        `json:"error"`
+			}
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+			assert.False(t, resp.OK)
+			assert.Equal(t, tc.wantReason, resp.Reason)
+			assert.Nil(t, resp.Error)
+			for _, leaked := range []string{"ntfy.invalid.example", "dial tcp", "no such host", "127.0.0.53"} {
+				assert.NotContains(t, w.Body.String(), leaked,
+					"the raw Go transport/resolver error must stay in the server log")
+			}
+			assert.Contains(t, buf.String(), tc.logMustMatch,
+				"the raw failure diagnostic must still be logged server-side")
+		})
+	}
 }
 
 func TestUserNotificationHealth_ReenableForeignDeviceIs404(t *testing.T) {

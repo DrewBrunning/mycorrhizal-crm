@@ -15094,7 +15094,15 @@ paths:
       operationId: testNotificationChannel
       tags:
         - Notifications
-      description: Sends a single test notification via the user's saved config for the requested channel. A diagnosed failure (unconfigured, unreachable, private address blocked) is a 200 with ok:false so the Settings card can render the reason.
+      description: >-
+        Sends a single test notification via the user's saved config for the
+        requested channel. A diagnosed failure (unconfigured, unreachable,
+        private address blocked) is a 200 with ok:false carrying a reason class
+        from the notification-health vocabulary (reason, reason_params) so the
+        client can translate it (issue #3737). The raw Go error stays in the
+        server log only, whatever WEBHOOK_BLOCK_PRIVATE_URLS is set to. The
+        deprecated error field carries a safe fixed English sentence for
+        pre-1.9 clients, never the raw diagnostic.
       requestBody:
         required: true
         content:
@@ -15121,7 +15129,17 @@ paths:
                 type: object
                 properties:
                   ok: { type: boolean }
-                  error: { type: string, description: "Present only when ok is false." }
+                  reason:
+                    type: string
+                    description: "Failure reason class from the notification-health vocabulary (auth_rejected, endpoint_not_found, rate_limited, provider_unavailable, request_rejected, unreachable, blocked_address, not_configured, unknown). Present only when ok is false; clients translate it."
+                  reason_params:
+                    type: object
+                    additionalProperties: true
+                    description: "{status} for an HTTP rejection; otherwise empty. Present only when ok is false."
+                  error:
+                    type: string
+                    deprecated: true
+                    description: "Deprecated compatibility fallback for pre-1.9 clients: a fixed safe English sentence for the reason class, never a raw Go error. Present only when ok is false; prefer reason/reason_params."
   /mcp-calls:
     get:
       summary: List the caller's MCP call history (assistant activity)
@@ -15343,8 +15361,11 @@ paths:
       description: >
         Clears the channel's (or one push device's) failure state and sends a test
         through it, recording the test as its first outcome. A failed test is a
-        200 with ok:false and `error`; the state is cleared either way. For push,
-        omit target_kind/target_id to re-enable every device.
+        200 with ok:false carrying a reason class from the notification-health
+        vocabulary (reason, reason_params) so the client can translate it (issue
+        #3737); the raw Go error stays in the server log only, whatever
+        WEBHOOK_BLOCK_PRIVATE_URLS is set to. The state is cleared either way.
+        For push, omit target_kind/target_id to re-enable every device.
       requestBody:
         required: true
         content:
@@ -15361,7 +15382,13 @@ paths:
                 required: [ok, health]
                 properties:
                   ok: { type: boolean }
-                  error: { type: string, description: "Present only when ok is false." }
+                  reason:
+                    type: string
+                    description: "Failure reason class from the notification-health vocabulary (auth_rejected, endpoint_not_found, rate_limited, provider_unavailable, request_rejected, unreachable, blocked_address, not_configured, unknown). Present only when ok is false; clients translate it."
+                  reason_params:
+                    type: object
+                    additionalProperties: true
+                    description: "{status} for an HTTP rejection; otherwise empty. Present only when ok is false."
                   health:
                     $ref: "#/components/schemas/UserNotificationHealth"
         "400":

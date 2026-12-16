@@ -130,6 +130,73 @@ func TestGetUpcomingBirthdays_BirthdayFilterModes(t *testing.T) {
 	})
 }
 
+// TestGetUpcomingOccasions_BirthdayFilter pins issue #3736: the dashboard's
+// Upcoming Occasions card must apply the same birthday filter as Upcoming
+// Birthdays to its birthday rows. The setting governs birthdays, so a
+// filtered-out contact's anniversary row stays listed.
+func TestGetUpcomingOccasions_BirthdayFilter(t *testing.T) {
+	db, _ := setupRouter(t)
+	user := models.User{Username: "occ-bfilter", Password: "password123", Email: "obf@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	now := time.Date(2026, 6, 10, 0, 0, 0, 0, time.UTC)
+	family := models.Circle{UserID: user.ID, Name: "Family"}
+	work := models.Circle{UserID: user.ID, Name: "Work"}
+	require.NoError(t, db.Create(&family).Error)
+	require.NoError(t, db.Create(&work).Error)
+
+	mk := func(name, birthday, anniversary string, circles ...models.Circle) {
+		c := models.Contact{UserID: user.ID, Firstname: name, Birthday: birthday, Anniversary: anniversary}
+		require.NoError(t, db.Create(&c).Error)
+		require.NoError(t, db.First(&c, c.ID).Error)
+		for _, circle := range circles {
+			require.NoError(t, db.Create(&models.CircleMember{CircleID: circle.ID, UserID: user.ID, MemberVCardUID: c.VCardUID}).Error)
+		}
+	}
+	mk("Alice", "1990-06-13", "2010-06-13", family)
+	mk("Bob", "1990-06-13", "", work)
+	mk("Cara", "1990-06-13", "", family)
+	mk("Dana", "", "2010-06-13", family)
+
+	namesBySource := func() map[string][]string {
+		got, err := GetUpcomingOccasions(db, user.ID, now, 30, false)
+		require.NoError(t, err)
+		out := map[string][]string{}
+		for _, o := range got {
+			out[o.Source] = append(out[o.Source], o.ContactName)
+		}
+		return out
+	}
+
+	t.Run("no filter configured keeps today's behaviour", func(t *testing.T) {
+		got := namesBySource()
+		assert.ElementsMatch(t, []string{"Alice", "Bob", "Cara"}, got["birthday"])
+		assert.ElementsMatch(t, []string{"Alice", "Dana"}, got["anniversary"])
+	})
+	t.Run("all except excludes only the excluded contacts' birthdays", func(t *testing.T) {
+		require.NoError(t, ReplaceBirthdayFilter(db, user.ID, BirthdayFilterSelection{
+			Mode: models.BirthdayFilterModeExclude, CircleIDs: []string{family.ID},
+		}))
+		got := namesBySource()
+		assert.Equal(t, []string{"Bob"}, got["birthday"])
+		assert.ElementsMatch(t, []string{"Alice", "Dana"}, got["anniversary"], "anniversaries are not birthdays")
+	})
+	t.Run("only selected circles restricts birthday rows to their members", func(t *testing.T) {
+		require.NoError(t, ReplaceBirthdayFilter(db, user.ID, BirthdayFilterSelection{
+			Mode: models.BirthdayFilterModeInclude, CircleIDs: []string{work.ID},
+		}))
+		got := namesBySource()
+		assert.Equal(t, []string{"Bob"}, got["birthday"])
+		assert.ElementsMatch(t, []string{"Alice", "Dana"}, got["anniversary"])
+	})
+	t.Run("all mode ignores flagged circles", func(t *testing.T) {
+		require.NoError(t, ReplaceBirthdayFilter(db, user.ID, BirthdayFilterSelection{
+			Mode: models.BirthdayFilterModeAll,
+		}))
+		got := namesBySource()
+		assert.ElementsMatch(t, []string{"Alice", "Bob", "Cara"}, got["birthday"])
+	})
+}
+
 // TestSendRemindersAt_BirthdayFilterGovernsEmailAndWebhook pins the other two
 // surfaces that share GetUpcomingBirthdays: the daily digest (a birthday-only
 // user) and the birthday.occurred webhook. A filtered-out contact whose

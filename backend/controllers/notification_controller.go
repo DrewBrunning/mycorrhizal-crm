@@ -171,11 +171,19 @@ func TestNotificationChannel(c *gin.Context) {
 
 	cfg := currentConfig(c)
 	if err := services.TestNotificationChannel(c.Request.Context(), db, cfg, user, models.NotificationChannel(input.Channel)); err != nil {
-		// Issue #606: the full diagnostic goes to the server log — where an
-		// operator can still tell the SSRF guard's distinct sentinels apart —
-		// while only the bounded, normalized message reaches the client.
+		// Issues #606/#3737: the full diagnostic goes to the server log —
+		// where an operator can still tell the SSRF guard's distinct sentinels
+		// apart — while the client receives only a health-row reason class and
+		// params. The legacy `error` field stays for pre-1.9 clients and
+		// carries a fixed safe sentence, never err.Error().
 		logger.FromContext(c).Warn().Err(err).Str("channel", input.Channel).Msg("Test notification channel failed")
-		c.JSON(http.StatusOK, gin.H{"ok": false, "error": services.NotificationTestErrorMessage(cfg, err)})
+		reason, params := services.NotificationTestFailureReason(err)
+		c.JSON(http.StatusOK, gin.H{
+			"ok":            false,
+			"reason":        reason,
+			"reason_params": params,
+			"error":         services.NotificationTestErrorFallback(reason),
+		})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
