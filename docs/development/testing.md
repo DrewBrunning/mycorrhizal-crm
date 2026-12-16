@@ -1801,29 +1801,31 @@ criterion.**
     (7,660 mutants; `src/api` 89.41%, `src/hooks` 66.35%); **`src/utils`
     measured 2026-10-12: 85.07%** (701 mutants). The `api`/`hooks` legs
     ignore static mutants (`ignoreStatic`: 6% of mutants but 58% of the run
-    time); the `utils` leg runs them with `coverageAnalysis: "all"` (issue
+    time); the `utils-a`/`utils-b` legs run them with `coverageAnalysis: "all"` (issue
     #3503), because per-test coverage attributed a module-load-time mutant to
     whichever test imported the module first and let real date-suffix mutants
     survive (localDate.ts 67.35% -> 95.92% with the new tests). The ~1h45m
     figure was a 16-core dev box; on the 4-vCPU CI runner the whole scope
     projects to ~5h (issue #1571: the first nightly at this scope was
-    cancelled by the old 180-minute timeout at 53%), so the workflow runs nine
+    cancelled by the old 180-minute timeout at 53%), so the workflow runs ten
     parallel legs, each with a 300-minute timeout: `api-a` (~2.8k mutants),
-    `api-b` (~2.8k), `hooks-a` (~1.9k), `hooks-b` (~1.9k), `utils` (~2.9k),
+    `api-b` (~2.8k), `hooks-a` (~1.9k), `hooks-b` (~1.9k), `utils-a` (~1.7k), `utils-b` (~2.0k),
     `auth` (237), `webauthn` (98), `stale-client` (489) and `components` (812;
     issue #3504).
-    The two halves of `api` and `hooks` are a partition by the first letter of
+    The two halves of `api`, `hooks` and `utils` are a partition by the first letter of
     the file name after the scope's stem (`[a-eA-E]` / `[^a-eA-E]`, and
-    `use[a-gA-G]` / `use[^a-gA-G]`), so a new module lands in exactly one leg
+    `use[a-gA-G]` / `use[^a-gA-G]`, and `[a-gA-G]` / `[^a-gA-G]` for utils), so a new module lands in exactly one leg
     with no registry to maintain, and each leg's derive step fails if its glob
     matches no file. Issue #2857 split `api` and `hooks` again after the hooks
     leg was cancelled at 240 minutes with only 2795/3709 mutants done: the
     per-leg rate varies ~2x between nights (12-34 mutants/min observed), so leg
-    size is the lever, not just the timeout. Each leg derives its config from
+    size is the lever, not just the timeout. Issue #3789 split `utils` the same
+    way after its scope grew to 3701 mutants and the 300-minute timeout
+    cancelled it on 2026-12-16. Each leg derives its config from
     `stryker.conf.json` with `jq` and carries its own `break` in the workflow
-    matrix (`api-a`/`api-b` 83, `hooks-a`/`hooks-b` 93, `utils` 79 — the
-    whole-leg scores measured 2026-11-19 were 86.56%, 90.27%, 96.39%, 96.86%
-    and 80.44%); `stryker.conf.json` itself stays the combined local-run
+    matrix (`api-a`/`api-b` 83, `hooks-a`/`hooks-b` 93, `utils-a`/`utils-b` 79 — the
+    whole-leg scores measured 2026-11-19 were 86.56%, 90.27%, 96.39% and
+    96.86%, and the utils halves 83.73% and 84.36% on 2026-12-15); `stryker.conf.json` itself stays the combined local-run
     config. Issue #3504 added four more perTest legs and killed their initial
     survivors: `auth` 76.75% -> **91.23%** (237 mutants; 208 killed,
     20 survived), `webauthn` 79.59% -> **94.90%** (98; 92 killed, 5 survived,
