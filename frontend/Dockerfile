@@ -87,7 +87,8 @@ USER 0
 # Alpine base ships, for CVE-2026-140044 -- caught by the v1.8.1 publish scan on
 # the all-in-one image, which ships the same package. r32 is in the same
 # alpine/v3.24/main index and upgrades busybox, busybox-binsh and ssl_client.
-RUN apk add --no-cache libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0 busybox=1.37.0-r32
+# 2026-12-16 (alpine-pin-bump, automated): busybox 1.37.0-r32 -> 1.37.0-r34. Alpine pruned the old version from the index.
+RUN apk add --no-cache libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0 busybox=1.37.0-r34
 USER 101
 
 # Copy custom nginx config
