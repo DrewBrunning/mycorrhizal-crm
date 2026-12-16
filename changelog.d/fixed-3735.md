@@ -1,0 +1,1 @@
+- **API token screens distinguish read-only from read-write access** ([#3735](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3735)): the token list and device approval screen now say whether API access can read only or read and write, and note when MCP write tools are available.

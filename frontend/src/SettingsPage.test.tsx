@@ -329,6 +329,38 @@ test('lists an existing token with its scope and status', async () => {
   expect(screen.getByText('Active')).toBeInTheDocument();
 });
 
+test('distinguishes read-only and read-write API and MCP token scopes (issue #3735)', async () => {
+  vi.mocked(getApiTokens).mockResolvedValue({
+    tokens: [
+      apiToken({ id: 1, name: 'mcp-read', scope: 'custom', scopes: ['mcp', 'api:read'] }),
+      apiToken({
+        id: 2,
+        name: 'mcp-write',
+        scope: 'custom',
+        scopes: ['mcp', 'api:read', 'api:write'],
+      }),
+    ],
+  });
+  renderPage();
+
+  await waitFor(() => expect(screen.getByText('mcp-read')).toBeInTheDocument());
+  const readRow = screen.getByText('mcp-read').closest('tr') as HTMLElement;
+  const writeRow = screen.getByText('mcp-write').closest('tr') as HTMLElement;
+
+  expect(within(readRow).getByText('API (read only)')).toBeInTheDocument();
+  expect(within(readRow).getByText('MCP / AI assistant')).toBeInTheDocument();
+  expect(within(readRow).queryByText('API (read and write)')).not.toBeInTheDocument();
+  expect(
+    within(readRow).queryByText('MCP / AI assistant (write tools available)'),
+  ).not.toBeInTheDocument();
+
+  expect(within(writeRow).getByText('API (read and write)')).toBeInTheDocument();
+  expect(within(writeRow).queryByText('API (read only)')).not.toBeInTheDocument();
+  expect(
+    within(writeRow).getByText('MCP / AI assistant (write tools available)'),
+  ).toBeInTheDocument();
+});
+
 test('a revoked token is labeled and has no revoke action', async () => {
   vi.mocked(getApiTokens).mockResolvedValue({
     tokens: [apiToken({ name: 'Old token', revoked_at: '2026-01-02T00:00:00Z' })],
