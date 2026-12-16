@@ -96,10 +96,68 @@ test('opens with a read-only preview showing counts, reasons and bounded ids', a
   expect(migrateFieldDefinitionValues).not.toHaveBeenCalled();
 });
 
+test('pluralises preview counts, confirmation and applied summary', async () => {
+  vi.mocked(previewFieldDefinitionMigration).mockResolvedValue(
+    preview({
+      total_values: 3,
+      migrated: 1,
+      dropped: 2,
+      sample_migrated_entity_ids: ['m1'],
+    }),
+  );
+  renderDialog();
+  expect(
+    await screen.findByText('3 values: 1 will be migrated, 2 will be dropped.'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('checkbox', {
+      name: 'I understand: 1 value will be migrated and 2 dropped. Dropped values stay on the old field.',
+    }),
+  ).toBeInTheDocument();
+
+  vi.mocked(migrateFieldDefinitionValues).mockResolvedValue({
+    new_definition: { ...OLD, id: 'new-1', label: 'Level (number)', key: 'level_v2' },
+    migrated: 1,
+    dropped: 2,
+    drop_reasons: { invalid_value: 2 },
+  });
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(applyButton());
+  expect(
+    await screen.findByText('Created "Level (number)": 1 value migrated, 2 dropped.'),
+  ).toBeInTheDocument();
+});
+
+test('uses singular preview copy when the only value is dropped', async () => {
+  vi.mocked(previewFieldDefinitionMigration).mockResolvedValue(
+    preview({
+      total_values: 1,
+      migrated: 0,
+      dropped: 1,
+      drop_reasons: { invalid_value: 1 },
+      sample_migrated_entity_ids: [],
+    }),
+  );
+  renderDialog();
+  expect(
+    await screen.findByText('1 value: 0 will be migrated, 1 will be dropped.'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('checkbox', {
+      name: 'I understand: 0 values will be migrated and 1 dropped. Dropped values stay on the old field.',
+    }),
+  ).toBeInTheDocument();
+});
+
 test('Apply needs the explicit confirmation, then applies the previewed mapping', async () => {
   const props = renderDialog();
   await screen.findByText(/5 values: 3 will be migrated/);
   expect(applyButton()).toBeDisabled();
+  expect(
+    screen.getByRole('checkbox', {
+      name: 'I understand: 3 values will be migrated and 2 dropped. Dropped values stay on the old field.',
+    }),
+  ).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('checkbox'));
   expect(applyButton()).toBeEnabled();

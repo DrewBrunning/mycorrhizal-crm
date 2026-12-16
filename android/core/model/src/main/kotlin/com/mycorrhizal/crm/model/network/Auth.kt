@@ -109,10 +109,10 @@ data class UserProfile(
 /**
  * GET /api/v1/auth/oidc/config — the one public, unauthenticated "what can a
  * client do here" surface: whether OIDC is enabled (+ a provider name hint,
- * unused by Android today — the SSO button is always shown), and whether
- * DISABLE_REGISTRATION is set server-side. RegisterScreen fetches this to
- * show a disabled notice up front instead of only finding out via the
- * eventual 403 on submit (Android testing feedback).
+ * unused by Android today), and whether DISABLE_REGISTRATION is set
+ * server-side. RegisterScreen fetches the registration flag; LoginScreen
+ * fetches `enabled` before offering SSO so a server without OIDC never opens
+ * the unregistered login route.
  */
 @JsonClass(generateAdapter = true)
 data class AuthConfig(
