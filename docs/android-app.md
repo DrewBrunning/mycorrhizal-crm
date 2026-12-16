@@ -268,6 +268,25 @@ points rather than offering actions that would fail (see
 - **Cached screens.** A screen served from the offline copy says **Showing saved data**, and a failed
   load offers **Retry**.
 
+## Offline use
+
+The app is online-first, with a saved copy for reading when the server cannot be reached:
+
+- **Contacts and circles** are kept in an encrypted offline mirror on the phone. When a load fails because there is no connection, the list and a contact's details come from that copy, marked **Showing saved data**, with **Retry** to fetch fresh data. A server error such as "not found" never falls back to the saved copy. The mirror is wiped when you log out or switch server profile.
+- **Notes, occasions and gifts** still need a connection in this release. Offline reading for them is designed in [ADR 0048](adrs/0048-android-offline-reads-notes-occasions-gifts.md) and planned for a later release.
+- **Calls and texts you log** wait in an offline queue and sync as new activities when the server is reachable. They stay queued if your session expires and sync once the same user signs back in. A different user signing in, or logging out yourself, clears them. An entry the server refuses for good, or that fails 20 times, stops blocking the queue, and **Settings → Tracking & notifications** shows how many could not sync.
+- Edits, deletes and everything else are online-only.
+
+## Markdown export, birthdays and assistants
+
+With a `v1.9.0` server or later:
+
+- A contact's **Export** menu has **Share as Markdown** and **Save as Markdown**: the same readable document as the web export, without private or secret details (see [Contacts](contacts.html#export-a-contact-as-markdown)).
+- The dashboard's upcoming birthdays and the birthday notifications come from the server, so they follow the [birthday filter](settings.html#birthday-reminders-birthday-filter) you set on the web. The app has no screen for changing the filter.
+- **Settings → Contacts & fields** can retire, restore, delete permanently and migrate custom fields, as on the web (see [Settings](settings.html#custom-field-names)).
+- **Settings → Account → Assistant activity** lists what AI assistants did over MCP (see [Settings](settings.html#assistant-activity)).
+- **Settings → Tracking & notifications** shows notification delivery health and **Re-enable** (see [Notifications](notifications.html#delivery-health)).
+
 ## Contact timeline
 
 A contact's page shows the **5 most recent** events of its merged timeline (activities, notes,

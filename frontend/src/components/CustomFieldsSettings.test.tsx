@@ -614,6 +614,7 @@ describe('breaking-change migration', () => {
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Migrate values' }));
     await screen.findByText(/values migrated, 1 dropped/);
+    expect(await screen.findByText('3 values migrated to "Pronouns".')).toBeInTheDocument();
     // Applied counts equal the previewed counts, and the list was refreshed.
     expect(vi.mocked(getFieldDefinitions).mock.calls.length).toBeGreaterThan(1);
 
@@ -623,6 +624,34 @@ describe('breaking-change migration', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Retire field' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Retire' }));
     await waitFor(() => expect(retireFieldDefinition).toHaveBeenCalledWith('def-1'));
+  });
+
+  test('uses singular migration copy when one value is migrated', async () => {
+    await refuseTypeChange();
+    vi.mocked(previewFieldDefinitionMigration).mockResolvedValue(previewOf(1, 0));
+    fireEvent.click(screen.getByRole('button', { name: 'Migrate to a new field' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review migration' }));
+    expect(
+      await screen.findByText('1 value: 1 will be migrated, 0 will be dropped.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'I understand: 1 value will be migrated and 0 dropped. Dropped values stay on the old field.',
+      }),
+    ).toBeInTheDocument();
+
+    vi.mocked(migrateFieldDefinitionValues).mockResolvedValue({
+      new_definition: definition({ id: 'new-1', key: 'pronouns_v2' }),
+      migrated: 1,
+      dropped: 0,
+      drop_reasons: {},
+    });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Migrate values' }));
+    expect(
+      await screen.findByText('Created "Pronouns": 1 value migrated, 0 dropped.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('1 value migrated to "Pronouns".')).toBeInTheDocument();
   });
 
   test('cancelling the define step writes nothing', async () => {

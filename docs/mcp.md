@@ -31,13 +31,26 @@ Create and revoke tokens under **Settings → API Tokens**. The endpoint runs be
 
 | Credential | Result |
 |---|---|
-| Full-scope API token as `Authorization: Bearer mycorrhizal_...` | accepted |
+| Full-scope API token as `Authorization: Bearer mycorrhizal_...` | accepted, read and write tools |
+| Token with the `mcp` scope only (**MCP / AI assistant** in the web token dialog) | accepted, read tools only; a write tool is refused |
 | A browser session (the `auth_token` cookie, or a session JWT as a bearer token) | accepted, exactly as on `/api/v1` — the cookie takes precedence over an `Authorization` header when both are sent |
 | CardDAV-scoped API token | rejected, `403` |
 | HTTP Basic credential | rejected, `401` (the header must start with `Bearer `) |
 | No credential, or an expired/revoked token | rejected, `401` |
 
-An MCP client should use a dedicated full-scope API token so it can be revoked on its own.
+Give each MCP client its own token so it can be revoked on its own.
+
+### Connecting an assistant
+
+1. In **Settings → App passwords & API tokens**, create a token. For a read-only assistant choose
+   **MCP / AI assistant**. For an assistant that may also create and update contacts, notes and
+   activities, choose **Full access (legacy)**: it is the preset that carries both `mcp` and `api:write`.
+   The Android token screens label an MCP-only token **MCP (read only)** and say when a
+   full-access token lets an assistant make changes.
+2. Copy the token (it is shown once) into your assistant's MCP settings, with the endpoint
+   `https://<your-instance>/mcp`.
+3. Check what it does under **Settings → Assistant activity** (see [Call history](#call-history) and
+   [Settings](settings.html#assistant-activity)). Revoke the token to cut the assistant off.
 
 ## Tools
 
@@ -95,7 +108,8 @@ none is planned for this surface.
   unassigned note); `update_note` is a full replacement, so an omitted `contact_id` unlinks the note, as
   `PUT` does. `create_activity` links the contacts in `contact_ids`; on `update_activity` an omitted
   `description`, `location`, `end_date`, `type` or `contact_ids` keeps the stored value, `""` clears
-  `description`/`location`/`end_date`/`type` and `[]` unlinks every contact. A contact, note or
+  `description`/`location`/`end_date`/`type` and `[]` unlinks every contact. `create_note` and `update_note` return a flat note object (`id`, `contact_id`, `content`, `date`, `uuid`,
+  `revision`, `created_at`, `updated_at`), not the embedded-contact REST model. A contact, note or
   activity id that is not yours is "not found". Notes and activities have no private/secret tier, so
   there is nothing to withhold or preserve; free text (note content, titles, descriptions) is never
   stored in the call history. Images and attachments are not available over MCP.

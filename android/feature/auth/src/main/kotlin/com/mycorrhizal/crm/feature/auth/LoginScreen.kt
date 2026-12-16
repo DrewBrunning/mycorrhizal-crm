@@ -404,8 +404,17 @@ fun LoginScreenContent(
 
                 // #1760: a disabled button says what enables it — visible helper
                 // text under it and the same sentence as its TalkBack state.
-                val ssoEnabled = serverUrl.isNotBlank()
-                val ssoHint = stringResource(R.string.login_sso_disabled_hint)
+                // #3747: a non-blank URL is not enough; the server's OIDC config
+                // must advertise SSO.
+                val hasServerUrl = serverUrl.isNotBlank()
+                val ssoEnabled = hasServerUrl && uiState.ssoEnabled
+                val ssoHint = stringResource(
+                    if (hasServerUrl) {
+                        R.string.login_sso_not_configured_hint
+                    } else {
+                        R.string.login_sso_disabled_hint
+                    }
+                )
                 TextButton(
                     onClick = { onSignInWithSso(serverUrl) },
                     enabled = ssoEnabled,
