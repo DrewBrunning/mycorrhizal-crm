@@ -73,6 +73,10 @@ type auditLogger struct {
 	sync    bool
 	wg      sync.WaitGroup
 	chainMu sync.Mutex
+	// guarded is set while GuardedAuditDelete holds chainMu across a caller's
+	// transaction. A synchronous recorder (tests) can append from inside that
+	// transaction on the same goroutine, so it must not re-take chainMu.
+	guarded atomic.Bool
 	failed  atomic.Int64
 	// deleting holds the ids of users a hard delete is in progress for
 	// (issue #1693); see NoteUserDeletion.
@@ -233,8 +237,10 @@ func withPriorityWrites(db *gorm.DB) *gorm.DB {
 // persist appends one event to the hash chain. The chain append (read previous
 // row's hash, compute this row's, insert) is serialized on chainMu.
 func (a *auditLogger) persist(db *gorm.DB, entityType, entityID, operation string, userID uint, snapshotJSON string) {
-	a.chainMu.Lock()
-	defer a.chainMu.Unlock()
+	if !a.sync || !a.guarded.Load() {
+		a.chainMu.Lock()
+		defer a.chainMu.Unlock()
+	}
 
 	event := AuditEvent{
 		EntityType:     entityType,

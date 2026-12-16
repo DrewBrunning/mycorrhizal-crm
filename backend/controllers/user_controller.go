@@ -1266,7 +1266,7 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 	}
 
 	flushAuditBeforeUserDelete(db, userID)
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = deleteUserWithAuditChain(db, func(tx *gorm.DB) error {
 		if promoteUser != nil {
 			if err := tx.Model(&models.User{}).Where("id = ?", promoteUser.ID).Update("is_admin", true).Error; err != nil {
 				return err // # pragma: no cover — DB failure; the caller is already loaded and promoteUser was just validated against a live query, so isolating just this Update needs a fault a table-drop can't express
@@ -1279,8 +1279,6 @@ func DeleteOwnAccount(c *gin.Context, cfg *config.Config) {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("delete account").WithError(err))
 		return
 	}
-
-	relinkAuditChainAfterUserDelete(db, userID)
 
 	// Remove the user's attachment files after the transaction committed
 	// (file deletion can't be rolled back) — mirrors DeleteUser.

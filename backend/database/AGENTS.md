@@ -20,7 +20,11 @@ the supported upgrade floor, and the schema artifacts.
 - **A `.down.sql` that deletes `audit_events` rows breaks the global audit hash chain** (000099
   discards `retire` rows). `MigrateDown` has no post-step hook, so run `make audit-backfill`
   (`models.RecomputeAuditChain`) right after `make migrate-down` for such a migration, or the next
-  integrity pass raises a false `db.integrity_check_failed`.
+  integrity pass raises a false `db.integrity_check_failed`. Server start no longer re-hashes
+  already-hashed audit rows (issue #3744): it hashes only rows with no hash. A real break is logged,
+  recorded as a `system_events` row (`component=audit_chain`) and reported by the integrity check
+  until an operator inspects it (`make audit-verify`) and then repairs it with `make audit-backfill`
+  — that command is the only thing that rewrites hashed rows.
 - `_txlock=immediate` in the DSN is load-bearing (backend trap #9). Do not remove it.
 
 ## Production data and the upgrade floor

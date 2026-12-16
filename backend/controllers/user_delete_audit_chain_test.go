@@ -99,3 +99,33 @@ func TestDeleteOwnAccount_KeepsAuditChainValid(t *testing.T) {
 
 	assertChainIntactAfterUserDelete(t, db, target, ids)
 }
+
+// Issue #3744: deleting a user on an already-broken chain must not launder the
+// earlier break.
+func TestDeleteUser_BrokenChainNotLaundered(t *testing.T) {
+	gin.SetMode(gin.ReleaseMode)
+	db := dbtest.New(t)
+	models.DisableAudit(db)
+	admin := seedCascadeUser(t, db, "brk-admin")
+	target := seedCascadeUser(t, db, "brk-target")
+	bystander := seedCascadeUser(t, db, "brk-bystander")
+	seedInterleavedAuditChain(t, db, []models.User{admin, bystander}, target)
+
+	var victim models.AuditEvent
+	require.NoError(t, db.Where("user_id = ?", bystander.ID).Order("id desc").First(&victim).Error)
+	require.NoError(t, db.Exec("DROP TRIGGER IF EXISTS audit_events_no_update").Error)
+	require.NoError(t, db.Exec("UPDATE audit_events SET entity_id = 'tampered' WHERE id = ?", victim.ID).Error)
+	require.NoError(t, db.Exec("CREATE TRIGGER audit_events_no_update BEFORE UPDATE ON audit_events BEGIN SELECT RAISE(ABORT, 'audit_events is append-only: UPDATE is not allowed'); END").Error)
+
+	router := gin.New()
+	router.Use(func(c *gin.Context) { c.Set("db", db); c.Set("userID", admin.ID); c.Next() })
+	router.DELETE("/users/:id", DeleteUser)
+	req, _ := http.NewRequest("DELETE", "/users/"+strconv.FormatUint(uint64(target.ID), 10), nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	gaps, err := models.VerifyAuditChain(db)
+	require.NoError(t, err)
+	require.NotEmpty(t, gaps, "the user delete must not erase an earlier tamper")
+}

@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"testing"
@@ -286,4 +287,123 @@ func TestAuditChain_ClosedDBErrors(t *testing.T) {
 
 	err = RecomputeAuditChain(db)
 	require.ErrorContains(t, err, "sql: database is closed")
+}
+
+// tamperAuditRow edits a hashed row the way an attacker with raw DB access
+// would: drop the immutability trigger, edit, restore the trigger.
+func tamperAuditRow(t *testing.T, db *gorm.DB, id uint) {
+	t.Helper()
+	require.NoError(t, db.Exec("DROP TRIGGER IF EXISTS audit_events_no_update").Error)
+	require.NoError(t, db.Exec("UPDATE audit_events SET entity_id = 'tampered' WHERE id = ?", id).Error)
+	require.NoError(t, db.Exec("CREATE TRIGGER audit_events_no_update BEFORE UPDATE ON audit_events BEGIN SELECT RAISE(ABORT, 'audit_events is append-only: UPDATE is not allowed'); END").Error)
+}
+
+func chainRowHashes(t *testing.T, db *gorm.DB) []string {
+	t.Helper()
+	var hs []string
+	require.NoError(t, db.Model(&AuditEvent{}).Order("id asc").Pluck("hash", &hs).Error)
+	return hs
+}
+
+// Issue #3744: the startup path must not erase a tampered hashed row.
+func TestBackfillAuditChain_PreservesTamperEvidence(t *testing.T) {
+	db, user := newChainTestDB(t)
+	for i := 0; i < 4; i++ {
+		RecordAuditEvent(db, AuditEntityAuth, "alice", AuditOpLogin, user.ID)
+	}
+	var ev AuditEvent
+	require.NoError(t, db.Order("id asc").Offset(1).First(&ev).Error)
+	tamperAuditRow(t, db, ev.ID)
+	before := chainRowHashes(t, db)
+
+	gap, err := BackfillAuditChain(db)
+	require.NoError(t, err)
+	require.NotNil(t, gap)
+	assert.Equal(t, ev.ID, gap.EventID)
+	assert.Equal(t, before, chainRowHashes(t, db), "no hash may be rewritten")
+
+	gaps, err := VerifyAuditChain(db)
+	require.NoError(t, err)
+	require.Len(t, gaps, 1)
+	assert.Equal(t, ev.ID, gaps[0].EventID)
+}
+
+func TestBackfillAuditChain_HashesEmptyRowsAfterValidPrefix(t *testing.T) {
+	db, user := newChainTestDB(t)
+	RecordAuditEvent(db, AuditEntityAuth, "alice", AuditOpLogin, user.ID)
+	RecordAuditEvent(db, AuditEntityAuth, "alice", AuditOpLogin, user.ID)
+	prefix := chainRowHashes(t, db)
+	require.NoError(t, db.Create(&AuditEvent{EntityType: AuditEntityNote, EntityID: "1", Operation: AuditOpDelete, UserID: user.ID, BeforeSnapshot: "{}"}).Error)
+
+	gap, err := BackfillAuditChain(db)
+	require.NoError(t, err)
+	assert.Nil(t, gap)
+	after := chainRowHashes(t, db)
+	require.Len(t, after, 3)
+	assert.Equal(t, prefix, after[:2], "the already-hashed prefix is untouched")
+	gaps, err := VerifyAuditChain(db)
+	require.NoError(t, err)
+	assert.Empty(t, gaps)
+}
+
+func TestBackfillAuditChain_IntactChainWritesNothing(t *testing.T) {
+	db, user := newChainTestDB(t)
+	for i := 0; i < 3; i++ {
+		RecordAuditEvent(db, AuditEntityAuth, "alice", AuditOpLogin, user.ID)
+	}
+	var updates int
+	require.NoError(t, db.Callback().Update().Before("gorm:update").Register("count_updates", func(*gorm.DB) { updates++ }))
+	gap, err := BackfillAuditChain(db)
+	require.NoError(t, err)
+	assert.Nil(t, gap)
+	assert.Zero(t, updates, "a second start on an intact chain must not write")
+}
+
+func TestGuardedAuditDelete_IntactRelinks(t *testing.T) {
+	db, user := newChainTestDB(t)
+	for i := 0; i < 3; i++ {
+		RecordAuditEvent(db, AuditEntityAuth, "alice", AuditOpLogin, user.ID)
+	}
+	gap, err := GuardedAuditDelete(db, func(tx *gorm.DB) error {
+		return tx.Exec("DELETE FROM audit_events WHERE id = (SELECT MIN(id) FROM audit_events)").Error
+	})
+	require.NoError(t, err)
+	assert.Nil(t, gap)
+	gaps, err := VerifyAuditChain(db)
+	require.NoError(t, err)
+	assert.Empty(t, gaps)
+}
+
+func TestGuardedAuditDelete_BrokenChainKeepsGap(t *testing.T) {
+	db, user := newChainTestDB(t)
+	for i := 0; i < 5; i++ {
+		RecordAuditEvent(db, AuditEntityAuth, "alice", AuditOpLogin, user.ID)
+	}
+	var ev AuditEvent
+	require.NoError(t, db.Order("id asc").Offset(3).First(&ev).Error)
+	tamperAuditRow(t, db, ev.ID)
+
+	gap, err := GuardedAuditDelete(db, func(tx *gorm.DB) error {
+		return tx.Exec("DELETE FROM audit_events WHERE id = (SELECT MIN(id) FROM audit_events)").Error
+	})
+	require.NoError(t, err)
+	require.NotNil(t, gap)
+	assert.Equal(t, ev.ID, gap.EventID)
+	assert.Equal(t, 4, chainEventCount(t, db), "the sanctioned delete still happens")
+	gaps, err := VerifyAuditChain(db)
+	require.NoError(t, err)
+	require.NotEmpty(t, gaps, "the delete must not launder the earlier break")
+}
+
+func TestReportAuditChainGap_RecordsSystemEvent(t *testing.T) {
+	db, _ := newChainTestDB(t)
+	ReportAuditChainGap(context.Background(), db, nil, "startup")
+	var n int64
+	require.NoError(t, db.Model(&SystemEvent{}).Where("component = ?", "audit_chain").Count(&n).Error)
+	assert.Zero(t, n)
+	ReportAuditChainGap(context.Background(), db, &AuditChainGap{EventID: 7, Message: "boom"}, "startup")
+	var ev SystemEvent
+	require.NoError(t, db.Where("component = ?", "audit_chain").First(&ev).Error)
+	assert.Equal(t, "startup", ev.Operation)
+	assert.Contains(t, ev.Detail, "7")
 }
