@@ -75,7 +75,8 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 # base image ships, for CVE-2026-140044 -- caught by the v1.8.1 publish scan on
 # the all-in-one image, which ships the same package. r32 is in the same
 # alpine/v3.24/main index and upgrades busybox, busybox-binsh and ssl_client.
-RUN apk add --no-cache ca-certificates=20261020-r0 tzdata=2026f-r0 shadow=4.20.4-r0 su-exec=0.3-r0 libc6-compat=1.1.0-r4 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0 busybox=1.37.0-r32
+# 2026-12-16 (alpine-pin-bump, automated): busybox 1.37.0-r32 -> 1.37.0-r34. Alpine pruned the old version from the index.
+RUN apk add --no-cache ca-certificates=20261020-r0 tzdata=2026f-r0 shadow=4.20.4-r0 su-exec=0.3-r0 libc6-compat=1.1.0-r4 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0 busybox=1.37.0-r34
 
 WORKDIR /app
 
