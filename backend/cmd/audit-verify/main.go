@@ -1,5 +1,5 @@
 // Command audit-verify checks the tamper-evident audit hash chain (issue #381,
-// ASVS V7.3) and reports the first gap. Read-only — it never repairs anything.
+// ASVS V7.3) and reports the first gap. Read-only — it never repairs anything and never migrates the file: it arms at-rest encryption like cmd/doctor and refuses a schema-version mismatch (issue #3731).
 // Exit status 0 means the chain is intact; 1 means a gap was found (a row was
 // edited, deleted, inserted, or reordered after recording, or the chain
 // backfill has not run yet — see `make audit-backfill`); 2 means the check
@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"os"
 
-	"mycorrhizal/database"
+	"gorm.io/gorm"
+
+	"mycorrhizal/internal/auditcli"
 	"mycorrhizal/models"
 )
 
@@ -29,11 +31,12 @@ func dbPath() string {
 // code (0 intact / 1 gap / 2 check failed). Split out of main so the exit
 // paths are covered by tests.
 func run(path string) int {
-	db, err := database.InitDB(path)
+	db, err := auditcli.Open(path)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to open database %s: %v\n", path, err)
 		return 1
 	}
+	defer closeDB(db)
 
 	gaps, err := models.VerifyAuditChain(db)
 	if err != nil {
@@ -51,4 +54,10 @@ func run(path string) int {
 
 func main() {
 	os.Exit(run(dbPath()))
+}
+
+func closeDB(db *gorm.DB) {
+	if s, err := db.DB(); err == nil {
+		_ = s.Close()
+	}
 }

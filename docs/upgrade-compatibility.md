@@ -366,7 +366,7 @@ the real instance; nothing leaves the maintainer's machine:
 
 1. Take a backup of the live instance (`docs/deployment.md`), copy it to a scratch directory.
 2. `cd backend && SQLITE_DB_PATH=<copy> go run ./cmd/doctor` - must report OK on the copy *before* the migration.
-3. Run the candidate against the copy (`make migrate-up` with `SQLITE_DB_PATH` pointing at it, or boot the candidate image over it) and re-run `go run ./cmd/doctor` plus `go run ./cmd/audit-verify`.
+3. Run the candidate against the copy (`make migrate-up` with `SQLITE_DB_PATH` pointing at it, or boot the candidate image over it) and re-run `go run ./cmd/doctor` plus `go run ./cmd/audit-verify` (both need the server's `JWT_SECRET_KEY`/`DATA_ENCRYPTION_KEY` to read encrypted rows, never migrate, and refuse a schema-version mismatch — so run them from the candidate release's checkout, after the migration).
 4. Record the doctor output and the migration step timings in the release PR, and tick the rehearsal in the manual-gates ledger issue. A finding blocks the release until it is understood.
 
 ## Document consistency
