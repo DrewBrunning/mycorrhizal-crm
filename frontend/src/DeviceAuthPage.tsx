@@ -2,10 +2,10 @@ import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material'
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
-import type { ApiTokenAccessScope } from './api/apiTokens';
 import { type DeviceAuthPending, decideDeviceAuth, verifyDeviceAuth } from './api/deviceAuth';
 import { getTwoFactorStatus } from './api/users';
 import Surface from './components/Surface';
+import { apiTokenScopeLabelKeys } from './utils/apiTokenScopeLabels';
 import { getErrorMessage } from './utils/errorHandler';
 
 type Outcome = 'approved' | 'denied';
@@ -15,14 +15,6 @@ export function formatUserCode(raw: string): string {
   const letters = raw.toUpperCase().replace(/[^A-Z]/g, '');
   return letters.length === 8 ? `${letters.slice(0, 4)}-${letters.slice(4)}` : letters;
 }
-
-const SCOPE_LABEL_KEYS: Record<ApiTokenAccessScope, string> = {
-  carddav: 'apiTokens.createDialog.scopeCardDAV',
-  caldav: 'apiTokens.createDialog.scopeCalDAV',
-  'api:read': 'apiTokens.createDialog.scopeAPI',
-  'api:write': 'apiTokens.createDialog.scopeAPI',
-  mcp: 'apiTokens.createDialog.scopeMCP',
-};
 
 /**
  * The web approval screen for RFC 8628 device authorization (issue #3440).
@@ -119,7 +111,7 @@ export default function DeviceAuthPage() {
             <Box>
               <Typography>{t('deviceAuth.access')}</Typography>
               <Box component="ul" sx={{ my: 0.5 }}>
-                {[...new Set(pending.scopes.map((s) => SCOPE_LABEL_KEYS[s]))].map((key) => (
+                {apiTokenScopeLabelKeys(pending.scopes).map((key) => (
                   <li key={key}>{t(key)}</li>
                 ))}
               </Box>

@@ -2544,7 +2544,10 @@
       "scopeCalDAV": "Kalender (CalDAV)",
       "scopeBoth": "Kontakte + Kalender",
       "scopeAPI": "API / Automatisierung",
+      "scopeAPIRead": "API (nur lesen)",
+      "scopeAPIWrite": "API (lesen und schreiben)",
       "scopeMCP": "MCP / KI-Assistent",
+      "scopeMCPWrite": "MCP / KI-Assistent (Schreibwerkzeuge verfügbar)",
       "scopeHelp": {
         "full": "Alle Berechtigungen. Die Verwaltung von Anmeldedaten und Identität erfordert weiterhin eine interaktive Sitzung.",
         "contacts": "Kontakte nur über CardDAV lesen und schreiben.",
