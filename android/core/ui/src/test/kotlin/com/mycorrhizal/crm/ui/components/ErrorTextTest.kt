@@ -110,6 +110,44 @@ class ErrorTextTest {
     }
 
     @Test
+    fun `password reentry uses token wording for notification tokens and password wording for subscriptions`() {
+        val reason = ErrorReason(
+            ErrorReasonCode.INTEGRATION_PASSWORD_REENTRY_REQUIRED,
+            emptyMap()
+        )
+        val rendered = renderAll(
+            listOf(
+                ApiError.Client(
+                    400,
+                    SERVER,
+                    reason,
+                    details = mapOf("field" to "ntfy_token")
+                ),
+                ApiError.Client(
+                    400,
+                    SERVER,
+                    reason,
+                    details = mapOf("field" to "gotify_token")
+                ),
+                ApiError.Client(
+                    400,
+                    SERVER,
+                    reason,
+                    details = mapOf("field" to "password")
+                )
+            )
+        )
+        assertEquals(
+            listOf(
+                "re-enter the token when changing the server",
+                "re-enter the token when changing the server",
+                "re-enter the password when changing the server"
+            ),
+            rendered
+        )
+    }
+
+    @Test
     fun `the account lockout code without retry_after falls back to the server message`() {
         val error = ApiError.Client(
             429,

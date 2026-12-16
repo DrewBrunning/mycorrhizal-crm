@@ -1018,6 +1018,7 @@
     <string name="settings_notifications_ntfy_token">Token di accesso ntfy</string>
     <string name="settings_notifications_ntfy_token_hint_new">Facoltativo. Serve solo se il tuo server ntfy richiede l\'autenticazione per pubblicare.</string>
     <string name="settings_notifications_ntfy_token_hint_existing">Un token è già salvato. Lascia il campo vuoto per mantenerlo.</string>
+    <string name="settings_notifications_token_hint_url_changed">L\'URL del server è cambiata. Reinserisci il token durante il salvataggio.</string>
     <string name="settings_notifications_ntfy_token_hint_removing">Il token salvato verrà rimosso al salvataggio.</string>
     <string name="settings_notifications_ntfy_token_remove">Rimuovi token</string>
     <string name="settings_notifications_gotify">Gotify</string>
@@ -3747,6 +3748,7 @@
     <string name="error_reason_integration_request_invalid">Convalida della richiesta non riuscita</string>
     <string name="error_reason_integration_id_invalid">Deve essere un numero intero positivo</string>
     <string name="error_reason_integration_password_reentry_required">Reinserisci la password quando cambi il server</string>
+    <string name="error_reason_integration_token_reentry_required">Reinserisci il token quando cambi il server</string>
     <string name="error_reason_integration_webhook_limit">Raggiunto il massimo di 20 webhook per utente</string>
     <string name="error_reason_calendar_subscription_limit">Raggiunto il massimo di 10 iscrizioni al calendario per utente</string>
     <string name="error_reason_calendar_url_scheme_invalid">Deve essere un URL http, https o webcal</string>

@@ -1018,6 +1018,7 @@
     <string name="settings_notifications_ntfy_token">Jeton d\'accès ntfy</string>
     <string name="settings_notifications_ntfy_token_hint_new">Facultatif. Nécessaire uniquement si votre serveur ntfy exige une authentification pour publier.</string>
     <string name="settings_notifications_ntfy_token_hint_existing">Un jeton est déjà enregistré. Laissez le champ vide pour le conserver.</string>
+    <string name="settings_notifications_token_hint_url_changed">L\'URL du serveur a changé. Saisissez à nouveau le jeton lors de l\'enregistrement.</string>
     <string name="settings_notifications_ntfy_token_hint_removing">Le jeton enregistré sera supprimé à l\'enregistrement.</string>
     <string name="settings_notifications_ntfy_token_remove">Supprimer le jeton</string>
     <string name="settings_notifications_gotify">Gotify</string>
@@ -3749,6 +3750,7 @@
     <string name="error_reason_integration_request_invalid">Échec de la validation de la requête</string>
     <string name="error_reason_integration_id_invalid">Doit être un entier positif</string>
     <string name="error_reason_integration_password_reentry_required">Saisissez à nouveau le mot de passe lorsque vous changez de serveur</string>
+    <string name="error_reason_integration_token_reentry_required">Saisissez à nouveau le jeton lorsque vous changez de serveur</string>
     <string name="error_reason_integration_webhook_limit">Le maximum de 20 webhooks par utilisateur est atteint</string>
     <string name="error_reason_calendar_subscription_limit">Le maximum de 10 abonnements de calendrier par utilisateur est atteint</string>
     <string name="error_reason_calendar_url_scheme_invalid">Doit être une URL http, https ou webcal</string>
