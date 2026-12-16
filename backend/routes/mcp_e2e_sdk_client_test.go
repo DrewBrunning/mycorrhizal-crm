@@ -317,7 +317,7 @@ func e2eNum(m map[string]any, key string) (int64, bool) {
 }
 
 // e2eID reads a numeric id. The contact and activity records use "id"; the
-// note record is the bare gorm model and uses "ID" (the REST shape).
+// note record is a lower-case DTO since #3743 (the helper still tolerates "ID").
 func e2eID(t *testing.T, m map[string]any, key string) uint {
 	t.Helper()
 	n, ok := e2eNum(m, key)

@@ -1,0 +1,1 @@
+- **A device sign-in link keeps its code through login** ([#3748](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3748)): after signing in, the browser returns to the device approval page with the code filled in, including through two-factor and passkey or single sign-on login.

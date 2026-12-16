@@ -2,6 +2,7 @@ package com.mycorrhizal.crm.feature.contacts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.backup.BundleBackupReminder
 import com.mycorrhizal.crm.domain.repository.ActivityRepository
 import com.mycorrhizal.crm.domain.repository.AuthRepository
@@ -26,6 +27,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -140,7 +144,8 @@ class DashboardViewModel @Inject constructor(
     private val apiClient: ApiClient,
     private val authRepository: AuthRepository,
     private val bundleBackupRepository: BundleBackupRepository,
-    private val activityRepository: ActivityRepository
+    private val activityRepository: ActivityRepository,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     /** Epoch-millis clock; overridable so tests can pin "now" for the 30-day rule. */
@@ -151,9 +156,20 @@ class DashboardViewModel @Inject constructor(
 
     /** The in-flight load, so a retry tapped twice can't fire two overlapping fetches. */
     private var loadJob: Job? = null
+    private var occasionsJob: Job? = null
 
     init {
         load()
+        // Issue #3745: the dashboard is account-scoped state. When the active profile changes,
+        // drop the previous account's data (and any in-flight responses for it) and refetch
+        // from the new server.
+        viewModelScope.launch {
+            sessionManager.observeActiveProfile()
+                .map { it?.id }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { onActiveProfileChanged() }
+        }
         viewModelScope.launch {
             bundleBackupRepository.observeStatus().collect { status ->
                 _uiState.update {
@@ -168,6 +184,13 @@ class DashboardViewModel @Inject constructor(
                 _uiState.update { it.copy(dateFormat = session.dateFormat) }
             }
         }
+    }
+
+    private fun onActiveProfileChanged() {
+        loadJob?.cancel()
+        occasionsJob?.cancel()
+        _uiState.value = DashboardUiState()
+        load()
     }
 
     fun load() {
@@ -219,7 +242,7 @@ class DashboardViewModel @Inject constructor(
 
     private fun loadOccasions() {
         val days = _uiState.value.occasionsDays
-        viewModelScope.launch {
+        occasionsJob = viewModelScope.launch {
             apiClient.getUpcomingOccasions(days).foldApiError(
                 onSuccess = { response ->
                     _uiState.update {

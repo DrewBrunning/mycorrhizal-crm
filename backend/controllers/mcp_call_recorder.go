@@ -304,6 +304,11 @@ func maskMCPResponse(out any) mcpMasked {
 			if id, ok := maskID(v); ok {
 				summary["id"] = id
 			}
+		case k == "contact_id":
+			// A null contact_id (an unassigned note) records nothing.
+			if id, ok := maskID(v); ok && trimmed != "null" {
+				summary["contact_id"] = id
+			}
 		case k == "contact" && strings.HasPrefix(trimmed, "{"):
 			var inner struct {
 				ID json.RawMessage `json:"id"`

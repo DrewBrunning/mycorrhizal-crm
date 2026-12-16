@@ -131,6 +131,26 @@ test('shows the code to compare with the device and the access it asks for', asy
   expect(items).toHaveLength(2);
 });
 
+test('shows a read-only request as read-only and without MCP write tools (issue #3735)', async () => {
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('post', '/device-auth/verify', { ...pending, scopes: ['mcp', 'api:read'] });
+  renderPage();
+
+  await lookUp();
+  const items = screen.getAllByRole('listitem').map((li) => li.textContent);
+  expect(items).toEqual(['API (read only)', 'MCP / AI assistant']);
+});
+
+test('shows a write request as read and write with MCP write tools available (issue #3735)', async () => {
+  mockApi('get', '/users/2fa/status', { enabled: false });
+  mockApi('post', '/device-auth/verify', { ...pending, scopes: ['mcp', 'api:read', 'api:write'] });
+  renderPage();
+
+  await lookUp();
+  const items = screen.getAllByRole('listitem').map((li) => li.textContent);
+  expect(items).toEqual(['API (read and write)', 'MCP / AI assistant (write tools available)']);
+});
+
 test('formatUserCode normalises a typed code to the device format', () => {
   expect(formatUserCode('wdjb mjht')).toBe('WDJB-MJHT');
   expect(formatUserCode('WDJB-MJHT')).toBe('WDJB-MJHT');

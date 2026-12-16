@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTextInput
 import com.mycorrhizal.crm.data.passkey.PasskeyIssue
 import com.mycorrhizal.crm.data.passkey.SecondFactorPrompt
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import java.net.UnknownHostException
 import org.junit.Assert.assertEquals
@@ -32,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -297,12 +299,66 @@ class LoginScreenTest {
             )
     }
 
+    // Issue #3747: a typed URL alone no longer enables SSO; the server must
+    // advertise OIDC via /auth/oidc/config.
     @Test
-    fun `entering a server url enables sso and drops the hint`() {
-        setContent()
+    fun `a server without oidc disables sso and explains why`() {
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                ssoEnabled = false
+            )
+        )
+        composeTestRule.onNodeWithText("Sign in with SSO").performScrollTo().assertIsNotEnabled()
+        composeTestRule.onNodeWithText(
+            "This server doesn't have single sign-on set up"
+        ).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sign in with SSO")
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.StateDescription,
+                    "This server doesn't have single sign-on set up"
+                )
+            )
+        composeTestRule.onNodeWithText("Enter a server URL to use SSO").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun `the no-sso reason is shown in German`() {
+        val reason = RuntimeEnvironment.getApplication()
+            .getString(R.string.login_sso_not_configured_hint)
+        setContent(
+            uiState = LoginUiState(
+                serverUrl = "https://crm.example.com",
+                ssoEnabled = false
+            )
+        )
+        composeTestRule.onNodeWithText(reason).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `a server with oidc enabled enables sso and drops the hints`() {
+        var state by mutableStateOf(LoginUiState())
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                LoginScreenContent(
+                    uiState = state,
+                    onServerUrlChange = { value ->
+                        state = state.copy(serverUrl = value, ssoEnabled = true)
+                    },
+                    onModeChange = {},
+                    onSubmit = { _, _, _, _ -> }
+                )
+            }
+        }
         composeTestRule.onNodeWithText("Server URL").performTextInput("https://crm.example.com")
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Sign in with SSO").performScrollTo().assertIsEnabled()
         composeTestRule.onNodeWithText("Enter a server URL to use SSO").assertDoesNotExist()
+        composeTestRule.onNodeWithText(
+            "This server doesn't have single sign-on set up"
+        ).assertDoesNotExist()
     }
 
     @Test
@@ -311,7 +367,10 @@ class LoginScreenTest {
         composeTestRule.setContent {
             MycorrhizalTheme {
                 LoginScreenContent(
-                    uiState = LoginUiState(serverUrl = "https://crm.example.com"),
+                    uiState = LoginUiState(
+                        serverUrl = "https://crm.example.com",
+                        ssoEnabled = true
+                    ),
                     onServerUrlChange = {},
                     onModeChange = {},
                     onSubmit = { _, _, _, _ -> },

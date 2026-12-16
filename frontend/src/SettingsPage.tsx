@@ -101,6 +101,7 @@ import {
   type TimeFormat,
   useTimeFormat,
 } from './timeFormat';
+import { apiTokenScopeLabelKeys } from './utils/apiTokenScopeLabels';
 import { getErrorMessageOr } from './utils/errorHandler';
 
 export default function SettingsPage() {
@@ -198,20 +199,6 @@ export default function SettingsPage() {
       void navigator.clipboard.writeText(createdToken.token);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
-  const scopeLabel = (scope: ApiTokenAccessScope) => {
-    switch (scope) {
-      case 'carddav':
-        return t('apiTokens.createDialog.scopeCardDAV');
-      case 'caldav':
-        return t('apiTokens.createDialog.scopeCalDAV');
-      case 'api:read':
-      case 'api:write':
-        return t('apiTokens.createDialog.scopeAPI');
-      case 'mcp':
-        return t('apiTokens.createDialog.scopeMCP');
     }
   };
 
@@ -857,8 +844,8 @@ export default function SettingsPage() {
                         </TableCell>
                         <TableCell>
                           <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
-                            {[...new Set(tokenScopes(token).map(scopeLabel))].map((label) => (
-                              <Chip key={label} label={label} size="small" variant="outlined" />
+                            {apiTokenScopeLabelKeys(tokenScopes(token)).map((key) => (
+                              <Chip key={key} label={t(key)} size="small" variant="outlined" />
                             ))}
                           </Stack>
                         </TableCell>
