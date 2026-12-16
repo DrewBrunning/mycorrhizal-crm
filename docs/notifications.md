@@ -63,7 +63,7 @@ A registration can lapse — if you clear site data, or the browser's push servi
 
 - **Working** — the last delivery went out, or fewer than three runs in a row have failed.
 - **Failing** — three or more daily runs in a row failed. The reason is one of: the service rejected the credentials, the address no longer exists, the service is rate limiting or erroring, the request was rejected, the service could not be reached, the address is blocked by the server's outbound policy, or the channel is not fully configured. One run counts once however many reminders it carried, and one success resets the count.
-- **Disabled** — the channel was switched off after repeated failures (see below). Reminders are no longer sent through it until you press **Re-enable**, which clears the state and sends a test notification right away; a failing test is reported and starts a fresh count.
+- **Disabled** — the channel was switched off after repeated failures (see below). Reminders are no longer sent through it until you press **Re-enable**, which clears the state and sends a test notification right away; a failing test is reported with the same translated reason class as the health row and starts a fresh count.
 
 Fixing a channel's settings also brings it back. Saving a new ntfy URL, topic or token, or a new Gotify URL or token, clears that channel's failure count and any automatic disable, so reminders resume without a separate **Re-enable**.
 
@@ -83,7 +83,7 @@ Each delivery attempt is also recorded (status and a bounded error, no message b
 
 ## Testing a channel
 
-Each configured channel has a **Send test notification** button. It delivers immediately, without waiting for the daily run and without touching reminder delivery state, and reports the server's actual reason on failure rather than failing quietly — which is the fastest way to find a wrong URL, a bad token, or a blocked address.
+Each configured channel has a **Send test notification** button. It delivers immediately, without waiting for the daily run and without touching reminder delivery state, and on failure shows a translated reason class (the same vocabulary as Delivery health) rather than failing quietly — which is the fastest way to find a wrong URL, a bad token, or a blocked address. The server's raw network diagnostic stays in the server log.
 
 ## Private addresses and `WEBHOOK_BLOCK_PRIVATE_URLS`
 
@@ -98,6 +98,6 @@ The same setting also governs outgoing webhooks. The settings screen warns when 
 
 - **Nothing at all, on any channel.** Check `REMINDER_TIME` and `REMINDER_TIMEZONE` — the run happens once a day at that time, in that timezone, and the default is `06:00 UTC`, which may be the middle of your night.
 - **Email only.** Confirm your account has an email address, and that the reminder has **Send email notification** ticked. Reminders do not email by default.
-- **ntfy or Gotify only.** Use **Send test notification** — it surfaces the server's reason. A private-address target with `WEBHOOK_BLOCK_PRIVATE_URLS=true` is the common one.
+- **ntfy or Gotify only.** Use **Send test notification** — it shows the translated reason class. A private-address target with `WEBHOOK_BLOCK_PRIVATE_URLS=true` is the common one (shown as blocked by the server's outbound policy).
 - **Browser push only.** Confirm the site is served over HTTPS, that the browser's notification permission is granted, and that the device still appears in the registered list.
 - **Birthdays specifically.** Only email carries birthdays. The other channels send reminders only. Also check **Settings → Birthday reminders**: a contact left out by the [birthday filter](settings.html#birthday-reminders-birthday-filter) is not in the email or the `birthday.occurred` webhook.

@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router';
 import { type DeviceAuthPending, decideDeviceAuth, verifyDeviceAuth } from './api/deviceAuth';
 import { getTwoFactorStatus } from './api/users';
 import Surface from './components/Surface';
+import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { apiTokenScopeLabelKeys } from './utils/apiTokenScopeLabels';
 import { getErrorMessage } from './utils/errorHandler';
 
@@ -25,6 +26,7 @@ export function formatUserCode(raw: string): string {
  */
 export default function DeviceAuthPage() {
   const { t } = useTranslation();
+  useDocumentTitle(t('deviceAuth.title'));
   const [searchParams] = useSearchParams();
   const [userCode, setUserCode] = useState(searchParams.get('user_code') ?? '');
   const [pending, setPending] = useState<DeviceAuthPending | null>(null);

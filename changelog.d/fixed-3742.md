@@ -1,0 +1,1 @@
+- **Assistant activity explains why a call was refused** ([#3742](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3742)): known reason codes now show translated explanations, including that a read-only token needs write access, instead of the raw code.

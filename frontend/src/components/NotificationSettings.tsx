@@ -41,6 +41,7 @@ import { useSnackbar } from '../context/SnackbarContext';
 import { browserSupportsPush, subscribeBrowserPush } from '../pushSubscription';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
+import { notificationReasonLabel } from '../utils/notificationReason';
 import NotificationDeliveryHealth from './NotificationDeliveryHealth';
 
 // isPrivateAddressURL does a lightweight client-side check for the most
@@ -97,7 +98,10 @@ export default function NotificationSettings() {
   const [testResult, setTestResult] = useState<{
     channel: NotificationChannel;
     ok: boolean;
-    error?: string;
+    reason?: string;
+    reason_params?: { status?: number };
+    /** Client-side request failure, already translated; never a server diagnostic. */
+    clientError?: string;
   } | null>(null);
 
   const [subscriptions, setSubscriptions] = useState<PushSubscription[]>([]);
@@ -212,12 +216,17 @@ export default function NotificationSettings() {
         });
       }
       const result = await testNotificationChannel(channel);
-      setTestResult({ channel, ok: result.ok, error: result.error });
+      setTestResult({
+        channel,
+        ok: result.ok,
+        reason: result.reason,
+        reason_params: result.reason_params,
+      });
     } catch (err) {
       setTestResult({
         channel,
         ok: false,
-        error: getErrorMessageOr(err, t('notifications.settings.testFailed')),
+        clientError: getErrorMessageOr(err, t('notifications.settings.testFailed')),
       });
     } finally {
       setTesting(null);
@@ -683,7 +692,13 @@ export default function NotificationSettings() {
                       channel: t(`notifications.settings.channels.${testResult.channel}`),
                     })
                   : t('notifications.settings.testFailed', {
-                      error: testResult.error || 'unknown',
+                      error: testResult.reason
+                        ? notificationReasonLabel(
+                            t,
+                            testResult.reason,
+                            testResult.reason_params?.status,
+                          )
+                        : (testResult.clientError ?? notificationReasonLabel(t, undefined)),
                     })}
               </Alert>
             )}

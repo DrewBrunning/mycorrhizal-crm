@@ -151,8 +151,27 @@ func (s *CustomFieldService) Update(ctx context.Context, userID uint, id string,
 				return snapErr
 			}
 		}
+		// Sensitivity transitions and the at-rest representation of
+		// field_values.value are one transaction (issue #3728). Leaving secret
+		// decrypts the values BEFORE the definition update because
+		// field_definitions_fts_au re-derives the index text from the rows on
+		// that UPDATE; entering secret updates the definition first (the view
+		// already excludes secret, so the trigger drops the index rows), then
+		// seals the values.
+		enteringSecret := before.Sensitivity != models.RelationshipSensitivitySecret && updated.Sensitivity == models.RelationshipSensitivitySecret
+		leavingSecret := before.Sensitivity == models.RelationshipSensitivitySecret && updated.Sensitivity != models.RelationshipSensitivitySecret
+		if leavingSecret {
+			if _, err := models.DecryptFieldValuesForDefinition(tx, userID, def.ID); err != nil {
+				return apperrors.ErrDatabase("Failed to decrypt field values for at-rest storage").WithError(err)
+			}
+		}
 		if err := tx.Save(&updated).Error; err != nil {
 			return apperrors.ErrDatabase("Failed to save field definition").WithError(err)
+		}
+		if enteringSecret {
+			if _, err := models.SealFieldValuesForDefinition(tx, userID, def.ID); err != nil {
+				return apperrors.ErrDatabase("Failed to encrypt field values for at-rest storage").WithError(err)
+			}
 		}
 		if bumpErr := bumpFieldProjection(tx, projSnap); bumpErr != nil {
 			return bumpErr

@@ -83,6 +83,30 @@ export function reasonText(t: TFunction, code: string): string {
       return t('assistantActivity.reason.cancelled');
     case 'deadline_exceeded':
       return t('assistantActivity.reason.deadline_exceeded');
+    case 'auth_token_scope_required':
+      return t('assistantActivity.reason.auth_token_scope_required');
+    case 'validation_request_failed':
+      return t('assistantActivity.reason.validation_request_failed');
+    case 'common_precondition_failed':
+      return t('assistantActivity.reason.common_precondition_failed');
+    case 'contact_uid_immutable':
+      return t('assistantActivity.reason.contact_uid_immutable');
+    case 'note_requires_content_or_image':
+      return t('assistantActivity.reason.note_requires_content_or_image');
+    case 'activity_end_before_start':
+      return t('assistantActivity.reason.activity_end_before_start');
+    case 'account_resource_quota_reached':
+      return t('assistantActivity.reason.account_resource_quota_reached');
+    case 'common_idempotency_key_too_long':
+      return t('assistantActivity.reason.common_idempotency_key_too_long');
+    case 'common_idempotency_key_reused':
+      return t('assistantActivity.reason.common_idempotency_key_reused');
+    case 'common_request_in_progress':
+      return t('assistantActivity.reason.common_request_in_progress');
+    case 'common_request_result_unavailable':
+      return t('assistantActivity.reason.common_request_result_unavailable');
+    case 'common_request_body_unreadable':
+      return t('assistantActivity.reason.common_request_body_unreadable');
     default:
       return t('assistantActivity.reason.unknown', { code });
   }
