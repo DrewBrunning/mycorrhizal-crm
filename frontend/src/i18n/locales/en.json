@@ -2789,7 +2789,19 @@
       "tool_error": "The tool reported an error",
       "internal_error": "The server hit an internal error",
       "cancelled": "The client cancelled the call",
-      "deadline_exceeded": "The call took too long"
+      "deadline_exceeded": "The call took too long",
+      "auth_token_scope_required": "This token can only read; it needs write access",
+      "validation_request_failed": "The request was not valid",
+      "common_precondition_failed": "The item changed since it was read; read it again and try again",
+      "contact_uid_immutable": "The identifier of a contact cannot be changed",
+      "note_requires_content_or_image": "A note needs text or at least one image",
+      "activity_end_before_start": "The end date cannot be before the start date",
+      "account_resource_quota_reached": "The account has reached its limit for this item",
+      "common_idempotency_key_too_long": "The retry key is too long",
+      "common_idempotency_key_reused": "The retry key was already used for a different request",
+      "common_request_in_progress": "A request with this retry key is still in progress",
+      "common_request_result_unavailable": "An earlier request with this retry key completed, but its result is unavailable; do not retry it",
+      "common_request_body_unreadable": "The request could not be read"
     },
     "from": "From"
   },

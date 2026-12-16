@@ -2840,7 +2840,19 @@
       "tool_error": "L’outil a signalé une erreur",
       "internal_error": "Le serveur a rencontré une erreur interne",
       "cancelled": "Le client a annulé l’appel",
-      "deadline_exceeded": "L’appel a pris trop de temps"
+      "deadline_exceeded": "L’appel a pris trop de temps",
+      "auth_token_scope_required": "Ce jeton peut seulement lire ; il a besoin d’un accès en écriture",
+      "validation_request_failed": "La requête n’était pas valide",
+      "common_precondition_failed": "L’élément a changé depuis sa lecture ; relisez-le et réessayez",
+      "contact_uid_immutable": "L’identifiant d’un contact ne peut pas être modifié",
+      "note_requires_content_or_image": "Une note doit contenir du texte ou au moins une image",
+      "activity_end_before_start": "La date de fin ne peut pas précéder la date de début",
+      "account_resource_quota_reached": "Le compte a atteint sa limite pour cet élément",
+      "common_idempotency_key_too_long": "La clé de nouvelle tentative est trop longue",
+      "common_idempotency_key_reused": "La clé de nouvelle tentative a déjà été utilisée pour une autre requête",
+      "common_request_in_progress": "Une requête avec cette clé de nouvelle tentative est toujours en cours",
+      "common_request_result_unavailable": "Une requête précédente avec cette clé de nouvelle tentative s’est terminée, mais son résultat n’est pas disponible ; ne la renvoyez pas",
+      "common_request_body_unreadable": "La requête n’a pas pu être lue"
     },
     "from": "Du"
   },
