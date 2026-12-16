@@ -178,6 +178,7 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 # like the rest of this list (DL3018); if Alpine prunes r32 the build fails
 # loudly and the pin is bumped, as with libssl3 above (#1062/#1131).
 # 2026-12-10 (alpine-pin-bump, automated): nginx 1.30.8-r2 -> 1.30.9-r0. Alpine pruned the old version from the index.
+# 2026-12-16 (alpine-pin-bump, automated): busybox 1.37.0-r32 -> 1.37.0-r34. Alpine pruned the old version from the index.
 RUN apk add --no-cache \
     ca-certificates=20261020-r0 \
     tzdata=2026f-r0 \
@@ -188,7 +189,7 @@ RUN apk add --no-cache \
     libssl3=3.5.10-r0 \
     libcrypto3=3.5.10-r0 \
     zlib=1.4-r0 \
-    busybox=1.37.0-r32 \
+    busybox=1.37.0-r34 \
     && rm -f /var/log/apk.log \
     && find / -xdev -type f \( -perm -4000 -o -perm -2000 \) -exec chmod a-s {} +
 
