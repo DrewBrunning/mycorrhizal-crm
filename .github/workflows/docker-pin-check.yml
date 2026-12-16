@@ -20,6 +20,11 @@ name: Docker image build (cache-busted)
 # the failure mode is time passing, not a diff -- there is nothing to path-gate
 # on. The same guard belongs on a schedule because the repository does not
 # change when a package is pruned.
+#
+# The builds below are linux/amd64 only. The images also publish linux/arm64,
+# and Alpine's arm64 index can lag x86_64 by a day (busybox 1.37.0-r34, PR
+# #3792, broke the v1.9.0 build-candidate on arm64), so the `apk-pins` job
+# installs every final-stage pin cold on both platforms, natively.
 on:
   schedule:
     - cron: '15 4 * * *' # 04:15 UTC nightly, trailing the consolidated suite
@@ -74,3 +79,27 @@ jobs:
           # pinned version Alpine no longer serves fails here instead of at
           # release time.
           no-cache: true
+
+  apk-pins:
+    name: apk pins install (${{ matrix.platform }})
+    if: (github.event_name != 'schedule' || github.repository == 'DrewBrunning/mycorrhizal-crm')
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned apk packages on ${{ matrix.platform }}
+        env:
+          ALPINE_PIN_BUMP_PLATFORMS: ${{ matrix.platform }}
+        run: bash .github/scripts/alpine-pin-bump.sh --check Dockerfile backend/Dockerfile frontend/Dockerfile
