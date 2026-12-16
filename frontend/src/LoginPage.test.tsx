@@ -42,6 +42,10 @@ const isAuthenticatedMock = vi.mocked(isAuthenticated);
 const useOIDCConfigMock = vi.mocked(useOIDCConfig);
 
 beforeEach(() => {
+  // A sign-in from the previous test can still be unwinding its async handler
+  // after its afterEach ran; start every test with an empty offer queue
+  // (issue #3764).
+  sessionStorage.clear();
   // Module mocks are shared across tests; reset implementations so a
   // mockRejectedValue/mockResolvedValue from one test cannot leak into the
   // next under --sequence.shuffle.
@@ -380,6 +384,10 @@ describe('LoginPage OIDC', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: i18n.t('login.loginButton') }));
     await waitFor(() => expect(login2FAMock).toHaveBeenCalledWith('123456'));
+    // Wait for finishLogin (authentication + queued passkey offer) to settle;
+    // ending the test right after login2FA is called lets the continuation
+    // run after afterEach clears sessionStorage and leak into the next test.
+    await waitFor(() => expect(isAuthenticatedMock).toHaveBeenCalled());
     expect(loginUserMock).not.toHaveBeenCalled();
   });
 
