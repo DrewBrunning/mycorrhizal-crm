@@ -342,7 +342,11 @@ fun NotificationChannelsContent(
                     text = resultMessage(
                         "ntfy",
                         result.ok,
-                        result.error?.localizedMessage() ?: result.detail
+                        result.error?.localizedMessage()
+                            ?: notificationReasonLabel(
+                                result.reason ?: "unknown",
+                                result.reasonParams?.status
+                            )
                     ),
                     color = if (result.ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
@@ -353,7 +357,11 @@ fun NotificationChannelsContent(
                     text = resultMessage(
                         "gotify",
                         result.ok,
-                        result.error?.localizedMessage() ?: result.detail
+                        result.error?.localizedMessage()
+                            ?: notificationReasonLabel(
+                                result.reason ?: "unknown",
+                                result.reasonParams?.status
+                            )
                     ),
                     color = if (result.ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall

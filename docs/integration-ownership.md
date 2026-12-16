@@ -414,8 +414,9 @@ integration in the classification registry to its <a id> on this page. -->
   the operator owns network reachability to ntfy/Gotify servers and the HTTPS
   requirement for Web Push.
 - **If it is unavailable.** Reminders silently do not arrive on that channel.
-  The **Send test notification** button reports the real failure reason; the
-  admin channel-health panel (`/system-events`) shows per-channel
+  The **Send test notification** button reports the translated failure reason
+  class (the raw network diagnostic stays in the server log); the admin
+  channel-health panel (`/system-events`) shows per-channel
   configured/failing/no-devices/unconfigured. A push endpoint that stops
   existing (404/410) auto-prunes the subscription.
 - **Diagnosing it.** Settings → Notifications → Send test notification first;
@@ -609,8 +610,9 @@ One sweep, then per-integration surfaces:
 2. **Settings → Data** for CardDAV/CalDAV subscriptions: status, terminal
    reason, staleness, **Sync now**.
 3. **Settings → Webhooks**: per-webhook delivery health and receipts; **Test**.
-4. **Settings → Notifications**: **Send test notification** reports the real
-   channel failure.
+4. **Settings → Notifications**: **Send test notification** reports the
+   translated channel failure reason class (the server log carries the raw
+   diagnostic).
 5. **The system-event timeline** (`/system-events`): `sync_failed`,
    `integration_failed`, and webhook-delivery events give the *when* and the
    correlation ID to grep the server log with (`docs/operations/observability.md`).

@@ -126,7 +126,7 @@ class NotificationChannelsScreenTest {
                         testResult = mapOf(
                             "ntfy" to NotificationTestOutcome(
                                 ok = false,
-                                detail = "ntfy is not configured"
+                                reason = "not_configured"
                             )
                         )
                     ),
@@ -143,7 +143,7 @@ class NotificationChannelsScreenTest {
         }
 
         composeTestRule.onNodeWithText(
-            "Test failed: ntfy is not configured"
+            "Test failed: the channel is not fully configured"
         ).performScrollTo().assertIsDisplayed()
     }
 
@@ -157,7 +157,7 @@ class NotificationChannelsScreenTest {
                         testResult = mapOf(
                             "ntfy" to NotificationTestOutcome(
                                 ok = false,
-                                detail = null
+                                reason = null
                             )
                         )
                     ),
@@ -174,7 +174,7 @@ class NotificationChannelsScreenTest {
         }
 
         composeTestRule.onNodeWithText(
-            "Test failed: Something went wrong"
+            "Test failed: an unexpected error"
         ).performScrollTo().assertIsDisplayed()
     }
 
@@ -493,18 +493,51 @@ class NotificationChannelsScreenTest {
     }
 
     @Test
-    fun `a failed re-enable test shows the server detail`() {
+    fun `a failed re-enable test shows the translated reason and never raw error text`() {
         setHealth(
             healthState(NotificationChannelHealth(channel = "ntfy", state = "ok")).copy(
                 reenableOutcome = ReenableOutcome(
                     key = "ntfy",
                     ok = false,
-                    detail = "connection refused"
+                    reason = "unreachable"
                 )
             )
         )
         composeTestRule.onNodeWithText(
-            "ntfy re-enabled, but the test failed: connection refused"
+            "ntfy re-enabled, but the test failed: the service could not be reached"
         ).assertExists()
+        composeTestRule.onAllNodesWithText("127.0.0.53", substring = true)
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun `a test failure with an HTTP status translates the reason with the status`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                NotificationChannelsContent(
+                    state = NotificationChannelsUiState(
+                        isLoading = false,
+                        testResult = mapOf(
+                            "gotify" to NotificationTestOutcome(
+                                ok = false,
+                                reason = "auth_rejected",
+                                reasonParams = NotificationReasonParams(status = 401)
+                            )
+                        )
+                    ),
+                    onNtfyUrlChange = {},
+                    onNtfyTopicChange = {},
+                    onNotifyNtfyChange = {},
+                    onGotifyUrlChange = {},
+                    onGotifyTokenChange = {},
+                    onNotifyGotifyChange = {},
+                    onTest = {},
+                    onSave = {}
+                )
+            }
+        }
+        composeTestRule.onNodeWithText(
+            "Test failed: the service rejected the credentials (HTTP 401)"
+        ).performScrollTo().assertIsDisplayed()
     }
 }

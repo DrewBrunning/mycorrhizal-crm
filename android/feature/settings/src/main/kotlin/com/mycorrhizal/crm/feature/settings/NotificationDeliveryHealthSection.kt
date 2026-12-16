@@ -104,8 +104,11 @@ fun NotificationDeliveryHealthSection(
                 stringResource(
                     R.string.notif_health_reenable_test_failed,
                     outcomeName(state.health, outcome.key),
-                    outcome.error?.localizedMessage() ?: outcome.detail
-                        ?: stringResource(R.string.notif_health_reason_unknown)
+                    outcome.error?.localizedMessage()
+                        ?: notificationReasonLabel(
+                            outcome.reason ?: "unknown",
+                            outcome.reasonParams?.status
+                        )
                 )
             }
             Text(
@@ -134,7 +137,11 @@ private fun HealthRow(
     modifier: Modifier = Modifier
 ) {
     val stateLabel = stateLabel(state)
-    val reasonText = if (reason.isEmpty()) "" else reasonLabel(reason, reasonParams?.status)
+    val reasonText = if (reason.isEmpty()) {
+        ""
+    } else {
+        notificationReasonLabel(reason, reasonParams?.status)
+    }
     val rowDescription = stringResource(R.string.notif_health_row_description, name, stateLabel)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // One TalkBack node: the channel name, its state, then the detail lines.
@@ -263,7 +270,7 @@ private fun deviceName(device: NotificationDeviceHealth): String = device.label.
 
 /** An unknown reason class (a newer server) reads as the generic text, never a raw token. */
 @Composable
-private fun reasonLabel(reason: String, status: Int?): String {
+internal fun notificationReasonLabel(reason: String, status: Int?): String {
     val code = status ?: 0
     return when (reason) {
         "auth_rejected" -> stringResource(R.string.notif_health_reason_auth_rejected, code)
