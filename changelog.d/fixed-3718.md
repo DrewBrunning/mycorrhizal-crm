@@ -1,1 +1,0 @@
-- **Approving a device sign-in no longer makes the passkey offer ask for your password** ([#3718](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3718)): signing in now gives the device approval and the passkey offer each their own one-time pass, so using one no longer uses up the other.

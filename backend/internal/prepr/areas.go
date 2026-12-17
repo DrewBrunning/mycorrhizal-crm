@@ -143,6 +143,7 @@ var Areas = []Area{
 	{Name: "carddav", Note: "the real-server CardDAV suite is CI-only and nightly (carddav-e2e.yml)"},
 	{Name: "realservers", Note: "the real-server integration contract suite is CI-only and nightly (integration-real-servers.yml)"},
 	{Name: "reference-clients", Note: "the third-party reference-client suite is CI-only and nightly (reference-clients-e2e.yml)"},
+	{Name: "apkpins", Note: "the per-platform apk pin install check is CI-only (docker-build-check.yml apk-pins; arm64 needs a native runner or QEMU): bash .github/scripts/alpine-pin-bump.sh --check Dockerfile backend/Dockerfile frontend/Dockerfile"},
 	{Name: "shell", Fast: []Command{
 		{Label: "shell: shellcheck tracked scripts (issue #1904)", Dir: "", Argv: []string{"bash", ".github/scripts/shellcheck-scripts.sh"}},
 	}},
