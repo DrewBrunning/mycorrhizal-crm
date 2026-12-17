@@ -154,6 +154,9 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 	for _, warning := range cfg.PublicExposureWarnings() {
 		logger.Warn().Msg(warning)
 	}
+	if warning := cfg.OIDCTrustProviderMFAWarning(); warning != "" {
+		logger.Warn().Msg(warning)
+	}
 
 	// ADR 0034 (issue #1293): native Android passkeys are an optional capability,
 	// so a switch that is on but cannot take effect is logged once and left off —

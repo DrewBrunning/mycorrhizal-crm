@@ -1730,3 +1730,15 @@ func TestLoadConfig_MCPCallRetentionDays(t *testing.T) {
 	t.Setenv("MCP_CALL_RETENTION_DAYS", "0")
 	assert.Equal(t, 0, LoadConfig().MCPCallRetentionDays, "0 disables the purge and is not clamped")
 }
+
+func TestOIDCTrustProviderMFA_DefaultsOffAndWarnsWhenOn(t *testing.T) {
+	cfg := &Config{}
+	assert.False(t, cfg.OIDC.TrustProviderMFA)
+	assert.Empty(t, cfg.OIDCTrustProviderMFAWarning())
+
+	cfg.OIDC.TrustProviderMFA = true
+	assert.Empty(t, cfg.OIDCTrustProviderMFAWarning(), "no warning while OIDC itself is disabled")
+
+	cfg.OIDC.Enabled = true
+	assert.Contains(t, cfg.OIDCTrustProviderMFAWarning(), "OIDC_TRUST_PROVIDER_MFA")
+}
