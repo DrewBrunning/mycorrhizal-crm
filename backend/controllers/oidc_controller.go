@@ -298,14 +298,17 @@ func OIDCCallbackHandler(provider *services.OIDCProvider, cfg *config.Config) gi
 		// provider's sign-in as both only when the provider says it used two
 		// (amr, RFC 8176); otherwise the provider's sign-in is the first
 		// factor and the account's own second factor is still required — the
-		// same 2fa_pending challenge a correct password earns.
+		// same 2fa_pending challenge a correct password earns. An operator may
+		// opt in (OIDC_TRUST_PROVIDER_MFA) to accept the provider's sign-in as
+		// the second factor; that is server-wide and never relaxes the
+		// email-linking refusal above, which has already run.
 		methods, err := services.SecondFactorMethods(db, *user)
 		if err != nil {
 			log.Error().Err(err).Uint("user_id", user.ID).Msg("OIDC: failed to query second factors")
 			oidcErrorRedirect(c, android, "oidc_error")
 			return
 		}
-		if len(methods) > 0 && !services.OIDCAMRIsMultiFactor(claims.AMR) {
+		if len(methods) > 0 && !cfg.OIDC.TrustProviderMFA && !services.OIDCAMRIsMultiFactor(claims.AMR) {
 			if android {
 				// The app cannot yet continue into the 2FA step from a deep
 				// link, so it fails closed with a distinct code rather than

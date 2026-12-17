@@ -1146,3 +1146,72 @@ func TestOIDCCallbackHandler_StepUpFailsClosed(t *testing.T) {
 		})
 	}
 }
+
+// --- OIDC_TRUST_PROVIDER_MFA: operator opt-in to trust the provider's sign-in
+// as the account's second factor (v1.9.1). ---
+
+// With the opt-in on, a single-factor provider sign-in to an account that is
+// already linked to this provider mints the session without the local step-up.
+func TestOIDCCallbackHandler_TrustProviderMFA_WebSkipsLocalStepUp(t *testing.T) {
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "existing-subject"
+	provider, cfg := newCallbackTestSetup(t, idp)
+	cfg.OIDC.TrustProviderMFA = true
+	db, router := setupRouter(t)
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+	seedLinkedSecondFactorUser(t, db, idp)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+		url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+	assertRedirectsTo(t, w, "/")
+	require.NotNil(t, findCookie(w.Result().Cookies(), "auth_token"))
+	assert.Nil(t, findCookie(w.Result().Cookies(), "2fa_pending"))
+}
+
+// The native app gets its exchange code instead of oidc_second_factor_required.
+func TestOIDCCallbackHandler_TrustProviderMFA_AndroidGetsExchangeCode(t *testing.T) {
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "existing-subject"
+	provider, cfg := newCallbackTestSetup(t, idp)
+	cfg.OIDC.TrustProviderMFA = true
+	db, router := setupRouter(t)
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+	seedLinkedSecondFactorUser(t, db, idp)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, callbackRequest(androidCookieSet("good-state", "matching-nonce", "good-pkce"),
+		url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+	loc, err := url.Parse(w.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Empty(t, loc.Query().Get("error"))
+	assert.NotEmpty(t, loc.Query().Get("code"))
+}
+
+// The opt-in never relaxes email linking: a verified email still cannot attach
+// a provider identity to an account with a local second factor.
+func TestOIDCCallbackHandler_TrustProviderMFA_StillRefusesEmailLink(t *testing.T) {
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "attacker-subject"
+	idp.IDTokenClaims["email"] = "victim-2fa@example.com"
+	idp.IDTokenClaims["email_verified"] = true
+	provider, cfg := newCallbackTestSetup(t, idp)
+	cfg.OIDC.TrustProviderMFA = true
+	db, router := setupRouter(t)
+	logtest.AllowWarnings(t, "the path under test legitimately logs: OIDC callback: refused to link the provider identity by email to a protected account")
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+	victim := models.User{Username: "victim-2fa", Email: "victim-2fa@example.com", TOTPEnabled: true}
+	require.NoError(t, db.Create(&victim).Error)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+		url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+	assertRedirectsTo(t, w, "/login?error=oidc_link_requires_sign_in")
+	assert.Nil(t, findCookie(w.Result().Cookies(), "auth_token"))
+	var reloaded models.User
+	require.NoError(t, db.First(&reloaded, victim.ID).Error)
+	assert.Nil(t, reloaded.OIDCSubject)
+}

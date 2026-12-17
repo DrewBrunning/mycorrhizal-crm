@@ -246,6 +246,8 @@ On first SSO login, the backend attempts to match the OIDC identity to an existi
 
 1. **Subject match** — if the user has logged in via this provider before, their account is found directly.
 2. **Email match** — if the provider returns a *verified* email that matches an existing account, the OIDC identity is linked to that account automatically. Unverified emails are ignored to prevent account takeover (except if `OIDC_TRUST_EMAIL=true` is set).
+
+   **Accounts with a second factor:** if the account has an authenticator app or a passkey, signing in through the provider still asks for that second factor, unless the provider's ID token reports multi-factor sign-in (`amr` of `mfa`, or two distinct methods such as password plus one-time code). Email linking never attaches a provider to such an account. If your provider already enforces its own strong sign-in and you accept relying on it, set `OIDC_TRUST_PROVIDER_MFA=true` to skip the local step for accounts already linked to the provider; the server logs a warning at start-up, and the Android app can then sign in with SSO too.
 3. **Auto-provision** — if `OIDC_AUTO_PROVISION=true` and no account matched, a new account is created using the email/name from the provider.
 
 If auto-provisioning is disabled and no match is found, the user sees an error and must be registered manually first.

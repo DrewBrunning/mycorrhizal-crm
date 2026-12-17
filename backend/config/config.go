@@ -41,6 +41,11 @@ type OIDCConfig struct {
 	// common self-hosted setup and must keep working. Same opt-in shape as the
 	// other *_BLOCK_PRIVATE_URLS knobs (INT-02, issue #465).
 	BlockPrivateURLs bool `cfgreg:"env=OIDC_BLOCK_PRIVATE_URLS;type=bool;default=false;required=false;restart=true;desc=Route OIDC discovery/token/JWKS/UserInfo calls through the SSRF-guarded dialer"`
+	// TrustProviderMFA accepts the identity provider's sign-in as the account's
+	// second factor, so an account already linked to the provider skips the
+	// local TOTP/passkey step-up that GHSA-vc54-fx27-hrjw added. Default off.
+	// It never relaxes email linking (ErrOIDCLinkRequiresSignIn).
+	TrustProviderMFA bool `cfgreg:"env=OIDC_TRUST_PROVIDER_MFA;type=bool;default=false;required=false;restart=true;desc=Accept the OIDC provider's sign-in as the second factor for accounts already linked to it, skipping the local TOTP/passkey step-up; weakens 2FA to the provider's strength and never relaxes email linking"`
 }
 
 // maxOIDCProviderNameRunes bounds OIDC_PROVIDER_NAME (display-only).
@@ -799,6 +804,7 @@ func LoadConfig() *Config {
 	cfg.OIDC.TrustEmail = getBoolEnv("OIDC_TRUST_EMAIL", false)
 	cfg.OIDC.Scopes = getScopesEnv(getEnv("OIDC_SCOPES", ""))
 	cfg.OIDC.BlockPrivateURLs = getBoolEnv("OIDC_BLOCK_PRIVATE_URLS", false)
+	cfg.OIDC.TrustProviderMFA = getBoolEnv("OIDC_TRUST_PROVIDER_MFA", false)
 
 	cfg.derive()
 
@@ -1779,6 +1785,15 @@ func (c *Config) blockPrivateURLsFlags() []blockPrivateURLsFlag {
 		{"MEERKAT_BLOCK_PRIVATE_URLS", c.MeerkatBlockPrivateURLs},
 		{"OIDC_BLOCK_PRIVATE_URLS", c.OIDC.BlockPrivateURLs},
 	}
+}
+
+// OIDCTrustProviderMFAWarning is the boot warning for OIDC_TRUST_PROVIDER_MFA:
+// it returns "" unless the opt-in is active on an enabled OIDC configuration.
+func (c *Config) OIDCTrustProviderMFAWarning() string {
+	if !c.OIDC.Enabled || !c.OIDC.TrustProviderMFA {
+		return ""
+	}
+	return "OIDC_TRUST_PROVIDER_MFA=true: a sign-in through the identity provider skips local TOTP/passkey verification for accounts already linked to it, so those accounts are only as strong as the provider's own sign-in. Email linking onto a two-factor account is still refused. See docs/configuration-reference.md."
 }
 
 // PublicExposureWarnings returns advisory boot messages about the SSRF-guard
