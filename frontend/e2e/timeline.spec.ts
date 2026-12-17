@@ -44,7 +44,7 @@ test.describe('Timeline', () => {
       await page.goto(`/contacts/${contact.ID}`);
       await waitForLoading(page);
 
-      await page.getByRole('button', { name: /add activity/i }).click();
+      await page.getByRole('button', { name: 'Add Activity', exact: true }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible({ timeout: 10000 });
 

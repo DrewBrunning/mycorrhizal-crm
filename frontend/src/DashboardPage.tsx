@@ -599,6 +599,9 @@ function DashboardPage() {
                     component={Link}
                     to={`/contacts/${contact.ID}`}
                     sx={{
+                      // The card is an <a>; inside the wrapper Box it is no longer a
+                      // flex item of the Stack, so it must be blocked explicitly.
+                      display: 'block',
                       textDecoration: 'none',
                       '&:hover': {
                         borderColor: 'border.strong',
@@ -1001,6 +1004,9 @@ function DashboardPage() {
                     component={Link}
                     to={`/contacts/${contact.ID}`}
                     sx={{
+                      // The card is an <a>; inside the wrapper Box it is no longer a
+                      // flex item of the Stack, so it must be blocked explicitly.
+                      display: 'block',
                       textDecoration: 'none',
                       '&:hover': {
                         borderColor: 'border.strong',
