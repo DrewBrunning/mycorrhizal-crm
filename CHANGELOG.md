@@ -12,7 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.8.3] - 2026-12-17
 
-> **Upgrade**: no database migrations. This patch backports security fixes from v1.9.0 to the 1.8 line, plus a Go toolchain and base-image refresh, and ships nothing else. On first start two one-shot cleanups strip stored copies of read-only relationship, hobby and `X-` field data from your contacts; CardDAV clients refetch the affected cards once.
+> **Upgrade**: no database migrations. This patch backports security fixes from v1.9.0 to the 1.8 line, plus a Go toolchain and base-image refresh, and ships nothing else. Building from source now requires Go 1.27.5 (was 1.27.4); the published images and APK are unaffected. On first start two one-shot cleanups strip stored copies of read-only relationship, hobby and `X-` field data from your contacts; CardDAV clients refetch the affected cards once.
 ### Security
 
 - **Saved ntfy and Gotify tokens are no longer sent to a new server** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): changing the server address now requires re-entering the token.
