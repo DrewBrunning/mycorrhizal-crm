@@ -85,6 +85,8 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 # works under any builder and QEMU; an unknown arch fails the build. Collapse
 # back to one pin in the main list once aarch64 publishes r34. The variable is
 # upper-case so alpine-pin-bump.sh does not read it as a package pin.
+# 2026-12-17: x86_64 busybox 1.37.0-r34 -> 1.37.0-r35 (Alpine pruned r34); aarch64
+# still has only 1.37.0-r32. alpine-pin-bump.sh cannot see this pin, so bump it by hand.
 RUN apk add --no-cache ca-certificates=20261020-r0 tzdata=2026f-r0 shadow=4.20.4-r0 su-exec=0.3-r0 libc6-compat=1.1.0-r4 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 zlib=1.4-r0 \
     && case "$(apk --print-arch)" in x86_64) BUSYBOX_PIN=1.37.0-r35 ;; aarch64) BUSYBOX_PIN=1.37.0-r32 ;; *) echo "no busybox pin for $(apk --print-arch)" >&2; exit 1 ;; esac \
     && apk add --no-cache "busybox=${BUSYBOX_PIN}"
