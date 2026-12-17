@@ -241,6 +241,20 @@ var outwardProjectionSites = []outwardSiteRow{
 			"back. No outward copy.",
 	},
 	{
+		file: "services/projection_echo_backfill.go", fn: "StripProjectedPreferenceAndFieldEchoes",
+		class: outwardSiteInternal,
+		reason: "One-shot cleanup (GHSA-vc54-fx27-hrjw): reads the stored " +
+			"record with no projection (nil db), drops hobby and X- field " +
+			"copies of current preferences/values and saves it back. No outward copy.",
+	},
+	{
+		file: "services/related_echo_backfill.go", fn: "StripProjectedRelatedEchoes",
+		class: outwardSiteInternal,
+		reason: "One-shot cleanup (GHSA-vc54-fx27-hrjw): reads the stored " +
+			"record with no projection (nil db), drops RELATED copies of " +
+			"current edges and saves it back. No outward copy.",
+	},
+	{
 		file: "services/unicode_nfc_backfill.go", fn: "normalizeContactRecordToNFC",
 		class: outwardSiteInternal,
 		reason: "One-shot NFC-normalization migration; rewrites the stored " +

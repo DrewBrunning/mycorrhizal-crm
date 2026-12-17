@@ -914,6 +914,17 @@ func UpdateContact(c *gin.Context) {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to check entity links").WithError(err))
 		return
 	}
+	// Same for RELATED: the graph's projected edges are never stored passthrough
+	// (GHSA-vc54-fx27-hrjw).
+	if err := models.SuppressRelationshipProjectionEcho(db, &contact, record); err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to check relationship edges").WithError(err))
+		return
+	}
+	// And for the projected hobby preferences and X- custom fields.
+	if err := models.SuppressPreferenceAndFieldProjectionEcho(db, &contact, record); err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to check preferences and custom fields").WithError(err))
+		return
+	}
 	models.ApplyRecordToContact(&contact, record, currentConfig(c).ProfilePhotoDir)
 
 	if contact.Firstname == "" {

@@ -235,6 +235,18 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 		return fail(fmt.Errorf("backfilling gift dates to calendar days: %w", err))
 	}
 
+	// Stored RELATED copies of current relationship edges (GHSA-vc54-fx27-hrjw):
+	// a one-shot strip, after the other card rewrites and before the audit
+	// chain recompute that links the audit rows its saves append.
+	if _, err := services.StripProjectedRelatedEchoes(db); err != nil {
+		return fail(fmt.Errorf("backfilling the RELATED projection-echo cleanup: %w", err))
+	}
+	// The same for stored copies of projected hobby preferences and X- custom
+	// fields (GHSA-vc54-fx27-hrjw).
+	if _, err := services.StripProjectedPreferenceAndFieldEchoes(db); err != nil {
+		return fail(fmt.Errorf("backfilling the preference/field projection-echo cleanup: %w", err))
+	}
+
 	// T18 audit hash chain (issue #381).
 	if err := models.RecomputeAuditChain(db); err != nil {
 		return fail(fmt.Errorf("backfilling the audit hash chain: %w", err))

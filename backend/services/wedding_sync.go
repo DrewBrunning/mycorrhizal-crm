@@ -114,6 +114,14 @@ func SyncWeddingFromLifeEvent(db *gorm.DB, userID uint, vcardUID string, lifeEve
 	}
 
 	rec.Card.Anniversaries = withWeddingAnniversary(rec.Card.Anniversaries, lifeEventDate)
+	// The read above carries the projected RELATED; never store it
+	// (GHSA-vc54-fx27-hrjw).
+	if err := models.SuppressRelationshipProjectionEcho(db, &contact, rec); err != nil {
+		return err
+	}
+	if err := models.SuppressPreferenceAndFieldProjectionEcho(db, &contact, rec); err != nil {
+		return err
+	}
 	models.ApplyRecordToContact(&contact, rec, "")
 	return db.Save(&contact).Error
 }

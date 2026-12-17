@@ -470,3 +470,96 @@ func DetachProjectedEntityIDs(r *contactmodel.Record) *contactmodel.Record {
 	}
 	return &out
 }
+
+// SuppressRelationshipProjectionEcho is echo suppression for RELATED
+// (GHSA-vc54-fx27-hrjw). Card.RelatedTo on every read is the stored passthrough
+// plus a read-time projection of the contact's confirmed relationship edges
+// (projectRelationshipEdges); a full-overwrite client that PUTs the card back
+// would otherwise store that projection as passthrough, where it outlives the
+// edge (a ghost RELATED after delete) and escapes the edge's sensitivity filter
+// (still served after the edge becomes private/secret).
+//
+// An incoming (target, type) pair that a confirmed edge projects — at any
+// sensitivity, so a stale client copy of a since-hidden edge is dropped too —
+// and that the contact does not already store is the echo and is removed; a
+// Relation left with no types is dropped. Imported RELATED the contact already
+// stores, and anything else the client adds, are kept. Call it before
+// ApplyRecordToContact on every inbound path that has an existing contact; it
+// returns the lookup error and the caller MUST abort the write on one (failing
+// open would store the echo).
+func SuppressRelationshipProjectionEcho(db *gorm.DB, existing *Contact, rec *contactmodel.Record) error {
+	if db == nil || existing == nil || rec == nil || existing.VCardUID == "" || len(rec.Card.RelatedTo) == 0 {
+		return nil
+	}
+	uid := existing.VCardUID
+	var edges []RelationshipEdge
+	if err := db.Where("user_id = ? AND (source_id = ? OR target_id = ?) AND status = ?",
+		existing.UserID, uid, uid, RelationshipStatusConfirmed).Find(&edges).Error; err != nil {
+		return err
+	}
+	projected := ProjectedRelationKeys(edges, uid)
+	for _, rel := range existing.Card.RelatedTo {
+		for _, tag := range rel.Relations {
+			delete(projected, relationKey(rel.Target, tag)) // the contact owns this value too
+		}
+	}
+	rec.Card.RelatedTo, _ = DropProjectedRelations(rec.Card.RelatedTo, projected)
+	return nil
+}
+
+// relationKey is the case-insensitive (target, vCard TYPE) identity of one
+// RELATED value.
+func relationKey(target, tag string) [2]string {
+	return [2]string{strings.ToLower(strings.TrimSpace(target)), strings.ToLower(strings.TrimSpace(tag))}
+}
+
+// ProjectedRelationKeys returns the (target, type) pairs that
+// projectRelationshipEdges would emit on uid's card for edges, ignoring the
+// sensitivity filter (the caller decides which edges to pass).
+func ProjectedRelationKeys(edges []RelationshipEdge, uid string) map[[2]string]bool {
+	out := map[[2]string]bool{}
+	for _, e := range edges {
+		if e.SourceID == uid {
+			if tag := RelationVCardTypeTag(InverseRelationType(e.Type)); tag != "" {
+				out[relationKey("urn:uuid:"+e.TargetID, tag)] = true
+			}
+		}
+		if e.TargetID == uid {
+			if tag := RelationVCardTypeTag(e.Type); tag != "" {
+				out[relationKey("urn:uuid:"+e.SourceID, tag)] = true
+			}
+		}
+	}
+	return out
+}
+
+// DropProjectedRelations returns rels without the types in projected (a
+// Relation left with no types is dropped; one that never had types is kept)
+// and how many types were removed. rels itself is not mutated.
+func DropProjectedRelations(rels []contactmodel.Relation, projected map[[2]string]bool) ([]contactmodel.Relation, int) {
+	if len(projected) == 0 || len(rels) == 0 {
+		return rels, 0
+	}
+	removed := 0
+	kept := make([]contactmodel.Relation, 0, len(rels))
+	for _, rel := range rels {
+		if len(rel.Relations) == 0 {
+			kept = append(kept, rel)
+			continue
+		}
+		tags := make([]string, 0, len(rel.Relations))
+		for _, tag := range rel.Relations {
+			if projected[relationKey(rel.Target, tag)] {
+				removed++
+				continue
+			}
+			tags = append(tags, tag)
+		}
+		if len(tags) == 0 {
+			continue
+		}
+		rel.Relations = tags
+		kept = append(kept, rel)
+	}
+	return kept, removed
+}
