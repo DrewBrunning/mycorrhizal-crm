@@ -51,6 +51,7 @@ jobs:
       openapi: ${{ steps.filter.outputs.openapi }}
       infra: ${{ steps.filter.outputs.infra }}
       workflows: ${{ steps.filter.outputs.workflows }}
+      apkpins: ${{ steps.filter.outputs.apkpins }}
       run_heavy: ${{ steps.heavy.outputs.run_heavy }}
     steps:
       - name: Checkout repository
@@ -196,3 +197,36 @@ jobs:
           push: false
           cache-from: type=gha,scope=./frontend/Dockerfile
           cache-to: type=gha,scope=./frontend/Dockerfile,mode=max
+
+  # The images publish linux/amd64 + linux/arm64, but the builds above (and
+  # every other per-PR image build) are amd64-only and read a warm cache, so a
+  # pin Alpine's arm64 index does not carry yet merged green (busybox
+  # 1.37.0-r34, PR #3792) and failed the v1.9.0 multi-arch build-candidate.
+  # This installs each Dockerfile's final-stage apk pins cold, in the pinned
+  # base image, natively on each platform: a pin missing on either fails here.
+  apk-pins:
+    name: apk pins install (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    needs: changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.changes.outputs.run_heavy == 'true' && (needs.changes.outputs.apkpins == 'true' || needs.changes.outputs.workflows == 'true'))
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned apk packages on ${{ matrix.platform }}
+        env:
+          ALPINE_PIN_BUMP_PLATFORMS: ${{ matrix.platform }}
+        run: bash .github/scripts/alpine-pin-bump.sh --check Dockerfile backend/Dockerfile frontend/Dockerfile
