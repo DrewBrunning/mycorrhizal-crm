@@ -62,6 +62,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 - **Page titles and actions now share the `PageHeader` contract** ([#3357](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3357)): Dashboard, Occasions, Circles & Tags, Network, Settings, Map and Trash use the same title/action row, and Empty trash is a page action instead of a loose button.
 - **Retired custom fields can be restored or deleted permanently from Settings** ([#3375](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3375), [#3346](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3346)): retiring a field hides it from forms and keeps its values; Delete permanently warns it cannot be undone and requires typing the field key, and refused edits explain how to create a new field.
 
+### Deprecated
+
+- **Unchanged from v1.7.0, still scheduled** ([#2887](https://github.com/DrewBrunning/mycorrhizal-crm/issues/2887), [#2888](https://github.com/DrewBrunning/mycorrhizal-crm/issues/2888)): the legacy `full`/`carddav` scope field on the API-token endpoints is removed, and webhooks stop sending private and secret addresses by default, in v2.0.0, not before 2027-02-25.
+- **Unchanged from earlier releases:** the deprecated hobby preference category (v1.5.0) goes in v2.0.0 not before 2027-01-21, and the flat lockout 429 body (v1.6.0) not before 2027-02-04. The [deprecation register](docs/deprecations.md) has the details.
+
 ### Fixed
 
 - **Link type reordering reports failures** ([#3333](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3333)): a failed move now shows the error instead of raising an uncaught page error.
@@ -74,6 +79,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 - **Android shows a fixed notification channel as healthy after saving** ([#3411](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3411), [#3740](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3740)): the delivery health card now refreshes right away instead of showing the old failing state until the screen is reopened.
 - **Fixing a notification channel's settings brings it back** ([#3411](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3411)): saving a new ntfy URL, topic or token, or a new Gotify URL or token, now clears that channel's failure history and automatic disable, so reminders resume without a separate re-enable step.
 - **Bulk actions respond on the first click** ([#3434](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3434)): focusing a control in the pinned search and bulk-action bar no longer scrolls the page under the pointer, which could swallow the click.
+- **Address-book clients see that each contact can be edited** ([#3438](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3438)): the built-in CardDAV server now reports write access on every contact card and answers a saved change with 204, as the standard expects. This targets reports of macOS Contacts creating duplicates on edit, but it has not been confirmed with a Mac yet; please report whether duplicates still appear.
 - **Yearless birthdays keep their month and day when synced with an iPhone** ([#3439](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3439)): a birthday without a year is now sent in the form iOS Contacts understands, so it is no longer rewritten to a bogus year-2 date on the next sync.
 - **Deleting a user no longer raises a false tamper alert** ([#3444](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3444)): removing an account, by an admin or by the user, now re-links the audit log so the scheduled integrity check stays clean.
 - **Two-way calendar sync no longer overwrites your remote events** ([#3445](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3445)): with two-way sync on, a local edit now changes only the title, description, location and time of the remote event, so recurring series, attendees and reminders are kept; recurring occurrences are not pushed.
