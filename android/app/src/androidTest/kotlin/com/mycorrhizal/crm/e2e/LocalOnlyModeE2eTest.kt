@@ -171,7 +171,7 @@ class LocalOnlyModeE2eTest {
                 )
                 .toString()
             val created = client.post(endpoint, "/contacts", createBody).use {
-                check(it.isSuccessful) { "POST contact failed: ${it.code} ${it.body?.string()}" }
+                check(it.isSuccessful) { "POST contact failed: ${it.code} ${it.body.string()}" }
                 JSONObject(it.body!!.string())
             }
             val contact = created.optJSONObject("contact") ?: created

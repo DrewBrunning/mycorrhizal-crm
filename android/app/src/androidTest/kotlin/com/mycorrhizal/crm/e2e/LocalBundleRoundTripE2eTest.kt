@@ -76,7 +76,7 @@ class LocalBundleRoundTripE2eTest {
         Request.Builder().api(endpoint, path)
             .post(json.toRequestBody("application/json".toMediaType())).build()
     ).execute().use {
-        check(it.isSuccessful) { "POST $path failed: ${it.code} ${it.body?.string()}" }
+        check(it.isSuccessful) { "POST $path failed: ${it.code} ${it.body.string()}" }
         it.body!!.string()
     }
 

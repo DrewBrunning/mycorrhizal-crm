@@ -4580,11 +4580,11 @@ class ApiClient(
             response.use {
                 val body = it.body
                 if (!it.isSuccessful) {
-                    val errorBody = body?.string().orEmpty()
+                    val errorBody = body.string()
                     return@withContext Result.failure(parseError(it.code, errorBody))
                 }
-                val bytes = body?.bytes()
-                if (bytes == null || bytes.isEmpty()) {
+                val bytes = body.bytes()
+                if (bytes.isEmpty()) {
                     Result.failure(ApiError.Parse("Empty response body"))
                 } else {
                     Result.success(bytes to it.headers)
@@ -4640,7 +4640,7 @@ class ApiClient(
             }
             val response = callClient.newCall(request).execute()
             response.use {
-                val body = it.body?.string().orEmpty()
+                val body = it.body.string()
                 if (!it.isSuccessful) {
                     return@withContext Result.failure(parseError(it.code, body))
                 }
