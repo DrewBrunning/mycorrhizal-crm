@@ -8,8 +8,8 @@ import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import io.mockk.verify
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -55,8 +55,8 @@ class TrackingCatchUpSchedulerTest {
     @Test
     fun `the call-log catch-up replaces an existing run rather than stacking`() {
         val workManager = mockk<WorkManager>(relaxed = true)
-        mockkStatic(WorkManager::class)
-        every { WorkManager.getInstance(any<Context>()) } returns workManager
+        mockkObject(WorkManager.Companion)
+        every { WorkManager.Companion.getInstance(any<Context>()) } returns workManager
         try {
             TrackingCatchUpSchedulerImpl(context).enqueueCallLogCatchUp()
 
@@ -68,15 +68,15 @@ class TrackingCatchUpSchedulerTest {
                 )
             }
         } finally {
-            unmockkStatic(WorkManager::class)
+            unmockkObject(WorkManager.Companion)
         }
     }
 
     @Test
     fun `the SMS backfill keeps an existing run rather than stacking`() {
         val workManager = mockk<WorkManager>(relaxed = true)
-        mockkStatic(WorkManager::class)
-        every { WorkManager.getInstance(any<Context>()) } returns workManager
+        mockkObject(WorkManager.Companion)
+        every { WorkManager.Companion.getInstance(any<Context>()) } returns workManager
         try {
             TrackingCatchUpSchedulerImpl(context).enqueueSmsBackfill()
 
@@ -88,7 +88,7 @@ class TrackingCatchUpSchedulerTest {
                 )
             }
         } finally {
-            unmockkStatic(WorkManager::class)
+            unmockkObject(WorkManager.Companion)
         }
     }
 }
