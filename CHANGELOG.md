@@ -10,6 +10,22 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-17
+
+> **Upgrade**
+> - **No database migrations and no breaking changes.** Take a backup first, as for any upgrade.
+> - **Using SSO with an authenticator app or a passkey?** Since v1.9.0 an SSO sign-in to such an account asks for that second factor unless your provider reports a multi-factor sign-in, and the Android app refuses it. If your provider already enforces strong sign-in and you accept relying on it, set the new `OIDC_TRUST_PROVIDER_MFA=true` (off by default; see the [configuration reference](docs/configuration-reference.md)). Those accounts are then only as strong as the provider's own sign-in, and the server logs a warning at start-up. Linking a provider to an account that has a second factor stays refused either way.
+> - **A feature ships in this patch release:** the quick add-activity button (below) is new surface, approved by the maintainer as a one-off.
+> - Includes dependency updates (backend, frontend and Android, including OkHttp 5 and a `semver` advisory fix).
+
+### Added
+
+- **Add an activity straight from a contact card or the contact header** ([#3809](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3809)): dashboard contact cards show a quick add-activity button (on hover or focus, always on touch screens), and the contact page header has one beside the favorite star, so you no longer scroll down to the timeline first.
+
+### Fixed
+
+- **Trust your SSO provider as the second factor** ([#3813](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3813)): since v1.9.0, SSO asks for your authenticator or passkey unless the provider reports multi-factor sign-in. Set `OIDC_TRUST_PROVIDER_MFA=true` to skip that for accounts already linked to the provider; email linking onto such accounts is still refused.
+
 ## [1.9.0] - 2026-12-16
 
 > **Upgrade**
