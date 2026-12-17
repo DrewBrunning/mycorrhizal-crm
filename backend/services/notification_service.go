@@ -1044,6 +1044,13 @@ func keepOrEncryptToken(jwtSecret, token, current string) (string, error) {
 	return EncryptCredential(jwtSecret, token)
 }
 
+// ErrNtfyTokenRequired / ErrGotifyTokenRequired are returned when a channel's
+// URL moves to a different origin while a token is stored and none was sent.
+var (
+	ErrNtfyTokenRequired   = errors.New("re-enter the ntfy token when changing the ntfy server")
+	ErrGotifyTokenRequired = errors.New("re-enter the Gotify token when changing the Gotify server")
+)
+
 // SaveNotificationConfig upserts the user's channel config and applies the
 // per-user channel toggles (which live on users, so they are updated in the
 // same call the Settings form makes). A non-empty GotifyToken is encrypted at
@@ -1064,6 +1071,19 @@ func SaveNotificationConfig(db *gorm.DB, jwtSecret string, userID uint, input mo
 	}
 	if nc == nil {
 		nc = &models.NotificationConfig{UserID: userID}
+	}
+	// A stored token is write-only and an empty input token means "keep it",
+	// so moving the channel's URL to a different origin without re-entering
+	// the token would hand the stored token to whatever server the new URL
+	// names (GHSA-vc54-fx27-hrjw). Same rule as the other integrations
+	// (immich/paperless/seafile/webdav/geopulse). Emptying the URL is allowed.
+	if nc.NtfyTokenEncrypted != "" && input.NtfyToken == "" && !input.ClearNtfyToken &&
+		ntfyURL != "" && !SameOrigin(nc.NtfyURL, ntfyURL) {
+		return nil, ErrNtfyTokenRequired
+	}
+	if nc.GotifyTokenEncrypted != "" && input.GotifyToken == "" &&
+		gotifyURL != "" && !SameOrigin(nc.GotifyURL, gotifyURL) {
+		return nil, ErrGotifyTokenRequired
 	}
 	nc.NtfyURL = ntfyURL
 	nc.NtfyTopic = input.NtfyTopic

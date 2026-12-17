@@ -115,6 +115,14 @@ func SaveNotificationConfig(c *gin.Context) {
 			apperrors.AbortWithError(c, apperrors.ErrValidation(err.Error()).WithReason(apperrors.ReasonNotificationUrlInvalid, nil))
 			return
 		}
+		if errors.Is(err, services.ErrNtfyTokenRequired) {
+			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("ntfy_token", err.Error()).WithReason(apperrors.ReasonIntegrationPasswordReentryRequired, nil))
+			return
+		}
+		if errors.Is(err, services.ErrGotifyTokenRequired) {
+			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("gotify_token", err.Error()).WithReason(apperrors.ReasonIntegrationPasswordReentryRequired, nil))
+			return
+		}
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save notification config").WithError(err))
 		return
 	}

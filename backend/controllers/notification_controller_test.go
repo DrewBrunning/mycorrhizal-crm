@@ -625,3 +625,77 @@ func TestDeviceRegistration_OverCapRejected(t *testing.T) {
 func itoa(id uint) string {
 	return strconv.FormatUint(uint64(id), 10)
 }
+
+// Credential-exfiltration guard (GHSA-vc54-fx27-hrjw): the ntfy and Gotify
+// tokens are write-only and an empty token means "keep the stored one", so
+// moving that channel's URL to a different origin without re-entering the
+// token is a 400 that changes nothing — otherwise the stored token would be
+// sent to whatever server the new URL names. A same-origin path change, an
+// emptied URL, and an origin change with a fresh token are all accepted.
+func TestNotificationConfig_OriginChangeRequiresToken(t *testing.T) {
+	cases := []struct {
+		name, urlKey, tokenKey string
+		storedURL              func(nc models.NotificationConfig) string
+		storedToken            func(nc models.NotificationConfig) string
+	}{
+		{"ntfy", "ntfy_url", "ntfy_token",
+			func(nc models.NotificationConfig) string { return nc.NtfyURL },
+			func(nc models.NotificationConfig) string { return nc.NtfyTokenEncrypted }},
+		{"gotify", "gotify_url", "gotify_token",
+			func(nc models.NotificationConfig) string { return nc.GotifyURL },
+			func(nc models.NotificationConfig) string { return nc.GotifyTokenEncrypted }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			db, router := setupRouter(t)
+			router.PUT("/notifications/config", withValidated(func() any { return &models.NotificationConfigInput{} }), SaveNotificationConfig)
+			save := func(url, token string) *httptest.ResponseRecorder {
+				body := map[string]any{tc.urlKey: url, "ntfy_topic": "alerts"}
+				if token != "" {
+					body[tc.tokenKey] = token
+				}
+				return putJSON(t, router, "/notifications/config", body)
+			}
+			stored := func() models.NotificationConfig {
+				var nc models.NotificationConfig
+				require.NoError(t, db.Where("user_id = ?", uint(1)).First(&nc).Error)
+				return nc
+			}
+
+			require.Equal(t, http.StatusOK, save("https://push.example", "first-token").Code)
+			before := stored()
+			require.NotEmpty(t, tc.storedToken(before))
+
+			w := save("https://attacker.example", "")
+			require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+			assert.Contains(t, w.Body.String(), tc.tokenKey)
+			// The same reason every other integration uses for a cross-origin move without
+			// the secret re-entered, with no English prose in reason_params (trap 4).
+			var envelope struct {
+				Error struct {
+					ReasonCode   string         `json:"reason_code"`
+					ReasonParams map[string]any `json:"reason_params"`
+				} `json:"error"`
+			}
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &envelope), w.Body.String())
+			assert.Equal(t, "integration_password_reentry_required", envelope.Error.ReasonCode)
+			assert.Empty(t, envelope.Error.ReasonParams)
+			after := stored()
+			assert.Equal(t, "https://push.example", tc.storedURL(after), "a refused save must change nothing")
+			assert.Equal(t, tc.storedToken(before), tc.storedToken(after))
+
+			// Same origin, different path keeps the stored token.
+			require.Equal(t, http.StatusOK, save("https://PUSH.example:443/sub", "").Code)
+			assert.Equal(t, tc.storedToken(before), tc.storedToken(stored()))
+
+			// Re-entering the token makes the origin change legal.
+			require.Equal(t, http.StatusOK, save("https://other.example", "second-token").Code)
+			assert.Equal(t, "https://other.example", tc.storedURL(stored()))
+
+			// Emptying the URL (turning the channel off) is always allowed, and
+			// pointing it somewhere new afterwards still needs the token.
+			require.Equal(t, http.StatusOK, save("", "").Code)
+			require.Equal(t, http.StatusBadRequest, save("https://attacker.example", "").Code)
+		})
+	}
+}
