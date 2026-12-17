@@ -188,6 +188,23 @@ test('fetches the dashboard composite once and renders all four blocks', async (
   expect(getDashboardMock).toHaveBeenCalledTimes(1);
 });
 
+// Issue #3809: a quick add-activity button on dashboard contact cards opens the
+// dialog for that contact without navigating to the contact page.
+test('the quick add-activity button on a favorite opens the dialog preselected', async () => {
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    favorites: [{ ID: 4, firstname: 'Fay', lastname: 'Vorite', is_favorite: true }],
+    random_contacts: [{ ID: 2, firstname: 'Randy', lastname: 'Contact', archived: false }],
+  });
+  renderPage();
+
+  expect(
+    await screen.findByRole('button', { name: 'Add activity for Randy Contact' }),
+  ).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Add activity for Fay Vorite' }));
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+});
+
 // #3164: each empty card says what the block shows and where to act. The
 // dashboard has no create action of its own, so the cards point at the
 // contact page instead of adding buttons (the all-clear dashboard stays clean).

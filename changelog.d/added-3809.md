@@ -1,0 +1,1 @@
+- **Add an activity straight from a contact card or the contact header** ([#3809](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3809)): dashboard contact cards show a quick add-activity button (on hover or focus, always on touch screens), and the contact page header has one beside the favorite star, so you no longer scroll down to the timeline first.
