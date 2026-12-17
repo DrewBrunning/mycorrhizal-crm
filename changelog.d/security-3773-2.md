@@ -1,0 +1,1 @@
+- **Saved ntfy and Gotify tokens are no longer sent to a new server** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): changing the server address now requires re-entering the token.

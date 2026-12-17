@@ -1,0 +1,1 @@
+- **Single sign-on respects two-factor sign-in** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): an account with an authenticator app or passkey now needs a multi-factor sign-in from the provider or the usual 2FA step, and email linking never attaches to such an account.
