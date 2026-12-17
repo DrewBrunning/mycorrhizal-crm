@@ -10,9 +10,9 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.8.3] - 2026-12-16
+## [1.8.3] - 2026-12-17
 
-> **Upgrade**: no database migrations. This patch backports security fixes from v1.9.0 to the 1.8 line and ships nothing else. On first start two one-shot cleanups strip stored copies of read-only relationship, hobby and `X-` field data from your contacts; CardDAV clients refetch the affected cards once.
+> **Upgrade**: no database migrations. This patch backports security fixes from v1.9.0 to the 1.8 line, plus a Go toolchain and base-image refresh, and ships nothing else. On first start two one-shot cleanups strip stored copies of read-only relationship, hobby and `X-` field data from your contacts; CardDAV clients refetch the affected cards once.
 ### Security
 
 - **Saved ntfy and Gotify tokens are no longer sent to a new server** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): changing the server address now requires re-entering the token.
@@ -20,6 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 - **Single sign-on respects two-factor sign-in** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): an account with an authenticator app or passkey now needs a multi-factor sign-in from the provider or the usual 2FA step, and email linking never attaches to such an account.
 - **Server requests to reserved address ranges are blocked, and login lockout counts username and email together** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): outbound integrations refuse more non-public addresses, and mixing the two identifiers no longer doubles the attempts allowed.
 - **AI assistant (MCP) no longer returns private or secret custom-field values by default** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-xq98-q9mm-338p): `get_contact` now withholds them unless `include_sensitive` is set, like the other private data.
+- **Go toolchain and Docker base-image packages refreshed** ([#3645](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3645)): Go 1.27.5 and x/net v0.64.0 clear the current Go vulnerability reports, and the image's pinned Alpine packages are updated so it builds again.
 
 ## [1.8.2] - 2026-12-07
 
