@@ -1,1 +1,0 @@
-- **AI assistant (MCP) no longer returns private or secret custom-field values by default** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-xq98-q9mm-338p): `get_contact` now withholds them unless `include_sensitive` is set, like the other private data.

@@ -1,1 +1,0 @@
-- **Saving a contact back no longer copies read-only relationship, hobby and `X-` field data into it** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): those copies could outlive their source and ignore its private or secret setting. Copies already stored are removed on upgrade, so DAV clients refetch the affected cards once.

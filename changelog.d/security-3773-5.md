@@ -1,1 +1,0 @@
-- **Server requests to reserved address ranges are blocked, and login lockout counts username and email together** ([#3773](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3773), GHSA-vc54-fx27-hrjw): outbound integrations refuse more non-public addresses, and mixing the two identifiers no longer doubles the attempts allowed.
