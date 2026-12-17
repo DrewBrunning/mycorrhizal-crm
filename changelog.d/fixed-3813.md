@@ -1,1 +1,0 @@
-- **Trust your SSO provider as the second factor** ([#3813](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3813)): since v1.9.0, SSO asks for your authenticator or passkey unless the provider reports multi-factor sign-in. Set `OIDC_TRUST_PROVIDER_MFA=true` to skip that for accounts already linked to the provider; email linking onto such accounts is still refused.
