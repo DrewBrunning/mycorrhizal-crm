@@ -65,7 +65,7 @@ class LocalBundleRoundTripE2eTest {
     private fun OkHttpClient.getJson(endpoint: LocalServerEndpoint, path: String): String =
         newCall(Request.Builder().api(endpoint, path).build()).execute().use {
             check(it.isSuccessful) { "GET $path failed: ${it.code}" }
-            it.body!!.string()
+            it.body.string()
         }
 
     private fun OkHttpClient.postJson(
@@ -76,8 +76,8 @@ class LocalBundleRoundTripE2eTest {
         Request.Builder().api(endpoint, path)
             .post(json.toRequestBody("application/json".toMediaType())).build()
     ).execute().use {
-        check(it.isSuccessful) { "POST $path failed: ${it.code} ${it.body?.string()}" }
-        it.body!!.string()
+        check(it.isSuccessful) { "POST $path failed: ${it.code} ${it.body.string()}" }
+        it.body.string()
     }
 
     private fun OkHttpClient.awaitPhase(
@@ -181,7 +181,7 @@ class LocalBundleRoundTripE2eTest {
                 ).build()
         ).execute().use {
             check(it.isSuccessful) { "upload failed: ${it.code}" }
-            JSONObject(it.body!!.string())
+            JSONObject(it.body.string())
         }
         val sessionId = upload.getString("session_id")
         secondClient.postJson(

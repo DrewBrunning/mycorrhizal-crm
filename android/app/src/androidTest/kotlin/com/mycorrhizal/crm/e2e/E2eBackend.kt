@@ -72,7 +72,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
             .toString()
         post("/register", body).use {
             check(it.code == 201 || it.code == 409) {
-                "seed-user registration failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "seed-user registration failed: ${it.code} ${it.body.string().orEmpty()}"
             }
         }
     }
@@ -89,7 +89,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         post("/login", body).use {
             check(
                 it.code == 200
-            ) { "seed-user login failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            ) { "seed-user login failed: ${it.code} ${it.body.string().orEmpty()}" }
             val token = Cookie.parseAll("$serverUrl/".toHttpUrl(), it.headers)
                 .firstOrNull { cookie -> cookie.name == "auth_token" }
                 ?.value
@@ -109,8 +109,8 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         val secret = post("/users/2fa/setup", "{}", authenticated = true).use {
             check(
                 it.code == 200
-            ) { "2FA setup failed: ${it.code} ${it.body?.string().orEmpty()}" }
-            JSONObject(it.body?.string().orEmpty()).optString("secret")
+            ) { "2FA setup failed: ${it.code} ${it.body.string().orEmpty()}" }
+            JSONObject(it.body.string().orEmpty()).optString("secret")
         }
         check(secret.isNotBlank()) { "2FA setup returned no secret" }
         val code = Totp.codeAt(secret)
@@ -121,8 +121,8 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         ).use {
             check(
                 it.code == 200
-            ) { "2FA confirm failed: ${it.code} ${it.body?.string().orEmpty()}" }
-            val codes = JSONObject(it.body?.string().orEmpty()).optJSONArray("recovery_codes")
+            ) { "2FA confirm failed: ${it.code} ${it.body.string().orEmpty()}" }
+            val codes = JSONObject(it.body.string().orEmpty()).optJSONArray("recovery_codes")
                 ?: JSONArray()
             (0 until codes.length()).map { index -> codes.getString(index) }
         }
@@ -144,7 +144,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         ).use {
             check(
                 it.code == 200
-            ) { "2FA-account login failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            ) { "2FA-account login failed: ${it.code} ${it.body.string().orEmpty()}" }
             pending = cookieValue(it, "2fa_pending")
         }
         check(!pending.isNullOrBlank()) { "password step returned no 2fa_pending cookie" }
@@ -155,7 +155,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         ).use {
             check(
                 it.code == 200
-            ) { "recovery-code login failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            ) { "recovery-code login failed: ${it.code} ${it.body.string().orEmpty()}" }
             val token = cookieValue(it, "auth_token")
             check(!token.isNullOrBlank()) { "recovery-code login set no auth_token cookie" }
             authToken = token
@@ -177,8 +177,8 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun revokeOtherSessions(): Int = delete("/sessions", authenticated = true).use {
         check(
             it.code == 200
-        ) { "session revoke failed: ${it.code} ${it.body?.string().orEmpty()}" }
-        JSONObject(it.body?.string().orEmpty()).optInt("revoked")
+        ) { "session revoke failed: ${it.code} ${it.body.string().orEmpty()}" }
+        JSONObject(it.body.string().orEmpty()).optInt("revoked")
     }
 
     // --- contacts ------------------------------------------------------------
@@ -193,9 +193,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
             .toString()
         post("/contacts", body, authenticated = true).use {
             check(it.code == 200 || it.code == 201) {
-                "create contact failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "create contact failed: ${it.code} ${it.body.string().orEmpty()}"
             }
-            val json = JSONObject(it.body?.string().orEmpty())
+            val json = JSONObject(it.body.string().orEmpty())
             val contact = json.optJSONObject("contact") ?: json
             val id = contact.optLong("id")
             val uid = contact.optString("uid").takeIf { uid -> uid.isNotBlank() }
@@ -207,7 +207,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun deleteContact(id: Long) {
         delete("/contacts/$id", authenticated = true).use {
             check(it.code in 200..299 || it.code == 404) {
-                "delete contact failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "delete contact failed: ${it.code} ${it.body.string().orEmpty()}"
             }
         }
     }
@@ -215,9 +215,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     /** The caller's trash entries, newest first (issue #2002). */
     fun trashEntries(limit: Int = 200): List<JSONObject> =
         get("/trash/contacts?limit=$limit", authenticated = true).use {
-            check(it.code == 200) { "trash list failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            check(it.code == 200) { "trash list failed: ${it.code} ${it.body.string().orEmpty()}" }
             val contacts = JSONObject(
-                it.body?.string().orEmpty()
+                it.body.string().orEmpty()
             ).optJSONArray("contacts") ?: JSONArray()
             (0 until contacts.length()).map { i -> contacts.getJSONObject(i) }
         }
@@ -232,8 +232,8 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         get("/contacts/$id", authenticated = true).use {
             check(
                 it.code == 200
-            ) { "get contact failed: ${it.code} ${it.body?.string().orEmpty()}" }
-            return JSONObject(it.body?.string().orEmpty())
+            ) { "get contact failed: ${it.code} ${it.body.string().orEmpty()}" }
+            return JSONObject(it.body.string().orEmpty())
         }
     }
 
@@ -269,8 +269,8 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         ).use {
             check(
                 it.code == 200
-            ) { "contact update failed: ${it.code} ${it.body?.string().orEmpty()}" }
-            JSONObject(it.body?.string().orEmpty())
+            ) { "contact update failed: ${it.code} ${it.body.string().orEmpty()}" }
+            JSONObject(it.body.string().orEmpty())
         }
     }
 
@@ -294,9 +294,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         response.use {
             check(
                 it.code == 200
-            ) { "contact search failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            ) { "contact search failed: ${it.code} ${it.body.string().orEmpty()}" }
             val contacts = JSONObject(
-                it.body?.string().orEmpty()
+                it.body.string().orEmpty()
             ).optJSONArray("contacts") ?: JSONArray()
             return (0 until contacts.length()).map { i ->
                 val c = contacts.getJSONObject(i)
@@ -309,8 +309,8 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun contactsJson(): String = get("/contacts?limit=200", authenticated = true).use {
         check(
             it.code == 200
-        ) { "contact list failed: ${it.code} ${it.body?.string().orEmpty()}" }
-        it.body?.string().orEmpty()
+        ) { "contact list failed: ${it.code} ${it.body.string().orEmpty()}" }
+        it.body.string().orEmpty()
     }
 
     /** How many of the caller's contacts have [marker] in their name (search is by name). */
@@ -339,9 +339,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
             .toString()
         post("/field-definitions", body, authenticated = true).use {
             check(it.code == 201) {
-                "create field definition failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "create field definition failed: ${it.code} ${it.body.string().orEmpty()}"
             }
-            val json = JSONObject(it.body?.string().orEmpty())
+            val json = JSONObject(it.body.string().orEmpty())
             val definition = json.optJSONObject("field_definition") ?: json
             val id = definition.optString("id")
             check(id.isNotBlank()) { "create field definition response lacked id: $json" }
@@ -358,10 +358,10 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         authenticated = true
     ).use {
         check(it.code == 200) {
-            "field definition list failed: ${it.code} ${it.body?.string().orEmpty()}"
+            "field definition list failed: ${it.code} ${it.body.string().orEmpty()}"
         }
         val definitions = JSONObject(
-            it.body?.string().orEmpty()
+            it.body.string().orEmpty()
         ).optJSONArray("field_definitions") ?: JSONArray()
         (0 until definitions.length()).map { i -> definitions.getJSONObject(i) }
     }
@@ -379,7 +379,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         val body = JSONObject().put("field_values", fieldValues).toString()
         put("/contacts/$contactId/field-values", body, authenticated = true).use {
             check(it.code == 200) {
-                "set field values failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "set field values failed: ${it.code} ${it.body.string().orEmpty()}"
             }
         }
     }
@@ -388,7 +388,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun retireFieldDefinition(id: String) {
         delete("/field-definitions/$id", authenticated = true).use {
             check(it.code == 200) {
-                "retire field definition failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "retire field definition failed: ${it.code} ${it.body.string().orEmpty()}"
             }
         }
     }
@@ -397,7 +397,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun restoreFieldDefinition(id: String) {
         post("/field-definitions/$id/restore", "", authenticated = true).use {
             check(it.code == 200) {
-                "restore field definition failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "restore field definition failed: ${it.code} ${it.body.string().orEmpty()}"
             }
         }
     }
@@ -406,7 +406,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun purgeFieldDefinition(id: String, key: String) {
         delete("/field-definitions/$id/purge?confirm=${urlEncode(key)}", authenticated = true).use {
             check(it.code == 200) {
-                "purge field definition failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "purge field definition failed: ${it.code} ${it.body.string().orEmpty()}"
             }
         }
     }
@@ -433,9 +433,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
             .toString()
         post("/api-tokens", body, authenticated = true).use {
             check(it.code == 201) {
-                "create api token failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "create api token failed: ${it.code} ${it.body.string().orEmpty()}"
             }
-            val json = JSONObject(it.body?.string().orEmpty())
+            val json = JSONObject(it.body.string().orEmpty())
             val id = json.optLong("id")
             val plaintext = json.optString("token")
             check(id > 0 && plaintext.isNotBlank()) {
@@ -449,7 +449,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun revokeApiToken(id: Long) {
         delete("/api-tokens/$id", authenticated = true).use {
             check(it.code in 200..299 || it.code == 404) {
-                "revoke api token failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "revoke api token failed: ${it.code} ${it.body.string().orEmpty()}"
             }
         }
     }
@@ -474,9 +474,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
             .build()
         client.newCall(request).execute().use {
             check(it.code == 200) {
-                "MCP tools/call failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "MCP tools/call failed: ${it.code} ${it.body.string().orEmpty()}"
             }
-            val json = JSONObject(it.body?.string().orEmpty())
+            val json = JSONObject(it.body.string().orEmpty())
             check(!json.has("error")) { "MCP tools/call returned an error: $json" }
             val result = json.optJSONObject("result")
             check(result != null && !result.optBoolean("isError")) {
@@ -490,9 +490,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun listMcpCalls(limit: Int = 100): List<JSONObject> =
         get("/mcp-calls?limit=$limit", authenticated = true).use {
             check(it.code == 200) {
-                "mcp call list failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "mcp call list failed: ${it.code} ${it.body.string().orEmpty()}"
             }
-            val items = JSONObject(it.body?.string().orEmpty()).optJSONArray("items") ?: JSONArray()
+            val items = JSONObject(it.body.string().orEmpty()).optJSONArray("items") ?: JSONArray()
             (0 until items.length()).map { i -> items.getJSONObject(i) }
         }
 
@@ -510,9 +510,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
             entityId?.let { append("&entity_id=").append(urlEncode(it)) }
         }
         get("/audit?$params", authenticated = true).use {
-            check(it.code == 200) { "audit list failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            check(it.code == 200) { "audit list failed: ${it.code} ${it.body.string().orEmpty()}" }
             val events = JSONObject(
-                it.body?.string().orEmpty()
+                it.body.string().orEmpty()
             ).optJSONArray("audit_events") ?: JSONArray()
             return (0 until events.length()).map { events.getJSONObject(it) }
         }
@@ -542,9 +542,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
             }
             get("/activities?$params", authenticated = true).use { response ->
                 check(response.code == 200) {
-                    "activity list failed: ${response.code} ${response.body?.string().orEmpty()}"
+                    "activity list failed: ${response.code} ${response.body.string().orEmpty()}"
                 }
-                val json = JSONObject(response.body?.string().orEmpty())
+                val json = JSONObject(response.body.string().orEmpty())
                 val page = json.optJSONArray("activities") ?: JSONArray()
                 for (i in 0 until page.length()) activities += page.getJSONObject(i)
                 cursor = json.optString("next_cursor").takeIf { it.isNotBlank() }
@@ -561,10 +561,10 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun noteContents(contactId: Long): List<String> =
         get("/contacts/$contactId/notes?limit=100", authenticated = true).use { response ->
             check(response.code == 200) {
-                "note list failed: ${response.code} ${response.body?.string().orEmpty()}"
+                "note list failed: ${response.code} ${response.body.string().orEmpty()}"
             }
             val notes = JSONObject(
-                response.body?.string().orEmpty()
+                response.body.string().orEmpty()
             ).optJSONArray("notes") ?: JSONArray()
             (0 until notes.length()).map { notes.getJSONObject(it).optString("content") }
         }
@@ -573,7 +573,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun deleteActivity(id: Long) {
         delete("/activities/$id", authenticated = true).use {
             check(it.code in 200..299 || it.code == 404) {
-                "delete activity failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "delete activity failed: ${it.code} ${it.body.string().orEmpty()}"
             }
         }
     }
@@ -585,8 +585,8 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         post("/circles", JSONObject().put("name", name).toString(), authenticated = true).use {
             check(
                 it.code == 200
-            ) { "create circle failed: ${it.code} ${it.body?.string().orEmpty()}" }
-            JSONObject(it.body?.string().orEmpty())
+            ) { "create circle failed: ${it.code} ${it.body.string().orEmpty()}" }
+            JSONObject(it.body.string().orEmpty())
                 .optJSONObject("circle")
                 ?.optString("id")
                 .orEmpty()
@@ -596,7 +596,7 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     fun deleteCircle(id: String) {
         delete("/circles/$id", authenticated = true).use {
             check(it.code in 200..299 || it.code == 404) {
-                "delete circle failed: ${it.code} ${it.body?.string().orEmpty()}"
+                "delete circle failed: ${it.code} ${it.body.string().orEmpty()}"
             }
         }
     }
@@ -604,9 +604,9 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
     /** The member VCardUIDs the server holds for [circleId]. */
     fun circleMemberUids(circleId: String): List<String> =
         get("/circles/$circleId", authenticated = true).use {
-            check(it.code == 200) { "get circle failed: ${it.code} ${it.body?.string().orEmpty()}" }
+            check(it.code == 200) { "get circle failed: ${it.code} ${it.body.string().orEmpty()}" }
             val members = JSONObject(
-                it.body?.string().orEmpty()
+                it.body.string().orEmpty()
             ).optJSONArray("members") ?: JSONArray()
             (0 until members.length()).map { index ->
                 members.getJSONObject(index).optString("member_vcard_uid")
@@ -633,8 +633,8 @@ class E2eBackend(private val serverUrl: String = E2eConfig.serverUrl) {
         return get("/relationship-edges?$query", authenticated = true).use {
             check(
                 it.code == 200
-            ) { "relationship list failed: ${it.code} ${it.body?.string().orEmpty()}" }
-            val edges = JSONObject(it.body?.string().orEmpty())
+            ) { "relationship list failed: ${it.code} ${it.body.string().orEmpty()}" }
+            val edges = JSONObject(it.body.string().orEmpty())
                 .optJSONArray("relationship_edges") ?: JSONArray()
             (0 until edges.length()).map { index -> edges.getJSONObject(index) }
         }
