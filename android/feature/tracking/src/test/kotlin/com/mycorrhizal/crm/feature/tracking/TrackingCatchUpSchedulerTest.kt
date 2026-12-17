@@ -2,15 +2,16 @@ package com.mycorrhizal.crm.feature.tracking
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequest
+import androidx.work.Configuration
+import androidx.work.ListenableWorker
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
 import androidx.work.testing.WorkManagerTestInitHelper
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
-import io.mockk.verify
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -32,7 +33,21 @@ class TrackingCatchUpSchedulerTest {
 
     @Before
     fun setup() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        // Every worker asks for a retry (delayed by backoff), so enqueued work
+        // stays ENQUEUED and the REPLACE/KEEP policy is observable.
+        val retryFactory = object : WorkerFactory() {
+            override fun createWorker(
+                appContext: Context,
+                workerClassName: String,
+                workerParameters: WorkerParameters
+            ): ListenableWorker = object : Worker(appContext, workerParameters) {
+                override fun doWork(): Result = Result.retry()
+            }
+        }
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            context,
+            Configuration.Builder().setWorkerFactory(retryFactory).build()
+        )
     }
 
     private fun uniqueWorkExists(name: String): Boolean =
@@ -52,43 +67,36 @@ class TrackingCatchUpSchedulerTest {
         assertTrue(uniqueWorkExists(TrackingWorkerScheduler.UNIQUE_SMS_BACKFILL_ONCE))
     }
 
+    private fun runsFor(name: String): List<WorkInfo> =
+        WorkManager.getInstance(context).getWorkInfosForUniqueWork(name).get()
+
+    // WorkManager 2.12 made getInstance(Context) inline, so it can no longer be
+    // mocked; the policy is observed on the real test WorkManager instead.
     @Test
     fun `the call-log catch-up replaces an existing run rather than stacking`() {
-        val workManager = mockk<WorkManager>(relaxed = true)
-        mockkStatic(WorkManager::class)
-        every { WorkManager.getInstance(any<Context>()) } returns workManager
-        try {
-            TrackingCatchUpSchedulerImpl(context).enqueueCallLogCatchUp()
+        val scheduler = TrackingCatchUpSchedulerImpl(context)
+        scheduler.enqueueCallLogCatchUp()
+        val first = runsFor(TrackingWorkerScheduler.UNIQUE_CALL_LOG_SYNC).single()
 
-            verify(exactly = 1) {
-                workManager.enqueueUniqueWork(
-                    TrackingWorkerScheduler.UNIQUE_CALL_LOG_SYNC,
-                    ExistingWorkPolicy.REPLACE,
-                    any<OneTimeWorkRequest>()
-                )
-            }
-        } finally {
-            unmockkStatic(WorkManager::class)
-        }
+        scheduler.enqueueCallLogCatchUp()
+
+        val current = runsFor(TrackingWorkerScheduler.UNIQUE_CALL_LOG_SYNC).single()
+        assertNotEquals(first.id, current.id)
+        assertEquals(WorkInfo.State.ENQUEUED, current.state)
+        val old = WorkManager.getInstance(context).getWorkInfoById(first.id).get()
+        assertTrue(old == null || old.state == WorkInfo.State.CANCELLED)
     }
 
     @Test
     fun `the SMS backfill keeps an existing run rather than stacking`() {
-        val workManager = mockk<WorkManager>(relaxed = true)
-        mockkStatic(WorkManager::class)
-        every { WorkManager.getInstance(any<Context>()) } returns workManager
-        try {
-            TrackingCatchUpSchedulerImpl(context).enqueueSmsBackfill()
+        val scheduler = TrackingCatchUpSchedulerImpl(context)
+        scheduler.enqueueSmsBackfill()
+        val first = runsFor(TrackingWorkerScheduler.UNIQUE_SMS_BACKFILL_ONCE).single()
 
-            verify(exactly = 1) {
-                workManager.enqueueUniqueWork(
-                    TrackingWorkerScheduler.UNIQUE_SMS_BACKFILL_ONCE,
-                    ExistingWorkPolicy.KEEP,
-                    any<OneTimeWorkRequest>()
-                )
-            }
-        } finally {
-            unmockkStatic(WorkManager::class)
-        }
+        scheduler.enqueueSmsBackfill()
+
+        val runs = runsFor(TrackingWorkerScheduler.UNIQUE_SMS_BACKFILL_ONCE)
+        assertEquals(listOf(first.id), runs.map { it.id })
+        assertEquals(WorkInfo.State.ENQUEUED, runs.single().state)
     }
 }
