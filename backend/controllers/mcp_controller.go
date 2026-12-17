@@ -244,6 +244,13 @@ func newMCPServer(db *gorm.DB, userID uint, cfg config.Config, clk clock.Clock) 
 			// same default-deny here (issue #2053).
 			detail.Contact.Card.PersonalInfo, detail.Contact.CRM.PersonalInfoMeta =
 				models.FilterSensitivePersonalInfo(detail.Contact.Card.PersonalInfo, detail.Contact.CRM.PersonalInfoMeta)
+			// Custom-field values carry the definition's sensitivity; withhold
+			// private/secret ones too (GHSA-xq98-q9mm-338p).
+			var fvErr error
+			detail.FieldValues, fvErr = mcpWithholdSensitiveFieldValues(db, userID, detail.FieldValues)
+			if fvErr != nil {
+				return mcpToolError("failed to compose contact detail")
+			}
 		}
 		return mcpJSONResult(detail)
 	})
