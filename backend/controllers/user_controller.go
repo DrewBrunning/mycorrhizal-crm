@@ -140,10 +140,6 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 	// can't lock the legitimate user out from their own IP.
 	clientIP := context.ClientIP()
 	accountLimiter := middleware.GetAccountRateLimiter()
-	if isLocked, remainingSecs := accountLimiter.IsLoginLocked(identifier, clientIP); isLocked {
-		abortLoginLocked(context, remainingSecs)
-		return
-	}
 
 	db := context.MustGet("db").(*gorm.DB)
 
@@ -155,7 +151,25 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 		query = db.Where("username = ?", identifier)
 	}
 
-	if err := query.First(&foundUser).Error; err != nil {
+	lookupErr := query.First(&foundUser).Error
+	if lookupErr != nil && !errors.Is(lookupErr, gorm.ErrRecordNotFound) {
+		apperrors.AbortWithError(context, apperrors.ErrDatabase("Failed to query user").WithError(lookupErr))
+		return
+	}
+	// GHSA-vc54-fx27-hrjw: the lockout budget belongs to the account, so a
+	// resolved identifier is keyed on the username (the key /login/2fa and the
+	// passkey step already use) whichever of username or email was typed. An
+	// unknown identifier keeps the typed string, so locked and unlocked
+	// responses look the same for registered and unregistered identifiers.
+	if lookupErr == nil {
+		identifier = foundUser.Username
+	}
+	if isLocked, remainingSecs := accountLimiter.IsLoginLocked(identifier, clientIP); isLocked {
+		abortLoginLocked(context, remainingSecs)
+		return
+	}
+
+	if err := lookupErr; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			// Issue #862: spend the same bcrypt cost as a real wrong-password
 			// attempt so response timing can't be used to tell a registered

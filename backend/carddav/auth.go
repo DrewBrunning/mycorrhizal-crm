@@ -36,6 +36,17 @@ func BasicAuthMiddleware() gin.HandlerFunc {
 		// the source that caused it — it shares the AccountRateLimiter with the
 		// interactive-login path.
 		accountLimiter := middleware.GetAccountRateLimiter()
+		db := c.MustGet("db").(*gorm.DB)
+		var user models.User
+
+		// Try to find user by username or email
+		err := db.Where("username = ? OR email = ?", identifier, identifier).First(&user).Error
+		// GHSA-vc54-fx27-hrjw: a resolved account is keyed on its username,
+		// so typing the email instead does not open a second budget. An
+		// unknown identifier keeps the typed string.
+		if err == nil {
+			identifier = user.Username
+		}
 		if isLocked, remainingSecs := accountLimiter.IsLoginLocked(identifier, clientIP); isLocked {
 			logger.Warn().
 				Str("identifier", identifier).
@@ -47,12 +58,6 @@ func BasicAuthMiddleware() gin.HandlerFunc {
 			c.AbortWithStatus(http.StatusTooManyRequests)
 			return
 		}
-
-		db := c.MustGet("db").(*gorm.DB)
-		var user models.User
-
-		// Try to find user by username or email
-		err := db.Where("username = ? OR email = ?", identifier, identifier).First(&user).Error
 		if err != nil {
 			// Burn the same bcrypt cost as a real comparison to not reveal if an account exists (issue #862)
 			services.SpendDummyPasswordHash(password)

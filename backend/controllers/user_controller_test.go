@@ -1725,3 +1725,26 @@ func TestRegisterUser_UserCountFailureAborts(t *testing.T) {
 	require.NoError(t, sqlDB.QueryRow("SELECT COUNT(*) FROM users").Scan(&count))
 	assert.Equal(t, int64(0), count, "a failed user-count read must not create a user row")
 }
+
+// GHSA-vc54-fx27-hrjw: the lockout budget belongs to the account, not to the
+// string typed. Failures as the username and as the email are one budget, so
+// alternating the two cannot double the attempts per IP (or per window for the
+// global backstop).
+func TestLoginUser_UsernameAndEmailShareOneLockoutBudget(t *testing.T) {
+	cfg := config.Config{JWTSecretKey: "mysecretkey", JWTExpiryHours: 24}
+	db, router := setupRouter(t)
+	router.POST("/login", func(c *gin.Context) { LoginUser(c, &cfg) })
+
+	u := models.User{Username: "alias_target", Email: "alias_target@example.com"}
+	u.Password, _ = services.HashPassword(strongPassword)
+	require.NoError(t, db.Create(&u).Error)
+
+	const ip = "203.0.113.10"
+	for i := 0; i < middleware.MaxLoginAttempts-1; i++ {
+		require.Equal(t, http.StatusUnauthorized, loginFrom(router, ip, "alias_target", "nope").Code, "attempt %d", i+1)
+	}
+	assert.Equal(t, http.StatusTooManyRequests, loginFrom(router, ip, "Alias_Target@Example.com", "nope").Code,
+		"the email is the same account: its failure must spend the same budget")
+	assert.Equal(t, http.StatusTooManyRequests, loginFrom(router, ip, "alias_target@example.com", strongPassword).Code,
+		"the account is locked for this IP whichever identifier is typed")
+}
