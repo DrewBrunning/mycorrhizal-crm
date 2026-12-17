@@ -165,7 +165,7 @@ class OidcLoginCoordinatorTest {
         h.withServer()
         seedPending(h)
 
-        val outcome = h.coordinator().onCallback(OidcReturn.Failure)
+        val outcome = h.coordinator().onCallback(OidcReturn.Failure("access_denied"))
 
         assertEquals(OidcCallbackOutcome.Failed, outcome)
         assertNull(h.pending.request)

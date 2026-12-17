@@ -2,6 +2,7 @@ package com.mycorrhizal.crm
 
 import android.app.Application
 import android.net.Uri
+import com.mycorrhizal.crm.ui.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -51,7 +52,28 @@ class OidcReturnParsingTest {
     fun `an error callback maps to failure`() {
         val uri = Uri.parse("mycorrhizal://oidc/callback?error=access_denied")
 
-        assertEquals(OidcReturn.Failure, parseOidcReturn(uri))
+        assertEquals(OidcReturn.Failure("access_denied"), parseOidcReturn(uri))
+    }
+
+    // GHSA-vc54-fx27-hrjw: the backend refuses a single-factor SSO sign-in onto an
+    // account with a local second factor, and an email-link onto one, with these
+    // codes. Each gets its own translated explanation; anything else is generic.
+    @Test
+    fun `the OIDC second-factor and link refusals get their own messages`() {
+        fun messageFor(query: String) =
+            oidcFailureMessage(parseOidcReturn(Uri.parse("mycorrhizal://oidc/callback?$query")))
+
+        assertEquals(
+            R.string.oidc_second_factor_required,
+            messageFor("error=oidc_second_factor_required")
+        )
+        assertEquals(
+            R.string.oidc_link_requires_sign_in,
+            messageFor("error=oidc_link_requires_sign_in")
+        )
+        assertEquals(R.string.oidc_login_failed, messageFor("error=access_denied"))
+        assertEquals(R.string.oidc_login_failed, messageFor("error="))
+        assertEquals(R.string.oidc_login_failed, oidcFailureMessage(null))
     }
 
     @Test

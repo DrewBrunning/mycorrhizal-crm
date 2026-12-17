@@ -23,6 +23,7 @@ import (
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // --- OIDCConfigHandler ---
@@ -981,4 +982,167 @@ func splitJWT(s string) []string {
 	}
 	parts = append(parts, s[start:])
 	return parts
+}
+
+// --- GHSA-vc54-fx27-hrjw: an OIDC sign-in must reach two factors. ---
+
+func seedLinkedSecondFactorUser(t *testing.T, db *gorm.DB, idp *fakeCallbackIDP) models.User {
+	t.Helper()
+	subject, providerURL := "existing-subject", idp.Server.URL
+	u := models.User{
+		Username: "sso-2fa", Email: "sso-2fa@example.com",
+		OIDCSubject: &subject, OIDCProvider: &providerURL, TOTPEnabled: true,
+	}
+	require.NoError(t, db.Create(&u).Error)
+	return u
+}
+
+// A single-factor provider sign-in to an account with a local second factor
+// does not mint a session: it hands over to the existing /login/2fa step with
+// the same 2fa_pending challenge a correct password would earn.
+func TestOIDCCallbackHandler_SingleFactorSignInStepsUpToLocalSecondFactor(t *testing.T) {
+	for name, amr := range map[string]any{"no amr": nil, "pwd only": []string{"pwd"}} {
+		t.Run(name, func(t *testing.T) {
+			idp := newFakeCallbackIDP(t, "test-client")
+			idp.IDTokenClaims["nonce"] = "matching-nonce"
+			idp.IDTokenClaims["sub"] = "existing-subject"
+			if amr != nil {
+				idp.IDTokenClaims["amr"] = amr
+			}
+			provider, cfg := newCallbackTestSetup(t, idp)
+			db, router := setupRouter(t)
+			router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+			u := seedLinkedSecondFactorUser(t, db, idp)
+
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+				url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+
+			assertRedirectsTo(t, w, "/login?second_factor=totp")
+			assert.Nil(t, findCookie(w.Result().Cookies(), "auth_token"), "no session before the second factor")
+			pending := findCookie(w.Result().Cookies(), "2fa_pending")
+			require.NotNil(t, pending)
+			userID, _, ok := services.Parse2FAChallengeToken(pending.Value, cfg)
+			require.True(t, ok)
+			assert.Equal(t, u.ID, userID)
+			var sessions int64
+			require.NoError(t, db.Model(&models.Session{}).Where("user_id = ?", u.ID).Count(&sessions).Error)
+			assert.Zero(t, sessions)
+		})
+	}
+}
+
+// When the provider asserts multi-factor authentication, the provider's two
+// factors count and the session is minted as before.
+func TestOIDCCallbackHandler_MultiFactorSignInSkipsLocalStepUp(t *testing.T) {
+	for name, amr := range map[string][]string{"mfa": {"pwd", "mfa"}, "pwd+otp": {"pwd", "otp"}, "hwk+fpt": {"hwk", "fpt"}} {
+		t.Run(name, func(t *testing.T) {
+			idp := newFakeCallbackIDP(t, "test-client")
+			idp.IDTokenClaims["nonce"] = "matching-nonce"
+			idp.IDTokenClaims["sub"] = "existing-subject"
+			idp.IDTokenClaims["amr"] = amr
+			provider, cfg := newCallbackTestSetup(t, idp)
+			db, router := setupRouter(t)
+			router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+			seedLinkedSecondFactorUser(t, db, idp)
+
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+				url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+			assertRedirectsTo(t, w, "/")
+			require.NotNil(t, findCookie(w.Result().Cookies(), "auth_token"))
+			assert.Nil(t, findCookie(w.Result().Cookies(), "2fa_pending"))
+		})
+	}
+}
+
+// The native app cannot run the web 2FA step from a deep link yet, so a
+// single-factor sign-in to a second-factor account fails closed there with a
+// distinct error code, and never carries an exchange code.
+func TestOIDCCallbackHandler_AndroidSingleFactorSignInFailsClosed(t *testing.T) {
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "existing-subject"
+	provider, cfg := newCallbackTestSetup(t, idp)
+	db, router := setupRouter(t)
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+	seedLinkedSecondFactorUser(t, db, idp)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, callbackRequest(androidCookieSet("good-state", "matching-nonce", "good-pkce"),
+		url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+	assert.Equal(t, http.StatusFound, w.Code)
+	loc, err := url.Parse(w.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Equal(t, "mycorrhizal", loc.Scheme)
+	assert.Equal(t, "oidc_second_factor_required", loc.Query().Get("error"))
+	assert.Empty(t, loc.Query().Get("code"))
+}
+
+// Verified email never links a provider identity onto an account with a local
+// second factor; the user is told to sign in another way.
+func TestOIDCCallbackHandler_EmailLinkOntoSecondFactorAccountRefused(t *testing.T) {
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "attacker-subject"
+	idp.IDTokenClaims["email"] = "victim-2fa@example.com"
+	idp.IDTokenClaims["email_verified"] = true
+	idp.IDTokenClaims["amr"] = []string{"mfa"}
+	provider, cfg := newCallbackTestSetup(t, idp)
+	db, router := setupRouter(t)
+	rec := logtest.Capture(t)
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+	victim := models.User{Username: "victim-2fa", Email: "victim-2fa@example.com", TOTPEnabled: true}
+	require.NoError(t, db.Create(&victim).Error)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+		url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+	assertRedirectsTo(t, w, "/login?error=oidc_link_requires_sign_in")
+	requireWarning(t, rec, "OIDC callback: refused to link the provider identity by email to a protected account", "")
+	assert.NotContains(t, rec.String(), "victim-2fa@example.com", "the email is PII and must not be logged")
+	assert.Nil(t, findCookie(w.Result().Cookies(), "auth_token"))
+	var reloaded models.User
+	require.NoError(t, db.First(&reloaded, victim.ID).Error)
+	assert.Nil(t, reloaded.OIDCSubject)
+}
+
+// GHSA-vc54-fx27-hrjw: the step-up check fails closed. If the account's second
+// factors cannot be read, or the 2FA challenge cannot be minted, the callback
+// mints no session and reports a generic SSO error.
+func TestOIDCCallbackHandler_StepUpFailsClosed(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		breakIt func(t *testing.T, db *gorm.DB, cfg *config.Config)
+	}{
+		{"second factors unreadable", func(t *testing.T, db *gorm.DB, _ *config.Config) {
+			require.NoError(t, db.Exec("DROP TABLE webauthn_credentials").Error)
+		}},
+		{"challenge cannot be minted", func(_ *testing.T, _ *gorm.DB, cfg *config.Config) {
+			cfg.JWTSecretKey = ""
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logtest.AllowWarnings(t, "the path under test logs the failed second-factor step it refuses")
+			idp := newFakeCallbackIDP(t, "test-client")
+			idp.IDTokenClaims["nonce"] = "matching-nonce"
+			idp.IDTokenClaims["sub"] = "existing-subject"
+			provider, cfg := newCallbackTestSetup(t, idp)
+			db, router := setupRouter(t)
+			router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+			u := seedLinkedSecondFactorUser(t, db, idp)
+			tc.breakIt(t, db, cfg)
+
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, callbackRequest(fullCookieSet("good-state", "matching-nonce", "good-pkce"),
+				url.Values{"state": {"good-state"}, "code": {"auth-code"}}))
+
+			assertRedirectsTo(t, w, "/login?error=oidc_error")
+			assert.Nil(t, findCookie(w.Result().Cookies(), "auth_token"))
+			assert.Nil(t, findCookie(w.Result().Cookies(), "2fa_pending"))
+			var sessions int64
+			require.NoError(t, db.Model(&models.Session{}).Where("user_id = ?", u.ID).Count(&sessions).Error)
+			assert.Zero(t, sessions)
+		})
+	}
 }

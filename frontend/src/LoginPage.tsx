@@ -32,6 +32,10 @@ const OIDC_ERROR_MAP: Record<string, string> = {
   oidc_no_account: 'login.oidcNoAccount',
   oidc_no_email: 'login.oidcNoEmail',
   oidc_error: 'login.oidcError',
+  // GHSA-vc54-fx27-hrjw: email-linking refused onto a 2FA account, and the
+  // native client's fail-closed step-up code (shared so the web shows it too).
+  oidc_link_requires_sign_in: 'login.oidcLinkRequiresSignIn',
+  oidc_second_factor_required: 'login.oidcSecondFactorRequired',
 };
 
 export default function LoginPage({ setToken }: LoginPageProps) {
@@ -41,11 +45,20 @@ export default function LoginPage({ setToken }: LoginPageProps) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  // GHSA-vc54-fx27-hrjw: a single-factor SSO sign-in to an account with a
+  // local second factor is redirected here with ?second_factor=<methods> and
+  // a 2fa_pending cookie, so the page opens on the 2FA step directly.
+  const ssoSecondFactor = searchParams.get('second_factor');
+  const ssoMethods = ssoSecondFactor === null ? null : ssoSecondFactor.split(',');
   // N8: "credentials" → password verified, waiting on the 2FA code.
-  const [step, setStep] = useState<'credentials' | 'twoFactor'>('credentials');
+  const [step, setStep] = useState<'credentials' | 'twoFactor'>(
+    ssoMethods ? 'twoFactor' : 'credentials',
+  );
   // Issue #594: a passkey is an alternative action inside the twoFactor step,
   // offered only when the account has one enrolled (/login's `methods`).
-  const [passkeyAvailable, setPasskeyAvailable] = useState(false);
+  const [passkeyAvailable, setPasskeyAvailable] = useState(
+    () => Boolean(ssoMethods?.includes('webauthn')) && isWebAuthnSupported(),
+  );
   // #192: moves keyboard focus to the error Alert whenever a new one is
   // reported (including an OIDC redirect error present on first load) --
   // see useErrorAlertFocus for why a plain useState+useEffect isn't enough.
@@ -189,7 +202,9 @@ export default function LoginPage({ setToken }: LoginPageProps) {
                 mb: 2,
               }}
             >
-              {t('login.twoFactorDescription')}
+              {ssoMethods
+                ? t('login.oidcSecondFactorDescription')
+                : t('login.twoFactorDescription')}
             </Typography>
             <form onSubmit={(p0) => void handleCodeSubmit(p0)}>
               <Stack spacing={2}>
