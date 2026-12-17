@@ -222,6 +222,38 @@ test('the quick add-activity button on a favorite opens the dialog preselected',
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });
 
+test('favorite and random contact cards show their circles and each opens quick-add', async () => {
+  listCirclesMock.mockResolvedValue({
+    circles: [
+      {
+        id: 'c1',
+        name: 'Climbers',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ],
+    total: 1,
+    next_cursor: '',
+    limit: 200,
+    members: [
+      { id: 1, circle_id: 'c1', member_vcard_uid: 'uid-4' },
+      { id: 2, circle_id: 'c1', member_vcard_uid: 'uid-2' },
+    ],
+  });
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    favorites: [{ ID: 4, uid: 'uid-4', firstname: 'Fay', lastname: 'Vorite', is_favorite: true }],
+    random_contacts: [
+      { ID: 2, uid: 'uid-2', firstname: 'Randy', lastname: 'Contact', archived: false },
+    ],
+  });
+  renderPage();
+
+  expect(await screen.findAllByText('Climbers')).toHaveLength(2);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add activity for Randy Contact' }));
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+});
+
 async function openQuickAddDialogAndSave() {
   getDashboardMock.mockResolvedValue({
     ...emptyDashboard(),
