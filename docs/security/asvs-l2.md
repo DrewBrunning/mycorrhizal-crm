@@ -737,7 +737,7 @@ L3-only, out of scope: 10.1.1, 10.2.3, 10.2.4, 10.2.5, 10.2.6.
 | 12.4.2 | Antivirus scanning | not-applicable | Self-hosted; replaced by magic-byte + decode + markup-signature validation (V12.2.1, `attachment_controller.go#isRenderableVulnerableType`, `attachment_controller.go#hasMarkupSignature`) |
 | 12.5.1 | Extension allow-list on web tier | satisfied | No static serving of uploads; only built SPA assets are static (`docker/nginx.conf`) |
 | 12.5.2 | Uploads never executed as HTML/JS | satisfied | `nosniff`, download-only default, SVG/HTML rejected, photos re-encoded to JPEG (`photo_controller.go#saveImage`, `attachment_controller.go#loadOwnedAttachment`, `attachment_controller.go#DownloadAttachment`) |
-| 12.6.1 | SSRF resource allow-list | satisfied | Public-IP-only dialer rejects loopback/link-local/private/CGNAT and pins resolved IPs (`httputil/ipguard.go#IsPublicIP`, `safedial.go#SafeDialContext`); per-service opt-in (V5.2.6) |
+| 12.6.1 | SSRF resource allow-list | satisfied | Public-IP-only dialer rejects loopback/link-local/private/CGNAT and pins resolved IPs (`httputil/ipguard.go#IsPublicIP`, `safedial.go#SafeDialContext`); per-service opt-in (V5.2.6) Also rejects 0.0.0.0/8, IPv4-compatible `::/96`, `100::/64`, local-use NAT64 `64:ff9b:1::/48`, Teredo `2001::/32`, `2001:db8::/32` and site-local `fec0::/10`, which net.IP's predicates treat as global (GHSA-vc54-fx27-hrjw; rows in `httputil/ipguard_test.go#TestIsPublicIP`). |
 
 ## V13 — API and Web Service
 

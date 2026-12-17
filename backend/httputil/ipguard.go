@@ -9,6 +9,7 @@ import "net"
 // the set below — most importantly carrier-grade NAT, which is routable inside
 // many hosting environments and is a real SSRF target.
 var reservedIPv4Blocks = []net.IPNet{
+	{IP: net.IPv4(0, 0, 0, 0), Mask: net.CIDRMask(8, 32)},       // RFC 791/1122 "this network"
 	{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)},   // RFC 6598 carrier-grade NAT
 	{IP: net.IPv4(192, 0, 0, 0), Mask: net.CIDRMask(24, 32)},    // RFC 6890 IETF protocol assignments
 	{IP: net.IPv4(192, 0, 2, 0), Mask: net.CIDRMask(24, 32)},    // RFC 5737 TEST-NET-1
@@ -16,6 +17,27 @@ var reservedIPv4Blocks = []net.IPNet{
 	{IP: net.IPv4(198, 51, 100, 0), Mask: net.CIDRMask(24, 32)}, // RFC 5737 TEST-NET-2
 	{IP: net.IPv4(203, 0, 113, 0), Mask: net.CIDRMask(24, 32)},  // RFC 5737 TEST-NET-3
 	{IP: net.IPv4(240, 0, 0, 0), Mask: net.CIDRMask(4, 32)},     // RFC 1112 reserved (includes 255.255.255.255)
+}
+
+// Reserved IPv6 ranges that net.IP's own predicates classify as global unicast
+// (GHSA-vc54-fx27-hrjw). Checked on the address as given, before any IPv4
+// unwrapping. Each is either never a public destination or wraps an address we
+// cannot vet, so it is rejected wholesale.
+var reservedIPv6Blocks = []net.IPNet{
+	mustCIDR("::/96"),          // RFC 4291 IPv4-compatible (deprecated); ::127.0.0.1 etc.
+	mustCIDR("100::/64"),       // RFC 6666 discard-only
+	mustCIDR("64:ff9b:1::/48"), // RFC 8215 local-use NAT64 (operator-defined, wraps IPv4)
+	mustCIDR("2001::/32"),      // RFC 4380 Teredo (wraps an obfuscated IPv4)
+	mustCIDR("2001:db8::/32"),  // RFC 3849 documentation
+	mustCIDR("fec0::/10"),      // RFC 3879 site-local (deprecated, still routed by some stacks)
+}
+
+func mustCIDR(s string) net.IPNet {
+	_, n, err := net.ParseCIDR(s)
+	if err != nil {
+		panic(err)
+	}
+	return *n
 }
 
 // IsPublicIP reports whether ip is safe to open an outbound connection to for
@@ -30,6 +52,14 @@ var reservedIPv4Blocks = []net.IPNet{
 func IsPublicIP(ip net.IP) bool {
 	if ip == nil {
 		return false
+	}
+
+	if ip.To4() == nil {
+		for i := range reservedIPv6Blocks {
+			if reservedIPv6Blocks[i].Contains(ip) {
+				return false
+			}
+		}
 	}
 
 	if embedded := embeddedIPv4(ip); embedded != nil {
