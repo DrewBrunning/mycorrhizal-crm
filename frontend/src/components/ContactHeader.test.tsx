@@ -1135,3 +1135,21 @@ test('the Copy as Markdown action is absent when no handler is wired (e.g. share
   await screen.findByText('Export as vCard 4.0');
   expect(screen.queryByText('Copy as Markdown')).not.toBeInTheDocument();
 });
+
+// Issue #3809: quick add-activity button in the header.
+test('the header add-activity button reports the click in both layouts', () => {
+  for (const compact of [false, true]) {
+    cleanup();
+    mockMatchMedia(compact);
+    const onAddActivity = vi.fn();
+    renderHeader({ onAddActivity });
+    fireEvent.click(screen.getByLabelText('Quick add activity'));
+    expect(onAddActivity).toHaveBeenCalledTimes(1);
+  }
+});
+
+test('renders no add-activity button when onAddActivity is not provided', () => {
+  mockMatchMedia(false);
+  renderHeader();
+  expect(screen.queryByLabelText('Quick add activity')).not.toBeInTheDocument();
+});

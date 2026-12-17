@@ -1,4 +1,4 @@
-import { mdiDownloadOutline, mdiNoteMultipleOutline } from '@mdi/js';
+import { mdiCalendarPlus, mdiDownloadOutline, mdiNoteMultipleOutline } from '@mdi/js';
 import ArchiveIcon from '@mui/icons-material/Archive';
 import AutoModeIcon from '@mui/icons-material/AutoMode';
 import CameraAltIcon from '@mui/icons-material/CameraAlt';
@@ -112,6 +112,8 @@ interface ContactHeaderProps {
   onUnarchiveContact?: () => void;
   // Issue #173: favorite toggle, rendered as a star beside the name.
   onToggleFavorite?: () => void;
+  // Issue #3809: opens the add-activity dialog from the header.
+  onAddActivity?: () => void;
   // Issue #1797: set/clear the contact's target closeness. Renders the picker
   // in the score popover only when this is provided.
   onSetTargetCloseness?: (
@@ -158,6 +160,7 @@ export default function ContactHeader({
   onArchiveContact,
   onUnarchiveContact,
   onToggleFavorite,
+  onAddActivity,
   onSetTargetCloseness,
   onAcceptCadenceOffer,
   onMergeContact,
@@ -893,6 +896,20 @@ export default function ContactHeader({
                           )}
                         </IconButton>
                       )}
+                      {onAddActivity && (
+                        // Issue #3809: add an activity without scrolling to the timeline.
+                        <IconButton
+                          size="small"
+                          color="primary"
+                          onClick={onAddActivity}
+                          aria-label={t('contactDetail.addActivityQuick')}
+                          sx={{ ml: 0.5, flexShrink: 0 }}
+                        >
+                          <SvgIcon fontSize="small">
+                            <path d={mdiCalendarPlus} />
+                          </SvgIcon>
+                        </IconButton>
+                      )}
                       <IconButton
                         className="edit-icon"
                         size="small"
@@ -1062,6 +1079,20 @@ export default function ContactHeader({
                           ) : (
                             <StarBorderIcon fontSize="small" />
                           )}
+                        </IconButton>
+                      )}
+                      {onAddActivity && (
+                        // Issue #3809: add an activity without scrolling to the timeline.
+                        <IconButton
+                          size="small"
+                          color="primary"
+                          onClick={onAddActivity}
+                          aria-label={t('contactDetail.addActivityQuick')}
+                          sx={{ ml: 0.5, flexShrink: 0 }}
+                        >
+                          <SvgIcon fontSize="small">
+                            <path d={mdiCalendarPlus} />
+                          </SvgIcon>
                         </IconButton>
                       )}
                       <IconButton
