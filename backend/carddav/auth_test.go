@@ -388,3 +388,18 @@ func TestBasicAuthMiddleware_Griefing_DoesNotLockLegitimateIP(t *testing.T) {
 	assert.Equal(t, http.StatusOK, req(victimIP, "correct-password").Code,
 		"victim's IP must not be locked by the attacker's failures (issue #867)")
 }
+
+// GHSA-vc54-fx27-hrjw: DAV Basic auth shares one lockout budget per account
+// whether the username or the email is typed.
+func TestBasicAuthMiddleware_UsernameAndEmailShareOneLockoutBudget(t *testing.T) {
+	db, router := newAuthTestRouter(t)
+	hash, err := bcrypt.GenerateFromPassword([]byte("right-password"), bcrypt.MinCost)
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&models.User{Username: "dav_alias", Email: "dav_alias@example.com", Password: string(hash)}).Error)
+
+	for i := 0; i < middleware.MaxLoginAttempts-1; i++ {
+		require.Equal(t, http.StatusUnauthorized, doBasicAuthRequest(router, "dav_alias", "nope").Code, "attempt %d", i+1)
+	}
+	assert.Equal(t, http.StatusTooManyRequests, doBasicAuthRequest(router, "dav_alias@example.com", "nope").Code)
+	assert.Equal(t, http.StatusTooManyRequests, doBasicAuthRequest(router, "DAV_ALIAS@example.com", "right-password").Code)
+}
