@@ -934,6 +934,14 @@ test.each([
   },
 );
 
+test('the header quick-add button opens the add-activity dialog (#3809)', async () => {
+  mockFetch();
+  await renderLoaded();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Quick add activity' }));
+  expect(await screen.findByRole('dialog', { name: 'Add Activity' })).toBeInTheDocument();
+});
+
 test('a failed /users/me still renders the contact without a timeline warning', async () => {
   mockFetch({ failGet: ['user'] });
   await renderLoaded();
