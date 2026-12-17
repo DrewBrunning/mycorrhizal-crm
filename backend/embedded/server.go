@@ -148,13 +148,7 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 	models.InstallEntityProjectionClock(services.Now, cfg.GetReminderLocation())
 
 	// Issue #954 / #951: advisory boot warnings (advisory, never fatal).
-	for _, warning := range cfg.TrustedProxyWarnings() {
-		logger.Warn().Msg(warning)
-	}
-	for _, warning := range cfg.PublicExposureWarnings() {
-		logger.Warn().Msg(warning)
-	}
-	if warning := cfg.OIDCTrustProviderMFAWarning(); warning != "" {
+	for _, warning := range bootWarnings(cfg) {
 		logger.Warn().Msg(warning)
 	}
 
@@ -757,4 +751,15 @@ func (r *initialRunner) shutdown(ctx context.Context) error {
 	case <-ctx.Done():
 		return fmt.Errorf("embedded: catch-up jobs still running at stop: %w", ctx.Err())
 	}
+}
+
+// bootWarnings gathers the advisory (never fatal) boot messages: trusted-proxy
+// posture (#954), SSRF-guard posture (#951) and OIDC_TRUST_PROVIDER_MFA (#3813).
+func bootWarnings(cfg *config.Config) []string {
+	warnings := append([]string{}, cfg.TrustedProxyWarnings()...)
+	warnings = append(warnings, cfg.PublicExposureWarnings()...)
+	if w := cfg.OIDCTrustProviderMFAWarning(); w != "" {
+		warnings = append(warnings, w)
+	}
+	return warnings
 }
