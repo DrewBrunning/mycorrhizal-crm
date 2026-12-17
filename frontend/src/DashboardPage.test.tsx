@@ -1,8 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createActivity } from './api/activities';
 import { listCircles } from './api/circles';
+import { ApiError } from './api/client';
 import { dismissContactSyncConflict, restoreContactSyncConflict } from './api/contactSyncConflicts';
+import { type Contact, type ContactsResponse, getContacts } from './api/contacts';
 import { type DashboardResponse, getDashboard } from './api/dashboard';
 import { getUpcomingOccasions, type UpcomingOccasion } from './api/occasionObligations';
 import { completeReminder, getUpcomingReminders, skipReminder } from './api/reminders';
@@ -10,6 +13,7 @@ import DashboardPage from './DashboardPage';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
 import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
+import { makeActivity, makeContact } from './testSupport/factories';
 import { localISODate } from './utils/localDate';
 import { UserFacingError } from './utils/userFacingError';
 
@@ -37,6 +41,14 @@ vi.mock('./api/reminders', async (importOriginal) => {
     skipReminder: vi.fn(),
   };
 });
+vi.mock('./api/activities', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./api/activities')>();
+  return { ...actual, createActivity: vi.fn() };
+});
+vi.mock('./api/contacts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./api/contacts')>();
+  return { ...actual, getContacts: vi.fn() };
+});
 vi.mock('./api/circles', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/circles')>();
   return { ...actual, listCircles: vi.fn() };
@@ -49,6 +61,10 @@ vi.mock('./api/occasionObligations', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/occasionObligations')>();
   return { ...actual, getUpcomingOccasions: vi.fn() };
 });
+
+function contactsPage(contacts: Contact[]): ContactsResponse {
+  return { contacts, next_cursor: '', limit: 100 };
+}
 
 const getDashboardMock = vi.mocked(getDashboard);
 const getUpcomingRemindersMock = vi.mocked(getUpcomingReminders);
@@ -82,6 +98,7 @@ function emptyDashboard(): DashboardResponse {
 }
 
 beforeEach(() => {
+  vi.mocked(getContacts).mockResolvedValue(contactsPage([]));
   getDashboardMock.mockReset();
   getUpcomingRemindersMock.mockReset();
   completeReminderMock.mockReset();
@@ -203,6 +220,61 @@ test('the quick add-activity button on a favorite opens the dialog preselected',
   ).toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: 'Add activity for Fay Vorite' }));
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
+});
+
+async function openQuickAddDialogAndSave() {
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    favorites: [{ ID: 4, firstname: 'Fay', lastname: 'Vorite', is_favorite: true }],
+  });
+  vi.mocked(getContacts).mockResolvedValue(
+    contactsPage([makeContact({ ID: 4, firstname: 'Fay', lastname: 'Vorite' })]),
+  );
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Add activity for Fay Vorite' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Title' }), {
+    target: { value: 'Coffee' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  return dialog;
+}
+
+test('saving from the quick-add dialog creates the activity for that contact and closes', async () => {
+  vi.mocked(createActivity).mockResolvedValue(makeActivity({ ID: 9 }));
+  await openQuickAddDialogAndSave();
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(createActivity).toHaveBeenCalledWith(
+    expect.objectContaining({ title: 'Coffee', contact_ids: [4] }),
+  );
+});
+
+test('a failed quick-add save keeps the dialog open with an error', async () => {
+  silenceAppConsoleErrors();
+  vi.mocked(createActivity).mockRejectedValue(new ApiError('boom', 'INTERNAL', 500));
+  const dialog = await openQuickAddDialogAndSave();
+
+  expect(await within(dialog).findByText('Failed to save activity')).toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+test('a refusal on end_date is surfaced on the dialog field, not as a generic failure', async () => {
+  vi.mocked(createActivity).mockRejectedValue(
+    new ApiError(
+      'Invalid value for field end_date',
+      'INVALID_INPUT',
+      400,
+      { field: 'end_date', reason: 'end date precedes the start date' },
+      undefined,
+      'activity_end_before_start',
+    ),
+  );
+  const dialog = await openQuickAddDialogAndSave();
+
+  expect(
+    await within(dialog).findByText('The end date cannot be before the start date'),
+  ).toBeInTheDocument();
 });
 
 // #3164: each empty card says what the block shows and where to act. The
