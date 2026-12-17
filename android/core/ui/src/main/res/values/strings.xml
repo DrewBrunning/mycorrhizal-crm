@@ -99,6 +99,9 @@
     <string name="login_sso">Sign in with SSO</string>
     <string name="login_sso_disabled_hint">Enter a server URL to use SSO</string>
     <string name="oidc_login_failed">Sign-in with SSO failed. Try again or sign in with your password.</string>
+    <!-- GHSA-vc54-fx27-hrjw: the backend's OIDC callback refusals for an account with a local second factor. -->
+    <string name="oidc_second_factor_required">This account uses two-factor authentication, and the app can\'t complete that step after SSO yet. Sign in with your password and second factor, or use SSO in the web app.</string>
+    <string name="oidc_link_requires_sign_in">An account with this email already exists and is protected by two-factor authentication. Sign in with your password or passkey instead.</string>
     <string name="login_error_valid_server_url">Enter a valid server URL, e.g. https://crm.example.com</string>
     <string name="login_error_identifier_required">Username or email is required</string>
     <string name="login_error_password_required">Password is required</string>

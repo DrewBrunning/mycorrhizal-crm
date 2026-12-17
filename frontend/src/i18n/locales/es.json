@@ -294,7 +294,14 @@
     "passkeyLoginFailed": "Falló el inicio de sesión con llave de acceso. Inténtalo de nuevo o usa tu contraseña.",
     "tooManyAttempts": "Demasiados intentos fallidos. Inténtalo de nuevo más tarde.",
     "passkeyStartFailed": "No se pudo iniciar el inicio de sesión con llave de acceso.",
-    "passkeyVerifyFailed": "No se pudo verificar la llave de acceso."
+    "passkeyVerifyFailed": "No se pudo verificar la llave de acceso.",
+    "oidcDenied": "El inicio de sesión SSO se canceló o fue denegado.",
+    "oidcNoAccount": "No se encontró ninguna cuenta para tu identidad SSO. Contacta con tu administrador.",
+    "oidcNoEmail": "Tu proveedor SSO no devolvió una dirección de correo. Pide a tu administrador que conceda el ámbito 'email'.",
+    "oidcError": "Se produjo un error al iniciar sesión con SSO. Inténtalo de nuevo.",
+    "oidcLinkRequiresSignIn": "Ya existe una cuenta con este correo protegida con autenticación en dos pasos. Inicia sesión con tu contraseña o llave de acceso.",
+    "oidcSecondFactorRequired": "Esta cuenta usa autenticación en dos pasos. Inicia sesión con tu contraseña y código, o con una llave de acceso.",
+    "oidcSecondFactorDescription": "Has iniciado sesión con SSO. Tu cuenta también usa autenticación en dos pasos: introduce el código de 6 dígitos de tu aplicación de autenticación o uno de tus códigos de recuperación."
   },
   "sessionExpired": {
     "bannerMessage": "Tu sesión ha caducado.",

@@ -106,6 +106,8 @@
     <string name="login_sso">Se connecter avec SSO</string>
     <string name="login_sso_disabled_hint">Saisissez l\'URL d\'un serveur pour utiliser le SSO</string>
     <string name="oidc_login_failed">La connexion SSO a échoué. Réessayez ou connectez-vous avec votre mot de passe.</string>
+    <string name="oidc_second_factor_required">Ce compte utilise l\'authentification à deux facteurs, et l\'application ne peut pas encore terminer cette étape après le SSO. Connectez-vous avec votre mot de passe et votre second facteur, ou utilisez le SSO dans l\'application web.</string>
+    <string name="oidc_link_requires_sign_in">Un compte avec cette adresse e-mail existe déjà et est protégé par l\'authentification à deux facteurs. Connectez-vous plutôt avec votre mot de passe ou votre clé d\'accès.</string>
     <string name="login_sign_in">Se connecter</string>
     <string name="login_error_valid_server_url">Saisissez une URL de serveur valide, p. ex. https://crm.example.com</string>
     <string name="login_error_identifier_required">Le nom d\'utilisateur ou l\'e-mail est requis</string>
