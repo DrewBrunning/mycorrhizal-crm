@@ -331,6 +331,16 @@ workflows:
   - 'scripts/android-local-mode-device-test.sh'
   - 'scripts/tests/**'
 
+# apkpins: the Dockerfiles' exact apk pins and the script that bumps/checks
+# them. Gates docker-build-check.yml's per-platform `apk pins install` jobs
+# (linux/amd64 + linux/arm64), so a pin one platform's Alpine index lacks
+# fails before merge (PR #3792).
+apkpins:
+  - 'Dockerfile'
+  - 'backend/Dockerfile'
+  - 'frontend/Dockerfile'
+  - '.github/scripts/alpine-pin-bump.sh'
+
 # shell (issue #1904): actionlint's own shellcheck pass sees only workflow
 # `run:` blocks, so every standalone shell script needs its own gate. This
 # filter selects the actionlint job's shellcheck discovery (all `*.sh` plus

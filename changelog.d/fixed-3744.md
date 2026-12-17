@@ -1,1 +1,0 @@
-- **Audit log tampering stays detectable across restarts** ([#3744](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3744)): starting the server and deleting old audit rows or a user no longer silently erase a broken audit chain; the break is reported until you repair it.

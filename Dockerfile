@@ -178,6 +178,15 @@ FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5
 # like the rest of this list (DL3018); if Alpine prunes r32 the build fails
 # loudly and the pin is bumped, as with libssl3 above (#1062/#1131).
 # 2026-12-10 (alpine-pin-bump, automated): nginx 1.30.8-r2 -> 1.30.9-r0. Alpine pruned the old version from the index.
+# 2026-12-16 (alpine-pin-bump, automated): busybox 1.37.0-r32 -> 1.37.0-r34. Alpine pruned the old version from the index.
+# 2026-12-16 (v1.9.0 cut): busybox pinned per architecture. Alpine's aarch64
+# v3.24 builder stalled on 2026-12-15 (its index last changed 12:50 UTC), so
+# x86_64 has only 1.37.0-r34 and aarch64 only 1.37.0-r32 and no single pin
+# installs on both ("busybox-1.37.0-r31: breaks: world[busybox=1.37.0-r34]" on
+# linux/arm64). Both revisions carry the CVE-2026-140044 fix. `apk --print-arch`
+# works under any builder and QEMU; an unknown arch fails the build. Collapse
+# back to one pin in the main list once aarch64 publishes r34. The variable is
+# upper-case so alpine-pin-bump.sh does not read it as a package pin.
 RUN apk add --no-cache \
     ca-certificates=20261020-r0 \
     tzdata=2026f-r0 \
@@ -188,7 +197,8 @@ RUN apk add --no-cache \
     libssl3=3.5.10-r0 \
     libcrypto3=3.5.10-r0 \
     zlib=1.4-r0 \
-    busybox=1.37.0-r32 \
+    && case "$(apk --print-arch)" in x86_64) BUSYBOX_PIN=1.37.0-r34 ;; aarch64) BUSYBOX_PIN=1.37.0-r32 ;; *) echo "no busybox pin for $(apk --print-arch)" >&2; exit 1 ;; esac \
+    && apk add --no-cache "busybox=${BUSYBOX_PIN}" \
     && rm -f /var/log/apk.log \
     && find / -xdev -type f \( -perm -4000 -o -perm -2000 \) -exec chmod a-s {} +
 

@@ -1,1 +1,0 @@
-- **Secret custom-field values are now encrypted at rest** ([#3728](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3728)): existing secret values are encrypted automatically on upgrade, while CSV and account-bundle backups still export them as plaintext.

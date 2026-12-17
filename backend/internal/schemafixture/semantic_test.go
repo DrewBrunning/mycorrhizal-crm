@@ -403,6 +403,51 @@ func seedAuthNotificationDeviceData(t *testing.T, f *Fixture, now time.Time) {
 			1, "internal", 0, 0, "Fixture passkey", now, now,
 		})
 	}
+
+	// v1.9.0 tables (000101 notification health, 000102 MCP call history,
+	// 000103 device authorization). They are gated here rather than listed in
+	// authNotificationDeviceTables, because that list's focused guard requires
+	// every entry to exist in the newest *registered* release, and release.yml
+	// registers v1.9.0 only at cut time. TestSemanticFixturePopulatesEveryUserDataTable
+	// is the guard that proves these rows exist once v1.9.0 is registered.
+	var apiTokenID uint
+	if version >= 102 {
+		require.NoError(t, f.DB.Raw(
+			"SELECT id FROM api_tokens WHERE user_id = ? ORDER BY id LIMIT 1", userID).Scan(&apiTokenID).Error)
+		require.NotZero(t, apiTokenID, "the fixture API token must exist before MCP call history is seeded")
+	}
+	if version >= 101 {
+		insertSeedRow(t, f, "notification_channel_health", []string{
+			"created_at", "updated_at", "user_id", "channel", "device_kind",
+			"device_id", "consecutive_failures", "last_success_at",
+			"last_failure_at", "last_failure_reason", "last_failure_status",
+		}, []any{
+			now, now, userID, "ntfy", "", 0, 2, now, now, "auth_rejected", 401,
+		})
+	}
+	if version >= 102 {
+		insertSeedRow(t, f, "mcp_tool_calls", []string{
+			"user_id", "api_token_id", "credential_kind", "tool", "operation",
+			"result", "reason_code", "duration_ms", "request_id", "params",
+			"response", "params_truncated", "response_truncated", "created_at",
+		}, []any{
+			userID, apiTokenID, "api_token", "update_contact", "update",
+			"succeeded", "", 12, "fixture-mcp-request-1",
+			`{"contact_id":"` + ada.VCardUID + `","fields":["notes"]}`,
+			`{"id":"` + ada.VCardUID + `"}`, 0, 0, now,
+		})
+	}
+	if version >= 103 {
+		insertSeedRow(t, f, "device_authorizations", []string{
+			"created_at", "updated_at", "device_code_hash", "user_code_hash",
+			"client_id", "client_name", "scopes", "status", "user_id",
+			"expires_at", "interval_seconds", "decided_at",
+		}, []any{
+			now, now, "sha256:fixture-device-code-hash", "sha256:fixture-user-code-hash",
+			"fixture-native-client", "Fixture phone", `["api:read"]`, "approved", userID,
+			now.Add(10 * time.Minute), 5, now,
+		})
+	}
 }
 
 // insertSeedRow inserts one row with raw SQL. Values are bound parameters; the

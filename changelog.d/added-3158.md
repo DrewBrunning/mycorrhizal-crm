@@ -1,1 +1,0 @@
-- **Search finds custom-field values** ([#3158](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3158)): searching for a detail you remember (a school, a diet, a date) now finds the contact or organisation/place/pet and names the field with a short excerpt. Private fields match by label only and only where private data is allowed; secret fields are never searchable.
