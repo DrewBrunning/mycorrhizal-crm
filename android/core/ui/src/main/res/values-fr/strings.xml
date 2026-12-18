@@ -1971,7 +1971,7 @@
     <string name="cadence_edit_title">Modifier la cadence</string>
     <string name="cadence_interval">Rester en contact</string>
     <plurals name="cadence_interval_value">
-        <item quantity="one">chaque jour</item>
+        <item quantity="one">tous les %1$d jour</item>
         <item quantity="many">tous les %1$d jours</item>
         <item quantity="other">tous les %1$d jours</item>
     </plurals>
@@ -3354,7 +3354,7 @@
     <!-- Relationship health score explanations, rendered from the server's reason_code + reason_params (v1.5.0 review). -->
     <!-- French "one" also covers 0, but this count is a day interval/window, always >= 1. -->
     <plurals name="score_reason_every" tools:ignore="ImpliedQuantity">
-        <item quantity="one">chaque jour</item>
+        <item quantity="one">tous les %1$d jour</item>
         <item quantity="many">tous les %1$d jours</item>
         <item quantity="other">tous les %1$d jours</item>
     </plurals>

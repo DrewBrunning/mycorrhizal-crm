@@ -3262,7 +3262,7 @@
     "createTitle": "Ajouter une cadence",
     "editTitle": "Modifier la cadence",
     "interval": "Rester en contact",
-    "intervalValue_one": "chaque jour",
+    "intervalValue_one": "tous les {{count}} jour",
     "intervalValue_other": "tous les {{count}} jours",
     "intervalValue_many": "tous les {{count}} jours",
     "intervalDays": "Intervalle (jours)",
