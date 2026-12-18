@@ -66,6 +66,7 @@ server lists only the entries marked *served*. The table below is checked agains
 | `list_timeline` | read | served | `getContactTimeline` |
 | `run_cadence_report` | read | served | `listOverdueCadences` |
 | `export_contact_markdown` | read | served | `exportContactMarkdown` |
+| `list_contacts` | read | served | `listContacts` |
 | `create_contact` | write | served | `createContact` |
 | `update_contact` | write | served | `updateContact` |
 | `favourite_contact` | write | served | `favoriteContact` |
@@ -75,8 +76,16 @@ server lists only the entries marked *served*. The table below is checked agains
 | `create_activity` | write | served | `createActivity` |
 | `update_activity` | write | served | `updateActivity` |
 
-The five read tools match `GET /api/v1/search`, `/contacts/:id/detail`, `/contacts/:id/timeline`,
-`/cadence-policies/overdue` and `/contacts/:id/export.md`.
+The six read tools match `GET /api/v1/search`, `/contacts/:id/detail`, `/contacts/:id/timeline`,
+`/cadence-policies/overdue`, `/contacts/:id/export.md` and `/contacts`.
+
+`list_contacts` enumerates your contacts cheaply ("who haven't I...", matching a list of names to
+contacts). It wraps `GET /contacts` and returns only the slim `ContactSummary` (id, uid, names,
+primary email and phone, organisation, archived, favourite and a few other list fields), never the full
+record; use `get_contact` for one person. It is paged with `limit` (default 25, max 100, clamped) and an
+opaque `cursor`: pass the `next_cursor` of a page back as `cursor` until it is empty, and each contact
+appears once. Newest-changed first; archived contacts are left out unless `include_archived` is true.
+It lists only your own contacts. For search by name or text use `search_contacts`.
 
 ### Write tools (contacts, notes, activities)
 
@@ -142,6 +151,9 @@ Every tool accepts an optional `include_sensitive` boolean, **default `false`**.
 - `export_contact_markdown` returns the same Markdown text as `GET /contacts/:id/export.md`. Here
   `include_sensitive: true` raises the ceiling to **private** only; **secret** data is never returned
   through MCP, whatever the input. The tool takes no input that can reach the secret tier.
+- `list_contacts` returns only summary fields, none of which carries a private/secret tier (a contact
+  row has no sensitivity of its own; addresses and personal info are not in the summary), so
+  `include_sensitive` is accepted for uniformity and changes nothing.
 - `run_cadence_report` carries no sensitivity-tiered fields (contact display fields and dates only), so
   the flag is accepted for uniformity and changes nothing.
 The token already belongs to you, so this is the same opt-in the REST API offers — not a new trust

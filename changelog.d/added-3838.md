@@ -1,0 +1,1 @@
+- **AI assistants can list your contacts** ([#3838](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3838)): connected MCP assistants get a read-only `list_contacts` tool that pages through your contacts as short summaries (names, primary email and phone, organisation, archived, favourite) instead of full records.
