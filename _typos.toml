@@ -79,6 +79,8 @@ extend-ignore-re = [
 [default.extend-words]
 # German formal "you", named in prose about the German locale (issue #2686).
 Sie = "Sie"
+# German "Referenz" (request-ref suffix), asserted verbatim in frontend/src/api/client.test.ts.
+Referenz = "Referenz"
 # Valid English variant that typos prefers to "unparsable".
 unparseable = "unparseable"
 # SLSA in-toto attestation format.

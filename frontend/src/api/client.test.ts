@@ -338,7 +338,7 @@ describe('ApiError reason_code localization', () => {
     const err = new ApiError('Boom', 'INTERNAL_ERROR', 503, undefined, 'abc');
     expect(err.getDisplayMessage()).toBe('Boom (ref: abc)');
     await i18n.changeLanguage('de');
-    expect(err.getDisplayMessage()).toBe('Boom (Ref.: abc)');
+    expect(err.getDisplayMessage()).toBe('Boom (Referenz: abc)');
   });
 
   test('a reason on a 5xx still gets the ref suffix', () => {
