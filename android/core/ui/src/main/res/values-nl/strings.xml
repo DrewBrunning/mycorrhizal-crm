@@ -55,6 +55,7 @@
         <item quantity="other">%1$d dagen te laat</item>
     </plurals>
     <string name="dashboard_stay_in_touch_no_interactions">Nog geen interacties</string>
+    <string name="dashboard_add_activity_for">Activiteit toevoegen voor %1$s</string>
     <string name="dashboard_stay_in_touch_keep">Houd contact</string>
     <string name="dashboard_add_reminder">Herinnering toevoegen</string>
     <string name="cd_quick_capture">Snel vastleggen</string>
@@ -253,6 +254,7 @@
     <string name="contact_custom_field_edit_named">%1$s bewerken</string>
     <string name="contact_custom_field_value_label">Waarde</string>
     <string name="contact_edit">Contact bewerken</string>
+    <string name="contact_add_activity_quick">Activiteit toevoegen</string>
     <string name="contact_birthday_label">Verjaardag: %1$s</string>
     <string name="contact_deceased_badge">Overleden</string>
     <string name="contact_deceased_date_label">Overleden op: %1$s</string>
