@@ -300,7 +300,7 @@ time-based rule.
 ### Frontend unit (vitest)
 
 - **Responsible for** component state and rendering, hooks/data-fetching logic,
-  i18n key parity across all five locales (`src/i18n/locales.test.ts`),
+  i18n key parity across all six locales (`src/i18n/locales.test.ts`),
   date-format providers, and contract-fixture parsing. Network is mocked; no
   browser. The `src/api/*` modules are tested at the **request level with
   `msw`** (`src/test/mswServer.ts`, issue #1482): a call runs through the real

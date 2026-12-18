@@ -1910,7 +1910,7 @@ class ContactListScreenTest {
     @Test
     @Config(qualifiers = "de")
     fun `custom field match is worded in German`() = assertLocalisedMatch(
-        "Gefunden im Datenfeld: School"
+        "Treffer in School"
     )
 
     @Test

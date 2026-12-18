@@ -207,7 +207,7 @@ function ErrorBucketRow({
           onClick={onViewEvents}
           disabled={bucket.event_ids.length === 0}
         >
-          {t('errorAggregation.viewEvents', { n: bucket.event_ids.length })}
+          {t('errorAggregation.viewEvents', { count: bucket.event_ids.length })}
         </Button>
       </TableCell>
     </TableRow>

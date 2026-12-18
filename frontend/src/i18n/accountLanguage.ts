@@ -1,7 +1,7 @@
 import i18n from './config';
 
 // The UI languages that ship a locale file (see ./locales).
-const SUPPORTED = ['en', 'de', 'es', 'fr', 'it'];
+const SUPPORTED = ['en', 'de', 'es', 'fr', 'it', 'nl'];
 
 const base = (tag: string) => tag.toLowerCase().split(/[-_]/)[0];
 

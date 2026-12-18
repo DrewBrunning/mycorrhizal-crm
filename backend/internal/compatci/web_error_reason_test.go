@@ -12,7 +12,7 @@ import (
 
 // webLocaleFiles are the five locale files every web key must exist in
 // (frontend/src/i18n/locales, CLAUDE.md "all five locale files").
-var webLocaleFiles = []string{"en", "de", "es", "fr", "it"}
+var webLocaleFiles = []string{"en", "de", "es", "fr", "it", "nl"}
 
 var webPlaceholder = regexp.MustCompile(`\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}`)
 

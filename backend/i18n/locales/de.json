@@ -162,7 +162,8 @@
       "completed": "erledigt"
     },
     "cadence": {
-      "every": "Alle {{days}} Tage",
+      "every_one": "Jeden Tag",
+      "every_other": "Alle {{days}} Tage",
       "qualifying": "Zählt für den Rhythmus"
     },
     "gift": {
@@ -173,7 +174,8 @@
     },
     "occasion": {
       "anchor": "jedes Jahr am {{date}}",
-      "lead": "Erinnerung {{days}} Tage vorher",
+      "lead_one": "Erinnerung {{days}} Tag vorher",
+      "lead_other": "Erinnerung {{days}} Tage vorher",
       "inactive": "inaktiv"
     },
     "value": {

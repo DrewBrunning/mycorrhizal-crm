@@ -11,7 +11,7 @@ forms where required), real translations (not English placeholders), correct
 plural families, and a type-clean frontend. Read `frontend/AGENTS.md` (trap #5)
 and `docs/development/frontend.md` first.
 
-All five locale files (`en`, `de`, `es`, `fr`, `it`) under
+All six locale files (`en`, `de`, `es`, `fr`, `it`, `nl`) under
 `frontend/src/i18n/locales/` must carry the key. The test is the spec; do not
 add a second key list.
 
@@ -39,7 +39,7 @@ add a second key list.
    fails a raw `err.message`. The pseudo-locale pass (`e2e/pseudoLocale.spec.ts`) catches
    hardcoded literals the key-parity tests cannot.
 6. Android strings live in `android/core/ui/src/main/res/values*/strings.xml`
-   with the same five locales; a new Android string gets all five in the same
+   with the same six locales; a new Android string gets all six in the same
    change. `LocalesConsistencyTest` (`android/core/ui/src/test/`) enforces the
    key set; run `cd android && ./gradlew :core:ui:testDebugUnitTest` for it.
 7. Run the locale test and the type check; both are the DoD.

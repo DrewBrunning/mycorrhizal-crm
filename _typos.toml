@@ -42,14 +42,17 @@ extend-exclude = [
   "frontend/src/i18n/locales/es.json",
   "frontend/src/i18n/locales/fr.json",
   "frontend/src/i18n/locales/it.json",
+  "frontend/src/i18n/locales/nl.json",
   "backend/i18n/locales/de.json",
   "backend/i18n/locales/es.json",
   "backend/i18n/locales/fr.json",
   "backend/i18n/locales/it.json",
+  "backend/i18n/locales/nl.json",
   "android/core/ui/src/main/res/values-de/strings.xml",
   "android/core/ui/src/main/res/values-es/strings.xml",
   "android/core/ui/src/main/res/values-fr/strings.xml",
   "android/core/ui/src/main/res/values-it/strings.xml",
+  "android/core/ui/src/main/res/values-nl/strings.xml",
   # Matches informal German words (du/dein...) to forbid them (issue #2686).
   "frontend/src/i18n/germanFormality.test.ts",
   # Asserts localized month names verbatim (German/French/Spanish/Italian,
@@ -77,8 +80,12 @@ extend-ignore-re = [
 ]
 
 [default.extend-words]
+# Dutch "notes" in the PluralResourcesTest nl expectation (issue #3750).
+notities = "notities"
 # German formal "you", named in prose about the German locale (issue #2686).
 Sie = "Sie"
+# German "Referenz" (request-ref suffix), asserted verbatim in frontend/src/api/client.test.ts.
+Referenz = "Referenz"
 # Valid English variant that typos prefers to "unparsable".
 unparseable = "unparseable"
 # SLSA in-toto attestation format.

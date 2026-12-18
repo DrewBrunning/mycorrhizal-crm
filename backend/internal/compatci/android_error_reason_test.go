@@ -17,6 +17,7 @@ var androidStringsFiles = []string{
 	"values-de/strings.xml",
 	"values-es/strings.xml",
 	"values-fr/strings.xml",
+	"values-nl/strings.xml",
 	"values-it/strings.xml",
 }
 

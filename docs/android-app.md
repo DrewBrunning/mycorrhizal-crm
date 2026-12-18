@@ -362,8 +362,8 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
 
 ## Design system
 
-The conventions every Android screen follows (issue #1760). They apply to all five locales (`en`, `de`, `es`,
-`fr`, `it`); a new screen that breaks one is a bug, and the rules marked "enforced" are pinned by a test. The web
+The conventions every Android screen follows (issue #1760). They apply to all six locales (`en`, `de`, `es`,
+`fr`, `it`, `nl`); a new screen that breaks one is a bug, and the rules marked "enforced" are pinned by a test. The web
 app is held to the same written rules ([UX audit](https://github.com/DrewBrunning/mycorrhizal-crm/issues/1717);
 its empty states are tracked in issue #1779).
 

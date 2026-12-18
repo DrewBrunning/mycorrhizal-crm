@@ -10,6 +10,7 @@ import en from '../i18n/locales/en.json';
 import es from '../i18n/locales/es.json';
 import fr from '../i18n/locales/fr.json';
 import it from '../i18n/locales/it.json';
+import nl from '../i18n/locales/nl.json';
 import { THEME_TOKENS } from './generated/tokens';
 import { buildThemeFor, getThemeDefinition, highContrastThemeId, THEMES } from './index';
 
@@ -72,7 +73,7 @@ const palette = (locale: unknown): Palette =>
   (locale as { settings: { theme: { palette: Palette } } }).settings.theme.palette;
 
 test('every shipped theme has a name and description in every locale', () => {
-  for (const [code, locale] of Object.entries({ en, de, es, fr, it })) {
+  for (const [code, locale] of Object.entries({ en, de, es, fr, it, nl })) {
     const p = palette(locale);
     for (const id of Object.keys(THEME_TOKENS)) {
       expect(p.names[id], `${code} names.${id}`).toBeTruthy();

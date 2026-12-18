@@ -19,9 +19,9 @@ This file is the frontend contract. Android shares the trap IDs below.
    validators.** There is no dynamic type-list endpoint, by design. Add a backend token → update the
    frontend/Android copies by hand, with a comment saying they must stay in sync.
 
-5. <a id="trap-5"></a>**All five locale files get real translations** (`en`, `de`, `es`, `fr`, `it`),
+5. <a id="trap-5"></a>**All six locale files get real translations** (`en`, `de`, `es`, `fr`, `it`, `nl`),
    not English placeholders. `src/i18n/locales.test.ts` enforces that every `en` key exists in each
-   locale, no orphan keys except the CLDR-only `_many` forms, identical interpolation placeholders,
+   locale, no orphan keys except the CLDR-only `_many` forms (`es`/`fr`/`it`; `nl` uses `_one`/`_other` only), identical interpolation placeholders,
    and no *namespace* byte-identical to English. It cannot assert per-key difference — proper nouns
    and cognates are legitimately identical in bulk.
 
