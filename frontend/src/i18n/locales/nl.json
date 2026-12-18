@@ -819,7 +819,7 @@
       "genderAndPronouns": "Geslacht en voornaamwoorden",
       "notes": "Notities",
       "overview": "Overzicht",
-      "people": "Personen",
+      "people": "Mensen",
       "cadence": "Contactritme en opvolging",
       "dataDecay": "Gegevenscontrole",
       "metadataExpand": "Kaartmetadata uitklappen",
@@ -4809,7 +4809,7 @@
       "merge": "Samenvoegen met een ander…"
     },
     "people": {
-      "title": "Personen",
+      "title": "Mensen",
       "empty": "Nog geen contacten gekoppeld. Koppel dit vanaf de pagina van een contact.",
       "primary": "Primair",
       "loadFailed": "De gekoppelde contacten konden niet worden geladen."
@@ -5078,7 +5078,7 @@
       "noExpiry": "Verloopt niet",
       "sections": "Secties: {{sections}}",
       "members_one": "Deelt nu {{count}} persoon",
-      "members_other": "Deelt nu {{count}} personen",
+      "members_other": "Deelt nu {{count}} mensen",
       "revokedReason": {
         "owner_revoked": "Door jou ingetrokken",
         "entity_deleted": "Het gedeelde item is verwijderd",
