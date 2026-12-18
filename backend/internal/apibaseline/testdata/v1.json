@@ -2527,6 +2527,16 @@
       "path": "/contacts/birthdays",
       "parameters": [
         {
+          "name": "include_pets",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "include_sensitive",
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "tz",
           "in": "query",
           "required": false
@@ -4870,6 +4880,16 @@
       "method": "GET",
       "path": "/dashboard",
       "parameters": [
+        {
+          "name": "include_pets",
+          "in": "query",
+          "required": false
+        },
+        {
+          "name": "include_sensitive",
+          "in": "query",
+          "required": false
+        },
         {
           "name": "tz",
           "in": "query",
@@ -12905,6 +12925,11 @@
       "name": "Birthday",
       "properties": [
         {
+          "name": "age",
+          "type": "integer",
+          "required": false
+        },
+        {
           "name": "birthday",
           "type": "string",
           "required": true
@@ -12915,9 +12940,27 @@
           "required": true
         },
         {
+          "name": "entity_id",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "pet"
+          ]
+        },
+        {
           "name": "name",
           "type": "string",
           "required": true
+        },
+        {
+          "name": "next_date",
+          "type": "string",
+          "required": false
         },
         {
           "name": "photo_thumbnail",
@@ -12929,7 +12972,8 @@
           "type": "string",
           "required": true,
           "enum": [
-            "contact"
+            "contact",
+            "pet"
           ]
         }
       ]

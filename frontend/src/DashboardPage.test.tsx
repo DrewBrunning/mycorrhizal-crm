@@ -124,6 +124,7 @@ function renderPage() {
         <Routes>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/contacts/:id" element={<div>CONTACT DETAIL PAGE</div>} />
+          <Route path="/entities/:id" element={<div>ENTITY DETAIL PAGE</div>} />
         </Routes>
       </DateFormatProvider>
     </MemoryRouter>,
@@ -841,4 +842,45 @@ test('summary line uses the active locale plural forms', async () => {
   } finally {
     await i18n.changeLanguage('en');
   }
+});
+
+// Issue #3839: a pet's derived birthday links to the entity, not a contact.
+test('a pet birthday row links to the pet entity and is labelled as a pet', async () => {
+  getDashboardMock.mockResolvedValue({
+    ...emptyDashboard(),
+    birthdays: [
+      {
+        type: 'pet',
+        kind: 'pet',
+        name: 'Rex',
+        birthday: '2019-08-20',
+        contact_id: 0,
+        entity_id: 'ent-1',
+        next_date: '2026-08-20',
+        age: 7,
+      },
+      { type: 'contact', name: 'Bea Birthday', birthday: '--08-21', contact_id: 1 },
+    ],
+    birthdays_total: 2,
+  });
+
+  renderPage();
+
+  const petLink = await screen.findByRole('link', { name: /^Rex/ });
+  expect(petLink).toHaveAttribute('href', '/entities/ent-1');
+  expect(within(petLink).getByText('Pet')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /^Bea Birthday/ })).toHaveAttribute(
+    'href',
+    '/contacts/1',
+  );
+  expect(
+    within(screen.getByRole('link', { name: /^Bea Birthday/ })).queryByText('Pet'),
+  ).not.toBeInTheDocument();
+});
+
+test('the dashboard composite is requested with pet birthdays included', async () => {
+  getDashboardMock.mockResolvedValue(emptyDashboard());
+  renderPage();
+  await waitFor(() => expect(getDashboardMock).toHaveBeenCalled());
+  expect(getDashboardMock).toHaveBeenCalledWith({ includePets: true });
 });

@@ -1062,11 +1062,16 @@ export function toContactRecordInput(data: Partial<Contact>): ContactRecordInput
 }
 
 export interface Birthday {
-  type: 'contact';
+  type: 'contact' | 'pet';
   name: string;
   birthday: string;
   photo_thumbnail?: string;
   contact_id: number;
+  // Pet items only (issue #3839); absent on a contact item.
+  kind?: 'pet';
+  entity_id?: string;
+  next_date?: string;
+  age?: number;
 }
 
 export interface ContactsResponse {

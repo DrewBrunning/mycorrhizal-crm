@@ -742,6 +742,8 @@ func buildQueryScopeRows() []qsRow {
 // qsAllow lists "Func:param" handler reads that are scope-named but are NOT
 // probed by a row, each with the recorded reason.
 var qsAllow = map[string]string{
+	"birthdayOptions:include_pets":                "response-shape opt-in (#3839): adds derived pet birthdays from a user_id-scoped entities query; ownership isolation is pinned by services.TestPetBirthdays_DerivedFromStoredPartialDate (foreign user's pet absent)",
+	"birthdayOptions:include_sensitive":           "re-includes private/secret pets (#3839) in the same user_id-scoped query; default-hidden and opt-in behaviour pinned by controllers.TestPetBirthdays_EndpointAndDashboard",
 	"GetGraph:include_entities":                   "response-shape flag (#2298): adds display-only entity nodes/edges from a user_id-scoped join (links AND entities owned by the caller); cross-user and scoping covered by controllers/graph_entities_test.go",
 	"GetContacts:include_total":                   "response-shape flag (#2188): adds a COUNT over the already user-scoped query; scoping is covered by controllers/contact_offset_paging_test.go",
 	"ListFieldDefinitions:include_retired":        "response-shape flag (ADR 0046): toggles retired rows inside the already user_id-scoped definition list; cross-user scoping is covered by controllers/field_definition_lifecycle_test.go",
@@ -769,6 +771,10 @@ var qsAllow = map[string]string{
 // spec declares with a scope-ish name but that are not row-probed, each with
 // the recorded reason.
 var qsAllowSpec = map[string]string{
+	"/contacts/birthdays|include_pets":                          "see qsAllow birthdayOptions:include_pets (#3839): user_id-scoped derived pet birthdays; pinned by services.TestPetBirthdays_* and controllers.TestPetBirthdays_EndpointAndDashboard",
+	"/contacts/birthdays|include_sensitive":                     "see qsAllow birthdayOptions:include_sensitive (#3839): user_id-scoped derived pet birthdays; pinned by services.TestPetBirthdays_* and controllers.TestPetBirthdays_EndpointAndDashboard",
+	"/dashboard|include_pets":                                   "see qsAllow birthdayOptions:include_pets (#3839): user_id-scoped derived pet birthdays; pinned by services.TestPetBirthdays_* and controllers.TestPetBirthdays_EndpointAndDashboard",
+	"/dashboard|include_sensitive":                              "see qsAllow birthdayOptions:include_sensitive (#3839): user_id-scoped derived pet birthdays; pinned by services.TestPetBirthdays_* and controllers.TestPetBirthdays_EndpointAndDashboard",
 	"/graph|include_entities":                                   "response-shape flag (#2298): display-only entity nodes/edges from a user_id-scoped join (qsAllow GetGraph:include_entities)",
 	"/contacts|include_total":                                   "response-shape flag (#2188): a COUNT over the already user-scoped query (qsAllow GetContacts:include_total)",
 	"/field-definitions|include_retired":                        "response-shape flag (ADR 0046): active-vs-retired rows inside the caller's own definition list (qsAllow ListFieldDefinitions:include_retired)",

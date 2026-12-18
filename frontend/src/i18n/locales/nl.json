@@ -248,6 +248,7 @@
     "yearsOld": "({{age}} jaar oud)",
     "turnsAge": "(wordt {{age}})",
     "birthdaysInfo": "Toont verjaardagen voor minstens de komende twee weken.",
+    "petBirthday": "Huisdier",
     "remindersInfo": "Toont minstens alle herinneringen die tot en met vandaag aan de beurt zijn. Herinneringen blijven zichtbaar totdat ze als voltooid zijn gemarkeerd.",
     "stayInTouchInfo": "Toont vijf willekeurige contacten om mee in contact te blijven. De lijst wordt bij elke paginavernieuwing ververst.",
     "showingOf": "{{shown}} van {{total}} getoond",

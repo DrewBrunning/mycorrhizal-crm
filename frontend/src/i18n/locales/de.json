@@ -248,6 +248,7 @@
     "yearsOld": "({{age}} Jahre alt)",
     "turnsAge": "(wird {{age}})",
     "birthdaysInfo": "Zeigt Geburtstage für mindestens die nächsten zwei Wochen.",
+    "petBirthday": "Haustier",
     "remindersInfo": "Zeigt mindestens alle Erinnerungen, die bis einschließlich heute fällig sind. Erinnerungen bleiben sichtbar, bis sie als erledigt markiert werden.",
     "stayInTouchInfo": "Zeigt fünf zufällige Kontakte, um in Verbindung zu bleiben. Die Liste wird bei jedem Neuladen der Seite aktualisiert.",
     "showingOf": "{{shown}} von {{total}} angezeigt",

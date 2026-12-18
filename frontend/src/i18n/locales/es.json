@@ -255,6 +255,7 @@
     "yearsOld": "({{age}} años)",
     "turnsAge": "(cumplirá {{age}})",
     "birthdaysInfo": "Muestra los cumpleaños de al menos las próximas dos semanas.",
+    "petBirthday": "Mascota",
     "remindersInfo": "Muestra todos los recordatorios pendientes hasta hoy incluido. Los recordatorios permanecerán visibles hasta que se marquen como completados.",
     "stayInTouchInfo": "Muestra cinco contactos aleatorios para ayudarte a mantenerte conectado. La lista se actualiza en cada recarga de página.",
     "showingOf": "Mostrando {{shown}} de {{total}}",
