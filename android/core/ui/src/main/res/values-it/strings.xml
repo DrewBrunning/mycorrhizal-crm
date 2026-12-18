@@ -509,7 +509,7 @@
     <string name="contact_address_postal">Codice postale</string>
     <string name="contact_address_country">Paese</string>
     <string name="contact_address_pobox">Casella postale</string>
-    <string name="contact_address_apartment">Interno / Appartamento</string>
+    <string name="contact_address_apartment">Interno / appartamento</string>
     <string name="contact_address_floor">Piano</string>
     <string name="contact_address_additional">Campi aggiuntivi</string>
     <string name="map_show_list">Mostra come elenco</string>
