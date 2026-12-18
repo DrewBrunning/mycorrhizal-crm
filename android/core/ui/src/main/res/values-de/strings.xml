@@ -951,8 +951,8 @@
 
     <!-- Sync-health line (issue #390 / INT-04 #467), shared by calendar and contact subscriptions -->
     <plurals name="settings_sync_health_failing">
-        <item quantity="one">Fehlerhaft seit %1$s — %2$d Fehlversuch in Folge</item>
-        <item quantity="other">Fehlerhaft seit %1$s — %2$d Fehlversuche in Folge</item>
+        <item quantity="one">Fehlerhaft seit %1$s — %2$d aufeinanderfolgender Fehlversuch</item>
+        <item quantity="other">Fehlerhaft seit %1$s — %2$d aufeinanderfolgende Fehlversuche</item>
     </plurals>
     <string name="settings_sync_health_last_success">letzter Erfolg %1$s</string>
     <string name="settings_sync_health_never_succeeded">letzter Erfolg: nie</string>
