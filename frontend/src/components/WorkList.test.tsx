@@ -54,15 +54,15 @@ const periods: CardEntryPeriod[] = [
 test('shows an empty hint and add affordance for every enabled subsection', () => {
   const callbacks = renderList();
 
-  const org = within(screen.getByRole('region', { name: 'Organizations' }));
+  const org = within(screen.getByRole('region', { name: 'Organisations' }));
   const title = within(screen.getByRole('region', { name: 'Titles & roles' }));
   const info = within(screen.getByRole('region', { name: 'Work Information' }));
 
-  expect(org.getByText('No organizations yet.')).toBeInTheDocument();
+  expect(org.getByText('No organisations yet.')).toBeInTheDocument();
   expect(title.getByText('No titles or roles yet.')).toBeInTheDocument();
   expect(info.getByText('No work information yet.')).toBeInTheDocument();
 
-  fireEvent.click(org.getByRole('button', { name: 'Add organization' }));
+  fireEvent.click(org.getByRole('button', { name: 'Add organisation' }));
   fireEvent.click(title.getByRole('button', { name: 'Add title or role' }));
   fireEvent.click(info.getByRole('button', { name: 'Edit work information' }));
 
@@ -74,7 +74,7 @@ test('shows an empty hint and add affordance for every enabled subsection', () =
 test('renders organizations with department and period, and titles by kind with period', () => {
   renderList({ organizations, titles, periods });
 
-  const org = within(screen.getByRole('region', { name: 'Organizations' }));
+  const org = within(screen.getByRole('region', { name: 'Organisations' }));
   expect(org.getByText('Acme')).toBeInTheDocument();
   expect(org.getByText('Sales')).toBeInTheDocument();
   expect(org.getByText('2019 – 2024')).toBeInTheDocument();
@@ -103,14 +103,14 @@ test('each subsection follows its own visibility switch', () => {
     showWorkInformation: true,
   });
 
-  expect(screen.queryByRole('region', { name: 'Organizations' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Organisations' })).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Titles & roles' })).not.toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Work Information' })).toBeInTheDocument();
 });
 
 test('edit and delete call back with the exact entry', () => {
   const callbacks = renderList({ organizations, titles });
-  const org = within(screen.getByRole('region', { name: 'Organizations' }));
+  const org = within(screen.getByRole('region', { name: 'Organisations' }));
   const title = within(screen.getByRole('region', { name: 'Titles & roles' }));
 
   const confirm = vi.fn(() => true);
@@ -157,7 +157,7 @@ test('a projected organisation shows its source chip and has no edit or delete',
     showTitles: false,
     showWorkInformation: false,
   });
-  const org = within(screen.getByRole('region', { name: 'Organizations' }));
+  const org = within(screen.getByRole('region', { name: 'Organisations' }));
   expect(org.getByRole('link', { name: 'from Acme Corp' })).toHaveAttribute('href', '/entities/e1');
   // Only the contact's own value carries edit/delete controls.
   expect(org.getAllByRole('button', { name: /^Edit\b/ })).toHaveLength(1);

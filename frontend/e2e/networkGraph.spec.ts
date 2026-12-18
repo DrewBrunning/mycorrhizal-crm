@@ -23,7 +23,7 @@ import { API_BASE_URL } from './global-setup';
  *     display label and links to the other contact (and back again).
  *
  * The issue text says "open /network?from=<A uid>". NetworkPage does not read
- * a `from` URL parameter today (it persists a "Center on Contact" filter in
+ * a `from` URL parameter today (it persists a "Centre on Contact" filter in
  * localStorage); the journey therefore uses the supported UI equivalent --
  * "Show entire network" + the Center on Contact filter -- rather than a URL
  * that the frontend would ignore. The API side of `?from=` is asserted
@@ -199,7 +199,7 @@ test.describe('Network graph journey', () => {
       // Center on Alice: the supported contact filter narrows the rendered
       // graph (canvas summary + list) to Alice and her direct connection.
       const centerOn = page.getByRole('combobox', {
-        name: 'Center on Contact',
+        name: 'Centre on Contact',
       });
       await centerOn.click();
       await centerOn.fill(aliceName);

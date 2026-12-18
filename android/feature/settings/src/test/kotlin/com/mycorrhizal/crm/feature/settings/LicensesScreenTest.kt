@@ -44,7 +44,7 @@ class LicensesScreenTest {
             MycorrhizalTheme { ThirdPartyLicensesScreen(onBack = {}) }
         }
 
-        composeTestRule.onNodeWithText("Third-party licenses").assertExists()
+        composeTestRule.onNodeWithText("Third-party licences").assertExists()
         composeTestRule.onNodeWithTag("licenses-empty").assertExists()
     }
 
@@ -62,7 +62,7 @@ class LicensesScreenTest {
 
         composeTestRule.onNodeWithText("Go server and standard library").assertExists()
         composeTestRule.onNodeWithText(
-            "No license information is available in this build."
+            "No licence information is available in this build."
         ).assertDoesNotExist()
     }
 }

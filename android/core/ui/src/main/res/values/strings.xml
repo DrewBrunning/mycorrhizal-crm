@@ -15,11 +15,11 @@
     <string name="dashboard_reach_out">Reasons to reach out</string>
     <string name="dashboard_random_contacts">Stay in touch</string>
     <!-- Issue #212: the favorites quick-access block (web #173). -->
-    <string name="dashboard_favorites">Favorites</string>
-    <string name="dashboard_no_favorites">No favorites yet</string>
+    <string name="dashboard_favorites">Favourites</string>
+    <string name="dashboard_no_favorites">No favourites yet</string>
     <string name="dashboard_no_birthdays">No upcoming birthdays</string>
     <string name="dashboard_no_reminders">No upcoming reminders</string>
-    <string name="dashboard_no_favorites_body">Favorites keep the people you check in with most one click away — star someone in Contacts or on their page.</string>
+    <string name="dashboard_no_favorites_body">Favourites keep the people you check in with most one click away — star someone in Contacts or on their page.</string>
     <string name="dashboard_no_birthdays_body">Birthdays come from your contacts — add one on a contact\'s page to see it here as it comes up.</string>
     <string name="dashboard_no_reminders_body">Reminders bring a follow-up back to you on the day you choose — set one from a contact\'s page.</string>
     <string name="dashboard_no_contacts">No contacts available</string>
@@ -34,8 +34,8 @@
         <item quantity="other">%1$d people</item>
     </plurals>
     <plurals name="dashboard_summary_favorites">
-        <item quantity="one">%1$d favorite</item>
-        <item quantity="other">%1$d favorites</item>
+        <item quantity="one">%1$d favourite</item>
+        <item quantity="other">%1$d favourites</item>
     </plurals>
     <plurals name="dashboard_summary_due_week">
         <item quantity="one">%1$d reminder this week</item>
@@ -141,7 +141,7 @@
 
     <!-- M26: registration + forgot password -->
     <string name="login_no_account">No account? Create one</string>
-    <string name="login_forgot_password">Forgot password?</string>
+    <string name="login_forgot_password">Forgot your password?</string>
     <string name="register_title">Create account</string>
     <string name="register_subtitle">Set up a new account on your server</string>
     <string name="register_username">Username</string>
@@ -190,7 +190,7 @@
     <string name="contacts_all_circles">All circles</string>
     <string name="contacts_show_archived">Show archived</string>
     <!-- Issue #212: the favorites-only lens, mirroring the archived switch (web #173). -->
-    <string name="contacts_show_favorites">Show favorites</string>
+    <string name="contacts_show_favorites">Show favourites</string>
     <!-- Issue #3258 (web #3255): count-bearing quick-filter chips. -->
     <string name="contacts_filter_all">All</string>
     <string name="contacts_filter_has_contact_info">Has contact info</string>
@@ -202,8 +202,8 @@
         <item quantity="other">All %1$d</item>
     </plurals>
     <plurals name="contacts_count_favorites">
-        <item quantity="one">Favorites %1$d</item>
-        <item quantity="other">Favorites %1$d</item>
+        <item quantity="one">Favourites %1$d</item>
+        <item quantity="other">Favourites %1$d</item>
     </plurals>
     <plurals name="contacts_count_has_contact_info">
         <item quantity="one">Has contact info %1$d</item>
@@ -225,8 +225,8 @@
     <string name="contacts_row_select_action">select contact</string>
     <!-- Issue #212: the per-row / header star toggle's accessible labels
          (web's contacts.favoriteContact / unfavoriteContact). -->
-    <string name="contacts_favorite_contact">Mark %1$s as favorite</string>
-    <string name="contacts_unfavorite_contact">Unmark %1$s as favorite</string>
+    <string name="contacts_favorite_contact">Mark %1$s as favourite</string>
+    <string name="contacts_unfavorite_contact">Unmark %1$s as favourite</string>
 
     <!-- Contact list: cross-entity search (T87) -->
     <plurals name="contacts_search_results_header">
@@ -713,7 +713,7 @@
     <string name="settings_about_server_version">Server version</string>
     <string name="settings_about_server_built">Server built</string>
     <string name="settings_about_copy">Copy build details</string>
-    <string name="settings_about_licenses">Third-party licenses</string>
+    <string name="settings_about_licenses">Third-party licences</string>
     <string name="settings_about_feedback">Send feedback</string>
     <string name="settings_about_glossary">Glossary</string>
     <string name="glossary_entry">%1$s — %2$s</string>
@@ -735,8 +735,8 @@
     <string name="glossary_json">JavaScript Object Notation</string>
     <string name="glossary_oidc">OpenID Connect</string>
     <string name="cd_machine_readable_date">%1$s, ISO 8601 %2$s</string>
-    <string name="settings_licenses_title">Third-party licenses</string>
-    <string name="settings_licenses_empty">No license information is available in this build.</string>
+    <string name="settings_licenses_title">Third-party licences</string>
+    <string name="settings_licenses_empty">No licence information is available in this build.</string>
     <string name="settings_licenses_expanded">Expanded</string>
     <string name="settings_licenses_collapsed">Collapsed</string>
     <string name="settings_licenses_bundled_go">Go server and standard library</string>
@@ -1003,7 +1003,7 @@
     <string name="settings_calendar_sync_sync_now_named">Sync %1$s now</string>
     <string name="settings_calendar_sync_edit_named">Edit %1$s</string>
     <string name="settings_calendar_sync_delete_named">Delete %1$s</string>
-    <string name="settings_calendar_sync_delete_title">Delete calendar</string>
+    <string name="settings_calendar_sync_delete_title">Delete calendar?</string>
     <string name="settings_calendar_sync_delete_body">Delete \"%1$s\"? Activities already imported are kept.</string>
     <string name="settings_calendar_sync_never_synced">Never synced</string>
     <string name="settings_calendar_sync_last_synced">Last synced %1$s</string>
@@ -2034,7 +2034,7 @@
     <string name="life_events_category_work_education">Work &amp; education</string>
     <string name="life_events_category_travel_experiences">Travel &amp; experiences</string>
     <string name="life_events_category_family_relationships">Family &amp; relationships</string>
-    <string name="life_events_category_uncategorized">Other / uncategorized</string>
+    <string name="life_events_category_uncategorized">Other / uncategorised</string>
     <string name="gifts_status_idea">Idea</string>
     <string name="gifts_status_purchased">Purchased</string>
     <string name="gifts_status_given">Given</string>
@@ -2050,7 +2050,7 @@
     <string name="gifts_activity">Activity</string>
     <string name="gifts_none">None</string>
     <string name="gifts_value_currency_required">Amount and currency must be set together</string>
-    <string name="gifts_mark_given">Mark given</string>
+    <string name="gifts_mark_given">Mark as given</string>
     <string name="gifts_shopping_notes_header">Clothing sizes &amp; gift preferences (%1$d)</string>
     <string name="gifts_clothing_type">Type</string>
     <string name="gifts_preferences_heading">Gift preferences</string>
@@ -2089,7 +2089,7 @@
     <string name="preferences_category_cause">Charitable cause</string>
     <string name="preferences_category_gift_other">Gift idea — other</string>
     <string name="preferences_category_dislike">Avoid gifting</string>
-    <string name="preferences_key_favorite">Favorite</string>
+    <string name="preferences_key_favorite">Favourite</string>
     <string name="preferences_key_like">Like</string>
     <string name="preferences_key_dislike">Dislike</string>
     <string name="preferences_key_allergy">Allergy</string>
@@ -2121,7 +2121,7 @@
     <string name="preferences_clothing_add">Add size</string>
     <string name="preferences_clothing_empty">No clothing sizes yet</string>
     <string name="agenda_reference_url">Reference URL</string>
-    <string name="agenda_mark_discussed">Mark discussed</string>
+    <string name="agenda_mark_discussed">Mark as discussed</string>
     <string name="agenda_discussed_link_activity">Link an activity (optional)</string>
     <string name="agenda_discussed_button">Discuss</string>
     <string name="agenda_section_open">Open</string>
@@ -2582,7 +2582,7 @@
     <string name="a11y_share_field_locked">Locked until sensitive fields are enabled</string>
     <!-- Operational-event timeline (issue #424) -->
     <string name="sysevents_title">System events</string>
-    <string name="sysevents_description">A chronological record of operational events — scheduled jobs, synchronization runs, backups, migrations. The first place to look when something isn’t working.</string>
+    <string name="sysevents_description">A chronological record of operational events — scheduled jobs, synchronisation runs, backups, migrations. The first place to look when something isn’t working.</string>
     <string name="sysevents_filter_component">Component</string>
     <string name="sysevents_filter_severity">Severity</string>
     <string name="sysevents_filter_event_type">Event type</string>
@@ -3143,8 +3143,8 @@
     <string name="life_event_type_learned_a_new_instrument">Learned a new instrument</string>
     <string name="life_event_type_learned_a_new_language">Learned a new language</string>
     <string name="life_event_type_got_a_tattoo_or_piercing">Got a tattoo or piercing</string>
-    <string name="life_event_type_got_a_license">Got a license</string>
-    <string name="life_event_type_traveled">Traveled</string>
+    <string name="life_event_type_got_a_license">Got a licence</string>
+    <string name="life_event_type_traveled">Travelled</string>
     <string name="life_event_type_got_an_achievement_or_award">Got an achievement or award</string>
     <string name="life_event_type_changed_beliefs">Changed beliefs</string>
     <string name="life_event_type_spoke_for_the_first_time">Spoke for the first time</string>
@@ -3201,7 +3201,7 @@
     <string name="contact_personal_info_label">Label</string>
     <string name="contact_skills_notes">Notes</string>
     <string name="contact_skills_notes_hint">Anything worth remembering about this entry</string>
-    <string name="contact_skills_favorite">Favorite</string>
+    <string name="contact_skills_favorite">Favourite</string>
     <string name="contact_skills_locked">Private or secret — excluded from sync and shares</string>
     <string name="contact_personal_info_label_hint">Optional tag shown beside the value, e.g. “work” or “learned in 2020”.</string>
     <string name="contact_personal_info_level_none">No level</string>
@@ -3302,7 +3302,7 @@
     <string name="error_request_ref">(ref: %1$s)</string>
     <string name="login_error_invalid_credentials">Invalid credentials</string>
     <string name="register_error_disabled">Registration is disabled on this server</string>
-    <string name="error_client_network">Can\'t reach your server. Check your connection and try again.</string>
+    <string name="error_client_network">Couldn\'t reach the server. Check your connection and try again.</string>
     <string name="error_client_timeout">Request timed out</string>
     <string name="error_client_server">Server error (%1$d)</string>
     <string name="error_client_session_expired">Session expired — please log in again</string>
@@ -3809,9 +3809,9 @@
     <string name="activity_images_alt">Activity photo</string>
     <string name="activity_images_delete">Delete photo</string>
     <string name="activity_images_pending">Photos to upload: %1$d</string>
-    <string name="contact_field_visibility_customize">Customize fields</string>
+    <string name="contact_field_visibility_customize">Customise fields</string>
     <string name="contact_field_visibility_add_field">Add a field</string>
-    <string name="contact_field_visibility_title">Customize fields for this contact</string>
+    <string name="contact_field_visibility_title">Customise fields for this contact</string>
     <string name="contact_field_visibility_description">Choose which fields appear on this contact. This only changes what you see: it does not change the contact\'s data or what syncs.</string>
     <string name="contact_field_visibility_empty_fields">Empty fields</string>
     <string name="contact_field_visibility_inherit">Default (%1$s)</string>

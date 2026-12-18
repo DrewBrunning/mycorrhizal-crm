@@ -23,7 +23,7 @@ test('create mode starts with the first kind, no level and normal sensitivity', 
   expect(screen.getByLabelText('Value *')).toHaveValue('');
   expect(screen.getByLabelText('Level')).toBeInTheDocument();
   expect(screen.getByLabelText('Sensitivity')).toHaveTextContent('Normal');
-  expect(screen.getByRole('switch', { name: 'Favorite' })).not.toBeChecked();
+  expect(screen.getByRole('switch', { name: 'Favourite' })).not.toBeChecked();
 });
 
 test('explains what the optional label is for', () => {
@@ -59,7 +59,7 @@ test('saves kind, value, level, label, notes, sensitivity and favorite', async (
   });
   fireEvent.mouseDown(screen.getByLabelText('Sensitivity'));
   fireEvent.click(await screen.findByRole('option', { name: 'Secret' }));
-  fireEvent.click(screen.getByRole('switch', { name: 'Favorite' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Favourite' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
@@ -117,7 +117,7 @@ test('edit mode pre-fills the card entry and its CRM metadata', () => {
   expect(screen.getByLabelText('Label')).toHaveValue('classical');
   expect(screen.getByLabelText('Notes (optional)')).toHaveValue('Learning Chopin');
   expect(screen.getByLabelText('Sensitivity')).toHaveTextContent('Private');
-  expect(screen.getByRole('switch', { name: 'Favorite' })).toBeChecked();
+  expect(screen.getByRole('switch', { name: 'Favourite' })).toBeChecked();
 });
 
 test('a failed save keeps the dialog open and shows an error', async () => {

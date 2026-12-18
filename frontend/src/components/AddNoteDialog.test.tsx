@@ -389,6 +389,6 @@ test('refuses a note with neither text nor photos', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-  expect(await screen.findByText('Content is required')).toBeDefined();
+  expect(await screen.findByText('Note content is required')).toBeDefined();
   expect(onSave).not.toHaveBeenCalled();
 });

@@ -41,7 +41,7 @@ test('Apply is disabled until something is filled or marked Clear', () => {
   renderDialog();
   const apply = screen.getByRole('button', { name: 'Apply' });
   expect(apply).toBeDisabled();
-  fireEvent.change(screen.getByLabelText('Organization'), {
+  fireEvent.change(screen.getByLabelText('Organisation'), {
     target: { value: 'Acme' },
   });
   expect(apply).toBeEnabled();
@@ -52,7 +52,7 @@ test('submits set for filled fields, clear for marked fields, and omits the rest
     def({}),
     def({ id: 'd2', label: 'Age', key: 'age', type: 'number' }),
   ]);
-  fireEvent.change(screen.getByLabelText('Organization'), {
+  fireEvent.change(screen.getByLabelText('Organisation'), {
     target: { value: 'Acme' },
   });
   fireEvent.click(screen.getByLabelText('Clear: Job title'));

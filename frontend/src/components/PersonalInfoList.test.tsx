@@ -70,13 +70,13 @@ test('renders level, label and CRM metadata (favorite, lock badge, notes)', () =
 
   expect(screen.getByText('High')).toBeInTheDocument();
   expect(screen.getByText('classical')).toBeInTheDocument();
-  expect(screen.getByLabelText('Favorite')).toBeInTheDocument();
+  expect(screen.getByLabelText('Favourite')).toBeInTheDocument();
   expect(screen.getByLabelText('Private')).toBeInTheDocument();
   expect(screen.getByText('Wants to learn a Chopin nocturne')).toBeInTheDocument();
 
   // The unmarked entry has neither badge.
   const expertise = within(screen.getByRole('region', { name: 'Expertise' }));
-  expect(expertise.queryByLabelText('Favorite')).not.toBeInTheDocument();
+  expect(expertise.queryByLabelText('Favourite')).not.toBeInTheDocument();
   expect(expertise.queryByLabelText('Private')).not.toBeInTheDocument();
 });
 

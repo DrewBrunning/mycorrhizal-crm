@@ -69,7 +69,7 @@ class FavoritesFlowTest : E2eBaseTest() {
         // favorite (see the class doc).
         clearSession()
         loginViaUi()
-        waitForText("Favorites")
+        waitForText("Favourites")
         waitForText(favDisplayName)
 
         // --- header star on the detail page ---------------------------------
@@ -84,13 +84,13 @@ class FavoritesFlowTest : E2eBaseTest() {
 
         // --- star state survives navigation ---------------------------------
         clickBack()
-        waitForText("Favorites")
+        waitForText("Favourites")
         waitForText(favDisplayName)
 
         // --- star state survives a full relaunch ----------------------------
         compose.activityRule.scenario.recreate()
         waitForDashboardOrLogin()
-        waitForText("Favorites")
+        waitForText("Favourites")
         waitForText(favDisplayName)
 
         // The list row still shows the filled star after relaunch.

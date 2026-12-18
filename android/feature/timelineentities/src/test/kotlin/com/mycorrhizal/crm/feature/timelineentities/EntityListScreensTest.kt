@@ -927,7 +927,7 @@ class PreferencesRowTest {
             )
         )
         composeTestRule.onNodeWithText("TV show").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Favorite").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Favourite").assertIsDisplayed()
         composeTestRule.onNodeWithText("Severance").assertIsDisplayed()
         composeTestRule.onNodeWithText("Season 1 only").assertIsDisplayed()
     }
@@ -972,7 +972,7 @@ class PreferencesRowTest {
             )
         )
         composeTestRule.onNodeWithText("Vegetarian").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Favorite").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Favourite").assertDoesNotExist()
     }
 
     // Issue #246: a recorded proficiency level renders on the row.

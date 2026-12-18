@@ -36,7 +36,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// Issue #1723: tapping "Mark discussed" did nothing -- a LaunchedEffect cleared
+// Issue #1723: tapping "Mark as discussed" did nothing -- a LaunchedEffect cleared
 // pendingDiscussId on the dialog's first composition (discussingId still null).
 // These drive the real ConversationAgendaScreen against a mocked repository.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -84,10 +84,10 @@ class ConversationAgendaMarkDiscussedTest {
         coEvery { repo.listForContact(uid) } returns Result.success(listOf(open))
         show()
 
-        composeTestRule.onNodeWithContentDescription("Mark discussed").performClick()
+        composeTestRule.onNodeWithContentDescription("Mark as discussed").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Mark discussed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mark as discussed").assertIsDisplayed()
         composeTestRule.onNodeWithText("Discuss").assertIsDisplayed()
     }
 
@@ -98,16 +98,16 @@ class ConversationAgendaMarkDiscussedTest {
         coEvery { repo.discuss("a1", null) } returns Result.success(discussed)
         show()
 
-        composeTestRule.onNodeWithContentDescription("Mark discussed").performClick()
+        composeTestRule.onNodeWithContentDescription("Mark as discussed").performClick()
         composeTestRule.onNodeWithText("Discuss").performClick()
         composeTestRule.waitForIdle()
 
         coVerify(exactly = 1) { repo.discuss("a1", null) }
-        // Dialog gone (its title was the only "Mark discussed" text node); the
+        // Dialog gone (its title was the only "Mark as discussed" text node); the
         // item now sits under Discussed with no mark-discussed action left.
-        composeTestRule.onNodeWithText("Mark discussed").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Mark as discussed").assertDoesNotExist()
         composeTestRule.onNodeWithText("Discussed").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Mark discussed").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Mark as discussed").assertDoesNotExist()
     }
 
     @Test
@@ -117,17 +117,17 @@ class ConversationAgendaMarkDiscussedTest {
         coEvery { repo.discuss("a1", null) } coAnswers { gate.await() }
         show()
 
-        composeTestRule.onNodeWithContentDescription("Mark discussed").performClick()
+        composeTestRule.onNodeWithContentDescription("Mark as discussed").performClick()
         composeTestRule.onNodeWithText("Discuss").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Mark discussed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mark as discussed").assertIsDisplayed()
         composeTestRule.onNodeWithText("Discuss").assertIsNotEnabled()
 
         coEvery { repo.listForContact(uid) } returns Result.success(listOf(discussed))
         gate.complete(Result.success(discussed))
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Mark discussed").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Mark as discussed").assertDoesNotExist()
     }
 
     @Test
@@ -136,11 +136,11 @@ class ConversationAgendaMarkDiscussedTest {
         coEvery { repo.discuss("a1", null) } returns Result.failure(ApiError.Server(500, "boom"))
         show()
 
-        composeTestRule.onNodeWithContentDescription("Mark discussed").performClick()
+        composeTestRule.onNodeWithContentDescription("Mark as discussed").performClick()
         composeTestRule.onNodeWithText("Discuss").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Mark discussed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mark as discussed").assertIsDisplayed()
         composeTestRule.onNodeWithText("Discuss").assertIsEnabled()
     }
 
@@ -152,11 +152,11 @@ class ConversationAgendaMarkDiscussedTest {
         coEvery { repo.discuss("a1", null) } returns Result.failure(ApiError.Server(500, "boom"))
         show()
 
-        composeTestRule.onNodeWithContentDescription("Mark discussed").performClick()
+        composeTestRule.onNodeWithContentDescription("Mark as discussed").performClick()
         composeTestRule.onNodeWithText("Discuss").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Mark discussed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mark as discussed").assertIsDisplayed()
         composeTestRule.onNodeWithText("Server error (500)").assertIsDisplayed()
     }
 
@@ -186,7 +186,7 @@ class ConversationAgendaMarkDiscussedTest {
         // A fresh ViewModel over the same saved state, as after process death.
         show(vm(saved))
 
-        composeTestRule.onNodeWithText("Mark discussed").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Mark as discussed").assertIsDisplayed()
         composeTestRule.onNodeWithText("Discuss").assertIsEnabled()
     }
 
@@ -208,11 +208,11 @@ class ConversationAgendaMarkDiscussedTest {
         coEvery { repo.listForContact(uid) } returns Result.success(listOf(open))
         show()
 
-        composeTestRule.onNodeWithContentDescription("Mark discussed").performClick()
+        composeTestRule.onNodeWithContentDescription("Mark as discussed").performClick()
         composeTestRule.onNodeWithContentDescription("Back").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Mark discussed").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Mark as discussed").assertDoesNotExist()
     }
 
     // Rotation: the picked activity survives an activity recreation.

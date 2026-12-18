@@ -423,7 +423,7 @@ class ContactSharesScreenTest {
         screen()
 
         composeTestRule.onAllNodesWithText(
-            "Can't reach your server. Check your connection and try again."
+            "Couldn't reach the server. Check your connection and try again."
         ).onFirst().assertIsDisplayed()
         offline = false
         composeTestRule.onNodeWithText("Retry").performClick()

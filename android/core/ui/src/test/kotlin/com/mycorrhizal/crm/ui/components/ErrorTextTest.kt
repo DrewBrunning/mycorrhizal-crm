@@ -61,7 +61,7 @@ class ErrorTextTest {
     @Test
     fun `an unreachable server reads as such, never as something went wrong`() {
         val text = render(ApiError.Network(java.net.ConnectException("refused")))
-        assertEquals("Can't reach your server. Check your connection and try again.", text)
+        assertEquals("Couldn't reach the server. Check your connection and try again.", text)
     }
 
     @Test

@@ -317,7 +317,7 @@ const NO_BIRTHDAYS =
 const NO_REMINDERS =
   "Nothing due right now. Reminders bring a follow-up back to you on the day you choose — set one from a contact's page.";
 const NO_FAVORITES =
-  'No favorites yet. Favorites keep the people you check in with most one click away — star someone in Contacts or on their page.';
+  'No favourites yet. Favourites keep the people you check in with most one click away — star someone in Contacts or on their page.';
 
 test("empty dashboard renders each column's empty state without crashing", async () => {
   getDashboardMock.mockResolvedValue(emptyDashboard());
@@ -820,7 +820,7 @@ test('summary line is singular for 1 and plural otherwise, with no extra request
   });
   renderPage();
   expect(await screen.findByTestId('dashboard-summary')).toHaveTextContent(
-    '1 person · 3 favorites · 2 reminders this week',
+    '1 person · 3 favourites · 2 reminders this week',
   );
   expect(getDashboardMock).toHaveBeenCalledTimes(1);
 });

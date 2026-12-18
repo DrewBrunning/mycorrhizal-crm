@@ -1015,10 +1015,10 @@ test('a failed favorite toggle rolls back the optimistic star and shows an error
   renderPage();
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
-  fireEvent.click(screen.getByLabelText('Mark as favorite'));
+  fireEvent.click(screen.getByLabelText('Mark as favourite'));
 
   // Rolled back to the non-favorite star, not left on the optimistic "filled" state.
-  await waitFor(() => expect(screen.getByLabelText('Mark as favorite')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByLabelText('Mark as favourite')).toBeInTheDocument());
   // The thrown ApiError's own message surfaces verbatim (not the generic
   // fallback, which only applies to a non-ApiError failure).
   expect(screen.getByText('favorite failed')).toBeInTheDocument();
@@ -1029,9 +1029,9 @@ test('a successful favorite toggle flips the star and persists', async () => {
   renderPage();
   await waitFor(() => expect(screen.getByText('Alice Wonder')).toBeInTheDocument());
 
-  fireEvent.click(screen.getByLabelText('Mark as favorite'));
+  fireEvent.click(screen.getByLabelText('Mark as favourite'));
 
-  await waitFor(() => expect(screen.getByLabelText('Unmark as favorite')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByLabelText('Unmark as favourite')).toBeInTheDocument());
 });
 
 // --- Occasions (ADR 0024, issue #387) ---------------------------------------
@@ -1465,7 +1465,7 @@ test('the skills section adds an entry with its CRM metadata in one PUT', async 
   });
   fireEvent.mouseDown(within(dialog).getByLabelText('Sensitivity'));
   fireEvent.click(await screen.findByRole('option', { name: 'Secret' }));
-  fireEvent.click(within(dialog).getByRole('switch', { name: 'Favorite' }));
+  fireEvent.click(within(dialog).getByRole('switch', { name: 'Favourite' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -1489,7 +1489,7 @@ test('the skills section adds an entry with its CRM metadata in one PUT', async 
   });
 
   // The list renders the metadata badges the dialog just set.
-  expect(within(section('skills')).getByLabelText('Favorite')).toBeInTheDocument();
+  expect(within(section('skills')).getByLabelText('Favourite')).toBeInTheDocument();
   expect(within(section('skills')).getByLabelText('Secret')).toBeInTheDocument();
 });
 
@@ -1498,9 +1498,9 @@ test('the work section adds an organization with a period', async () => {
   await renderLoaded();
 
   const dialog = await openDialog(() =>
-    fireEvent.click(within(section('work')).getByRole('button', { name: 'Add organization' })),
+    fireEvent.click(within(section('work')).getByRole('button', { name: 'Add organisation' })),
   );
-  fireEvent.change(within(dialog).getByLabelText('Organization *'), {
+  fireEvent.change(within(dialog).getByLabelText('Organisation *'), {
     target: { value: 'NewCo' },
   });
   fireEvent.change(within(dialog).getByLabelText('Department'), {
@@ -1558,7 +1558,7 @@ test('the anniversaries section adds a non-birth anniversary', async () => {
 
 test.each([
   ['skills', 'Add skill or interest', 'Value *', 'Gardening'],
-  ['work', 'Add organization', 'Organization *', 'Acme'],
+  ['work', 'Add organisation', 'Organisation *', 'Acme'],
   ['anniversaries', 'Add anniversary', 'Date *', '2015-06-01'],
 ] as const)(
   'a 412 while saving from the %s section opens the conflict dialog',
@@ -1647,7 +1647,7 @@ test('editing an organization keeps its ID and period; deleting a title drops it
   const dialog = await openDialog(() =>
     fireEvent.click(within(orgRow).getByRole('button', { name: /^Edit\b/ })),
   );
-  fireEvent.change(within(dialog).getByLabelText('Organization *'), {
+  fireEvent.change(within(dialog).getByLabelText('Organisation *'), {
     target: { value: 'NewCo' },
   });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -2742,7 +2742,7 @@ test('without hide-empty, enabled fields with no value still render', async () =
 
   expect(screen.getByText('Birthday')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Add a field' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Customize fields' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Customise fields' })).toBeInTheDocument();
 });
 
 test('hide-empty suppresses fields with no value in the detail view', async () => {
@@ -2786,11 +2786,11 @@ test('a per-contact "show empty fields" override beats the account hide-empty de
   expect(screen.queryByRole('button', { name: 'Add a field' })).not.toBeInTheDocument();
 });
 
-test("Customize fields saves the contact's overrides with PUT and never writes the contact", async () => {
+test("Customise fields saves the contact's overrides with PUT and never writes the contact", async () => {
   const calls = mockFetch();
   await renderLoaded();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Customize fields' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Customise fields' }));
   const dialog = await screen.findByRole('dialog');
   const emailGroup = within(dialog).getByRole('group', { name: 'Email' });
   fireEvent.click(within(emailGroup).getByRole('button', { name: 'Hide' }));
@@ -2817,7 +2817,7 @@ test('Reset to default deletes the overrides and the hidden field comes back', a
   await renderLoaded();
   await waitFor(() => expect(screen.queryByText(ALICE_EMAIL)).not.toBeInTheDocument());
 
-  fireEvent.click(screen.getByRole('button', { name: 'Customize fields' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Customise fields' }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reset to default' }));
 
@@ -2836,7 +2836,7 @@ test('a failed Customize save shows the error and keeps the dialog open', async 
     throw new Error('network down');
   });
 
-  fireEvent.click(screen.getByRole('button', { name: 'Customize fields' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Customise fields' }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
@@ -2899,7 +2899,7 @@ test('a projected organisation is chipped with its entity and cannot be edited a
     'href',
     '/entities/ent-1',
   );
-  const orgs = within(work.getByRole('region', { name: 'Organizations' }));
+  const orgs = within(work.getByRole('region', { name: 'Organisations' }));
   expect(orgs.getAllByRole('button', { name: /^Edit\b/ })).toHaveLength(1);
   const entities = within(document.getElementById('entities') as HTMLElement);
   expect(await entities.findByRole('link', { name: 'Acme Corp' })).toBeInTheDocument();

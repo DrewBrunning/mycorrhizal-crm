@@ -114,7 +114,7 @@ class OccasionsScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(
-            "Can't reach your server. Check your connection and try again."
+            "Couldn't reach the server. Check your connection and try again."
         ).assertIsDisplayed()
         composeTestRule.onNodeWithText("No events yet").assertDoesNotExist()
 

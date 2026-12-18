@@ -1191,7 +1191,7 @@ class SettingsScreenTest {
                 onLicenses = { opened = true }
             )
         }
-        composeTestRule.onNodeWithText("Third-party licenses").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Third-party licences").performScrollTo().performClick()
         assertTrue(opened)
     }
 
@@ -1272,7 +1272,7 @@ class SettingsScreenTest {
         show { ThirdPartyLicensesContent(libs = null) }
         composeTestRule.onNodeWithTag("licenses-empty").assertIsDisplayed()
         composeTestRule.onNodeWithText(
-            "No license information is available in this build."
+            "No licence information is available in this build."
         ).assertIsDisplayed()
     }
 

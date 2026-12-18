@@ -555,7 +555,7 @@ class LoginScreenTest {
         }
 
         composeTestRule.onNodeWithText("No account? Create one").performScrollTo().performClick()
-        composeTestRule.onNodeWithText("Forgot password?").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Forgot your password?").performScrollTo().performClick()
 
         assertEquals(true, registered)
         assertEquals(true, forgot)

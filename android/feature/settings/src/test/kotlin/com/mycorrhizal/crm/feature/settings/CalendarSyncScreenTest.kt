@@ -537,7 +537,7 @@ class CalendarSyncScreenTest {
         composeTestRule.onNodeWithContentDescription("Delete Personal").performClick()
         // Confirmation dialog: not deleted yet.
         assertEquals(null, deleted)
-        composeTestRule.onNodeWithText("Delete calendar").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Delete calendar?").assertIsDisplayed()
         composeTestRule.onNodeWithText("Delete").performClick()
 
         assertEquals(calendar, deleted)
