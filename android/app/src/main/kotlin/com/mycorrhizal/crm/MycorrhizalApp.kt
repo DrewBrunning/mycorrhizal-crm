@@ -1526,6 +1526,8 @@ private fun AppNavGraph(
                     )
                 },
                 onViewActivities = { id -> navController.navigate("contacts/$id/activities") },
+                // Issue #3831: header add-activity button opens a new activity for this contact.
+                onAddActivity = { id -> navController.navigate("contacts/$id/activities/new") },
                 onViewNotes = { id -> navController.navigate("contacts/$id/notes") },
                 onViewReminders = { id -> navController.navigate("contacts/$id/reminders") },
                 onViewAttachments = { id -> navController.navigate("contacts/$id/attachments") },
@@ -2047,6 +2049,8 @@ private fun AppNavGraph(
                     )
                 },
                 onContactClick = { id -> navController.navigate("contacts/$id") },
+                // Issue #3831: create an activity from the all-activities page.
+                onCreateActivity = { navController.navigate("contacts/0/activities/new") },
                 // Issue #160: GeoPulse is an outbound integration — absent on embedded profiles.
                 onLogFromLocation = if (integrationsAvailable) {
                     { navController.navigate("activities/geopulse") }
@@ -2080,7 +2084,11 @@ private fun AppNavGraph(
                 // existing unassigned forms (contact id 0), matching the
                 // Activities/Notes/Reminders inbox screens.
                 onCreateNote = { navController.navigate("contacts/0/notes/new") },
-                onCreateReminder = { navController.navigate("contacts/0/reminders/new") }
+                onCreateReminder = { navController.navigate("contacts/0/reminders/new") },
+                // Issue #3831: quick actions include a full activity form and a
+                // per-contact add-activity action from the dashboard cards.
+                onCreateActivity = { navController.navigate("contacts/0/activities/new") },
+                onAddActivity = { id -> navController.navigate("contacts/$id/activities/new") }
             )
         }
 
