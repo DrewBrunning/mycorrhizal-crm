@@ -86,7 +86,7 @@ class SentenceCaseStringsTest {
 
     @Test
     fun `Spanish French and Italian strings carry no Title Case headings`() {
-        for (dir in listOf("values-es", "values-fr", "values-it")) {
+        for (dir in listOf("values-es", "values-fr", "values-it", "values-nl")) {
             assertEquals(
                 "Title Case strings in $dir/strings.xml",
                 emptyList<String>(),

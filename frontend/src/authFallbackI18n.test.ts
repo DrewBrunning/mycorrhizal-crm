@@ -16,7 +16,7 @@ afterEach(async () => {
 const failWith = (status: number, body: unknown = {}) =>
   vi.fn().mockResolvedValue({ ok: false, status, json: async () => body });
 
-const LANGS = ['de', 'es', 'fr', 'it'] as const;
+const LANGS = ['de', 'es', 'fr', 'it', 'nl'] as const;
 
 describe.each(LANGS)('sign-in fallbacks in %s', (lang) => {
   const english = (key: string) => i18n.getFixedT('en')(key);

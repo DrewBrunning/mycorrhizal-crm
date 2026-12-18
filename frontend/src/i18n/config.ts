@@ -9,6 +9,7 @@ import enTranslations from './locales/en.json' with { type: 'json' };
 import esTranslations from './locales/es.json' with { type: 'json' };
 import frTranslations from './locales/fr.json' with { type: 'json' };
 import itTranslations from './locales/it.json' with { type: 'json' };
+import nlTranslations from './locales/nl.json' with { type: 'json' };
 import { pseudoResources } from './pseudo';
 
 // #211: keep <html lang> in sync with the active i18next language so
@@ -54,6 +55,9 @@ const resources: Resource = {
   },
   fr: {
     translation: frTranslations,
+  },
+  nl: {
+    translation: nlTranslations,
   },
 };
 

@@ -15,7 +15,7 @@ import org.w3c.dom.Element
  */
 class PerAppLocaleConfigTest {
 
-    private val supportedLocales = listOf("en", "de", "es", "fr", "it")
+    private val supportedLocales = listOf("en", "de", "es", "fr", "it", "nl")
 
     @Test
     fun `the manifest points the OS at the locale config`() {

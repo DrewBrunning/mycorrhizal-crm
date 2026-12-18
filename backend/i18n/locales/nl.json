@@ -1,0 +1,184 @@
+{
+  "email": {
+    "footer": "Mycorrhizal CRM - Persoonlijk contactbeheer",
+    "reminder": {
+      "subject": "Je dagelijkse herinneringen",
+      "remindersTitle": "Je herinneringen voor vandaag",
+      "birthdaysTitle": "Aankomende verjaardagen",
+      "today": "Vandaag!",
+      "tomorrow": "Morgen",
+      "inDays": "Over {{days}} dagen",
+      "unknownContact": "Onbekend",
+      "contactLabel": "Contact"
+    },
+    "passwordReset": {
+      "subject": "Stel je Mycorrhizal CRM-wachtwoord opnieuw in",
+      "intro": "We hebben een verzoek ontvangen om je Mycorrhizal CRM-wachtwoord opnieuw in te stellen.",
+      "instruction": "Gebruik deze token om het opnieuw instellen binnen 60 minuten af te ronden:",
+      "ignore": "Heb je dit verzoek niet gedaan, dan kun je deze e-mail negeren."
+    },
+    "passwordChanged": {
+      "subject": "Je Mycorrhizal CRM-wachtwoord is gewijzigd",
+      "intro": "Je Mycorrhizal CRM-wachtwoord is zojuist gewijzigd.",
+      "warning": "Heb je deze wijziging zelf doorgevoerd, dan kun je deze e-mail gerust negeren. Zo niet, dan is je account mogelijk gecompromitteerd -- stel je wachtwoord direct opnieuw in. Uit voorzorg zijn alle actieve sessies en API-tokens al ingetrokken."
+    }
+  },
+  "calendar": {
+    "untitledEvent": "Agenda-item zonder titel"
+  },
+  "notifications": {
+    "reminderTitle": "Herinnering",
+    "reminderUnknownContact": "Onbekend",
+    "testTitle": "Testmelding",
+    "testBody": "Dit is een testmelding van Mycorrhizal CRM."
+  },
+  "feeds": {
+    "title": {
+      "contact": "Feed voor {{name}}",
+      "aggregate": "Alle contacten"
+    },
+    "type": {
+      "note": "Notitie",
+      "activity": "Activiteit",
+      "completion": "Herinnering afgerond",
+      "life_event": "Levensgebeurtenis",
+      "external_activity": "Externe activiteit",
+      "gift": "Cadeau"
+    }
+  },
+  "contactMarkdown": {
+    "unnamed": "Contact zonder naam",
+    "statusLabel": "Status",
+    "status": {
+      "me": "Dit ben ik",
+      "favourite": "Favoriet",
+      "archived": "Gearchiveerd",
+      "deceased": "Overleden"
+    },
+    "notes": "Notities",
+    "section": {
+      "names": "Namen",
+      "contactMethods": "Contactgegevens",
+      "addresses": "Adressen",
+      "work": "Werk",
+      "organisations": "Organisaties",
+      "places": "Plaatsen",
+      "pets": "Huisdieren",
+      "dates": "Belangrijke data",
+      "profile": "Profiel",
+      "interests": "Interesses en expertise",
+      "customFields": "Eigen velden",
+      "relationships": "Relaties",
+      "timeline": "Tijdlijn",
+      "reminders": "Herinneringen",
+      "cadence": "Contactritme",
+      "preferences": "Voorkeuren",
+      "gifts": "Cadeaus",
+      "occasions": "Gelegenheden",
+      "attachments": "Bijlagen"
+    },
+    "name": {
+      "full": "Volledige naam",
+      "nickname": "Bijnaam",
+      "title": "Titel",
+      "given": "Voornaam",
+      "given2": "Tweede voornaam",
+      "surname": "Achternaam",
+      "surname2": "Tweede achternaam",
+      "credential": "Titulatuur",
+      "generation": "Generatie",
+      "other": "Naam"
+    },
+    "context": {
+      "private": "Thuis",
+      "work": "Werk",
+      "billing": "Facturatie",
+      "delivery": "Bezorging"
+    },
+    "method": {
+      "email": "E-mail",
+      "phone": "Telefoon",
+      "messaging": "Berichten",
+      "social": "Socialemediaprofiel",
+      "online": "Online",
+      "link": "Link"
+    },
+    "work": {
+      "title": "Functietitel",
+      "role": "Rol"
+    },
+    "entity": {
+      "primary": "primair",
+      "species": "Soort",
+      "breed": "Ras",
+      "born": "Geboren",
+      "died": "Overleden",
+      "address": "Adres",
+      "website": "Website"
+    },
+    "anniversary": {
+      "birth": "Verjaardag",
+      "wedding": "Huwelijksverjaardag",
+      "death": "Overlijdensdatum",
+      "other": "Datum"
+    },
+    "profile": {
+      "gender": "Geslacht",
+      "pronouns": "Voornaamwoorden",
+      "languages": "Talen",
+      "howWeMet": "Hoe we elkaar leerden kennen",
+      "workInformation": "Werkgegevens",
+      "contactInformation": "Contactinformatie",
+      "circles": "Kringen",
+      "tags": "Tags",
+      "keywords": "Trefwoorden"
+    },
+    "interest": {
+      "hobby": "Hobby",
+      "interest": "Interesse",
+      "expertise": "Expertise",
+      "other": "Interesse"
+    },
+    "level": {
+      "high": "hoog",
+      "medium": "gemiddeld",
+      "low": "laag"
+    },
+    "timeline": {
+      "note": "Notitie",
+      "activity": "Activiteit",
+      "lifeEvent": "Levensgebeurtenis",
+      "location": "Locatie",
+      "with": "Met"
+    },
+    "recurrence": {
+      "weekly": "wekelijks",
+      "monthly": "maandelijks",
+      "quarterly": "elk kwartaal",
+      "six-months": "om de zes maanden",
+      "yearly": "jaarlijks"
+    },
+    "reminder": {
+      "completed": "afgerond"
+    },
+    "cadence": {
+      "every": "Elke {{days}} dagen",
+      "qualifying": "Telt mee voor het contactritme"
+    },
+    "gift": {
+      "idea": "Idee",
+      "purchased": "Gekocht",
+      "given": "Gegeven",
+      "received": "Ontvangen"
+    },
+    "occasion": {
+      "anchor": "elk jaar op {{date}}",
+      "lead": "herinnering {{days}} dagen vooraf",
+      "inactive": "inactief"
+    },
+    "value": {
+      "yes": "Ja",
+      "no": "Nee"
+    }
+  }
+}

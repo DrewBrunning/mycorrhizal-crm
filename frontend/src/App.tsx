@@ -155,18 +155,21 @@ import './App.css';
 import { AuthContext, useAuth } from './context/AuthContext';
 import { PendingSharesContext } from './context/PendingSharesContext';
 
-// T98: 180 -> 256. The old 180 was tight enough that four of the five locales
+// T98: 180 -> 256. The old 180 was tight enough that four of the five original locales
 // wrapped their longest nav label even at the pre-T98 16px (de/es/fr/it, at
 // 99-128px against a 91px text slot), and raising the label to 1.0625rem made
 // English wrap too.
 //
 // A ListItemButton spends 48px of its width on padding plus a 56px icon slot,
 // so the usable text slot is drawerWidth - 104. The widest label across all
-// five locales at 1.0625rem is Spanish's "Registro de auditoría" at 136.2px,
+// five original locales at 1.0625rem is Spanish's "Registro de auditoría" at 136.2px,
 // which needs 240.2 -- i.e. 240 misses by a sixth of a pixel, and Italian
 // clears it by only 1.5px. 256 gives a 152px slot: every locale fits with real
 // headroom rather than sitting on the rounding boundary, where a font-rendering
 // difference between platforms would flip it back to wrapping.
+// Dutch (nl) was added later: its longest unbreakable nav label would be
+// "Systeemgebeurtenissen" (21 chars), so nav.systemEvents is the shorter
+// "Systeemevents" to stay inside the same slot.
 // The first React.lazy route in the app (ADR 0031): MapLibre GL JS is heavy, so the
 // map page (and the `map-vendor` chunk it pulls in) loads only when /map is opened.
 const MapPage = lazy(() => import('./MapPage'));

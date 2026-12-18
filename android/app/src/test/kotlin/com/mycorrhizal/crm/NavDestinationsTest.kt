@@ -138,7 +138,8 @@ class NavDestinationsTest {
             Locale.GERMAN,
             Locale.forLanguageTag("es"),
             Locale.FRENCH,
-            Locale.ITALIAN
+            Locale.ITALIAN,
+            Locale.forLanguageTag("nl")
         )) {
             val context = localized(locale)
             for (destination in navDestinations) {

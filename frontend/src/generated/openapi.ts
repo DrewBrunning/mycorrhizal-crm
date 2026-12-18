@@ -3641,7 +3641,7 @@ export type UpdateDateFormatInput = {
 };
 
 export type UpdateLanguageInput = {
-  language: 'en' | 'de' | 'it' | 'es' | 'fr';
+  language: 'en' | 'de' | 'it' | 'es' | 'fr' | 'nl';
 };
 
 export type UpdateTimeFormatInput = {
@@ -3658,7 +3658,7 @@ export type UserNotificationHealth = {
 
 export type UserRegistrationInput = {
   email: string;
-  language?: 'en' | 'de' | 'it' | 'es' | 'fr';
+  language?: 'en' | 'de' | 'it' | 'es' | 'fr' | 'nl';
   password: string;
   username: string;
 };

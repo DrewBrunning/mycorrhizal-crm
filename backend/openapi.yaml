@@ -3797,7 +3797,7 @@ paths:
               schema: { type: string }
             Content-Language:
               description: The language of the headings and labels.
-              schema: { type: string, enum: [en, de, it, es, fr] }
+              schema: { type: string, enum: [en, de, it, es, fr, nl] }
             Cache-Control:
               description: Always `no-store`.
               schema: { type: string }
@@ -18846,7 +18846,7 @@ components:
         username: { type: string, minLength: 1, maxLength: 50 }
         email: { type: string, format: email }
         password: { type: string, minLength: 8, example: "correct-horse-battery-staple-9" }
-        language: { type: string, enum: [en, de, it, es, fr] }
+        language: { type: string, enum: [en, de, it, es, fr, nl] }
     LoginInput:
       type: object
       properties:
@@ -19016,7 +19016,7 @@ components:
       type: object
       required: [language]
       properties:
-        language: { type: string, enum: [en, de, it, es, fr] }
+        language: { type: string, enum: [en, de, it, es, fr, nl] }
     UpdateDateFormatInput:
       type: object
       required: [date_format]
