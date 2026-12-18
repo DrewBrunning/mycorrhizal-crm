@@ -1009,3 +1009,49 @@ test('closing the mobile drawer with Escape returns focus to the hamburger (#335
   await waitFor(() => expect(document.getElementById('mobile-nav-drawer')).toBeNull());
   await waitFor(() => expect(trigger).toHaveFocus());
 });
+
+test('nav labels observe resizes, ellipsize when truncated, and keep the full aria-label', () => {
+  setViewportWidth(1280);
+  vi.mocked(isAdmin).mockReturnValue(false);
+  const scrollWidth = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(0);
+  const clientWidth = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(100);
+  const callbacks: Array<() => void> = [];
+  const observe = vi.fn();
+  const disconnect = vi.fn();
+  class ResizeObserverStub {
+    constructor(callback: ResizeObserverCallback) {
+      callbacks.push(() => callback([], this as unknown as ResizeObserver));
+    }
+    observe = observe;
+    unobserve = vi.fn();
+    disconnect = disconnect;
+  }
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  try {
+    visit('/');
+    const link = screen.getByRole('link', { name: 'Contacts' });
+    const label = within(link).getByText('Contacts');
+    expect(label.style.overflow).toBe('hidden');
+    expect(label.style.whiteSpace).toBe('normal');
+    expect(observe).toHaveBeenCalledWith(label);
+
+    scrollWidth.mockReturnValue(200);
+    act(() =>
+      callbacks.forEach((callback) => {
+        callback();
+      }),
+    );
+
+    expect(label.style.textOverflow).toBe('ellipsis');
+    expect(label.style.whiteSpace).toBe('nowrap');
+    expect(link).toHaveAttribute('aria-label', 'Contacts');
+
+    cleanup();
+    expect(disconnect).toHaveBeenCalled();
+  } finally {
+    cleanup();
+    scrollWidth.mockRestore();
+    clientWidth.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
