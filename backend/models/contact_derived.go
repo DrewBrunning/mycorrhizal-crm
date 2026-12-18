@@ -1,8 +1,6 @@
 package models
 
 import (
-	"strings"
-
 	"mycorrhizal/contactmodel"
 )
 
@@ -61,12 +59,10 @@ type DerivedColumnFix struct {
 // rule, so a pre-migration row that only ever had the scalar set (and whose
 // Card is still the zero value) is not spuriously flagged.
 //
-// sort_name is compared case-insensitively: migration 000021 backfilled it
-// with SQLite's ASCII-only lower(), while DeriveSortName folds Unicode, so a
-// non-ASCII name that predates the migration and was never re-saved differs
-// only in the case of its non-ASCII letters — a cosmetic ordering nuance the
-// migration documents as harmless. A stale key (wrong name entirely) still
-// shows.
+// sort_name is compared exactly (#3836): DeriveSortName now folds diacritics,
+// so a pre-fold key for a non-ASCII name (migration 000021's ASCII-only
+// lower(), or an earlier Unicode-lowercase-only key) is genuine drift that the
+// rebuild and FoldContactSortNames repair.
 func (c *Contact) RecomputeDerivedColumns() []DerivedColumnFix {
 	var fixes []DerivedColumnFix
 
@@ -116,7 +112,7 @@ func (c *Contact) RecomputeDerivedColumns() []DerivedColumnFix {
 	if want := FlattenPhones(c.Phones); want != c.PhonesNormalized {
 		fixes = append(fixes, DerivedColumnFix{Column: "phones_normalized", Want: want})
 	}
-	if want := DeriveSortName(effLast, effFirst); !strings.EqualFold(want, c.SortName) {
+	if want := DeriveSortName(effLast, effFirst); want != c.SortName {
 		fixes = append(fixes, DerivedColumnFix{Column: "sort_name", Want: want})
 	}
 

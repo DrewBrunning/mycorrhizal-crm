@@ -31,6 +31,7 @@ unleash:
         - ^contact_record_write\.go$
         - ^contact_score_service\.go$
         - ^contact_share_purge_service\.go$
+        - ^contact_sort_name_fold_backfill\.go$
         - ^contact_sync_service\.go$
         - ^contact_trash\.go$
         - ^contact_write\.go$
