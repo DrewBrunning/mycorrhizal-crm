@@ -78,6 +78,7 @@ import {
   MenuItem,
   SvgIcon,
   Toolbar,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
@@ -90,6 +91,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -155,21 +157,17 @@ import './App.css';
 import { AuthContext, useAuth } from './context/AuthContext';
 import { PendingSharesContext } from './context/PendingSharesContext';
 
-// T98: 180 -> 256. The old 180 was tight enough that four of the five original locales
-// wrapped their longest nav label even at the pre-T98 16px (de/es/fr/it, at
-// 99-128px against a 91px text slot), and raising the label to 1.0625rem made
-// English wrap too.
-//
-// A ListItemButton spends 48px of its width on padding plus a 56px icon slot,
-// so the usable text slot is drawerWidth - 104. The widest label across all
-// five original locales at 1.0625rem is Spanish's "Registro de auditoría" at 136.2px,
-// which needs 240.2 -- i.e. 240 misses by a sixth of a pixel, and Italian
-// clears it by only 1.5px. 256 gives a 152px slot: every locale fits with real
-// headroom rather than sitting on the rounding boundary, where a font-rendering
-// difference between platforms would flip it back to wrapping.
-// Dutch (nl) was added later: its longest unbreakable nav label would be
-// "Systeemgebeurtenissen" (21 chars), so nav.systemEvents is the shorter
-// "Systeemevents" to stay inside the same slot.
+// T98: 180 -> 256 -> 320. A ListItemButton spends 48px of its width on padding
+// plus a 56px icon slot, so the usable text slot is drawerWidth - 104.
+// Multi-word labels wrap at spaces, but a single long token cannot wrap without
+// mid-word hyphenation. At 1.0625rem EB Garamond Regular, the longest unbroken
+// nav token is Dutch "Systeemgebeurtenissen" at 148.2px, which needs 252.2px:
+// 256 left only 3.8px, too close for platform font-rendering differences.
+// 320 gives a 216px slot (~68px headroom) for Dutch and German compounds; the
+// longest multi-word label ("Organisaties, plaatsen en huisdieren", 230.2px)
+// wraps normally at spaces. The temporary mobile drawer is capped at
+// 100vw - 48px below md so a 320px phone keeps a tappable backdrop; that still
+// leaves a 168px text slot at 320px viewport, enough for the longest token.
 // The first React.lazy route in the app (ADR 0031): MapLibre GL JS is heavy, so the
 // map page (and the `map-vendor` chunk it pulls in) loads only when /map is opened.
 const MapPage = lazy(() => import('./MapPage'));
@@ -182,7 +180,48 @@ const EntityDetailPage = lazy(() =>
 );
 const SearchResultsPage = lazy(() => import('./SearchResultsPage'));
 
-const drawerWidth = 256;
+const drawerWidth = 320;
+
+/** Nav label that wraps at spaces, and ellipsizes with a tooltip only if a
+ * single unbroken token cannot fit the slot. The full text is always exposed
+ * through the link's aria-label as well. */
+function NavLabel({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [truncated, setTruncated] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setTruncated(el.scrollWidth > el.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text]);
+
+  const label = (
+    <span
+      ref={ref}
+      style={{
+        display: 'block',
+        overflow: 'hidden',
+        overflowWrap: 'normal',
+        hyphens: 'manual',
+        textOverflow: truncated ? 'ellipsis' : undefined,
+        whiteSpace: truncated ? 'nowrap' : 'normal',
+      }}
+    >
+      {text}
+    </span>
+  );
+
+  return (
+    <Tooltip title={truncated ? text : ''} placement="right" disableInteractive>
+      <span style={{ display: 'block', minWidth: 0 }}>{label}</span>
+    </Tooltip>
+  );
+}
 
 // #3355: PROVISIONAL section labels over the existing order (recorded on
 // #3146; renamed or regrouped there for v2.0.0). Labels are additive and
@@ -568,6 +607,7 @@ function AppContent({
             component={Link}
             to={item.path}
             onClick={isMobile ? handleDrawerToggle : undefined}
+            aria-label={item.text}
             aria-current={isCurrent ? 'page' : childCurrent ? 'true' : undefined}
             selected={isSelected}
             sx={{ ...navLinkSx, ...(nested ? { pl: 3 } : {}) }}
@@ -575,7 +615,7 @@ function AppContent({
             <ListItemIcon>
               {children && !open && item.collapsedIcon ? item.collapsedIcon : item.icon}
             </ListItemIcon>
-            <ListItemText primary={item.text} slotProps={navLabelSlotProps} />
+            <ListItemText primary={<NavLabel text={item.text} />} slotProps={navLabelSlotProps} />
           </ListItemButton>
         </ListItem>
         {children ? (
@@ -795,7 +835,7 @@ function AppContent({
           // nav link focused from below comes to rest under the fixed app bar.
           '& .MuiDrawer-paper': {
             boxSizing: 'border-box',
-            width: drawerWidth,
+            width: `min(${drawerWidth}px, calc(100vw - 48px))`,
             scrollPaddingTop: APP_BAR_HEIGHT,
           },
         }}

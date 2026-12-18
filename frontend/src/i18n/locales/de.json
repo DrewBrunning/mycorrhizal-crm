@@ -3224,7 +3224,8 @@
     },
     "offer": {
       "title": "Kontaktrhythmus anlegen?",
-      "body": "Mit {{name}} alle {{days}} Tage in Kontakt bleiben?",
+      "body_one": "Mit {{name}} jeden Tag in Kontakt bleiben?",
+      "body_other": "Mit {{name}} alle {{count}} Tage in Kontakt bleiben?",
       "accept": "Rhythmus anlegen",
       "dismiss": "Jetzt nicht"
     }
@@ -3855,7 +3856,8 @@
       "viewRelated": "Zugehörige anzeigen"
     },
     "relatedBanner": "Alle Ereignisse in Kette {{id}} werden angezeigt.",
-    "errorsBanner": "{{n}} Ereignisse aus einer Fehlergruppe werden angezeigt.",
+    "errorsBanner_one": "{{count}} Ereignis aus einer Fehlergruppe wird angezeigt.",
+    "errorsBanner_other": "{{count}} Ereignisse aus einer Fehlergruppe werden angezeigt.",
     "empty": "Keine Systemereignisse entsprechen Ihren Filtern.",
     "emptyNoFilters": "Noch keine Systemereignisse aufgezeichnet."
   },
@@ -4046,7 +4048,8 @@
     "refresh": "Aktualisieren",
     "empty": "Keine wiederholten Fehler in den letzten {{hours}} Stunden.",
     "recurring": "Wiederkehrend",
-    "viewEvents": "{{n}} Ereignisse anzeigen",
+    "viewEvents_one": "{{count}} Ereignis anzeigen",
+    "viewEvents_other": "{{count}} Ereignisse anzeigen",
     "columns": {
       "count": "Anzahl",
       "component": "Komponente",

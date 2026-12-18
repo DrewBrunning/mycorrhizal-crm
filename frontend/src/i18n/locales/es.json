@@ -3342,7 +3342,9 @@
     },
     "offer": {
       "title": "¿Crear una cadencia?",
-      "body": "¿Mantener el contacto con {{name}} cada {{days}} días?",
+      "body_one": "¿Mantener el contacto con {{name}} todos los días?",
+      "body_other": "¿Mantener el contacto con {{name}} cada {{count}} días?",
+      "body_many": "¿Mantener el contacto con {{name}} cada {{count}} días?",
       "accept": "Crear cadencia",
       "dismiss": "Ahora no"
     }
@@ -3985,7 +3987,9 @@
       "viewRelated": "Ver relacionados"
     },
     "relatedBanner": "Mostrando todos los eventos de la cadena {{id}}.",
-    "errorsBanner": "Mostrando {{n}} eventos de un grupo de errores.",
+    "errorsBanner_one": "Mostrando {{count}} evento de un grupo de errores.",
+    "errorsBanner_other": "Mostrando {{count}} eventos de un grupo de errores.",
+    "errorsBanner_many": "Mostrando {{count}} eventos de un grupo de errores.",
     "empty": "Ningún evento del sistema coincide con tus filtros.",
     "emptyNoFilters": "Aún no se ha registrado ningún evento del sistema."
   },
@@ -4176,7 +4180,9 @@
     "refresh": "Actualizar",
     "empty": "Sin errores repetidos en las últimas {{hours}} h.",
     "recurring": "Recurrente",
-    "viewEvents": "Ver {{n}} eventos",
+    "viewEvents_one": "Ver {{count}} evento",
+    "viewEvents_other": "Ver {{count}} eventos",
+    "viewEvents_many": "Ver {{count}} eventos",
     "columns": {
       "count": "Recuento",
       "component": "Componente",

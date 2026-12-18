@@ -14,7 +14,7 @@
     "passwordReset": {
       "subject": "Stel je Mycorrhizal CRM-wachtwoord opnieuw in",
       "intro": "We hebben een verzoek ontvangen om je Mycorrhizal CRM-wachtwoord opnieuw in te stellen.",
-      "instruction": "Gebruik deze token om het opnieuw instellen binnen 60 minuten af te ronden:",
+      "instruction": "Gebruik dit token om het opnieuw instellen binnen 60 minuten af te ronden:",
       "ignore": "Heb je dit verzoek niet gedaan, dan kun je deze e-mail negeren."
     },
     "passwordChanged": {
@@ -64,7 +64,7 @@
       "organisations": "Organisaties",
       "places": "Plaatsen",
       "pets": "Huisdieren",
-      "dates": "Belangrijke data",
+      "dates": "Belangrijke datums",
       "profile": "Profiel",
       "interests": "Interesses en expertise",
       "customFields": "Eigen velden",
@@ -99,7 +99,7 @@
       "email": "E-mail",
       "phone": "Telefoon",
       "messaging": "Berichten",
-      "social": "Socialemediaprofiel",
+      "social": "Socialmediaprofiel",
       "online": "Online",
       "link": "Link"
     },
@@ -162,7 +162,8 @@
       "completed": "afgerond"
     },
     "cadence": {
-      "every": "Elke {{days}} dagen",
+      "every_one": "Elke dag",
+      "every_other": "Elke {{days}} dagen",
       "qualifying": "Telt mee voor het contactritme"
     },
     "gift": {
@@ -173,7 +174,8 @@
     },
     "occasion": {
       "anchor": "elk jaar op {{date}}",
-      "lead": "herinnering {{days}} dagen vooraf",
+      "lead_one": "herinnering {{days}} dag vooraf",
+      "lead_other": "herinnering {{days}} dagen vooraf",
       "inactive": "inactief"
     },
     "value": {

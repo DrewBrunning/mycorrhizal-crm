@@ -3342,7 +3342,9 @@
     },
     "offer": {
       "title": "Creare una cadenza?",
-      "body": "Restare in contatto con {{name}} ogni {{days}} giorni?",
+      "body_one": "Restare in contatto con {{name}} ogni giorno?",
+      "body_other": "Restare in contatto con {{name}} ogni {{count}} giorni?",
+      "body_many": "Restare in contatto con {{name}} ogni {{count}} giorni?",
       "accept": "Crea cadenza",
       "dismiss": "Non ora"
     }
@@ -3985,7 +3987,9 @@
       "viewRelated": "Mostra correlati"
     },
     "relatedBanner": "Visualizzazione di tutti gli eventi della catena {{id}}.",
-    "errorsBanner": "Visualizzazione di {{n}} eventi di un gruppo di errori.",
+    "errorsBanner_one": "Visualizzazione di {{count}} evento di un gruppo di errori.",
+    "errorsBanner_other": "Visualizzazione di {{count}} eventi di un gruppo di errori.",
+    "errorsBanner_many": "Visualizzazione di {{count}} eventi di un gruppo di errori.",
     "empty": "Nessun evento di sistema corrisponde ai filtri.",
     "emptyNoFilters": "Nessun evento di sistema registrato finora."
   },
@@ -4176,7 +4180,9 @@
     "refresh": "Aggiorna",
     "empty": "Nessun errore ripetuto nelle ultime {{hours}} ore.",
     "recurring": "Ricorrente",
-    "viewEvents": "Visualizza {{n}} eventi",
+    "viewEvents_one": "Visualizza {{count}} evento",
+    "viewEvents_other": "Visualizza {{count}} eventi",
+    "viewEvents_many": "Visualizza {{count}} eventi",
     "columns": {
       "count": "Conteggio",
       "component": "Componente",
