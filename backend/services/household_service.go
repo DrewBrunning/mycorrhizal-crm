@@ -427,7 +427,8 @@ func GenerateAddressHouseholdSuggestions(db *gorm.DB, userID uint) ([]AddressSug
 // server-side rather than trusting client-supplied hashes or addresses:
 // they must be the user's own contacts, must still share a normalized
 // address, must not already be co-members of a household, and must not be a
-// dismissed group. The shared address is copied onto the household; Name and
+// dismissed group. The shared address is copied onto the household only when every matched
+// address is normal sensitivity (#3850); Name and
 // Type default when not supplied (Type validated when it is). Roles default
 // to "adult" for every member.
 func AcceptAddressHouseholdSuggestion(db *gorm.DB, userID uint, memberVCardUIDs []string, name, householdType string) (*models.Household, error) {
@@ -511,8 +512,14 @@ func AcceptAddressHouseholdSuggestion(db *gorm.DB, userID uint, memberVCardUIDs 
 		Name:   name,
 		Type:   householdType,
 	}
-	addr := models.AddressFromContactAddress(sharedAddress)
-	household.Address = &addr
+	// #3850 / ADR 0051 §2.5 derivation gate: a Household has no sensitivity of
+	// its own, so its address is persisted only when every member's matched
+	// address is normal. Otherwise the household is created without one (the
+	// membership and the accepted suggestion are unchanged).
+	if matchedAddressesAreNormal(orderedContacts, sharedKey) {
+		addr := models.AddressFromContactAddress(sharedAddress)
+		household.Address = &addr
+	}
 
 	err = db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&household).Error; err != nil {
@@ -536,6 +543,27 @@ func AcceptAddressHouseholdSuggestion(db *gorm.DB, userID uint, memberVCardUIDs 
 	}
 
 	return &household, nil
+}
+
+// matchedAddressesAreNormal reports whether every address on every contact
+// whose normalized key equals key has empty or "normal" sensitivity. Contact
+// has no contact-level sensitivity (ADR 0042), so the address's own
+// Sensitivity is the only above-normal signal a member can carry. Any matching
+// address above normal fails the check, even when a normal one also matches,
+// because the representative address copied to the household is an arbitrary
+// one of them.
+func matchedAddressesAreNormal(contacts []models.Contact, key string) bool {
+	for _, c := range contacts {
+		for _, addr := range c.Addresses {
+			if AddressNormalizedKey(addr) != key {
+				continue
+			}
+			if addr.Sensitivity != "" && addr.Sensitivity != models.RelationshipSensitivityNormal {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func validHouseholdType(t string) bool {
