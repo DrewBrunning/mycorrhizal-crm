@@ -222,7 +222,10 @@ it:
 
 ## Follow-ups
 
-Filed separately (see #3146 for the links once filed): v1.10.0 — Contacts view switcher, Groups tab
-strip, Entities drawer entry; v2.0.0 — web drawer restructure, Android drawer restructure and
-shared vocabulary. #3835 proceeds after the switcher's header slot is fixed and needs no other
-change.
+- [#3844](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3844) — Contacts view switcher (v1.10.0)
+- [#3845](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3845) — Groups tab strip (v1.10.0)
+- [#3846](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3846) — Entities drawer entry (v1.10.0)
+- [#3847](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3847) — web drawer restructure (v2.0.0)
+- [#3848](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3848) — Android drawer restructure (v2.0.0)
+
+#3835 proceeds after the switcher's header slot is fixed and needs no other change.
