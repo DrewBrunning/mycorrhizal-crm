@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"mycorrhizal/config"
+	"mycorrhizal/internal/clock"
 	"mycorrhizal/models"
 
 	"github.com/golang-jwt/jwt/v4"
@@ -141,4 +142,67 @@ func TestParseOIDCNativeExchangeCode_RejectsMissingFields(t *testing.T) {
 			assert.False(t, ok)
 		})
 	}
+}
+
+// Issue #3840 (mirrors the #412 matrix): the exchange code is a signed,
+// short-lived, purpose-bound token. Each tamper below must fail closed.
+func TestParseOIDCNativeExchangeCode_RejectsInvalidCodes(t *testing.T) {
+	cfg := nativeTestConfig()
+	user := models.User{Username: "native-user"}
+	user.ID = 42
+
+	sign := func(t *testing.T, secret string, claims jwt.MapClaims) string {
+		t.Helper()
+		s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
+		require.NoError(t, err)
+		return s
+	}
+	base := func() jwt.MapClaims {
+		return jwt.MapClaims{
+			"purpose": OIDCNativeExchangePurpose, "user_id": 42, "code_challenge": "c",
+			"iat": Now().Unix(), "exp": Now().Add(time.Minute).Unix(),
+		}
+	}
+
+	t.Run("expired after the TTL", func(t *testing.T) {
+		clk := clock.NewFake(time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC))
+		t.Cleanup(SetClock(clk))
+		code, err := MintOIDCNativeExchangeCode(user, "c", cfg)
+		require.NoError(t, err)
+		clk.Advance(oidcNativeExchangeTTL - time.Second)
+		_, _, ok := ParseOIDCNativeExchangeCode(code, cfg)
+		assert.True(t, ok, "still valid just inside the TTL")
+		clk.Advance(2 * time.Second)
+		_, _, ok = ParseOIDCNativeExchangeCode(code, cfg)
+		assert.False(t, ok, "expired code must be rejected")
+	})
+
+	t.Run("signed with another secret", func(t *testing.T) {
+		_, _, ok := ParseOIDCNativeExchangeCode(sign(t, "some-other-secret-key", base()), cfg)
+		assert.False(t, ok)
+	})
+
+	t.Run("a session token is not an exchange code", func(t *testing.T) {
+		c := base()
+		delete(c, "purpose")
+		_, _, ok := ParseOIDCNativeExchangeCode(sign(t, cfg.JWTSecretKey, c), cfg)
+		assert.False(t, ok)
+		c["purpose"] = "session"
+		_, _, ok = ParseOIDCNativeExchangeCode(sign(t, cfg.JWTSecretKey, c), cfg)
+		assert.False(t, ok)
+	})
+
+	t.Run("missing challenge binding", func(t *testing.T) {
+		c := base()
+		delete(c, "code_challenge")
+		_, _, ok := ParseOIDCNativeExchangeCode(sign(t, cfg.JWTSecretKey, c), cfg)
+		assert.False(t, ok)
+	})
+
+	t.Run("alg none is refused", func(t *testing.T) {
+		s, err := jwt.NewWithClaims(jwt.SigningMethodNone, base()).SignedString(jwt.UnsafeAllowNoneSignatureType)
+		require.NoError(t, err)
+		_, _, ok := ParseOIDCNativeExchangeCode(s, cfg)
+		assert.False(t, ok)
+	})
 }
