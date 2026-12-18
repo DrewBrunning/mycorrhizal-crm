@@ -3006,7 +3006,7 @@
     <string name="contact_anniversary_date">Datum</string>
     <string name="contact_anniversary_kind">Soort</string>
     <string name="unsaved_changes_title">Wijzigingen verwerpen?</string>
-    <string name="unsaved_changes_body">Je wijzigingen in dit item zijn niet opgeslagen.</string>
+    <string name="unsaved_changes_body">Je wijzigingen in %1$s zijn niet opgeslagen.</string>
     <string name="unsaved_changes_keep_editing">Blijven bewerken</string>
     <string name="unsaved_changes_discard">Verwerpen</string>
     <string name="entity_contact">contact</string>
