@@ -44,7 +44,8 @@ class ActivitiesInboxScreenTest {
         onDelete: (Int) -> Unit = {},
         onRefresh: () -> Unit = {},
         darkTheme: Boolean = false,
-        onLogFromLocation: (() -> Unit)? = null
+        onLogFromLocation: (() -> Unit)? = null,
+        onCreateActivity: () -> Unit = {}
     ) {
         composeTestRule.setContent {
             MycorrhizalTheme(darkTheme = darkTheme) {
@@ -55,7 +56,8 @@ class ActivitiesInboxScreenTest {
                     onLoadMore = onLoadMore,
                     onDelete = onDelete,
                     onRefresh = onRefresh,
-                    onLogFromLocation = onLogFromLocation
+                    onLogFromLocation = onLogFromLocation,
+                    onCreateActivity = onCreateActivity
                 )
             }
         }
@@ -117,6 +119,32 @@ class ActivitiesInboxScreenTest {
     fun `shows the empty state when there are no activities`() {
         setContent(ActivitiesInboxUiState(isLoading = false, activities = emptyList()))
         composeTestRule.onNodeWithText("No activities yet").assertIsDisplayed()
+    }
+
+    // Issue #3831: the all-activities page has its own add-activity affordance.
+    @Test
+    fun `the add activity FAB invokes onCreateActivity`() {
+        var created = false
+        setContent(
+            ActivitiesInboxUiState(
+                isLoading = false,
+                activities = listOf(Activity(id = 1, title = "Coffee"))
+            ),
+            onCreateActivity = { created = true }
+        )
+        composeTestRule.onNodeWithContentDescription("New activity").performClick()
+        assertEquals(true, created)
+    }
+
+    @Test
+    fun `the empty state also offers creating the first activity`() {
+        var created = false
+        setContent(
+            ActivitiesInboxUiState(isLoading = false, activities = emptyList()),
+            onCreateActivity = { created = true }
+        )
+        composeTestRule.onNodeWithText("New activity").performClick()
+        assertEquals(true, created)
     }
 
     @Test

@@ -62,6 +62,7 @@
         <item quantity="other">%1$d days overdue</item>
     </plurals>
     <string name="dashboard_stay_in_touch_no_interactions">No interactions yet</string>
+    <string name="dashboard_add_activity_for">Add activity for %1$s</string>
     <string name="dashboard_stay_in_touch_keep">Keep in touch</string>
     <string name="dashboard_add_reminder">Add reminder</string>
     <string name="cd_quick_capture">Quick capture</string>
@@ -289,6 +290,7 @@
     <string name="contact_custom_field_edit_named">Edit %1$s</string>
     <string name="contact_custom_field_value_label">Value</string>
     <string name="contact_edit">Edit contact</string>
+    <string name="contact_add_activity_quick">Add activity</string>
     <string name="contact_birthday_label">Birthday: %1$s</string>
     <!-- Issue #1193: Card.Anniversaries[kind=death] IS the deceased state, web parity (ContactHeader). -->
     <string name="contact_deceased_badge">Deceased</string>

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.CallMerge
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Star
@@ -273,6 +274,7 @@ fun ContactDetailScreen(
     onEditActivity: (Int) -> Unit = {},
     onEditNote: (Int) -> Unit = {},
     onEditReminder: (Int) -> Unit = {},
+    onAddActivity: (Int) -> Unit = {},
     viewModel: ContactDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -991,6 +993,7 @@ fun ContactDetailScreen(
                             onOpenInContacts = onOpenInContacts,
                             onViewActivities = onViewActivities,
                             onAddToActivity = { showAddToActivities = true },
+                            onAddActivity = { onAddActivity(contact.id) },
                             onViewNotes = onViewNotes,
                             onViewReminders = onViewReminders,
                             onViewAttachments = onViewAttachments,
@@ -1518,6 +1521,8 @@ fun ContactDetailContent(
     onViewActivities: (Int) -> Unit = {},
     // Issue #2136: opens the "Add to existing activity" picker.
     onAddToActivity: () -> Unit = {},
+    // Issue #3831: opens a new activity preselected to this contact.
+    onAddActivity: () -> Unit = {},
     onViewNotes: (Int) -> Unit = {},
     onViewReminders: (Int) -> Unit = {},
     // N7: the contact-attachments sub-screen (issue #710, web parity).
@@ -1760,6 +1765,17 @@ fun ContactDetailContent(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
+                        )
+                    }
+                    // Issue #3831: quick add-activity action beside the avatar/name,
+                    // mirroring web's ContactHeader button.
+                    AccessibleIconButton(onClick = onAddActivity) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.EventNote,
+                            contentDescription = stringResource(
+                                R.string.contact_add_activity_quick
+                            ),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

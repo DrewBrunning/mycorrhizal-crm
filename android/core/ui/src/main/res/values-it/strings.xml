@@ -70,6 +70,7 @@
         <item quantity="other">%1$d giorni di ritardo</item>
     </plurals>
     <string name="dashboard_stay_in_touch_no_interactions">Nessuna interazione per ora</string>
+    <string name="dashboard_add_activity_for">Aggiungi attività per %1$s</string>
     <string name="dashboard_stay_in_touch_keep">Resta in contatto</string>
     <string name="dashboard_add_reminder">Aggiungi promemoria</string>
     <string name="cd_quick_capture">Acquisizione rapida</string>
@@ -299,6 +300,7 @@
     <string name="contact_custom_field_edit_named">Modifica %1$s</string>
     <string name="contact_custom_field_value_label">Valore</string>
     <string name="contact_edit">Modifica contatto</string>
+    <string name="contact_add_activity_quick">Aggiungi attività</string>
     <string name="contact_birthday_label">Data di nascita: %1$s</string>
     <string name="contact_deceased_badge">Deceduto</string>
     <string name="contact_deceased_date_label">Deceduto: %1$s</string>
