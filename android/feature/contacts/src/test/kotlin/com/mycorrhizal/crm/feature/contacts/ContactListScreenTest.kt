@@ -944,7 +944,9 @@ class ContactListScreenTest {
             )
         )
 
-        composeTestRule.onNodeWithContentDescription("Unmark Alice as favourite").assertIsDisplayed()
+        composeTestRule
+            .onNodeWithContentDescription("Unmark Alice as favourite")
+            .assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Mark Bob as favourite").assertIsDisplayed()
     }
 

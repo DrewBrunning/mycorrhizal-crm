@@ -86,7 +86,7 @@ class CrossTaskIntentE2eTest {
     @Test
     fun warmContactLinkFromOutsideTheTaskOpensTheContactAndIsConsumedOnce() {
         viewCrossTask("mycorrhizal://contacts/$contactId")
-        waitFor(hasContentDescription("Mark $displayName as favorite"))
+        waitFor(hasContentDescription("Mark $displayName as favourite"))
 
         // #1268 consume-once: the handled link is stripped from the retained intent...
         compose.waitForIdle()
@@ -103,7 +103,7 @@ class CrossTaskIntentE2eTest {
             "a recreate must not re-navigate to the consumed link",
             0,
             compose.onAllNodes(
-                hasContentDescription("Mark $displayName as favorite")
+                hasContentDescription("Mark $displayName as favourite")
             ).fetchSemanticsNodes().size
         )
     }
@@ -151,7 +151,7 @@ class CrossTaskIntentE2eTest {
             "a rejected link must not navigate",
             0,
             compose.onAllNodes(
-                hasContentDescription("Mark $displayName as favorite")
+                hasContentDescription("Mark $displayName as favourite")
             ).fetchSemanticsNodes().size
         )
     }
@@ -160,7 +160,7 @@ class CrossTaskIntentE2eTest {
     fun coldContactLinkFromOutsideTheTaskOpensTheContact() {
         finishAllActivities()
         viewCrossTask("mycorrhizal://contacts/$contactId")
-        waitFor(hasContentDescription("Mark $displayName as favorite"), COLD_TIMEOUT_MS)
+        waitFor(hasContentDescription("Mark $displayName as favourite"), COLD_TIMEOUT_MS)
     }
 
     // --- ACTION_SEND share target (#1271) ------------------------------------
