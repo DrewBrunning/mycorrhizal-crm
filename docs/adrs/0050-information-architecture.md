@@ -1,6 +1,6 @@
 # ADR 0050: Information architecture — one "People" hub for views of Contacts, one "Groups" destination, no new task surfaces
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-18
 - **Decides:** issue #3146 (evaluate the information architecture from the content we actually
   capture). This ADR is the written evaluation and recommendation. It changes no code, route, API or
