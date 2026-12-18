@@ -1,0 +1,1 @@
+- **Sign in with single sign-on from third-party native apps** ([#3840](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3840)): the SSO login now accepts a generic native-client value alongside Android, so apps such as an iOS client can use the same secure return flow, and a new guide documents how to build a third-party client.
