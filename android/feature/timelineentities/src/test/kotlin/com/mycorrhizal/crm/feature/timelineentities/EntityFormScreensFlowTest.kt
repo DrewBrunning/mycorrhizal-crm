@@ -298,8 +298,8 @@ class EntityFormScreensFlowTest {
             }
         }
 
-        // #2942: the Edit icon is named after its row ("Edit Drink: Favorite · matcha"), like Delete.
-        composeTestRule.onNodeWithContentDescription("Edit Drink: Favorite · matcha")
+        // #2942: the Edit icon is named after its row ("Edit Drink: Favourite · matcha"), like Delete.
+        composeTestRule.onNodeWithContentDescription("Edit Drink: Favourite · matcha")
             .performClick()
         composeTestRule.onNodeWithText("Edit preference").assertIsDisplayed()
         composeTestRule.onNodeWithText("matcha").assertIsDisplayed()

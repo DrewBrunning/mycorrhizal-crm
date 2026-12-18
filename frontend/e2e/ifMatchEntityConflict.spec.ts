@@ -138,8 +138,8 @@ test.describe('Concurrent note / reminder edit conflict', () => {
     try {
       await page.goto(`/contacts/${contact.ID}`);
       await waitForLoading(page);
-      await page.getByRole('button', { name: 'Mark as favorite' }).click();
-      await expect(page.getByRole('button', { name: 'Unmark as favorite' })).toBeVisible();
+      await page.getByRole('button', { name: 'Mark as favourite' }).click();
+      await expect(page.getByRole('button', { name: 'Unmark as favourite' })).toBeVisible();
 
       // The favorite write bumped the revision; the next save must carry it.
       await stableClick(page.locator('.edit-icon').first());

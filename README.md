@@ -37,7 +37,7 @@ next time, and when their birthday is sneaking up.
 Planned and in-progress work lives in [GitHub Issues](https://github.com/DrewBrunning/mycorrhizal-crm/issues).
 
 <p align="center">
-<img src="assets/screenshots/dashboard.png" alt="Mycorrhizal dashboard showing a one-line summary of contacts and favorites, overdue relationships, reasons to reach out, favorite contacts, upcoming birthdays, upcoming reminders and a stay-in-touch list, beside a sidebar grouped under Daily, Explore, Plan and groups, and Manage" width="850" />
+<img src="assets/screenshots/dashboard.png" alt="Mycorrhizal dashboard showing a one-line summary of contacts and favourites, overdue relationships, reasons to reach out, favourite contacts, upcoming birthdays, upcoming reminders and a stay-in-touch list, beside a sidebar grouped under Daily, Explore, Plan and groups, and Manage" width="850" />
 </p>
 
 ## Features

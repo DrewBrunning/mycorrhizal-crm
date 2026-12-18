@@ -158,7 +158,7 @@ describe('SharedWithMePage', () => {
     expect(within(dialog).getByText(/not told that you blocked them/i)).toBeInTheDocument();
     expect(decline).toHaveLength(0); // nothing sent until confirmed
     blocks = [{ user_id: 7, username: 'bob', created_at: '2026-01-01T00:00:00Z' }];
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Block bob' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Block bob?' }));
     await waitFor(() => expect(decline).toHaveLength(1));
     expect(decline[0].body).toEqual({ block: true });
     expect(await screen.findByRole('button', { name: 'Unblock bob' })).toBeInTheDocument();
@@ -183,7 +183,7 @@ describe('SharedWithMePage', () => {
     expect(within(dialog).getByText(/not told that you blocked them/i)).toBeInTheDocument();
     expect(block).toHaveLength(0);
     blocks = [{ user_id: 9, username: 'carol', created_at: '2026-01-01T00:00:00Z' }];
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Block carol' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Block carol?' }));
     await waitFor(() => expect(block).toHaveLength(1));
     expect(block[0].body).toEqual({ user_id: 9 });
     expect(decline).toHaveLength(0);
@@ -479,7 +479,7 @@ describe('SharedWithMePage pending-count refresh signal', () => {
     const refresh = renderWithSignal();
     fireEvent.click(await screen.findByRole('button', { name: 'Block sender bob' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Block bob' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Block bob?' }));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 

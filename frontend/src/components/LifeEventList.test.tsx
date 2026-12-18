@@ -65,7 +65,7 @@ test('omits the category chip for an uncategorized (pre-T36) event', () => {
   // None of the five real category labels, nor the pseudo "uncategorized"
   // label, should render — there is simply no chip for a missing category.
   expect(screen.queryByText('Family & Relationships')).not.toBeInTheDocument();
-  expect(screen.queryByText('Other / Uncategorized')).not.toBeInTheDocument();
+  expect(screen.queryByText('Other / Uncategorised')).not.toBeInTheDocument();
 });
 
 // Issue #2681: the date chip showed the stored ISO date to a user who picked

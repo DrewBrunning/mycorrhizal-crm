@@ -174,7 +174,7 @@ function labelFor(token: string): string {
     emails: 'Emails',
     phones: 'Phones',
     addresses: 'Addresses',
-    organizations: 'Organizations',
+    organizations: 'Organisations',
     anniversaries: 'Anniversaries',
     media: 'Photos',
     online_services: 'Online services',

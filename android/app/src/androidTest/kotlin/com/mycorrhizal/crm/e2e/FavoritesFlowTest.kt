@@ -46,10 +46,10 @@ class FavoritesFlowTest : E2eBaseTest() {
         // collides with the row's display text.
         searchFor(favGiven)
         waitForText(favDisplayName)
-        compose.onNodeWithContentDescription("Mark $favDisplayName as favorite").performClick()
+        compose.onNodeWithContentDescription("Mark $favDisplayName as favourite").performClick()
         // The optimistic flip is reconciled against the server: the label
         // changing to "Unmark …" proves the POST round-tripped.
-        waitForContentDescription("Unmark $favDisplayName as favorite")
+        waitForContentDescription("Unmark $favDisplayName as favourite")
 
         // --- favorites-only filter ------------------------------------------
         // Scope to this run's two contacts so the filter's effect is
@@ -69,35 +69,35 @@ class FavoritesFlowTest : E2eBaseTest() {
         // favorite (see the class doc).
         clearSession()
         loginViaUi()
-        waitForText("Favorites")
+        waitForText("Favourites")
         waitForText(favDisplayName)
 
         // --- header star on the detail page ---------------------------------
         onFirstText(favDisplayName).performClick()
-        waitForContentDescription("Unmark $favDisplayName as favorite")
+        waitForContentDescription("Unmark $favDisplayName as favourite")
         // Toggle off, then back on — the star must round-trip through the
         // server both ways.
-        compose.onNodeWithContentDescription("Unmark $favDisplayName as favorite").performClick()
-        waitForContentDescription("Mark $favDisplayName as favorite")
-        compose.onNodeWithContentDescription("Mark $favDisplayName as favorite").performClick()
-        waitForContentDescription("Unmark $favDisplayName as favorite")
+        compose.onNodeWithContentDescription("Unmark $favDisplayName as favourite").performClick()
+        waitForContentDescription("Mark $favDisplayName as favourite")
+        compose.onNodeWithContentDescription("Mark $favDisplayName as favourite").performClick()
+        waitForContentDescription("Unmark $favDisplayName as favourite")
 
         // --- star state survives navigation ---------------------------------
         clickBack()
-        waitForText("Favorites")
+        waitForText("Favourites")
         waitForText(favDisplayName)
 
         // --- star state survives a full relaunch ----------------------------
         compose.activityRule.scenario.recreate()
         waitForDashboardOrLogin()
-        waitForText("Favorites")
+        waitForText("Favourites")
         waitForText(favDisplayName)
 
         // The list row still shows the filled star after relaunch.
         navigateViaDrawer("Contacts")
         searchFor(favGiven)
         waitForText(favDisplayName)
-        waitForContentDescription("Unmark $favDisplayName as favorite")
+        waitForContentDescription("Unmark $favDisplayName as favourite")
     }
 
     private fun waitForDashboardOrLogin() {

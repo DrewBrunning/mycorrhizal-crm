@@ -155,7 +155,7 @@ test('surfaces a terminal-failure notice (INT-04) with the actionable message an
   await waitFor(() => expect(screen.getByText('Stale book')).toBeInTheDocument());
   expect(screen.getByText('Sync stopped — action needed')).toBeInTheDocument();
   expect(screen.getByText(/password or token was rejected/i)).toBeInTheDocument();
-  expect(screen.getByText(/Last successful sync: 40 days ago/)).toBeInTheDocument();
+  expect(screen.getByText(/Last successful sync 40 days ago/)).toBeInTheDocument();
   // The generic "Sync failed" chip is suppressed while terminal.
   expect(screen.queryByText('Sync failed')).not.toBeInTheDocument();
 });
@@ -174,7 +174,7 @@ test('terminal notice shows a recent success as a date rather than "0 days ago"'
 
   await waitFor(() => expect(screen.getByText('Just synced')).toBeInTheDocument());
   expect(
-    screen.getByText(`Last successful sync: ${formatLocalDate(oneHourAgo)}`),
+    screen.getByText(`Last successful sync ${formatLocalDate(oneHourAgo)}`),
   ).toBeInTheDocument();
 });
 

@@ -21,7 +21,7 @@ sealed class ApiError(message: String, cause: Throwable? = null) : Exception(mes
 
     val displayMessage: String
         get() = when (this) {
-            is Network -> "Can't reach your server"
+            is Network -> "Couldn't reach the server"
 
             is Timeout -> "Request timed out"
 

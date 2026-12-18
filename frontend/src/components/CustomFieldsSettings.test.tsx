@@ -301,7 +301,7 @@ describe('retired section', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Delete permanently: Old nickname' }),
     );
-    const dialog = screen.getByRole('dialog', { name: 'Delete field permanently' });
+    const dialog = screen.getByRole('dialog', { name: 'Delete field permanently?' });
     expect(dialog).toHaveTextContent('cannot be undone');
     const confirm = within(dialog).getByRole('button', { name: 'Delete permanently' });
     expect(confirm).toBeDisabled();
@@ -552,7 +552,7 @@ describe('accessibility', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete permanently: Old nickname' }));
-    await screen.findByRole('dialog', { name: 'Delete field permanently' });
+    await screen.findByRole('dialog', { name: 'Delete field permanently?' });
     expect(await axeViolations()).toEqual([]);
   });
 });

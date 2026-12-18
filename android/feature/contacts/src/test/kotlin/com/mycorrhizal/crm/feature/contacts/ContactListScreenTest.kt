@@ -871,8 +871,8 @@ class ContactListScreenTest {
             .assertTextContains("All 12", substring = true)
             .assertContentDescriptionEquals("All 12, selected")
         composeTestRule.onNodeWithTag("favorites-toggle")
-            .assertTextContains("Favorites 3", substring = true)
-            .assertContentDescriptionEquals("Favorites 3, not selected")
+            .assertTextContains("Favourites 3", substring = true)
+            .assertContentDescriptionEquals("Favourites 3, not selected")
         composeTestRule.onNodeWithTag("has-contact-info-toggle")
             .assertTextContains("Has contact info 5", substring = true)
             .assertContentDescriptionEquals("Has contact info 5, not selected")
@@ -889,7 +889,7 @@ class ContactListScreenTest {
         )
 
         composeTestRule.onNodeWithTag("favorites-toggle")
-            .assertTextContains("Favorites 0", substring = true)
+            .assertTextContains("Favourites 0", substring = true)
             .assertIsNotEnabled()
     }
 
@@ -944,8 +944,10 @@ class ContactListScreenTest {
             )
         )
 
-        composeTestRule.onNodeWithContentDescription("Unmark Alice as favorite").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Mark Bob as favorite").assertIsDisplayed()
+        composeTestRule
+            .onNodeWithContentDescription("Unmark Alice as favourite")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Mark Bob as favourite").assertIsDisplayed()
     }
 
     @Test
@@ -961,7 +963,7 @@ class ContactListScreenTest {
             onContactClick = { navigatedId = it }
         )
 
-        composeTestRule.onNodeWithContentDescription("Mark Alice as favorite").performClick()
+        composeTestRule.onNodeWithContentDescription("Mark Alice as favourite").performClick()
 
         assertEquals(1, toggledContactId)
         // The nested clickable consumes the tap — no row navigation (Compose's
@@ -1757,7 +1759,7 @@ class ContactListScreenTest {
             .assertTextContains("All 1", substring = true)
             .assertIsEnabled()
         composeTestRule.onNodeWithTag("favorites-toggle")
-            .assertTextContains("Favorites 1", substring = true)
+            .assertTextContains("Favourites 1", substring = true)
             .assertIsEnabled()
         composeTestRule.onNodeWithTag("has-contact-info-toggle")
             .assertTextContains("Has contact info 1", substring = true)

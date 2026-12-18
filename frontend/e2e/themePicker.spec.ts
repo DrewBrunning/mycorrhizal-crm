@@ -19,7 +19,7 @@ async function bodyBackground(page: Page): Promise<string> {
 /** Opens Settings' color-theme picker and clicks the theme with `data-value` = `id`. */
 async function pickTheme(page: Page, id: string): Promise<void> {
   await page.goto('/settings');
-  const picker = page.getByRole('combobox', { name: 'Color theme' });
+  const picker = page.getByRole('combobox', { name: 'Colour theme' });
   await expect(picker).toBeVisible();
   await picker.click();
   // MUI marks group headings as options too; only the theme items carry data-value.

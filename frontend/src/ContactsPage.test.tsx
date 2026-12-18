@@ -386,7 +386,7 @@ test('changing a filter returns to page one', async () => {
   renderPage('/contacts?page=2');
   await screen.findByText('Carol');
 
-  fireEvent.click(screen.getByLabelText('Show favorites'));
+  fireEvent.click(screen.getByLabelText('Show favourites'));
 
   await waitFor(() =>
     expect(getContacts).toHaveBeenLastCalledWith(
@@ -600,7 +600,7 @@ test('bulk Edit fields sends only the filled and cleared fields plus custom valu
 
   fireEvent.click(screen.getByLabelText('Select Alice'));
   fireEvent.click(screen.getByText('Edit fields'));
-  fireEvent.change(await screen.findByLabelText('Organization'), {
+  fireEvent.change(await screen.findByLabelText('Organisation'), {
     target: { value: 'Acme' },
   });
   fireEvent.click(screen.getByLabelText('Clear: Job title'));
@@ -621,7 +621,7 @@ test('bulk Edit fields sends only the filled and cleared fields plus custom valu
     }),
   );
   // The dialog closes once the operation finishes.
-  await waitFor(() => expect(screen.queryByLabelText('Organization')).toBeNull());
+  await waitFor(() => expect(screen.queryByLabelText('Organisation')).toBeNull());
 });
 
 test('bulk Edit fields offers only contact custom fields, never organisation/place/pet ones (ADR 0043)', async () => {
@@ -657,10 +657,10 @@ test('bulk Edit fields still opens when custom fields fail to load, and Cancel c
 
   fireEvent.click(screen.getByLabelText('Select Alice'));
   fireEvent.click(screen.getByText('Edit fields'));
-  expect(await screen.findByLabelText('Organization')).toBeInTheDocument();
+  expect(await screen.findByLabelText('Organisation')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => expect(screen.queryByLabelText('Organization')).toBeNull());
+  await waitFor(() => expect(screen.queryByLabelText('Organisation')).toBeNull());
   expect(runBulkOperation).not.toHaveBeenCalled();
 });
 
@@ -1267,9 +1267,9 @@ test('renders a filled star for a favorite and an outline star otherwise', async
   await screen.findByLabelText('Select Alice');
   // The star buttons carry the per-contact aria-labels.
   const aliceStar = screen.getByRole('button', {
-    name: 'Unmark Alice as favorite',
+    name: 'Unmark Alice as favourite',
   });
-  const bobStar = screen.getByRole('button', { name: 'Mark Bob as favorite' });
+  const bobStar = screen.getByRole('button', { name: 'Mark Bob as favourite' });
   expect(aliceStar).toBeInTheDocument();
   expect(bobStar).toBeInTheDocument();
   // #2536: the row's name is data; the marker is the e2e scan's contract.
@@ -1293,12 +1293,12 @@ test('clicking the star on a non-favorite POSTs to favorite and fills the star',
   renderPage();
 
   await screen.findByLabelText('Select Alice');
-  const star = screen.getByRole('button', { name: 'Mark Alice as favorite' });
+  const star = screen.getByRole('button', { name: 'Mark Alice as favourite' });
   fireEvent.click(star);
 
   expect(favoriteContact).toHaveBeenCalledWith(1);
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Unmark Alice as favorite' })).toBeInTheDocument(),
+    expect(screen.getByRole('button', { name: 'Unmark Alice as favourite' })).toBeInTheDocument(),
   );
 });
 
@@ -1319,12 +1319,12 @@ test('clicking the star on a favorite POSTs to unfavorite and empties the star',
   renderPage();
 
   await screen.findByLabelText('Select Alice');
-  const star = screen.getByRole('button', { name: 'Unmark Alice as favorite' });
+  const star = screen.getByRole('button', { name: 'Unmark Alice as favourite' });
   fireEvent.click(star);
 
   expect(unfavoriteContact).toHaveBeenCalledWith(1);
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Mark Alice as favorite' })).toBeInTheDocument(),
+    expect(screen.getByRole('button', { name: 'Mark Alice as favourite' })).toBeInTheDocument(),
   );
 });
 
@@ -1348,12 +1348,12 @@ test('a failed favorite toggle rolls back the optimistic star and refetches', as
     limit: 10,
   });
 
-  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favorite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favourite' }));
 
-  await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Failed to update favorite'));
+  await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Failed to update favourite'));
   // Rolled back to the non-favorite star, not left on the optimistic "filled" state.
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Mark Alice as favorite' })).toBeInTheDocument(),
+    expect(screen.getByRole('button', { name: 'Mark Alice as favourite' })).toBeInTheDocument(),
   );
   expect(vi.mocked(getContacts).mock.calls.length).toBeGreaterThanOrEqual(2);
   alertSpy.mockRestore();
@@ -1376,7 +1376,7 @@ test('clicking the star does not navigate to the contact detail page', async () 
   renderPage();
 
   await screen.findByLabelText('Select Alice');
-  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favorite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favourite' }));
 
   // The star click must stopPropagation: the row's card navigation must not fire.
   expect(screen.queryByText('CONTACT DETAIL PAGE')).not.toBeInTheDocument();
@@ -1389,9 +1389,9 @@ test('toggling the favorites switch refetches with favorites: true', async () =>
     limit: 10,
   });
   renderPage();
-  await screen.findByText('Show favorites');
+  await screen.findByText('Show favourites');
 
-  const favoritesSwitch = screen.getByLabelText('Show favorites');
+  const favoritesSwitch = screen.getByLabelText('Show favourites');
   expect(favoritesSwitch).not.toBeChecked();
   fireEvent.click(favoritesSwitch);
 
@@ -1481,7 +1481,7 @@ test('phones: filters collapse behind one button, Import/Review move to an overf
   fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
   const dialog = await screen.findByRole('dialog', { name: 'Filters' });
   expect(within(dialog).getByLabelText('Show archived')).toBeInTheDocument();
-  expect(within(dialog).getByLabelText('Show favorites')).toBeInTheDocument();
+  expect(within(dialog).getByLabelText('Show favourites')).toBeInTheDocument();
   fireEvent.click(within(dialog).getByLabelText('Only with contact info'));
   await waitFor(() =>
     expect(getContacts).toHaveBeenCalledWith(expect.objectContaining({ hasContactInfo: true })),
@@ -1663,7 +1663,7 @@ test('count pills show the three totals and toggle the existing filter state', a
 
   const all = await screen.findByRole('button', { name: 'All 2' });
   expect(all).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('button', { name: 'Favorites 1' })).toHaveAttribute(
+  expect(screen.getByRole('button', { name: 'Favourites 1' })).toHaveAttribute(
     'aria-pressed',
     'false',
   );
@@ -1672,14 +1672,14 @@ test('count pills show the three totals and toggle the existing filter state', a
     'false',
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Favorites 1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Favourites 1' }));
   await waitFor(() =>
     expect(screen.getByTestId('location-search').textContent).toContain('favorites=true'),
   );
   expect(getContacts).toHaveBeenLastCalledWith(
     expect.objectContaining({ favorites: true, offset: 0 }),
   );
-  expect(screen.getByRole('button', { name: 'Favorites 1' })).toHaveAttribute(
+  expect(screen.getByRole('button', { name: 'Favourites 1' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -1711,7 +1711,7 @@ test('a zero-count pill is disabled and still shows 0', async () => {
 
   renderPage();
   await screen.findByText('Alice');
-  const favorites = await screen.findByRole('button', { name: 'Favorites 0' });
+  const favorites = await screen.findByRole('button', { name: 'Favourites 0' });
   expect(favorites).toBeDisabled();
 });
 
@@ -1746,7 +1746,7 @@ test('favoriting a row refetches the counts', async () => {
   await screen.findByText('Alice');
   await waitFor(() => expect(getContactCounts).toHaveBeenCalledTimes(1));
 
-  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favorite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mark Alice as favourite' }));
   await waitFor(() => expect(getContactCounts).toHaveBeenCalledTimes(2));
 });
 

@@ -53,7 +53,7 @@ class ContactFieldVisibilityDialogTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Customize fields for this contact").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Customise fields for this contact").assertIsDisplayed()
         composeTestRule.onNodeWithText("Save").performClick()
 
         assertEquals("hide", saved?.overrides?.get("emails"))
