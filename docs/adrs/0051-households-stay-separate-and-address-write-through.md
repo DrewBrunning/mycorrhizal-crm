@@ -213,5 +213,9 @@ strings. Adding an endpoint is additive under MAINT-02.
 
 ## Follow-ups
 
-Tickets are drafted in the #3149 investigation report; they are filed after maintainer approval and
-listed here once they exist.
+All additive (v1.10.0); none changes a destination, route or model shape.
+
+- [#3850](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3850) — derivation gate at `AcceptAddressHouseholdSuggestion` (§2.5)
+- [#3851](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3851) — backend `POST /households/{id}/apply-address` (§2–§3)
+- [#3852](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3852) — web "Apply address to members" dialog
+- [#3853](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3853) — Android parity
