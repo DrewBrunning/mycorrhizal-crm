@@ -143,7 +143,7 @@ test.describe('Custom field definitions (Settings -> Data)', () => {
         .getByRole('region', { name: 'Retired fields' })
         .getByRole('button', { name: `Delete permanently: ${updatedLabel}` })
         .click();
-      const purgeDialog = page.getByRole('dialog', { name: 'Delete field permanently' });
+      const purgeDialog = page.getByRole('dialog', { name: 'Delete field permanently?' });
       const purgeButton = purgeDialog.getByRole('button', { name: 'Delete permanently' });
       await expect(purgeButton).toBeDisabled();
       await purgeDialog.getByLabel(/Type .* to confirm/).fill(key);

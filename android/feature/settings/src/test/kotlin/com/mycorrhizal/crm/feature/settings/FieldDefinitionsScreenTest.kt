@@ -383,7 +383,7 @@ class FieldDefinitionsScreenTest {
         )
 
         composeTestRule.onNodeWithText(
-            "Can't reach your server. Check your connection and try again."
+            "Couldn't reach the server. Check your connection and try again."
         ).assertIsDisplayed()
         composeTestRule.onNodeWithText("No custom fields yet").assertDoesNotExist()
 
@@ -418,7 +418,7 @@ class FieldDefinitionsScreenTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(
-            "Can't reach your server. Check your connection and try again."
+            "Couldn't reach the server. Check your connection and try again."
         ).assertIsDisplayed()
         composeTestRule.onNodeWithText("Coffee order").assertIsDisplayed()
         composeTestRule.onNodeWithText("Retry").assertDoesNotExist()

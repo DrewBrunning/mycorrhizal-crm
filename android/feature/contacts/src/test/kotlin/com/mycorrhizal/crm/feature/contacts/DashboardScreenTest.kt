@@ -205,7 +205,7 @@ class DashboardScreenTest {
 
         // Favorites (issue #212): first section, the shared components-first
         // display name (issue #1762) — not the old nickname-only variant.
-        composeTestRule.onNodeWithText("Favorites").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Favourites").assertIsDisplayed()
         composeTestRule.onNodeWithText("Zebra \"Z\" Smith").assertIsDisplayed()
 
         // Overdue cadences.
@@ -259,7 +259,7 @@ class DashboardScreenTest {
         composeTestRule.onNodeWithTag("dashboard-column-two").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard-list").assertDoesNotExist()
         // Column one carries favorites/overdue/reach-out; column two birthdays/reminders/stay-in-touch.
-        composeTestRule.onNodeWithText("Favorites").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Favourites").assertIsDisplayed()
         composeTestRule.onNodeWithText("Alice Wonder").assertIsDisplayed()
     }
 
@@ -309,7 +309,7 @@ class DashboardScreenTest {
     fun `empty widgets show their empty text and the overdue section stays hidden`() {
         setContent(DashboardUiState())
 
-        composeTestRule.onNodeWithText("No favorites yet").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No favourites yet").assertIsDisplayed()
         scrollTo("No upcoming birthdays")
         composeTestRule.onNodeWithText("No upcoming birthdays").assertIsDisplayed()
         scrollTo("No upcoming reminders")
@@ -822,7 +822,7 @@ class DashboardScreenTest {
 
         composeTestRule.onNodeWithTag("dashboard-summary")
             .assertIsDisplayed()
-            .assert(hasText("1 person · 3 favorites · 2 reminders this week"))
+            .assert(hasText("1 person · 3 favourites · 2 reminders this week"))
     }
 
     @Test
@@ -994,10 +994,10 @@ class DashboardScreenTest {
         setContent(DashboardUiState())
 
         // Same copy as the web dashboard (#3164), split at the first sentence.
-        scrollTo("No favorites yet")
-        composeTestRule.onNodeWithText("No favorites yet").assertIsDisplayed()
+        scrollTo("No favourites yet")
+        composeTestRule.onNodeWithText("No favourites yet").assertIsDisplayed()
         composeTestRule.onNodeWithText(
-            "Favorites keep the people you check in with most one click away — " +
+            "Favourites keep the people you check in with most one click away — " +
                 "star someone in Contacts or on their page."
         ).assertIsDisplayed()
         scrollTo("No upcoming birthdays")
@@ -1018,11 +1018,11 @@ class DashboardScreenTest {
     fun `the empty favourites and birthdays cards add no button and announce as a live region (3173)`() {
         setContent(DashboardUiState())
 
-        scrollTo("No favorites yet")
+        scrollTo("No favourites yet")
         // Web parity: only the reminders card has an action ("Add reminder").
         composeTestRule.onNode(
             SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
-                .and(hasText("No favorites yet"))
+                .and(hasText("No favourites yet"))
         ).assertIsDisplayed()
         scrollTo("No upcoming birthdays")
         composeTestRule.onNode(

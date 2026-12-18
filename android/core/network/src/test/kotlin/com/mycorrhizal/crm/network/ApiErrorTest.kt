@@ -133,7 +133,7 @@ class ApiErrorTest {
     @Test
     fun `network display message is generic`() {
         assertEquals(
-            "Can't reach your server",
+            "Couldn't reach the server",
             ApiError.Network(ConnectException("x")).displayMessage
         )
     }

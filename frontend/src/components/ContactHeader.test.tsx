@@ -413,7 +413,7 @@ test('renders an outline star on a non-favorite and reports the toggle', () => {
   const onToggleFavorite = vi.fn();
   renderHeader({ onToggleFavorite });
 
-  const star = screen.getByLabelText('Mark as favorite');
+  const star = screen.getByLabelText('Mark as favourite');
   expect(star).toBeInTheDocument();
   fireEvent.click(star);
   expect(onToggleFavorite).toHaveBeenCalledTimes(1);
@@ -424,7 +424,7 @@ test('renders a filled star on a favorite and reports the toggle', () => {
   const onToggleFavorite = vi.fn();
   renderHeader({ record: baseRecord({ is_favorite: true }), onToggleFavorite });
 
-  const star = screen.getByLabelText('Unmark as favorite');
+  const star = screen.getByLabelText('Unmark as favourite');
   expect(star).toBeInTheDocument();
   fireEvent.click(star);
   expect(onToggleFavorite).toHaveBeenCalledTimes(1);
@@ -434,14 +434,14 @@ test('renders the star in the compact layout too', () => {
   mockMatchMedia(true);
   renderHeader({ record: baseRecord({ is_favorite: true }), onToggleFavorite: vi.fn() });
 
-  expect(screen.getByLabelText('Unmark as favorite')).toBeInTheDocument();
+  expect(screen.getByLabelText('Unmark as favourite')).toBeInTheDocument();
 });
 
 test('renders no star when onToggleFavorite is not provided', () => {
   mockMatchMedia(false);
   renderHeader();
-  expect(screen.queryByLabelText('Mark as favorite')).not.toBeInTheDocument();
-  expect(screen.queryByLabelText('Unmark as favorite')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Mark as favourite')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Unmark as favourite')).not.toBeInTheDocument();
 });
 
 // --- circle/tag add/remove/create-new flows ---------------------------------

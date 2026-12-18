@@ -9,7 +9,7 @@ import { API_BASE_URL } from './global-setup';
 // rides on a soft-deleted contact harmlessly: soft-deleted rows are excluded
 // from every list and from the dashboard favorites block.
 
-test.describe('Favorites', () => {
+test.describe('Favourites', () => {
   test('toggles a favorite from the contact detail page', async ({ page, request }) => {
     const contact = await createTestContact(page.request, { lastname: 'FavToggle' });
     try {
@@ -19,13 +19,13 @@ test.describe('Favorites', () => {
         page.getByRole('heading', { name: `${contact.firstname} FavToggle` }),
       ).toBeVisible();
 
-      // Non-favorite: the header star reads "Mark as favorite".
-      const mark = page.getByRole('button', { name: 'Mark as favorite' });
+      // Non-favorite: the header star reads "Mark as favourite".
+      const mark = page.getByRole('button', { name: 'Mark as favourite' });
       await expect(mark).toBeVisible();
       await mark.click();
 
-      // Favorited: the star reads "Unmark as favorite".
-      const unmark = page.getByRole('button', { name: 'Unmark as favorite' });
+      // Favorited: the star reads "Unmark as favourite".
+      const unmark = page.getByRole('button', { name: 'Unmark as favourite' });
       await expect(unmark).toBeVisible();
 
       // The flag persisted server-side: the API must now report it. The header
@@ -41,7 +41,7 @@ test.describe('Favorites', () => {
 
       // Toggle back off and confirm.
       await unmark.click();
-      await expect(page.getByRole('button', { name: 'Mark as favorite' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Mark as favourite' })).toBeVisible();
     } finally {
       await deleteTestContact(request, contact.ID);
     }
@@ -74,8 +74,8 @@ test.describe('Favorites', () => {
       await expect(page.getByText(favFullName).first()).toBeVisible();
       await expect(page.getByText(plainFullName).first()).toBeVisible();
 
-      // Flip "Show favorites": only the favorite remains.
-      await page.getByLabel('Show favorites').click();
+      // Flip "Show favourites": only the favorite remains.
+      await page.getByLabel('Show favourites').click();
       await expect(page.getByText(favFullName).first()).toBeVisible();
       await expect(page.getByText(plainFullName).first()).not.toBeVisible();
     } finally {
@@ -94,7 +94,7 @@ test.describe('Favorites', () => {
       await waitForLoading(page);
 
       // The Favorites block renders the favorited contact's name.
-      await expect(page.getByText('Favorites').first()).toBeVisible();
+      await expect(page.getByText('Favourites').first()).toBeVisible();
       await expect(page.getByText(`${contact.firstname} FavDash`).first()).toBeVisible({
         timeout: 10000,
       });

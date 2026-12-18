@@ -239,7 +239,7 @@ test.describe('Life events', () => {
 
   // T36: the
   // cascading category -> type picker, its per-category custom-type
-  // affordance, and the "Other / Uncategorized" bucket for a pre-existing
+  // affordance, and the "Other / Uncategorised" bucket for a pre-existing
   // event with no category.
   test.describe('T36 category picker', () => {
     test('creates a life event via the cascading category -> type picker', async ({
@@ -358,16 +358,16 @@ test.describe('Life events', () => {
         await stableClick(dialog.getByLabel('Category *'));
         await stableClick(page.getByRole('option', { name: 'Travel & Experiences', exact: true }));
         await stableClick(dialog.getByLabel('Event Type *'));
-        await stableClick(page.getByRole('option', { name: 'Traveled', exact: true }));
+        await stableClick(page.getByRole('option', { name: 'Travelled', exact: true }));
 
         await dialog.getByRole('button', { name: /^save$/i }).click();
         await expect(dialog).toBeHidden({ timeout: 10000 });
 
         // .first(): ContactTimeline renders the event's type a second time
         // in its own combined feed (see lifeEventCard's doc comment) --
-        // "Traveled" legitimately appears twice now, same as "Married" did
+        // "Travelled" legitimately appears twice now, same as "Married" did
         // before the edit.
-        await expect(page.getByText('Traveled').first()).toBeVisible();
+        await expect(page.getByText('Travelled').first()).toBeVisible();
         await expect(page.getByText('Travel & Experiences')).toBeVisible();
         await expect(page.getByText('Married')).toBeHidden();
       } finally {
@@ -415,7 +415,7 @@ test.describe('Life events', () => {
 
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible({ timeout: 10000 });
-        await expect(dialog.getByLabel('Category *')).toHaveText('Other / Uncategorized');
+        await expect(dialog.getByLabel('Category *')).toHaveText('Other / Uncategorised');
         // Uncategorized renders Type as a plain free-text field showing the
         // raw stored value, not a picker with nothing selected.
         await expect(dialog.getByLabel('Event Type *')).toHaveValue('started a podcast');

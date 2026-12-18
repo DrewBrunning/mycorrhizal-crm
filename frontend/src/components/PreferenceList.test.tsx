@@ -35,7 +35,7 @@ test('renders preferences grouped into Food & Drink and Media sections', () => {
   expect(screen.getByText('Severance')).toBeInTheDocument();
   expect(screen.getByText('Food & Drink Preferences')).toBeInTheDocument();
   expect(screen.getByText('Media Preferences')).toBeInTheDocument();
-  expect(screen.getByText('Favorite')).toBeInTheDocument();
+  expect(screen.getByText('Favourite')).toBeInTheDocument();
 });
 
 // #196 (audit gap, N-1's sibling): the edit/delete actions were revealed only

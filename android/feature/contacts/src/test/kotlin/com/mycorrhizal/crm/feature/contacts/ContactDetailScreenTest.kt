@@ -155,7 +155,7 @@ class ContactDetailScreenTest {
             }
         }
         composeTestRule.onNodeWithContentDescription(
-            "Unmark Dana White as favorite"
+            "Unmark Dana White as favourite"
         ).assertIsDisplayed()
     }
 
@@ -243,7 +243,7 @@ class ContactDetailScreenTest {
             }
         }
         composeTestRule.onNodeWithContentDescription(
-            "Mark Dana White as favorite"
+            "Mark Dana White as favourite"
         ).assertIsDisplayed()
     }
 
@@ -263,7 +263,7 @@ class ContactDetailScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription("Mark Dana White as favorite").performClick()
+        composeTestRule.onNodeWithContentDescription("Mark Dana White as favourite").performClick()
 
         assertEquals(1, toggles)
     }
@@ -863,7 +863,7 @@ class ContactDetailScreenTest {
             onCustomizeFields = { opened += 1 }
         )
 
-        scrollTo("Customize fields").performClick()
+        scrollTo("Customise fields").performClick()
 
         assertEquals(1, opened)
     }

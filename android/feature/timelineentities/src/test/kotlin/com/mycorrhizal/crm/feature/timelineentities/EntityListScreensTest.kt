@@ -478,7 +478,7 @@ class LifeEventFormTest {
             onConfirm = { confirmed = it }
         )
 
-        composeTestRule.onNodeWithText("Other / uncategorized").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Other / uncategorised").assertIsDisplayed()
         // The type is free text under the sentinel, and editable.
         composeTestRule.onNodeWithText("went to the lake").assertIsDisplayed()
         composeTestRule.onNodeWithText("went to the lake").performTextReplacement("went to the sea")
@@ -927,7 +927,7 @@ class PreferencesRowTest {
             )
         )
         composeTestRule.onNodeWithText("TV show").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Favorite").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Favourite").assertIsDisplayed()
         composeTestRule.onNodeWithText("Severance").assertIsDisplayed()
         composeTestRule.onNodeWithText("Season 1 only").assertIsDisplayed()
     }
@@ -972,7 +972,7 @@ class PreferencesRowTest {
             )
         )
         composeTestRule.onNodeWithText("Vegetarian").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Favorite").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Favourite").assertDoesNotExist()
     }
 
     // Issue #246: a recorded proficiency level renders on the row.
@@ -1559,7 +1559,7 @@ class EntityListScreensTopLevelTest {
             }
         }
         composeTestRule.waitForIdle()
-        assertTrue(label, label.contains("Favorite · Radio dramas"))
+        assertTrue(label, label.contains("Favourite · Radio dramas"))
         assertFalse(label, label.contains("="))
         composeTestRule.onNodeWithContentDescription("Edit $label").assertExists()
     }
@@ -1643,7 +1643,7 @@ class EntityListScreensTopLevelTest {
 
         composeTestRule.onNodeWithText("Jewelry — other: Like · Enamel pins").assertIsDisplayed()
         composeTestRule.onNodeWithText(
-            "Gift idea — other: Favorite · Hand-bound notebooks"
+            "Gift idea — other: Favourite · Hand-bound notebooks"
         ).assertIsDisplayed()
         composeTestRule.onNodeWithText("Avoid gifting: No candles").assertIsDisplayed()
         composeTestRule.onNodeWithText(

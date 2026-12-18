@@ -346,7 +346,7 @@ test('shows the last run tallies for a healthy subscription', async () => {
   render(<CalendarSyncSettings />);
 
   await waitFor(() => expect(screen.getByText('Healthy')).toBeInTheDocument());
-  expect(screen.getByText(/1 created, 2 updated, 3 unchanged/)).toBeInTheDocument();
+  expect(screen.getByText(/1 created, 2 updated, 3 skipped/)).toBeInTheDocument();
   expect(screen.queryByText(/consecutive failures/)).not.toBeInTheDocument();
 });
 
@@ -402,7 +402,7 @@ test('terminal notice shows a staleness age when a past success exists', async (
 
   await waitFor(() => expect(screen.getByText('Stale')).toBeInTheDocument());
   expect(screen.getByText(/no longer exists/i)).toBeInTheDocument();
-  expect(screen.getByText(/Last successful sync: 40 days ago/)).toBeInTheDocument();
+  expect(screen.getByText(/Last successful sync 40 days ago/)).toBeInTheDocument();
 });
 
 test('terminal notice shows a recent success as a date rather than "0 days ago"', async () => {
@@ -419,6 +419,6 @@ test('terminal notice shows a recent success as a date rather than "0 days ago"'
 
   await waitFor(() => expect(screen.getByText('Just synced')).toBeInTheDocument());
   expect(
-    screen.getByText(`Last successful sync: ${formatLocalDate(oneHourAgo)}`),
+    screen.getByText(`Last successful sync ${formatLocalDate(oneHourAgo)}`),
   ).toBeInTheDocument();
 });

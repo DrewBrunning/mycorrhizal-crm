@@ -237,10 +237,10 @@
     "title": "Dashboard",
     "upcomingBirthdays": "Upcoming Birthdays",
     "randomContacts": "Stay in Touch",
-    "favorites": "Favorites",
-    "favoritesInfo": "Your favorite-marked contacts — a quick-access list beside the random suggestion.",
+    "favorites": "Favourites",
+    "favoritesInfo": "Your favourite-marked contacts — a quick-access list beside the random suggestion.",
     "addActivityFor": "Add activity for {{name}}",
-    "noFavorites": "No favorites yet. Favorites keep the people you check in with most one click away — star someone in Contacts or on their page.",
+    "noFavorites": "No favourites yet. Favourites keep the people you check in with most one click away — star someone in Contacts or on their page.",
     "upcomingReminders": "Upcoming Reminders",
     "noBirthdays": "No birthdays in the next two weeks. Birthdays come from your contacts — add one on a contact's page to see it here as it comes up.",
     "noContacts": "No contacts available",
@@ -253,8 +253,8 @@
     "showingOf": "Showing {{shown}} of {{total}}",
     "summaryPeople_one": "{{count}} person",
     "summaryPeople_other": "{{count}} people",
-    "summaryFavorites_one": "{{count}} favorite",
-    "summaryFavorites_other": "{{count}} favorites",
+    "summaryFavorites_one": "{{count}} favourite",
+    "summaryFavorites_other": "{{count}} favourites",
     "summaryDueWeek_one": "{{count}} reminder this week",
     "summaryDueWeek_other": "{{count}} reminders this week",
     "dueToday": "Due today",
@@ -287,7 +287,7 @@
     "passkeyFailed": "Passkey sign-in failed. Please try again or enter a code.",
     "passkeyLogin": "Sign in with a passkey",
     "passkeyLoginCancelled": "Passkey sign-in was cancelled. You can try again or use your password.",
-    "passkeyLoginFailed": "Passkey sign-in failed. Try again or use your password.",
+    "passkeyLoginFailed": "Passkey sign-in failed. Please try again or use your password.",
     "tooManyAttempts": "Too many failed attempts. Please try again later.",
     "passkeyStartFailed": "Unable to start passkey sign-in.",
     "passkeyVerifyFailed": "Passkey could not be verified.",
@@ -441,18 +441,18 @@
       "success": "Contact created successfully!"
     },
     "showArchived": "Show archived",
-    "showFavorites": "Show favorites",
-    "favoriteContact": "Mark {{name}} as favorite",
-    "unfavoriteContact": "Unmark {{name}} as favorite",
-    "favoriteError": "Failed to update favorite",
+    "showFavorites": "Show favourites",
+    "favoriteContact": "Mark {{name}} as favourite",
+    "unfavoriteContact": "Unmark {{name}} as favourite",
+    "favoriteError": "Failed to update favourite",
     "onlyWithContactInfo": "Only with contact info",
     "countPill": {
       "all": "All",
       "all_one": "All {{count}}",
       "all_other": "All {{count}}",
-      "favorites": "Favorites",
-      "favorites_one": "Favorites {{count}}",
-      "favorites_other": "Favorites {{count}}",
+      "favorites": "Favourites",
+      "favorites_one": "Favourites {{count}}",
+      "favorites_other": "Favourites {{count}}",
       "hasContactInfo": "Has contact info",
       "hasContactInfo_one": "Has contact info {{count}}",
       "hasContactInfo_other": "Has contact info {{count}}"
@@ -629,7 +629,7 @@
     "prefix": "Prefix",
     "middleName": "Middle Name",
     "suffix": "Suffix",
-    "organization": "Organization",
+    "organization": "Organisation",
     "department": "Department",
     "jobTitle": "Job Title",
     "role": "Role",
@@ -716,7 +716,7 @@
     "cardKind": {
       "individual": "Individual",
       "group": "Group",
-      "org": "Organization",
+      "org": "Organisation",
       "location": "Location",
       "application": "Application",
       "device": "Device"
@@ -888,8 +888,8 @@
     "unarchive": "Unarchive",
     "archivedBadge": "Archived",
     "deceasedBadge": "Deceased",
-    "favoriteContact": "Mark as favorite",
-    "unfavoriteContact": "Unmark as favorite",
+    "favoriteContact": "Mark as favourite",
+    "unfavoriteContact": "Unmark as favourite",
     "youBadge": "You",
     "archiveConfirmation": "Are you sure you want to archive this contact? All reminders will be deleted. You can unarchive later, but reminders won't be restored.",
     "tags": "Tags",
@@ -916,7 +916,7 @@
       "createTitle": "Add skill or interest",
       "editTitle": "Edit skill or interest",
       "empty": "No skills or interests yet.",
-      "favorite": "Favorite",
+      "favorite": "Favourite",
       "other": "Other",
       "validation": {
         "valueRequired": "Enter a skill, hobby or interest.",
@@ -924,11 +924,11 @@
       }
     },
     "work": {
-      "organizations": "Organizations",
+      "organizations": "Organisations",
       "titles": "Titles & roles",
-      "addOrganization": "Add organization",
-      "createOrganization": "Add organization",
-      "editOrganization": "Edit organization",
+      "addOrganization": "Add organisation",
+      "createOrganization": "Add organisation",
+      "editOrganization": "Edit organisation",
       "addTitle": "Add title or role",
       "createTitleDialog": "Add title or role",
       "editTitleDialog": "Edit title or role",
@@ -936,7 +936,7 @@
       "titleName": "Title",
       "addWorkInformation": "Add work information",
       "editWorkInformation": "Edit work information",
-      "noOrganizations": "No organizations yet.",
+      "noOrganizations": "No organisations yet.",
       "noTitles": "No titles or roles yet.",
       "noWorkInformation": "No work information yet.",
       "kindOptions": {
@@ -961,10 +961,10 @@
       }
     },
     "fieldVisibility": {
-      "customize": "Customize fields",
+      "customize": "Customise fields",
       "addField": "Add a field",
       "dialog": {
-        "title": "Customize fields for this contact",
+        "title": "Customise fields for this contact",
         "description": "Choose which fields appear on this contact. This only changes what you see: it does not change the contact's data or what syncs.",
         "emptyFields": "Empty fields",
         "hideEmptyInherit": "Use my account setting ({{state}})",
@@ -1034,7 +1034,7 @@
     "date": "Date",
     "cancel": "Cancel",
     "save": "Save",
-    "required": "Content is required",
+    "required": "Note content is required",
     "saveError": "Failed to save note"
   },
   "shareTarget": {
@@ -1145,7 +1145,7 @@
       "work_education": "Work & Education",
       "travel_experiences": "Travel & Experiences",
       "family_relationships": "Family & Relationships",
-      "uncategorized": "Other / Uncategorized"
+      "uncategorized": "Other / Uncategorised"
     },
     "types": {
       "married": "Married",
@@ -1180,8 +1180,8 @@
       "learned_a_new_instrument": "Learned a new instrument",
       "learned_a_new_language": "Learned a new language",
       "got_a_tattoo_or_piercing": "Got a tattoo or piercing",
-      "got_a_license": "Got a license",
-      "traveled": "Traveled",
+      "got_a_license": "Got a licence",
+      "traveled": "Travelled",
       "got_an_achievement_or_award": "Got an achievement or award",
       "changed_beliefs": "Changed beliefs",
       "spoke_for_the_first_time": "Spoke for the first time",
@@ -1296,7 +1296,7 @@
     "editFieldsClear": "Clear",
     "editFieldsCustomHeading": "Custom fields",
     "editFieldsApply": "Apply",
-    "field_organization": "Organization",
+    "field_organization": "Organisation",
     "field_department": "Department",
     "field_job_title": "Job title",
     "field_role": "Role",
@@ -1401,7 +1401,7 @@
   "immich": {
     "settings": {
       "title": "Immich",
-      "description": "Connect a self-hosted Immich instance to link contacts to their recognized people and surface photo appearances on their timeline. The API key is stored encrypted and is only used to read from your own server.",
+      "description": "Connect a self-hosted Immich instance to link contacts to their recognised people and surface photo appearances on their timeline. The API key is stored encrypted and is only used to read from your own server.",
       "baseUrl": "Base URL",
       "apiKey": "API Key",
       "apiKeyHintNew": "Paste the Immich API key from your account settings (Admin → API Keys).",
@@ -1429,7 +1429,7 @@
     },
     "panel": {
       "notLinkedTitle": "Immich",
-      "notLinkedHint": "Link this contact to a person recognized by your Immich server to see their photos here.",
+      "notLinkedHint": "Link this contact to a person recognised by your Immich server to see their photos here.",
       "linkButton": "Link a person",
       "linkedPerson": "Linked person",
       "openInImmich": "Open in Immich",
@@ -1654,8 +1654,8 @@
         "dark": "Dark mode"
       },
       "palette": {
-        "label": "Color theme",
-        "description": "Choose the color scheme. It works together with light and dark mode above.",
+        "label": "Colour theme",
+        "description": "Choose the colour scheme. It works together with light and dark mode above.",
         "lowContrastNote": "Lichen is an opt-in low-contrast comfort theme. Its text and borders knowingly fall below the WCAG AA contrast minimum, so some people will find it harder to read.",
         "groups": {
           "everyday": "Everyday",
@@ -1865,7 +1865,7 @@
       "healthFailing_other": "Failing since {{since}} — {{count}} consecutive failures",
       "healthLastSuccess": "last success {{date}}",
       "healthNeverSucceeded": "never synced successfully",
-      "healthLastRun": "Last run: {{created}} created, {{updated}} updated, {{skipped}} unchanged",
+      "healthLastRun": "Last sync: {{created}} created, {{updated}} updated, {{skipped}} skipped",
       "addTitle": "Add calendar",
       "editTitle": "Edit calendar",
       "name": "Name",
@@ -1900,7 +1900,7 @@
       "syncFailed": "Sync failed",
       "syncFailedCount_one": "Sync failed ×{{count}}",
       "syncFailedCount_other": "Sync failed ×{{count}}",
-      "healthLastRun": "Last run: {{created}} created, {{updated}} updated, {{archived}} archived, {{skipped}} unchanged",
+      "healthLastRun": "Last sync: {{created}} created, {{updated}} updated, {{archived}} archived, {{skipped}} skipped",
       "addTitle": "Add address book",
       "editTitle": "Edit address book",
       "name": "Name",
@@ -1924,9 +1924,9 @@
       "terminalRedirectedNoUrl": "The server redirected this address book or calendar elsewhere. Check the URL, then edit this subscription.",
       "terminalClientError": "The server rejected the request. Check the URL and settings.",
       "terminalGeneric": "Syncing has stopped and will not retry on its own until this is fixed.",
-      "staleDays_one": "Last successful sync: {{count}} day ago",
-      "staleDays_other": "Last successful sync: {{count}} days ago",
-      "staleRecent": "Last successful sync: {{date}}",
+      "staleDays_one": "Last successful sync {{count}} day ago",
+      "staleDays_other": "Last successful sync {{count}} days ago",
+      "staleRecent": "Last successful sync {{date}}",
       "neverSucceeded": "This subscription has never synced successfully."
     },
     "about": {
@@ -2032,7 +2032,7 @@
         "purgeAria": "Delete permanently: {{name}}"
       },
       "purgeDialog": {
-        "title": "Delete field permanently",
+        "title": "Delete field permanently?",
         "warning": "Permanently deleting \"{{fieldName}}\" erases the field and every value stored in it, on all records. This cannot be undone.",
         "backupHint": "Consider exporting your account data first. Then type the field key to confirm.",
         "confirmLabel": "Type {{key}} to confirm",
@@ -2138,7 +2138,7 @@
         "emails": "Emails",
         "phones": "Phones",
         "addresses": "Addresses",
-        "organizations": "Organizations",
+        "organizations": "Organisations",
         "anniversaries": "Anniversaries",
         "media": "Photos",
         "online_services": "Online services",
@@ -2350,7 +2350,7 @@
         "connect": "Connect",
         "connecting": "Connecting…",
         "useFile": "Upload the database file instead",
-        "insecure": "This address uses plain http, so your credentials and contacts travel over the network not encrypted. Only continue on a network you trust.",
+        "insecure": "This address uses plain http, so your credentials and contacts travel over the network unencrypted. Only continue on a network you trust.",
         "untested": "This Meerkat version was not recognised ({{reason}}). The import may be incomplete or fail.",
         "untestedOlder": "This Meerkat looks older than v1.0: its contacts lack fields the importer reads. The import may be incomplete or fail.",
         "untestedNewer": "This Meerkat looks newer than the versions the importer was tested with. The import may be incomplete or fail.",
@@ -2396,7 +2396,7 @@
       "entity": "Organisation, place or pet",
       "entityEdge": "Linked to"
     },
-    "filterByContact": "Center on Contact",
+    "filterByContact": "Centre on Contact",
     "showCircles": "Circles",
     "graphSummary": "Network diagram: {{contacts}}, {{activities}}, {{circles}}, {{connections}}. The same information is available in the list view below.",
     "graphSummaryContacts_one": "{{count}} contact",
@@ -2503,7 +2503,7 @@
     "enterManually": "Enter details manually",
     "linkToContact": "Link to existing contact",
     "selectContact": "Select contact",
-    "searchContacts": "Type to search contacts...",
+    "searchContacts": "Type to search for a contact...",
     "noContactsFound": "No contacts found",
     "typeToSearch": "Start typing to search",
     "nameRequired": "Name is required",
@@ -2860,7 +2860,7 @@
       "isAdmin": "Administrator"
     },
     "deleteDialog": {
-      "title": "Delete User",
+      "title": "Delete user?",
       "message": "Are you sure you want to delete user \"{{username}}\"?",
       "warning": "This will permanently delete the user and all their data including contacts, activities, notes, and reminders."
     },
@@ -2907,7 +2907,7 @@
     "title": "Merge Contacts",
     "description": "Merge {{name}} into another contact. {{name}} will be removed and its data combined into the contact you choose below.",
     "selectTarget": "Merge into",
-    "searchContacts": "Type to search contacts...",
+    "searchContacts": "Type to search for a contact...",
     "noContactsFound": "No contacts found",
     "typeToSearch": "Start typing to search",
     "noConflicts": "No conflicts to resolve. Ready to merge.",
@@ -3069,7 +3069,7 @@
       "jewelry_type": "Jewelry — type",
       "jewelry_other": "Jewelry — other",
       "flowers": "Flowers",
-      "color": "Color",
+      "color": "Colour",
       "hobby": "Activity/hobby",
       "dislike_activity": "Activity dislike",
       "fragrance": "Fragrance",
@@ -3078,9 +3078,9 @@
       "dislike": "Avoid gifting"
     },
     "key": "Type",
-    "keyHint": "Kind of preference, e.g. favorite, dislike, allergy",
+    "keyHint": "Kind of preference, e.g. favourite, dislike, allergy",
     "keys": {
-      "favorite": "Favorite",
+      "favorite": "Favourite",
       "like": "Like",
       "dislike": "Dislike",
       "allergy": "Allergy",
@@ -3261,7 +3261,7 @@
       "prefix": "Prefix",
       "suffix": "Suffix",
       "nickname": "Nickname",
-      "organization": "Organization",
+      "organization": "Organisation",
       "department": "Department",
       "job_title": "Job title",
       "role": "Role",
@@ -3799,7 +3799,7 @@
   },
   "systemEvents": {
     "title": "System events",
-    "description": "A chronological record of operational events — scheduled jobs, synchronization runs, backups, migrations. The first place to look when something isn't working.",
+    "description": "A chronological record of operational events — scheduled jobs, synchronisation runs, backups, migrations. The first place to look when something isn't working.",
     "filters": {
       "component": "Component",
       "severity": "Severity",
@@ -4039,7 +4039,7 @@
       "derived_columns_rebuild": "Derived columns rebuild",
       "mcp_call_purge": "MCP call history purge",
       "notification_delivery_purge": "Notification delivery history purge",
-      "device_auth_purge": "Device authorization purge"
+      "device_auth_purge": "Device authorisation purge"
     }
   },
   "errorAggregation": {
@@ -5040,7 +5040,7 @@
       "leaveBody": "You will lose access to {{label}} from {{username}}. They would have to share it with you again.",
       "blockTitle": "Block this sender?",
       "blockBody": "This declines everything {{username}} has pending with you and ends everything they currently share with you. They are not told that you blocked them. You can unblock them below.",
-      "blockConfirm": "Block {{username}}",
+      "blockConfirm": "Block {{username}}?",
       "accepted": "Accepted {{label}} from {{username}}.",
       "declined": "Declined {{label}} from {{username}}.",
       "left": "Stopped receiving {{label}} from {{username}}.",
@@ -5085,7 +5085,7 @@
       "revokedReason": {
         "owner_revoked": "You revoked it",
         "entity_deleted": "The shared item was deleted",
-        "recipient_deleted": "The recipient's account was removed"
+        "recipient_deleted": "The recipient's account was deleted"
       },
       "revoke": "Revoke",
       "revokeLabel": "Revoke {{label}} for {{username}}",

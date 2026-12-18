@@ -63,7 +63,7 @@ test('key suggestions follow the selected category', async () => {
   // "Key" label. Default category is food: favorite/dislike/allergy.
   const keyInput = screen.getByRole('combobox', { name: 'Type' });
   fireEvent.mouseDown(keyInput);
-  expect(await screen.findByRole('option', { name: 'Favorite' })).toBeInTheDocument();
+  expect(await screen.findByRole('option', { name: 'Favourite' })).toBeInTheDocument();
   expect(screen.getByRole('option', { name: 'Allergy' })).toBeInTheDocument();
 
   // Close the key dropdown and switch to a media category (medium lives in
@@ -72,7 +72,7 @@ test('key suggestions follow the selected category', async () => {
   fireEvent.mouseDown(screen.getByLabelText('Category *'));
   fireEvent.click(await screen.findByRole('option', { name: 'Movie' }));
   fireEvent.mouseDown(keyInput);
-  expect(await screen.findByRole('option', { name: 'Favorite' })).toBeInTheDocument();
+  expect(await screen.findByRole('option', { name: 'Favourite' })).toBeInTheDocument();
   expect(screen.getByRole('option', { name: 'Like' })).toBeInTheDocument();
   expect(screen.getByRole('option', { name: 'Dislike' })).toBeInTheDocument();
 });
