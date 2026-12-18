@@ -287,6 +287,14 @@ func verifyStartupBackfills(t *testing.T, db *gorm.DB) {
 	require.Positive(t, nfcStats.ContactsScanned,
 		"the upgraded fixture has contacts, so the backfill must scan at least one row")
 
+	// Sort-key diacritic fold backfill (#3836), same order as embedded/server.go.
+	foldStats, err := services.FoldContactSortNames(db)
+	require.NoError(t, err,
+		"the sort-name fold backfill must re-derive pre-existing sort keys without tripping a table invariant")
+	require.False(t, foldStats.AlreadyDone,
+		"the data_backfills ledger must be empty on a fresh upgrade, so the fold backfill actually runs")
+	require.Positive(t, foldStats.ContactsScanned)
+
 	// Hobby preference -> Card.PersonalInfo backfill (#1738), same order as
 	// embedded/server.go: after NFC, before the audit-chain recompute.
 	hobbyStats, err := services.MigrateHobbyPreferencesToPersonalInfo(db)

@@ -57,10 +57,10 @@ result (ADR 0012 **INV-A5**).
 
 | | |
 |---|---|
-| **Derived from** | `addresses_flat` ← `FlattenAddresses(contacts.addresses)` (T38); `phones_normalized` ← `FlattenPhones(contacts.phones)` (T69); `sort_name` ← `DeriveSortName(lastname, firstname)` (T73, migration `000021`); `address` ← `FormatAddress(addresses[0])`. The `addresses` / `phones` JSON columns are themselves a flat projection of `card` (migration `000022`). |
-| **Maintained by** | `Contact.BeforeSave` → `deriveDenormalized`. Backfilled for pre-existing rows by migrations `000010` / `000020` / `000021` / `000022`. |
+| **Derived from** | `addresses_flat` ← `FlattenAddresses(contacts.addresses)` (T38); `phones_normalized` ← `FlattenPhones(contacts.phones)` (T69); `sort_name` ← `DeriveSortName(lastname, firstname)` (T73, migration `000021`; lowercased and diacritic-folded since #3836 — fold-only, not locale collation); `address` ← `FormatAddress(addresses[0])`. The `addresses` / `phones` JSON columns are themselves a flat projection of `card` (migration `000022`). |
+| **Maintained by** | `Contact.BeforeSave` → `deriveDenormalized`. Backfilled for pre-existing rows by migrations `000010` / `000020` / `000021` / `000022`; non-ASCII `sort_name` keys are re-derived once by the ledgered startup job `services.FoldContactSortNames` (`contacts.sort_name_fold`, #3836; soft-deleted rows included). |
 | **Rebuild** | Same as 1b — `services.RebuildDerivedContactColumns` covers these columns too. |
-| **Consistency check** | Same as 1b — `checkDerivedContactColumns`. `sort_name` is compared case-insensitively so migration `000021`'s ASCII-only `lower()` backfill of a non-ASCII name (`Öberg`) is not perpetually flagged; a genuinely stale key still shows. |
+| **Consistency check** | Same as 1b — `checkDerivedContactColumns`. `sort_name` is compared exactly: a pre-fold key for a non-ASCII name (`öberg`, or migration `000021`'s `Öberg`) is drift, repaired by the rebuild. |
 | **If stale** | `addresses_flat` / `phones_normalized`: an address or phone number is not found by search. `sort_name`: the name-sorted contacts page orders one row wrong (pagination stays total — a single value compared under one collation). |
 
 ---

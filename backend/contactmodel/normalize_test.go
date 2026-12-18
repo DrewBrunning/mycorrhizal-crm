@@ -3,6 +3,7 @@ package contactmodel
 import (
 	"encoding/json"
 	"reflect"
+	"sync"
 	"testing"
 )
 
@@ -235,4 +236,33 @@ func TestNormalizeRecord_ZwjAndIntrinsicCombiningMarksSurvive(t *testing.T) {
 	if got := out.Card.Notes[0].Note; got != "family "+zwjFamily {
 		t.Errorf("ZWJ family emoji sequence changed: %q", got)
 	}
+}
+
+func TestFoldDiacritics(t *testing.T) {
+	for in, want := range map[string]string{
+		"Ågren": "Agren", "Ågren": "Agren", "Élise": "Elise", "plain": "plain",
+		"Łukasz": "Łukasz", "शर्मा": "शर्मा", "": "",
+	} {
+		if got := FoldDiacritics(in); got != want {
+			t.Errorf("FoldDiacritics(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Concurrent saves derive sort keys in parallel; the fold must be race-free.
+func TestFoldDiacritics_Concurrent(t *testing.T) {
+	var wg sync.WaitGroup
+	for i := 0; i < 32; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 200; j++ {
+				if got := FoldDiacritics("Östberg Élise Ågren"); got != "Ostberg Elise Agren" {
+					t.Errorf("got %q", got)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
 }

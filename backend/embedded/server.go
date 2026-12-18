@@ -232,6 +232,12 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*Server, erro
 		return fail(fmt.Errorf("backfilling Unicode NFC normalization: %w", err))
 	}
 
+	// Name-sort key diacritic fold (issue #3836): after NFC (the fold derives
+	// from NFC text), before the audit chain recompute. Writes sort_name only.
+	if _, err := services.FoldContactSortNames(db); err != nil {
+		return fail(fmt.Errorf("backfilling contact sort-name diacritic fold: %w", err))
+	}
+
 	// Hobby preference -> Card.PersonalInfo one-shot move (issue #1738).
 	if _, err := services.MigrateHobbyPreferencesToPersonalInfo(db); err != nil {
 		return fail(fmt.Errorf("backfilling hobby preferences into contact personalInfo: %w", err))

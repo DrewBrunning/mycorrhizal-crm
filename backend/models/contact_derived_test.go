@@ -78,9 +78,11 @@ func TestRecomputeDerivedColumns_DetectsEachDrift(t *testing.T) {
 	}
 }
 
-// sort_name is compared case-insensitively so migration 000021's ASCII-only
-// lower() backfill of a non-ASCII name is not perpetually flagged as drift.
-func TestRecomputeDerivedColumns_SortNameCaseFoldedNotFlagged(t *testing.T) {
+// #3836: sort_name is compared exactly now that DeriveSortName folds
+// diacritics — a pre-fold key (migration 000021's ASCII-only lower() or plain
+// Unicode lowercase) for a non-ASCII name is drift the rebuild repairs, while
+// the folded key is clean.
+func TestRecomputeDerivedColumns_SortNameFoldedKeyIsCleanPreFoldKeyIsDrift(t *testing.T) {
 	t.Parallel()
 	db := dbtest.New(t)
 	u := User{Username: "sn", Password: "password123!A", Email: "sn@example.com"}
@@ -93,25 +95,31 @@ func TestRecomputeDerivedColumns_SortNameCaseFoldedNotFlagged(t *testing.T) {
 	}}, "")
 	require.NoError(t, db.Create(c).Error)
 
-	// What migration 000021's SQLite lower() would have left for "Öberg":
-	// the non-ASCII letter's case unchanged.
-	require.NoError(t, db.Exec("UPDATE contacts SET sort_name = ? WHERE id = ?", "Öberg", c.ID).Error)
+	sortNameFlagged := func() (bool, string) {
+		var reloaded Contact
+		require.NoError(t, db.First(&reloaded, c.ID).Error)
+		for _, f := range reloaded.RecomputeDerivedColumns() {
+			if f.Column == "sort_name" {
+				return true, f.Want
+			}
+		}
+		return false, ""
+	}
 
-	var reloaded Contact
-	require.NoError(t, db.First(&reloaded, c.ID).Error)
-	for _, f := range reloaded.RecomputeDerivedColumns() {
-		assert.NotEqual(t, "sort_name", f.Column,
-			"an ASCII-lower vs Unicode-lower sort_name difference is cosmetic, not drift")
+	// The key BeforeSave wrote is the folded one: clean.
+	flagged, _ := sortNameFlagged()
+	assert.False(t, flagged, "the folded key is the fixpoint")
+
+	// Pre-fold keys: SQLite ASCII-lower and plain Unicode lowercase.
+	for _, old := range []string{"Öberg", "öberg"} {
+		require.NoError(t, db.Exec("UPDATE contacts SET sort_name = ? WHERE id = ?", old, c.ID).Error)
+		flagged, want := sortNameFlagged()
+		assert.True(t, flagged, "pre-fold key %q is drift", old)
+		assert.Equal(t, "oberg", want)
 	}
 
 	// A genuinely stale key (wrong name entirely) still shows.
 	require.NoError(t, db.Exec("UPDATE contacts SET sort_name = ? WHERE id = ?", "different", c.ID).Error)
-	require.NoError(t, db.First(&reloaded, c.ID).Error)
-	var flagged bool
-	for _, f := range reloaded.RecomputeDerivedColumns() {
-		if f.Column == "sort_name" {
-			flagged = true
-		}
-	}
-	assert.True(t, flagged, "a sort_name that does not case-fold to the derived key is drift")
+	flagged, _ = sortNameFlagged()
+	assert.True(t, flagged, "a sort_name that does not match the derived key is drift")
 }
