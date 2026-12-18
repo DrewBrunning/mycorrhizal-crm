@@ -1,6 +1,6 @@
 # ADR 0051: Households stay a separate model from Circles; the household address is applied to members only by an explicit, previewed action
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-18
 - **Decides:** issue #3149 — Part 2 (evaluate collapsing Households and Circles) and the concrete
   write-through rule that Part 1 items 2 and 4 (apply the address to members) were missing. Part 1

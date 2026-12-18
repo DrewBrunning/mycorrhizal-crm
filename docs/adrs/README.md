@@ -55,5 +55,5 @@ ticket backlog moved to GitHub Issues.
 | [0047](0047-mcp-write-surface-and-agent-audit.md) | MCP write surface and agent audit | accepted |
 | [0048](0048-android-offline-reads-notes-occasions-gifts.md) | Android offline reads for notes, occasions and gifts | accepted |
 | [0049](0049-desktop-client.md) | Desktop client — do not build one now; document the PWA and CardDAV paths | accepted |
-| [0050](0050-information-architecture.md) | Information architecture — a Contacts view switcher, one Groups destination, no new task surfaces | proposed |
-| [0051](0051-households-stay-separate-and-address-write-through.md) | Households stay separate from Circles; household address applied to members only by an explicit, previewed action | proposed |
+| [0050](0050-information-architecture.md) | Information architecture — a Contacts view switcher, one Groups destination, no new task surfaces | accepted |
+| [0051](0051-households-stay-separate-and-address-write-through.md) | Households stay separate from Circles; household address applied to members only by an explicit, previewed action | accepted |
