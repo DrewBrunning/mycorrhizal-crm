@@ -127,7 +127,7 @@ class ContactSectionScreensTest {
         composeTestRule.onNodeWithText("Go").assertIsDisplayed()
         composeTestRule.onNodeWithText("Expert").assertIsDisplayed()
         composeTestRule.onNodeWithText("Core language").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Favorite").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Favourite").assertIsDisplayed()
         composeTestRule.onAllNodesWithText("Private").fetchSemanticsNodes()
         composeTestRule.onNodeWithTag("personal-info-lock-pi-1").assertIsDisplayed()
         composeTestRule.onNodeWithTag(

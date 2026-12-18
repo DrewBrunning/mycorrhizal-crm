@@ -813,7 +813,7 @@ class DashboardScreenTest {
 
         composeTestRule.onNodeWithTag("dashboard-summary")
             .assertIsDisplayed()
-            .assert(hasText("1 person · 3 favorites · 2 reminders this week"))
+            .assert(hasText("1 person · 3 favourites · 2 reminders this week"))
     }
 
     @Test
