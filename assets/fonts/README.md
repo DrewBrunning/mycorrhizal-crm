@@ -24,7 +24,7 @@ Source: the font files from [google/fonts](https://github.com/google/fonts) repo
 EB Garamond ships upstream as a variable font (single file covering a weight range via a `wght` axis).
 The static per-weight files were extracted with [fonttools](https://github.com/fonttools/fonttools)'
 instancer, which pins the axis to a fixed value without touching glyph coverage (unlike subsetting, this
-doesn't drop any characters — full latin/accented-character coverage for all five UI locales is intact).
+doesn't drop any characters — full latin/accented-character coverage for all six UI locales is intact).
 
 IBM Plex Sans and IBM Plex Mono ship as static per-weight files upstream; these were converted directly
 to WOFF2 without subsetting, retaining full glyph coverage.

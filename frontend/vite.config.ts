@@ -100,7 +100,7 @@ export default defineConfig({
         // package names against the same groups.
         manualChunks(id) {
           // #2448: lazy-loading the entity pages (even as one chunk) makes the bundler
-          // hoist the shared core, five locales included, into an anonymous
+          // hoist the shared core, six locales included, into an anonymous
           // "errorHandler" chunk over the new-chunk gate. Naming the locales chunk
           // keeps that core split stable (index drops ~290 KiB gzip); the files are
           // still loaded eagerly, since i18n initialises synchronously.

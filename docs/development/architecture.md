@@ -54,7 +54,7 @@ frontend/src/
   components/   # Reusable dialog and display components
   *Page.tsx     # Top-level route components (e.g. ContactsPage.tsx)
   types/        # Shared TypeScript types
-  i18n/locales/ # en, de, es, fr, it
+  i18n/locales/ # en, de, es, fr, it, nl
 ```
 
 ### State Management

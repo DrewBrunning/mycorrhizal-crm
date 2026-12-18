@@ -90,7 +90,7 @@ fun AppearanceSettingsContent(
         SettingsDropdown(
             label = stringResource(R.string.settings_language),
             value = languageInUse,
-            options = listOf(LANGUAGE_SYSTEM, "en", "de", "it", "es", "fr"),
+            options = listOf(LANGUAGE_SYSTEM, "en", "de", "it", "es", "fr", "nl"),
             optionLabel = { lang ->
                 if (lang == LANGUAGE_SYSTEM) {
                     stringResource(R.string.settings_theme_system)

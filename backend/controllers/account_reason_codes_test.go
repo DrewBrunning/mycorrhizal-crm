@@ -46,7 +46,7 @@ func TestAccountReasonCodes_Preferences(t *testing.T) {
 		w := serveRaw(router, "PATCH", "/language", `{"language":"xx"}`)
 		requireReason(t, w, http.StatusBadRequest, "account_language_unsupported")
 		_, params := wireReason(t, w)
-		assert.Equal(t, "en, de, it, es, fr", params["supported"])
+		assert.Equal(t, "en, de, it, es, fr, nl", params["supported"])
 	})
 
 	t.Run("language without a signed-in user", func(t *testing.T) {

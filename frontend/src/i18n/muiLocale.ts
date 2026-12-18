@@ -1,4 +1,4 @@
-import { deDE, enUS, esES, frFR, itIT } from '@mui/material/locale';
+import { deDE, enUS, esES, frFR, itIT, nlNL } from '@mui/material/locale';
 import type { ThemeOptions } from '@mui/material/styles';
 
 // MUI ships its built-in component strings (TablePagination, Autocomplete,
@@ -12,6 +12,7 @@ const MUI_LOCALES: Record<string, ThemeOptions> = {
   es: esES,
   fr: frFR,
   it: itIT,
+  nl: nlNL,
 };
 
 export function muiLocaleFor(language: string | undefined): ThemeOptions {

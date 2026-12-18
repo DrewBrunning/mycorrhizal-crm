@@ -5,6 +5,7 @@ import en from './locales/en.json';
 import es from './locales/es.json';
 import fr from './locales/fr.json';
 import it from './locales/it.json';
+import nl from './locales/nl.json';
 
 // Locale parity guard.
 //
@@ -25,7 +26,7 @@ import it from './locales/it.json';
 
 type Translations = Record<string, unknown>;
 
-const locales: Record<string, Translations> = { de, es, fr, it };
+const locales: Record<string, Translations> = { de, es, fr, it, nl };
 
 /** Flattens a nested translation object to dotted leaf paths. */
 function flatten(obj: Translations, prefix = ''): Map<string, string> {
@@ -42,7 +43,7 @@ function flatten(obj: Translations, prefix = ''): Map<string, string> {
 }
 
 const enKeys = flatten(en as Translations);
-const allLocales: Record<string, Translations> = { en, de, es, fr, it };
+const allLocales: Record<string, Translations> = { en, de, es, fr, it, nl };
 
 // CLDR's "many" category only exists for these three of the app's languages;
 // German and English use one/other. i18next resolves a missing many form by
