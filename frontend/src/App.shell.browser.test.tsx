@@ -43,7 +43,7 @@ function renderApp() {
   );
 }
 
-const LOCALES = ['en', 'de', 'es', 'fr', 'it'] as const;
+const LOCALES = ['en', 'de', 'es', 'fr', 'it', 'nl'] as const;
 const WIDTHS = [375, 600, 1280] as const;
 
 for (const width of WIDTHS) {

@@ -38,13 +38,14 @@ class PluralResourcesTest {
         context.resources.getQuantityString(id, quantity, quantity)
 
     @Test
-    fun `contact count renders singular and plural in all five locales`() {
+    fun `contact count renders singular and plural in all six locales`() {
         val expected = mapOf(
             "en" to ("1 contact" to "2 contacts"),
             "de" to ("1 Kontakt" to "2 Kontakte"),
             "es" to ("1 contacto" to "2 contactos"),
             "fr" to ("1 contact" to "2 contacts"),
-            "it" to ("1 contatto" to "2 contatti")
+            "it" to ("1 contatto" to "2 contatti"),
+            "nl" to ("1 contact" to "2 contacten")
         )
         for ((tag, forms) in expected) {
             val ctx = contextFor(tag)
@@ -62,13 +63,14 @@ class PluralResourcesTest {
     }
 
     @Test
-    fun `days-until renders singular and a large plural in all five locales`() {
+    fun `days-until renders singular and a large plural in all six locales`() {
         val expected = mapOf(
             "en" to ("in 1 day" to "in 333 days"),
             "de" to ("in 1 Tag" to "in 333 Tagen"),
             "es" to ("en 1 día" to "en 333 días"),
             "fr" to ("dans 1 jour" to "dans 333 jours"),
-            "it" to ("tra 1 giorno" to "tra 333 giorni")
+            "it" to ("tra 1 giorno" to "tra 333 giorni"),
+            "nl" to ("over 1 dag" to "over 333 dagen")
         )
         for ((tag, forms) in expected) {
             val ctx = contextFor(tag)
@@ -86,13 +88,14 @@ class PluralResourcesTest {
     }
 
     @Test
-    fun `duplicate pair count renders singular and plural in all five locales`() {
+    fun `duplicate pair count renders singular and plural in all six locales`() {
         val expected = mapOf(
             "en" to ("1 potential duplicate pair" to "2 potential duplicate pairs"),
             "de" to ("1 potenzielles Duplikatpaar" to "2 potenzielle Duplikatpaare"),
             "es" to ("1 posible pareja de duplicados" to "2 posibles parejas de duplicados"),
             "fr" to ("1 paire de doublons potentielle" to "2 paires de doublons potentielles"),
-            "it" to ("1 possibile coppia di duplicati" to "2 possibili coppie di duplicati")
+            "it" to ("1 possibile coppia di duplicati" to "2 possibili coppie di duplicati"),
+            "nl" to ("1 mogelijk dubbel paar" to "2 mogelijk dubbele paren")
         )
         for ((tag, forms) in expected) {
             val ctx = contextFor(tag)
@@ -102,13 +105,14 @@ class PluralResourcesTest {
     }
 
     @Test
-    fun `converted count strings render singular and plural in all five locales`() {
+    fun `converted count strings render singular and plural in all six locales`() {
         val expected = mapOf(
             "en" to ("1 note" to "2 notes"),
             "de" to ("1 Notiz" to "2 Notizen"),
             "es" to ("1 nota" to "2 notas"),
             "fr" to ("1 note" to "2 notes"),
-            "it" to ("1 nota" to "2 note")
+            "it" to ("1 nota" to "2 note"),
+            "nl" to ("1 notitie" to "2 notities")
         )
         for ((tag, forms) in expected) {
             val ctx = contextFor(tag)
@@ -149,17 +153,24 @@ class PluralResourcesTest {
             1_000_000,
             "In scadenza tra 1000000 giorni"
         )
+        assertPlural(
+            contextFor("nl"),
+            R.plurals.dashboard_stay_in_touch_due_in,
+            1_000_000,
+            "Over 1000000 dagen aan de beurt"
+        )
     }
 
     @Test
     fun `zero uses the plural form, not the singular`() {
-        // French CLDR treats 0 as "one"; every other shipped locale uses "other".
+        // French CLDR treats 0 as "one"; every other shipped locale (Dutch included) uses "other".
         // Pin each so a future quantity edit can't silently change the meaning.
         assertPlural(contextFor("en"), R.plurals.triage_contacts_count, 0, "0 contacts")
         assertPlural(contextFor("de"), R.plurals.triage_contacts_count, 0, "0 Kontakte")
         assertPlural(contextFor("es"), R.plurals.triage_contacts_count, 0, "0 contactos")
         assertPlural(contextFor("fr"), R.plurals.triage_contacts_count, 0, "0 contact")
         assertPlural(contextFor("it"), R.plurals.triage_contacts_count, 0, "0 contatti")
+        assertPlural(contextFor("nl"), R.plurals.triage_contacts_count, 0, "0 contacten")
     }
 
     private fun assertPlural(context: Context, id: Int, quantity: Int, expected: String) {
@@ -168,7 +179,7 @@ class PluralResourcesTest {
 
     /** Issue #2626: import history reads "2 skipped, 0 errors", with the noun agreeing in each locale. */
     @Test
-    fun `import history counts read as plural-aware phrases in all five locales`() {
+    fun `import history counts read as plural-aware phrases in all six locales`() {
         // created, updated, skipped (1 then 2) and errors (1 then 2).
         val expected = mapOf(
             "en" to listOf(
@@ -196,7 +207,22 @@ class PluralResourcesTest {
                 "2 errores"
             ),
             "fr" to listOf("1 créé", "2 créés", "1 ignoré", "2 ignorés", "1 erreur", "2 erreurs"),
-            "it" to listOf("1 creato", "2 creati", "1 saltato", "2 saltati", "1 errore", "2 errori")
+            "it" to listOf(
+                "1 creato",
+                "2 creati",
+                "1 saltato",
+                "2 saltati",
+                "1 errore",
+                "2 errori"
+            ),
+            "nl" to listOf(
+                "1 gemaakt",
+                "2 gemaakt",
+                "1 overgeslagen",
+                "2 overgeslagen",
+                "1 fout",
+                "2 fouten"
+            )
         )
         for ((tag, forms) in expected) {
             val ctx = contextFor(tag)
@@ -230,6 +256,10 @@ class PluralResourcesTest {
         assertEquals(
             "3 aggiornati",
             plural(contextFor("it"), R.plurals.import_history_updated_count, 3)
+        )
+        assertEquals(
+            "3 bijgewerkt",
+            plural(contextFor("nl"), R.plurals.import_history_updated_count, 3)
         )
     }
 }

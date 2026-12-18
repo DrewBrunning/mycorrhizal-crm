@@ -35,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Issue #1776: the rail has a fixed 96dp column, so every primary label and
- * "More" must fit at font scale 1.0 in all five shipped locales -- the audit saw
+ * "More" must fit at font scale 1.0 in all six shipped locales -- the audit saw
  * "Data suggest…" and "Import conta…" ellipsised. Rendered with a real locale
  * and [Density] fontScale 1.0, then each label's actual text layout is checked:
  * every line must be narrower than the slot and at most two lines, so nothing is
@@ -138,11 +138,15 @@ class RailLabelTest {
     fun `italian rail labels fit at font scale one`() = assertLabelFits(Locale.ITALIAN)
 
     @Test
+    fun `dutch rail labels fit at font scale one`() = assertLabelFits(Locale.forLanguageTag("nl"))
+
+    @Test
     fun `the localized More label is not English for the non-English locales`() {
         assertNotEquals("More", localized(Locale.GERMAN).getString(R.string.nav_more))
         assertNotEquals("More", localized(Locale.forLanguageTag("es")).getString(R.string.nav_more))
         assertNotEquals("More", localized(Locale.FRENCH).getString(R.string.nav_more))
         assertNotEquals("More", localized(Locale.ITALIAN).getString(R.string.nav_more))
+        assertNotEquals("More", localized(Locale.forLanguageTag("nl")).getString(R.string.nav_more))
     }
 
     @Test

@@ -17,7 +17,14 @@ import org.junit.Test
  */
 class LocalesConsistencyTest {
 
-    private val locales = listOf("values", "values-de", "values-es", "values-fr", "values-it")
+    private val locales = listOf(
+        "values",
+        "values-de",
+        "values-es",
+        "values-fr",
+        "values-it",
+        "values-nl"
+    )
 
     private fun keysFor(valuesDir: String): Set<String> {
         val file = File("src/main/res/$valuesDir/strings.xml")
@@ -221,14 +228,16 @@ class LocalesConsistencyTest {
             "values-de" to "Token",
             "values-es" to "token",
             "values-fr" to "jeton",
-            "values-it" to "token"
+            "values-it" to "token",
+            "values-nl" to "token"
         )
         val passwordWords = mapOf(
             "values" to "password",
             "values-de" to "Passwort",
             "values-es" to "contraseña",
             "values-fr" to "mot de passe",
-            "values-it" to "password"
+            "values-it" to "password",
+            "values-nl" to "wachtwoord"
         )
         val keys = listOf(
             "error_reason_integration_token_reentry_required",

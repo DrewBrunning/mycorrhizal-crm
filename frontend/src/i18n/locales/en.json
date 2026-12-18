@@ -3224,7 +3224,8 @@
     },
     "offer": {
       "title": "Create a cadence?",
-      "body": "Stay in touch with {{name}} every {{days}} days?",
+      "body_one": "Stay in touch with {{name}} every day?",
+      "body_other": "Stay in touch with {{name}} every {{count}} days?",
       "accept": "Create cadence",
       "dismiss": "Not now"
     }
@@ -3855,7 +3856,8 @@
       "viewRelated": "View related"
     },
     "relatedBanner": "Showing every event in chain {{id}}.",
-    "errorsBanner": "Showing {{n}} events from one error group.",
+    "errorsBanner_one": "Showing {{count}} event from one error group.",
+    "errorsBanner_other": "Showing {{count}} events from one error group.",
     "empty": "No system events match your filters.",
     "emptyNoFilters": "No system events recorded yet."
   },
@@ -4046,7 +4048,8 @@
     "refresh": "Refresh",
     "empty": "No repeated errors in the last {{hours}}h.",
     "recurring": "Recurring",
-    "viewEvents": "View {{n}} events",
+    "viewEvents_one": "View {{count}} event",
+    "viewEvents_other": "View {{count}} events",
     "columns": {
       "count": "Count",
       "component": "Component",

@@ -162,7 +162,8 @@
       "completed": "completed"
     },
     "cadence": {
-      "every": "Every {{days}} days",
+      "every_one": "Every day",
+      "every_other": "Every {{days}} days",
       "qualifying": "Counts toward the cadence"
     },
     "gift": {
@@ -173,7 +174,8 @@
     },
     "occasion": {
       "anchor": "every year on {{date}}",
-      "lead": "reminder {{days}} days ahead",
+      "lead_one": "reminder {{days}} day ahead",
+      "lead_other": "reminder {{days}} days ahead",
       "inactive": "inactive"
     },
     "value": {

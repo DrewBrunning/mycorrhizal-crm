@@ -296,6 +296,7 @@ internal fun languageName(tag: String): String = when (tag) {
     "it" -> "Italiano"
     "es" -> "Español"
     "fr" -> "Français"
+    "nl" -> "Nederlands"
     else -> "English"
 }
 

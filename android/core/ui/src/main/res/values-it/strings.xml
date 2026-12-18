@@ -6,11 +6,11 @@
     <string name="nav_notes">Note</string>
     <string name="nav_activities">Attività</string>
         <string name="nav_dashboard">Dashboard</string>
-    <string name="dashboard_birthdays">Compleanni in arrivo</string>
-    <string name="dashboard_reminders">Promemoria in arrivo</string>
+    <string name="dashboard_birthdays">Prossimi compleanni</string>
+    <string name="dashboard_reminders">Prossimi promemoria</string>
     <string name="dashboard_overdue_cadences">Relazioni in ritardo</string>
     <!-- Issue #352: data decay, contacts whose info is due for re-verification. -->
-    <string name="dashboard_data_decay_overdue">Dati da verificare</string>
+    <string name="dashboard_data_decay_overdue">Dati da controllare</string>
     <!-- Issue #177: event-driven reach-out suggestions. -->
     <string name="dashboard_reach_out">Motivi per farsi sentire</string>
     <string name="dashboard_random_contacts">Resta in contatto</string>
@@ -18,7 +18,7 @@
     <string name="dashboard_favorites">Preferiti</string>
     <string name="dashboard_no_favorites">Nessun preferito</string>
     <string name="dashboard_no_birthdays">Nessun compleanno in arrivo</string>
-    <string name="dashboard_no_reminders">Nessun promemoria imminente</string>
+    <string name="dashboard_no_reminders">Nessun promemoria in arrivo</string>
     <string name="dashboard_no_favorites_body">I preferiti tengono a portata di clic le persone che senti più spesso: aggiungi una stella a qualcuno in Contatti o sulla sua pagina.</string>
     <string name="dashboard_no_birthdays_body">I compleanni vengono dai tuoi contatti: aggiungine uno nella pagina di un contatto per vederlo qui quando si avvicina.</string>
     <string name="dashboard_no_reminders_body">I promemoria ti riportano un seguito da dare nel giorno che scegli: creane uno dalla pagina di un contatto.</string>
@@ -69,7 +69,7 @@
         <item quantity="many">%1$d giorni di ritardo</item>
         <item quantity="other">%1$d giorni di ritardo</item>
     </plurals>
-    <string name="dashboard_stay_in_touch_no_interactions">Nessuna interazione per ora</string>
+    <string name="dashboard_stay_in_touch_no_interactions">Ancora nessuna interazione</string>
     <string name="dashboard_add_activity_for">Aggiungi attività per %1$s</string>
     <string name="dashboard_stay_in_touch_keep">Resta in contatto</string>
     <string name="dashboard_add_reminder">Aggiungi promemoria</string>
@@ -153,27 +153,27 @@
     <string name="register_title">Crea account</string>
     <string name="register_subtitle">Configura un nuovo account sul tuo server</string>
     <string name="register_username">Nome utente</string>
-    <string name="register_email">E-mail</string>
+    <string name="register_email">Email</string>
     <string name="register_create">Crea account</string>
     <string name="register_back_to_login">Torna al login</string>
     <string name="register_disabled_notice">La registrazione è attualmente disabilitata su questo server. Contatta il tuo amministratore se hai bisogno di un account.</string>
     <string name="register_checking_strength">Controllo della robustezza della password…</string>
     <string name="register_password_strong">La password sembra buona</string>
     <string name="register_error_username_required">Il nome utente è obbligatorio</string>
-    <string name="register_error_email_required">L\'e-mail è obbligatoria</string>
+    <string name="register_error_email_required">L\'email è obbligatoria</string>
     <string name="register_error_password_required">La password è obbligatoria</string>
     <string name="register_error_password_weak">La password è troppo debole</string>
     <string name="register_created_login_failed">Account creato. Accedi per favore.</string>
     <string name="forgot_password_title">Reimposta password</string>
-    <string name="forgot_password_request_hint">Inserisci l\'e-mail del tuo account e ti invieremo un link di reimpostazione.</string>
-    <string name="forgot_password_email">E-mail</string>
-    <string name="forgot_password_send">Invia e-mail di reimpostazione</string>
+    <string name="forgot_password_request_hint">Inserisci l\'email del tuo account e ti invieremo un link di reimpostazione.</string>
+    <string name="forgot_password_email">Email</string>
+    <string name="forgot_password_send">Invia email di reimpostazione</string>
     <string name="forgot_password_token">Token di reimpostazione</string>
     <string name="forgot_password_new_password">Nuova password</string>
     <string name="forgot_password_confirm_password">Conferma nuova password</string>
     <string name="forgot_password_reset">Reimposta password</string>
     <string name="forgot_password_done">Password reimpostata correttamente. Ora puoi accedere.</string>
-    <string name="forgot_password_error_email_required">L\'e-mail è obbligatoria</string>
+    <string name="forgot_password_error_email_required">L\'email è obbligatoria</string>
     <string name="forgot_password_error_token_required">Il token di reimpostazione è obbligatorio</string>
     <string name="forgot_password_error_password_required">La nuova password è obbligatoria</string>
     <string name="action_close">Chiudi</string>
@@ -195,7 +195,7 @@
          to read naturally as "double tap to <contacts_photo_change>". -->
     <string name="contacts_photo_change">aggiungi o modifica foto</string>
     <!-- M23: ampiezza dell'elenco — filtro cerchio, interruttore archiviati, selezione in blocco integrata -->
-    <string name="contacts_all_circles">Tutti i cerchi</string>
+    <string name="contacts_all_circles">Tutte le cerchie</string>
     <string name="contacts_show_archived">Mostra archiviati</string>
     <!-- Issue #212: the favorites-only lens, mirroring the archived switch (web #173). -->
     <string name="contacts_show_favorites">Mostra preferiti</string>
@@ -252,7 +252,7 @@
     <string name="contacts_search_matched_in_field">Corrisponde nel campo: %1$s</string>
     <string name="contacts_search_matched_field_name">nome</string>
     <string name="contacts_search_matched_field_organization">organizzazione</string>
-    <string name="contacts_search_matched_field_email">e-mail</string>
+    <string name="contacts_search_matched_field_email">email</string>
     <string name="contacts_search_matched_field_phone">telefono</string>
     <string name="contacts_search_matched_field_address">indirizzo</string>
     <string name="contacts_search_unfiled">Non archiviata</string>
@@ -271,7 +271,7 @@
     <string name="contact_life_events">Eventi di vita</string>
     <string name="contact_gifts">Regali</string>
     <string name="contact_preferences">Preferenze</string>
-    <string name="contact_agenda">Ordine del giorno</string>
+    <string name="contact_agenda">Agenda di conversazione</string>
     <string name="contact_section_history">Cronologia</string>
     <string name="contact_section_planning">Pianificazione</string>
     <string name="contact_section_about">Informazioni</string>
@@ -331,10 +331,10 @@
     <string name="contact_archive_confirm">Vuoi davvero archiviare %1$s? Tutti i promemoria verranno eliminati. Potrai ripristinare in seguito, ma i promemoria non verranno ripristinati.</string>
     <string name="contact_unarchive_title">Ripristinare il contatto?</string>
     <string name="contact_unarchive_confirm">Ripristinare %1$s?</string>
-    <string name="contact_circles_empty">Nessuna cerchia</string>
+    <string name="contact_circles_empty">Ancora nessuna cerchia</string>
     <string name="contact_circles_add">Aggiungi cerchia</string>
-    <string name="contact_tags_empty">Nessuna etichetta</string>
-    <string name="contact_tags_add">Aggiungi etichetta</string>
+    <string name="contact_tags_empty">Ancora nessun tag</string>
+    <string name="contact_tags_add">Aggiungi tag</string>
     <string name="contact_export_share_title">Esporta contatto</string>
     <string name="contact_export_markdown_share">Condividi come Markdown</string>
     <string name="contact_export_markdown_save">Salva come Markdown</string>
@@ -348,7 +348,7 @@
     <string name="profile_picture_source_immich">Scegli da Immich</string>
     <string name="profile_picture_crop_failed">Impossibile ritagliare la foto. Riprova.</string>
     <!-- Issue #220: pannello Link esterni (substrato ExternalIdentity). -->
-    <string name="external_links_title">Link esterni</string>
+    <string name="external_links_title">Collegamenti esterni</string>
     <string name="external_links_remove_named">Rimuovi link %1$s</string>
     <string name="external_links_remove_title">Rimuovi link esterno</string>
     <string name="external_links_remove_confirm">Rimuovere il link %1$s (%2$s)?</string>
@@ -392,7 +392,7 @@
     <string name="mobile_link_video_call">Videochiamata</string>
     <string name="mobile_link_meeting">Riunione</string>
     <string name="cd_call">Chiama</string>
-    <string name="cd_text">Messaggio</string>
+    <string name="cd_text">SMS</string>
     <string name="cd_compose_email">Scrivi email</string>
     <string name="cd_copy_email">Copia email</string>
     <string name="cd_copy_phone">Copia numero di telefono</string>
@@ -418,19 +418,19 @@
     <string name="contact_kind_animal">Animale</string>
     <string name="contact_language">Lingua</string>
     <string name="contact_circles_select">Seleziona cerchia…</string>
-    <string name="contact_tags_select">Seleziona etichetta…</string>
+    <string name="contact_tags_select">Seleziona tag…</string>
     <string name="contact_birthday">Data di nascita</string>
     <string name="contact_value_n">Valore %1$d</string>
     <!-- Issue #1724: etichette per campo, esempi di formato e nomi
          aggiungi/rimuovi per gli editor a valori multipli. -->
     <string name="contact_phone_number">Numero di telefono</string>
     <string name="contact_online_service_value">Indirizzo / URL</string>
-    <string name="contact_title_or_role">Titolo o ruolo</string>
+    <string name="contact_title_or_role">Qualifica o ruolo</string>
     <string name="contact_personal_info_value">Competenza / hobby / interesse</string>
     <string name="contact_url">URL</string>
     <string name="contact_date">Data</string>
     <string name="contact_item_link">link</string>
-    <string name="contact_item_title">titolo</string>
+    <string name="contact_item_title">qualifica</string>
     <string name="contact_item_online_service">servizio online</string>
     <string name="contact_item_preferred_language">lingua preferita</string>
     <string name="contact_item_pronoun">pronome</string>
@@ -441,9 +441,9 @@
     <string name="contact_item_grammatical_gender">genere grammaticale</string>
     <string name="contact_item_anniversary">anniversario</string>
     <string name="contact_example_email">name@example.com</string>
-    <string name="contact_email_looks_invalid">Non sembra un indirizzo e-mail. Controllala.</string>
+    <string name="contact_email_looks_invalid">Non sembra un indirizzo email. Controllala.</string>
     <string name="contact_example_phone">+1 555 123 4567</string>
-    <string name="contact_phone_format_hint">Consigliato il formato internazionale.</string>
+    <string name="contact_phone_format_hint">Formato internazionale consigliato.</string>
     <string name="contact_example_online_service">https://… o user@server</string>
     <string name="contact_example_url">https://example.com</string>
     <string name="contact_example_language_tag">de-AT</string>
@@ -490,7 +490,7 @@
     <string name="contact_anniversary_kind_wedding">Matrimonio</string>
     <!-- Issue #832: Card.kind enum (RFC 9553 §2.1.4) — distinct from crm.kind (human/animal) -->
     <string name="contact_card_kind_label">Tipo</string>
-    <string name="contact_card_kind_individual">Individuo</string>
+    <string name="contact_card_kind_individual">Persona</string>
     <string name="contact_card_kind_group">Gruppo</string>
     <string name="contact_card_kind_org">Organizzazione</string>
     <string name="contact_card_kind_location">Luogo</string>
@@ -511,7 +511,7 @@
     <string name="contact_address_postal">Codice postale</string>
     <string name="contact_address_country">Paese</string>
     <string name="contact_address_pobox">Casella postale</string>
-    <string name="contact_address_apartment">Appartamento / suite</string>
+    <string name="contact_address_apartment">Interno / appartamento</string>
     <string name="contact_address_floor">Piano</string>
     <string name="contact_address_additional">Campi aggiuntivi</string>
     <string name="map_show_list">Mostra come elenco</string>
@@ -522,7 +522,7 @@
         <item quantity="many">Vengono mostrati solo i primi %1$d indirizzi; la mappa è limitata a questo numero di punti.</item>
         <item quantity="other">Vengono mostrati solo i primi %1$d indirizzi; la mappa è limitata a questo numero di punti.</item>
     </plurals>
-    <string name="map_empty">Nessun contatto sulla mappa per ora</string>
+    <string name="map_empty">Ancora nessun contatto sulla mappa</string>
     <string name="map_empty_body">Aggiungi le coordinate all\'indirizzo di un contatto per vederlo qui.</string>
     <string name="contact_address_coordinates">Coordinate (latitudine, longitudine)</string>
     <string name="contact_address_coordinates_hint">Ad esempio 51.5007, -0.1246</string>
@@ -566,8 +566,8 @@
     <string name="prep_recent_notes_title">Note recenti</string>
     <string name="prep_relationships_title">Persone intorno a loro</string>
     <string name="prep_life_events_title">Eventi di vita</string>
-    <string name="prep_reminders_title">Promemoria imminenti</string>
-    <string name="prep_upcoming_dates_title">Date imminenti</string>
+    <string name="prep_reminders_title">Prossimi promemoria</string>
+    <string name="prep_upcoming_dates_title">Prossime date</string>
     <string name="prep_upcoming_dates_birthday">Compleanno</string>
     <string name="prep_upcoming_dates_turns">Compie %1$d anni · %2$s</string>
     <string name="prep_upcoming_dates_anniversary">Anniversario</string>
@@ -617,7 +617,7 @@
     <string name="settings_two_factor_disable_description">Inserisci un codice attuale dalla tua app di autenticazione per confermare. Tutte le altre sessioni verranno chiuse.</string>
     <string name="settings_two_factor_regenerate_title">Rigenera i codici di recupero</string>
     <string name="settings_two_factor_regenerate_description">Inserisci un codice attuale dalla tua app di autenticazione. I vecchi codici di recupero smetteranno immediatamente di funzionare.</string>
-    <string name="settings_two_factor_regenerate_proof_description">Inserisci un codice di recupero o un codice attuale dalla tua app di autenticazione, oppure verifica con una passkey. I vecchi codici di recupero smetteranno immediatamente di funzionare.</string>
+    <string name="settings_two_factor_regenerate_proof_description">Inserisci un codice di recupero o un codice attuale della tua app di autenticazione, oppure verifica con una passkey. I vecchi codici di recupero smetteranno di funzionare immediatamente.</string>
     <string name="settings_two_factor_code_prompt_label">Codice di verifica</string>
     <string name="settings_two_factor_confirm">Conferma</string>
     <string name="settings_two_factor_submitting">Attendere prego…</string>
@@ -635,7 +635,7 @@
     <!-- Issue #1293 / ADR 0034: passkey enrollment and management -->
     <string name="settings_passkeys_title">Passkey</string>
     <string name="settings_passkeys_description">Usa l\'impronta digitale, il volto o il blocco schermo del dispositivo (o una chiave di sicurezza) come secondo passaggio di accesso, al posto di un codice. Le passkey funzionano insieme a un\'app di autenticazione.</string>
-    <string name="settings_passkeys_empty">Nessuna passkey per ora</string>
+    <string name="settings_passkeys_empty">Ancora nessuna passkey</string>
     <string name="settings_passkeys_add_button">Aggiungi una passkey</string>
     <string name="settings_passkeys_add_title">Aggiungi una passkey</string>
     <string name="settings_passkeys_add_confirm">Continua</string>
@@ -673,11 +673,11 @@
     </plurals>
     <string name="data_relationships_none">Nessun nuovo suggerimento di relazioni.</string>
     <string name="data_address_section">Indirizzi</string>
-    <string name="data_address_description">Proponi gli indirizzi che un contatto probabilmente condivide — da una relazione confermata o dall\'appartenenza a una famiglia.</string>
+    <string name="data_address_description">Proponi gli indirizzi che un contatto probabilmente condivide — da una relazione confermata o dall\'appartenenza a un nucleo familiare.</string>
     <string name="data_suggest_addresses">Suggerisci indirizzi</string>
     <string name="data_address_suggestions_empty">Nessun suggerimento di indirizzi al momento.</string>
     <string name="data_address_reason_relationship">Condiviso con %1$s (%2$s)</string>
-    <string name="data_address_reason_household">Famiglia: %1$s</string>
+    <string name="data_address_reason_household">Nucleo familiare: %1$s</string>
     <string name="data_apply_address">Applica</string>
     <string name="data_address_applied">Indirizzo aggiunto</string>
     <string name="settings_session">Sessione</string>
@@ -696,7 +696,7 @@
     <string name="settings_sms_tracking">Registra messaggi come attività</string>
         <string name="custom_links_title">Azioni link personalizzate</string>
     <string name="custom_links_new">Nuova azione</string>
-    <string name="custom_links_empty">Nessuna azione link personalizzata per ora</string>
+    <string name="custom_links_empty">Ancora nessuna azione link personalizzata</string>
     <string name="custom_links_protocol">Protocollo (es. matrix)</string>
     <string name="custom_links_label">Etichetta</string>
     <string name="custom_links_mime">MIMETYPE</string>
@@ -850,10 +850,10 @@
     </plurals>
     <string name="settings_webhooks_name">Nome</string>
     <string name="settings_webhooks_url">URL</string>
-    <string name="settings_webhooks_empty">Nessun webhook per ora</string>
+    <string name="settings_webhooks_empty">Ancora nessun webhook</string>
     <string name="settings_webhooks_show_deliveries">Consegne recenti</string>
     <string name="settings_webhooks_hide_deliveries">Nascondi consegne</string>
-    <string name="settings_webhooks_no_deliveries">Nessuna consegna per ora</string>
+    <string name="settings_webhooks_no_deliveries">Ancora nessuna consegna</string>
     <string name="settings_webhooks_test_success">Test consegnato (%1$s)</string>
     <string name="settings_webhooks_secret_title">Segreto webhook</string>
     <string name="settings_webhooks_secret_warning">Questo segreto viene mostrato solo una volta. Copialo prima di chiudere.</string>
@@ -947,7 +947,7 @@
     <string name="settings_calendar_sync_future_days">Importa futuro (giorni)</string>
     <string name="settings_calendar_sync_auto_sync">Sincronizza automaticamente</string>
     <string name="settings_calendar_sync_dialog_info">Mycorrhizal importa periodicamente eventi da questo calendario come attività. L\'eliminazione dell\'abbonamento mantiene le attività già importate.</string>
-    <string name="settings_calendar_sync_empty">Nessun calendario per ora</string>
+    <string name="settings_calendar_sync_empty">Ancora nessun calendario</string>
     <string name="settings_calendar_sync_disabled">Disattivato</string>
     <string name="settings_calendar_sync_sync_now_named">Sincronizza %1$s ora</string>
     <string name="settings_calendar_sync_edit_named">Modifica %1$s</string>
@@ -957,9 +957,9 @@
     <string name="settings_calendar_sync_never_synced">Mai sincronizzato</string>
     <string name="settings_calendar_sync_last_synced">Ultima sincronizzazione %1$s</string>
     <plurals name="settings_calendar_sync_sync_success">
-        <item quantity="one">Sincronizzato: %1$d creato, %2$d aggiornati, %3$d ignorati</item>
-        <item quantity="many">Sincronizzato: %1$d creati, %2$d aggiornati, %3$d ignorati</item>
-        <item quantity="other">Sincronizzato: %1$d creati, %2$d aggiornati, %3$d ignorati</item>
+        <item quantity="one">Sincronizzato: %1$d creato, %2$d aggiornati, %3$d saltati</item>
+        <item quantity="many">Sincronizzato: %1$d creati, %2$d aggiornati, %3$d saltati</item>
+        <item quantity="other">Sincronizzato: %1$d creati, %2$d aggiornati, %3$d saltati</item>
     </plurals>
     <string name="settings_calendar_sync_sync_failed">Sincronizzazione non riuscita</string>
     <plurals name="settings_calendar_sync_sync_failed_count">
@@ -986,14 +986,14 @@
     <string name="settings_sync_health_last_success">ultimo successo %1$s</string>
     <string name="settings_sync_health_never_succeeded">ultimo successo: mai</string>
     <plurals name="settings_sync_health_last_run">
-        <item quantity="one">Ultima sincronizzazione: %1$d creato, %2$d aggiornati, %3$d ignorati</item>
-        <item quantity="many">Ultima sincronizzazione: %1$d creati, %2$d aggiornati, %3$d ignorati</item>
-        <item quantity="other">Ultima sincronizzazione: %1$d creati, %2$d aggiornati, %3$d ignorati</item>
+        <item quantity="one">Ultima sincronizzazione: %1$d creato, %2$d aggiornati, %3$d saltati</item>
+        <item quantity="many">Ultima sincronizzazione: %1$d creati, %2$d aggiornati, %3$d saltati</item>
+        <item quantity="other">Ultima sincronizzazione: %1$d creati, %2$d aggiornati, %3$d saltati</item>
     </plurals>
     <plurals name="settings_sync_health_last_run_contacts">
-        <item quantity="one">Ultima sincronizzazione: %1$d creato, %2$d aggiornati, %3$d archiviati, %4$d ignorati</item>
-        <item quantity="many">Ultima sincronizzazione: %1$d creati, %2$d aggiornati, %3$d archiviati, %4$d ignorati</item>
-        <item quantity="other">Ultima sincronizzazione: %1$d creati, %2$d aggiornati, %3$d archiviati, %4$d ignorati</item>
+        <item quantity="one">Ultima sincronizzazione: %1$d creato, %2$d aggiornati, %3$d archiviati, %4$d saltati</item>
+        <item quantity="many">Ultima sincronizzazione: %1$d creati, %2$d aggiornati, %3$d archiviati, %4$d saltati</item>
+        <item quantity="other">Ultima sincronizzazione: %1$d creati, %2$d aggiornati, %3$d archiviati, %4$d saltati</item>
     </plurals>
     <string name="settings_sync_health_terminal_title">Sincronizzazione interrotta</string>
     <string name="settings_sync_health_terminal_auth_expiry">Le credenziali salvate sono scadute. Modifica questo abbonamento con una nuova password per riprendere la sincronizzazione.</string>
@@ -1044,20 +1044,20 @@
     <string name="notif_health_last_failure">Ultimo errore %1$s</string>
     <string name="notif_health_failures">Consegne non riuscite di fila: %1$d</string>
     <string name="notif_health_why">Motivo: %1$s</string>
-    <string name="notif_health_only_channel">L\'e-mail è il tuo unico canale, quindi resta attiva, ma i promemoria non arrivano. Aggiungi ntfy, Gotify o le notifiche del browser per non perderli.</string>
+    <string name="notif_health_only_channel">L\'email è il tuo unico canale, quindi resta attiva, ma i promemoria non arrivano. Aggiungi ntfy, Gotify o le notifiche del browser per non perderli.</string>
     <string name="notif_health_disabled_notice">Disattivato dopo ripetuti errori di consegna (%1$s). Qui non vengono più inviati promemoria.</string>
     <string name="notif_health_reenable">Riattiva</string>
     <string name="notif_health_reenable_named">Riattiva %1$s</string>
     <string name="notif_health_reenabling">Riattivazione…</string>
     <string name="notif_health_reenable_success">%1$s riattivato e inviata una notifica di prova.</string>
     <string name="notif_health_reenable_test_failed">%1$s riattivato, ma la prova non è riuscita: %2$s</string>
-    <string name="notif_health_channel_email">E-mail</string>
+    <string name="notif_health_channel_email">Email</string>
     <string name="notif_health_channel_ntfy">ntfy</string>
     <string name="notif_health_channel_gotify">Gotify</string>
     <string name="notif_health_channel_push">Notifiche del browser</string>
     <string name="notif_health_device_browser">Browser</string>
     <string name="notif_health_device_mobile">Dispositivo mobile</string>
-    <string name="notif_health_email_bounce_note">I report di rimbalzo e di reclamo del provider e-mail non sono disponibili, quindi per l\'e-mail vengono mostrati solo gli errori di invio.</string>
+    <string name="notif_health_email_bounce_note">I report di rimbalzo e di reclamo del provider email non sono disponibili, quindi per l\'email vengono mostrati solo gli errori di invio.</string>
     <string name="notif_health_row_description">%1$s: %2$s</string>
     <string name="notif_health_reason_auth_rejected">il servizio ha rifiutato le credenziali (HTTP %1$d)</string>
     <string name="notif_health_reason_endpoint_not_found">l\'indirizzo non esiste più (HTTP %1$d)</string>
@@ -1186,7 +1186,7 @@
     <string name="settings_about_built">Compilata</string>
     <string name="settings_about_server_version">Versione del server</string>
     <string name="settings_about_server_built">Server compilato</string>
-    <string name="settings_about_copy">Copia dettagli build</string>
+    <string name="settings_about_copy">Copia i dettagli della build</string>
     <string name="settings_about_licenses">Licenze di terze parti</string>
     <string name="settings_about_feedback">Invia un commento</string>
     <string name="settings_about_glossary">Glossario</string>
@@ -1284,8 +1284,8 @@
     <string name="cd_new_note">Nuova nota</string>
 
     <!-- Timeline (filtri note/attività e selettore contatto condivisi) -->
-    <string name="timeline_from_date">Da</string>
-    <string name="timeline_to_date">A</string>
+    <string name="timeline_from_date">Dal</string>
+    <string name="timeline_to_date">Al</string>
     <string name="timeline_type_to_search">Digita per cercare</string>
     <string name="timeline_no_contacts_found">Nessun contatto trovato</string>
 
@@ -1403,24 +1403,24 @@
 
 
     <!-- Circles -->
-    <string name="circles_title">Cerchi</string>
-    <string name="circles_new">Nuovo cerchio</string>
-    <string name="circles_rename">Rinomina cerchio</string>
+    <string name="circles_title">Cerchie</string>
+    <string name="circles_new">Nuova cerchia</string>
+    <string name="circles_rename">Rinomina cerchia</string>
     <string name="circles_name">Nome</string>
-    <string name="circles_delete_title">Eliminare il cerchio?</string>
-    <string name="circles_delete_confirm">Eliminare «%1$s»? Questo rimuove il cerchio e le sue appartenenze.</string>
+    <string name="circles_delete_title">Eliminare la cerchia?</string>
+    <string name="circles_delete_confirm">Eliminare «%1$s»? Questo rimuove la cerchia e le sue appartenenze.</string>
     <string name="circles_add_member">Aggiungi membro</string>
     <string name="circles_remove_member_named">Rimuovi il membro %1$s</string>
     <string name="circles_member_vcard_uid">UID VCard del contatto</string>
-    <string name="circles_empty">Ancora nessun cerchio</string>
+    <string name="circles_empty">Ancora nessuna cerchia</string>
     <string name="circles_description">Le cerchie sono gruppi che segui insieme, come famiglia, amici o colleghi. Un contatto può appartenere a più cerchie.</string>
     <string name="circles_empty_body">Le cerchie raggruppano persone che segui insieme. Un contatto può appartenere a più cerchie.</string>
     <string name="circles_members_empty">Ancora nessun membro</string>
-    <string name="circles_error_missing_id">ID cerchio mancante</string>
+    <string name="circles_error_missing_id">ID cerchia mancante</string>
     <!-- Issue #218: group SMS to every circle member with a phone number. -->
     <string name="circles_text_everyone">Scrivi a tutti</string>
     <!-- Issue #2522: circle description, colour and member timeline (web #1995/#2361 parity). -->
-    <string name="circles_edit">Modifica cerchio</string>
+    <string name="circles_edit">Modifica cerchia</string>
     <string name="circles_description_label">Descrizione</string>
     <string name="circles_description_counter">%1$d/%2$d</string>
     <string name="circles_color_label">Colore</string>
@@ -1435,7 +1435,7 @@
     <string name="circles_color_pink">Rosa</string>
     <string name="circles_color_grey">Grigio</string>
     <string name="circles_timeline_title">Cronologia</string>
-    <string name="circles_timeline_empty">Ancora nessuna nota o attività per i membri di questo cerchio.</string>
+    <string name="circles_timeline_empty">Ancora nessuna nota o attività per i membri di questa cerchia.</string>
     <string name="circles_timeline_type_note">Nota</string>
     <string name="circles_timeline_type_activity">Attività</string>
     <string name="circles_timeline_type_completion">Promemoria completato</string>
@@ -1449,10 +1449,10 @@
     </plurals>
 
     <!-- Circle & tag triage (M26) -->
-    <string name="settings_circle_tag_triage">Classificazione cerchi ed etichette</string>
-    <string name="triage_title">Classificazione cerchi ed etichette</string>
+    <string name="settings_circle_tag_triage">Classificazione cerchie e tag</string>
+    <string name="triage_title">Classificazione cerchie e tag</string>
     <string name="triage_name">Nome</string>
-    <string name="triage_circle">Cerchio</string>
+    <string name="triage_circle">Cerchia</string>
     <string name="triage_tag">Etichetta</string>
     <string name="triage_skip">Salta</string>
     <plurals name="triage_contacts_count">
@@ -1462,14 +1462,14 @@
     </plurals>
     <string name="triage_summary_format">%1$s, %2$s, %3$s</string>
     <plurals name="triage_summary_circles">
-        <item quantity="one">%1$d cerchio</item>
-        <item quantity="many">%1$d cerchi</item>
-        <item quantity="other">%1$d cerchi</item>
+        <item quantity="one">%1$d cerchia</item>
+        <item quantity="many">%1$d cerchie</item>
+        <item quantity="other">%1$d cerchie</item>
     </plurals>
     <plurals name="triage_summary_tags">
-        <item quantity="one">%1$d etichetta</item>
-        <item quantity="many">%1$d etichette</item>
-        <item quantity="other">%1$d etichette</item>
+        <item quantity="one">%1$d tag</item>
+        <item quantity="many">%1$d tag</item>
+        <item quantity="other">%1$d tag</item>
     </plurals>
     <plurals name="triage_summary_skipped">
         <item quantity="one">%1$d saltato</item>
@@ -1478,14 +1478,14 @@
     </plurals>
     <string name="triage_done_message_format">Creati %1$s e %2$s.</string>
     <plurals name="triage_done_circles">
-        <item quantity="one">%1$d cerchio</item>
-        <item quantity="many">%1$d cerchi</item>
-        <item quantity="other">%1$d cerchi</item>
+        <item quantity="one">%1$d cerchia</item>
+        <item quantity="many">%1$d cerchie</item>
+        <item quantity="other">%1$d cerchie</item>
     </plurals>
     <plurals name="triage_done_tags">
-        <item quantity="one">%1$d etichetta</item>
-        <item quantity="many">%1$d etichette</item>
-        <item quantity="other">%1$d etichette</item>
+        <item quantity="one">%1$d tag</item>
+        <item quantity="many">%1$d tag</item>
+        <item quantity="other">%1$d tag</item>
     </plurals>
     <string name="triage_done_partial_format">%1$s e %2$s. Esegui di nuovo la classificazione per riprovare.</string>
     <plurals name="triage_done_partial_items">
@@ -1499,18 +1499,18 @@
         <item quantity="other">%1$d aggiunte di membri non riuscite</item>
     </plurals>
     <string name="triage_apply">Applica</string>
-    <string name="triage_empty">Nessuna vecchia stringa di cerchio da pulire</string>
+    <string name="triage_empty">Nessuna vecchia stringa di cerchia da pulire</string>
     <string name="triage_done_title">Classificazione completata</string>
     <string name="action_done">Fatto</string>
 
     <!-- Admin user management (issue #348) -->
     <string name="users_title">Gestione utenti</string>
-    <string name="users_empty">Nessun utente per ora</string>
+    <string name="users_empty">Ancora nessun utente</string>
     <string name="users_empty_body">Crea un account per condividere questa istanza.</string>
     <string name="users_add">Aggiungi utente</string>
     <string name="users_edit">Modifica utente</string>
     <string name="users_username">Nome utente</string>
-    <string name="users_email">E-mail</string>
+    <string name="users_email">Email</string>
     <string name="users_password">Password</string>
     <string name="users_password_hint">Lascia vuoto per mantenere la password attuale.</string>
     <string name="users_is_admin">Amministratore</string>
@@ -1520,7 +1520,7 @@
     <string name="users_delete_named">Elimina %1$s</string>
     <string name="users_delete_title">Eliminare l\'utente?</string>
     <string name="users_delete_body">Eliminare « %1$s »? Questo rimuove definitivamente l\'account e tutti i suoi dati.</string>
-    <string name="users_reset_2fa_named">Reimposta 2FA di %1$s</string>
+    <string name="users_reset_2fa_named">Reimposta la 2FA di %1$s</string>
     <string name="users_reset_2fa_title">Reimposta autenticazione a due fattori</string>
     <string name="users_reset_2fa_body">Sei sicuro di voler reimpostare l\'autenticazione a due fattori per « %1$s »?</string>
     <string name="users_reset_2fa_warning">Questo disattiva la sua app di autenticazione, rimuove le passkey registrate, elimina i suoi codici di recupero e termina le sue sessioni attuali. Usalo solo quando un utente è bloccato e non può verificarsi con la sua 2FA esistente.</string>
@@ -1541,18 +1541,18 @@
 
     <!-- Tags -->
     <string name="tags_title">Etichette</string>
-    <string name="tags_new">Nuova etichetta</string>
-    <string name="tags_rename">Rinomina etichetta</string>
+    <string name="tags_new">Nuovo tag</string>
+    <string name="tags_rename">Rinomina tag</string>
     <string name="tags_name">Nome</string>
-    <string name="tags_delete_title">Eliminare l\'etichetta?</string>
-    <string name="tags_delete_confirm">Eliminare «%1$s»? Questo rimuove l\'etichetta e le sue etichettature di contatto.</string>
+    <string name="tags_delete_title">Eliminare il tag?</string>
+    <string name="tags_delete_confirm">Eliminare «%1$s»? Questo rimuove il tag e le sue assegnazioni ai contatti.</string>
     <string name="tags_add_contact">Etichetta contatto</string>
-    <string name="tags_remove_contact_named">Rimuovi l\'etichetta dal contatto %1$s</string>
+    <string name="tags_remove_contact_named">Rimuovi il tag dal contatto %1$s</string>
     <string name="tags_contact_vcard_uid">UID VCard del contatto</string>
-    <string name="tags_empty">Ancora nessuna etichetta</string>
+    <string name="tags_empty">Ancora nessun tag</string>
     <string name="tags_description">I tag sono etichette libere per temi trasversali, come «vegano» o «club del libro». Un contatto può averne quanti vuoi.</string>
     <string name="tags_empty_body">I tag sono etichette libere per temi trasversali. Un contatto può averne quanti vuoi.</string>
-    <string name="tags_contacts_empty">Ancora nessun contatto etichettato</string>
+    <string name="tags_contacts_empty">Ancora nessun contatto con tag</string>
 
     <!-- Custom field definitions (issue #830) -->
     <!-- Contact field settings (issue #832, web parity) -->
@@ -1598,10 +1598,10 @@
     <string name="settings_custom_fields_purged_notice">“%1$s” eliminato definitivamente</string>
     <string name="settings_custom_fields_retired_state">Ritirato</string>
     <!-- Issue #3377: custom-field migration (ADR 0046 decision 2); mirrors the web copy. -->
-    <string name="settings_custom_fields_migrate_action">Migra a un nuovo campo</string>
+    <string name="settings_custom_fields_migrate_action">Migra in un nuovo campo</string>
     <string name="settings_custom_fields_migrate_refusal_hint">Il tipo e le regole di un campo non si possono modificare direttamente. Migra invece i valori in un nuovo campo; nulla va perso in silenzio.</string>
     <string name="settings_custom_fields_migrate_sample_ids">Esempi (ID record): %1$s</string>
-    <string name="settings_custom_fields_migrate_define_title">Migra a un nuovo campo</string>
+    <string name="settings_custom_fields_migrate_define_title">Migra in un nuovo campo</string>
     <string name="settings_custom_fields_migrate_define_hint">Definisci il nuovo campo in cui verranno spostati i valori di «%1$s». Non cambia nulla finché non confermi nel passaggio successivo.</string>
     <string name="settings_custom_fields_migrate_continue">Rivedi la migrazione</string>
     <string name="settings_custom_fields_migrate_review_title">Rivedi la migrazione</string>
@@ -1678,17 +1678,17 @@
     <string name="custom_field_type_email">Email</string>
     <string name="custom_field_type_phone">Telefono</string>
     <string name="custom_field_type_enum">Scelta</string>
-    <string name="tags_error_missing_id">ID etichetta mancante</string>
+    <string name="tags_error_missing_id">ID tag mancante</string>
 
 
     <!-- Households -->
-    <string name="households_title">Famiglie</string>
-    <string name="households_new">Nuova famiglia</string>
-    <string name="households_edit">Modifica famiglia</string>
+    <string name="households_title">Nuclei familiari</string>
+    <string name="households_new">Nuovo nucleo familiare</string>
+    <string name="households_edit">Modifica nucleo familiare</string>
     <string name="households_name">Nome</string>
     <string name="households_type">Tipo</string>
-    <string name="households_delete_title">Eliminare la famiglia?</string>
-    <string name="households_delete_confirm">Eliminare «%1$s»? Questo rimuove la famiglia e le sue appartenenze.</string>
+    <string name="households_delete_title">Eliminare il nucleo familiare?</string>
+    <string name="households_delete_confirm">Eliminare «%1$s»? Questo rimuove il nucleo familiare e le sue appartenenze.</string>
     <string name="households_add_member">Aggiungi membro</string>
     <string name="households_remove_member_named">Rimuovi il membro %1$s</string>
     <string name="households_member_search">Cerca contatti</string>
@@ -1702,22 +1702,22 @@
     <string name="households_role_child">Figlio/a</string>
     <string name="households_role_pet">Animale</string>
     <string name="households_role_roommate">Coinquilino/a</string>
-    <string name="households_empty">Ancora nessuna famiglia</string>
+    <string name="households_empty">Ancora nessun nucleo familiare</string>
     <string name="households_description">I nuclei familiari raggruppano le persone e gli animali che condividono una casa. Abilitano suggerimenti per indirizzi condivisi e un elenco combinato di biglietti e regali, e i loro membri contano come contatti ambientali per la cadenza. A differenza di una cerchia, un nucleo familiare riguarda la convivenza, non un gruppo sociale.</string>
     <string name="households_empty_body">I nuclei familiari raggruppano persone e animali che condividono una casa, con suggerimenti per indirizzi condivisi e un elenco combinato di biglietti e regali.</string>
     <string name="households_members_empty">Ancora nessun membro</string>
-    <string name="households_error_missing_id">ID famiglia mancante</string>
+    <string name="households_error_missing_id">ID nucleo familiare mancante</string>
     <string name="households_suggest_relationships">Suggerisci relazioni</string>
     <!-- Issue #218: group SMS to every household member with a phone number. -->
     <string name="households_text_everyone">Scrivi a tutti</string>
     <string name="group_text_everyone_unavailable">Per scrivere a tutti, almeno due membri devono avere un numero di telefono.</string>
     <plurals name="households_suggestions_generated">
-        <item quantity="one">%1$d nuova relazione suggerita generata. Controllala nelle pagine dei contatti dei membri.</item>
-        <item quantity="many">%1$d nuove relazioni suggerite generate. Controllale nelle pagine dei contatti dei membri.</item>
-        <item quantity="other">%1$d nuove relazioni suggerite generate. Controllale nelle pagine dei contatti dei membri.</item>
+        <item quantity="one">Generata %1$d nuova relazione suggerita. Rivedila nelle pagine di contatto dei membri.</item>
+        <item quantity="many">Generate %1$d nuove relazioni suggerite. Rivedile nelle pagine di contatto dei membri.</item>
+        <item quantity="other">Generate %1$d nuove relazioni suggerite. Rivedile nelle pagine di contatto dei membri.</item>
     </plurals>
-    <string name="households_no_new_suggestions">Nessun nuovo suggerimento — le relazioni esistenti coprono già questo nucleo.</string>
-    <string name="households_suggest_addresses">Suggerisci nuclei da un indirizzo condiviso</string>
+    <string name="households_no_new_suggestions">Nessun nuovo suggerimento — le relazioni esistenti coprono già questo nucleo familiare.</string>
+    <string name="households_suggest_addresses">Suggerisci nuclei familiari</string>
     <string name="households_address_suggestions">Suggerimenti con indirizzo condiviso</string>
     <string name="households_no_address_suggestions">Nessun suggerimento con indirizzo condiviso trovato. Aggiungi indirizzi a più contatti per trovare gruppi.</string>
     <string name="households_accept_suggestion">Accetta</string>
@@ -1730,7 +1730,7 @@
     <string name="contact_household_lives_at">Vive a</string>
     <string name="contact_household_your_role">Ruolo: %1$s</string>
     <string name="contact_household_also_here">Anche qui:</string>
-    <string name="household_type_family_unit">Nucleo familiare</string>
+    <string name="household_type_family_unit">Unità familiare</string>
     <string name="household_type_roommates">Coinquilini</string>
     <string name="household_type_other">Altro</string>
 
@@ -1792,18 +1792,18 @@
     <string name="network_relation">Relazione</string>
     <string name="network_relation_hint">es. sibling_of o brother</string>
     <string name="network_relation_apply">Applica</string>
-    <string name="network_all_circles">Tutti i cerchi</string>
+    <string name="network_all_circles">Tutte le cerchie</string>
     <string name="network_empty">Ancora nessuna connessione</string>
     <string name="network_empty_body">Aggiungi relazioni per costruire una rete qui.</string>
     <string name="network_row_description">%1$s — %2$s</string>
     <string name="network_error_no_vcard_uid">Il contatto non ha un UID VCard</string>
 
     <!-- Contact shares (M15) -->
-    <string name="shares_title">Condivisione di contatti</string>
+    <string name="shares_title">Condivisioni di contatti</string>
     <string name="shares_tab_incoming">Copie ricevute</string>
     <string name="shares_tab_outgoing">Copie inviate</string>
-    <string name="shares_incoming_empty">Nessuna condivisione in entrata per ora</string>
-    <string name="shares_outgoing_empty">Nessuna condivisione in uscita per ora</string>
+    <string name="shares_incoming_empty">Ancora nessuna condivisione in entrata</string>
+    <string name="shares_outgoing_empty">Ancora nessuna condivisione in uscita</string>
     <string name="shares_from">Da %1$s</string>
     <string name="shares_to">A %1$s</string>
     <string name="shares_status_pending">In attesa</string>
@@ -1815,7 +1815,7 @@
     <string name="shares_decline">Rifiuta</string>
     <string name="shares_decline_confirm_title">Rifiutare questa condivisione?</string>
     <string name="shares_decline_confirm_message">Rifiutare la condivisione di %1$s? La copia del mittente non viene toccata.</string>
-    <string name="shares_accept_dialog_title">Rivedi contatto condiviso</string>
+    <string name="shares_accept_dialog_title">Rivedi il contatto condiviso</string>
     <string name="shares_accept_dialog_duplicate_of">Corrisponde a: %1$s (%2$s)</string>
     <string name="shares_accept_dialog_action_add">Aggiungi come nuovo contatto</string>
     <string name="shares_accept_dialog_action_update">Unisci nel contatto esistente</string>
@@ -1823,7 +1823,7 @@
     <string name="shares_accept_dialog_confirm">Conferma</string>
     <string name="shares_accept_dialog_confirming">Conferma in corso…</string>
     <string name="shares_share_dialog_title">Condividi contatto</string>
-    <string name="shares_share_dialog_description">Invia una copia filtrata e una tantum di questo contatto a un altro utente della stessa istanza. Sarà lui a decidere se accettarla.</string>
+    <string name="shares_share_dialog_description">Invia una copia filtrata e una tantum di questo contatto a un altro utente di questa istanza. Sarà quella persona a decidere se accettare la condivisione.</string>
     <string name="shares_recipient">Destinatario</string>
     <string name="shares_recipient_search_hint">Digita almeno 3 lettere del nome utente</string>
     <string name="shares_recipient_no_match">Nessun utente corrispondente</string>
@@ -1831,7 +1831,7 @@
     <string name="shares_share_button">Condividi</string>
     <string name="shares_sharing">Condivisione in corso…</string>
     <string name="shares_fields_label">Campi da includere</string>
-    <string name="shares_reveal_button">Attiva campi sensibili</string>
+    <string name="shares_reveal_button">Attiva i campi sensibili</string>
     <string name="shares_reveal_title">Includere dati sensibili?</string>
     <string name="shares_reveal_confirm">Alcuni di questi campi possono contenere informazioni private o sensibili, come relazioni private o campi personalizzati. Restano esclusi a meno che tu non li includa qui deliberatamente.</string>
     <string name="shares_reveal_confirm_button">Attiva</string>
@@ -1869,7 +1869,7 @@
     <string name="shares_grant_expires">Scade il %1$s</string>
     <string name="shares_grant_no_expiry">Nessuna scadenza</string>
     <string name="shares_grant_open">Visualizza</string>
-    <string name="shares_grant_leave">Non ricevere più</string>
+    <string name="shares_grant_leave">Smetti di ricevere</string>
     <string name="shares_grant_block">Blocca il mittente</string>
     <string name="shares_grant_unblock">Sblocca</string>
     <string name="shares_grant_revoke">Revoca</string>
@@ -1879,7 +1879,7 @@
     <string name="shares_grant_decline_message">Rifiutare la condivisione di %1$s da %2$s? La persona la vedrà come rifiutata o terminata.</string>
     <string name="shares_grant_block_title">Bloccare %1$s?</string>
     <string name="shares_grant_block_message">Questo rifiuta la condivisione e termina tutte quelle di %1$s con te. Non viene avvisato del blocco; vede le sue condivisioni come rifiutate o terminate. Le sue condivisioni future non compariranno qui. Potrai sbloccarlo in seguito.</string>
-    <string name="shares_grant_leave_title">Non ricevere più questa condivisione?</string>
+    <string name="shares_grant_leave_title">Smettere di ricevere questa condivisione?</string>
     <string name="shares_grant_leave_message">%1$s non sarà più visibile per te. La persona vedrà la condivisione come rifiutata o terminata. Per rivederlo, %2$s dovrà condividerlo di nuovo con te.</string>
     <string name="shares_grant_revoke_title">Revocare questa condivisione?</string>
     <string name="shares_grant_revoke_message">%1$s perderà l\'accesso al prossimo caricamento. Ciò che ha già visto non può essere ritirato.</string>
@@ -1916,7 +1916,7 @@
     <string name="shares_standing_share_button">Inizia a condividere</string>
     <string name="shares_standing_sharing">Avvio…</string>
     <!-- Issue #2519: standing-share notices and the "What they will see" preview on Share contact. -->
-    <string name="shares_standing_live_notice">È in tempo reale: tutto ciò che aggiungi in seguito a una sezione condivisa, come un nuovo indirizzo e-mail, diventa subito visibile al destinatario.</string>
+    <string name="shares_standing_live_notice">È in tempo reale: tutto ciò che aggiungi in seguito a una sezione condivisa, come un nuovo indirizzo email, diventa subito visibile al destinatario.</string>
     <string name="shares_standing_no_recall_notice">La revoca ferma le letture future. Non richiama nulla di ciò che il destinatario ha già visto o copiato.</string>
     <string name="shares_standing_private_notice">Gli elementi privati e segreti non vengono mai condivisi, nemmeno in una sezione che scegli.</string>
     <string name="shares_standing_preview_title">Cosa vedrà</string>
@@ -2001,7 +2001,7 @@
     <string name="cadence_next_due">Prossima scadenza: %1$s</string>
     <!-- Issue #177: event-driven reach-out suggestions. -->
     <string name="reach_out_kind_organization">Nuovo datore di lavoro</string>
-    <string name="reach_out_kind_title">Nuovo titolo professionale</string>
+    <string name="reach_out_kind_title">Nuova qualifica</string>
     <string name="reach_out_kind_address">Si è trasferito</string>
     <string name="reach_out_changed_from_to">%1$s → %2$s</string>
     <string name="reach_out_changed_to">Ora: %1$s</string>
@@ -2014,7 +2014,7 @@
         <item quantity="many">In ritardo di %1$d giorni</item>
         <item quantity="other">In ritardo di %1$d giorni</item>
     </plurals>
-    <string name="data_decay_due_on">Da verificare il %1$s</string>
+    <string name="data_decay_due_on">Scadenza il %1$s</string>
     <string name="cd_confirm_data_decay_current">Conferma che è ancora attuale</string>
     <string name="cadence_delete_title">Elimina cadenza</string>
     <string name="cadence_error_missing_contact_id">ID contatto mancante</string>
@@ -2047,7 +2047,7 @@
     <string name="preferences_edit">Modifica preferenza</string>
     <string name="preferences_category">Categoria</string>
     <string name="preferences_value">Valore</string>
-    <string name="agenda_title">Ordine del giorno</string>
+    <string name="agenda_title">Agenda di conversazione</string>
     <string name="agenda_new">Nuovo elemento</string>
     <string name="agenda_empty">Ancora nessun punto in agenda</string>
     <string name="agenda_empty_body">Annota di cosa vuoi parlare la prossima volta.</string>
@@ -2058,7 +2058,7 @@
     <string name="life_events_select_category">Seleziona una categoria…</string>
     <string name="life_events_select_category_first">Seleziona prima una categoria</string>
     <string name="life_events_custom_type">Aggiungi un nuovo tipo di evento di vita</string>
-    <string name="life_events_custom_type_label">Nome evento personalizzato</string>
+    <string name="life_events_custom_type_label">Nome dell\'evento personalizzato</string>
     <string name="life_events_date">Data</string>
     <string name="life_events_related">Relativo a</string>
     <string name="life_events_search_related">Cerca contatti</string>
@@ -2211,14 +2211,14 @@
         <item quantity="other">%1$d appartenenze a nuclei familiari</item>
     </plurals>
     <plurals name="merge_count_circles">
-        <item quantity="one">%1$d appartenenza a un cerchio</item>
-        <item quantity="many">%1$d appartenenze a cerchi</item>
-        <item quantity="other">%1$d appartenenze a cerchi</item>
+        <item quantity="one">%1$d appartenenza a un cerchia</item>
+        <item quantity="many">%1$d appartenenze a cerchie</item>
+        <item quantity="other">%1$d appartenenze a cerchie</item>
     </plurals>
     <plurals name="merge_count_tags">
-        <item quantity="one">%1$d etichetta</item>
-        <item quantity="many">%1$d etichette</item>
-        <item quantity="other">%1$d etichette</item>
+        <item quantity="one">%1$d tag</item>
+        <item quantity="many">%1$d tag</item>
+        <item quantity="other">%1$d tag</item>
     </plurals>
     <plurals name="merge_count_life_events">
         <item quantity="one">%1$d evento di vita</item>
@@ -2231,9 +2231,9 @@
         <item quantity="other">%1$d riferimenti a eventi di vita</item>
     </plurals>
     <plurals name="merge_count_agenda">
-        <item quantity="one">%1$d elemento di ordine del giorno</item>
-        <item quantity="many">%1$d elementi di ordine del giorno</item>
-        <item quantity="other">%1$d elementi di ordine del giorno</item>
+        <item quantity="one">%1$d elemento dell\'agenda di conversazione</item>
+        <item quantity="many">%1$d elementi dell\'agenda di conversazione</item>
+        <item quantity="other">%1$d elementi dell\'agenda di conversazione</item>
     </plurals>
     <plurals name="merge_count_gifts">
         <item quantity="one">%1$d elemento regalo</item>
@@ -2277,10 +2277,10 @@
     </plurals>
     <string name="bulk_archive">Archivia</string>
     <string name="bulk_unarchive">Annulla archiviazione</string>
-    <string name="bulk_add_circle">Aggiungi a un cerchio</string>
-    <string name="bulk_remove_circle">Rimuovi da un cerchio</string>
-    <string name="bulk_add_tag">Aggiungi etichetta</string>
-    <string name="bulk_remove_tag">Rimuovi etichetta</string>
+    <string name="bulk_add_circle">Aggiungi alla cerchia</string>
+    <string name="bulk_remove_circle">Rimuovi dalla cerchia</string>
+    <string name="bulk_add_tag">Aggiungi tag</string>
+    <string name="bulk_remove_tag">Rimuovi tag</string>
     <string name="add_to_activities_action">Aggiungi a un\'attività esistente</string>
     <string name="add_to_activities_title">Aggiungi a un\'attività esistente</string>
     <string name="add_to_activities_search">Cerca attività</string>
@@ -2305,10 +2305,10 @@
         <item quantity="many">Modifica i campi di %1$d contatti</item>
         <item quantity="other">Modifica i campi di %1$d contatti</item>
     </plurals>
-    <string name="bulk_pick_circle">Scegli un cerchio</string>
-    <string name="bulk_pick_tag">Scegli un\'etichetta</string>
-    <string name="bulk_no_circles">Ancora nessun cerchio</string>
-    <string name="bulk_no_tags">Ancora nessuna etichetta</string>
+    <string name="bulk_pick_circle">Scegli un cerchia</string>
+    <string name="bulk_pick_tag">Scegli un tag</string>
+    <string name="bulk_no_circles">Ancora nessuna cerchia</string>
+    <string name="bulk_no_tags">Ancora nessun tag</string>
     <string name="bulk_confirm_title">Confermare l\'azione in blocco?</string>
     <plurals name="bulk_confirm_body">
         <item quantity="one">Eseguire l\'azione su %1$d contatto selezionato?</item>
@@ -2428,7 +2428,7 @@
     <string name="import_action_keep_both">Mantieni entrambi</string>
     <string name="import_action_discard">Scarta nuovo</string>
     <string name="import_matches">Corrisponde a: %1$s (%2$s)</string>
-    <string name="import_reason_email">stessa e-mail</string>
+    <string name="import_reason_email">stessa email</string>
     <string name="import_reason_name">stesso nome</string>
     <string name="import_reason_phone">stesso telefono</string>
     <string name="import_batch_duplicate_of">Duplica la riga %1$d di questa importazione</string>
@@ -2466,9 +2466,9 @@
     <string name="import_report_title_warnings">Importato con avvisi</string>
     <string name="import_report_title_mixed">Righe non importate o con avvisi</string>
     <string name="import_report_share">Condividi come CSV</string>
-    <string name="import_report_share_title">Condividi il rapporto di importazione</string>
+    <string name="import_report_share_title">Condividi il report di importazione</string>
     <string name="import_resolve_all">Risolvi tutto come unito</string>
-    <string name="import_diff_kind_email">e-mail</string>
+    <string name="import_diff_kind_email">email</string>
     <string name="import_diff_kind_phone">telefono</string>
     <string name="import_diff_kind_address">indirizzo</string>
     <string name="import_diff_kind_url">sito web</string>
@@ -2496,10 +2496,10 @@
     <string name="import_csv_mapping_ignore">-- Ignora --</string>
     <string name="import_csv_mapping_continue">Continua</string>
     <string name="import_fixed_title">Aggiungi ogni contatto importato a</string>
-    <string name="import_fixed_description">Facoltativo. Questi cerchi e tag vengono applicati a ogni contatto importato, oltre a quelli mappati dalle colonne.</string>
+    <string name="import_fixed_description">Facoltativo. Queste cerchie e tag vengono applicati a ogni contatto importato, oltre a quelli mappati dalle colonne.</string>
     <string name="import_fixed_circles">Cerchie</string>
     <string name="import_fixed_tags">Tag</string>
-    <string name="import_fixed_new_circle">Nuovo cerchio</string>
+    <string name="import_fixed_new_circle">Nuova cerchia</string>
     <string name="import_fixed_new_tag">Nuovo tag</string>
     <string name="import_fixed_name">Nome</string>
     <string name="import_fixed_create">Crea</string>
@@ -2519,8 +2519,8 @@
     <string name="import_field_gender">Genere</string>
     <string name="import_field_birthday">Compleanno</string>
     <string name="import_field_anniversary">Anniversario</string>
-    <string name="import_field_email">E-mail</string>
-    <string name="import_field_email_label">E-mail – tipo</string>
+    <string name="import_field_email">Email</string>
+    <string name="import_field_email_label">Email – tipo</string>
     <string name="import_field_phone">Telefono</string>
     <string name="import_field_phone_label">Telefono – tipo</string>
     <string name="import_field_address_street">Indirizzo – via</string>
@@ -2568,7 +2568,7 @@
     </plurals>
     <string name="import_history_view_report">Visualizza report</string>
     <string name="import_history_report_title">Report di importazione</string>
-    <string name="import_history_empty">Nessuna importazione per ora</string>
+    <string name="import_history_empty">Ancora nessuna importazione</string>
     <string name="import_history_format_csv">CSV</string>
     <string name="import_history_format_vcf">VCF</string>
     <string name="import_history_format_jscontact">JSContact</string>
@@ -2597,7 +2597,7 @@
     <string name="audit_entity_types_gift">Regalo</string>
     <string name="audit_entity_types_circle">Cerchia</string>
     <string name="audit_entity_types_tag">Etichetta</string>
-    <string name="audit_entity_types_household">Famiglia</string>
+    <string name="audit_entity_types_household">Nucleo familiare</string>
     <string name="audit_entity_types_reminder">Promemoria</string>
     <string name="audit_empty">Nessun evento di controllo corrisponde ai tuoi filtri</string>
     <string name="audit_empty_no_filters">Ancora nessun evento di controllo</string>
@@ -2696,7 +2696,7 @@
     <string name="sysevents_details_view_related">Mostra correlati</string>
     <string name="sysevents_related_banner">Visualizzazione di tutti gli eventi della catena %1$s.</string>
     <string name="sysevents_empty">Nessun evento di sistema corrisponde ai filtri</string>
-    <string name="sysevents_empty_no_filters">Nessun evento di sistema per ora</string>
+    <string name="sysevents_empty_no_filters">Ancora nessun evento di sistema</string>
     <!-- Subsystem health (issue #427) -->
     <string name="subsystem_health_title">Stato dei sottosistemi</string>
     <string name="subsystem_health_refresh">Aggiorna</string>
@@ -2775,7 +2775,7 @@
     <string name="network_row_description_with_health">%1$s — %2$s — %3$s</string>
     <string name="occasions_title">Occasioni</string>
     <string name="occasions_add_event">Nuovo evento</string>
-    <string name="occasions_empty">Nessun evento per ora</string>
+    <string name="occasions_empty">Ancora nessun evento</string>
     <string name="occasions_description">Le occasioni sono le cose ricorrenti che fai per le persone, come un biglietto o un regalo annuale, e gli eventi una tantum con un elenco di invitati. Gli impegni attivi creano promemoria automaticamente; i promemoria sono l’avviso, non una seconda occasione. Per registrare qualcosa già successo, usa le attività.</string>
     <string name="occasions_empty_body">Creane uno per pianificare un evento, invitare persone e registrare le risposte.</string>
     <string name="occasions_event_title">Titolo</string>
@@ -2797,17 +2797,17 @@
     <string name="occasions_no_attendees">Nessuno è ancora invitato</string>
     <string name="occasions_add_attendee">Aggiungi invitato</string>
     <string name="occasions_remove_attendee">Rimuovi invitato</string>
-    <string name="occasions_remove_attendee_named">Rimuovi invitato %1$s</string>
+    <string name="occasions_remove_attendee_named">Rimuovi l\'invitato %1$s</string>
     <string name="occasions_remove_confirm">Rimuovere %1$s da questo evento?</string>
     <string name="occasions_rsvp_pending">In attesa</string>
     <string name="occasions_rsvp_accepted">Accettato</string>
     <string name="occasions_rsvp_declined">Rifiutato</string>
     <string name="occasions_rsvp_maybe">Forse</string>
-    <string name="occasions_suggest_from_circles">Suggerisci invitati dai cerchi</string>
+    <string name="occasions_suggest_from_circles">Suggerisci invitati dalle cerchie</string>
     <string name="occasions_suggest">Suggerisci</string>
     <string name="occasions_add_everyone">Aggiungi tutti (%1$d)</string>
-    <string name="occasions_no_suggestions">Nessun nuovo suggerimento da quei cerchi.</string>
-    <string name="occasions_no_circles">Nessun cerchio per ora</string>
+    <string name="occasions_no_suggestions">Nessun nuovo suggerimento da quelle cerchie.</string>
+    <string name="occasions_no_circles">Ancora nessuna cerchia</string>
     <string name="occasions_search_contacts">Cerca contatti</string>
     <string name="occasions_rsvp_hint">Annota ciò che ti ha detto ogni invitato — da qui non viene inviato alcun invito.</string>
     <string name="occasions_error_missing_event_id">Impossibile aprire questo evento (id mancante).</string>
@@ -2819,9 +2819,9 @@
     <string name="occasion_ob_add">Aggiungi occasione</string>
     <string name="occasion_ob_create_title">Aggiungi un\'occasione</string>
     <string name="occasion_ob_edit_title">Modifica occasione</string>
-    <string name="occasion_ob_empty">Nessuna occasione ricorrente per ora</string>
+    <string name="occasion_ob_empty">Ancora nessuna occasione ricorrente</string>
     <string name="occasion_ob_empty_body">Aggiungine una per un biglietto, un regalo o un invito ricorrente.</string>
-    <string name="occasion_ob_hint">Una regola fissa, come un biglietto o un regalo annuale. Un\'occasione attiva crea un promemoria automatico all\'anticipo indicato.</string>
+    <string name="occasion_ob_hint">Una regola ricorrente, come un biglietto o un regalo annuale. Un\'occasione attiva crea un promemoria automatico all\'anticipo indicato.</string>
     <string name="occasion_ob_kind">Tipo</string>
     <string name="occasion_ob_kind_hint">Scegli biglietto, regalo o invito, oppure scrivi un\'etichetta personale</string>
     <string name="occasion_ob_kind_card">Biglietto</string>
@@ -2871,14 +2871,14 @@
     <string name="occasion_card_list_skipped_private_address">solo indirizzo privato: %1$d</string>
     <string name="occasion_card_list_reasons_separator">", "</string>
     <string name="occasion_card_list_no_recipients">Nessun destinatario ha un indirizzo postale.</string>
-    <string name="occasion_card_list_no_obligations">Nessuna occasione biglietto attiva per ora. Aggiungine una dalla pagina di un contatto.</string>
+    <string name="occasion_card_list_no_obligations">Ancora nessuna occasione biglietto attiva. Aggiungine una dalla pagina di un contatto.</string>
     <string name="occasion_gift_list_title">Lista dei regali da comprare</string>
     <string name="occasion_gift_list_description">Regali in arrivo e se hai un\'idea, l\'hai già comprato o già consegnato.</string>
     <string name="occasion_gift_list_empty">Nessun regalo necessario in questo periodo.</string>
     <string name="occasion_window_30">30 giorni</string>
     <string name="occasion_window_90">90 giorni</string>
     <string name="occasion_today">Oggi</string>
-    <string name="occasion_gift_status_needed">Necessario</string>
+    <string name="occasion_gift_status_needed">Da fare</string>
     <string name="occasion_gift_status_idea">Idea</string>
     <string name="occasion_gift_status_purchased">Acquistato</string>
     <string name="occasion_gift_status_given">Consegnato</string>
@@ -2897,7 +2897,7 @@
     </plurals>
     <string name="settings_servers_title">Server</string>
     <string name="settings_servers_add">Aggiungi server</string>
-    <string name="settings_servers_empty">Nessun server per ora</string>
+    <string name="settings_servers_empty">Ancora nessun server</string>
     <string name="settings_servers_empty_body">Aggiungi l\'indirizzo del tuo server Mycorrhizal per accedere.</string>
     <string name="settings_servers_label">Etichetta</string>
     <string name="settings_servers_url">URL del server</string>
@@ -2930,7 +2930,7 @@
     <string name="attach_intro">Copia tutto ciò che è su questo dispositivo su un server a tua scelta. I tuoi dati qui restano intatti finché lo spostamento non è concluso e poi diventano un archivio di sola lettura.</string>
     <string name="attach_server_heading">Server</string>
     <string name="attach_server_new">Aggiungi un nuovo server</string>
-    <string name="attach_identifier">Nome utente o e-mail</string>
+    <string name="attach_identifier">Nome utente o email</string>
     <string name="attach_password">Password</string>
     <string name="attach_sign_in">Accedi</string>
     <string name="attach_two_factor_prompt">Inserisci il tuo codice a due fattori</string>
@@ -2969,7 +2969,7 @@
     </plurals>
     <string name="attach_discard_confirm">Scarta e termina</string>
     <string name="attach_error_not_local">Solo il profilo sul dispositivo può essere spostato su un server.</string>
-    <string name="attach_error_credentials">Inserisci nome utente o e-mail e password.</string>
+    <string name="attach_error_credentials">Inserisci nome utente o email e password.</string>
     <string name="attach_error_bad_credentials">Nome utente o password errati.</string>
     <string name="attach_error_not_remote">Scegli il server su cui spostare questo profilo.</string>
     <string name="attach_error_already_archived">Questo profilo è già archiviato.</string>
@@ -2992,7 +2992,7 @@
     <string name="data_bundle_write_failed">Impossibile salvare il pacchetto account in quella posizione</string>
     <string name="bundle_restore_title">Ripristina da pacchetto</string>
     <string name="bundle_restore_pick_hint">Scegli un file di pacchetto account esportato da Mycorrhizal. Potrai controllare tutto prima del ripristino.</string>
-    <string name="bundle_restore_pick">Scegli file del pacchetto</string>
+    <string name="bundle_restore_pick">Scegli il file del pacchetto</string>
     <string name="bundle_restore_working">Elaborazione del pacchetto…</string>
     <plurals name="bundle_restore_loss">
         <item quantity="one">%1$d elemento non può essere ripristinato esattamente</item>
@@ -3016,7 +3016,7 @@
     <string name="meerkat_import_mode_password">Nome utente e password</string>
     <string name="meerkat_import_token_label">Token API</string>
     <string name="meerkat_import_token_help">Usato solo per questa importazione e mai salvato.</string>
-    <string name="meerkat_import_username_label">Nome utente o e-mail</string>
+    <string name="meerkat_import_username_label">Nome utente o email</string>
     <string name="meerkat_import_password_label">Password</string>
     <string name="meerkat_import_password_help">Usata una sola volta per accedere per questa importazione, poi la sessione viene chiusa. Mai salvata.</string>
     <string name="meerkat_import_connect">Connetti</string>
@@ -3107,7 +3107,7 @@
     <string name="geopulse_settings_description">Collega un\'istanza GeoPulse self-hosted per trasformare un giorno di cronologia delle posizioni in suggerimenti di attività. Nulla viene importato automaticamente: scegli una data, controlli i luoghi e decidi con chi eri. Il token API è memorizzato cifrato sul tuo server.</string>
     <string name="geopulse_settings_base_url">URL del server GeoPulse</string>
     <string name="geopulse_settings_base_url_required">L\'URL del server è obbligatorio.</string>
-    <string name="geopulse_settings_base_url_invalid">L\'URL del server deve essere un indirizzo http:// o https://.</string>
+    <string name="geopulse_settings_base_url_invalid">L\'URL del server deve essere un URL http:// o https://.</string>
     <string name="geopulse_settings_api_key">Token API</string>
     <string name="geopulse_settings_api_key_hint_existing">Un token è già memorizzato. Lascia il campo vuoto per mantenerlo.</string>
     <string name="geopulse_settings_api_key_hint_new">Crea un token in GeoPulse (Profilo → Sicurezza) e incollalo qui.</string>
@@ -3156,7 +3156,7 @@
     <string name="settings_custom_fields_group">Gruppo</string>
     <string name="settings_custom_fields_group_hint">Facoltativo. I campi dello stesso gruppo vengono mostrati insieme in un contatto.</string>
     <string name="settings_custom_fields_error_group_too_long">Il gruppo deve avere al massimo 100 caratteri</string>
-    <string name="contact_ambient_toggle">Contatto quotidiano: lo vedo sempre</string>
+    <string name="contact_ambient_toggle">Contatto ambientale: lo vedo di continuo</string>
     <string name="ambient_explainer">Conta come contatto regolare senza registrare attività</string>
     <string name="ambient_reason_household">Vive con te (nucleo familiare)</string>
     <string name="ambient_reason_flag">Contrassegnato come contatto quotidiano</string>
@@ -3165,7 +3165,7 @@
     <string name="contact_type_voice">Voce</string>
     <string name="contact_type_video">Video</string>
     <string name="contact_type_pager">Cercapersone</string>
-    <string name="contact_type_text">Testo</string>
+    <string name="contact_type_text">SMS</string>
     <string name="contact_type_textphone">Telefono testuale</string>
     <string name="contact_type_main_number">Numero principale</string>
     <string name="activity_type_photo">Foto</string>
@@ -3312,18 +3312,18 @@
     <string name="contact_section_date_required">Scegli una data</string>
     <string name="contact_work_add_organization">Aggiungi organizzazione</string>
     <string name="contact_work_edit_organization">Modifica organizzazione</string>
-    <string name="contact_work_add_title">Aggiungi titolo o ruolo</string>
-    <string name="contact_work_edit_title">Modifica titolo o ruolo</string>
+    <string name="contact_work_add_title">Aggiungi qualifica o ruolo</string>
+    <string name="contact_work_edit_title">Modifica qualifica o ruolo</string>
     <string name="contact_work_organization_name">Nome dell’organizzazione</string>
     <string name="contact_work_department_optional">Reparto (facoltativo)</string>
-    <string name="contact_work_title_name">Titolo o ruolo</string>
+    <string name="contact_work_title_name">Qualifica o ruolo</string>
     <string name="contact_work_title_kind">Tipo</string>
-    <string name="contact_work_kind_title">Titolo</string>
+    <string name="contact_work_kind_title">Qualifica</string>
     <string name="contact_work_kind_role">Ruolo</string>
     <string name="contact_work_empty">Ancora nessun dettaglio lavorativo</string>
     <string name="contact_work_empty_body">Aggiungi datori di lavoro, ruoli o informazioni lavorative.</string>
     <string name="contact_work_section_organizations">Organizzazioni</string>
-    <string name="contact_work_section_titles">Titoli e ruoli</string>
+    <string name="contact_work_section_titles">Qualifiche e ruoli</string>
     <string name="contact_work_section_information">Informazioni lavorative</string>
     <string name="contact_work_edit_information">Modifica informazioni lavorative</string>
     <string name="contact_work_information_hint">Qualcosa che vale la pena ricordare sul loro lavoro</string>
@@ -3344,14 +3344,14 @@
     <string name="entity_activity">interazione</string>
     <string name="entity_reminder">promemoria</string>
     <string name="entity_custom_field">campo personalizzato</string>
-    <string name="entity_life_event">evento della vita</string>
+    <string name="entity_life_event">evento di vita</string>
     <string name="entity_gift">regalo</string>
     <string name="entity_preference">preferenza</string>
     <string name="entity_agenda">voce dell\'agenda</string>
     <string name="entity_occasion">occasione</string>
     <string name="entity_household">nucleo familiare</string>
-    <string name="entity_circle">cerchio</string>
-    <string name="entity_tag">etichetta</string>
+    <string name="entity_circle">cerchia</string>
+    <string name="entity_tag">tag</string>
     <string name="entity_relationship">relazione</string>
     <!-- Relationship health score explanations, rendered from the server's reason_code + reason_params (v1.5.0 review). -->
     <plurals name="score_reason_every">
@@ -3402,7 +3402,7 @@
         <item quantity="other">Recenza e frequenza danno %1$d rispetto all’obiettivo «%2$s» (%3$s)</item>
     </plurals>
     <string name="score_reason_target_ambient">Contatto ambientale, sempre in regola</string>
-    <string name="error_request_ref">(rif: %1$s)</string>
+    <string name="error_request_ref">(rif.: %1$s)</string>
     <string name="login_error_invalid_credentials">Credenziali non valide</string>
     <string name="register_error_disabled">La registrazione è disattivata su questo server</string>
     <string name="error_client_network">Impossibile raggiungere il tuo server. Controlla la connessione e riprova.</string>
@@ -3430,8 +3430,8 @@
     <string name="error_reason_contact_field_override_unknown_key">%1$s non è un campo che si può mostrare o nascondere</string>
     <string name="error_reason_contact_field_override_state_invalid">%1$s accetta solo inherit, show o hide</string>
     <string name="error_reason_contact_bulk_value_too_long">La lunghezza di %1$s è al massimo %2$d</string>
-    <string name="error_reason_import_circles_not_found">Uno o più cerchi non sono stati trovati</string>
-    <string name="error_reason_import_tags_not_found">Una o più etichette non sono state trovate</string>
+    <string name="error_reason_import_circles_not_found">Una o più cerchie non sono state trovate</string>
+    <string name="error_reason_import_tags_not_found">Uno o più tag non sono stati trovati</string>
     <string name="error_reason_relationship_contact_ambiguous">Specifica un contatto esistente o uno nuovo, non entrambi</string>
     <string name="error_reason_relationship_contact_missing">Specifica un contatto esistente o uno nuovo</string>
     <string name="error_reason_relationship_day_out_of_range">Il giorno deve essere compreso tra 1 e 31</string>
@@ -3449,7 +3449,7 @@
     <string name="error_reason_validation_phone">%1$s deve essere un numero di telefono valido</string>
     <string name="error_reason_validation_birthday">%1$s deve essere nel formato AAAA-MM-GG (usa MM-GG se l\'anno è sconosciuto)</string>
     <string name="error_reason_validation_strong_password">%1$s è troppo debole. Usa una password più lunga (15+ caratteri) o una passphrase (20+ caratteri). Evita le password comuni.</string>
-    <string name="error_reason_validation_unique_circles">%1$s non può contenere cerchi duplicati</string>
+    <string name="error_reason_validation_unique_circles">%1$s non può contenere cerchie duplicate</string>
     <string name="error_reason_validation_no_at_sign">%1$s non può contenere il carattere @</string>
     <string name="error_reason_validation_url">%1$s deve essere un URL valido</string>
     <string name="error_reason_validation_safeurl">%1$s usa uno schema URL non sicuro</string>
@@ -3478,7 +3478,7 @@
     <string name="error_reason_contact_field_definition_target_mismatch">La definizione di campo non si applica a questo tipo di record</string>
     <string name="error_reason_circle_color_invalid">Il colore deve essere uno dei colori della tavolozza</string>
     <string name="error_reason_circle_sync_scope_out_of_scope">Il contatto è fuori dall\'ambito di sincronizzazione CardDAV di questo dispositivo</string>
-    <string name="error_reason_circle_sync_scope_no_default">Nessun cerchio predefinito è configurato per l\'ambito di sincronizzazione CardDAV</string>
+    <string name="error_reason_circle_sync_scope_no_default">Nessuna cerchia predefinita è configurata per l\'ambito di sincronizzazione CardDAV</string>
     <string name="error_reason_meerkat_upload_missing">Nessun file caricato</string>
     <string name="error_reason_meerkat_session_not_found">La sessione di importazione è scaduta o non esiste</string>
     <string name="error_reason_meerkat_session_not_owned">La sessione non appartiene all’utente attuale</string>
@@ -3956,7 +3956,7 @@
     <string name="contact_images_crop_zoom">Zoom</string>
     <string name="contact_images_crop_horizontal">Posizione orizzontale</string>
     <string name="contact_images_crop_vertical">Posizione verticale</string>
-    <string name="contact_images_crop_reset">Usa la foto intera</string>
+    <string name="contact_images_crop_reset">Usa l\'intera foto</string>
     <string name="contact_images_crop_save">Salva ritaglio</string>
     <string name="contact_images_source_note">Nota</string>
     <string name="contact_images_source_activity">Attività</string>
@@ -4033,7 +4033,7 @@
     <string name="shared_entities_merge_title">Unisci %1$s</string>
     <string name="shared_entities_merge_intro">%1$s verrà eliminato e i suoi contatti passeranno a %2$s.</string>
     <string name="shared_entities_merge_into">Unisci a</string>
-    <string name="shared_entities_merge_no_candidates">Non c\'è un altro elemento di questo tipo a cui unire.</string>
+    <string name="shared_entities_merge_no_candidates">Non c\'è nessun altro elemento di questo tipo con cui unire.</string>
     <string name="shared_entities_merge_fill">Copia anche questi dati da %1$s (quella conservata non li ha):</string>
     <string name="shared_entities_merge_confirm">Unisci</string>
     <string name="shared_entities_merge_done">Unita a %1$s.</string>
@@ -4222,7 +4222,7 @@
     <string name="assistant_activity_apply">Applica filtri</string>
     <string name="assistant_activity_clear">Reimposta filtri</string>
     <string name="assistant_activity_loading">Caricamento dell\'attività dell\'assistente</string>
-    <string name="assistant_activity_empty">Nessuna attività dell\'assistente per ora</string>
+    <string name="assistant_activity_empty">Ancora nessuna attività dell\'assistente</string>
     <string name="assistant_activity_empty_filtered">Nessuna chiamata corrisponde a questi filtri</string>
     <string name="assistant_activity_load_more">Carica altro</string>
     <string name="assistant_activity_view">Mostra dettagli</string>
@@ -4245,22 +4245,22 @@
     <string name="assistant_activity_response">Risposta</string>
     <string name="assistant_activity_params_truncated">Parametri troncati</string>
     <string name="assistant_activity_response_truncated">Risposta troncata</string>
-    <string name="assistant_activity_nothing_recorded">Nulla registrato</string>
+    <string name="assistant_activity_nothing_recorded">Niente registrato</string>
     <string name="assistant_activity_result_all">Tutti i risultati</string>
-    <string name="assistant_activity_result_succeeded">Riuscita</string>
-    <string name="assistant_activity_result_refused">Rifiutata</string>
-    <string name="assistant_activity_result_invalid">Non valida</string>
+    <string name="assistant_activity_result_succeeded">Riuscito</string>
+    <string name="assistant_activity_result_refused">Rifiutato</string>
+    <string name="assistant_activity_result_invalid">Non valido</string>
     <string name="assistant_activity_result_error">Errore</string>
-    <string name="assistant_activity_result_interrupted">Interrotta</string>
+    <string name="assistant_activity_result_interrupted">Interrotto</string>
     <string name="assistant_activity_reason_unknown">Codice motivo: %1$s</string>
     <string name="assistant_activity_reason_invalid_arguments">Gli argomenti dello strumento non erano validi</string>
     <string name="assistant_activity_reason_unknown_tool">Lo strumento non esiste</string>
     <string name="assistant_activity_reason_not_served">Lo strumento non è disponibile per questa credenziale</string>
     <string name="assistant_activity_reason_not_found">Elemento non trovato</string>
     <string name="assistant_activity_reason_tool_error">Lo strumento ha segnalato un errore</string>
-    <string name="assistant_activity_reason_internal_error">Il server ha avuto un errore interno</string>
+    <string name="assistant_activity_reason_internal_error">Il server ha riscontrato un errore interno</string>
     <string name="assistant_activity_reason_cancelled">Il client ha annullato la chiamata</string>
-    <string name="assistant_activity_reason_deadline_exceeded">La chiamata ha richiesto troppo tempo</string>
+    <string name="assistant_activity_reason_deadline_exceeded">La chiamata ha impiegato troppo tempo</string>
     <string name="assistant_activity_reason_auth_token_scope_required">Questo token può solo leggere; richiede l’accesso in scrittura</string>
     <string name="assistant_activity_reason_validation_request_failed">La richiesta non era valida</string>
     <string name="assistant_activity_reason_common_precondition_failed">L’elemento è cambiato dopo la lettura; rileggilo e riprova</string>

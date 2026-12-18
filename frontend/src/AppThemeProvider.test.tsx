@@ -99,7 +99,7 @@ test('uses the dark theme when the stored preference is dark', async () => {
 });
 
 test('an unsupported language falls back to English MUI labels', async () => {
-  await i18n.changeLanguage('nl');
+  await i18n.changeLanguage('pt');
   render(
     <AppThemeProvider>
       <ThemeProbe />

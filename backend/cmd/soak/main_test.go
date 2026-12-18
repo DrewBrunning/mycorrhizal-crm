@@ -56,7 +56,15 @@ func TestRun_WriteBudgetsDoc(t *testing.T) {
 // fails on a gross leak (one fd per request is hundreds over ~350 ops), and
 // the -fault sub-test below keeps the committed limits so detection stays
 // proven. The committed limits keep gating the long soak.
-const growthSlack = "4"
+//
+// Issue #3830: 4x was still not enough on a starved runner. Only 85 of 231
+// offered ops completed (p95 latencies pinned at the 5 s timeout) and a late
+// burst of in-flight requests put open_fds at 95 on the final samples, a
+// fitted tail growth of 29.5 against the 24 limit, with every other budget
+// and check green. 8x (48 fds) still fails on a real leak: one descriptor per
+// request is >=85 over even that starved run, and the fault sub-test proves
+// detection at the committed limits.
+const growthSlack = "8"
 
 // maxShedFraction mirrors internal/soak's smokeShedFraction: on the same
 // contended runner a write can wait out SQLite's 5s busy_timeout and be shed

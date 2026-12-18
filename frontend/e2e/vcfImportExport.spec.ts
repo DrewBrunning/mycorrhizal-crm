@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   deleteThrowawayUser,
+  dismissPasskeyOffer,
   expect,
   LOGGED_OUT,
   loginUser,
@@ -130,6 +131,11 @@ test.describe('vCard import and export', () => {
 
       throwawayContext = await browser.newContext({ storageState: LOGGED_OUT });
       const target = await throwawayContext.newPage();
+      // A fresh context lacks the `page` fixture's handler for the post-sign-in
+      // passkey offer (#3832): it opens as a modal over the dashboard, hiding
+      // the heading loginUser waits for, so the first attempt timed out when
+      // the offer's passkey lookup landed before the heading was asserted.
+      await dismissPasskeyOffer(target);
       await loginUser(target, throwaway);
       await target.goto('/settings/data');
       await waitForLoading(target);
