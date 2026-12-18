@@ -25,7 +25,7 @@
     "incompatible": {
       "title": "Versión incompatible",
       "blockedMessage": "Esta versión de Mycorrhizal CRM ya no es compatible con este servidor. Recarga ahora para cargar la versión actual.",
-      "unsavedMessage": "Tiene cambios sin guardar que se perderían al recargar. Guárdelos o ciérrelos primero, o recargue y descártelos.",
+      "unsavedMessage": "Tienes cambios sin guardar que se perderían al recargar. Guárdalos o ciérralos primero, o recarga y descártalos.",
       "reload": "Recargar ahora",
       "later": "Más tarde"
     },
@@ -43,7 +43,7 @@
   "globalSearch": {
     "matchedOn": "Coincide en: {{fields}}",
     "matchedCustomField": "Coincide en {{field}}: {{excerpt}}",
-    "matchedCustomFieldLabelOnly": "Coincide en {{field}}",
+    "matchedCustomFieldLabelOnly": "Coincide en el campo: {{field}}",
     "matchedCustomFieldPrivate": "Coincide en {{field}} (campo privado)",
     "matchedField": {
       "name": "nombre",
@@ -103,8 +103,8 @@
     "occasions": "Ocasiones",
     "households": "Hogares",
     "circlesTags": "Círculos y etiquetas",
-    "profile": "Configuración",
-    "settingsSubpages": "Subpáginas de Configuración",
+    "profile": "Ajustes",
+    "settingsSubpages": "Subpáginas de Ajustes",
     "users": "Usuarios",
     "data": "Datos",
     "shares": "Comparticiones",
@@ -128,7 +128,7 @@
   "household": {
     "title": "Hogares",
     "description": "Los hogares agrupan a las personas y mascotas que comparten una vivienda. Habilitan sugerencias de direcciones compartidas y una lista combinada de tarjetas y regalos, y sus miembros cuentan como contactos ambientales para la cadencia. A diferencia de un círculo, un hogar se trata de vivir juntos, no de un grupo social.",
-    "newHousehold": "Agregar hogar",
+    "newHousehold": "Añadir hogar",
     "createHousehold": "Crear hogar",
     "editHousehold": "Editar hogar",
     "name": "Nombre",
@@ -179,7 +179,7 @@
     "dismissSuggestion": "Descartar",
     "suggestionAccepted": "Hogar creado a partir de la sugerencia",
     "suggestionDismissed": "Sugerencia descartada",
-    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revíselas en Ajustes → Datos.",
+    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revísalas en Ajustes → Datos.",
     "address": "Dirección",
     "livesAt": "Vive en",
     "yourRole": "Rol: {{role}}",
@@ -192,12 +192,12 @@
     "tabTags": "Etiquetas",
     "newCirclePlaceholder": "Nombre del nuevo círculo…",
     "newTagPlaceholder": "Nueva etiqueta…",
-    "add": "Agregar",
+    "add": "Añadir",
     "memberCount_one": "{{count}} contacto",
     "memberCount_other": "{{count}} contactos",
     "memberCount_many": "{{count}} contactos",
-    "noCircles": "Aún no hay círculos. Los círculos agrupan a personas con las que te mantienes en contacto en conjunto: agrega uno abajo o desde la página de un contacto.",
-    "noTags": "Aún no hay etiquetas. Las etiquetas son marcas libres para temas transversales: agrega una abajo o desde la página de un contacto.",
+    "noCircles": "Aún no hay círculos. Los círculos agrupan a personas con las que te mantienes en contacto en conjunto: añade uno abajo o desde la página de un contacto.",
+    "noTags": "Aún no hay etiquetas. Las etiquetas son marcas libres para temas transversales: añade una abajo o desde la página de un contacto.",
     "deleteCircleConfirm": "¿Eliminar el círculo \"{{name}}\"? Se quitará de todos los contactos que lo tengan.",
     "deleteCircleScopeDefault": "Este círculo es tu círculo predeterminado para contactos creados en el teléfono; se borrará ese valor predeterminado.",
     "deleteCircleScopeInclude": "Este círculo forma parte de tu ámbito de sincronización CardDAV; si lo eliminas, sus contactos se quitarán de tus dispositivos.",
@@ -223,7 +223,7 @@
       "orange": "Naranja",
       "yellow": "Amarillo",
       "green": "Verde",
-      "teal": "Turquesa",
+      "teal": "Verde azulado",
       "blue": "Azul",
       "purple": "Morado",
       "pink": "Rosa",
@@ -233,7 +233,7 @@
       "note": "Nota",
       "activity": "Actividad",
       "completion": "Recordatorio completado",
-      "life_event": "Evento vital",
+      "life_event": "Acontecimiento vital",
       "external_activity": "Actividad externa",
       "gift": "Regalo"
     },
@@ -246,10 +246,10 @@
     "randomContacts": "Mantente en Contacto",
     "favorites": "Favoritos",
     "favoritesInfo": "Tus contactos marcados como favoritos: una lista de acceso rápido junto a la sugerencia aleatoria.",
-    "addActivityFor": "Agregar actividad para {{name}}",
+    "addActivityFor": "Añadir actividad para {{name}}",
     "noFavorites": "Aún no hay favoritos. Los favoritos dejan a un clic a las personas con las que más hablas: marca a alguien con una estrella en Contactos o en su página.",
     "upcomingReminders": "Próximos Recordatorios",
-    "noBirthdays": "No hay cumpleaños en las próximas dos semanas. Los cumpleaños salen de tus contactos: agrega uno en la página de un contacto para verlo aquí cuando se acerque.",
+    "noBirthdays": "No hay cumpleaños en las próximas dos semanas. Los cumpleaños salen de tus contactos: añade uno en la página de un contacto para verlo aquí cuando se acerque.",
     "noContacts": "No hay contactos disponibles",
     "noReminders": "No hay nada pendiente ahora. Los recordatorios te devuelven un seguimiento el día que elijas: crea uno desde la página de un contacto.",
     "yearsOld": "({{age}} años)",
@@ -280,7 +280,7 @@
   },
   "login": {
     "title": "Iniciar sesión",
-    "identifier": "Nombre de usuario o Email",
+    "identifier": "Nombre de usuario o correo electrónico",
     "password": "Contraseña",
     "loginButton": "Iniciar sesión",
     "loggingIn": "Iniciando sesión...",
@@ -322,9 +322,9 @@
   },
   "passwordReset": {
     "title": "Restablecer Contraseña",
-    "description": "Ingresa el email asociado con tu cuenta y te enviaremos un token de restablecimiento.",
-    "email": "Email",
-    "requestButton": "Enviar email de restablecimiento",
+    "description": "Ingresa el correo electrónico asociado con tu cuenta y te enviaremos un token de restablecimiento.",
+    "email": "Correo electrónico",
+    "requestButton": "Enviar correo de restablecimiento",
     "requesting": "Enviando...",
     "confirmButton": "Restablecer contraseña",
     "confirming": "Restableciendo...",
@@ -342,7 +342,7 @@
       "confirmFailed": "No pudimos restablecer tu contraseña. Verifica el token e inténtalo de nuevo."
     },
     "validation": {
-      "emailRequired": "El email es obligatorio.",
+      "emailRequired": "El correo electrónico es obligatorio.",
       "tokenRequired": "El token es obligatorio.",
       "passwordRequired": "La contraseña es obligatoria.",
       "passwordMismatch": "Las contraseñas no coinciden."
@@ -351,7 +351,7 @@
   "register": {
     "title": "Registrarse",
     "username": "Nombre de usuario",
-    "email": "Email",
+    "email": "Correo electrónico",
     "password": "Contraseña",
     "registerButton": "Registrarse",
     "registering": "Registrando...",
@@ -382,7 +382,7 @@
     "searchClear": "Borrar",
     "searchMinLengthHint": "Escribe al menos dos caracteres para buscar.",
     "searchNoResults": "Sin resultados para \"{{query}}\".",
-    "empty": "Aún no hay nadie más. Los contactos son las personas con las que quieres mantener el trato: agrega el primero o importa un archivo vCard o CSV.",
+    "empty": "Aún no hay nadie más. Los contactos son las personas con las que quieres mantener el trato: añade el primero o importa un archivo vCard o CSV.",
     "searchNotesHeader_one": "{{count}} coincidencia en notas y actividades",
     "searchNotesHeader_other": "{{count}} coincidencias en notas y actividades",
     "searchNotesHeader_many": "{{count}} coincidencias en notas y actividades",
@@ -413,10 +413,10 @@
     "kind": "Tipo",
     "human": "Humano",
     "animal": "Animal",
-    "email": "Email",
+    "email": "Correo electrónico",
     "phone": "Teléfono",
     "birthday": "Cumpleaños",
-    "birthdayFormat": "El año es opcional, p. ej. 1990-06-15 o --12-25 (año desconocido). Consulta Configuración para el formato de fecha.",
+    "birthdayFormat": "El año es opcional, p. ej. 1990-06-15 o --12-25 (año desconocido). Consulta Ajustes para el formato de fecha.",
     "emailLooksInvalid": "No parece una dirección de correo electrónico. Revísala.",
     "formatExamples": {
       "phone": "+1 555 123 4567",
@@ -435,20 +435,20 @@
     "workInformation": "Información Laboral",
     "contactInformation": "Información de Contacto Adicional",
     "circles": "Círculos",
-    "addCircleNamed": "Agregar círculo",
+    "addCircleNamed": "Añadir círculo",
     "selectCircle": "Seleccionar círculo existente...",
     "newCircle": "O crear nuevo...",
     "tags": "Etiquetas",
     "selectTag": "Seleccionar etiqueta existente...",
     "setAsPreferred": "Marcar como preferido",
     "newTag": "O crear nueva...",
-    "addTag": "Agregar etiqueta",
+    "addTag": "Añadir etiqueta",
     "add": {
-      "button": "Agregar Contacto",
-      "addFirstContact": "Agrega tu primer contacto",
-      "title": "Agregar Nuevo Contacto",
+      "button": "Añadir contacto",
+      "addFirstContact": "Añade tu primer contacto",
+      "title": "Añadir nuevo contacto",
       "create": "Crear",
-      "addCircle": "Agregar",
+      "addCircle": "Añadir",
       "requiredFields": "El nombre y el apellido son obligatorios",
       "firstNameRequired": "El nombre es obligatorio",
       "success": "¡Contacto creado exitosamente!"
@@ -494,7 +494,7 @@
         "chooseFile": "Elegir archivo",
         "selectedFile": "Archivo seleccionado",
         "continueWithFile": "Continuar con este archivo",
-        "selectedFileHint": "Se conservan sus columnas y decisiones. Elija otro archivo abajo para empezar de nuevo.",
+        "selectedFileHint": "Se conservan tus columnas y decisiones. Elige otro archivo abajo para empezar de nuevo.",
         "maxSize": "Tamaño máximo del archivo: 50MB (VCF) / 20MB (CSV)",
         "supportedFormats": "Formatos compatibles: CSV (hoja de cálculo), VCF (vCard)",
         "pickFromDevice": "Elegir de los contactos de este dispositivo",
@@ -603,7 +603,7 @@
         "dateFixSaved": "Corrección de fecha guardada",
         "saveFix": "Guardar corrección",
         "willRecheck": "Se comprobará de nuevo al importar",
-        "cannotFixHere": "Este error no se puede corregir aquí: omita la fila o edite el contacto después de importar"
+        "cannotFixHere": "Este error no se puede corregir aquí: omite la fila o edita el contacto después de importar"
       },
       "result": {
         "title": "Importación Completa",
@@ -628,7 +628,7 @@
         "statusFailed": "Error",
         "statusSkipped": "Omitida",
         "statusWarning": "Aviso",
-        "warningsTitle": "Importado con avisos",
+        "warningsTitle": "Importado con advertencias",
         "mixedTitle": "Filas por revisar",
         "filterLabel": "Mostrar",
         "filterNotImported_one": "No importada ({{count}})",
@@ -651,7 +651,7 @@
         "birthday": "Cumpleaños no importado: valor no válido"
       },
       "fileDiagnostic": {
-        "encoding": "Este archivo no está en UTF-8, así que se leyó como Windows-1252. Compruebe que los acentos se vean bien antes de importar."
+        "encoding": "Este archivo no está en UTF-8, así que se leyó como Windows-1252. Comprueba que los acentos se vean bien antes de importar."
       }
     },
     "urls": "Sitios Web",
@@ -676,7 +676,7 @@
     "addressFields": {
       "street": "Calle",
       "city": "Ciudad",
-      "region": "Estado / Región",
+      "region": "Provincia / región",
       "postal": "Código Postal",
       "country": "País",
       "pobox": "Apartado postal",
@@ -720,7 +720,7 @@
     "personalInfo": {
       "kind": "Tipo",
       "kindOptions": {
-        "expertise": "Pericia",
+        "expertise": "Experiencia",
         "hobby": "Afición",
         "interest": "Interés"
       },
@@ -823,7 +823,7 @@
       "note": "Nota",
       "activity": "Actividad",
       "completion": "Recordatorio Completado",
-      "life_event": "Evento de vida",
+      "life_event": "Acontecimiento vital",
       "external_activity": "Actividad externa",
       "gift": "Regalo"
     },
@@ -863,7 +863,7 @@
       "withCount_many": "{{label}} ({{count}})",
       "withCount_other": "{{label}} ({{count}})"
     },
-    "email": "Email",
+    "email": "Correo electrónico",
     "phone": "Teléfono",
     "call": "Llamar",
     "text": "SMS",
@@ -882,9 +882,9 @@
     "timeline": "Línea de Tiempo",
     "noActivity": "Aún no hay notas ni actividades",
     "note": "Nota",
-    "addNote": "Agregar Nota",
-    "addActivity": "Agregar Actividad",
-    "addActivityQuick": "Agregar actividad rápido",
+    "addNote": "Añadir nota",
+    "addActivity": "Añadir actividad",
+    "addActivityQuick": "Añadir actividad rápido",
     "edit": "Editar",
     "save": "Guardar",
     "cancel": "Cancelar",
@@ -924,10 +924,10 @@
     "youBadge": "Tú",
     "archiveConfirmation": "¿Estás seguro de que quieres archivar este contacto? Todos los recordatorios serán eliminados. Puedes desarchivarlo más tarde, pero los recordatorios no se restaurarán.",
     "tags": "Etiquetas",
-    "noTags": "Sin etiquetas aún",
+    "noTags": "Aún no hay etiquetas",
     "selectTag": "Seleccionar etiqueta...",
     "newTag": "Nueva etiqueta...",
-    "add": "Agregar",
+    "add": "Añadir",
     "actions": "Acciones",
     "moreActions": "Más",
     "exportAs": "Exportar como {{format}}",
@@ -1059,7 +1059,7 @@
     }
   },
   "noteDialog": {
-    "title": "Agregar Nota",
+    "title": "Añadir nota",
     "content": "Contenido",
     "contentPlaceholder": "Escribe tu nota aquí...",
     "date": "Fecha",
@@ -1073,7 +1073,7 @@
     "backHome": "Volver al panel"
   },
   "activityDialog": {
-    "title": "Agregar Actividad",
+    "title": "Añadir actividad",
     "activityTitle": "Título",
     "titlePlaceholder": "Título de la actividad...",
     "description": "Descripción",
@@ -1101,10 +1101,10 @@
   "activities": {
     "title": "Actividades",
     "search": "Buscar actividades...",
-    "addActivity": "Agregar Actividad",
+    "addActivity": "Añadir actividad",
     "addFirstActivity": "Registra tu primera actividad",
     "noActivities": "Aún no hay actividades. Las actividades registran el tiempo que pasas con la gente (una llamada, una visita, una comida) para que veas cuándo fue el último encuentro.",
-    "noResults": "Ninguna actividad coincide con los filtros",
+    "noResults": "Ninguna actividad coincide con tus filtros",
     "fromDate": "Desde",
     "toDate": "Hasta",
     "allContactsInfo": "Esta página lista todas las actividades de todos los contactos.",
@@ -1116,7 +1116,7 @@
   },
   "notes": {
     "title": "Notas",
-    "addNote": "Agregar Nota",
+    "addNote": "Añadir nota",
     "addFirstNote": "Escribe tu primera nota",
     "search": "Buscar…",
     "noNotes": "Sin notas sin archivar",
@@ -1124,7 +1124,7 @@
     "filterLabel": "Mostrar",
     "filterAll": "Todas las notas",
     "filterUnfiled": "Sin archivar",
-    "noResults": "Ninguna nota coincide con los filtros",
+    "noResults": "Ninguna nota coincide con tus filtros",
     "fromDate": "Desde",
     "toDate": "Hasta",
     "info": "Aquí aparecen todas tus notas. Anota algo rápido y archívalo en un contacto más tarde; las notas archivadas también aparecen en la línea de tiempo del contacto. Elige «Sin archivar» para ver solo las notas que aún necesitan un contacto.",
@@ -1137,13 +1137,13 @@
   "lifeEvent": {
     "title": "Eventos de Vida",
     "add": "Añadir Evento",
-    "editTitle": "Editar Evento",
+    "editTitle": "Editar acontecimiento",
     "createTitle": "Añadir Evento",
     "category": "Categoría",
     "type": "Tipo de Evento",
     "addCustomType": "Añadir un nuevo tipo de evento",
     "customTypeLabel": "Nombre del evento personalizado",
-    "selectCategoryFirst": "Selecciona una categoría primero",
+    "selectCategoryFirst": "Selecciona primero una categoría",
     "dateYear": "Año",
     "dateMonth": "Mes",
     "dateDay": "Día",
@@ -1152,7 +1152,7 @@
     "endDateMonth": "Mes de fin",
     "endDateDay": "Día de fin",
     "suggestions": {
-      "title": "Eventos de vida sugeridos",
+      "title": "Acontecimientos vitales sugeridos",
       "prompt": "Registraste un período: ¿añadir un evento «{{event}}» para {{when}}?",
       "add": "Añadir",
       "dismiss": "Descartar"
@@ -1168,15 +1168,15 @@
     "remindDisabledNoDate": "La fecha es necesaria para los recordatorios",
     "cancel": "Cancelar",
     "save": "Guardar",
-    "empty": "Aún no hay eventos de vida",
+    "empty": "Aún no hay acontecimientos vitales",
     "confirmDelete": "¿Eliminar este evento?",
     "categories": {
-      "home_living": "Hogar y Vida",
+      "home_living": "Hogar y vivienda",
       "health_wellness": "Salud y Bienestar",
       "work_education": "Trabajo y Educación",
       "travel_experiences": "Viajes y Experiencias",
       "family_relationships": "Familia y Relaciones",
-      "uncategorized": "Otro / Sin categoría"
+      "uncategorized": "Otros / sin categoría"
     },
     "types": {
       "married": "Casado",
@@ -1236,13 +1236,13 @@
     "groupUpcoming": "Próximos",
     "title": "Recordatorios",
     "occasionTitle": "Ocasión — {{title}}",
-    "add": "Agregar Recordatorio",
-    "addReminder": "Agregar Recordatorio",
+    "add": "Añadir recordatorio",
+    "addReminder": "Añadir recordatorio",
     "editReminder": "Editar Recordatorio",
     "message": "Mensaje",
     "messagePlaceholder": "Mensaje del recordatorio...",
     "date": "Fecha",
-    "sendEmail": "Enviar notificación por email",
+    "sendEmail": "Enviar notificación por correo electrónico",
     "complete": "Completar",
     "completeNamed": "Completar el recordatorio {{title}}",
     "skip": "Omitir",
@@ -1253,12 +1253,12 @@
     "dateRequired": "La fecha es obligatoria",
     "deleteConfirm": "Eliminar Recordatorio",
     "deleteMessage": "¿Estás seguro de que quieres eliminar este recordatorio?",
-    "email": "Email",
+    "email": "Correo electrónico",
     "flexible": "Flexible",
     "reoccurFromCompletion": "Reprogramar desde la fecha de finalización",
     "reoccurFromCompletionTooltip": "Al completarse, el próximo recordatorio se programará desde la fecha de finalización en lugar de la fecha original del recordatorio",
     "recurrence": {
-      "label": "Recurrencia",
+      "label": "Repetición",
       "once": "Una vez",
       "weekly": "Semanal",
       "monthly": "Mensual",
@@ -1271,11 +1271,11 @@
     "selected_one": "{{count}} seleccionado",
     "selected_other": "{{count}} seleccionados",
     "selected_many": "{{count}} seleccionados",
-    "selectAll": "Seleccionar todo",
+    "selectAll": "Seleccionar todos",
     "clear": "Limpiar",
     "selectCircle": "Círculo…",
-    "addCircle": "Añadir al círculo",
-    "removeCircle": "Quitar del círculo",
+    "addCircle": "Añadir a un círculo",
+    "removeCircle": "Quitar de un círculo",
     "selectTag": "Etiqueta…",
     "addTag": "Añadir etiqueta",
     "removeTag": "Quitar etiqueta",
@@ -1325,10 +1325,10 @@
     "delete": "Eliminar",
     "deleteNamed": "Eliminar {{name}}",
     "deleteEntry": "Eliminar entrada {{number}}",
-    "addNamed": "Agregar {{name}}",
+    "addNamed": "Añadir {{name}}",
     "back": "Atrás",
     "continue": "Continuar",
-    "add": "Agregar",
+    "add": "Añadir",
     "loadMore": "Cargar más",
     "tryAgain": "Reintentar",
     "none": "Ninguno",
@@ -1463,17 +1463,17 @@
   "paperless": {
     "settings": {
       "title": "Paperless-ngx",
-      "description": "Conecte una instancia de Paperless-ngx autoalojada para enlazar contactos con documentos (contratos, escaneos, formularios). El token de API se almacena cifrado y solo se usa para leer de su propio servidor.",
+      "description": "Conecta una instancia de Paperless-ngx autoalojada para enlazar contactos con documentos (contratos, escaneos, formularios). El token de API se almacena cifrado y solo se usa para leer de tu propio servidor.",
       "baseUrl": "URL base",
       "apiToken": "Token de API",
-      "apiTokenHintNew": "Pegue el token de API de su instancia de Paperless (Configuración → Token de API).",
-      "apiTokenHintExisting": "Ya hay un token almacenado. Deje el campo vacío para conservarlo.",
+      "apiTokenHintNew": "Pega el token de API de tu instancia de Paperless (Configuración → Token de API).",
+      "apiTokenHintExisting": "Ya hay un token almacenado. Deja el campo vacío para conservarlo.",
       "apiTokenRequiredOriginChange": "La dirección del servidor ha cambiado, así que vuelve a introducir el token de API. El token guardado nunca se envía a un servidor distinto.",
       "saveButton": "Guardar conexión",
       "removeButton": "Quitar conexión",
       "testConnectionButton": "Probar conexión",
       "testingConnection": "Probando…",
-      "removeConfirm": "¿Quitar la conexión de Paperless? Los contactos enlazados conservan sus enlaces de documentos.",
+      "removeConfirm": "¿Quitar la conexión con Paperless? Los contactos enlazados conservan sus enlaces de documentos.",
       "baseUrlRequired": "La URL base es obligatoria.",
       "invalidBaseUrl": "La URL base debe ser una URL http:// o https://.",
       "saved": "Conexión de Paperless guardada",
@@ -1481,10 +1481,10 @@
       "saveFailed": "No se pudo guardar la conexión de Paperless"
     },
     "search": {
-      "title": "Enlazar un documento de Paperless",
+      "title": "Vincular un documento de Paperless",
       "placeholder": "Buscar documentos por título…",
       "linkFailed": "No se pudo enlazar este documento.",
-      "noMatches": "No hay documentos que coincidan. Pruebe otra búsqueda o compruebe que Paperless ha terminado el OCR.",
+      "noMatches": "No hay documentos que coincidan. Prueba otra búsqueda o comprueba que Paperless ha terminado el OCR.",
       "untitled": "(documento sin título)"
     }
   },
@@ -1512,8 +1512,8 @@
       "title": "Registrar actividad desde el historial de ubicaciones",
       "description": "Elige una fecha para ver los lugares que GeoPulse registró. No se guarda nada hasta que registres uno, y tú decides con quién estabas.",
       "date": "Fecha",
-      "lookUp": "Consultar",
-      "lookingUp": "Consultando…",
+      "lookUp": "Buscar",
+      "lookingUp": "Buscando…",
       "openSettings": "Abrir ajustes",
       "noStays": "GeoPulse no tiene estancias registradas para esta fecha.",
       "unnamedPlace": "Lugar sin nombre",
@@ -1527,7 +1527,7 @@
       "photos_one": "Foto cercana ({{count}})",
       "photos_other": "Fotos cercanas ({{count}})",
       "photos_many": "Fotos cercanas ({{count}})",
-      "photosUnavailable": "No se pudieron consultar las fotos.",
+      "photosUnavailable": "No se pudieron comprobar las fotos.",
       "durationMinutes_one": "{{count}} min",
       "durationMinutes_other": "{{count}} min",
       "durationMinutes_many": "{{count}} min",
@@ -1540,17 +1540,17 @@
   "seafile": {
     "settings": {
       "title": "Seafile",
-      "description": "Conecte un servidor Seafile autoalojado para enlazar contactos con archivos y carpetas de sus bibliotecas. El token de API se almacena cifrado y solo se usa para leer de su propio servidor.",
+      "description": "Conecta un servidor Seafile autoalojado para enlazar contactos con archivos y carpetas de tus bibliotecas. El token de API se almacena cifrado y solo se usa para leer de tu propio servidor.",
       "baseUrl": "URL del servidor",
       "apiToken": "Token de API",
-      "apiTokenHintNew": "Pegue el token de API de su cuenta de Seafile (Avatar → Configuración → Token de API).",
-      "apiTokenHintExisting": "Ya hay un token almacenado. Deje el campo vacío para conservarlo.",
+      "apiTokenHintNew": "Pega el token de API de tu cuenta de Seafile (Avatar → Configuración → Token de API).",
+      "apiTokenHintExisting": "Ya hay un token almacenado. Deja el campo vacío para conservarlo.",
       "apiTokenRequiredOriginChange": "La dirección del servidor ha cambiado, así que vuelve a introducir el token de API. El token guardado nunca se envía a un servidor distinto.",
       "saveButton": "Guardar conexión",
       "removeButton": "Quitar conexión",
       "testConnectionButton": "Probar conexión",
       "testingConnection": "Probando…",
-      "removeConfirm": "¿Quitar la conexión de Seafile? Los contactos enlazados conservan sus enlaces de archivos.",
+      "removeConfirm": "¿Quitar la conexión con Seafile? Los contactos enlazados conservan sus enlaces de archivos.",
       "baseUrlRequired": "La URL del servidor es obligatoria.",
       "invalidBaseUrl": "La URL del servidor debe ser una URL http:// o https://.",
       "saved": "Conexión de Seafile guardada",
@@ -1562,25 +1562,25 @@
       "titleBrowse": "Elegir un archivo o carpeta",
       "folder": "Carpeta",
       "emptyFolder": "Esta carpeta está vacía.",
-      "noLibraries": "No se encontraron bibliotecas. Compruebe que el token tiene acceso a al menos una biblioteca.",
+      "noLibraries": "No se encontraron bibliotecas. Comprueba que el token tiene acceso a al menos una biblioteca.",
       "linkFailed": "No se pudo enlazar este elemento."
     }
   },
   "nextcloud": {
     "settings": {
       "title": "Nextcloud / ownCloud",
-      "description": "Conecte una instancia de Nextcloud u ownCloud autoalojada (mediante WebDAV) para enlazar contactos con archivos y carpetas. La contraseña de aplicación se almacena cifrada y solo se usa para leer de su propio servidor. Solo se acepta una contraseña de aplicación, nunca la contraseña de su cuenta.",
+      "description": "Conecta una instancia de Nextcloud u ownCloud autoalojada (mediante WebDAV) para enlazar contactos con archivos y carpetas. La contraseña de aplicación se almacena cifrada y solo se usa para leer de tu propio servidor. Solo se acepta una contraseña de aplicación, nunca la contraseña de tu cuenta.",
       "baseUrl": "URL del servidor",
       "username": "Nombre de usuario",
       "appPassword": "Contraseña de aplicación",
-      "appPasswordHintNew": "Cree una contraseña de aplicación en su instancia (Configuración personal → Seguridad → Contraseñas de aplicación) y péguela aquí.",
-      "appPasswordHintExisting": "Ya hay una contraseña de aplicación almacenada. Deje el campo vacío para conservarla.",
+      "appPasswordHintNew": "Crea una contraseña de aplicación en tu instancia (Configuración personal → Seguridad → Contraseñas de aplicación) y pégala aquí.",
+      "appPasswordHintExisting": "Ya hay una contraseña de aplicación almacenada. Deja el campo vacío para conservarla.",
       "appPasswordRequiredOriginChange": "La dirección del servidor ha cambiado, así que vuelve a introducir la contraseña de aplicación. La contraseña guardada nunca se envía a un servidor distinto.",
       "saveButton": "Guardar conexión",
       "removeButton": "Quitar conexión",
       "testConnectionButton": "Probar conexión",
       "testingConnection": "Probando…",
-      "removeConfirm": "¿Quitar la conexión de Nextcloud? Los contactos enlazados conservan sus enlaces de archivos.",
+      "removeConfirm": "¿Quitar la conexión con Nextcloud? Los contactos enlazados conservan sus enlaces de archivos.",
       "baseUrlRequired": "La URL del servidor es obligatoria.",
       "usernameRequired": "El nombre de usuario es obligatorio.",
       "invalidBaseUrl": "La URL del servidor debe ser una URL http:// o https://.",
@@ -1609,12 +1609,12 @@
     "urlPlaceholder": "Pegar URL de imagen...",
     "fetch": "Obtener",
     "urlFetchError": "Error al obtener la imagen desde la URL",
-    "chooseFromImmich": "Elegir desde Immich",
+    "chooseFromImmich": "Elegir de Immich",
     "altText": "Foto de perfil de {{name}}",
     "altTextGeneric": "Foto de perfil"
   },
   "settings": {
-    "title": "Configuración",
+    "title": "Ajustes",
     "language": {
       "title": "Idioma",
       "label": "Idioma",
@@ -1948,8 +1948,8 @@
     "webhooks": {
       "title": "Webhooks",
       "description": "Recibe notificaciones HTTP POST cuando ocurren eventos en tu CRM.",
-      "add": "Agregar Webhook",
-      "addTitle": "Agregar Webhook",
+      "add": "Añadir webhook",
+      "addTitle": "Añadir webhook",
       "editTitle": "Editar Webhook",
       "noWebhooks": "No hay webhooks configurados aún.",
       "loading": "Cargando webhooks...",
@@ -2018,7 +2018,7 @@
       "description": "Define campos personalizados que aparecen en todos tus contactos. Los campos se muestran en el orden indicado a continuación.",
       "loading": "Cargando campos personalizados...",
       "noFields": "Aún no hay campos personalizados definidos.",
-      "add": "Agregar",
+      "add": "Añadir",
       "moveUp": "Mover {{name}} hacia arriba",
       "moveDown": "Mover {{name}} hacia abajo",
       "retire": "Retirar",
@@ -2034,7 +2034,7 @@
         "description": "Los campos retirados se ocultan en todas partes, pero conservan sus valores. Restaura uno para recuperarlo o elimínalo definitivamente.",
         "restore": "Restaurar",
         "restoreAria": "Restaurar {{name}}",
-        "purge": "Eliminar definitivamente",
+        "purge": "Eliminar permanentemente",
         "purgeAria": "Eliminar definitivamente: {{name}}"
       },
       "purgeDialog": {
@@ -2043,7 +2043,7 @@
         "backupHint": "Considera exportar antes los datos de tu cuenta. Después escribe la clave del campo para confirmar.",
         "confirmLabel": "Escribe {{key}} para confirmar",
         "cancel": "Cancelar",
-        "confirm": "Eliminar definitivamente"
+        "confirm": "Eliminar permanentemente"
       }
     },
     "contactFields": {
@@ -2106,7 +2106,7 @@
       },
       "propose": {
         "title": "Proponer datos",
-        "description": "Deje que la aplicación encuentre cosas que sus datos implican pero aún no dicen. Las sugerencias solo son propuestas: revíselas y acepte cada una antes de que se vuelva definitiva.",
+        "description": "Deja que la aplicación encuentre cosas que tus datos implican pero aún no dicen. Las sugerencias solo son propuestas: revísalas y acepta cada una antes de que se vuelva definitiva.",
         "suggestRelationships": "Sugerir relaciones",
         "suggestingRelationships": "Sugiriendo…",
         "suggestAddresses": "Sugerir direcciones",
@@ -2160,11 +2160,11 @@
         "languages": "Idiomas preferidos",
         "custom_fields": "Campos personalizados"
       },
-      "revealButton": "Revelar campos sensibles",
+      "revealButton": "Activar campos sensibles",
       "revealTitle": "¿Incluir datos sensibles?",
       "revealConfirm": "Algunos de estos campos pueden contener información privada o sensible, como relaciones privadas o campos personalizados. Permanecen excluidos a menos que los incluyas aquí deliberadamente.",
       "revealCancel": "Cancelar",
-      "revealConfirmButton": "Revelar",
+      "revealConfirmButton": "Activar",
       "revealedHint": "Los campos sensibles ahora están disponibles. Seleccionar uno incluirá sus datos privados o sensibles en esta exportación.",
       "exportButton": "Exportar",
       "exporting": "Exportando...",
@@ -2316,7 +2316,7 @@
         "includeExtras": "Incluir llamadas, tareas, regalos y deudas",
         "connect": "Conectar",
         "connecting": "Conectando…",
-        "found": "Se encontró: {{contacts}}, {{activities}} y {{notes}}.",
+        "found": "Se encontraron {{contacts}}, {{activities}} y {{notes}}.",
         "foundContacts_one": "{{count}} contacto",
         "foundContacts_other": "{{count}} contactos",
         "foundContacts_many": "{{count}} contactos",
@@ -2353,7 +2353,7 @@
         "userOption_other": "{{name}} — {{count}} contactos",
         "userOption_many": "{{name}} — {{count}} contactos",
         "start": "Iniciar importación",
-        "fetchFailedHint": "Si Meerkat sigue sin estar disponible, elija «Subir un archivo» e importe en su lugar una copia de su base de datos."
+        "fetchFailedHint": "Si Meerkat sigue sin estar disponible, elige «Subir un archivo» e importa en su lugar una copia de tu base de datos."
       },
       "mode": {
         "label": "Cómo importar desde Meerkat",
@@ -2361,7 +2361,7 @@
         "file": "Subir un archivo"
       },
       "live": {
-        "description": "Conéctese a su servidor Meerkat en funcionamiento y se leerán sus contactos y su historial a través de la API, fotos incluidas. No se escribe nada hasta que revise y confirme.",
+        "description": "Conéctate a tu servidor Meerkat en funcionamiento y se leerán tus contactos y tu historial a través de la API, fotos incluidas. No se escribe nada hasta que revises y confirmes.",
         "urlLabel": "Dirección de Meerkat",
         "urlHelp": "La dirección con la que abre Meerkat, p. ej. https://meerkat.example.com",
         "authMode": "Método de inicio de sesión",
@@ -2384,7 +2384,7 @@
         "found_one": "Se encontró {{count}} contacto.",
         "found_other": "Se encontraron {{count}} contactos.",
         "found_many": "Se encontraron {{count}} contactos.",
-        "estimate": "Leer sus datos debería tardar unos {{minutes}} min."
+        "estimate": "Leer tus datos debería tardar unos {{minutes}} min."
       }
     },
     "mycorrhizalImport": {
@@ -2414,7 +2414,7 @@
     "allCircles": "Todos los Círculos",
     "showRelationships": "Relaciones",
     "showActivities": "Actividades",
-    "noData": "No hay contactos para mostrar. Agrega algunos contactos primero.",
+    "noData": "No hay contactos para mostrar. Añade algunos contactos primero.",
     "legend": {
       "relationships": "Relación",
       "activities": "Actividad Compartida",
@@ -2538,12 +2538,12 @@
   },
   "relationships": {
     "title": "Relaciones",
-    "addRelationship": "Agregar Relación",
+    "addRelationship": "Añadir relación",
     "editRelationship": "Editar Relación",
     "noRelationships": "Aún no hay relaciones",
     "name": "Nombre",
     "type": "Tipo de Relación",
-    "entryMode": "¿Cómo quieres agregar esta relación?",
+    "entryMode": "¿Cómo quieres añadir esta relación?",
     "enterManually": "Ingresar detalles manualmente",
     "linkToContact": "Vincular a contacto existente",
     "selectContact": "Seleccionar contacto",
@@ -2560,7 +2560,7 @@
     "rejectNamed": "Rechazar {{name}}",
     "rejectMessage": "¿Estás seguro de que quieres rechazar esta relación sugerida?",
     "unknownContact": "Contacto desconocido",
-    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revíselas en Ajustes → Datos.",
+    "addressSuggestionsAvailable": "Hay nuevas sugerencias de direcciones — revísalas en Ajustes → Datos.",
     "otherPartyReadOnlyHint": "Para editar los datos de esta persona, abre su página de contacto.",
     "startDate": "Inicio (opcional)",
     "endDate": "Fin (opcional)",
@@ -2790,7 +2790,7 @@
   },
   "assistantActivity": {
     "title": "Actividad del asistente",
-    "description": "Lo que los asistentes de IA conectados mediante MCP han hecho con tu cuenta, de más reciente a más antiguo. Solo se guardan resúmenes enmascarados: recuentos, límites, fechas y nombres de campos, nunca datos de contactos, tokens ni notas. Las entradas se eliminan al terminar el periodo de retención.",
+    "description": "Lo que los asistentes de IA conectados mediante MCP hicieron con tu cuenta, del más reciente al más antiguo. Solo se guardan resúmenes enmascarados: recuentos, límites, fechas y nombres de campos, nunca datos de contacto, tokens ni notas. Las entradas se eliminan al terminar el periodo de retención.",
     "filters": "Filtrar la actividad del asistente",
     "tool": "Herramienta",
     "operation": "Operación",
@@ -2839,7 +2839,7 @@
       "unknown_tool": "La herramienta no existe",
       "not_served": "La herramienta no está disponible para esta credencial",
       "not_found": "No se encontró el elemento",
-      "tool_error": "La herramienta notificó un error",
+      "tool_error": "La herramienta informó de un error",
       "internal_error": "El servidor tuvo un error interno",
       "cancelled": "El cliente canceló la llamada",
       "deadline_exceeded": "La llamada tardó demasiado",
@@ -2887,7 +2887,7 @@
     "columns": {
       "id": "ID",
       "username": "Nombre de usuario",
-      "email": "Email",
+      "email": "Correo electrónico",
       "role": "Rol",
       "created": "Creado",
       "actions": "Acciones"
@@ -2899,7 +2899,7 @@
     "editDialog": {
       "title": "Editar Usuario",
       "username": "Nombre de usuario",
-      "email": "Email",
+      "email": "Correo electrónico",
       "password": "Nueva Contraseña",
       "passwordHint": "Dejar vacío para mantener la contraseña actual",
       "isAdmin": "Administrador"
@@ -2907,7 +2907,7 @@
     "createDialog": {
       "title": "Añadir Usuario",
       "username": "Nombre de usuario",
-      "email": "Email",
+      "email": "Correo electrónico",
       "password": "Contraseña",
       "isAdmin": "Administrador"
     },
@@ -2928,9 +2928,9 @@
     "deleteError": "Error al eliminar el usuario",
     "resetTwoFactorSuccess": "Autenticación de dos factores restablecida para \"{{username}}\"",
     "resetTwoFactorError": "Error al restablecer la autenticación de dos factores",
-    "triggerReminders": "Enviar Emails de Recordatorio",
-    "triggerRemindersSuccess": "Emails de recordatorio enviados exitosamente",
-    "triggerRemindersError": "Error al enviar los emails de recordatorio",
+    "triggerReminders": "Enviar correos de recordatorio",
+    "triggerRemindersSuccess": "Correos de recordatorio enviados exitosamente",
+    "triggerRemindersError": "Error al enviar los correos de recordatorio",
     "deviceGrants": {
       "action": "Dispositivos registrados",
       "title": "Dispositivos registrados de {{username}}",
@@ -3033,7 +3033,7 @@
     "applyDescription": "Crear organizaciones y lugares y añadir miembros. Es idempotente: puede ejecutarlo varias veces sin riesgo.",
     "createEntities": "Crear organizaciones y lugares",
     "addMembers": "Añadir miembros",
-    "noLegacyCircles": "No se encontraron círculos antiguos. Puede que no necesite esta migración.",
+    "noLegacyCircles": "No se encontraron círculos antiguos. Puede que no necesites esta migración.",
     "refresh": "Actualizar",
     "countsPartial_one": "No se pudo cargar el número de contactos de {{count}} círculo; se muestra 0 hasta que reintentes.",
     "countsPartial_other": "No se pudo cargar el número de contactos de {{count}} círculos; se muestran 0 hasta que reintentes.",
@@ -3062,7 +3062,7 @@
       "uri": "URL",
       "email": "Correo",
       "phone": "Teléfono",
-      "enum": "Elección"
+      "enum": "Selección"
     },
     "multi": "Permitir varios valores",
     "multiShort": "Múltiple",
@@ -3071,7 +3071,7 @@
     "selectValue": "Seleccionar valor",
     "booleanValue": "Activado",
     "datetimeFormat": "Formato: 2024-06-01T12:00:00Z",
-    "maxLength": "Longitud máx.",
+    "maxLength": "Longitud máxima",
     "pattern": "Patrón (regex)",
     "patternHint": "p. ej. ^[A-Z]{3}$",
     "min": "Mín",
@@ -3116,7 +3116,7 @@
       "reviewIntro": "Los valores de «{{from}}» se moverán al campo nuevo «{{to}}». El campo antiguo y sus valores no cambian.",
       "mappingTitle": "Correspondencia de valores (opcional)",
       "mappingHint": "Los valores que no incluyas se copian tal cual. Añade una fila para convertir un valor antiguo en otro nuevo.",
-      "oldValue": "Valor antiguo",
+      "oldValue": "Valor anterior",
       "newValue": "Valor nuevo",
       "addMapping": "Añadir correspondencia",
       "removeMapping": "Quitar correspondencia {{number}}",
@@ -3150,8 +3150,8 @@
       "appliedToast_many": "{{count}} de valores migrados a «{{name}}».",
       "appliedToast_other": "{{count}} valores migrados a «{{name}}».",
       "retireOfferBody": "«{{name}}» aún conserva sus valores. Retíralo ahora para ocultarlo o consérvalo como referencia.",
-      "retireOld": "Retirar campo antiguo",
-      "keepOld": "Conservar campo antiguo"
+      "retireOld": "Retirar campo anterior",
+      "keepOld": "Conservar campo anterior"
     }
   },
   "preference": {
@@ -3401,7 +3401,7 @@
     "add": "Añadir",
     "markDiscussed": "Marcar como hablado",
     "markDiscussedNamed": "Marcar {{name}} como tratado",
-    "discussedSection": "Hablados",
+    "discussedSection": "Tratados",
     "discussedOn": "Hablado el {{date}}",
     "empty": "Nada en la agenda todavía. Añade algo para sacar la próxima vez que habléis.",
     "deleteMessage": "¿Eliminar este elemento de la agenda?",
@@ -3425,10 +3425,10 @@
     }
   },
   "attachments": {
-    "title": "Archivos adjuntos",
+    "title": "Adjuntos",
     "description": "Documentos, escaneos y archivos adjuntos a este contacto.",
     "upload": "Subir",
-    "empty": "Sin archivos adjuntos todavía.",
+    "empty": "Aún no hay adjuntos",
     "download": "Descargar",
     "downloadNamed": "Descargar {{name}}",
     "delete": "Eliminar",
@@ -3505,7 +3505,7 @@
     "sources": {
       "birthday": "Cumpleaños",
       "anniversary": "Aniversario",
-      "life_event": "Evento de vida",
+      "life_event": "Acontecimiento vital",
       "obligation": "Compromiso"
     },
     "kinds": {
@@ -3542,7 +3542,7 @@
       "dayClamped": "{{month}} tiene como máximo {{max}} días, así que se borró el día. Elige un día de nuevo.",
       "noDate": "Sin fecha: sin recordatorio",
       "leadTimeDays": "Antelación (días)",
-      "leadTimeDaysHint": "Cuántos días antes recibir el recordatorio, p. ej. 14 para «regalo con dos semanas de antelación»",
+      "leadTimeDaysHint": "Cuántos días antes de la fecha quieres el recordatorio, p. ej. 14 para «regalo dos semanas antes»",
       "leadTimeDisplay_one": "{{count}} día de antelación",
       "leadTimeDisplay_other": "{{count}} días de antelación",
       "leadTimeDisplay_many": "{{count}} días de antelación",
@@ -3562,7 +3562,7 @@
         "invalidLeadTime": "Introduce un número válido de días de antelación.",
         "saveFailed": "No se pudo guardar la ocasión."
       },
-      "dialogHint": "Una regla recurrente, como una tarjeta o un regalo anual. Una ocasión activa crea su propio recordatorio en el plazo indicado."
+      "dialogHint": "Una regla recurrente, como una tarjeta o un regalo anual. Una ocasión activa crea su propio recordatorio con la antelación indicada."
     },
     "cardList": {
       "title": "Lista de tarjetas",
@@ -3578,12 +3578,12 @@
       "summarySkipped_other": "{{count}} destinatarios; {{skipped}} omitidos ({{reasons}})",
       "skippedNoAddress": "sin dirección postal: {{n}}",
       "skippedPrivateAddress": "solo dirección privada: {{n}}",
-      "noRecipients": "Ningún destinatario tiene dirección postal.",
+      "noRecipients": "Ningún destinatario tiene una dirección postal.",
       "noObligations": "Aún no hay ocasiones de tarjeta activas. Añade una desde la página de un contacto."
     },
     "giftShoppingList": {
       "title": "Lista de compras de regalos",
-      "empty": "No se necesitan regalos en este periodo.",
+      "empty": "No hacen falta regalos en este periodo.",
       "status": {
         "needed": "Pendiente",
         "idea": "Idea",
@@ -3611,7 +3611,7 @@
       "noAttendees": "Todavía no hay nadie invitado.",
       "addAttendee": "Añadir",
       "addAttendeeNamed": "Añadir a {{name}}",
-      "removeAttendeeNamed": "Quitar al asistente {{name}}",
+      "removeAttendeeNamed": "Quitar al invitado {{name}}",
       "suggestFromCircles": "Sugerir invitados desde círculos",
       "selectCircles": "Círculos",
       "suggest": "Sugerir",
@@ -3636,7 +3636,7 @@
         "endBeforeStart": "La hora de fin no puede ser anterior a la de inicio.",
         "saveFailed": "No se pudo guardar el evento."
       },
-      "dialogHint": "Un evento puntual que estás planeando. Agrega invitados después de guardar y anota lo que te dijo cada persona."
+      "dialogHint": "Un evento puntual que estás planeando. Añade invitados después de guardar y anota lo que te dijo cada persona."
     },
     "description": "Las ocasiones son las cosas recurrentes que haces por las personas, como una tarjeta o un regalo anual, y eventos puntuales con una lista de invitados. Las obligaciones activas crean recordatorios automáticamente; los recordatorios son el aviso, no una segunda ocasión. Para registrar algo que ya ocurrió, usa Actividades."
   },
@@ -3776,7 +3776,7 @@
         "email": "correo",
         "ntfy": "ntfy",
         "gotify": "Gotify",
-        "push": "push del navegador"
+        "push": "Notificaciones del navegador"
       },
       "ntfy": {
         "enable": "Enviar recordatorios por ntfy",
@@ -4027,7 +4027,7 @@
     "version": {
       "title": "Versión y tiempo de actividad",
       "version": "Versión",
-      "commit": "Confirmación",
+      "commit": "Commit",
       "buildDate": "Fecha de compilación",
       "startedAt": "Iniciado el",
       "uptime": "Tiempo de actividad"
@@ -4344,8 +4344,8 @@
       "validation_min": "{{field}} debe tener al menos {{min}} caracteres",
       "validation_max": "{{field}} debe tener como máximo {{max}} caracteres",
       "validation_phone": "{{field}} debe ser un número de teléfono válido",
-      "validation_birthday": "{{field}} debe tener el formato AAAA-MM-DD (use --MM-DD si se desconoce el año)",
-      "validation_strong_password": "{{field}} es demasiado débil. Use una contraseña más larga (15+ caracteres) o una frase de contraseña (20+ caracteres). Evite contraseñas comunes.",
+      "validation_birthday": "{{field}} debe tener el formato AAAA-MM-DD (usa --MM-DD si se desconoce el año)",
+      "validation_strong_password": "{{field}} es demasiado débil. Usa una contraseña más larga (15+ caracteres) o una frase de contraseña (20+ caracteres). Evita contraseñas comunes.",
       "validation_unique_circles": "{{field}} no puede contener círculos duplicados",
       "validation_no_at_sign": "{{field}} no puede contener el carácter @",
       "validation_url": "{{field}} debe ser una URL válida",
@@ -4377,7 +4377,7 @@
       "meerkat_db_too_many_records": "Esta base de datos tiene más registros de los que admite la importación",
       "meerkat_db_unreadable": "La base de datos no se pudo leer como base de datos de Meerkat",
       "meerkat_fetch_unreachable": "No se pudo acceder a la instancia de Meerkat",
-      "meerkat_fetch_unreadable": "El servidor de Meerkat envió una respuesta que el importador no pudo leer. Revise la URL",
+      "meerkat_fetch_unreadable": "El servidor de Meerkat envió una respuesta que el importador no pudo leer. Revisa la URL",
       "meerkat_file_not_meerkat": "Ese archivo no es una base de datos de Meerkat",
       "meerkat_import_in_progress": "Esta importación ya se está preparando",
       "meerkat_not_prepared": "La base de datos de Meerkat aún no está preparada",
@@ -4748,7 +4748,7 @@
       "import_field_mapping_target_invalid": "Un valor importado solo puede ir a un campo personalizado que se aplique a los contactos",
       "import_field_mapping_unknown_field": "Elige un campo existente para «{{property}}» o elige otra acción.",
       "import_field_mappings_invalid": "{{reason}}",
-      "import_row_date_invalid": "La fila {{row}} tiene una fecha no válida. Use AAAA-MM-DD, o --MM-DD sin año",
+      "import_row_date_invalid": "La fila {{row}} tiene una fecha no válida. Usa AAAA-MM-DD, o --MM-DD sin año",
       "import_file_unreadable": "{{reason}}",
       "integration_request_body_invalid": "{{reason}}",
       "integration_save_failed": "{{reason}}",
@@ -4985,7 +4985,7 @@
       "title": "Fusionar {{name}}",
       "intro": "{{loser}} se eliminará y sus contactos pasarán a {{survivor}}. No se fusiona nada si no lo confirmas aquí.",
       "into": "Fusionar con",
-      "noCandidates": "No hay nada más de este tipo con lo que fusionar.",
+      "noCandidates": "No hay otro elemento de este tipo con el que fusionar.",
       "swap": "Cambiar cuál se conserva",
       "fill": "Copiar también estos datos de {{name}} (la que se conserva no los tiene):",
       "confirm": "Fusionar",
