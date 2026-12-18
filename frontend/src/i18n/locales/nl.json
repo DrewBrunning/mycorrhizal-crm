@@ -375,7 +375,7 @@
     "searchNotesHeader_other": "{{count}} treffers in notities en activiteiten",
     "searchNotesHint": "Ook notities en activiteiten worden doorzocht — kring- en archieffilters gelden daar niet voor.",
     "searchNotesGroup": "Notities",
-    "searchActivitiesGroup": "Activiteiten",
+    "searchActivitiesGroup": "Interacties",
     "searchUnfiled": "Niet gekoppeld",
     "searchResolvedRelation": "Gevonden relatie: {{relation}}",
     "filterByCircle": "Filteren op kring",
@@ -412,8 +412,8 @@
       "url": "https://voorbeeld.nl",
       "handle": "gebruiker@server",
       "language": "nl-NL",
-      "languageHint": "BCP-47-tag, bijv. nl, en-US, de-AT.",
-      "languages": "nl, en-US, de-AT",
+      "languageHint": "BCP-47-tag, bijv. nl, en-US, nl-BE.",
+      "languages": "nl, en-US, nl-BE",
       "pronouns": "hij/hem",
       "pronounsHint": "bijv. hij/hem, zij/haar, hen/hun"
     },
@@ -625,7 +625,7 @@
       }
     },
     "urls": "Websites",
-    "impps": "Chatberichten",
+    "impps": "Chatdiensten",
     "prefix": "Titel (voorvoegsel)",
     "middleName": "Tweede voornaam",
     "suffix": "Achtervoegsel",
@@ -1301,7 +1301,7 @@
     "field_job_title": "Functie",
     "field_role": "Rol",
     "field_gender": "Geslacht",
-    "field_how_we_met": "Hoe we elkaar ontmoetten",
+    "field_how_we_met": "Hoe we elkaar leerden kennen",
     "field_work_information": "Werkgegevens",
     "field_contact_information": "Contactgegevens",
     "merge": "Samenvoegen",
@@ -4881,7 +4881,7 @@
       "organisation": {
         "employee": "Werknemer",
         "owner": "Eigenaar",
-        "contractor": "Aannemer",
+        "contractor": "Opdrachtnemer",
         "volunteer": "Vrijwilliger",
         "member": "Lid",
         "other": "Overig"

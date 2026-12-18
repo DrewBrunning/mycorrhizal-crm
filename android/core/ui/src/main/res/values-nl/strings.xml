@@ -380,11 +380,11 @@
     <string name="contact_item_anniversary">belangrijke datum</string>
     <string name="contact_example_email">naam@voorbeeld.nl</string>
     <string name="contact_email_looks_invalid">Dit lijkt geen e-mailadres. Controleer het even.</string>
-    <string name="contact_example_phone">+31 6 12345678</string>
+    <string name="contact_example_phone">+31 6 1234 5678</string>
     <string name="contact_phone_format_hint">Internationaal formaat aanbevolen.</string>
     <string name="contact_example_online_service">https://… of gebruiker@server</string>
-    <string name="contact_example_url">https://example.com</string>
-    <string name="contact_example_language_tag">nl-BE</string>
+    <string name="contact_example_url">https://voorbeeld.nl</string>
+    <string name="contact_example_language_tag">nl-NL</string>
     <string name="contact_example_languages">nl, en-US, nl-BE</string>
     <string name="contact_language_hint">BCP-47-tag, bijvoorbeeld nl, en-US, nl-BE.</string>
     <string name="contact_example_grammatical_gender_language">de, fr, es</string>
@@ -456,7 +456,7 @@
     <string name="map_empty">Nog geen contacten op de kaart</string>
     <string name="map_empty_body">Voeg coördinaten toe aan het adres van een contact om het hier te zien.</string>
     <string name="contact_address_coordinates">Coördinaten (breedtegraad, lengtegraad)</string>
-    <string name="contact_address_coordinates_hint">Bijvoorbeeld 51.5007, -0.1246</string>
+    <string name="contact_address_coordinates_hint">Bijvoorbeeld 52.3731, 4.8922</string>
     <string name="contact_address_coordinates_invalid">Vul de breedtegraad (-90 tot 90) en lengtegraad (-180 tot 180) in, gescheiden door een komma.</string>
     <string name="contact_address_find_coordinates">Coördinaten opzoeken</string>
     <string name="contact_address_find_coordinates_save_first">Sla dit contact eerst op en zoek daarna de coördinaten op. De adrestekst hoeft niet te worden opgeslagen.</string>
@@ -485,7 +485,7 @@
     </plurals>
     <string name="prep_cadence_on_track">Op schema</string>
     <string name="prep_cadence_next_due">Volgende contactmoment: %1$s</string>
-    <string name="prep_cadence_no_interactions_yet">Nog geen interacties die meetellen — het contactritme begint zodra je er een vastlegt.</string>
+    <string name="prep_cadence_no_interactions_yet">Nog geen meetellende interacties — het contactritme begint zodra je er een vastlegt.</string>
     <string name="prep_agenda_title">Om te bespreken</string>
     <string name="prep_preferences_title">Voorkeuren</string>
     <string name="prep_gift_ideas_title">Cadeau-ideeën</string>
@@ -1290,8 +1290,8 @@
         <item quantity="one">%1$d lid</item>
         <item quantity="other">%1$d leden</item>
     </plurals>
-    <string name="settings_circle_tag_triage">Kringen en tags opschonen</string>
-    <string name="triage_title">Kringen en tags opschonen</string>
+    <string name="settings_circle_tag_triage">Kringen en tags indelen</string>
+    <string name="triage_title">Kringen en tags indelen</string>
     <string name="triage_name">Naam</string>
     <string name="triage_circle">Kring</string>
     <string name="triage_tag">Tag</string>
@@ -1776,8 +1776,8 @@
     <string name="cadence_interval_days">Interval (dagen)</string>
     <string name="cadence_interval_hint">Hoe vaak je contact wilt houden.</string>
     <string name="cadence_interval_required">Vul een positief aantal dagen in.</string>
-    <string name="cadence_qualifying_types">Tellende interacties</string>
-    <string name="cadence_qualifying_hint">Welke soorten interacties dit contactritme resetten. Laat alles uitgevinkt om alle soorten interacties te laten tellen (behalve passieve fotodelingen).</string>
+    <string name="cadence_qualifying_types">Meetellende interacties</string>
+    <string name="cadence_qualifying_hint">Welke soorten interacties dit contactritme resetten. Laat alles uitgevinkt om elk type interactie (behalve passief delen van foto’s) mee te laten tellen.</string>
     <string name="cadence_type_call">Telefoongesprek</string>
     <string name="cadence_type_video_call">Videogesprek</string>
     <string name="cadence_type_visit">Bezoek</string>
@@ -1787,7 +1787,7 @@
     <string name="cadence_type_shared_activity">Gezamenlijke activiteit</string>
     <string name="cadence_no_policy">Nog geen contactritme</string>
     <string name="cadence_no_policy_body">Stel in hoe vaak je contact wilt houden met dit contact.</string>
-    <string name="cadence_no_interactions_yet">Nog geen tellende interacties — het contactritme begint zodra je er een vastlegt.</string>
+    <string name="cadence_no_interactions_yet">Nog geen meetellende interacties — het contactritme begint zodra je er een vastlegt.</string>
     <string name="cadence_on_track">Op schema</string>
     <plurals name="cadence_overdue_by">
         <item quantity="one">%1$d dag te laat</item>
@@ -2868,7 +2868,7 @@
     <string name="related_relation_colleague">Collega</string>
     <string name="related_relation_contact">Contact</string>
     <string name="related_relation_crush">Verliefdheid</string>
-    <string name="related_relation_date">Date</string>
+    <string name="related_relation_date">Datum</string>
     <string name="related_relation_emergency">Noodcontact</string>
     <string name="related_relation_friend">Vriend(in)</string>
     <string name="related_relation_kin">Familielid</string>
@@ -3037,14 +3037,14 @@
         <item quantity="other">%1$d stappen verwijderd in je relatiegrafiek</item>
     </plurals>
     <string name="score_reason_closeness_unknown">Niet met jou verbonden in de relatiegrafiek, dus de nabijheid is onbekend</string>
-    <string name="score_reason_recency_none">Nog geen geldig contactmoment vastgelegd</string>
+    <string name="score_reason_recency_none">Nog geen meetellend contactmoment vastgelegd</string>
     <plurals name="score_reason_recency_days">
-        <item quantity="one">Laatste geldige contactmoment %1$d dag geleden (doel: %2$s)</item>
-        <item quantity="other">Laatste geldige contactmoment %1$d dagen geleden (doel: %2$s)</item>
+        <item quantity="one">Laatste meetellende contactmoment %1$d dag geleden (doel: %2$s)</item>
+        <item quantity="other">Laatste meetellende contactmoment %1$d dagen geleden (doel: %2$s)</item>
     </plurals>
     <plurals name="score_reason_frequency_count">
-        <item quantity="one">%1$d geldig contactmoment in %2$s (bij dit contactritme ongeveer %3$s verwacht)</item>
-        <item quantity="other">%1$d geldige contactmomenten in %2$s (bij dit contactritme ongeveer %3$s verwacht)</item>
+        <item quantity="one">%1$d meetellend contactmoment in %2$s (bij dit contactritme ongeveer %3$s verwacht)</item>
+        <item quantity="other">%1$d meetellende contactmomenten in %2$s (bij dit contactritme ongeveer %3$s verwacht)</item>
     </plurals>
     <string name="score_reason_reach_out_pending">Er staat een onbeoordeelde suggestie om contact op te nemen voor dit contact</string>
     <string name="score_reason_reach_out_none">Geen openstaande suggestie om contact op te nemen</string>
@@ -3521,7 +3521,7 @@
     <string name="error_reason_household_type_invalid">type moet een van family_unit, roommates, other zijn</string>
     <string name="error_reason_import_csv_not_text">Dit bestand is geen CSV-bestand met platte tekst. Exporteer het opnieuw als CSV (UTF-8) en probeer het nog eens.</string>
     <string name="error_reason_import_disk_space_low">onvoldoende schijfruimte om %1$s contacten te importeren: %2$s</string>
-    <string name="error_reason_import_field_mapping_target_invalid">Een geïmporteerde waarde kan alleen in een eigen veld dat voor contacten geldt</string>
+    <string name="error_reason_import_field_mapping_target_invalid">Een geïmporteerde waarde kan alleen in een eigen veld voor contacten komen</string>
     <string name="error_reason_import_field_mapping_unknown_field">Kies een bestaand veld voor “%1$s”, of kies een andere actie.</string>
     <string name="error_reason_import_field_mappings_invalid">%1$s</string>
     <string name="error_reason_import_row_date_invalid">Een datum is ongeldig (rij %1$d). Gebruik JJJJ-MM-DD, of \u002D\u002DMM-DD zonder jaar</string>
@@ -3535,7 +3535,7 @@
     <string name="error_reason_occasion_event_circles_required">circle_ids is verplicht</string>
     <string name="error_reason_occasion_event_end_before_start">De eindtijd van een evenement kan niet voor de starttijd liggen</string>
     <string name="error_reason_occasion_event_time_invalid">from en to moeten RFC 3339-tijdstempels zijn</string>
-    <string name="error_reason_occasion_kind_invalid">kind mag geen besturingstekens bevatten</string>
+    <string name="error_reason_occasion_kind_invalid">kind mag geen stuurtekens bevatten</string>
     <string name="error_reason_photo_fetch_failed">Afbeelding ophalen via de URL is mislukt</string>
     <string name="error_reason_photo_file_too_large">Bestand te groot. De maximale grootte is %1$sMB</string>
     <string name="error_reason_photo_invalid_path">Ongeldig fotopad</string>
@@ -3734,7 +3734,7 @@
     <string name="contact_entity_links_entity_required">Kies een organisatie, plaats of huisdier, of typ een naam om er een aan te maken.</string>
     <string name="contact_entity_links_role">Rol</string>
     <string name="contact_entity_links_role_label">Roldetail (optioneel)</string>
-    <string name="contact_entity_links_primary_help">Primair (getoond op de kaart van dit contact)</string>
+    <string name="contact_entity_links_primary_help">Primair (getoond op de contactkaart van dit contact)</string>
     <string name="contact_entity_links_year_invalid">Vul jaren in als vier cijfers, waarbij het eind niet voor het begin ligt.</string>
     <string name="contact_entity_links_projected_from">van %1$s</string>
     <string name="contact_entity_links_projected_from_unknown">van een gekoppelde organisatie of plaats</string>
