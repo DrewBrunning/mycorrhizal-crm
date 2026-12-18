@@ -31,6 +31,22 @@ import (
 // services.MintOIDCNativeExchangeCode and OIDCNativeExchangeHandler.
 const androidOIDCScheme = "mycorrhizal"
 
+// Native OIDC client values accepted by /auth/oidc/login?client=… (issue
+// #3840). "android" is the original value and stays unchanged; "native" is the
+// documented generic value for any other native client (e.g. an iOS
+// ASWebAuthenticationSession app). Both follow the identical state/PKCE-bound
+// exchange-code flow and return to the same fixed mycorrhizal://oidc/callback.
+const (
+	oidcClientAndroid = "android"
+	oidcClientNative  = "native"
+)
+
+// isNativeOIDCClient reports whether v names a native client flow. Anything
+// else (including an unknown value) keeps the default web cookie flow.
+func isNativeOIDCClient(v string) bool {
+	return v == oidcClientAndroid || v == oidcClientNative
+}
+
 // oidcCallbackPath is the path every OIDC handshake cookie is scoped to. Kept
 // as one constant so the new native-PKCE cookies (#965) cannot drift from the
 // IdP handshake cookies they sit beside.
@@ -131,7 +147,7 @@ func OIDCLoginHandler(provider *services.OIDCProvider, cfg *config.Config) gin.H
 		// so an attacker cannot force a redirect they control by appending
 		// client=android to a callback URL they cannot otherwise
 		// authenticate.
-		if c.Query("client") == "android" {
+		if client := c.Query("client"); isNativeOIDCClient(client) {
 			// Issue #965: fail closed unless the app supplied its own state
 			// nonce and an S256 PKCE challenge. The exchange code the callback
 			// returns is only redeemable with the matching code verifier, so a
@@ -154,7 +170,7 @@ func OIDCLoginHandler(provider *services.OIDCProvider, cfg *config.Config) gin.H
 			// Issue #605: these cookies follow cfg.CookieSecure via the shared
 			// helper, so a plain-HTTP deployment (COOKIE_SECURE=false) does not
 			// have its browser reject them.
-			setOIDCCookie(c, cfg, "oidc_client", "android", oidcCallbackPath, 600)
+			setOIDCCookie(c, cfg, "oidc_client", client, oidcCallbackPath, 600)
 			setOIDCCookie(c, cfg, oidcAppStateCookie, appState, oidcCallbackPath, 600)
 			setOIDCCookie(c, cfg, oidcAppChallengeCookie, codeChallenge, oidcCallbackPath, 600)
 		}
@@ -174,7 +190,7 @@ func OIDCCallbackHandler(provider *services.OIDCProvider, cfg *config.Config) gi
 		// deep link for this flow only — the default flow keeps its exact
 		// httpOnly-cookie + "/" behavior.
 		android := false
-		if client, err := c.Cookie("oidc_client"); err == nil && client == "android" {
+		if client, err := c.Cookie("oidc_client"); err == nil && isNativeOIDCClient(client) {
 			android = true
 		}
 

@@ -464,7 +464,8 @@ paths:
       description: >
         Only registered when OIDC_ENABLED=true. Sets three httpOnly cookies
         (oidc_state, oidc_nonce, oidc_pkce) and 302-redirects to the
-        provider's authorization endpoint. With ?client=android, also sets an
+        provider's authorization endpoint. With ?client=android or ?client=native (the generic value for any native
+        client, e.g. an iOS ASWebAuthenticationSession app; issue #3840), also sets an
         oidc_client cookie plus the native-PKCE cookies (oidc_app_state,
         oidc_app_challenge) so the callback returns a short-lived, PKCE-bound
         exchange code to the native app's deep link instead of the web SPA
@@ -475,13 +476,13 @@ paths:
       parameters:
         - name: client
           in: query
-          schema: { type: string, enum: [android], description: "When present and equal to android, the callback delivers a short-lived, PKCE-bound exchange code via the mycorrhizal://oidc/callback deep link." }
+          schema: { type: string, enum: [android, native], description: "When android or native (the generic value for non-Android native clients such as iOS), the callback delivers a short-lived, PKCE-bound exchange code via the fixed mycorrhizal://oidc/callback deep link; the app must register the mycorrhizal scheme (ASWebAuthenticationSession callbackURLScheme on iOS). Any other value keeps the web cookie flow." }
         - name: state
           in: query
-          schema: { type: string, description: "Required with client=android. The app's own CSRF state nonce, echoed in the deep link and verified by the app before it redeems the code." }
+          schema: { type: string, description: "Required with client=android or native. The app's own CSRF state nonce, echoed in the deep link and verified by the app before it redeems the code." }
         - name: code_challenge
           in: query
-          schema: { type: string, description: "Required with client=android. The app's PKCE S256 code challenge; the exchange code is bound to it." }
+          schema: { type: string, description: "Required with client=android or native. The app's PKCE S256 code challenge; the exchange code is bound to it." }
         - name: code_challenge_method
           in: query
           schema: { type: string, enum: [S256], default: S256, description: "Only S256 is accepted." }
@@ -508,7 +509,7 @@ paths:
         Only registered when OIDC_ENABLED=true. Exchanges the code, verifies
         the ID token, provisions/finds the user and 302-redirects to / (or to
         /login?error=… on any failure), setting the auth_token and id_token
-        cookies on success. When the flow was started with ?client=android
+        cookies on success. When the flow was started with ?client=android or ?client=native
         (oidc_client cookie), success instead redirects to
         mycorrhizal://oidc/callback?code=…&state=…&language=…&date_format=…
         and sets no cookies: the code is a short-lived, single-purpose,

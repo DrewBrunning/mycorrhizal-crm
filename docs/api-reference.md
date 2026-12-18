@@ -72,6 +72,8 @@ Every request and response carries an `X-Request-ID` header created by the middl
 
 ### Auth
 
+Building a native or third-party client (including iOS)? See [Third-party clients](development/third-party-clients.html). The OIDC login accepts `client=android` or the generic `client=native`: the app supplies its own `state` and an S256 `code_challenge`, the browser returns to the fixed `mycorrhizal://oidc/callback` deep link with a PKCE-bound exchange code, and the app redeems it at `POST /auth/oidc/native/exchange`.
+
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/register` | Create a new user account |
