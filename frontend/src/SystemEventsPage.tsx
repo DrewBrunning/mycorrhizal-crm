@@ -238,7 +238,7 @@ export default function SystemEventsPage() {
         <Paper sx={{ p: 1.5, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
           <HubIcon fontSize="small" color="action" />
           <Typography variant="body2">
-            {t('systemEvents.errorsBanner', { n: filters.ids.length })}
+            {t('systemEvents.errorsBanner', { count: filters.ids.length })}
           </Typography>
         </Paper>
       )}

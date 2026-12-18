@@ -162,7 +162,8 @@
       "completed": "completato"
     },
     "cadence": {
-      "every": "Ogni {{days}} giorni",
+      "every_one": "Ogni giorno",
+      "every_other": "Ogni {{days}} giorni",
       "qualifying": "Conta per la cadenza"
     },
     "gift": {
@@ -173,7 +174,8 @@
     },
     "occasion": {
       "anchor": "ogni anno il {{date}}",
-      "lead": "promemoria {{days}} giorni prima",
+      "lead_one": "promemoria {{days}} giorno prima",
+      "lead_other": "promemoria {{days}} giorni prima",
       "inactive": "non attivo"
     },
     "value": {
