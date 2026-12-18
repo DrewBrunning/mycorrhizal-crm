@@ -355,7 +355,7 @@ func docsServedTools(t *testing.T) map[string]string {
 	return out
 }
 
-var e2eReadTools = []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown"}
+var e2eReadTools = []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown", "list_contacts"}
 
 func TestMCPE2E_SDKClient(t *testing.T) {
 	e := newE2EEnv(t)
@@ -371,8 +371,8 @@ func TestMCPE2E_SDKClient(t *testing.T) {
 			listed[tool.Name] = tool
 		}
 		documented := docsServedTools(t)
-		require.Len(t, documented, 13, "docs/mcp.md must document the 13 served tools")
-		require.Len(t, listed, 13)
+		require.Len(t, documented, 14, "docs/mcp.md must document the 14 served tools")
+		require.Len(t, listed, 14)
 		for name, kind := range documented {
 			tool, ok := listed[name]
 			require.Truef(t, ok, "documented tool %s is not listed", name)
@@ -441,6 +441,7 @@ func TestMCPE2E_SDKClient(t *testing.T) {
 		e.ok(ro, &e.userA, "list_timeline", map[string]any{"contact_id": sens.ID})
 		e.ok(ro, &e.userA, "run_cadence_report", map[string]any{})
 		e.ok(ro, &e.userA, "export_contact_markdown", map[string]any{"id": sens.ID})
+		e.ok(ro, &e.userA, "list_contacts", map[string]any{})
 
 		// mcp-only: every write tool is refused with the documented reason and
 		// nothing is written.
@@ -619,7 +620,7 @@ func TestMCPE2E_SDKClient(t *testing.T) {
 
 	t.Run("7 sensitivity: default never leaks, include_sensitive opt-in, export never secret", func(t *testing.T) {
 		canaries := []string{e2ePrivateCanary, e2eSecretCanary, e2eSecretPref, e2ePrivatePref}
-		for _, name := range []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown"} {
+		for _, name := range []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown", "list_contacts"} {
 			args := map[string]any{}
 			switch name {
 			case "search_contacts":
@@ -695,6 +696,10 @@ func TestMCPE2E_SDKClient(t *testing.T) {
 			for _, section := range []string{"contacts", "notes", "activities"} {
 				assert.Emptyf(t, s.structured[section], "B's search %q must not see A's %s", q, section)
 			}
+		}
+		list := e.ok(b, &e.userB, "list_contacts", map[string]any{"include_archived": true})
+		for _, it := range list.structured["contacts"].([]any) {
+			assert.NotEqual(t, float64(aContact), it.(map[string]any)["id"], "B's list must not contain A's contact")
 		}
 		cad := e.ok(b, &e.userB, "run_cadence_report", map[string]any{})
 		assert.Equal(t, int64(0), e2eInt(t, cad.structured, "total"))

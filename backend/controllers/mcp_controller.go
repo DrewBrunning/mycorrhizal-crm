@@ -33,7 +33,10 @@ const (
 	mcpTimelineDefaultLimit = 25
 	mcpTimelineMaxLimit     = 100
 	mcpCadenceDefaultLimit  = 25
-	mcpCadenceMaxLimit      = 100
+	// list_contacts pages the slim ContactSummary list (issue #3838).
+	mcpListContactsDefaultLimit = 25
+	mcpListContactsMaxLimit     = 100
+	mcpCadenceMaxLimit          = 100
 	// mcpMaxOffset bounds offset pagination: the timeline composer is
 	// cursor-based, so an offset is served by composing offset+limit rows
 	// and slicing.
@@ -102,6 +105,25 @@ type mcpRunCadenceReportInput struct {
 	Limit            int  `json:"limit,omitempty" audit:"count" jsonschema:"results per page; default 25, max 100 (larger values are clamped)"`
 	Offset           int  `json:"offset,omitempty" audit:"count" jsonschema:"results to skip; default 0"`
 	IncludeSensitive bool `json:"include_sensitive,omitempty" audit:"flag" jsonschema:"accepted for interface uniformity; this report carries no sensitivity-tiered fields"`
+}
+
+// mcpListContactsInput is the list_contacts input. Contact rows carry no
+// sensitivity tier, so include_sensitive is accepted for interface uniformity
+// only, exactly like run_cadence_report. cursor is an opaque token and is
+// untagged, so the call history records its name but never its value.
+type mcpListContactsInput struct {
+	Limit            int    `json:"limit,omitempty" audit:"count" jsonschema:"contacts per page; default 25, max 100 (larger values are clamped)"`
+	Cursor           string `json:"cursor,omitempty" jsonschema:"opaque next_cursor from the previous page; omit for the first page"`
+	IncludeArchived  bool   `json:"include_archived,omitempty" audit:"flag" jsonschema:"also list archived contacts; default false"`
+	IncludeSensitive bool   `json:"include_sensitive,omitempty" audit:"flag" jsonschema:"accepted for interface uniformity; contacts carry no sensitivity tier and the summary has no private/secret fields"`
+}
+
+// mcpListContactsResult is the list_contacts output: the REST list's contacts,
+// next_cursor and limit keys (sync metadata is a REST sync concern).
+type mcpListContactsResult struct {
+	Contacts   []models.ContactSummary `json:"contacts"`
+	NextCursor string                  `json:"next_cursor"`
+	Limit      int                     `json:"limit"`
 }
 
 // mcpToolError is a tool-level failure: reported to the client as an

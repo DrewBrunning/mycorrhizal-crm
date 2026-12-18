@@ -103,7 +103,7 @@ func TestMCPRegistry_CorrespondsToOpenAPI(t *testing.T) {
 }
 
 func TestMCPRegistry_ServedSet(t *testing.T) {
-	assert.Equal(t, []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown",
+	assert.Equal(t, []string{"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown", "list_contacts",
 		"create_contact", "update_contact", "favourite_contact", "unfavourite_contact",
 		"create_note", "update_note", "create_activity", "update_activity"},
 		mcpServedToolNames(mcpToolRegistry()))
@@ -112,7 +112,7 @@ func TestMCPRegistry_ServedSet(t *testing.T) {
 		names = append(names, s.Name)
 	}
 	assert.Equal(t, []string{
-		"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown",
+		"search_contacts", "get_contact", "list_timeline", "run_cadence_report", "export_contact_markdown", "list_contacts",
 		"create_contact", "update_contact", "favourite_contact", "unfavourite_contact",
 		"create_note", "update_note", "create_activity", "update_activity",
 	}, names)
@@ -238,6 +238,11 @@ type fakeMCPServices struct {
 	mdPrivate bool
 	write     fakeContactWrites
 	noteWrite fakeNoteActivityWrites
+
+	listContacts struct {
+		includeArchived bool
+		limit           int
+	}
 }
 
 func (f *fakeMCPServices) rec(name string, uid uint) {
@@ -291,6 +296,15 @@ func (f *fakeMCPServices) ExportContactMarkdown(uid uint, _ *models.Contact, _ s
 		return nil, f.failWith
 	}
 	return &services.ContactMarkdownExport{Markdown: "# Fake\n"}, nil
+}
+
+func (f *fakeMCPServices) ListContacts(uid uint, includeArchived bool, _ *Cursor, limit int) ([]models.ContactSummary, string, error) {
+	f.rec("ListContacts", uid)
+	f.listContacts.includeArchived, f.listContacts.limit = includeArchived, limit
+	if f.failWith != nil {
+		return nil, "", f.failWith
+	}
+	return []models.ContactSummary{}, "", nil
 }
 
 func mcpSpecByName(t *testing.T, name string) ToolSpec {

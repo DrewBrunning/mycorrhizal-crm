@@ -121,6 +121,11 @@ type MCPServices interface {
 	// renderer. Its signature cannot express the secret tier (issue #3154).
 	ExportContactMarkdown(userID uint, contact *models.Contact, photoDir string, includePrivate bool) (*services.ContactMarkdownExport, error)
 
+	// ListContacts is one page of the slim contact list in the REST default
+	// (updated_at, id) order, newest first, scoped by userID. next is "" on the
+	// last page.
+	ListContacts(userID uint, includeArchived bool, cursor *Cursor, limit int) (items []models.ContactSummary, next string, err error)
+
 	// Contact write tools (issue #3352). Each calls the shared write service
 	// the REST controller also calls; every one is scoped by userID.
 	CreateContact(ctx context.Context, userID uint, cfg config.Config, in models.ContactRecordInput) (*models.Contact, *apperrors.AppError)
@@ -431,6 +436,16 @@ func mcpToolRegistry() []ToolSpec {
 			Output:         reflect.TypeFor[mcpMarkdownText](),
 			Served:         true,
 		}, invokeExportContactMarkdown),
+		newMCPToolSpec(ToolSpec{
+			Name:           "list_contacts",
+			Description:    "A page of the user's contacts as slim summaries — id, uid, names, primary email and phone, organisation, archived and favourite, never the full record (same as GET /contacts). Most recently changed first; pass next_cursor back as cursor for the next page. Archived contacts are left out unless include_archived is true. Use get_contact for one person's full record.",
+			Kind:           MCPToolRead,
+			Operations:     op("listContacts", "GET", "/contacts"),
+			RequiredScopes: mcpScopesRead,
+			Sensitivity:    MCPSensitivityNone,
+			Output:         reflect.TypeFor[mcpListContactsResult](),
+			Served:         true,
+		}, invokeListContacts),
 
 		// Planned write tools (ADR 0047 section 1). Not served until the
 		// write phases complete.
@@ -593,6 +608,26 @@ func invokeRunCadenceReport(_ context.Context, env MCPToolEnv, in mcpRunCadenceR
 	return mcpJSONObject{"overdue": page, "total": len(overdue), "limit": limit, "offset": offset}, nil
 }
 
+func invokeListContacts(_ context.Context, env MCPToolEnv, in mcpListContactsInput) (any, *MCPToolError) {
+	var cursor *Cursor
+	if in.Cursor != "" {
+		cur, err := DecodeCursor(in.Cursor)
+		if err != nil {
+			return nil, mcpInvalidf("cursor is not valid; pass the next_cursor value from the previous page")
+		}
+		if _, ok := parseCursorID(cur); !ok {
+			return nil, mcpInvalidf("cursor is not valid; pass the next_cursor value from the previous page")
+		}
+		cursor = cur
+	}
+	limit := mcpClampLimit(in.Limit, mcpListContactsDefaultLimit, mcpListContactsMaxLimit)
+	items, next, err := env.Services.ListContacts(env.UserID, in.IncludeArchived, cursor, limit)
+	if err != nil {
+		return nil, mcpErrorf("failed to list contacts")
+	}
+	return mcpListContactsResult{Contacts: items, NextCursor: next, Limit: limit}, nil
+}
+
 // mcpJSONObject is a generic JSON-object tool result (gin.H-equivalent, so
 // the serialised bytes are unchanged from the pre-registry handlers).
 type mcpJSONObject = map[string]any
@@ -632,4 +667,34 @@ func (s dbMCPServices) OverdueCadences(userID uint, now time.Time) ([]services.O
 
 func (s dbMCPServices) ExportContactMarkdown(userID uint, contact *models.Contact, photoDir string, includePrivate bool) (*services.ContactMarkdownExport, error) {
 	return services.BuildContactMarkdownForMCP(s.db, userID, contact, photoDir, includePrivate)
+}
+
+// ListContacts runs the same filter, order and cursor helpers as GetContacts
+// (default sort, no ?since= feed) and scopes by user_id in the query.
+func (s dbMCPServices) ListContacts(userID uint, includeArchived bool, cursor *Cursor, limit int) ([]models.ContactSummary, string, error) {
+	query := applyContactBaseFilters(
+		s.db.Model(&models.Contact{}).Where("user_id = ?", userID).Select(contactListColumns),
+		userID,
+		contactListFilters{includeArchived: includeArchived},
+	)
+	if cursor != nil {
+		id, _ := parseCursorID(cursor) // validated by the caller
+		pred, t, idv := cursorPredicate("contacts", cursor, id, true)
+		query = query.Where(pred, t, idv)
+	}
+	var contacts []models.Contact
+	if err := cursorOrderBy(query, "contacts", true).Limit(limit + 1).Find(&contacts).Error; err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(contacts) > limit {
+		contacts = contacts[:limit]
+		last := contacts[len(contacts)-1]
+		next = EncodeCursor(last.UpdatedAt, last.ID)
+	}
+	items := make([]models.ContactSummary, len(contacts))
+	for i := range contacts {
+		items[i] = models.NewContactSummary(&contacts[i])
+	}
+	return items, next, nil
 }
