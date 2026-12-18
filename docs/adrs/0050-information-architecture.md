@@ -5,7 +5,7 @@
 - **Decides:** issue #3146 (evaluate the information architecture from the content we actually
   capture). This ADR is the written evaluation and recommendation. It changes no code, route, API or
   locale string. The follow-up tickets it implies are listed under [Follow-ups](#follow-ups).
-- **Related:** #3149 (Households vs Circles; owns the data-model call, see §4), #3355 / #3356 (the
+- **Related:** #3149 (Households vs Circles; its data-model call is ADR 0051, see §4), #3355 / #3356 (the
   provisional Daily / Explore / Plan & groups / Manage labels), #3835 (saved contact-list views),
   #3048 (shell chrome and the `ContactsPage` header, out of scope here), ADR 0029 (deep links and
   route stability), ADR 0039 (circle metadata and timeline), ADR 0041 (CardDAV scope by circle),
@@ -128,17 +128,19 @@ is already true.
 **IA decision:** present Circles, Tags and Households under **one "Groups" destination** with three
 tabs. The web already does this for Circles and Tags (`/circles?tab=tags`); Households joins it.
 
-**Data decision is #3149's, not this ADR's.** This ADR neither makes nor blocks a merge of the models.
-What the IA evidence says, for #3149 to weigh:
+**Data decision (settled by [ADR 0051](0051-households-stay-separate-and-address-write-through.md),
+issue #3149): keep two models.** Households and Circles stay separate tables and API resources; the
+tabs are the whole IA change, not a step towards a merged list. The deciding evidence:
 
-- The two concepts carry different semantics that a single label would hide: circles have standing
+- The two concepts carry different semantics that one label would hide: circles have standing
   shares (ADR 0042), CardDAV sync scope (ADR 0041) and an aggregate timeline (ADR 0039); households
-  have co-residence roles with `since`/`until`, a shared address, ambient cadence and a gift list.
-  Sharing or sync-scoping "the people I live with" is not an obvious meaning of a household.
+  have co-residence roles with `since`/`until`, a typed shared address, ambient cadence and a gift
+  list, and never leave the instance by themselves.
 - Unifying the *navigation* removes the confusion recorded in #2181 (two near-synonymous
   destinations) without touching either model.
-- If #3149 later merges the models, the tabs become a `kind` filter on one list and nothing in this
-  ADR's structure changes.
+- A model merge would be a MAINT-02 break (v2.0.0) across four API resources, the account bundle,
+  import, MCP, deep links and both clients, for a benefit the tabs already deliver. Nothing in this
+  ADR depends on a merge, so no v2.0.0 ticket is filed for one.
 
 Routes `/circles`, `/tags` (a redirect to `/circles?tab=tags`) and `/households` are kept (ADR 0029 deep links name
 `circles/{id}`, `tags/{id}`, `households/{id}`).
@@ -210,7 +212,7 @@ it:
   landmark** (`App.test.tsx` and the e2e landmark tests count one).
 - Locale cost: new strings are needed in every file under `frontend/src/i18n/locales` (`de`, `en`,
   `es`, `fr`, `it`, `nl`) and the Android string resources; each ticket lists the keys.
-- If #3149 merges the data models, only the Groups tab content changes.
+- Households and Circles stay separate models (ADR 0051), so the Groups tabs are permanent and the Groups label is final.
 
 ## Rejected alternatives
 
@@ -227,5 +229,8 @@ it:
 - [#3846](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3846) — Entities drawer entry (v1.10.0)
 - [#3847](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3847) — web drawer restructure (v2.0.0)
 - [#3848](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3848) — Android drawer restructure (v2.0.0)
+
+The household data-model decision and the apply-address write-through rule are ADR 0051; its
+implementation tickets are all additive (v1.10.0) and none changes a destination or route.
 
 #3835 proceeds after the switcher's header slot is fixed and needs no other change.

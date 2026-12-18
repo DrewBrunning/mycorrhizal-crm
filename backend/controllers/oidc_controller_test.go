@@ -1215,3 +1215,114 @@ func TestOIDCCallbackHandler_TrustProviderMFA_StillRefusesEmailLink(t *testing.T
 	require.NoError(t, db.First(&reloaded, victim.ID).Error)
 	assert.Nil(t, reloaded.OIDCSubject)
 }
+
+// Issue #3840: client=native is the documented generic native-client value
+// (iOS ASWebAuthenticationSession and any other third-party client). It
+// follows the same state/PKCE-bound deep-link flow as client=android, which
+// stays unchanged.
+func TestOIDCLoginHandler_NativeClientSetsBindingCookies(t *testing.T) {
+	provider := newFakeOIDCProviderForLogout(t, "")
+	cfg := &config.Config{CookieDomain: "", CookieSecure: false}
+
+	_, router := setupRouter(t)
+	router.GET("/login", OIDCLoginHandler(provider, cfg))
+
+	req, _ := http.NewRequest("GET",
+		"/login?client=native&state=app-state&code_challenge=app-challenge", nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusFound, w.Code)
+	cookies := w.Result().Cookies()
+	clientCookie := findCookie(cookies, "oidc_client")
+	require.NotNil(t, clientCookie, "client=native must set the oidc_client cookie")
+	assert.Equal(t, "native", clientCookie.Value)
+	require.NotNil(t, findCookie(cookies, oidcAppStateCookie))
+	require.NotNil(t, findCookie(cookies, oidcAppChallengeCookie))
+
+	loc, err := url.Parse(w.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Empty(t, loc.Query().Get("client"), "the client marker must not be forwarded to the provider")
+}
+
+func TestOIDCLoginHandler_NativeClientRequiresBindingAndS256(t *testing.T) {
+	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs: OIDC login: native client without native state/PKCE binding")
+	provider := newFakeOIDCProviderForLogout(t, "")
+	cfg := &config.Config{CookieDomain: "", CookieSecure: false}
+
+	_, router := setupRouter(t)
+	router.GET("/login", OIDCLoginHandler(provider, cfg))
+
+	for name, target := range map[string]string{
+		"no binding":      "/login?client=native",
+		"no state":        "/login?client=native&code_challenge=c",
+		"no challenge":    "/login?client=native&state=s",
+		"plain challenge": "/login?client=native&state=s&code_challenge=c&code_challenge_method=plain",
+	} {
+		t.Run(name, func(t *testing.T) {
+			req, _ := http.NewRequest("GET", target, nil)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+
+			loc, err := url.Parse(w.Header().Get("Location"))
+			require.NoError(t, err)
+			assert.Equal(t, "mycorrhizal", loc.Scheme)
+			assert.Equal(t, "oidc_error", loc.Query().Get("error"))
+			assert.Nil(t, findCookie(w.Result().Cookies(), "oidc_client"))
+		})
+	}
+}
+
+func TestOIDCCallbackHandler_NativeSuccessDeepLinkAndMissingBinding(t *testing.T) {
+	logtest.AllowWarnings(t, "the path under test (or its test config) legitimately logs: OIDC callback: android flow missing native state/PKCE binding")
+	idp := newFakeCallbackIDP(t, "test-client")
+	idp.IDTokenClaims["nonce"] = "matching-nonce"
+	idp.IDTokenClaims["sub"] = "native-subject"
+	provider, cfg := newCallbackTestSetup(t, idp)
+
+	db, router := setupRouter(t)
+	router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+
+	subject := "native-subject"
+	providerURL := idp.Server.URL
+	require.NoError(t, db.Create(&models.User{
+		Username: "native-linked", Email: "native-linked@example.com",
+		OIDCSubject: &subject, OIDCProvider: &providerURL,
+	}).Error)
+
+	// Success: deep link with code + the app's state, and no cookies.
+	cookies := androidCookieSet("good-state", "matching-nonce", "good-pkce")
+	cookies["oidc_client"] = "native"
+	req := callbackRequest(cookies, url.Values{"state": {"good-state"}, "code": {"auth-code"}})
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	loc, err := url.Parse(w.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Equal(t, "mycorrhizal", loc.Scheme)
+	assert.Equal(t, "/callback", loc.Path)
+	assert.NotEmpty(t, loc.Query().Get("code"))
+	assert.Equal(t, "app-state", loc.Query().Get("state"))
+	assert.Nil(t, findCookie(w.Result().Cookies(), "auth_token"))
+
+	// Missing app binding fails closed to the deep-link error target.
+	req = callbackRequest(
+		map[string]string{"oidc_state": "s", "oidc_nonce": "n", "oidc_pkce": "p", "oidc_client": "native"},
+		url.Values{"state": {"s"}, "code": {"c"}})
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	loc, err = url.Parse(w.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Equal(t, "mycorrhizal", loc.Scheme)
+	assert.Equal(t, "oidc_error", loc.Query().Get("error"))
+}
+
+// An unknown oidc_client value must not be treated as native.
+func TestOIDCLoginHandler_UnknownClientValueStaysWeb(t *testing.T) {
+	provider := newFakeOIDCProviderForLogout(t, "")
+	_, router := setupRouter(t)
+	router.GET("/login", OIDCLoginHandler(provider, &config.Config{}))
+	req, _ := http.NewRequest("GET", "/login?client=ios&state=s&code_challenge=c", nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	assert.Nil(t, findCookie(w.Result().Cookies(), "oidc_client"))
+}
