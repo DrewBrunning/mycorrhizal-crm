@@ -186,10 +186,10 @@ hidden there (call/SMS logging on web).
 | Account | Server/session info and servers (Android only), your contact, change password, two-factor, passkeys, DAV password policy, active sessions, API tokens, delete account | DAV password, sessions, your contact, delete account |
 | Appearance | Language, date format, time format, colour theme | — |
 | Privacy & security | Biometric device grants, assistant (MCP) activity; app lock and screenshot privacy (Android only) | — |
-| Contacts & fields | Field visibility, custom field definitions, **link types (name, URL template, icon)**; link actions, entities shared, circle/tag triage (Android only) | **link-types screen (new)** |
+| Contacts & fields | Field visibility, custom field definitions, **link types (name, URL template, icon)**; link actions and circle/tag triage (Android only; triage is a one-time legacy cleanup, on web only the unlisted `/circle-tag-triage` page) | **link-types screen (new)**; remove the "shared entities" row (Entities are not Settings, §5) |
 | Tracking & notifications | Notifications, birthday filter; call and SMS logging (Android only) | birthday filter |
 | Integrations | CardDAV scope, calendar sync, contact sync, feeds, webhooks, Immich, Paperless, Seafile, Nextcloud, GeoPulse | CardDAV scope, contact sync, feeds |
-| Administration | Users, system events, system status | system status |
+| Administration | Users, system events (with its diagnostics action), system status | system status |
 | About | Version and build details, system-status link for admins; feedback, glossary, licences (Android only) | — |
 
 **Not Settings** (top-level drawer destinations on web, drawer entries on Android):
@@ -199,7 +199,7 @@ hidden there (call/SMS logging on web).
 | Sharing (Shares, with Shared with me and Shared by me as children; the pending-share badge, #2690, sits on the collapsed parent) | `/shares`, `/shared-with-me`, `/shared-by-me` | Shares |
 | Organisations, places & pets (§5) | `/entities` | Entities |
 | Audit log | `/audit` | Audit |
-| Data (import, export, backup/restore, merge suggestions, entities-from-contacts helper) | `/settings/data` | Data, Import |
+| Data: file import (CSV/vCard, Monica, Meerkat, Mycorrhizal bundle) and import history; CSV export with field picker; vCard/JSContact export; account bundle export (the backup; its restore is the bundle import); relationship and address suggestions; entities-from-contacts helper | `/settings/data` | Data (export, relationship and address suggestions, `data/restore-bundle`), Import |
 | Trash | `/trash` | Trash |
 
 Trash stays its own item beside Data, not a child of it: it is an undo button users reach for in a
