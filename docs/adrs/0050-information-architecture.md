@@ -5,7 +5,7 @@
 - **Decides:** issue #3146 (evaluate the information architecture from the content we actually
   capture). This ADR is the written evaluation and recommendation. It changes no code, route, API or
   locale string. The follow-up tickets it implies are listed under [Follow-ups](#follow-ups).
-- **Amended by:** [ADR 0052](0052-settings-information-architecture.md) — §6 and the Settings rows of the route map (Shares, Audit, Data and Entities are no longer Settings children on web; Settings holds eight configuration groups).
+- **Revised 2026-12-18:** §6 and the Settings/Manage rows elsewhere were rewritten (Settings holds only configuration, in Android's eight groups; Sharing, Audit log, Data and Entities leave Settings). The earlier text kept them under Settings. Follow-ups: #3877 (web), #3878 (Android).
 - **Related:** #3149 (Households vs Circles; its data-model call is ADR 0051, see §4), #3355 / #3356 (the
   provisional Daily / Explore / Plan & groups / Manage labels), #3835 (saved contact-list views),
   #3048 (shell chrome and the `ContactsPage` header, out of scope here), ADR 0029 (deep links and
@@ -89,10 +89,12 @@ in v2.0.0 so each section answers one question. Destinations keep their object n
 |---|---|---|
 | **Daily** | Dashboard, Contacts, Activities, Notes, Occasions | Occasions moves here from "Plan & groups": it is a time surface, not a grouping. |
 | **Groups & places** | Groups, Organisations, places & pets | "Groups" is the one destination for Circles, Tags and Households (§4). |
-| **Manage** | Trash, Settings | Unchanged. |
+| **Manage** | Sharing, Audit log, Data, Trash, Settings | Sharing, Audit log and Data move out of Settings (§6). |
 
-That is **9 top-level destinations, down from 11**, with Network and Map reachable from Contacts and
-Entities promoted out of Settings. The phone drawer uses the same sections and order (#3356 already
+That is **12 top-level destinations, against 11 today**: Network, Map, Households and Circles & tags
+collapse into Contacts views and one Groups entry, while Entities, Sharing, Audit log and Data become
+top-level (§5, §6). The scan-cost win moves into Settings, which drops from up to 12 children to 8
+configuration groups. Network and Map are reachable from Contacts. The phone drawer uses the same sections and order (#3356 already
 unified the lists); the primary phone pair stays Contacts and Notes (§7).
 
 ### 2. Network and Map are views of Contacts
@@ -154,15 +156,58 @@ folding Entities into Contacts would reintroduce the problem it solves. Settings
 Entities are daily content, not configuration. Android already made this call (#2649). Web follows:
 Entities becomes a top-level destination in "Groups & places".
 
-### 6. Settings versus top level
+### 6. Settings holds configuration only, in Android's eight groups
 
-- **Stays top level:** Trash (it is an undo button users reach for in a hurry), Settings.
-- **Stays under Settings on web:** Shares (with the pending-share badge on the collapsed parent,
-  #2690), Audit log, Data, and the admin pages. Android continues to list Shares, Data, Import and
-  Audit at top level because its drawer is a flat scroll list with no collapsible Settings group;
-  that is an accepted client difference, not a bug.
-- **Leaves Settings:** Entities (§5), after v2.0.0; a duplicate Settings child may exist during
-  v1.10.0.
+Settings is for configuring the app. Sharing, entities, audit, data and trash are content or
+operations, not configuration, so they are not under it. Android's Settings hub
+(`android/feature/settings/.../SettingsScreen.kt`) already has the right shape, so **web adopts
+Android's eight groups: names, icons and order**.
+
+| # | Group | Icon | Web route | Android route · screen |
+|---|---|---|---|---|
+| 1 | **Account** | Person | `/settings/account` | `settings/account` · `AccountSettingsScreen` |
+| 2 | **Appearance** | Palette | `/settings/appearance` | `settings/appearance` · `AppearanceSettingsScreen` |
+| 3 | **Privacy & security** | Lock | `/settings/privacy` | `settings/privacy` · `PrivacySettingsScreen` |
+| 4 | **Contacts & fields** | Contacts | `/settings/contacts-fields` | `settings/contacts-fields` · `ContactsFieldsSettingsScreen` |
+| 5 | **Tracking & notifications** | Notifications | `/settings/tracking` | `settings/tracking` · `TrackingSettingsScreen` |
+| 6 | **Integrations** | Extension | `/settings/integrations` | `settings/integrations` · `IntegrationsSettingsScreen` |
+| 7 | **Administration** (admins only) | AdminPanelSettings | `/settings/administration` | `settings/administration` · `AdministrationSettingsScreen` |
+| 8 | **About** | Info | `/settings/about` | `settings/about` · `AboutSettingsScreen` |
+
+`/settings` is the hub: a list of these groups (Administration only for admins). On web the drawer
+shows Settings as a group with the same children; tapping the *label* navigates to `/settings` and
+opens the group, the chevron only expands or collapses. A group with nothing to show on a platform is
+hidden there (call/SMS logging on web).
+
+**Contents.** Features on one platform only are the gap list the implementation tickets close.
+
+| Group | Contents | Android gap (web has it) |
+|---|---|---|
+| Account | Server/session info and servers (Android only), your contact, change password, two-factor, passkeys, DAV password policy, active sessions, API tokens, delete account | DAV password, sessions, your contact, delete account |
+| Appearance | Language, date format, time format, colour theme | — |
+| Privacy & security | Biometric device grants, assistant (MCP) activity; app lock and screenshot privacy (Android only) | — |
+| Contacts & fields | Field visibility, custom field definitions, **link types (name, URL template, icon)**; link actions, entities shared, circle/tag triage (Android only) | **link-types screen (new)** |
+| Tracking & notifications | Notifications, birthday filter; call and SMS logging (Android only) | birthday filter |
+| Integrations | CardDAV scope, calendar sync, contact sync, feeds, webhooks, Immich, Paperless, Seafile, Nextcloud, GeoPulse | CardDAV scope, contact sync, feeds |
+| Administration | Users, system events, system status | system status |
+| About | Version and build details, system-status link for admins; feedback, glossary, licences (Android only) | — |
+
+**Not Settings** (top-level drawer destinations on web, drawer entries on Android):
+
+| Destination | Web route(s) | Android |
+|---|---|---|
+| Sharing (Shares, with Shared with me and Shared by me as children; the pending-share badge, #2690, sits on the collapsed parent) | `/shares`, `/shared-with-me`, `/shared-by-me` | Shares |
+| Organisations, places & pets (§5) | `/entities` | Entities |
+| Audit log | `/audit` | Audit |
+| Data (import, export, backup/restore, merge suggestions, entities-from-contacts helper) | `/settings/data` | Data, Import |
+| Trash | `/trash` | Trash |
+
+Trash stays its own item beside Data, not a child of it: it is an undo button users reach for in a
+hurry. Data keeps the URL `/settings/data` (ADR 0029). Administration is a Settings group (as on
+Android) and keeps its three pages' URLs; the drawer keeps Administration current on them.
+
+The web/Android difference ADR 0050 originally accepted for Shares, Data and Audit goes away: both
+clients now list them outside Settings.
 
 ### 7. The phone drawer uses the same grouping; the primary set stays Contacts and Notes
 
@@ -183,10 +228,14 @@ must fit at 375px without horizontal page scroll.
 | `/circles`, `/tags` (redirect), `/circle-tag-triage`, `/households` | Groups & places / Groups | drawer entries merged v2.0.0 |
 | `/entities`, `/entities/:id` | Groups & places / Organisations, places & pets | promoted v1.10.0 (additive), Settings child removed v2.0.0 |
 | `/trash` | Manage / Trash | — |
-| `/settings`, `/settings/data`, `/shares`, `/shared-with-me`, `/shared-by-me`, `/device`, `/audit`, `/users`, `/system-events`, `/system-status` | Manage / Settings | — |
+| `/settings` (hub), `/settings/{account,appearance,privacy,contacts-fields,tracking,integrations,administration,about}`, `/users`, `/system-events`, `/system-status` | Manage / Settings (Administration only for the last three) | v1.10.0 or v2.0.0, see below |
+| `/shares`, `/shared-with-me`, `/shared-by-me` | Manage / Sharing | out of Settings |
+| `/audit` | Manage / Audit log | out of Settings |
+| `/settings/data` | Manage / Data | out of Settings; URL unchanged |
+| `/device` | outside the drawer (device sign-in) | — |
 | `/login`, `/register`, `/api-tokens` (redirect) | outside the drawer | — |
 
-No route is removed, renamed or redirected by this ADR.
+No route is removed or renamed. `/settings` stops being one long page and becomes the hub (the cards it held move to the sub-pages above), and `/api-tokens` redirects to `/settings/account`.
 
 ## What is breaking and what is not
 
@@ -199,12 +248,12 @@ it:
 |---|---|---|
 | View switcher (List / Network / Map) on the three pages, drawer unchanged | v1.10.0 | Additive entry points; no destination moved. |
 | Groups tab strip (Circles / Tags / Households) on `/circles` and `/households`, drawer unchanged | v1.10.0 | Additive; both drawer entries stay. |
-| Entities added to the web drawer top level, Settings child kept | v1.10.0 | Additive duplicate, matching Android (#2649). |
-| Remove Network, Map and Households drawer entries; merge Circles & tags into Groups; move Occasions; regroup sections; remove the Settings Entities child (web and Android) | v2.0.0 | Moves and removes destinations. Needs a release note and a documented migration path ("same pages, new entry points"). |
+| Settings hub with eight sub-pages; Sharing, Audit log, Data and Entities move out of Settings on web; Android link-types screen and gap list (§6) | v1.10.0 | The one exception to the moves-ship-in-v2.0.0 rule, decided 2026-12-18: it fixes a Settings grouping that is wrong today, every page keeps its URL and stays reachable, and the old long `/settings` page is replaced by a hub that links to everything it held. Release note: "Settings is now organised into the same groups as Android." |
+| Remove Network, Map and Households drawer entries; merge Circles & tags into Groups; move Occasions; regroup sections (web and Android) | v2.0.0 | Moves and removes destinations. Needs a release note and a documented migration path ("same pages, new entry points"). |
 
 ## Consequences
 
-- Top-level scan cost drops from 11 to 9 on web. Android has 17 drawer entries today (Circles, Tags, Households, Network, Map, Shares, Import and others); its v2.0.0 ticket applies the same sections and merges Circles, Tags and Households into Groups and Network and Map into Contacts, leaving 11.
+- Top-level scan cost on web goes from 11 to 12, but Settings shrinks from up to 12 children to 8 configuration groups, and the drawer groups answer one question each. Android has 17 drawer entries today (Circles, Tags, Households, Network, Map, Shares, Import and others); its v2.0.0 ticket applies the same sections and merges Circles, Tags and Households into Groups and Network and Map into Contacts, leaving 11.
 - Network and Map lose a drawer entry, so daily users of those pages need one extra click (via
   Contacts) after v2.0.0; the v1.10.0 switcher gives a full release of overlap to learn it. Mitigation
   if telemetry-free feedback shows pain: keep Network or Map as a drawer shortcut (reversible, not a
@@ -217,6 +266,10 @@ it:
 
 ## Rejected alternatives
 
+- **Keeping Shares, Audit log, Data and the admin pages under Settings (this ADR's first version).**
+  They are not configuration, which made Settings a catch-all and let web and Android disagree about
+  where they live.
+
 - **Full Contacts hub (Option B).** Hides collections with their own sharing and sync semantics.
 - **New Coming up / History destinations (Option C).** Duplicates the Dashboard and Activities.
 - **Vault/workspace (Option D).** A data-model change for a problem we do not have.
@@ -227,8 +280,10 @@ it:
 
 - [#3844](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3844) — Contacts view switcher (v1.10.0)
 - [#3845](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3845) — Groups tab strip (v1.10.0)
-- [#3846](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3846) — Entities drawer entry (v1.10.0)
+- [#3846](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3846) — Entities drawer entry (v1.10.0; now delivered by #3877, which also removes the Settings child)
 - [#3847](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3847) — web drawer restructure (v2.0.0)
+- [#3877](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3877) — web Settings hub, sub-pages and drawer regrouping (§6; supersedes #3867 and #3868)
+- [#3878](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3878) — Android link-types screen and Settings gap list (§6)
 - [#3848](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3848) — Android drawer restructure (v2.0.0)
 
 The household data-model decision and the apply-address write-through rule are ADR 0051; its

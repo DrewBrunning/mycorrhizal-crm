@@ -57,4 +57,3 @@ ticket backlog moved to GitHub Issues.
 | [0049](0049-desktop-client.md) | Desktop client — do not build one now; document the PWA and CardDAV paths | accepted |
 | [0050](0050-information-architecture.md) | Information architecture — a Contacts view switcher, one Groups destination, no new task surfaces | accepted |
 | [0051](0051-households-stay-separate-and-address-write-through.md) | Households stay separate from Circles; household address applied to members only by an explicit, previewed action | accepted |
-| [0052](0052-settings-information-architecture.md) | Settings information architecture — Android's eight groups on both platforms | accepted |
