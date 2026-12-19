@@ -2540,6 +2540,8 @@ paths:
         otherwise the reminder-zone day (ADR 0015 Rule 4).
       parameters:
         - $ref: "#/components/parameters/ViewerTimezone"
+        - $ref: "#/components/parameters/IncludePetBirthdays"
+        - $ref: "#/components/parameters/IncludeSensitivePetBirthdays"
       responses:
         "400":
           description: Invalid `tz` (reason `validation_timezone_invalid`).
@@ -3165,6 +3167,8 @@ paths:
         reminder-zone day (ADR 0015 Rule 4).
       parameters:
         - $ref: "#/components/parameters/ViewerTimezone"
+        - $ref: "#/components/parameters/IncludePetBirthdays"
+        - $ref: "#/components/parameters/IncludeSensitivePetBirthdays"
       responses:
         "400":
           description: Invalid `tz` (reason `validation_timezone_invalid`).
@@ -18532,6 +18536,27 @@ components:
         carddav-scoped token is rejected with 403 (only `full`-scope tokens
         work); API tokens are rejected on every /admin path entirely.
   parameters:
+    IncludePetBirthdays:
+      name: include_pets
+      in: query
+      required: false
+      schema: { type: boolean, default: false }
+      description: >
+        When `true`, upcoming birthdays also include one derived item per live
+        pet entity with a birth month and day (issue #3839): `type`/`kind`
+        `pet`, `entity_id`, `next_date` and, when the birth year is known,
+        `age`. Pets are derived at read time (nothing is stored), omitted once
+        a death date is set, filtered by the birthday filter through their
+        contact links, and counted in the same cap as contacts. Opt-in so
+        clients that key every item by `contact_id` never see a pet item.
+    IncludeSensitivePetBirthdays:
+      name: include_sensitive
+      in: query
+      required: false
+      schema: { type: boolean, default: false }
+      description: >
+        With `include_pets=true`, also lists `private` and `secret` pets
+        (omitted by default). Has no effect on contact items.
     ViewerTimezone:
       name: tz
       in: query
@@ -20118,14 +20143,21 @@ components:
         sensitivity: { type: string, enum: [normal, private, secret], description: "Empty means normal." }
     Birthday:
       type: object
-      description: One upcoming contact birthday.
+      description: >
+        One upcoming birthday: a contact's, or (only with `include_pets=true`,
+        issue #3839) a pet entity's. The pet-only fields are absent on a
+        contact item.
       required: [type, name, birthday, contact_id]
       properties:
-        type: { type: string, enum: [contact], description: "Always \"contact\" (models.Birthday)." }
+        type: { type: string, enum: [contact, pet], description: "\"contact\", or \"pet\" for a derived pet item." }
         name: { type: string }
         birthday: { type: string, description: "ISO YYYY-MM-DD." }
         photo_thumbnail: { type: string }
-        contact_id: { type: integer }
+        contact_id: { type: integer, description: "0 on a pet item." }
+        kind: { type: string, enum: [pet], description: "Pet items only." }
+        entity_id: { type: string, description: "Pet items only: the pet entity's id." }
+        next_date: { type: string, description: "Pet items only: next occurrence, ISO YYYY-MM-DD (a 29 Feb birth in a non-leap year is 1 March, ADR 0015)." }
+        age: { type: integer, description: "Pet items only: age on next_date; present only when the birth year is known." }
 
     # --- Duplicate scan (T93) ---
     DuplicatePair:

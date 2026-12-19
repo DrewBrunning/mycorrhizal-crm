@@ -37,6 +37,7 @@ var entitySurfaceFiles = map[string]string{
 	"controllers/entity_controller.go":              "entity REST API (#2296)",
 	"controllers/export_csv_entities.go":            "CSV backup entity sections (#2300), read-only",
 	"controllers/user_delete_cascade.go":            "account deletion cascade",
+	"services/pet_birthday.go":                      "read-only: derives pet birthdays for the dashboard/birthdays list (#3839); writes nothing",
 	"services/account_bundle_import.go":             "maps the owner's own bundle into the import plan (#2300)",
 	"services/import_source.go":                     "generic engine: dispatches importEntities; only the bundle/CSV mappers ever fill plan entities",
 	"services/account_bundle.go":                    "account bundle export (#2300), read-only",

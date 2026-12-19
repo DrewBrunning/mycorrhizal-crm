@@ -12,6 +12,12 @@ import (
 // GetUpcomingBirthdays fetches upcoming birthdays for a specific user
 // Returns birthdays sorted by days until birthday, with smart limits
 func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Birthday, error) {
+	return GetUpcomingBirthdaysWithOptions(db, userID, now, BirthdayOptions{})
+}
+
+// GetUpcomingBirthdaysWithOptions is GetUpcomingBirthdays plus the opt-in
+// pet items (issue #3839). The 5/two-week cap is applied to the merged list.
+func GetUpcomingBirthdaysWithOptions(db *gorm.DB, userID uint, now time.Time, opts BirthdayOptions) ([]models.Birthday, error) {
 	currentDay := now.Format("02")
 	currentMonth := now.Format("01")
 	// Use first day of next month to avoid overflow when current day doesn't exist in next month
@@ -83,8 +89,16 @@ func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Bir
 		})
 	}
 
-	// Sort by days until birthday
-	slices.SortFunc(birthdays, func(a, b models.Birthday) int {
+	if opts.IncludePets {
+		pets, err := upcomingPetBirthdays(db, userID, now, opts.IncludeSensitive)
+		if err != nil {
+			return nil, err
+		}
+		birthdays = append(birthdays, pets...)
+	}
+
+	// Sort by days until birthday (stable: contacts before pets on a tie)
+	slices.SortStableFunc(birthdays, func(a, b models.Birthday) int {
 		daysA := DaysUntilBirthday(a.Birthday, now)
 		daysB := DaysUntilBirthday(b.Birthday, now)
 		return daysA - daysB

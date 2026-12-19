@@ -292,11 +292,15 @@ export type Author = {
 };
 
 export type Birthday = {
+  age?: number;
   birthday: string;
   contact_id: number;
+  entity_id?: string;
+  kind?: 'pet';
   name: string;
+  next_date?: string;
   photo_thumbnail?: string;
-  type: 'contact';
+  type: 'contact' | 'pet';
 };
 
 export type BirthdayFilter = {

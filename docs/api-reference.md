@@ -134,7 +134,7 @@ These routes, and everything else under `/webauthn/*`, are absent from an embedd
 | `DELETE` | `/contacts/:id/target-closeness` | Clear the target and dismiss its pending "behind target" suggestions |
 | `GET` | `/contacts/circles` | List all circles in use |
 | `GET` | `/contacts/random` | Get five random contacts |
-| `GET` | `/contacts/birthdays` | Get upcoming birthdays |
+| `GET` | `/contacts/birthdays` | Get upcoming birthdays. `?include_pets=true` also lists pets (`type`/`kind` `pet`, `entity_id`, `next_date`, `age` when the birth year is known); `?include_sensitive=true` adds private and secret pets |
 | `POST` | `/contacts/:id/profile_picture` | Upload a profile picture (multipart) |
 | `GET` | `/contacts/:id/profile_picture` | Get a contact's profile picture |
 | `GET` | `/proxy/image` | Proxy an external image URL for upload preview |
@@ -312,7 +312,7 @@ Private Atom feeds ([ADR 0030](adrs/0030-feeds-atom-emission.md)). Feed manageme
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/dashboard` | The dashboard composite. Each list block (`birthdays`, `upcoming_reminders`, `overdue`, `reach_out_suggestions`, `contact_sync_conflicts`, `data_decay_overdue`) holds at most 25 rows, most urgent first; the matching `*_total` field carries the uncapped count. `contacts_total`, `favorites_total` and `reminders_due_week_total` supply the one-line summary |
+| `GET` | `/dashboard` | The dashboard composite. Each list block (`birthdays`, `upcoming_reminders`, `overdue`, `reach_out_suggestions`, `contact_sync_conflicts`, `data_decay_overdue`) holds at most 25 rows, most urgent first; the matching `*_total` field carries the uncapped count. `contacts_total`, `favorites_total` and `reminders_due_week_total` supply the one-line summary. `?include_pets=true` (and `include_sensitive=true`) add pet birthdays to `birthdays`, as on `/contacts/birthdays` |
 
 ### App passwords / API tokens
 

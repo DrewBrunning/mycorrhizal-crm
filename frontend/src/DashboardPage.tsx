@@ -235,7 +235,7 @@ function DashboardPage() {
       // upcoming-reminders/overdue-cadences fan-out, plus the per-reminder
       // contact lookup that used to follow it — the backend now embeds each
       // reminder's contact_name directly.
-      const dashboard = await getDashboard();
+      const dashboard = await getDashboard({ includePets: true });
 
       setBirthdays(dashboard.birthdays);
       setRandomContacts(dashboard.random_contacts);
@@ -715,13 +715,16 @@ function DashboardPage() {
             <Stack spacing={1.5}>
               {birthdays.map((birthday, index) => {
                 const today = isBirthdayToday(birthday.birthday);
+                const isPet = birthday.type === 'pet' && Boolean(birthday.entity_id);
 
                 return (
                   <Card
                     // biome-ignore lint/suspicious/noArrayIndexKey: contact_id may repeat across sections
-                    key={`${birthday.type}-${birthday.contact_id}-${index}`}
+                    key={`${birthday.type}-${isPet ? birthday.entity_id : birthday.contact_id}-${index}`}
                     component={Link}
-                    to={`/contacts/${birthday.contact_id}`}
+                    to={
+                      isPet ? `/entities/${birthday.entity_id}` : `/contacts/${birthday.contact_id}`
+                    }
                     sx={{
                       textDecoration: 'none',
                       border: '1px solid',
@@ -740,7 +743,7 @@ function DashboardPage() {
                           aria-hidden
                           photo={birthday.photo_thumbnail}
                           name={birthday.name}
-                          seed={String(birthday.contact_id)}
+                          seed={isPet ? String(birthday.entity_id) : String(birthday.contact_id)}
                           sx={{ width: 40, height: 40 }}
                         />
                         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
@@ -764,6 +767,12 @@ function DashboardPage() {
                             <FormattedDate value={birthday.birthday}>
                               {formatBirthday(birthday.birthday)}
                             </FormattedDate>
+                            {isPet && (
+                              <>
+                                {' · '}
+                                <span>{t('dashboard.petBirthday')}</span>
+                              </>
+                            )}
                           </Typography>
                         </Box>
                       </Box>

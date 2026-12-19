@@ -567,13 +567,20 @@ type ContactResponse struct {
 	PhotoThumbnail string `json:"photo_thumbnail"`
 }
 
-// Birthday represents an upcoming contact birthday
+// Birthday represents an upcoming birthday: a contact's, or (opt-in, issue
+// #3839) a pet entity's. Contact items never carry the pet-only fields.
 type Birthday struct {
-	Type           string `json:"type"`                      // always "contact"
+	Type           string `json:"type"`                      // "contact", or "pet" for a derived pet item
 	Name           string `json:"name"`                      // Unified display name
 	Birthday       string `json:"birthday"`                  // Birthday in YYYY-MM-DD format
 	PhotoThumbnail string `json:"photo_thumbnail,omitempty"` // Profile picture thumbnail (base64)
-	ContactID      uint   `json:"contact_id"`                // Contact ID
+	ContactID      uint   `json:"contact_id"`                // Contact ID (0 for a pet item)
+	// Pet-only, all omitted on a contact item (issue #3839). A pet birthday is
+	// derived at read time from Entity core birth; nothing is stored.
+	Kind     string `json:"kind,omitempty"`      // "pet"
+	EntityID string `json:"entity_id,omitempty"` // the pet entity's id
+	NextDate string `json:"next_date,omitempty"` // next occurrence, YYYY-MM-DD
+	Age      *int   `json:"age,omitempty"`       // age turning on NextDate; only when the birth year is known
 }
 
 // GraphNode represents a node in the network visualization (contact or activity)

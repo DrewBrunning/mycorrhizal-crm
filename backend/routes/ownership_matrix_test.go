@@ -1095,6 +1095,7 @@ func buildBodyOwnershipTable(fx ownFixtures) map[string]ownRow {
 		"ConversationAgenda.EntityID":          model("persisted-model mirror of ConversationAgendaInput.EntityID — covered above."),
 		"RelationshipEdge.SourceID":            model("persisted-model mirror of RelationshipEdgeInput.SourceID — covered above."),
 		"RelationshipEdge.TargetID":            model("persisted-model mirror of RelationshipEdgeInput.TargetID — covered above."),
+		"Birthday.EntityID":                    model("response-only: the id of a pet derived at read time from the caller's own user_id-scoped entities (#3839); never a request field."),
 		"ReachOutSuggestion.ContactVCardUID":   model("server-generated row; the only endpoint (POST /reach-out-suggestions/:id/dismiss) carries the id in the path — covered by authorization_matrix_test.go."),
 	}
 
