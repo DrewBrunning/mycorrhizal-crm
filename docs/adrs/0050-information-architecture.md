@@ -5,6 +5,7 @@
 - **Decides:** issue #3146 (evaluate the information architecture from the content we actually
   capture). This ADR is the written evaluation and recommendation. It changes no code, route, API or
   locale string. The follow-up tickets it implies are listed under [Follow-ups](#follow-ups).
+- **Amended by:** [ADR 0052](0052-settings-information-architecture.md) — §6 and the Settings rows of the route map (Shares, Audit, Data and Entities are no longer Settings children on web; Settings holds eight configuration groups).
 - **Related:** #3149 (Households vs Circles; its data-model call is ADR 0051, see §4), #3355 / #3356 (the
   provisional Daily / Explore / Plan & groups / Manage labels), #3835 (saved contact-list views),
   #3048 (shell chrome and the `ContactsPage` header, out of scope here), ADR 0029 (deep links and
