@@ -17,6 +17,7 @@ import (
 
 	"mycorrhizal/config"
 	"mycorrhizal/internal/logtest"
+	"mycorrhizal/middleware"
 	"mycorrhizal/models"
 	"mycorrhizal/services"
 
@@ -1325,4 +1326,77 @@ func TestOIDCLoginHandler_UnknownClientValueStaysWeb(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	assert.Nil(t, findCookie(w.Result().Cookies(), "oidc_client"))
+}
+
+// Issue #3840 (mirrors the #412 matrix) for the generic native client value:
+// the callback must fail closed on a state mismatch, treat an unrecognised
+// oidc_client cookie as the web flow, and hand back a code that only the app's
+// PKCE verifier can redeem — for "native" exactly as for "android".
+func TestOIDCCallbackHandler_NativeClientBindingMatrix(t *testing.T) {
+	logtest.AllowWarnings(t, "the path under test legitimately logs: OIDC callback state mismatch / PKCE verifier mismatch")
+
+	for _, client := range []string{"native", "android"} {
+		t.Run(client, func(t *testing.T) {
+			idp := newFakeCallbackIDP(t, "test-client")
+			idp.IDTokenClaims["nonce"] = "matching-nonce"
+			idp.IDTokenClaims["sub"] = "matrix-subject"
+			provider, cfg := newCallbackTestSetup(t, idp)
+			db, router := setupRouter(t)
+			router.GET("/callback", OIDCCallbackHandler(provider, cfg))
+			router.POST("/exchange",
+				middleware.ValidateJSONMiddleware(&models.OIDCNativeExchangeInput{}),
+				OIDCNativeExchangeHandler(cfg),
+			)
+			subject, providerURL := "matrix-subject", idp.Server.URL
+			require.NoError(t, db.Create(&models.User{
+				Username: "matrix-user", Email: "matrix@example.com",
+				OIDCSubject: &subject, OIDCProvider: &providerURL,
+			}).Error)
+
+			cookies := func() map[string]string {
+				c := androidCookieSet("good-state", "matching-nonce", "good-pkce")
+				c["oidc_client"] = client
+				c["oidc_app_challenge"] = nativeTestChallenge
+				return c
+			}
+			run := func(c map[string]string, state string) *httptest.ResponseRecorder {
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, callbackRequest(c, url.Values{"state": {state}, "code": {"auth-code"}}))
+				return w
+			}
+
+			t.Run("wrong state yields the deep-link error, no code", func(t *testing.T) {
+				loc, err := url.Parse(run(cookies(), "forged-state").Header().Get("Location"))
+				require.NoError(t, err)
+				assert.Equal(t, "mycorrhizal", loc.Scheme)
+				assert.Equal(t, "oidc_error", loc.Query().Get("error"))
+				assert.Empty(t, loc.Query().Get("code"))
+			})
+
+			t.Run("unrecognised client cookie stays on the web flow", func(t *testing.T) {
+				c := cookies()
+				c["oidc_client"] = "ios"
+				w := run(c, "good-state")
+				loc, err := url.Parse(w.Header().Get("Location"))
+				require.NoError(t, err)
+				assert.NotEqual(t, "mycorrhizal", loc.Scheme, "must never deep-link for an unknown client value")
+				assert.Empty(t, loc.Query().Get("code"))
+			})
+
+			t.Run("code redeems only with the matching verifier", func(t *testing.T) {
+				w := run(cookies(), "good-state")
+				loc, err := url.Parse(w.Header().Get("Location"))
+				require.NoError(t, err)
+				require.Equal(t, "mycorrhizal", loc.Scheme)
+				code := loc.Query().Get("code")
+				require.NotEmpty(t, code)
+
+				bad := postExchange(t, router, models.OIDCNativeExchangeInput{Code: code, CodeVerifier: "wrong-verifier"})
+				assert.Equal(t, http.StatusUnauthorized, bad.Code)
+
+				ok := postExchange(t, router, models.OIDCNativeExchangeInput{Code: code, CodeVerifier: nativeTestVerifier})
+				assert.Equal(t, http.StatusOK, ok.Code)
+			})
+		})
+	}
 }
