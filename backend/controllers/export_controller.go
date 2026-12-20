@@ -818,10 +818,11 @@ func ExportContactsAsVCF(c *gin.Context, photoDir string) {
 	// is the shared computation the preflight endpoint also runs, so the
 	// loss-report header on this file always agrees with a preflight for the
 	// same data (issue #442).
+	linkTypes := models.LoadLinkFieldTypesForExport(db, userID)
 	var buf bytes.Buffer
 	var reports []models.LossReport
 	for _, contact := range contacts {
-		data, diags, err := renderContactExport(&contact, photoDir, format, db, sel, log)
+		data, diags, err := renderContactExportWithLinkTypes(&contact, photoDir, format, db, sel, log, linkTypes)
 		if err != nil {
 			log.Error().Err(err).Uint("contact_id", contact.ID).Msg("Failed to encode contact as vCard")
 			// Continue with other contacts instead of failing completely

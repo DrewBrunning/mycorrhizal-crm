@@ -31,7 +31,7 @@ set -u
 FUZZTIME="${1:-${FUZZTIME:-15s}}"
 
 # Optional package filter (issue #1625/#1626): the nightly schedule shards the
-# now-22 targets across per-package matrix legs (one `go test` process per
+# now-23 targets across per-package matrix legs (one `go test` process per
 # target is the constraint, so a leg runs only its own package's targets at the
 # full -fuzztime budget). Empty means every target. A filter that matches no
 # target is an error, so a typo'd matrix package cannot silently fuzz nothing.
@@ -40,6 +40,7 @@ FUZZ_PACKAGE="${FUZZ_PACKAGE:-}"
 targets=(
   "./vcard4 ^FuzzImportVCard4$"
   "./vcard4 ^FuzzExportVCard4$"
+  "./vcard4 ^FuzzOnlineServiceExport$"
   "./vcard3 ^FuzzImportVCard3$"
   "./vcard3 ^FuzzExportVCard3$"
   "./jscontact ^FuzzImportJSContact$"

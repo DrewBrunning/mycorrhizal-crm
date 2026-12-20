@@ -68,7 +68,23 @@ func adapterForFormat(format string) contactmodel.Exporter {
 // behind the export handlers and the preflight endpoint (issue #442): the
 // preflight discards the bytes, the export handlers write them.
 func renderContactExport(contact *models.Contact, photoDir, format string, db *gorm.DB, sel *models.FieldSelection, log *zerolog.Logger) ([]byte, []contactmodel.Diagnostic, error) {
+	var linkTypes []models.LinkFieldType
+	if format == exportFormatVCard3 || format == exportFormatVCard4 {
+		linkTypes = models.LoadLinkFieldTypesForExport(db, contact.UserID)
+	}
+	return renderContactExportWithLinkTypes(contact, photoDir, format, db, sel, log, linkTypes)
+}
+
+// renderContactExportWithLinkTypes is renderContactExport with the user's
+// LinkFieldTypes already loaded once for the whole request/listing (so batch
+// exports and preflight never issue one registry query per contact). For
+// vCard 3.0/4.0 the types resolve handle-only rows into real URLs on a clone
+// of the Record's online-service slices; every other format ignores them.
+func renderContactExportWithLinkTypes(contact *models.Contact, photoDir, format string, db *gorm.DB, sel *models.FieldSelection, log *zerolog.Logger, linkTypes []models.LinkFieldType) ([]byte, []contactmodel.Diagnostic, error) {
 	record := models.RecordForContactFiltered(contact, photoDir, db, sel)
+	if format == exportFormatVCard3 || format == exportFormatVCard4 {
+		models.ApplyLinkTypesToVCardRecord(record, linkTypes)
+	}
 	diags := models.EnvelopeExportLossDiagnostics(record)
 	data, adapterDiags, err := adapterForFormat(format).Export(record)
 	diags = append(diags, adapterDiags...)
@@ -221,9 +237,13 @@ func ExportPreflight(c *gin.Context) {
 		return
 	}
 
+	var linkTypes []models.LinkFieldType
+	if format == exportFormatVCard3 || format == exportFormatVCard4 {
+		linkTypes = models.LoadLinkFieldTypesForExport(db, userID)
+	}
 	reports := make([]models.LossReport, 0)
 	for i := range contacts {
-		_, diags, err := renderContactExport(&contacts[i], photoDir, format, db, sel, log)
+		_, diags, err := renderContactExportWithLinkTypes(&contacts[i], photoDir, format, db, sel, log, linkTypes)
 		if err != nil { // # pragma: no cover — defensive: an adapter error is reserved for malformed format instances (contactmodel.Exporter contract) and cannot fire for a stored, valid contact
 			// Same tolerance as the export handlers: a per-contact encode
 			// failure logs and moves on instead of failing the whole request.

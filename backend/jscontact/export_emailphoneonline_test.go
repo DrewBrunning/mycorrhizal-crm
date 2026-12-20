@@ -11,7 +11,7 @@ import (
 )
 
 func init() {
-	registerExportCoverage("email", "phone", "impp", "social", "email.label", "phone.label", "onlineservice.other")
+	registerExportCoverage("email", "phone", "impp", "social", "email.label", "phone.label", "onlineservice.other", "onlineservice.link-unresolved")
 }
 
 func TestExport_Email(t *testing.T) {
@@ -178,6 +178,35 @@ func TestRoundTrip_SocialURIAndUser(t *testing.T) {
 	want := contactmodel.OnlineService{Service: "Signal", URI: "signal:+15551234567", User: "alice", Contexts: []string{"work"}, Pref: intPtr(1)}
 	rec := &contactmodel.Record{Card: contactmodel.Card{SocialProfiles: []contactmodel.OnlineService{want}}}
 	roundTripOnlineService(t, rec, want, "social")
+}
+
+// TestExport_HandleOnlyOnlineServiceVerbatim pins issue #3904's deliberate
+// non-change: JSContact (like the account bundle and neutral Card) keeps a
+// handle-only row as user-only; it never synthesizes a URI from the link-type
+// registry, so a re-import sees exactly what was stored.
+func TestExport_HandleOnlyOnlineServiceVerbatim(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		UID: "handle-only-example",
+		SocialProfiles: []contactmodel.OnlineService{
+			{ID: "ig-1", Service: "Instagram", User: "alice"},
+		},
+	}}
+	out, _, err := Adapter{}.Export(rec)
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	rfctest.AssertJSONPointer(t, out, "/onlineServices/ig-1/service", "Instagram")
+	rfctest.AssertJSONPointer(t, out, "/onlineServices/ig-1/user", "alice")
+	var doc struct {
+		OnlineServices map[string]map[string]any `json:"onlineServices"`
+	}
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatalf("output is not valid JSON: %v", err)
+	}
+	if _, hasURI := doc.OnlineServices["ig-1"]["uri"]; hasURI {
+		t.Errorf("JSContact export synthesized a uri for a handle-only row: %+v", doc.OnlineServices["ig-1"])
+	}
 }
 
 func TestExport_OtherOnlineServiceNoVCardNameTag(t *testing.T) {

@@ -76,6 +76,9 @@ func init() {
 		"impp":                sliceOf(func(r *contactmodel.Record) []contactmodel.OnlineService { return r.Card.ImppAddresses }, onlineServiceKey),
 		"social":              sliceOf(func(r *contactmodel.Record) []contactmodel.OnlineService { return r.Card.SocialProfiles }, onlineServiceKey),
 		"onlineservice.other": sliceOf(func(r *contactmodel.Record) []contactmodel.OnlineService { return r.Card.OtherOnlineServices }, onlineServiceKey),
+		// Diagnostic-only concept (#3904): no neutral field corresponds to it;
+		// it names an export-time resolution warning, never semantic content.
+		"onlineservice.link-unresolved": func(*contactmodel.Record) []string { return nil },
 
 		// --- addresses ---
 		"adr":     sliceOf(func(r *contactmodel.Record) []contactmodel.Address { return r.Card.Addresses }, addressKey),

@@ -14,6 +14,7 @@ suite in a new package when one of these already owns the data class.
 | Entity projection (primary link → ORG/ADR, echo suppression) | read-time synthesis, every leaving surface, inbound PUT | `backend/models/contact_record_entities_test.go`, `backend/models/contact_record_entities_surface_test.go`, `backend/carddav/entity_projection_test.go`, `backend/controllers/entity_projection_surfaces_test.go` |
 | Sensitivity filtering | every leaving copy | `backend/models/field_selection_test.go`, `backend/models/contact_record_outward_census_test.go`, export tests |
 | CSV / account bundle / contact map | full-fidelity exceptions | `backend/controllers/`, `backend/correspondence/` |
+| Online-service link resolution | neutral model ↔ vCard 3/4 export (link-type registry match, URL synthesis, text fallback) | `backend/models/link_field_type_match_test.go`, `backend/internal/onlineurl/onlineurl_test.go`, `backend/vcard3/online_service_links_test.go`, `backend/vcard4/online_service_links_test.go` |
 | Golden RFC examples | external oracle | `docs/golden-fixtures/`, `backend/internal/rfctest/oracle_parity_test.go` |
 
 ## Rules

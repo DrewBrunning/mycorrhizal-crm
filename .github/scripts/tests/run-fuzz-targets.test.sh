@@ -126,33 +126,33 @@ EOF
 }
 
 run_test "clean pass runs all targets once with the fuzztime budget" \
-  pass 0 22 \
+  pass 0 23 \
   "fuzztime=1s"
 
 run_test "deadline race on the first target is retried and recovers" \
-  deadline-once 0 23 \
+  deadline-once 0 24 \
   "retrying once" \
   "!soft failure"
 
 run_test "deadline race that repeats is a soft failure (nightly stays green)" \
-  deadline-always 0 44 \
+  deadline-always 0 46 \
   "soft failure" \
   "!found a crash"
 
 run_test "real crash fails hard and is never retried or softened" \
-  crash 1 22 \
+  crash 1 23 \
   "found a crash" \
   "one or more fuzz targets failed" \
   "!retrying once" \
   "!soft failure"
 
 run_test "crash is still hard even when the deadline string is also present" \
-  crash-with-deadline 1 22 \
+  crash-with-deadline 1 23 \
   "found a crash" \
   "!soft failure"
 
 run_test "seed-replay of a previously-found crash fails hard (no deadline string)" \
-  other 1 22 \
+  other 1 23 \
   "failed (exit 1)" \
   "one or more fuzz targets failed" \
   "!retrying once" \
@@ -163,7 +163,7 @@ run_test "seed-replay of a previously-found crash fails hard (no deadline string
 # fail loudly rather than fuzz nothing.
 FUZZ_PACKAGE_TEST=./vcard4
 run_test "FUZZ_PACKAGE runs only that package's targets" \
-  pass 0 2 \
+  pass 0 3 \
   "fuzztime=1s"
 FUZZ_PACKAGE_TEST=./no-such-package
 run_test "FUZZ_PACKAGE with no match is an error" \

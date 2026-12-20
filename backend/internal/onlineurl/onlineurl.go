@@ -1,0 +1,90 @@
+// Package onlineurl holds the pure URL/scheme helpers shared by the link-type
+// matcher (models) and the vCard adapters. It mirrors the backend
+// middleware.validateSafeURL blocklist and the web isSafeUrlString /
+// encodeURIComponent semantics these servers and clients must agree on.
+package onlineurl
+
+import (
+	"net/url"
+	"regexp"
+	"strings"
+	"unicode"
+)
+
+var absoluteSchemeRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+
+var disallowedSchemes = map[string]bool{
+	"javascript": true,
+	"data":       true,
+	"vbscript":   true,
+	"file":       true,
+}
+
+// NormalizeScheme mirrors middleware.normalizeSchemeURL: trim, strip every
+// rune <= U+0020, and lowercase. This is what defeats a "java\tscript:"
+// obfuscated scheme.
+func NormalizeScheme(raw string) string {
+	return strings.Map(func(r rune) rune {
+		if r <= ' ' {
+			return -1
+		}
+		return unicode.ToLower(r)
+	}, strings.TrimSpace(raw))
+}
+
+// HasDisallowedScheme reports whether the leading scheme of raw is one of the
+// script/local-file schemes validateSafeURL blocks. It never modifies raw.
+func HasDisallowedScheme(raw string) bool {
+	normalized := NormalizeScheme(raw)
+	i := strings.IndexByte(normalized, ':')
+	if i <= 0 {
+		return false
+	}
+	return disallowedSchemes[normalized[:i]]
+}
+
+// IsAbsoluteURI reports whether raw starts with a scheme: prefix (the same
+// test as the web looksLikeAbsoluteUri). It does not validate the scheme.
+func IsAbsoluteURI(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	return trimmed != "" && absoluteSchemeRE.MatchString(trimmed)
+}
+
+// IsAbsoluteSafeURI reports whether raw is a non-empty absolute URI with a
+// safe (non-blocklisted) scheme and can be emitted as a URL value unchanged.
+func IsAbsoluteSafeURI(raw string) bool {
+	// Leading/trailing whitespace or embedded control characters are not a
+	// clean absolute URI; callers fall back to text rather than emit them.
+	if raw == "" || raw != strings.TrimSpace(raw) {
+		return false
+	}
+	if !absoluteSchemeRE.MatchString(raw) || HasDisallowedScheme(raw) {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || !u.IsAbs() || u.Scheme == "" {
+		return false
+	}
+	return !disallowedSchemes[strings.ToLower(u.Scheme)]
+}
+
+// EncodeURIComponent percent-encodes s exactly like JavaScript's
+// encodeURIComponent for the unreserved set it leaves literal:
+// A-Z a-z 0-9 - _ . ! ~ * ' ( ).
+func EncodeURIComponent(s string) string {
+	const hex = "0123456789ABCDEF"
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+			c == '-' || c == '_' || c == '.' || c == '!' || c == '~' || c == '*' || c == '\'' || c == '(' || c == ')' {
+			b.WriteByte(c)
+			continue
+		}
+		b.WriteByte('%')
+		b.WriteByte(hex[c>>4])
+		b.WriteByte(hex[c&0x0f])
+	}
+	return b.String()
+}
