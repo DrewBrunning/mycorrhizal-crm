@@ -45,8 +45,9 @@ function PairLine({
   onMerge: (pair: DuplicatePair) => void;
   // The real implementation (ReviewDuplicatesDialog's handleDismiss) is
   // async — it awaits the dismiss API call so the caller can show the
-  // spinner and swallow the already-snackbar'd error for its actual
-  // duration. A `void`-only signature here was a real type mismatch: it
+  // spinner and surface the already-snackbar'd error for its actual
+  // duration, rejecting so PairLine can restore focus (#3908). A
+  // `void`-only signature here was a real type mismatch: it
   // made `await onDismiss(pair)` below type-check as awaiting a
   // non-Promise, which `@typescript-eslint/await-thenable` caught. Widen to
   // `void | Promise<void>` so a synchronous caller still type-checks too.
@@ -54,6 +55,15 @@ function PairLine({
 }) {
   const { t } = useTranslation();
   const [dismissing, setDismissing] = useState(false);
+  const dismissButtonRef = useRef<HTMLButtonElement | null>(null);
+  // Set when a dismiss fails so the effect below — which runs after the
+  // commit that re-enabled the button — can give focus back to it.
+  const refocusOnEnable = useRef(false);
+  useEffect(() => {
+    if (dismissing || !refocusOnEnable.current) return;
+    refocusOnEnable.current = false;
+    dismissButtonRef.current?.focus();
+  }, [dismissing]);
 
   const handleDismiss = async () => {
     // Dismissal is permanent (no undo surface exists) — require a real
@@ -62,6 +72,15 @@ function PairLine({
     setDismissing(true);
     try {
       await onDismiss(pair);
+    } catch {
+      // The dialog surfaced the error (snackbar) and cancelled its pending
+      // focus move. Browsers blur a focused control the moment it is
+      // disabled (jsdom 31 defers the same move to its rendering-update
+      // interval — the flake in issue #3908). The pair stayed, so restore
+      // keyboard focus via the effect above: it must wait for the commit
+      // that re-enables the button, since focusing a disabled button is a
+      // no-op.
+      refocusOnEnable.current = true;
     } finally {
       setDismissing(false);
     }
@@ -154,7 +173,10 @@ function PairLine({
           color="inherit"
           onClick={() => void handleDismiss()}
           disabled={dismissing}
-          ref={dismissRef}
+          ref={(el) => {
+            dismissButtonRef.current = el;
+            dismissRef?.(el);
+          }}
         >
           {dismissing ? <CircularProgress size={14} /> : t('duplicates.notDuplicate')}
         </Button>
@@ -189,9 +211,12 @@ export default function ReviewDuplicatesDialog({ open, onClose }: ReviewDuplicat
     dismissFocus.request(pairs.map(pairKey), pairKey(pair));
     try {
       await dismiss(pair);
-    } catch {
+    } catch (err) {
       // useDuplicatePairs surfaced the error via the snackbar.
       dismissFocus.cancel();
+      // Rethrow so PairLine re-focuses its re-enabled button (#3908): the
+      // disable cycle blurred the focused one, and the pair did not go away.
+      throw err;
     }
   };
 
