@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"mycorrhizal/internal/rfctest"
+
+	"github.com/stretchr/testify/require"
 )
 
 // Concepts: email, phone, impp, social.
@@ -91,6 +93,25 @@ func TestImport_ImppServiceTypeUsername(t *testing.T) {
 	}
 	if os.User != "alice@example.com" {
 		t.Errorf("User = %q, want alice@example.com", os.User)
+	}
+}
+
+// A vCard 4.0 IMPP with VALUE=text carries a handle, not a URI. VALUE is
+// case-insensitive, and the property value is the handle even if a foreign
+// card also supplies a USERNAME parameter.
+func TestImport_ImppTextValue(t *testing.T) {
+	t.Parallel()
+	for _, valueType := range []string{"text", "TEXT"} {
+		t.Run(valueType, func(t *testing.T) {
+			raw := []byte("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:impp-text\r\nFN:Test\r\n" +
+				"IMPP;VALUE=" + valueType + ";SERVICE-TYPE=Instagram;USERNAME=other:alice\r\nEND:VCARD\r\n")
+			rec, _, err := Adapter{}.Import(raw)
+			require.NoError(t, err)
+			require.Len(t, rec.Card.ImppAddresses, 1)
+			require.Equal(t, "Instagram", rec.Card.ImppAddresses[0].Service)
+			require.Equal(t, "alice", rec.Card.ImppAddresses[0].User)
+			require.Empty(t, rec.Card.ImppAddresses[0].URI)
+		})
 	}
 }
 
