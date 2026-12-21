@@ -26,6 +26,7 @@ import NetworkGraph from './components/NetworkGraph';
 import NetworkLegend from './components/NetworkLegend';
 import NetworkListView from './components/NetworkListView';
 import PageHeader from './components/PageHeader';
+import PeopleViewSwitcher from './components/PeopleViewSwitcher';
 import { useCircles } from './hooks/useCircles';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useGraph } from './hooks/useGraph';
@@ -291,7 +292,11 @@ export default function NetworkPage() {
         maxWidth: '100%',
       }}
     >
-      <PageHeader title={t('network.title')} sx={{ mb: 2 }} />
+      <PageHeader
+        title={t('network.title')}
+        sx={{ mb: 2 }}
+        actions={<PeopleViewSwitcher current="network" />}
+      />
       {loading && <LinearProgress sx={{ mb: 1 }} />}
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>

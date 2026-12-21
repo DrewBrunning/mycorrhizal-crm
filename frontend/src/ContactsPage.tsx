@@ -55,6 +55,7 @@ import ImportContactsDialog from './components/ImportContactsDialog';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import MergeContactsDialog from './components/MergeContactsDialog';
 import PageHeader from './components/PageHeader';
+import PeopleViewSwitcher from './components/PeopleViewSwitcher';
 import ReviewDuplicatesDialog from './components/ReviewDuplicatesDialog';
 import SearchNotesActivities from './components/SearchNotesActivities';
 import Surface from './components/Surface';
@@ -755,35 +756,38 @@ export default function ContactsPage() {
         title={t('contacts.title')}
         sx={{ mb: 2 }}
         actions={
-          phone ? undefined : (
-            <>
-              <Button
-                variant="outlined"
-                startIcon={<FileUploadIcon />}
-                onClick={() => setImportDialogOpen(true)}
-                sx={{ whiteSpace: 'nowrap' }}
-              >
-                {t('contacts.import.button', 'Import')}
-              </Button>
-              <Button
-                variant="outlined"
-                startIcon={<DifferenceIcon />}
-                onClick={() => setReviewDuplicatesOpen(true)}
-                sx={{ whiteSpace: 'nowrap' }}
-              >
-                {t('contacts.reviewDuplicates')}
-              </Button>
-              <Button
-                variant="contained"
-                color="primary"
-                startIcon={<PersonAddIcon />}
-                onClick={() => setAddDialogOpen(true)}
-                sx={{ whiteSpace: 'nowrap' }}
-              >
-                {t('contacts.add.button')}
-              </Button>
-            </>
-          )
+          <>
+            <PeopleViewSwitcher current="list" />
+            {!phone && (
+              <>
+                <Button
+                  variant="outlined"
+                  startIcon={<FileUploadIcon />}
+                  onClick={() => setImportDialogOpen(true)}
+                  sx={{ whiteSpace: 'nowrap' }}
+                >
+                  {t('contacts.import.button', 'Import')}
+                </Button>
+                <Button
+                  variant="outlined"
+                  startIcon={<DifferenceIcon />}
+                  onClick={() => setReviewDuplicatesOpen(true)}
+                  sx={{ whiteSpace: 'nowrap' }}
+                >
+                  {t('contacts.reviewDuplicates')}
+                </Button>
+                <Button
+                  variant="contained"
+                  color="primary"
+                  startIcon={<PersonAddIcon />}
+                  onClick={() => setAddDialogOpen(true)}
+                  sx={{ whiteSpace: 'nowrap' }}
+                >
+                  {t('contacts.add.button')}
+                </Button>
+              </>
+            )}
+          </>
         }
       />
       {/* T111: search, filters and bulk actions are pinned above the scrolling

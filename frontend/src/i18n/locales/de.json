@@ -121,6 +121,10 @@
     "sharedPendingBadge_one": "{{count}} Freigabe wartet auf Ihre Antwort",
     "sharedPendingBadge_other": "{{count}} Freigaben warten auf Ihre Antwort"
   },
+  "peopleViews": {
+    "label": "Personenansichten",
+    "list": "Liste"
+  },
   "household": {
     "title": "Haushalte",
     "description": "Haushalte gruppieren die Menschen und Haustiere, die sich ein Zuhause teilen. Sie ermöglichen Vorschläge für gemeinsame Adressen und eine gemeinsame Karten- und Geschenkeliste; ihre Mitglieder zählen für die Kadenz als Umgebungskontakte. Anders als ein Kreis geht es bei einem Haushalt um das Zusammenleben, nicht um eine soziale Gruppe.",

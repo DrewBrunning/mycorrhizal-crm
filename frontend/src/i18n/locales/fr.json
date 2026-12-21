@@ -125,6 +125,10 @@
     "sharedPendingBadge_other": "{{count}} partages attendent votre réponse",
     "sharedPendingBadge_many": "{{count}} partages attendent votre réponse"
   },
+  "peopleViews": {
+    "label": "Vues des personnes",
+    "list": "Liste"
+  },
   "household": {
     "title": "Foyers",
     "description": "Les foyers regroupent les personnes et les animaux qui partagent un logement. Ils alimentent les suggestions d'adresses partagées et une liste combinée de cartes et de cadeaux, et leurs membres comptent comme contacts ambiants pour la cadence. Contrairement à un cercle, un foyer concerne la vie commune, pas un groupe social.",

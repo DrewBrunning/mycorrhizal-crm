@@ -121,6 +121,10 @@
     "sharedPendingBadge_one": "{{count}} deling wacht op je antwoord",
     "sharedPendingBadge_other": "{{count}} delingen wachten op je antwoord"
   },
+  "peopleViews": {
+    "label": "Personenweergaven",
+    "list": "Lijst"
+  },
   "household": {
     "title": "Huishoudens",
     "description": "Huishoudens groeperen de mensen en huisdieren die samen een huis delen. Ze zorgen voor suggesties op basis van gedeelde adressen en een gezamenlijke kaartjes- en cadeaulijst, en hun leden tellen mee als achtergrondcontacten voor het contactritme. In tegenstelling tot een kring gaat een huishouden over samenwonen, niet over een sociale groep.",

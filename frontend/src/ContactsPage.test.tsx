@@ -25,6 +25,7 @@ import ContactsPage from './ContactsPage';
 import { AnnouncerProvider } from './context/AnnouncerContext';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { DateFormatProvider } from './DateFormatProvider';
+import { expectNoA11yViolations } from './testSupport/axe';
 import { makeContact, makeSearchResult } from './testSupport/factories';
 import { UserFacingError } from './utils/userFacingError';
 
@@ -223,6 +224,8 @@ function renderPage(initialEntry = '/contacts') {
                 }
               />
               <Route path="/contacts/:id" element={<div>CONTACT DETAIL PAGE</div>} />
+              <Route path="/network" element={<div>NETWORK PAGE</div>} />
+              <Route path="/map" element={<div>MAP PAGE</div>} />
             </Routes>
           </AnnouncerProvider>
         </SnackbarProvider>
@@ -1643,6 +1646,52 @@ test('wider screens: Add/Import/Review render in the page header, filters stay w
   expect(closestSticky(screen.getByLabelText('Only with contact info'))).toBe(sticky);
 });
 
+// #3844: List / Network / Map are views over the same contacts. The switcher
+// lives in the #3048 page-header slot (not above the header), each view is a
+// router link, and only the current view carries aria-current="page".
+test('the page-header view switcher links List, Network and Map with List current', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+
+  const header = screen.getByTestId('page-header');
+  const group = within(header).getByRole('group', { name: 'People views' });
+  const list = within(group).getByRole('link', { name: 'List' });
+  const network = within(group).getByRole('link', { name: 'Network' });
+  const map = within(group).getByRole('link', { name: 'Map' });
+  expect(list).toHaveAttribute('href', '/contacts');
+  expect(list).toHaveAttribute('aria-current', 'page');
+  expect(network).toHaveAttribute('href', '/network');
+  expect(network).not.toHaveAttribute('aria-current');
+  expect(map).toHaveAttribute('href', '/map');
+  expect(map).not.toHaveAttribute('aria-current');
+  for (const link of [list, network, map]) {
+    // These are links, not toggle buttons with a second selection state.
+    expect(link).not.toHaveAttribute('aria-pressed');
+  }
+  expect(within(group).getAllByRole('link')).toHaveLength(3);
+
+  await expectNoA11yViolations();
+});
+
+test('choosing Network from Contacts navigates to /network', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Network' }));
+  expect(await screen.findByText('NETWORK PAGE')).toBeInTheDocument();
+});
+
+test('choosing Map from Contacts navigates to /map', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Map' }));
+  expect(await screen.findByText('MAP PAGE')).toBeInTheDocument();
+});
+
 // --- Issue #3255: count-bearing quick-filter pills -------------------------
 
 test('count pills show the three totals and toggle the existing filter state', async () => {
@@ -1750,7 +1799,7 @@ test('favoriting a row refetches the counts', async () => {
   await waitFor(() => expect(getContactCounts).toHaveBeenCalledTimes(2));
 });
 
-test('phones: the page header carries no actions (FAB + overflow menu instead)', async () => {
+test('phones: the page header carries the view switcher but not the desktop action buttons (FAB + overflow menu instead)', async () => {
   setPhoneViewport(true);
   mockTwoPages();
   renderPage();
@@ -1758,5 +1807,9 @@ test('phones: the page header carries no actions (FAB + overflow menu instead)',
   expect(
     within(screen.getByTestId('page-header')).getByRole('heading', { level: 1 }),
   ).toBeInTheDocument();
-  expect(screen.queryByTestId('page-header-actions')).toBeNull();
+  const actions = screen.getByTestId('page-header-actions');
+  expect(within(actions).getByRole('group', { name: 'People views' })).toBeInTheDocument();
+  for (const name of ['Add Contact', 'Import', 'Review duplicates']) {
+    expect(within(actions).queryByRole('button', { name })).toBeNull();
+  }
 });

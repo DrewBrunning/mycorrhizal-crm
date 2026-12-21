@@ -121,6 +121,10 @@
     "sharedPendingBadge_one": "{{count}} share waiting for your answer",
     "sharedPendingBadge_other": "{{count}} shares waiting for your answer"
   },
+  "peopleViews": {
+    "label": "People views",
+    "list": "List"
+  },
   "household": {
     "title": "Households",
     "description": "Households group the people and pets who share a home. They power shared-address suggestions and a combined card and gift list, and their members count as ambient contacts for cadence. Unlike a circle, a household is about living together, not a social group.",

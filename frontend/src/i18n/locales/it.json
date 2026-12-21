@@ -125,6 +125,10 @@
     "sharedPendingBadge_other": "{{count}} condivisioni attendono la tua risposta",
     "sharedPendingBadge_many": "{{count}} condivisioni attendono la tua risposta"
   },
+  "peopleViews": {
+    "label": "Viste delle persone",
+    "list": "Elenco"
+  },
   "household": {
     "title": "Nuclei familiari",
     "description": "I nuclei familiari raggruppano le persone e gli animali che condividono una casa. Abilitano suggerimenti per indirizzi condivisi e un elenco combinato di biglietti e regali, e i loro membri contano come contatti ambientali per la cadenza. A differenza di una cerchia, un nucleo familiare riguarda la convivenza, non un gruppo sociale.",

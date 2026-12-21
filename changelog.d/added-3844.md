@@ -1,0 +1,1 @@
+- **Contacts view switcher** ([#3844](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3844)): Contacts, Network and Map now share a List / Network / Map switcher in the page header.

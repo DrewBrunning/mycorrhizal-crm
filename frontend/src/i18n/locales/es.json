@@ -125,6 +125,10 @@
     "sharedPendingBadge_other": "{{count}} recursos compartidos esperan tu respuesta",
     "sharedPendingBadge_many": "{{count}} recursos compartidos esperan tu respuesta"
   },
+  "peopleViews": {
+    "label": "Vistas de personas",
+    "list": "Lista"
+  },
   "household": {
     "title": "Hogares",
     "description": "Los hogares agrupan a las personas y mascotas que comparten una vivienda. Habilitan sugerencias de direcciones compartidas y una lista combinada de tarjetas y regalos, y sus miembros cuentan como contactos ambientales para la cadencia. A diferencia de un círculo, un hogar se trata de vivir juntos, no de un grupo social.",
