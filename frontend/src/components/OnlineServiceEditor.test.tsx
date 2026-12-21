@@ -111,13 +111,18 @@ test('typing an unregistered service name still saves (freeSolo preserved)', asy
   ]);
 });
 
-// T44 — uriOnly is the IMPP shape: service + address, no separate user/handle.
-test('uriOnly renders service and address without the user field', () => {
-  renderEditor({ uriOnly: true, value: [{ uri: 'xmpp:alice@example.com' }] });
+// Issue #3884: the messaging/IMPP variant uses the same Service, URI and
+// Username fields as the social and other online-service editors.
+test('renders Service, URI and Username for the messaging variant', () => {
+  renderEditor({
+    linkFieldTypes: [{ ...WHATSAPP, category: 'messaging' }],
+    value: [{ uri: 'xmpp:alice@example.com' }],
+  });
 
   expect(screen.getByRole('combobox', { name: 'Service' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Address')).toBeInTheDocument();
-  expect(screen.queryByLabelText('Username')).toBeNull();
+  expect(screen.getByLabelText('URI')).toHaveValue('xmpp:alice@example.com');
+  expect(screen.getByLabelText('Username')).toHaveValue('');
+  expect(screen.queryByLabelText('Address')).toBeNull();
 });
 
 // Issue #1725: online-service rows accept either a URL or an address/handle,
@@ -127,12 +132,6 @@ test('shows a URL example in the URI input and a handle example in the user inpu
 
   expect(screen.getByLabelText('URI')).toHaveAttribute('placeholder', 'https://example.com');
   expect(screen.getByLabelText('Username')).toHaveAttribute('placeholder', 'user@server');
-});
-
-test('uriOnly shows a handle example in the address input', () => {
-  renderEditor({ uriOnly: true, value: [{ uri: '' }] });
-
-  expect(screen.getByLabelText('Address')).toHaveAttribute('placeholder', 'user@server');
 });
 
 // Issue #3872: the editor tells the user where a handle will link, and warns
@@ -200,19 +199,6 @@ test('keeps the URI input as type=url and still saves a bare handle', () => {
   expect(onChange.mock.calls[0][0][0]).toMatchObject({ uri: '@alice2' });
 });
 
-test('uriOnly keeps its URI input without handle guidance', () => {
-  renderEditor({
-    uriOnly: true,
-    linkFieldTypes: [INSTAGRAM_LINK],
-    value: [{ service: 'Instagram', uri: '@alice' }],
-  });
-
-  expect(screen.getByLabelText('Address')).toHaveAttribute('type', 'url');
-  expect(screen.queryByText(/^Treated as /)).toBeNull();
-  expect(screen.queryByText(/^Not a link/)).toBeNull();
-  expect(screen.queryByText(/^Links to /)).toBeNull();
-});
-
 // Round-trip safety: editing one field of an existing entry preserves every
 // other field (id, user, label, contexts, pref) through the adapter pair.
 test('editing preserves the rest of the row (id/user/label/contexts/pref)', () => {
@@ -227,9 +213,9 @@ test('editing preserves the rest of the row (id/user/label/contexts/pref)', () =
       pref: 1,
     },
   ];
-  renderEditor({ uriOnly: true, value });
+  renderEditor({ value });
 
-  fireEvent.change(screen.getByLabelText('Address'), {
+  fireEvent.change(screen.getByLabelText('URI'), {
     target: { value: 'xmpp:robert@example.com' },
   });
 

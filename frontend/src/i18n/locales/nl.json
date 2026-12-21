@@ -666,7 +666,6 @@
     "onlineServices": {
       "service": "Dienst",
       "uri": "URI",
-      "impp": "Adres",
       "user": "Gebruikersnaam",
       "contexts": "Contexten",
       "label": "Label",

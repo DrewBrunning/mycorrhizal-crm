@@ -999,7 +999,6 @@ export default function ContactInformation({
                   label={t('contacts.impps')}
                   value={draft}
                   onChange={setDraft}
-                  uriOnly
                   linkFieldTypes={linkFieldTypes.filter((lt) => lt.category === 'messaging')}
                 />
               )}

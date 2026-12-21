@@ -1,0 +1,1 @@
+- **The instant-messaging editor now has a username box, matching the social profile editor** ([#3884](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3884)): existing handles saved in the address field keep linking.

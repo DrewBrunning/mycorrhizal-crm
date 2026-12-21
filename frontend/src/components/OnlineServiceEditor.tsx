@@ -34,8 +34,6 @@ interface OnlineServiceEditorProps {
   onChange: (next: CardOnlineService[]) => void;
   /** When true, the service-name field is editable (social/other services). */
   showService?: boolean;
-  /** When true, the URI field is the only value input (IMPP-style). */
-  uriOnly?: boolean;
   /** The user's LinkFieldType registry (T44) — offered as freeSolo Autocomplete
    * suggestions for the service field so a registry entry is discoverable from
    * the editor itself. Optional: without it the field degrades to a plain
@@ -55,7 +53,6 @@ export default function OnlineServiceEditor({
   value,
   onChange,
   showService = true,
-  uriOnly = false,
   linkFieldTypes,
 }: OnlineServiceEditorProps) {
   const { t } = useTranslation();
@@ -85,19 +82,17 @@ export default function OnlineServiceEditor({
       <Stack spacing={1}>
         {rows.map((row, index) => {
           const types = linkFieldTypes ?? [];
-          const resolvedHref = uriOnly ? null : resolveOnlineServiceLink(row, types);
-          const matched = uriOnly ? undefined : matchLinkFieldType(row.service, types);
+          const resolvedHref = resolveOnlineServiceLink(row, types);
+          const matched = matchLinkFieldType(row.service, types);
           const uriIsBareHandle = row.uri.trim() !== '' && !looksLikeAbsoluteUri(row.uri);
-          const uriHelperText =
-            !uriOnly && uriIsBareHandle
-              ? matched?.protocol?.includes('{value}')
-                ? t('contacts.onlineServices.uriTreatedAsHandle', { service: matched.name })
-                : t('contacts.onlineServices.uriNotLink')
-              : undefined;
-          const userHelperText =
-            !uriOnly && resolvedHref
-              ? t('contacts.onlineServices.linksTo', { url: resolvedHref })
-              : undefined;
+          const uriHelperText = uriIsBareHandle
+            ? matched?.protocol?.includes('{value}')
+              ? t('contacts.onlineServices.uriTreatedAsHandle', { service: matched.name })
+              : t('contacts.onlineServices.uriNotLink')
+            : undefined;
+          const userHelperText = resolvedHref
+            ? t('contacts.onlineServices.linksTo', { url: resolvedHref })
+            : undefined;
           return (
             <Paper key={rowKeys.keyAt(index)} variant="outlined" sx={{ p: 1.5 }}>
               <Stack spacing={1}>
@@ -145,30 +140,24 @@ export default function OnlineServiceEditor({
                   />
                 )}
                 <TextField
-                  label={
-                    uriOnly ? t('contacts.onlineServices.impp') : t('contacts.onlineServices.uri')
-                  }
+                  label={t('contacts.onlineServices.uri')}
                   size="small"
                   fullWidth
                   type="url"
-                  placeholder={
-                    uriOnly ? t('contacts.formatExamples.handle') : t('contacts.formatExamples.url')
-                  }
+                  placeholder={t('contacts.formatExamples.url')}
                   value={row.uri}
                   onChange={(e) => updateRow(index, { uri: e.target.value })}
                   helperText={uriHelperText}
                 />
-                {!uriOnly && (
-                  <TextField
-                    label={t('contacts.onlineServices.user')}
-                    size="small"
-                    fullWidth
-                    placeholder={t('contacts.formatExamples.handle')}
-                    value={row.user}
-                    onChange={(e) => updateRow(index, { user: e.target.value })}
-                    helperText={userHelperText}
-                  />
-                )}
+                <TextField
+                  label={t('contacts.onlineServices.user')}
+                  size="small"
+                  fullWidth
+                  placeholder={t('contacts.formatExamples.handle')}
+                  value={row.user}
+                  onChange={(e) => updateRow(index, { user: e.target.value })}
+                  helperText={userHelperText}
+                />
                 <Autocomplete
                   multiple
                   freeSolo

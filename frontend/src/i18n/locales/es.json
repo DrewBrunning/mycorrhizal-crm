@@ -776,7 +776,6 @@
     "onlineServices": {
       "service": "Servicio",
       "uri": "URI",
-      "impp": "Dirección",
       "user": "Usuario",
       "contexts": "Contextos",
       "label": "Etiqueta",
