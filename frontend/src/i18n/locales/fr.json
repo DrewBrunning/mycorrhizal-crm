@@ -2242,7 +2242,7 @@
       "defaultBadge": "Par défaut",
       "noLinkChip": "Sans lien",
       "noProtocol": "Aucun modèle de lien défini",
-      "loading": "Chargement des types de lien...",
+      "loading": "Chargement des types de lien…",
       "empty": "Aucun type de lien pour le moment.",
       "edit": "Modifier {{name}}",
       "delete": "Supprimer {{name}}",

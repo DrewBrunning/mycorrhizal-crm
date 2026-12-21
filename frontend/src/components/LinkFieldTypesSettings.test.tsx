@@ -64,7 +64,21 @@ test('shows the empty state when there are no link field types', async () => {
   vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
   renderSettings();
 
-  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
+});
+
+test('uses the sentence-case Link types naming on the page and add dialog', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  renderSettings();
+
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Link types' })).toBeInTheDocument(),
+  );
+  const addButton = screen.getByRole('button', { name: 'Add link type' });
+  expect(addButton).toBeInTheDocument();
+
+  fireEvent.click(addButton);
+  expect(screen.getByRole('heading', { name: 'Add link type' })).toBeInTheDocument();
 });
 
 test('lists a link field type under its category, flagging seeded defaults', async () => {
@@ -99,7 +113,7 @@ test('creating a link field type posts the form', async () => {
   );
 
   renderSettings();
-  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Custom Chat' } });
@@ -157,7 +171,7 @@ test('deleting a link field type requires confirmation', async () => {
 
   fireEvent.click(screen.getByLabelText('Delete To Delete'));
   expect(deleteLinkFieldType).not.toHaveBeenCalled();
-  expect(screen.getByText('Delete Link Type')).toBeInTheDocument();
+  expect(screen.getByText('Delete link type')).toBeInTheDocument();
 
   fireEvent.click(screen.getAllByRole('button', { name: /^delete$/i }).slice(-1)[0]);
 
@@ -221,7 +235,7 @@ test('the first item in a category cannot move further up', async () => {
 test('shows a live preview for a template containing {value}', async () => {
   vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
   renderSettings();
-  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'X' } });
@@ -240,7 +254,7 @@ test('shows a live preview for a template containing {value}', async () => {
 test('warns and disables Save when adding a template without {value}', async () => {
   vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
   renderSettings();
-  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken' } });
@@ -334,7 +348,7 @@ test('changing a stored template without {value} to another invalid template dis
 test('shows an unsafe-template error and disables Save for a dangerous scheme', async () => {
   vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
   renderSettings();
-  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Unsafe' } });
@@ -350,7 +364,7 @@ test('shows an unsafe-template error and disables Save for a dangerous scheme', 
 test('an empty template shows the existing help without error and still allows Save', async () => {
   vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
   renderSettings();
-  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Later' } });
@@ -463,7 +477,7 @@ test('renders shared-set row icons and falls back for unknown or missing icons',
 test('the icon picker is a closed list of shared icons plus Default link icon', async () => {
   vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
   renderSettings();
-  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   const dialog = screen.getByRole('dialog');
@@ -498,7 +512,7 @@ test('choosing an icon from the closed list posts its name', async () => {
     linkFieldType({ id: '9', name: 'Custom', category: 'social', icon: 'mdiInstagram' }),
   );
   renderSettings();
-  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('No link types yet.')).toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
   fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Custom' } });

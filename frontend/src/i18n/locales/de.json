@@ -2170,7 +2170,7 @@
       "success": "Ihre Kontakte wurden erfolgreich exportiert."
     },
     "linkFieldTypes": {
-      "title": "Link-Feldtypen",
+      "title": "Link-Typen",
       "description": "Nachrichten- und Social-Media-Linktypen konfigurieren — wie ein Dienstname und ein Benutzername zu einem anklickbaren Link werden.",
       "add": "Link-Typ hinzufügen",
       "addTitle": "Link-Typ hinzufügen",
@@ -2194,8 +2194,8 @@
       "defaultBadge": "Standard",
       "noLinkChip": "Kein Link",
       "noProtocol": "Keine Link-Vorlage festgelegt",
-      "loading": "Link-Feldtypen werden geladen...",
-      "empty": "Noch keine Link-Feldtypen.",
+      "loading": "Link-Typen werden geladen…",
+      "empty": "Noch keine Link-Typen.",
       "edit": "{{name}} bearbeiten",
       "delete": "{{name}} löschen",
       "moveUp": "{{name}} nach oben verschieben",
