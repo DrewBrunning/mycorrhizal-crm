@@ -1,0 +1,128 @@
+[
+  {
+    "name": "Twitter service matches X/Twitter segment",
+    "types": [{ "name": "X/Twitter", "protocol": "https://x.com/{value}", "position": 11 }],
+    "row": { "service": "Twitter", "user": "alice", "uri": "" },
+    "expectUrl": "https://x.com/alice"
+  },
+  {
+    "name": "single-letter x service matches X/Twitter segment",
+    "types": [{ "name": "X/Twitter", "protocol": "https://x.com/{value}", "position": 11 }],
+    "row": { "service": "x", "user": "alice", "uri": "" },
+    "expectUrl": "https://x.com/alice"
+  },
+  {
+    "name": "full name X/Twitter matches",
+    "types": [{ "name": "X/Twitter", "protocol": "https://x.com/{value}", "position": 11 }],
+    "row": { "service": "X/Twitter", "user": "alice", "uri": "" },
+    "expectUrl": "https://x.com/alice"
+  },
+  {
+    "name": "alias x.com maps to x segment",
+    "types": [{ "name": "X/Twitter", "protocol": "https://x.com/{value}", "position": 11 }],
+    "row": { "service": "x.com", "user": "alice", "uri": "" },
+    "expectUrl": "https://x.com/alice"
+  },
+  {
+    "name": "alias twitter.com maps to twitter segment",
+    "types": [{ "name": "X/Twitter", "protocol": "https://x.com/{value}", "position": 11 }],
+    "row": { "service": "twitter.com", "user": "alice", "uri": "" },
+    "expectUrl": "https://x.com/alice"
+  },
+  {
+    "name": "alias bsky maps to BlueSky full name",
+    "types": [{ "name": "BlueSky", "protocol": "https://bsky.app/profile/{value}", "position": 12 }],
+    "row": { "service": "bsky", "user": "alice", "uri": "" },
+    "expectUrl": "https://bsky.app/profile/alice"
+  },
+  {
+    "name": "alias ig maps to Instagram full name",
+    "types": [{ "name": "Instagram", "protocol": "https://instagram.com/{value}", "position": 13 }],
+    "row": { "service": "ig", "user": "alice", "uri": "" },
+    "expectUrl": "https://instagram.com/alice"
+  },
+  {
+    "name": "Instagram handle stored in uri strips its leading @",
+    "types": [{ "name": "Instagram", "protocol": "https://instagram.com/{value}", "position": 13 }],
+    "row": { "service": "Instagram", "user": "", "uri": "@alice" },
+    "expectUrl": "https://instagram.com/alice"
+  },
+  {
+    "name": "Threads template keeps a single @ when handle has one",
+    "types": [{ "name": "Threads", "protocol": "https://www.threads.net/@{value}", "position": 14 }],
+    "row": { "service": "Threads", "user": "@alice", "uri": "" },
+    "expectUrl": "https://www.threads.net/@alice"
+  },
+  {
+    "name": "Threads handle stored in uri strips its leading @ before template adds it",
+    "types": [{ "name": "Threads", "protocol": "https://www.threads.net/@{value}", "position": 14 }],
+    "row": { "service": "Threads", "user": "", "uri": "@alice" },
+    "expectUrl": "https://www.threads.net/@alice"
+  },
+  {
+    "name": "Element Matrix handle keeps its leading @ and colon, URL-encoded",
+    "types": [{ "name": "Element", "protocol": "https://matrix.to/#/{value}", "position": 8 }],
+    "row": { "service": "Element", "user": "@alice:matrix.org", "uri": "" },
+    "expectUrl": "https://matrix.to/#/%40alice%3Amatrix.org"
+  },
+  {
+    "name": "Discord empty template cannot resolve",
+    "types": [{ "name": "Discord", "protocol": "", "position": 4 }],
+    "row": { "service": "Discord", "user": "alice#1234", "uri": "" },
+    "expectUrl": null
+  },
+  {
+    "name": "template without {value} placeholder cannot resolve",
+    "types": [{ "name": "NoPlaceholder", "protocol": "https://example.com/alice", "position": 0 }],
+    "row": { "service": "NoPlaceholder", "user": "alice", "uri": "" },
+    "expectUrl": null
+  },
+  {
+    "name": "javascript template result is rejected",
+    "types": [{ "name": "BadScheme", "protocol": "javascript:alert(1)//{value}", "position": 0 }],
+    "row": { "service": "BadScheme", "user": "alice", "uri": "" },
+    "expectUrl": null
+  },
+  {
+    "name": "exact full-name match beats a lower-position segment match",
+    "types": [
+      { "name": "X/Twitter", "protocol": "https://x.com/{value}", "position": 0 },
+      { "name": "Twitter", "protocol": "https://twitter.example/{value}", "position": 10 }
+    ],
+    "row": { "service": "Twitter", "user": "alice", "uri": "" },
+    "expectUrl": "https://twitter.example/alice"
+  },
+  {
+    "name": "segment matches tie-break by lowest position",
+    "types": [
+      { "name": "X/Twitter", "protocol": "https://x.com/{value}", "position": 5 },
+      { "name": "Twitter/Other", "protocol": "https://segment.example/{value}", "position": 1 }
+    ],
+    "row": { "service": "Twitter", "user": "alice", "uri": "" },
+    "expectUrl": "https://segment.example/alice"
+  },
+  {
+    "name": "handle is URL-encoded like encodeURIComponent",
+    "types": [{ "name": "WhatsApp", "protocol": "https://wa.me/{value}", "position": 2 }],
+    "row": { "service": "WhatsApp", "user": "a b/c", "uri": "" },
+    "expectUrl": "https://wa.me/a%20b%2Fc"
+  },
+  {
+    "name": "every {value} placeholder is substituted",
+    "types": [{ "name": "Repeated", "protocol": "https://x.example.com/{value}?ref={value}", "position": 0 }],
+    "row": { "service": "Repeated", "user": "alice", "uri": "" },
+    "expectUrl": "https://x.example.com/alice?ref=alice"
+  },
+  {
+    "name": "absolute safe uri wins unchanged over the registry",
+    "types": [{ "name": "Instagram", "protocol": "https://instagram.com/{value}", "position": 13 }],
+    "row": { "service": "Instagram", "user": "alice", "uri": "https://example.com/alice" },
+    "expectUrl": "https://example.com/alice"
+  },
+  {
+    "name": "unsafe absolute uri does not resolve",
+    "types": [{ "name": "Instagram", "protocol": "https://instagram.com/{value}", "position": 13 }],
+    "row": { "service": "Instagram", "user": "alice", "uri": "javascript:alert(1)" },
+    "expectUrl": null
+  }
+]

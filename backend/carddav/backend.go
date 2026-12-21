@@ -403,6 +403,12 @@ func (b *Backend) ListAddressObjects(ctx context.Context, urlPath string, req *c
 
 	objects := make([]carddav.AddressObject, 0, len(contacts))
 	records := models.RecordsForContactsForSync(contacts, b.getPhotoDir(ctx), db)
+	// One registry query per address-book listing; Apply clones each record's
+	// online-service slices before resolving handle-only rows (#3904).
+	linkTypes := models.LoadLinkFieldTypesForExport(db, userID)
+	for i := range records {
+		models.ApplyLinkTypesToVCardRecord(records[i], linkTypes)
+	}
 	for i := range contacts {
 		objects = append(objects, *b.contactToAddressObject(ctx, &contacts[i], records[i]))
 	}
@@ -532,8 +538,13 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 			version = "3.0"
 		}
 		echoCtx := context.WithValue(ctx, acceptHeader, "text/vcard;version="+version)
-		if expected := b.contactToAddressObject(echoCtx, &contact, nil); reflect.DeepEqual(expected.Card, card) {
-			return expected, nil
+		// Compare against the raw stored-card export (without vCard link-type
+		// synthesis): if a handle-only row was served with a synthesized URL,
+		// the client's echo of that URL is a real persistable change, not a
+		// byte-identical no-op. Once stored, the raw export carries the URL and
+		// later echoes match again.
+		if expected := b.contactToAddressObjectWithLinkResolution(echoCtx, &contact, nil, false); reflect.DeepEqual(expected.Card, card) {
+			return b.contactToAddressObject(echoCtx, &contact, nil), nil
 		}
 	}
 
@@ -734,6 +745,14 @@ func (b *Backend) now(ctx context.Context) time.Time {
 // bytes from the Backend), the bytes are decoded back into a vcard.Card here
 // to satisfy that interface.
 func (b *Backend) contactToAddressObject(ctx context.Context, contact *models.Contact, record *contactmodel.Record) *carddav.AddressObject {
+	return b.contactToAddressObjectWithLinkResolution(ctx, contact, record, true)
+}
+
+// contactToAddressObjectWithLinkResolution is contactToAddressObject with the
+// optional vCard link-type synthesis step. resolveLinks=false is used only by
+// PutAddressObject's echo check, which must compare the client's card against
+// the raw stored export so a synthesized link is written back once (#3904).
+func (b *Backend) contactToAddressObjectWithLinkResolution(ctx context.Context, contact *models.Contact, record *contactmodel.Record, resolveLinks bool) *carddav.AddressObject {
 	username := b.getUsername(ctx)
 
 	if record == nil {
@@ -744,6 +763,16 @@ func (b *Backend) contactToAddressObject(ctx context.Context, contact *models.Co
 		// path passes a record built by RecordsForContactsForSync instead, the
 		// same filtered view with the projections loaded once per address book.
 		record = models.RecordForContactForSync(contact, b.getPhotoDir(ctx), b.db)
+		if resolveLinks {
+			userID := contact.UserID
+			if userID == 0 {
+				if id, err := b.getUserID(ctx); err == nil {
+					userID = id
+				}
+			}
+			linkTypes := models.LoadLinkFieldTypesForExport(b.db, userID)
+			models.ApplyLinkTypesToVCardRecord(record, linkTypes)
+		}
 	}
 
 	// Determine UID for path

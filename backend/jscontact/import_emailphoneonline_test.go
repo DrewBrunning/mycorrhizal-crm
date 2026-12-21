@@ -18,7 +18,7 @@ import (
 //	onlineservice.other  Card.OtherOnlineServices[].Service  /onlineServices/{id} identity (issue #968;
 //	                     exercised by TestImport_OnlineServiceNoVCardNameHint below)
 func init() {
-	registerImportCoverage("email", "phone", "impp", "social", "email.label", "phone.label", "onlineservice.other")
+	registerImportCoverage("email", "phone", "impp", "social", "email.label", "phone.label", "onlineservice.other", "onlineservice.link-unresolved")
 }
 
 func TestImport_Email(t *testing.T) {
@@ -141,6 +141,30 @@ func TestImport_PhoneLabel(t *testing.T) {
 	}
 	if len(rec.Card.Phones) != 1 || rec.Card.Phones[0].Label != "Mobile" {
 		t.Errorf("Phones = %+v, want Label \"Mobile\"", rec.Card.Phones)
+	}
+}
+
+// TestImport_HandleOnlyOnlineServiceVerbatim pins issue #3904's JSContact
+// non-change on import: a user-only SocialProfile entry has no uri and keeps
+// exactly that shape (no registry-driven URI synthesis).
+func TestImport_HandleOnlyOnlineServiceVerbatim(t *testing.T) {
+	t.Parallel()
+	raw := []byte(`{
+		"@type": "Card", "version": "1.0", "uid": "handle-only-import",
+		"onlineServices": {
+			"ig-1": { "@type": "OnlineService", "service": "Instagram", "user": "alice", "vCardName": "socialprofile" }
+		}
+	}`)
+	rec, _, err := Adapter{}.Import(raw)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if len(rec.Card.SocialProfiles) != 1 {
+		t.Fatalf("SocialProfiles = %+v, want 1", rec.Card.SocialProfiles)
+	}
+	got := rec.Card.SocialProfiles[0]
+	if got.Service != "Instagram" || got.User != "alice" || got.URI != "" {
+		t.Errorf("SocialProfiles[0] = %+v, want service Instagram user alice uri empty", got)
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	vcard "github.com/emersion/go-vcard"
 
 	"mycorrhizal/contactmodel"
+	"mycorrhizal/internal/onlineurl"
 )
 
 // Adapter implements contactmodel.Importer and contactmodel.Exporter for
@@ -176,16 +177,13 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 	// ImppAddresses[], X-SOCIALPROFILE always reads/writes SocialProfiles[].
 	// Array membership is the sole decision; no presence-based heuristic.
 	for _, os := range r.Card.ImppAddresses {
-		if os.URI == "" && os.User == "" {
+		value, username, ok := prepareV3OnlineService(os, &diags)
+		if !ok {
 			continue
 		}
 		tokens := contextTypeTokens(os.Contexts, &diags, "impp")
 		if isPreferred(os.Pref) {
 			tokens = append(tokens, "PREF")
-		}
-		value := os.URI
-		if value == "" {
-			value = os.User
 		}
 		f := newTypedField(value, tokens)
 		// RFC 9554 SS4.9/4.10: SERVICE-TYPE/USERNAME "MAY be specified on an
@@ -194,22 +192,23 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 		// group-linked companion property convention below) they are emitted
 		// as grouped X-SERVICE-TYPE/X-USERNAME companion properties sharing
 		// IMPP's GROUP token.
-		if os.Service != "" || os.User != "" {
+		if os.Service != "" || username != "" {
 			grp := nextGroup()
 			f.Group = grp
 			card.Add(PropImpp, f)
 			if os.Service != "" {
 				card.Add(PropXServiceType, &vcard.Field{Group: grp, Value: os.Service})
 			}
-			if os.User != "" {
-				card.Add(PropXUsername, &vcard.Field{Group: grp, Value: os.User})
+			if username != "" {
+				card.Add(PropXUsername, &vcard.Field{Group: grp, Value: username})
 			}
 		} else {
 			card.Add(PropImpp, f)
 		}
 	}
 	for _, os := range r.Card.SocialProfiles {
-		if os.URI == "" && os.User == "" {
+		value, username, ok := prepareV3OnlineService(os, &diags)
+		if !ok {
 			continue
 		}
 		tokens := contextTypeTokens(os.Contexts, &diags, "social")
@@ -217,18 +216,14 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 			tokens = append(tokens, "PREF")
 		}
 		grp := nextGroup()
-		value := os.URI
-		if value == "" {
-			value = os.User
-		}
 		f := newTypedField(value, tokens)
 		f.Group = grp
 		card.Add(PropXSocialProfile, f)
 		if os.Service != "" {
 			card.Add(PropXServiceType, &vcard.Field{Group: grp, Value: os.Service})
 		}
-		if os.User != "" {
-			card.Add(PropXUsername, &vcard.Field{Group: grp, Value: os.User})
+		if username != "" {
+			card.Add(PropXUsername, &vcard.Field{Group: grp, Value: username})
 		}
 	}
 	// OtherOnlineServices has no vCard export at all: neither IMPP nor
@@ -807,6 +802,45 @@ func importPhones(card vcard.Card, rec *contactmodel.Record) {
 			Number: f.Value, Features: featuresFromTokens(toks), Contexts: ctx, Pref: pref,
 		})
 	}
+}
+
+// onlineServiceLabel is the human label diagnostics use for a row's service.
+func onlineServiceLabel3(service string) string {
+	if strings.TrimSpace(service) == "" {
+		return "Unknown service"
+	}
+	return service
+}
+
+// prepareV3OnlineService applies the per-row vCard 3.0 export rule (#3904) to
+// one OnlineService row after ApplyLinkTypesToVCardRecord has resolved what it
+// can. It returns the property value and the X-USERNAME companion value (if
+// any), or ok=false when the row must not be exported. Disallowed-scheme URIs
+// are never echoed in output or diagnostics.
+func prepareV3OnlineService(os contactmodel.OnlineService, diags *[]contactmodel.Diagnostic) (value, username string, ok bool) {
+	if os.URI == "" && os.User == "" {
+		return "", "", false
+	}
+	if onlineurl.IsAbsoluteSafeURI(os.URI) {
+		return os.URI, os.User, true
+	}
+	if onlineurl.HasDisallowedScheme(os.URI) && strings.TrimSpace(os.User) == "" {
+		*diags = append(*diags, contactmodel.Diagnostic{
+			Severity: "warn", Concept: "onlineservice.link-unresolved",
+			Message: onlineServiceLabel3(os.Service) + " link was not exported: its address uses a disallowed scheme",
+		})
+		return "", "", false
+	}
+	value = os.User
+	if value == "" {
+		value = os.URI
+	}
+	*diags = append(*diags, contactmodel.Diagnostic{
+		Severity: "warn", Concept: "onlineservice.link-unresolved",
+		Message: fmt.Sprintf(`%s "%s" has no usable link template; exported as plain text, other apps may ignore it`,
+			onlineServiceLabel3(os.Service), value),
+	})
+	return value, value, true
 }
 
 // importOnlineServices implements the three-array design: IMPP always

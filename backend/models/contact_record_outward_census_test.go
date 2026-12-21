@@ -114,7 +114,7 @@ type outwardSiteRow struct {
 var outwardProjectionSites = []outwardSiteRow{
 	// ── outward copies: they use the filtered projection ──────────────────
 	{
-		file: "carddav/backend.go", fn: "Backend.contactToAddressObject",
+		file: "carddav/backend.go", fn: "Backend.contactToAddressObjectWithLinkResolution",
 		class: outwardSiteFiltered,
 		reason: "CardDAV is an outward copy and serves the sync view " +
 			"(RecordForContactForSync), which withholds above-normal " +
@@ -131,7 +131,7 @@ var outwardProjectionSites = []outwardSiteRow{
 			"preferences, occasions) in its own query.",
 	},
 	{
-		file: "controllers/export_loss.go", fn: "renderContactExport",
+		file: "controllers/export_loss.go", fn: "renderContactExportWithLinkTypes",
 		class: outwardSiteFiltered,
 		reason: "The single shared computation behind the vCard3/vCard4/" +
 			"JSContact exports and the preflight endpoint. It passes the " +
