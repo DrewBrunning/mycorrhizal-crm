@@ -246,6 +246,34 @@ func TestExport_OnlineServiceParamsThatCorruptTheLineAreOmitted(t *testing.T) {
 	}
 }
 
+// A scheme-prefixed URI that is merely not a *parseable* absolute URL (the
+// shrunk counterexample the nightly TestRoundTrip_Property search found: an
+// invalid port) is still address data — export must carry it verbatim as the
+// property value, not fall back to the handle-only text form, which drops the
+// URI with no diagnostic to explain the loss (#3922).
+func TestRoundTrip_UnparseableSchemeURIKeptVerbatim(t *testing.T) {
+	t.Parallel()
+	want := contactmodel.OnlineService{Service: "SomeSite", URI: "https://:-", User: "alice"}
+	rec := &contactmodel.Record{Card: contactmodel.Card{SocialProfiles: []contactmodel.OnlineService{want}}}
+	roundTripOnlineService(t, rec, want, "social")
+}
+
+func TestRoundTrip_UnparseableSchemeURIKeptVerbatimImpp(t *testing.T) {
+	t.Parallel()
+	want := contactmodel.OnlineService{Service: "SomeSite", URI: "https://:-", User: "alice"}
+	rec := &contactmodel.Record{Card: contactmodel.Card{ImppAddresses: []contactmodel.OnlineService{want}}}
+	roundTripOnlineService(t, rec, want, "impp")
+}
+
+// Same rule with no handle at all: the URI is the only data and must land as
+// the URI, not drift into the user field through VALUE=text.
+func TestRoundTrip_UnparseableSchemeURIWithoutHandle(t *testing.T) {
+	t.Parallel()
+	want := contactmodel.OnlineService{Service: "SomeSite", URI: "https://:-"}
+	rec := &contactmodel.Record{Card: contactmodel.Card{SocialProfiles: []contactmodel.OnlineService{want}}}
+	roundTripOnlineService(t, rec, want, "social")
+}
+
 func TestImport_ImppTextFallbackBecomesUserOnly(t *testing.T) {
 	t.Parallel()
 	raw := []byte("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:impp-text\r\nFN:Test\r\n" +

@@ -984,8 +984,10 @@ func onlineServiceLabel(service string) string {
 }
 
 // buildV4OnlineServiceField maps one OnlineService row to its vCard 4.0 field
-// (IMPP or SOCIALPROFILE, chosen by the caller). Rows that still lack a safe
-// absolute URI after ApplyLinkTypesToVCardRecord fall back to the #3883
+// (IMPP or SOCIALPROFILE, chosen by the caller). A safe absolute URI is
+// emitted verbatim; a scheme-prefixed address that is merely not *parseable*
+// is also emitted verbatim (address data must round-trip — TEST-07). Rows that
+// still lack one after ApplyLinkTypesToVCardRecord fall back to the #3883
 // VALUE=text form with an onlineservice.link-unresolved warning, or are
 // omitted (with a warning that never echoes the URI) when their address uses a
 // disallowed scheme and no usable handle exists.
@@ -1004,6 +1006,14 @@ func buildV4OnlineServiceField(os contactmodel.OnlineService, i int, diags *[]co
 			Message: onlineServiceLabel(os.Service) + " link was not exported: its address uses a disallowed scheme",
 		})
 		return nil, false
+	case onlineurl.IsVerbatimSchemeAddress(os.URI):
+		// A scheme-prefixed address that is merely not a *parseable* absolute
+		// URL (an invalid port, say) is still address data: emit it verbatim
+		// as the property value so the round trip keeps it (#3922). Falling
+		// through to the text form would drift the URI into the user field or
+		// drop it entirely with no diagnostic (TEST-07).
+		f.Value = os.URI
+		setOnlineServiceParam(f, ParamUsername, os.User)
 	default:
 		value := os.User
 		if value == "" {
