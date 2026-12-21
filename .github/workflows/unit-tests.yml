@@ -489,10 +489,12 @@ jobs:
       contents: read
     name: Backend checks (fmt/vet/bench/fuzz/lint)
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
-    # Issue #712: nightly fuzz is 8 targets at -fuzztime=2m (~16m) plus
-    # golang/go#75804 hardening retries (up to +2m/target), so schedule gets
-    # real headroom; PRs stay tight.
-    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.nightly) && 40 || 20 }}
+    # Issue #3921: the push/PR job runs ~19-20m (22 fuzz targets at 15s plus
+    # per-target build ~10m, vacuum lint ~4.5m, vet/bench/lints/module setup
+    # ~5m), so the old 20m ceiling cancelled a green run just before vacuum
+    # finished. 30m leaves headroom for runner variance; schedule/nightly
+    # still gets 40m.
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.nightly) && 40 || 30 }}
     needs: changes
     # Scheduled runs always run the full suite (no diff to gate on) -- same
     # exemption pattern as zizmor.yml/sast.yml.
