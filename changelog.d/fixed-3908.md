@@ -1,0 +1,1 @@
+- **Duplicate review keeps keyboard focus after a failed dismiss on the web** ([#3908](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3908)): when marking a pair "not a duplicate" fails, keyboard focus returns to that pair's "Not a duplicate" button instead of being left behind.
