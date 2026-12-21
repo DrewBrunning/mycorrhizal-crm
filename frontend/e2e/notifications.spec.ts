@@ -38,7 +38,7 @@ test.describe('Notification settings', () => {
     const original = await before.json();
 
     try {
-      await page.goto('/settings');
+      await page.goto('/settings/tracking');
 
       // The Notifications card renders all three channels.
       const card = page.getByText('Choose how reminder notifications reach you');
@@ -196,7 +196,7 @@ test.describe('Notification delivery health (#3157)', { tag: '@v190-web' }, () =
       expect(reminder.ok(), `POST reminder failed: ${reminder.status()}`).toBeTruthy();
 
       // The Settings test button reports a live failure...
-      await page.goto('/settings');
+      await page.goto('/settings/tracking');
       await waitForLoading(page);
       const testButton = page.getByRole('button', { name: 'Send test notification' }).first();
       await testButton.click();

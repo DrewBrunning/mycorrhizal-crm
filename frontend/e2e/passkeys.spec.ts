@@ -60,7 +60,7 @@ test.describe('Passkeys', () => {
       });
 
       // --- register ---
-      await page.goto('/settings');
+      await page.goto('/settings/account');
       await waitForLoading(page);
       const card = page.locator('.MuiCard-root').filter({
         has: page.getByRole('heading', { name: 'Passkeys' }),
@@ -109,7 +109,7 @@ test.describe('Passkeys', () => {
       });
 
       // --- failure: removal with a wrong code is refused, the passkey stays ---
-      await page.goto('/settings');
+      await page.goto('/settings/account');
       await waitForLoading(page);
       await card.getByRole('button', { name: 'Remove passkey E2E Laptop' }).click();
       const removeDialog = page.getByRole('dialog', { name: 'Remove passkey' });

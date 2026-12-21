@@ -1616,6 +1616,40 @@
   },
   "settings": {
     "title": "Paramètres",
+    "sections": {
+      "account": {
+        "title": "Compte",
+        "description": "Mot de passe, double authentification, clés d’accès, sessions, jetons d’API, votre fiche et suppression du compte."
+      },
+      "appearance": {
+        "title": "Apparence",
+        "description": "Langue, formats de date et d’heure, thème."
+      },
+      "privacy": {
+        "title": "Confidentialité et sécurité",
+        "description": "Appareils biométriques et activité de l’assistant."
+      },
+      "contactFields": {
+        "title": "Contacts et champs",
+        "description": "Visibilité des champs, champs personnalisés et types de liens."
+      },
+      "tracking": {
+        "title": "Suivi et notifications",
+        "description": "Notifications et rappels d’anniversaire."
+      },
+      "integrations": {
+        "title": "Intégrations",
+        "description": "Synchronisation des agendas et contacts, flux, webhooks, photos et fichiers."
+      },
+      "administration": {
+        "title": "Administration",
+        "description": "Gestion des utilisateurs, événements système et état du système."
+      },
+      "about": {
+        "title": "À propos",
+        "description": "Version et détails de la compilation."
+      }
+    },
     "language": {
       "title": "Langue",
       "label": "Langue",

@@ -1616,6 +1616,40 @@
   },
   "settings": {
     "title": "Impostazioni",
+    "sections": {
+      "account": {
+        "title": "Account",
+        "description": "Password, autenticazione a due fattori, passkey, sessioni, token API, il tuo contatto ed eliminazione dell’account."
+      },
+      "appearance": {
+        "title": "Aspetto",
+        "description": "Lingua, formati di data e ora, tema."
+      },
+      "privacy": {
+        "title": "Privacy e sicurezza",
+        "description": "Dispositivi biometrici e attività dell’assistente."
+      },
+      "contactFields": {
+        "title": "Contatti e campi",
+        "description": "Visibilità dei campi, campi personalizzati e tipi di collegamento."
+      },
+      "tracking": {
+        "title": "Monitoraggio e notifiche",
+        "description": "Notifiche e promemoria dei compleanni."
+      },
+      "integrations": {
+        "title": "Integrazioni",
+        "description": "Sincronizzazione di calendario e contatti, feed, webhook, foto e file."
+      },
+      "administration": {
+        "title": "Amministrazione",
+        "description": "Gestione utenti, eventi di sistema e stato del sistema."
+      },
+      "about": {
+        "title": "Informazioni",
+        "description": "Versione e dettagli della build."
+      }
+    },
     "language": {
       "title": "Lingua",
       "label": "Lingua",

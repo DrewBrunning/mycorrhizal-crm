@@ -26,7 +26,7 @@ test.describe('Immich integration', () => {
   // ── Settings card ──────────────────────────────────────────────
 
   test('renders the connect form when nothing is configured', async ({ page }) => {
-    await page.goto('/settings');
+    await page.goto('/settings/integrations');
     await waitForLoading(page);
 
     await expect(page.getByText('Immich').first()).toBeVisible();
@@ -36,7 +36,7 @@ test.describe('Immich integration', () => {
   });
 
   test('rejects a non-http base URL client-side with a readable message', async ({ page }) => {
-    await page.goto('/settings');
+    await page.goto('/settings/integrations');
     await waitForLoading(page);
 
     await immichCard(page)
@@ -51,7 +51,7 @@ test.describe('Immich integration', () => {
   });
 
   test('saves configuration and persists across reload', async ({ page }) => {
-    await page.goto('/settings');
+    await page.goto('/settings/integrations');
     await waitForLoading(page);
 
     await immichCard(page)
@@ -84,7 +84,7 @@ test.describe('Immich integration', () => {
       data: { base_url: 'https://immich.example', api_key: 'key' },
     });
 
-    await page.goto('/settings');
+    await page.goto('/settings/integrations');
     await waitForLoading(page);
 
     await expect(
@@ -101,7 +101,7 @@ test.describe('Immich integration', () => {
       data: { base_url: 'https://immich.example', api_key: 'any-key' },
     });
 
-    await page.goto('/settings');
+    await page.goto('/settings/integrations');
     await waitForLoading(page);
 
     const testBtn = immichCard(page).getByRole('button', { name: /Test connection/i });
@@ -120,7 +120,7 @@ test.describe('Immich integration', () => {
       data: { base_url: 'https://immich.example', api_key: 'key' },
     });
 
-    await page.goto('/settings');
+    await page.goto('/settings/integrations');
     await waitForLoading(page);
 
     page.once('dialog', (dialog) => dialog.accept());
@@ -238,7 +238,7 @@ test.describe('Immich integration', () => {
     page,
     request,
   }) => {
-    await page.goto('/settings');
+    await page.goto('/settings/integrations');
     await waitForLoading(page);
 
     await immichCard(page)

@@ -1574,6 +1574,40 @@
   },
   "settings": {
     "title": "Einstellungen",
+    "sections": {
+      "account": {
+        "title": "Konto",
+        "description": "Passwort, Zwei-Faktor-Authentifizierung, Passkeys, Sitzungen, API-Token, Ihr Kontakt und Kontolöschung."
+      },
+      "appearance": {
+        "title": "Darstellung",
+        "description": "Sprache, Datums- und Zeitformate, Design."
+      },
+      "privacy": {
+        "title": "Datenschutz & Sicherheit",
+        "description": "Biometrische Geräte und Assistentenaktivität."
+      },
+      "contactFields": {
+        "title": "Kontakte & Felder",
+        "description": "Sichtbarkeit von Feldern, benutzerdefinierte Felder und Linktypen."
+      },
+      "tracking": {
+        "title": "Erfassung & Benachrichtigungen",
+        "description": "Benachrichtigungen und Geburtstagserinnerungen."
+      },
+      "integrations": {
+        "title": "Integrationen",
+        "description": "Kalender- und Kontaktsynchronisierung, Feeds, Webhooks, Fotos und Dateien."
+      },
+      "administration": {
+        "title": "Administration",
+        "description": "Benutzerverwaltung, Systemereignisse und Systemstatus."
+      },
+      "about": {
+        "title": "Info",
+        "description": "Versions- und Build-Details."
+      }
+    },
     "language": {
       "title": "Sprache",
       "label": "Sprache",

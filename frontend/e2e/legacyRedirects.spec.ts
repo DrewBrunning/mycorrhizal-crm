@@ -6,10 +6,12 @@ import { expect, test, waitForLoading } from './fixtures';
 // target needs), not just compile.
 
 test.describe('Legacy route redirects', () => {
-  test('/api-tokens forwards to Settings, which hosts the API Tokens card', async ({ page }) => {
+  test('/api-tokens forwards to /settings/account, which hosts the API Tokens card', async ({
+    page,
+  }) => {
     await page.goto('/api-tokens');
     await waitForLoading(page);
-    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page).toHaveURL(/\/settings\/account$/);
     await expect(page.getByRole('heading', { name: 'API Tokens' })).toBeVisible();
   });
 

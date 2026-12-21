@@ -19,7 +19,7 @@ test.describe('API tokens', () => {
     }
     const name = `e2e-token-${Date.now()}`;
 
-    await page.goto('/settings');
+    await page.goto('/settings/account');
     await waitForLoading(page);
 
     // --- create ---

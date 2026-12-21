@@ -71,7 +71,7 @@ test.describe('Device authorization', () => {
     }
 
     // The issued token is listed in the API-token UI.
-    await page.goto('/settings');
+    await page.goto('/settings/account');
     await waitForLoading(page);
     await expect(page.getByText(name).first()).toBeVisible();
   });
