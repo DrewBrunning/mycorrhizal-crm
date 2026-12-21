@@ -45,7 +45,7 @@ test.describe('LinkFieldTypes settings', () => {
 
     try {
       await page.goto('/settings/contacts-fields');
-      await expect(page.getByRole('heading', { name: 'Link Field Types' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Link types' })).toBeVisible();
 
       await page.getByRole('button', { name: /add link type/i }).click();
       const dialog = page.getByRole('dialog');
@@ -100,7 +100,7 @@ test.describe('LinkFieldTypes settings', () => {
 
     await page.getByLabel(`Delete ${name}`).click();
     const confirmDialog = page.getByRole('dialog');
-    await expect(confirmDialog.getByText('Delete Link Type')).toBeVisible();
+    await expect(confirmDialog.getByText('Delete link type')).toBeVisible();
     await confirmDialog.getByRole('button', { name: /^delete$/i }).click();
     await expect(confirmDialog).toBeHidden();
 

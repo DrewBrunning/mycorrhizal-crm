@@ -36,7 +36,7 @@ test.describe('Settings hub and sub-pages', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Contacts & fields' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Contact Fields' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Custom Fields' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Link Field Types' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Link types' })).toBeVisible();
   });
 
   test('about renders the build version card', async ({ page }) => {

@@ -85,8 +85,8 @@ This file is the frontend contract. Android shares the trap IDs below.
 - **Link-field-type icons are generated** (#3885): `src/linkFieldTypeIcons.generated.ts` comes from
   `assets/link-field-type-icons.json` via `node scripts/link-icons/generate.mjs --target web` —
   never hand-edited; drift test `scripts/link-icons/generate.test.mjs` (CI: `Frontend (Vitest)`).
-  The same JSON generates Android's `MdiLinkIconPaths.kt` (`--target android`); the web resolver
-  still reads `src/linkFieldTypeIcons.ts` until #3886.
+  The same JSON generates Android's `MdiLinkIconPaths.kt` (`--target android`); the web
+  resolver (`src/linkFieldTypeIcons.ts`) reads `src/linkFieldTypeIcons.generated.ts`.
 - **Bounded containers use `components/Surface.tsx`** (#3047): `<Surface variant="panel|inset">` reads the
   theme's `border.subtle`/`surface.*` roles and the control radius. `MuiPaper`/`MuiCard` default to the
   outlined look in `buildTheme`; only floating layers (menus, popovers, dialogs, toasts) keep a shadow. In

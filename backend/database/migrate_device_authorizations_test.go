@@ -50,7 +50,8 @@ func TestMigrationsAddDeviceAuthorizations(t *testing.T) {
 	assert.EqualValues(t, 1, n, "deleting the user removes its flows; the unowned pending flow stays")
 	require.NoError(t, sqlDB.Close())
 
-	require.NoError(t, MigrateDown(dbPath)) // 000107_link_field_type_gaming_defaults
+	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
+	require.NoError(t, MigrateDown(dbPath)) // 000107_notification_channel_health_apns
 	require.NoError(t, MigrateDown(dbPath)) // 000106_secret_field_values_atrest
 
 	require.NoError(t, MigrateDown(dbPath)) // 000105_birthday_filter

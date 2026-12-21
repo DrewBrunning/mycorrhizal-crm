@@ -65,8 +65,9 @@ const (
 
 // Push device kinds for a per-device health row.
 const (
-	TargetKindWeb = "web"
-	TargetKindFCM = "fcm"
+	TargetKindWeb  = "web"
+	TargetKindFCM  = "fcm"
+	TargetKindAPNS = "apns"
 )
 
 // ChannelTarget addresses a health row: the zero value is the whole channel.
@@ -229,12 +230,13 @@ func otherChannelUsable(db *gorm.DB, cfg config.Config, user models.User, except
 }
 
 // pushHasUsableDevice reports whether at least one registered push device is
-// not disabled.
+// not disabled and has a sender on this server (an APNs device only counts
+// once a relay URL is configured).
 func pushHasUsableDevice(db *gorm.DB, cfg config.Config, userID uint) bool {
 	var subs []models.PushSubscription
 	var devs []models.DeviceRegistration
 	if db.Where("user_id = ?", userID).Find(&subs).Error != nil ||
-		db.Where("user_id = ? AND client = ?", userID, string(models.PushClientFCM)).Find(&devs).Error != nil {
+		db.Where("user_id = ?", userID).Find(&devs).Error != nil {
 		return true // cannot tell; err on the side of "usable"
 	}
 	for _, s := range subs {
@@ -243,7 +245,11 @@ func pushHasUsableDevice(db *gorm.DB, cfg config.Config, userID uint) bool {
 		}
 	}
 	for _, d := range devs {
-		if !isChannelDisabled(db, cfg, userID, models.ChannelPush, ChannelTarget{TargetKindFCM, d.ID}) {
+		target := deviceChannelTarget(d)
+		if target.Kind == TargetKindAPNS && !apnsRelayConfigured(cfg) {
+			continue
+		}
+		if !isChannelDisabled(db, cfg, userID, models.ChannelPush, target) {
 			return true
 		}
 	}
@@ -432,7 +438,7 @@ func GetUserNotificationHealth(db *gorm.DB, cfg config.Config, user models.User)
 				return out, err
 			}
 			var devs []models.DeviceRegistration
-			if err := db.Where("user_id = ? AND client = ?", user.ID, string(models.PushClientFCM)).Order("id").Find(&devs).Error; err != nil {
+			if err := db.Where("user_id = ?", user.ID).Order("id").Find(&devs).Error; err != nil {
 				return out, err
 			}
 			if len(subs)+len(devs) == 0 {
@@ -443,7 +449,8 @@ func GetUserNotificationHealth(db *gorm.DB, cfg config.Config, user models.User)
 				h.Devices = append(h.Devices, deviceHealth(cfg, TargetKindWeb, s.ID, s.DeviceLabel, lookup(ch, ChannelTarget{TargetKindWeb, s.ID})))
 			}
 			for _, d := range devs {
-				h.Devices = append(h.Devices, deviceHealth(cfg, TargetKindFCM, d.ID, d.DeviceLabel, lookup(ch, ChannelTarget{TargetKindFCM, d.ID})))
+				target := deviceChannelTarget(d)
+				h.Devices = append(h.Devices, deviceHealth(cfg, target.Kind, d.ID, d.DeviceLabel, lookup(ch, target)))
 			}
 			aggregatePush(&h)
 		}
@@ -599,6 +606,29 @@ func reenablePush(ctx context.Context, db *gorm.DB, cfg config.Config, user mode
 		}
 		recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, t, serr)
 		return serr, nil
+
+	case TargetKindAPNS:
+		var dev models.DeviceRegistration
+		if err := db.Where("id = ? AND user_id = ? AND client = ?", t.ID, user.ID, string(models.PushClientAPNS)).Take(&dev).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, ErrChannelTargetNotFound
+			}
+			return nil, err
+		}
+		if err := base.Where("device_kind = ? AND device_id = ?", t.Kind, t.ID).Delete(&models.NotificationChannelState{}).Error; err != nil {
+			return nil, err
+		}
+		if !apnsRelayConfigured(cfg) {
+			serr := errors.New("APNs relay is not configured on this server")
+			recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, t, serr)
+			return serr, nil
+		}
+		stale, serr := sendAPNSMessage(ctx, cfg, dev.Token, title, message, nil)
+		if serr == nil && stale {
+			serr = errors.New("device registration is no longer valid (status 410)")
+		}
+		recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, t, serr)
+		return serr, nil
 	}
 
 	// No target: re-enable every device of the channel and test them together.
@@ -610,7 +640,7 @@ func reenablePush(ctx context.Context, db *gorm.DB, cfg config.Config, user mode
 		return nil, err
 	}
 	var devs []models.DeviceRegistration
-	if err := db.Where("user_id = ? AND client = ?", user.ID, string(models.PushClientFCM)).Find(&devs).Error; err != nil {
+	if err := db.Where("user_id = ?", user.ID).Find(&devs).Error; err != nil {
 		return nil, err
 	}
 	var first error
@@ -624,7 +654,7 @@ func reenablePush(ctx context.Context, db *gorm.DB, cfg config.Config, user mode
 		}
 	}
 	for _, d := range devs {
-		terr, perr := reenablePush(ctx, db, cfg, user, ChannelTarget{TargetKindFCM, d.ID}, title, message)
+		terr, perr := reenablePush(ctx, db, cfg, user, deviceChannelTarget(d), title, message)
 		if perr != nil {
 			return nil, perr
 		}

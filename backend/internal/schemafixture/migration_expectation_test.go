@@ -620,7 +620,7 @@ func TestExpectationDeclaredAddedRows(t *testing.T) {
 		},
 	})
 	declared := []*expectFile{{
-		Migration: "000107_link_field_type_gaming_defaults",
+		Migration: "000108_link_field_type_gaming_defaults",
 		AddedRows: []expectAddedRow{{
 			Table: "link_field_types",
 			Count: 1,
@@ -649,7 +649,7 @@ func TestExpectationDeclaredAddedRows(t *testing.T) {
 
 	t.Run("wrong cell value fails", func(t *testing.T) {
 		wrong := []*expectFile{{
-			Migration: "000107_link_field_type_gaming_defaults",
+			Migration: "000108_link_field_type_gaming_defaults",
 			AddedRows: []expectAddedRow{{
 				Table: "link_field_types",
 				Count: 1,
@@ -663,7 +663,7 @@ func TestExpectationDeclaredAddedRows(t *testing.T) {
 
 	t.Run("wrong count fails", func(t *testing.T) {
 		wrong := []*expectFile{{
-			Migration: "000107_link_field_type_gaming_defaults",
+			Migration: "000108_link_field_type_gaming_defaults",
 			AddedRows: []expectAddedRow{{
 				Table: "link_field_types",
 				Count: 2,
@@ -677,7 +677,7 @@ func TestExpectationDeclaredAddedRows(t *testing.T) {
 
 	t.Run("unknown match column fails", func(t *testing.T) {
 		wrong := []*expectFile{{
-			Migration: "000107_link_field_type_gaming_defaults",
+			Migration: "000108_link_field_type_gaming_defaults",
 			AddedRows: []expectAddedRow{{
 				Table: "link_field_types",
 				Count: 1,

@@ -1,4 +1,4 @@
--- Rollback of 000107 (issue #3881).
+-- Rollback of 000108 (issue #3881).
 --
 -- Delete only the rows this migration inserted and the user never touched
 -- since: the exact four default names, still flagged is_default = 1, and with

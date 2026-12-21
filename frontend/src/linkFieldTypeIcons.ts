@@ -1,43 +1,22 @@
-// Curated icon slugs for LinkFieldType.icon (T34) — a hand-maintained list of
-// MDI path names for the defaults this registry seeds with (mirroring
-// backend/models/link_field_type.go's LinkFieldTypeDefaults icon choices
-// exactly; keep the two in sync by hand — no dynamic icon-list endpoint
-// exists, same convention as every other frontend enum mirror in this repo).
-// This list is used only for the Settings Autocomplete's curated suggestion
-// dropdown; resolveLinkFieldTypeIcon resolves against the full @mdi/js export
-// surface, so any valid MDI name typed into the free-text field renders
-// correctly (T43).
-import * as mdiIcons from '@mdi/js';
+// Shared link-field-type icon set (#3879/#3885) — the single closed set the
+// web app renders and the settings picker offers. Generated from
+// assets/link-field-type-icons.json; mirrors Android's MdiLinkIconPaths.
+import {
+  LINK_FIELD_TYPE_ICON_FALLBACK_NAME,
+  LINK_FIELD_TYPE_ICON_NAMES,
+  LINK_FIELD_TYPE_ICON_PATHS,
+} from './linkFieldTypeIcons.generated';
 
-export const LINK_FIELD_TYPE_ICONS: Record<string, string> = {
-  mdiMessageLock: mdiIcons.mdiMessageLock,
-  mdiFacebookMessenger: mdiIcons.mdiFacebookMessenger,
-  mdiWhatsapp: mdiIcons.mdiWhatsapp,
-  mdiSnapchat: mdiIcons.mdiSnapchat,
-  mdiSend: mdiIcons.mdiSend,
-  mdiChatOutline: mdiIcons.mdiChatOutline,
-  mdiForumOutline: mdiIcons.mdiForumOutline,
-  mdiMessageOutline: mdiIcons.mdiMessageOutline,
-  mdiMessageText: mdiIcons.mdiMessageText,
-  mdiMatrix: mdiIcons.mdiMatrix,
-  mdiSlack: mdiIcons.mdiSlack,
-  mdiTwitter: mdiIcons.mdiTwitter,
-  mdiButterflyOutline: mdiIcons.mdiButterflyOutline,
-  mdiInstagram: mdiIcons.mdiInstagram,
-  mdiAt: mdiIcons.mdiAt,
-  mdiMusicNote: mdiIcons.mdiMusicNote,
-  mdiReddit: mdiIcons.mdiReddit,
-  mdiSpotify: mdiIcons.mdiSpotify,
-  mdiTwitch: mdiIcons.mdiTwitch,
-  mdiSteam: mdiIcons.mdiSteam,
-};
+export const LINK_FIELD_TYPE_ICONS: Record<string, string> = LINK_FIELD_TYPE_ICON_PATHS;
 
-export const LINK_FIELD_TYPE_ICON_FALLBACK = mdiIcons.mdiLinkVariant;
+export const LINK_FIELD_TYPE_ICON_FALLBACK =
+  LINK_FIELD_TYPE_ICON_PATHS[LINK_FIELD_TYPE_ICON_FALLBACK_NAME];
 
-export const LINK_FIELD_TYPE_ICON_OPTIONS = Object.keys(LINK_FIELD_TYPE_ICONS);
+export const LINK_FIELD_TYPE_ICON_OPTIONS: readonly string[] = LINK_FIELD_TYPE_ICON_NAMES;
 
 export function resolveLinkFieldTypeIcon(icon: string | undefined): string {
-  if (!icon) return LINK_FIELD_TYPE_ICON_FALLBACK;
-  const path = (mdiIcons as Record<string, string>)[icon];
-  return path && typeof path === 'string' ? path : LINK_FIELD_TYPE_ICON_FALLBACK;
+  if (icon && Object.hasOwn(LINK_FIELD_TYPE_ICONS, icon)) {
+    return LINK_FIELD_TYPE_ICONS[icon];
+  }
+  return LINK_FIELD_TYPE_ICON_FALLBACK;
 }

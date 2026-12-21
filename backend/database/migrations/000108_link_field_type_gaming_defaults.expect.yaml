@@ -1,4 +1,4 @@
-# MIG-03 (issue #438) expectation file for migration 000107 (issue #3881).
+# MIG-03 (issue #438) expectation file for migration 000108 (issue #3881).
 #
 # The migration appends the four gaming-platform defaults (positions 19-22 in
 # LinkFieldTypeDefaults) to every user who already has at least one link field
@@ -6,7 +6,7 @@
 # inserts four new rows at positions 2-5. Ids are generated v4 UUIDs and
 # timestamps are CURRENT_TIMESTAMP, hence the "*" wildcards; the other cells
 # are pinned exactly.
-migration: "000107_link_field_type_gaming_defaults"
+migration: "000108_link_field_type_gaming_defaults"
 changes: []
 added_rows:
   - table: link_field_types

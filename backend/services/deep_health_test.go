@@ -175,3 +175,30 @@ func TestDeepHealthSnapshot_CanceledRequestContextIsNotDatabaseDown(t *testing.T
 	assert.Equal(t, DeepStatusOK, h.Database.Status)
 	assert.Equal(t, "healthy", h.Status)
 }
+
+func TestDeepHealthSnapshot_PushAPNSReflectsRelayConfiguration(t *testing.T) {
+	ResetDeepHealthCache()
+	defer ResetDeepHealthCache()
+	SetDeepHealthCacheTTL(0)
+	defer SetDeepHealthCacheTTL(30 * time.Second)
+	db := freshDB(t, "deep-apns.db")
+
+	without := DeepHealthSnapshot(context.Background(), db, config.Config{})
+	_, present := without.Integrations["push_apns"]
+	assert.False(t, present, "an unset APNS relay adds no push_apns integration entry")
+
+	with := DeepHealthSnapshot(context.Background(), db, config.Config{
+		APNSRelayURL: "https://relay.example.com/apns",
+	})
+	detail, present := with.Integrations["push_apns"]
+	require.True(t, present)
+	assert.Equal(t, DeepStatusOK, detail.Status)
+
+	bad := DeepHealthSnapshot(context.Background(), db, config.Config{
+		APNSRelayURL: "http://relay.example.com/apns",
+	})
+	detail, present = bad.Integrations["push_apns"]
+	require.True(t, present)
+	assert.Equal(t, DeepStatusDegraded, detail.Status)
+	assert.Equal(t, "misconfigured", detail.Reason)
+}

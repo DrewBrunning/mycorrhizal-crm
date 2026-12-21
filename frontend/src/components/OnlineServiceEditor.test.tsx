@@ -3,12 +3,17 @@ import { afterEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import type { CardOnlineService } from '../api/contacts';
 import type { LinkFieldType } from '../api/linkFieldTypes';
-import { resolveLinkFieldTypeIcon } from '../linkFieldTypeIcons';
+import { LINK_FIELD_TYPE_ICON_FALLBACK, resolveLinkFieldTypeIcon } from '../linkFieldTypeIcons';
+import { LINK_FIELD_TYPE_ICON_PATHS } from '../linkFieldTypeIcons.generated';
 import OnlineServiceEditor from './OnlineServiceEditor';
 
 afterEach(cleanup);
 
-function makeLinkFieldType(name: string, icon: string, id = name.toLowerCase()): LinkFieldType {
+function makeLinkFieldType(
+  name: string,
+  icon: string | undefined,
+  id = name.toLowerCase(),
+): LinkFieldType {
   return {
     id,
     name,
@@ -60,6 +65,32 @@ test("offers the user's LinkFieldType registry entries as service options with t
   const iconPath = whatsappOption.querySelector('svg path');
   expect(iconPath).not.toBeNull();
   expect(iconPath?.getAttribute('d')).toBe(resolveLinkFieldTypeIcon('mdiWhatsapp'));
+});
+
+// Issue #3886: suggestions resolve icons from the shared generated set and
+// fall back to mdiLink for anything outside it.
+test('suggestion icons use shared-set paths and fall back for unknown icons', () => {
+  renderEditor({
+    linkFieldTypes: [
+      makeLinkFieldType('Mastodon', 'mdiMastodon'),
+      makeLinkFieldType('Tumblr', 'mdiTumblr'),
+      makeLinkFieldType('Junk', 'junk'),
+      makeLinkFieldType('Empty', ''),
+      makeLinkFieldType('Missing', undefined),
+    ],
+    value: [{ uri: 'https://example.com/u/alice' }],
+  });
+
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Service' }));
+
+  const pathFor = (name: string) =>
+    screen.getByRole('option', { name }).querySelector('svg path')?.getAttribute('d');
+
+  expect(pathFor('Mastodon')).toBe(LINK_FIELD_TYPE_ICON_PATHS.mdiMastodon);
+  expect(pathFor('Mastodon')).not.toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
+  for (const name of ['Tumblr', 'Junk', 'Empty', 'Missing']) {
+    expect(pathFor(name)).toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
+  }
 });
 
 // Selecting a suggested entry stores its canonical registry name.

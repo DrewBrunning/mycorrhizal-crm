@@ -437,6 +437,7 @@ func TestPushSubscription_CreateOwnershipScoped(t *testing.T) {
 	assert.Empty(t, listResp.Subscriptions, "a user must only ever see their own subscriptions")
 }
 
+// TestDeviceRegistration_CRUD exercises fcm registration and the CRUD paths.
 func TestDeviceRegistration_CRUD(t *testing.T) {
 	db, router := setupRouter(t)
 	router.GET("/notifications/devices", ListDeviceRegistrations)
@@ -476,6 +477,35 @@ func TestDeviceRegistration_CRUD(t *testing.T) {
 	var remaining int64
 	require.NoError(t, db.Model(&models.DeviceRegistration{}).Count(&remaining).Error)
 	assert.Zero(t, remaining)
+}
+
+// TestDeviceRegistration_APNSAccepted pins issue #3843's chosen behaviour:
+// an apns registration keeps succeeding (removing the accepted enum value
+// would be a MAINT-02 breaking change), but it is stored-only and reported as
+// undeliverable by the health surface rather than silently promised delivery.
+func TestDeviceRegistration_APNSAccepted(t *testing.T) {
+	db, router := setupRouter(t)
+	router.POST("/notifications/devices", withValidated(func() any { return &models.DeviceRegistrationInput{} }), CreateDeviceRegistration)
+
+	body, _ := json.Marshal(models.DeviceRegistrationInput{
+		Token:       "apns-token-123",
+		Client:      "apns",
+		DeviceLabel: "iPhone",
+	})
+	req, _ := http.NewRequest("POST", "/notifications/devices", bytes.NewBuffer(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+
+	var created models.DeviceRegistration
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &created))
+	assert.Equal(t, "apns", created.Client)
+	assert.Equal(t, "iPhone", created.DeviceLabel)
+
+	var count int64
+	require.NoError(t, db.Model(&models.DeviceRegistration{}).Where("client = ?", "apns").Count(&count).Error)
+	assert.Equal(t, int64(1), count)
 }
 
 func TestDeviceRegistration_InvalidClientRejected(t *testing.T) {

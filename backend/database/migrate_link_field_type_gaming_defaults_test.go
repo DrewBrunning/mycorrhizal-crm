@@ -12,13 +12,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Issue #3881: migration 000107 adds Steam, Xbox, PlayStation and Nintendo
+// Issue #3881: migration 000108 adds Steam, Xbox, PlayStation and Nintendo
 // Switch to every user who already has link field types, without resurrecting
 // a name the user already created (any case) or deliberately soft-deleted.
 const (
-	preGamingLinkFieldTypesMigration  = uint(106)
-	gamingLinkFieldTypesMigration     = uint(107)
-	gamingLinkFieldTypesMigrationFile = "migrations/000107_link_field_type_gaming_defaults.up.sql"
+	preGamingLinkFieldTypesMigration  = uint(107)
+	gamingLinkFieldTypesMigration     = uint(108)
+	gamingLinkFieldTypesMigrationFile = "migrations/000108_link_field_type_gaming_defaults.up.sql"
 )
 
 var uuidV4Lowercase = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)

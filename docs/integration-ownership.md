@@ -38,7 +38,7 @@ follows them:
 
 | Where | Who configures it | Examples |
 |---|---|---|
-| **Server environment (`.env`)** | The operator | Email (Resend/SMTP), OIDC, HIBP, update-check, inbound CardDAV/CalDAV *serve* enablement, the SSRF knobs, FCM (Android push), retention windows |
+| **Server environment (`.env`)** | The operator | Email (Resend/SMTP), OIDC, HIBP, update-check, inbound CardDAV/CalDAV *serve* enablement, the SSRF knobs, FCM (Android push), APNs relay (iOS push), retention windows |
 | **Per user, in the app** | The user, in Settings | Remote CardDAV/CalDAV subscriptions, Immich/Paperless/Seafile/WebDAV connections, webhooks, ntfy/Gotify/push channels, push/device registrations |
 
 Two operator facts shape everything below:
@@ -407,8 +407,11 @@ integration in the classification registry to its <a id> on this page. -->
 - **Optional.** Yes, individually and collectively.
 - **Configured by.** The **user**, per channel. Operator impact is minimal:
   browser push needs HTTPS; mobile push can use FCM
-  (`FCM_SERVICE_ACCOUNT_FILE`); the VAPID keypair is generated automatically and
-  stored in the database (no env). ntfy/Gotify tokens are stored encrypted.
+  (`FCM_SERVICE_ACCOUNT_FILE`) for Android and an operator-run APNs relay
+  (`APNS_RELAY_URL`, optional `APNS_RELAY_TOKEN`) for iOS; devices whose sender
+  is not configured are reported as undeliverable. The VAPID keypair is
+  generated automatically and stored in the database (no env). ntfy/Gotify
+  tokens are stored encrypted.
 - **Ownership.** Mycorrhizal owns sending, the delivery record, and surfacing
   the real reason a send failed. The user owns the channel credentials/topic;
   the operator owns network reachability to ntfy/Gotify servers and the HTTPS
