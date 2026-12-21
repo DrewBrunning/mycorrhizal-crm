@@ -165,6 +165,9 @@ android:
   # MdiLinkIconPaths.kt, exercised by core:ui's MdiLinkIconsTest (#3887).
   - 'assets/link-field-type-icons.json'
   - 'scripts/link-icons/**'
+  # The shared link-type matching vectors (#3870) are read by core:model's
+  # OnlineServiceLinksTest.
+  - 'testdata/link-type-matching.json'
   # The Android JVM tests stage these same shared fixtures as resources
   # (core:network, core:model, core:data and app).
   - 'testdata/contract-fixtures/**'

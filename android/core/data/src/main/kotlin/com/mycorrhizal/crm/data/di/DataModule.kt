@@ -18,6 +18,7 @@ import com.mycorrhizal.crm.data.local.CachedGiftDao
 import com.mycorrhizal.crm.data.local.CachedHouseholdDao
 import com.mycorrhizal.crm.data.local.CachedHouseholdMemberDao
 import com.mycorrhizal.crm.data.local.CachedLifeEventDao
+import com.mycorrhizal.crm.data.local.CachedLinkFieldTypeDao
 import com.mycorrhizal.crm.data.local.CachedNoteDao
 import com.mycorrhizal.crm.data.local.CachedOccasionEventDao
 import com.mycorrhizal.crm.data.local.CachedPreferenceDao
@@ -60,6 +61,7 @@ import com.mycorrhizal.crm.data.repository.GraphRepositoryImpl
 import com.mycorrhizal.crm.data.repository.HouseholdRepositoryImpl
 import com.mycorrhizal.crm.data.repository.ImmichRepositoryImpl
 import com.mycorrhizal.crm.data.repository.LifeEventRepositoryImpl
+import com.mycorrhizal.crm.data.repository.LinkFieldTypeRepositoryImpl
 import com.mycorrhizal.crm.data.repository.LocalAuthSettingsRepositoryImpl
 import com.mycorrhizal.crm.data.repository.MapRepositoryImpl
 import com.mycorrhizal.crm.data.repository.McpCallRepositoryImpl
@@ -125,6 +127,7 @@ import com.mycorrhizal.crm.domain.repository.GraphRepository
 import com.mycorrhizal.crm.domain.repository.HouseholdRepository
 import com.mycorrhizal.crm.domain.repository.ImmichRepository
 import com.mycorrhizal.crm.domain.repository.LifeEventRepository
+import com.mycorrhizal.crm.domain.repository.LinkFieldTypeRepository
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
 import com.mycorrhizal.crm.domain.repository.MapRepository
@@ -320,6 +323,10 @@ object DataModule {
     @Provides
     fun provideCachedCadencePolicyDao(db: AppDatabase): CachedCadencePolicyDao =
         db.cachedCadencePolicyDao()
+
+    @Provides
+    fun provideCachedLinkFieldTypeDao(db: AppDatabase): CachedLinkFieldTypeDao =
+        db.cachedLinkFieldTypeDao()
 
     @Provides
     fun provideCachedOccasionEventDao(db: AppDatabase): CachedOccasionEventDao =
@@ -595,6 +602,12 @@ abstract class DataBindsModule {
     abstract fun bindCadencePolicyRepository(
         impl: CadencePolicyRepositoryImpl
     ): CadencePolicyRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLinkFieldTypeRepository(
+        impl: LinkFieldTypeRepositoryImpl
+    ): LinkFieldTypeRepository
 
     @Binds
     @Singleton
