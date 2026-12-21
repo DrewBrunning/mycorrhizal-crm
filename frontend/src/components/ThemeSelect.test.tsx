@@ -62,10 +62,13 @@ test('choosing a theme persists it and re-themes', () => {
   expect(document.documentElement.getAttribute('data-theme')).toBe('sprout');
 });
 
-test('the low-contrast theme states its trade-off; others do not', () => {
+test('the low-contrast theme states its trade-off after selection, not in its menu row', () => {
   renderPicker();
   expect(screen.queryByRole('note')).toBeNull();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Colour theme' }));
+  // The option row is name + short description only, matching Android (#3871).
+  expect(screen.getByRole('option', { name: /dim-light/ })).not.toHaveTextContent(/WCAG AA/);
+  expect(screen.queryByRole('note')).toBeNull();
   fireEvent.click(screen.getByRole('option', { name: /dim-light/ }));
   expect(screen.getByRole('note')).toHaveTextContent(/WCAG AA/);
 });
