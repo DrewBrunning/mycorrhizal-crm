@@ -10,14 +10,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mycorrhizal.crm.domain.compat.ServerFeature
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.focusRing
-import com.mycorrhizal.crm.ui.isServerFeatureSupported
 
 /**
  * Settings > Contacts & fields (issue #1759): everything that shapes what a contact holds. Custom
  * link actions was a full-width button on the old page; it is a chevron row like its siblings.
+ * Organisations, places and pets are a drawer destination, not a row here (issue #3894, ADR 0050
+ * §5: entities are content, not configuration).
  */
 @Composable
 fun ContactsFieldsSettingsScreen(
@@ -25,8 +25,7 @@ fun ContactsFieldsSettingsScreen(
     onCustomFields: () -> Unit = {},
     onContactFieldSettings: () -> Unit = {},
     onCustomLinks: () -> Unit = {},
-    onCircleTagTriage: () -> Unit = {},
-    onEntities: () -> Unit = {}
+    onCircleTagTriage: () -> Unit = {}
 ) {
     SettingsScaffold(
         title = stringResource(R.string.settings_group_contacts_fields),
@@ -37,7 +36,6 @@ fun ContactsFieldsSettingsScreen(
             onContactFieldSettings = onContactFieldSettings,
             onCustomLinks = onCustomLinks,
             onCircleTagTriage = onCircleTagTriage,
-            onEntities = onEntities,
             modifier = padding
         )
     }
@@ -49,8 +47,7 @@ fun ContactsFieldsSettingsContent(
     onCustomFields: () -> Unit = {},
     onContactFieldSettings: () -> Unit = {},
     onCustomLinks: () -> Unit = {},
-    onCircleTagTriage: () -> Unit = {},
-    onEntities: () -> Unit = {}
+    onCircleTagTriage: () -> Unit = {}
 ) {
     SettingsColumn(modifier = modifier) {
         // Issue #830: create/edit/delete custom field definitions.
@@ -63,14 +60,6 @@ fun ContactsFieldsSettingsContent(
             stringResource(R.string.settings_contact_fields_title),
             onClick = onContactFieldSettings
         )
-        // Issue #2302 (ADR 0043): shared organisations, places and pets.
-        // Issue #2527: `/entities` needs a v1.7.0 server.
-        if (isServerFeatureSupported(ServerFeature.ENTITIES)) {
-            SettingsNavigationRow(
-                stringResource(R.string.shared_entities_title),
-                onClick = onEntities
-            )
-        }
         SettingsNavigationRow(stringResource(R.string.custom_links_title), onClick = onCustomLinks)
         // M26: one-time legacy circle/tag cleanup.
         SettingsNavigationRow(

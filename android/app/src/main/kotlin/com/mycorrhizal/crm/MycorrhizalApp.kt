@@ -2149,9 +2149,7 @@ private fun AppNavGraph(
                 onContactFieldSettings = { navController.navigate("contact-field-settings") },
                 onCustomLinks = { navController.navigate("custom-links") },
                 // M26: the one-time legacy circle/tag cleanup tool.
-                onCircleTagTriage = { navController.navigate("circle-tag-triage") },
-                // Issue #2302: shared organisations, places and pets.
-                onEntities = { navController.navigate("entities") }
+                onCircleTagTriage = { navController.navigate("circle-tag-triage") }
             )
         }
         composable(SettingsRoutes.TRACKING) {

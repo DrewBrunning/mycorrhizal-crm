@@ -216,7 +216,9 @@ class ServerVersionGatingTest {
         composeTestRule.onNodeWithContentDescription("Revoke CI token").assertIsDisplayed()
     }
 
-    // --- Issue #2527: Contacts & fields > Organisations, places & pets needs `/entities` (v1.7.0) ---
+    // --- Issue #3894 (ADR 0050 §5): Entities are a drawer destination, never a Settings row ---
+    // Not a gate: the Contacts & fields row is gone on every server version, including the ones
+    // that serve `/entities` (v1.7.0, #2527) and the unresolved-/health default that fails open.
 
     private fun setContactsFields(serverVersion: AppVersion?) {
         composeTestRule.setContent {
@@ -227,22 +229,25 @@ class ServerVersionGatingTest {
     }
 
     @Test
-    fun `contacts and fields hides the entities row on a v1_6_0 server`() {
+    fun `contacts and fields has no entities row on a v1_7_0 server`() {
+        setContactsFields(serverVersion = version(1, 7, 0))
+        composeTestRule.onNodeWithText("Custom fields").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Organisations, places & pets").assertDoesNotExist()
+    }
+
+    @Test
+    fun `contacts and fields has no entities row on a server older than v1_7_0`() {
         setContactsFields(serverVersion = version(1, 6, 0))
         composeTestRule.onNodeWithText("Custom fields").assertIsDisplayed()
         composeTestRule.onNodeWithText("Organisations, places & pets").assertDoesNotExist()
     }
 
     @Test
-    fun `contacts and fields shows the entities row on a v1_7_0 server`() {
-        setContactsFields(serverVersion = version(1, 7, 0))
-        composeTestRule.onNodeWithText("Organisations, places & pets").assertIsDisplayed()
-    }
-
-    @Test
-    fun `contacts and fields shows the entities row when the server version is unknown`() {
+    fun `contacts and fields has no entities row when the server version is unknown`() {
+        // Fail-open must not bring the row back: it is not a capability-gated affordance.
         setContactsFields(serverVersion = null)
-        composeTestRule.onNodeWithText("Organisations, places & pets").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Custom fields").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Organisations, places & pets").assertDoesNotExist()
     }
 
     // --- Account: Assistant activity needs the v1.9.0 /mcp-calls endpoints (#3354) ---
