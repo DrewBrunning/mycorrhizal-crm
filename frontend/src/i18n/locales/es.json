@@ -193,7 +193,35 @@
     "address": "Dirección",
     "livesAt": "Vive en",
     "yourRole": "Rol: {{role}}",
-    "alsoHere": "También aquí:"
+    "alsoHere": "También aquí:",
+    "applyAddress": {
+      "button": "Aplicar dirección a los miembros",
+      "title": "Aplicar dirección a los miembros",
+      "modeLabel": "Modo",
+      "modes": {
+        "fill_empty": "Rellenar direcciones particulares vacías",
+        "replace_home": "Reemplazar direcciones particulares"
+      },
+      "outcomes": {
+        "added": "Añadida",
+        "replaced": "Reemplazada",
+        "unchanged": "Sin cambios",
+        "skipped_has_home": "Ya tiene dirección particular (omitida)",
+        "skipped_stale": "Contacto modificado (omitido)",
+        "skipped_not_current": "No es un miembro actual (omitido)",
+        "skipped_pet": "Mascota (omitida)",
+        "failed": "Falló"
+      },
+      "preview": {
+        "added": "Se añadirá",
+        "replaced": "Se reemplazará"
+      },
+      "previousAddress": "Dirección anterior: {{address}}",
+      "sensitiveWarning": "Esta dirección coincide con una dirección privada o secreta en: {{members}}",
+      "sensitiveCheckbox": "Entiendo que esta dirección puede proceder de un contacto privado o secreto",
+      "apply": "Aplicar",
+      "applying": "Aplicando…"
+    }
   },
   "circlesTags": {
     "title": "Círculos y etiquetas",

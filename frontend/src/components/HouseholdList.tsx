@@ -138,6 +138,7 @@ interface HouseholdListProps {
   onEdit: (household: Household) => void;
   onDelete: (id: string) => void;
   onSuggest: (household: Household) => void;
+  onApplyAddress?: (household: Household) => void;
   onAddMember: (householdId: string, vcardUid: string, role?: string) => void;
   onRemoveMember: (householdId: string, vcardUid: string) => void;
   onRoleChange: (householdId: string, member: HouseholdMember, role: string) => void;
@@ -151,6 +152,7 @@ export default function HouseholdList({
   onEdit,
   onDelete,
   onSuggest,
+  onApplyAddress,
   onAddMember,
   onRemoveMember,
   onRoleChange,
@@ -324,7 +326,28 @@ export default function HouseholdList({
               ))}
             </Box>
 
-            <Box sx={{ mt: 2 }}>
+            <Box
+              sx={{
+                mt: 2,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 1,
+              }}
+            >
+              {onApplyAddress && formatHouseholdAddress(household.address) && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={(event) => {
+                    event.currentTarget.focus();
+                    onApplyAddress(household);
+                  }}
+                  sx={{ minHeight: 44 }}
+                >
+                  {t('household.applyAddress.button')}
+                </Button>
+              )}
               {isAddOpen ? (
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
                   <Box sx={{ flex: 1 }}>

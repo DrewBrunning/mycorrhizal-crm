@@ -100,7 +100,7 @@
     },
     "src/HouseholdsPage.tsx": {
       "lines": 100,
-      "linesTotal": 87,
+      "linesTotal": 95,
       "branches": 96.66,
       "branchesTotal": 30
     },
@@ -484,9 +484,9 @@
     },
     "src/api/households.ts": {
       "lines": 100,
-      "linesTotal": 56,
-      "branches": 98,
-      "branchesTotal": 50
+      "linesTotal": 60,
+      "branches": 98.07,
+      "branchesTotal": 52
     },
     "src/api/immich.ts": {
       "lines": 100,
@@ -1292,17 +1292,23 @@
       "branches": 100,
       "branchesTotal": 0
     },
+    "src/components/HouseholdApplyAddressDialog.tsx": {
+      "lines": 91.56,
+      "linesTotal": 83,
+      "branches": 81.73,
+      "branchesTotal": 104
+    },
     "src/components/HouseholdDialog.tsx": {
-      "lines": 97.72,
-      "linesTotal": 44,
-      "branches": 95,
-      "branchesTotal": 20
+      "lines": 97.82,
+      "linesTotal": 46,
+      "branches": 96,
+      "branchesTotal": 25
     },
     "src/components/HouseholdList.tsx": {
-      "lines": 93.22,
-      "linesTotal": 59,
-      "branches": 85.71,
-      "branchesTotal": 28
+      "lines": 93.44,
+      "linesTotal": 61,
+      "branches": 90.32,
+      "branchesTotal": 31
     },
     "src/components/ImageCropDialog.tsx": {
       "lines": 100,

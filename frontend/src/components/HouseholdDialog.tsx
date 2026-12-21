@@ -16,7 +16,12 @@ import {
   cardAddressesToValues,
   valuesToCardAddresses,
 } from '../api/contacts';
-import { HOUSEHOLD_TYPES, type Household, type HouseholdType } from '../api/households';
+import {
+  formatHouseholdAddress,
+  HOUSEHOLD_TYPES,
+  type Household,
+  type HouseholdType,
+} from '../api/households';
 import { useDirtyDialog } from '../hooks/useDirtyDialog';
 import AddressFields from './AddressFields';
 import AppDialog from './AppDialog';
@@ -32,6 +37,7 @@ interface HouseholdDialogProps {
   open: boolean;
   onClose: () => void;
   onSave: (data: HouseholdFormData) => Promise<void>;
+  onApplyAddress?: (household: Household) => void;
   household?: Household | null;
 }
 
@@ -39,6 +45,7 @@ export default function HouseholdDialog({
   open,
   onClose,
   onSave,
+  onApplyAddress,
   household,
 }: HouseholdDialogProps) {
   const { t } = useTranslation();
@@ -142,6 +149,18 @@ export default function HouseholdDialog({
         </Box>
       </DialogContent>
       <DialogActions>
+        {isEditing && household && onApplyAddress && formatHouseholdAddress(household.address) && (
+          <Button
+            onClick={(event) => {
+              event.currentTarget.focus();
+              onApplyAddress(household);
+            }}
+            disabled={saving}
+            sx={{ mr: 'auto', minHeight: 44 }}
+          >
+            {t('household.applyAddress.button')}
+          </Button>
+        )}
         <Button onClick={requestClose} disabled={saving}>
           {t('household.cancel')}
         </Button>

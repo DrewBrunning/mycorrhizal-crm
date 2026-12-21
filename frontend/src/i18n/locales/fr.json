@@ -193,7 +193,35 @@
     "address": "Adresse",
     "livesAt": "Habite à",
     "yourRole": "Rôle : {{role}}",
-    "alsoHere": "Aussi ici :"
+    "alsoHere": "Aussi ici :",
+    "applyAddress": {
+      "button": "Appliquer l’adresse aux membres",
+      "title": "Appliquer l’adresse aux membres",
+      "modeLabel": "Mode",
+      "modes": {
+        "fill_empty": "Remplir les adresses personnelles vides",
+        "replace_home": "Remplacer les adresses personnelles"
+      },
+      "outcomes": {
+        "added": "Ajoutée",
+        "replaced": "Remplacée",
+        "unchanged": "Inchangée",
+        "skipped_has_home": "Possède déjà une adresse personnelle (ignoré)",
+        "skipped_stale": "Contact modifié (ignoré)",
+        "skipped_not_current": "N’est pas un membre actuel (ignoré)",
+        "skipped_pet": "Animal (ignoré)",
+        "failed": "Échec"
+      },
+      "preview": {
+        "added": "Sera ajoutée",
+        "replaced": "Sera remplacée"
+      },
+      "previousAddress": "Adresse précédente : {{address}}",
+      "sensitiveWarning": "Cette adresse correspond à une adresse privée ou secrète pour : {{members}}",
+      "sensitiveCheckbox": "Je comprends que cette adresse peut provenir d’un contact privé ou secret",
+      "apply": "Appliquer",
+      "applying": "Application…"
+    }
   },
   "circlesTags": {
     "title": "Cercles et étiquettes",

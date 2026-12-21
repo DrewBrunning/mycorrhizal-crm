@@ -187,7 +187,35 @@
     "address": "Adresse",
     "livesAt": "Wohnt in",
     "yourRole": "Rolle: {{role}}",
-    "alsoHere": "Außerdem hier:"
+    "alsoHere": "Außerdem hier:",
+    "applyAddress": {
+      "button": "Adresse auf Mitglieder anwenden",
+      "title": "Adresse auf Mitglieder anwenden",
+      "modeLabel": "Modus",
+      "modes": {
+        "fill_empty": "Leere Wohnadressen ausfüllen",
+        "replace_home": "Wohnadressen ersetzen"
+      },
+      "outcomes": {
+        "added": "Hinzugefügt",
+        "replaced": "Ersetzt",
+        "unchanged": "Unverändert",
+        "skipped_has_home": "Hat eine Wohnadresse (übersprungen)",
+        "skipped_stale": "Kontakt geändert (übersprungen)",
+        "skipped_not_current": "Kein aktuelles Mitglied (übersprungen)",
+        "skipped_pet": "Haustier (übersprungen)",
+        "failed": "Fehlgeschlagen"
+      },
+      "preview": {
+        "added": "Wird hinzugefügt",
+        "replaced": "Wird ersetzt"
+      },
+      "previousAddress": "Vorherige Adresse: {{address}}",
+      "sensitiveWarning": "Diese Adresse entspricht einer privaten oder geheimen Adresse bei: {{members}}",
+      "sensitiveCheckbox": "Ich verstehe, dass diese Adresse von einem privaten oder geheimen Kontakt stammen kann",
+      "apply": "Anwenden",
+      "applying": "Wird angewendet…"
+    }
   },
   "circlesTags": {
     "title": "Kreise & Tags",

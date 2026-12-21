@@ -122,3 +122,29 @@ test('removing the address sends an explicit null', async () => {
   await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
   expect(onSave).toHaveBeenCalledWith({ name: 'Apt 4B', type: 'roommates', address: null });
 });
+
+test('edit mode offers Apply address to members only when the household has an address', () => {
+  const onApplyAddress = vi.fn();
+  const withAddress = {
+    id: 'h1',
+    created_at: '',
+    updated_at: '',
+    name: 'Apt 4B',
+    type: 'roommates' as const,
+    address: { components: [{ kind: 'name', value: '1 Main St' }] },
+  };
+  const { rerender } = renderDialog({ household: withAddress, onApplyAddress });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply address to members' }));
+  expect(onApplyAddress).toHaveBeenCalledWith(withAddress);
+
+  rerender(
+    <HouseholdDialog
+      open
+      onClose={vi.fn()}
+      onSave={vi.fn().mockResolvedValue(undefined)}
+      onApplyAddress={onApplyAddress}
+      household={{ ...withAddress, address: null }}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: 'Apply address to members' })).toBeNull();
+});
