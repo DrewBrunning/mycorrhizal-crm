@@ -776,10 +776,12 @@
     "onlineServices": {
       "service": "Servizio",
       "uri": "URI",
-      "impp": "Indirizzo",
       "user": "Utente",
       "contexts": "Contesti",
-      "label": "Etichetta"
+      "label": "Etichetta",
+      "linksTo": "Collega a {{url}}",
+      "uriTreatedAsHandle": "Trattato come nome utente di {{service}}",
+      "uriNotLink": "Non è un link. Scegli un servizio per rendere cliccabile questa riga oppure inserisci un URL completo."
     },
     "importedResources": {
       "title": "Risorse importate",

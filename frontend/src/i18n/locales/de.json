@@ -746,10 +746,12 @@
     "onlineServices": {
       "service": "Dienst",
       "uri": "URI",
-      "impp": "Adresse",
       "user": "Benutzername",
       "contexts": "Kontexte",
-      "label": "Bezeichnung"
+      "label": "Bezeichnung",
+      "linksTo": "Verweist auf {{url}}",
+      "uriTreatedAsHandle": "Wird als {{service}}-Benutzername behandelt",
+      "uriNotLink": "Kein Link. Wählen Sie einen Dienst, damit diese Zeile anklickbar ist, oder geben Sie eine vollständige URL ein."
     },
     "importedResources": {
       "title": "Importierte Ressourcen",
