@@ -212,7 +212,7 @@ export default function HouseholdList({
             >
               <Box sx={{ minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                  <Typography variant="h6" component="span">
+                  <Typography variant="h6" component="span" sx={{ overflowWrap: 'anywhere' }}>
                     {household.name}
                   </Typography>
                   <Chip
@@ -293,8 +293,14 @@ export default function HouseholdList({
                 </Typography>
               )}
               {householdMembers.map((member) => (
-                <Box key={member.id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Typography variant="body2" sx={{ flex: 1 }}>
+                <Box
+                  key={member.id}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}
+                >
+                  <Typography
+                    variant="body2"
+                    sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+                  >
                     {memberName(member)}
                   </Typography>
                   <FormControl size="small" sx={{ minWidth: 120 }}>

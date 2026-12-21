@@ -1,11 +1,13 @@
+import { Box } from '@mui/material';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import type { Contact } from '../api/contacts';
-import { applyHouseholdAddress, type Household } from '../api/households';
+import { applyHouseholdAddress, type Household, type HouseholdMember } from '../api/households';
 import i18n from '../i18n/config';
 import HouseholdApplyAddressDialog from './HouseholdApplyAddressDialog';
+import HouseholdList from './HouseholdList';
 
 // Real-browser tier (issue #2539): the sensitive preview at phone width must
 // fit every locale without horizontal overflow and keep its action targets at
@@ -97,3 +99,46 @@ test.each(['en', 'de', 'es', 'fr', 'it', 'nl'])(
     await i18n.changeLanguage('en');
   },
 );
+
+test('household card with a long member name fits 375px without horizontal overflow', async () => {
+  await page.viewport(375, 812);
+  await i18n.changeLanguage('en');
+  const longName = 'E2EApplyAVeryLongUnbrokenContactNameToken12345';
+  const members: HouseholdMember[] = [
+    { id: 1, household_id: 'h1', member_vcard_uid: 'alice-uid', role: 'adult' },
+    { id: 2, household_id: 'h1', member_vcard_uid: 'bob-uid', role: 'child' },
+  ];
+  render(
+    <ThemeProvider theme={createTheme()}>
+      <Box sx={{ p: 2 }}>
+        <HouseholdList
+          households={[household]}
+          members={members}
+          contactsByUid={
+            new Map<string, Contact>([
+              ['alice-uid', { ID: 1, uid: 'alice-uid', firstname: longName, lastname: 'Anderson' }],
+              ['bob-uid', { ID: 2, uid: 'bob-uid', firstname: 'Bob', lastname: 'Brown' }],
+            ])
+          }
+          suggestPendingId={null}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onSuggest={vi.fn()}
+          onApplyAddress={vi.fn()}
+          onAddMember={vi.fn()}
+          onRemoveMember={vi.fn()}
+          onRoleChange={vi.fn()}
+        />
+      </Box>
+    </ThemeProvider>,
+  );
+
+  expect(await screen.findByText(`${longName} Anderson`)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Apply address to members' })).toBeInTheDocument();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  const card = screen
+    .getByRole('button', { name: 'Apply address to members' })
+    .closest('.MuiPaper-root');
+  expect(card).not.toBeNull();
+  expect((card as HTMLElement).scrollWidth).toBeLessThanOrEqual((card as HTMLElement).clientWidth);
+});
