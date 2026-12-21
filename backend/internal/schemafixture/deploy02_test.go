@@ -107,6 +107,7 @@ func TestFullInstallUpgrade(t *testing.T) {
 			beforeCounts := tableCounts(t, f.DB)
 			before := withoutOperationalTables(captureContentSnapshot(t, f.DB))
 			beforeContacts := contactRecords(t, f.DB, f.Dataset)
+			declared := loadExpectationFiles(t, expectDir, rel.Version, latest)
 			username := f.Dataset.User.Username
 			liveID := f.Dataset.Contacts[deploy02LiveContact].ID
 			liveFirst := f.Dataset.Contacts[deploy02LiveContact].Firstname
@@ -147,13 +148,12 @@ func TestFullInstallUpgrade(t *testing.T) {
 			assert.EqualValues(t, latest, version, "the %s install must land on the current schema", rel.Tag)
 			assert.False(t, dirty, "the upgraded install must not be dirty")
 			assertIntegrity(t, dbPath, "ok")
-			assertRowCountsPreserved(t, rel.Tag+" full-install upgrade", beforeCounts, tableCounts(t, db))
+			assertRowCountsPreservedWithDeclaredAdditions(t, rel.Tag+" full-install upgrade", beforeCounts, tableCounts(t, db), declaredAddedRowCounts(declared))
 
 			// MIG-03 semantic content: nothing changed unless a migration
 			// declared it (same branch as TestCrossVersionRestoreOntoNewerRelease).
 			after := withoutOperationalTables(captureContentSnapshot(t, db))
 			afterContacts := contactRecords(t, db, f.Dataset)
-			declared := loadExpectationFiles(t, expectDir, rel.Version, latest)
 			if len(declared) == 0 {
 				assertContentIdentical(t, rel.Tag, before, after)
 				assertContactsSemanticallyEqual(t, rel.Tag, beforeContacts, afterContacts)
