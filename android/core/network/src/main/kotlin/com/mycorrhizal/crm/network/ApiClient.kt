@@ -24,6 +24,8 @@ import com.mycorrhizal.crm.model.network.ApiTokenCreateResponse
 import com.mycorrhizal.crm.model.network.ApiTokenInput
 import com.mycorrhizal.crm.model.network.ApiTokensResponse
 import com.mycorrhizal.crm.model.network.ApplyContactAddressSuggestionInput
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressInput
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressResponse
 import com.mycorrhizal.crm.model.network.AttachmentListResponse
 import com.mycorrhizal.crm.model.network.AuditEventsResponse
 import com.mycorrhizal.crm.model.network.AuditUndoResponse
@@ -2862,6 +2864,15 @@ class ApiClient(
     suspend fun suggestHouseholdRelationships(id: String): Result<SuggestRelationshipsResponse> =
         executePostEmpty("$HOUSEHOLDS_PATH/$id/suggest-relationships") { _, body ->
             moshi.adapter(SuggestRelationshipsResponse::class.java).fromJson(body)
+        }
+
+    /** POST /api/v1/households/{id}/apply-address — preview or apply the shared address (ADR 0051). */
+    suspend fun applyHouseholdAddress(
+        id: String,
+        input: ApplyHouseholdAddressInput
+    ): Result<ApplyHouseholdAddressResponse> =
+        executePost("$HOUSEHOLDS_PATH/$id/apply-address", input) { _, body ->
+            moshi.adapter(ApplyHouseholdAddressResponse::class.java).fromJson(body)
         }
 
     /** POST /api/v1/households/suggest-addresses — T40 shared-address scan (read-only, idempotent). */

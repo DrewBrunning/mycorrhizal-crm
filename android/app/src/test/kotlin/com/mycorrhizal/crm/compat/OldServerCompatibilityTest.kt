@@ -22,13 +22,19 @@ import com.mycorrhizal.crm.feature.contacts.ContactDetailEvent
 import com.mycorrhizal.crm.feature.contacts.ContactDetailScreen
 import com.mycorrhizal.crm.feature.contacts.ContactDetailUiState
 import com.mycorrhizal.crm.feature.contacts.ContactDetailViewModel
+import com.mycorrhizal.crm.feature.households.HouseholdDetailScreen
+import com.mycorrhizal.crm.feature.households.HouseholdDetailUiState
+import com.mycorrhizal.crm.feature.households.HouseholdDetailViewModel
 import com.mycorrhizal.crm.feature.settings.AccountSettingsContent
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionFormContent
 import com.mycorrhizal.crm.feature.settings.FieldDefinitionFormState
 import com.mycorrhizal.crm.feature.settings.SettingsUiState
 import com.mycorrhizal.crm.model.AppVersion
+import com.mycorrhizal.crm.model.network.Address
+import com.mycorrhizal.crm.model.network.AddressComponent
 import com.mycorrhizal.crm.model.network.Card
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
+import com.mycorrhizal.crm.model.network.Household
 import com.mycorrhizal.crm.model.network.Name
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.network.BaseUrlInterceptor
@@ -212,6 +218,18 @@ class OldServerCompatibilityTest {
         assertOnlyHealthWasRequested()
     }
 
+    @Test
+    fun `household detail against a v1_8_2 server hides Apply address to members`() {
+        val resolved = resolveAgainstServerReporting("1.8.2")
+
+        setContent(resolved) { HouseholdDetail() }
+
+        composeTestRule.onNodeWithContentDescription(
+            "Apply address to members"
+        ).assertDoesNotExist()
+        assertOnlyHealthWasRequested()
+    }
+
     // --- positive control: the same wiring on v1.9.0 turns the v1.9 behaviour on ---------------
 
     @Test
@@ -242,6 +260,16 @@ class OldServerCompatibilityTest {
         setContent(resolved) { AccountSettingsContent(state = settingsState()) }
 
         composeTestRule.onNodeWithText("Assistant activity").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `against a v1_10_0 server household detail offers Apply address to members`() {
+        val resolved = resolveAgainstServerReporting("1.10.0")
+
+        setContent(resolved) { HouseholdDetail() }
+
+        composeTestRule.onNodeWithContentDescription("Apply address to members")
+            .assertIsDisplayed()
     }
 
     // --- fixtures ---------------------------------------------------------------------------
@@ -280,6 +308,29 @@ class OldServerCompatibilityTest {
         )
         every { viewModel.events } returns MutableStateFlow<ContactDetailEvent?>(null)
         ContactDetailScreen(onBack = {}, viewModel = viewModel)
+    }
+
+    @Composable
+    private fun HouseholdDetail() {
+        val viewModel = mockk<HouseholdDetailViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            HouseholdDetailUiState(
+                householdId = "h1",
+                household = Household(
+                    id = "h1",
+                    name = "Home",
+                    address = Address(
+                        components = listOf(AddressComponent("locality", "Leeds"))
+                    )
+                ),
+                members = emptyList()
+            )
+        )
+        HouseholdDetailScreen(
+            onBack = {},
+            onNavigateToContact = {},
+            viewModel = viewModel
+        )
     }
 
     private fun openExportSubmenu() {
