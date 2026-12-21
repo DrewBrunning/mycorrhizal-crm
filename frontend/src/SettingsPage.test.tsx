@@ -14,10 +14,10 @@ import {
 } from './api/apiTokens';
 import { changePassword } from './api/auth';
 import { type Contact, getContacts, getContactsByUid } from './api/contacts';
-import { updateSelfContact, updateTimeFormat } from './api/users';
+import { updateDateFormat, updateLanguage, updateSelfContact, updateTimeFormat } from './api/users';
 import { fetchAndCacheUserInfo, isAdmin } from './auth';
 import { SnackbarProvider } from './context/SnackbarContext';
-import { DateFormatProvider } from './DateFormatProvider';
+import { DateFormatProvider, setDateFormatPreference } from './DateFormatProvider';
 import i18n from './i18n/config';
 import SettingsPage, { type SettingsSection } from './SettingsPage';
 import { getTimeFormat, setTimeFormat } from './timeFormat';
@@ -123,6 +123,8 @@ vi.mock('./api/users', async (importOriginal) => {
     ...actual,
     updateSelfContact: vi.fn(),
     updateTimeFormat: vi.fn(),
+    updateLanguage: vi.fn(),
+    updateDateFormat: vi.fn(),
   };
 });
 vi.mock('./api/admin', async (importOriginal) => {
@@ -174,6 +176,10 @@ beforeEach(() => {
   vi.mocked(getContactsByUid).mockReset();
   vi.mocked(getContactsByUid).mockResolvedValue(new Map());
   vi.mocked(updateSelfContact).mockReset();
+  vi.mocked(updateLanguage).mockReset();
+  vi.mocked(updateLanguage).mockResolvedValue('ok');
+  vi.mocked(updateDateFormat).mockReset();
+  vi.mocked(updateDateFormat).mockResolvedValue('ok');
   vi.mocked(fetchAndCacheUserInfo).mockReset();
   vi.mocked(isAdmin).mockReset();
   vi.mocked(isAdmin).mockReturnValue(false);
@@ -377,6 +383,37 @@ test('the language select shows the active language even when the detected tag i
     expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent('English');
   } finally {
     await i18n.changeLanguage('en');
+  }
+});
+
+test('changing the language updates i18n and syncs to the backend', async () => {
+  try {
+    renderPage('appearance');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Language' }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Deutsch' }));
+
+    await waitFor(() => expect(updateLanguage).toHaveBeenCalledWith('de'));
+    expect(i18n.resolvedLanguage).toBe('de');
+  } finally {
+    await i18n.changeLanguage('en');
+  }
+});
+
+test('changing the date format shows the new format and syncs to the backend', async () => {
+  setDateFormatPreference('eu');
+  try {
+    renderPage('appearance');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Date Format' }));
+    fireEvent.click(
+      within(screen.getByRole('listbox')).getByRole('option', { name: 'ISO (YYYY-MM-DD)' }),
+    );
+
+    await waitFor(() => expect(updateDateFormat).toHaveBeenCalledWith('iso'));
+    expect(screen.getByRole('combobox', { name: 'Date Format' })).toHaveTextContent(
+      'ISO (YYYY-MM-DD)',
+    );
+  } finally {
+    setDateFormatPreference('eu');
   }
 });
 
@@ -827,6 +864,125 @@ test('a failed self-contact save surfaces the error and keeps the old selection 
   );
   expect(screen.getByDisplayValue('Me Contact')).toBeInTheDocument();
   expect(fetchAndCacheUserInfo).not.toHaveBeenCalled();
+});
+
+test('the create-token dialog closes from Escape or Cancel without creating a token', async () => {
+  renderPage('account');
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  let dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText('Create app password')).toBeInTheDocument();
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  expect(createApiTokenWithScopes).not.toHaveBeenCalled();
+});
+
+test('the create-token dialog expiry, never-expires and scope controls feed the submitted token', async () => {
+  const created = { ...apiToken({ id: 12, name: 'Enter token' }), token: 'mcrh_live_enter' };
+  vi.mocked(createApiTokenWithScopes).mockResolvedValue(created);
+  renderPage('account');
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Description'), {
+    target: { value: 'Enter token' },
+  });
+
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Expires in' }));
+  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: '30 days' }));
+
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Access' }));
+  fireEvent.click(
+    within(screen.getByRole('listbox')).getByRole('option', {
+      name: 'Contacts sync (CardDAV)',
+    }),
+  );
+  const neverExpires = within(dialog).getByRole('switch', { name: 'Never expires' });
+  expect(neverExpires).toBeEnabled();
+  fireEvent.click(neverExpires);
+  expect(neverExpires).toBeChecked();
+
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Access' }));
+  fireEvent.click(
+    within(screen.getByRole('listbox')).getByRole('option', { name: 'API / automation' }),
+  );
+  expect(within(dialog).getByRole('switch', { name: 'Never expires' })).not.toBeChecked();
+  expect(within(dialog).getByRole('switch', { name: 'Never expires' })).toBeDisabled();
+
+  fireEvent.keyDown(within(dialog).getByLabelText('Description'), { key: 'Enter' });
+  await waitFor(() =>
+    expect(createApiTokenWithScopes).toHaveBeenCalledWith(
+      'Enter token',
+      30,
+      ['api:read', 'api:write'],
+      false,
+    ),
+  );
+});
+
+test('Escape closes the one-time token dialog and removes the secret', async () => {
+  const created = { ...apiToken({ id: 13, name: 'Once' }), token: 'mcrh_live_once' };
+  vi.mocked(createApiTokenWithScopes).mockResolvedValue(created);
+  renderPage('account');
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'Once' } });
+  fireEvent.click(screen.getByRole('button', { name: /^create$/i }));
+
+  await screen.findByDisplayValue('mcrh_live_once');
+  const dialog = screen
+    .getByRole('heading', { name: 'Token Created' })
+    .closest('[role="dialog"]') as HTMLElement;
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByDisplayValue('mcrh_live_once')).not.toBeInTheDocument());
+});
+
+test('the revoke, revoke-all and rotate dialogs dismiss from Cancel and Escape without calling the API', async () => {
+  vi.mocked(getApiTokens).mockResolvedValue({
+    tokens: [apiToken({ id: 14, name: 'Runner' })],
+  });
+  renderPage('account');
+  await screen.findByText('Runner');
+
+  fireEvent.click(screen.getByRole('button', { name: /revoke token/i }));
+  let dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /revoke token/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /^revoke all$/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /^revoke all$/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /rotate token/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /rotate token/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  expect(revokeApiToken).not.toHaveBeenCalled();
+  expect(revokeAllApiTokens).not.toHaveBeenCalled();
+  expect(rotateApiToken).not.toHaveBeenCalled();
 });
 
 // #2920: each token action's failure is worded by getErrorMessageOr, so a

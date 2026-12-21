@@ -177,9 +177,9 @@
       "branchesTotal": 2
     },
     "src/SettingsPage.tsx": {
-      "lines": 84.67,
+      "lines": 95.56,
       "linesTotal": 248,
-      "branches": 79.31,
+      "branches": 81.37,
       "branchesTotal": 145
     },
     "src/ShareTargetPage.tsx": {
@@ -1653,7 +1653,7 @@
       "branchesTotal": 4
     },
     "src/components/ProfilePictureUploadDialog.tsx": {
-      "lines": 76.51,
+      "lines": 75.75,
       "linesTotal": 132,
       "branches": 76.38,
       "branchesTotal": 72
