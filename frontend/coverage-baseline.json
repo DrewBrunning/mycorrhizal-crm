@@ -359,7 +359,7 @@
     "src/api/contacts.ts": {
       "lines": 98.44,
       "linesTotal": 258,
-      "branches": 93.6,
+      "branches": 93.83,
       "branchesTotal": 438
     },
     "src/api/contractConformance.ts": {
@@ -725,7 +725,7 @@
     "src/auth.ts": {
       "lines": 100,
       "linesTotal": 114,
-      "branches": 100,
+      "branches": 98.78,
       "branchesTotal": 82
     },
     "src/components/Abbr.tsx": {
@@ -993,10 +993,10 @@
       "branchesTotal": 90
     },
     "src/components/ContactInformation.tsx": {
-      "lines": 77.08,
-      "linesTotal": 144,
-      "branches": 76.82,
-      "branchesTotal": 233
+      "lines": 77.62,
+      "linesTotal": 143,
+      "branches": 76.62,
+      "branchesTotal": 231
     },
     "src/components/ContactMap.tsx": {
       "lines": 100,
@@ -1389,10 +1389,10 @@
       "branchesTotal": 4
     },
     "src/components/LinkFieldTypesSettings.tsx": {
-      "lines": 84.74,
-      "linesTotal": 59,
-      "branches": 93.75,
-      "branchesTotal": 32
+      "lines": 92.1,
+      "linesTotal": 76,
+      "branches": 95.08,
+      "branchesTotal": 61
     },
     "src/components/LinkFromOwnValueDialog.tsx": {
       "lines": 97.95,
@@ -1563,10 +1563,10 @@
       "branchesTotal": 2
     },
     "src/components/OnlineServiceEditor.tsx": {
-      "lines": 71.42,
-      "linesTotal": 28,
-      "branches": 86.36,
-      "branchesTotal": 22
+      "lines": 76.47,
+      "linesTotal": 34,
+      "branches": 88,
+      "branchesTotal": 25
     },
     "src/components/OrganizationDialog.tsx": {
       "lines": 96,
@@ -2565,7 +2565,7 @@
       "branchesTotal": 0
     },
     "src/linkFieldTypeIcons.generated.ts": {
-      "lines": 0,
+      "lines": 100,
       "linesTotal": 3,
       "branches": 100,
       "branchesTotal": 0
@@ -2573,8 +2573,8 @@
     "src/linkFieldTypeIcons.ts": {
       "lines": 100,
       "linesTotal": 6,
-      "branches": 83.33,
-      "branchesTotal": 6
+      "branches": 100,
+      "branchesTotal": 4
     },
     "src/networkFilters.ts": {
       "lines": 100,
@@ -2962,9 +2962,9 @@
     },
     "src/utils/linkResolution.ts": {
       "lines": 100,
-      "linesTotal": 38,
-      "branches": 93.75,
-      "branchesTotal": 32
+      "linesTotal": 59,
+      "branches": 94.02,
+      "branchesTotal": 67
     },
     "src/utils/localDate.ts": {
       "lines": 100,

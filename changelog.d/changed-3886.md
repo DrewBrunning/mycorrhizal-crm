@@ -1,0 +1,1 @@
+- **Link types now pick from a fixed icon list shared with the Android app** ([#3886](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3886)): other icons show a default link icon.
