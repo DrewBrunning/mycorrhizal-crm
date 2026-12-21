@@ -100,7 +100,7 @@ class TwoFactorLoginE2eTest : E2eBaseTest() {
     /** Fills and submits the credentials step, stopping at the 2FA step. */
     private fun submitPasswordStep() {
         waitForText("Sign in")
-        replaceTextInField("Server URL", E2eConfig.serverUrl)
+        compose.ensureServerConfigured(E2eConfig.serverUrl, timeoutMs = 30_000L)
         replaceTextInField("Username or email", username)
         waitForText("Password")
         // "Password" also labels the segmented mode button, so disambiguate the

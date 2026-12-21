@@ -16,6 +16,7 @@ import com.mycorrhizal.crm.data.passkey.offersPasskey
 import com.mycorrhizal.crm.data.passkey.secondFactorPrompt
 import com.mycorrhizal.crm.data.session.SessionManager
 import com.mycorrhizal.crm.domain.profile.ServerProfile
+import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.profile.defaultProfileLabel
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.DeviceGrantRepository
@@ -59,6 +60,9 @@ data class LoginUiState(
     // Issue #3148: remembered Remote servers, and a counter the screen watches
     // to overwrite its field when the VM sets the URL (select / add / forget).
     val servers: List<RememberedServer> = emptyList(),
+    // Issue #3866: whether the active profile is the Local one, so the single
+    // Server row and the picker's This device row show it as selected.
+    val localProfileActive: Boolean = false,
     val serverUrlRevision: Int = 0,
     val addingServer: Boolean = false,
     val mode: LoginMode = LoginMode.PASSWORD,
@@ -157,8 +161,14 @@ class LoginViewModel @Inject constructor(
             combine(
                 sessionManager.observeProfiles(),
                 sessionManager.observeActiveProfile()
-            ) { profiles, active -> profiles.toRemembered(active?.id) }
-                .collect { list -> _uiState.update { it.copy(servers = list) } }
+            ) { profiles, active ->
+                profiles.toRemembered(active?.id) to (active?.kind is ServerProfileKind.Local)
+            }
+                .collect { (list, localActive) ->
+                    _uiState.update {
+                        it.copy(servers = list, localProfileActive = localActive)
+                    }
+                }
         }
         // Issue #723: pre-fill the server URL persisted across logout (a
         // self-hoster's origin effectively never changes, so re-entering it

@@ -69,7 +69,8 @@ internal object PseudoLocaleFixtures {
         serverUrl = "https://crm.example.com",
         mode = LoginMode.PASSWORD,
         ssoEnabled = true,
-        // Issue #3148: the remembered-servers list is part of the signed-out surface.
+        // Issue #3866: remembered profiles feed the server picker; the login
+        // row shows only the active one.
         servers = listOf(
             RememberedServer(
                 "a",
@@ -264,7 +265,7 @@ internal object PseudoLocaleFixtures {
     )
 
     /** Typed server URL only; every visible label is a `stringResource`. */
-    // The remembered servers' labels and hosts are user data, not UI copy.
+    // The remembered profiles' active label and host are user data, not UI copy.
     val LOGIN_USER_CONTENT: Set<String> =
         setOf("Home", "crm.example.com", "Work CRM", "work.example.org")
 

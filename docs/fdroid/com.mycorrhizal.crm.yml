@@ -61,7 +61,7 @@ Builds:
       - MYCORRHIZAL_VERSION_CODE=1090
       # TODO(#1390, MAINTAINER DECISION -- NOT DONE): this recipe does NOT build the
       # embedded Go server (lib/arm64-v8a/libmycorrhizal.so, ADR 0028 / #1108). Without
-      # it the F-Droid APK hides "Use on this device only" on every device. To ship
+      # it the F-Droid APK hides the local-profile option on every device. To ship
       # local mode on F-Droid the build server needs (a) the Gradle flag below and
       # (b) a Go toolchain >= the `go` directive in backend/go.mod (1.27.5 at the
       # time of writing; Debian's packaged golang is older, so `apt-get install

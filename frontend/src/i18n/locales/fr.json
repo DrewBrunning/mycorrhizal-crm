@@ -125,6 +125,16 @@
     "sharedPendingBadge_other": "{{count}} partages attendent votre réponse",
     "sharedPendingBadge_many": "{{count}} partages attendent votre réponse"
   },
+  "peopleViews": {
+    "label": "Vues des personnes",
+    "list": "Liste"
+  },
+  "groupViews": {
+    "label": "Vues des groupes",
+    "circles": "Cercles",
+    "tags": "Étiquettes",
+    "households": "Foyers"
+  },
   "household": {
     "title": "Foyers",
     "description": "Les foyers regroupent les personnes et les animaux qui partagent un logement. Ils alimentent les suggestions d'adresses partagées et une liste combinée de cartes et de cadeaux, et leurs membres comptent comme contacts ambiants pour la cadence. Contrairement à un cercle, un foyer concerne la vie commune, pas un groupe social.",
@@ -188,8 +198,6 @@
   "circlesTags": {
     "title": "Cercles et étiquettes",
     "description": "Gérez les cercles et étiquettes utilisés pour regrouper vos contacts. Renommer ou supprimer ici s'applique partout où ils sont utilisés.",
-    "tabCircles": "Cercles",
-    "tabTags": "Étiquettes",
     "newCirclePlaceholder": "Nom du nouveau cercle…",
     "newTagPlaceholder": "Nouvelle étiquette…",
     "add": "Ajouter",
@@ -776,10 +784,12 @@
     "onlineServices": {
       "service": "Service",
       "uri": "URI",
-      "impp": "Adresse",
       "user": "Utilisateur",
       "contexts": "Contextes",
-      "label": "Libellé"
+      "label": "Libellé",
+      "linksTo": "Lien vers {{url}}",
+      "uriTreatedAsHandle": "Traité comme nom d'utilisateur de {{service}}",
+      "uriNotLink": "Ce n'est pas un lien. Choisissez un service pour que cette ligne soit cliquable ou saisissez une URL complète."
     },
     "importedResources": {
       "title": "Ressources importées",

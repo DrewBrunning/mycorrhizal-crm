@@ -33,6 +33,10 @@ test.describe('Legacy route redirects', () => {
     await page.goto('/tags');
     await waitForLoading(page);
     await expect(page).toHaveURL(/\/circles\?tab=tags$/);
-    await expect(page.getByRole('tab', { name: 'Tags', selected: true })).toBeVisible();
+    await expect(
+      page
+        .getByRole('group', { name: 'Group views' })
+        .getByRole('link', { name: 'Tags', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 });

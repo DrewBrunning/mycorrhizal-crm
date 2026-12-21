@@ -1838,4 +1838,91 @@ class LoginViewModelTest {
             h.sessionManager.setServerUrl("ht")
         }
     }
+
+    // --- Issue #3866: drill-in server picker behaviours in the ViewModel ---
+
+    @Test
+    fun `selecting a remembered server refreshes sso passkey and biometric availability`() =
+        runTest {
+            var passkey = false
+            val h = harness(
+                storedServerUrl = "https://a.example.com",
+                passkeyAvailableProvider = { passkey },
+                biometricAvailable = false,
+                profiles = MutableStateFlow(listOf(alpha, beta)),
+                activeProfile = MutableStateFlow(alpha),
+                oidcEnabled = false
+            )
+            advanceUntilIdle()
+            val revisionBefore = h.viewModel.uiState.value.serverUrlRevision
+            val stateBefore = h.viewModel.uiState.value
+            assertEquals("https://a.example.com", stateBefore.serverUrl)
+            assertFalse(stateBefore.ssoEnabled)
+            assertFalse(stateBefore.passkeyAvailable)
+            assertFalse(stateBefore.biometricAvailable)
+
+            passkey = true
+            every { h.localAuthCapabilities.canEnableLocalAuth() } returns true
+            coEvery {
+                h.deviceGrantRepository.hasStoredGrantFor("https://b.example.com/api")
+            } returns true
+            coEvery { h.authRepository.getAuthConfig() } returns Result.success(
+                AuthConfig(enabled = true)
+            )
+
+            h.viewModel.onSelectServer("b")
+            advanceUntilIdle()
+
+            val state = h.viewModel.uiState.value
+            assertEquals("https://b.example.com/api", state.serverUrl)
+            assertEquals(revisionBefore + 1, state.serverUrlRevision)
+            assertTrue(state.passkeyAvailable)
+            assertTrue(state.biometricAvailable)
+            assertTrue(state.ssoEnabled)
+            coVerify { h.sessionManager.switchProfile("b", true) }
+        }
+
+    @Test
+    fun `an active local profile is reported for the server row`() = runTest {
+        val h = harness(
+            profiles = MutableStateFlow(listOf(alpha, local)),
+            activeProfile = MutableStateFlow(local)
+        )
+        advanceUntilIdle()
+
+        assertTrue(h.viewModel.uiState.value.localProfileActive)
+        assertTrue(h.viewModel.uiState.value.servers.none { it.active })
+    }
+
+    @Test
+    fun `an active remote profile reports local mode inactive`() = runTest {
+        val h = harness(
+            storedServerUrl = "https://a.example.com",
+            profiles = MutableStateFlow(listOf(alpha, local)),
+            activeProfile = MutableStateFlow(alpha)
+        )
+        advanceUntilIdle()
+
+        assertFalse(h.viewModel.uiState.value.localProfileActive)
+    }
+
+    @Test
+    fun `forgetting the active server fills the fallback url`() = runTest {
+        val h = harness(
+            storedServerUrl = "https://a.example.com",
+            profiles = MutableStateFlow(listOf(alpha, beta)),
+            activeProfile = MutableStateFlow(alpha)
+        )
+        advanceUntilIdle()
+        val revisionBefore = h.viewModel.uiState.value.serverUrlRevision
+        coEvery { h.sessionManager.serverUrl() } returns "https://b.example.com/api"
+
+        h.viewModel.onForgetServer("a")
+        advanceUntilIdle()
+
+        coVerify { h.sessionManager.removeProfile("a") }
+        val state = h.viewModel.uiState.value
+        assertEquals("https://b.example.com/api", state.serverUrl)
+        assertEquals(revisionBefore + 1, state.serverUrlRevision)
+    }
 }

@@ -13,6 +13,7 @@ import {
   suggestAddressHouseholds,
 } from './api/households';
 import AddressHouseholdSuggestions from './components/AddressHouseholdSuggestions';
+import GroupViewSwitcher from './components/GroupViewSwitcher';
 import HouseholdDialog, { type HouseholdFormData } from './components/HouseholdDialog';
 import HouseholdList from './components/HouseholdList';
 import LoadError from './components/LoadError';
@@ -192,6 +193,7 @@ export default function HouseholdsPage() {
         title={t('household.title')}
         actions={
           <>
+            <GroupViewSwitcher current="households" />
             <Button
               variant="outlined"
               startIcon={

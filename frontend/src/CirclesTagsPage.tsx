@@ -1,10 +1,11 @@
-import { Box, LinearProgress, Tab, Tabs, Typography } from '@mui/material';
-import { type SyntheticEvent, useMemo, useState } from 'react';
+import { Box, LinearProgress, Typography } from '@mui/material';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { getCardDAVSyncScope } from './api/carddavSyncScope';
 import CircleDetailDialog from './components/CircleDetailDialog';
 import CircleTagEntityList from './components/CircleTagEntityList';
+import GroupViewSwitcher from './components/GroupViewSwitcher';
 import LoadError from './components/LoadError';
 import PageHeader from './components/PageHeader';
 import StandingShareDialog from './components/StandingShareDialog';
@@ -26,7 +27,7 @@ export default function CirclesTagsPage() {
   const { t } = useTranslation();
   useDocumentTitle(t('nav.circlesTags'));
   const { showError, showSuccess } = useSnackbar();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const tab: TabKey = searchParams.get('tab') === 'tags' ? 'tags' : 'circles';
 
   const {
@@ -74,21 +75,17 @@ export default function CirclesTagsPage() {
     return tags.map((tg) => ({ id: tg.id, name: tg.name, memberCount: counts.get(tg.id) || 0 }));
   }, [tags, tagContacts]);
 
-  const handleTabChange = (_event: SyntheticEvent, value: TabKey) => {
-    setSearchParams(value === 'circles' ? {} : { tab: value }, { replace: true });
-  };
-
   return (
     <Box sx={{ maxWidth: 720, mx: 'auto', mt: 2, p: 2 }}>
-      <PageHeader title={t('circlesTags.title')} sx={{ mb: 1 }} />
+      <PageHeader
+        title={t('circlesTags.title')}
+        sx={{ mb: 1 }}
+        actions={<GroupViewSwitcher current={tab} />}
+      />
       <Typography variant="body2" sx={{ marginBottom: '16px', color: 'text.secondary' }}>
         {t('circlesTags.description')}
       </Typography>
 
-      <Tabs value={tab} onChange={handleTabChange} sx={{ mb: 2 }}>
-        <Tab label={t('circlesTags.tabCircles')} value="circles" />
-        <Tab label={t('circlesTags.tabTags')} value="tags" />
-      </Tabs>
       <Typography variant="body2" sx={{ marginBottom: '16px', color: 'text.secondary' }}>
         {tab === 'circles' ? t('circlesTags.circlesDescription') : t('circlesTags.tagsDescription')}
       </Typography>

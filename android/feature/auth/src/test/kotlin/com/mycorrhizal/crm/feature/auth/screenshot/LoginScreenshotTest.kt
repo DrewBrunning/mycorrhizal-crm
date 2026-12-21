@@ -1,7 +1,9 @@
 package com.mycorrhizal.crm.feature.auth.screenshot
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.mycorrhizal.crm.feature.auth.LoginMode
@@ -52,6 +54,14 @@ class LoginScreenshotTest {
     fun darkThemeAtDefaultFontScale() = capture("Login_dark_1.0.png", darkTheme = true)
 
     @Test
+    fun lightThemeAtLargeFontScale() =
+        capture("Login_light_2.0.png", darkTheme = false, fontScale = 2f)
+
+    @Test
+    fun darkThemeAtLargeFontScale() =
+        capture("Login_dark_2.0.png", darkTheme = true, fontScale = 2f)
+
+    @Test
     fun errorStateInLightTheme() = capture(
         "Login_error_light_1.0.png",
         darkTheme = false,
@@ -72,11 +82,38 @@ class LoginScreenshotTest {
         uiState = CREDENTIALS.copy(servers = SERVERS)
     )
 
+    @Test
+    fun rememberedServersAtLargeFontScaleInLightTheme() = capture(
+        "Login_servers_light_2.0.png",
+        darkTheme = false,
+        fontScale = 2f,
+        uiState = CREDENTIALS.copy(servers = SERVERS)
+    )
+
+    @Test
+    fun rememberedServersAtLargeFontScaleInDarkTheme() = capture(
+        "Login_servers_dark_2.0.png",
+        darkTheme = true,
+        fontScale = 2f,
+        uiState = CREDENTIALS.copy(servers = SERVERS)
+    )
+
+    @Test
+    fun serverPickerInLightTheme() = capture(
+        "Login_picker_light_1.0.png",
+        darkTheme = false,
+        uiState = CREDENTIALS.copy(servers = SERVERS),
+        localModeEnabled = true,
+        openPicker = true
+    )
+
     private fun capture(
         goldenName: String,
         darkTheme: Boolean,
         fontScale: Float = 1f,
-        uiState: LoginUiState = CREDENTIALS
+        uiState: LoginUiState = CREDENTIALS,
+        localModeEnabled: Boolean = false,
+        openPicker: Boolean = false
     ) {
         // Before setContent: Compose reads the font scale when it composes.
         RuntimeEnvironment.setFontScale(fontScale)
@@ -86,9 +123,14 @@ class LoginScreenshotTest {
                     uiState = uiState,
                     onServerUrlChange = {},
                     onModeChange = {},
-                    onSubmit = { _, _, _, _ -> }
+                    onSubmit = { _, _, _, _ -> },
+                    localModeEnabled = localModeEnabled
                 )
             }
+        }
+        if (openPicker) {
+            composeTestRule.onNodeWithTag("login_server_row").performClick()
+            composeTestRule.waitForIdle()
         }
         // onRoot() waits for idle, so the capture cannot race a pending layout
         // or the error snackbar's entry animation.
@@ -125,6 +167,7 @@ class LoginScreenshotTest {
 
         val CREDENTIALS = LoginUiState(
             serverUrl = "https://crm.example.com",
+            servers = listOf(SERVERS[0]),
             mode = LoginMode.PASSWORD,
             ssoEnabled = true
         )
