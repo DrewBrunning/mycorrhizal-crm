@@ -4798,7 +4798,9 @@
       "note_requires_content_or_image": "Una nota richiede testo o almeno un’immagine",
       "image_processing_busy": "L’elaborazione delle immagini è occupata; riprova tra poco",
       "image_not_found": "Immagine non trovata",
-      "image_insufficient_storage": "Spazio su disco insufficiente per salvare l’immagine"
+      "image_insufficient_storage": "Spazio su disco insufficiente per salvare l’immagine",
+      "household_address_missing": "Il nucleo familiare non ha alcun indirizzo da applicare",
+      "household_address_sensitive_source": "Applicare questo indirizzo del nucleo familiare sostituirebbe o copierebbe un indirizzo privato o segreto"
     }
   },
   "activityImages": {

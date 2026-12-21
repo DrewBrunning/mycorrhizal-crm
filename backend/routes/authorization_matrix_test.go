@@ -547,6 +547,7 @@ func buildTable(s seeded) map[string]authzRow {
 		"DELETE /api/v1/households/:id/members/:vcard_uid":  {class: classItem, probe: "/api/v1/households/" + s.household + "/members/" + fabricatedUUID},
 		"PATCH /api/v1/households/:id/members/:vcard_uid":   {class: classItem, probe: "/api/v1/households/" + s.household + "/members/" + fabricatedUUID},
 		"POST /api/v1/households/:id/suggest-relationships": {class: classItem, probe: "/api/v1/households/" + s.household + "/suggest-relationships"},
+		"POST /api/v1/households/:id/apply-address":         {class: classItem, probe: "/api/v1/households/" + s.household + "/apply-address"},
 		"POST /api/v1/households/suggest-addresses":         {class: classProtected},
 		"POST /api/v1/households/suggestions/accept":        {class: classProtected},
 		"POST /api/v1/households/suggestions/dismiss":       {class: classProtected},

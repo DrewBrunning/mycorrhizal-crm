@@ -3720,6 +3720,8 @@
     <string name="error_reason_graph_from_required">from (eine Contact.VCardUID) ist erforderlich</string>
     <string name="error_reason_graph_full_invalid">full muss true oder false sein</string>
     <string name="error_reason_household_address_stale">Der Haushalt hat diese Adresse nicht mehr — starten Sie den Adressvorschlag-Scan erneut</string>
+    <string name="error_reason_household_address_missing">Der Haushalt hat keine Adresse, die angewendet werden kann</string>
+    <string name="error_reason_household_address_sensitive_source">Wenn Sie diese Haushaltsadresse anwenden, würde eine private oder geheime Adresse ersetzt oder kopiert</string>
     <string name="error_reason_household_members_address_mismatch">diese Kontakte teilen keine Adresse</string>
     <string name="error_reason_household_members_already_together">Diese Kontakte sind bereits gemeinsam in einem Haushalt</string>
     <string name="error_reason_household_members_distinct_required">mindestens zwei verschiedene Kontakte sind erforderlich, um einen Haushalt zu bilden</string>

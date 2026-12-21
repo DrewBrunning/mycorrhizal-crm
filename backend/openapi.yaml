@@ -9119,6 +9119,63 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /households/{id}/apply-address:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      summary: Apply the household address to its current members
+      operationId: applyHouseholdAddress
+      tags:
+        - Households
+      description: >
+        ADR 0051: one explicit, previewable action that copies the household's
+        stored address onto its current, non-pet members. The household is
+        scoped to the caller (another user's household is 404). `mode`
+        defaults to `fill_empty`; `member_vcard_uids` may only narrow the
+        target set; `dry_run` reports outcomes without writing. A member whose
+        matching address is above normal sensitivity triggers
+        `sensitive_source`; a real call refuses with 409
+        `household_address_sensitive_source` (details.member_vcard_uids)
+        unless `acknowledge_sensitive` is true.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyHouseholdAddressInput"
+      responses:
+        "200":
+          description: Per-member outcomes (or preview).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplyHouseholdAddressResponse"
+        "400":
+          description: Validation failed (for example an unknown mode).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Household not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >
+            The household has no address (`household_address_missing`) or a
+            matching member address is above normal sensitivity
+            (`household_address_sensitive_source`, with
+            details.member_vcard_uids).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   # --- Tags ---
   /trash/contacts:
     get:
@@ -20922,6 +20979,56 @@ components:
           type: array
           minItems: 2
           items: { type: string, format: uuid }
+    ApplyHouseholdAddressInput:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [fill_empty, replace_home]
+          default: fill_empty
+        member_vcard_uids:
+          type: array
+          items: { type: string, format: uuid }
+        dry_run:
+          type: boolean
+          default: false
+        acknowledge_sensitive:
+          type: boolean
+          default: false
+    ApplyHouseholdAddressSensitiveSource:
+      type: object
+      required: [triggered, member_vcard_uids]
+      properties:
+        triggered: { type: boolean }
+        member_vcard_uids:
+          type: array
+          items: { type: string, format: uuid }
+    ApplyHouseholdAddressMember:
+      type: object
+      required: [member_vcard_uid, outcome, revision]
+      properties:
+        member_vcard_uid: { type: string, format: uuid }
+        outcome:
+          type: string
+          enum: [added, replaced, unchanged, skipped_has_home, skipped_stale, skipped_not_current, skipped_pet, failed]
+        revision:
+          type: string
+          description: The contact's ETag (post-write for added/replaced; current otherwise), for the client to echo/display.
+        previous_address:
+          $ref: "#/components/schemas/Address"
+        reason_code: { type: string }
+    ApplyHouseholdAddressResponse:
+      type: object
+      required: [dry_run, mode, sensitive_source, members]
+      properties:
+        dry_run: { type: boolean }
+        mode: { type: string, enum: [fill_empty, replace_home] }
+        sensitive_source:
+          $ref: "#/components/schemas/ApplyHouseholdAddressSensitiveSource"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplyHouseholdAddressMember"
     ContactAddressSuggestion:
       type: object
       description: >

@@ -3850,6 +3850,8 @@
     <string name="error_reason_graph_from_required">from (un Contact.VCardUID) è obbligatorio</string>
     <string name="error_reason_graph_full_invalid">full deve essere true o false</string>
     <string name="error_reason_household_address_stale">Il nucleo familiare non ha più quell’indirizzo; riesegui la scansione dei suggerimenti di indirizzo</string>
+    <string name="error_reason_household_address_missing">Il nucleo familiare non ha alcun indirizzo da applicare</string>
+    <string name="error_reason_household_address_sensitive_source">Applicare questo indirizzo del nucleo familiare sostituirebbe o copierebbe un indirizzo privato o segreto</string>
     <string name="error_reason_household_members_address_mismatch">questi contatti non condividono un indirizzo</string>
     <string name="error_reason_household_members_already_together">Questi contatti sono già insieme in un nucleo familiare</string>
     <string name="error_reason_household_members_distinct_required">sono necessari almeno due contatti distinti per formare un nucleo familiare</string>

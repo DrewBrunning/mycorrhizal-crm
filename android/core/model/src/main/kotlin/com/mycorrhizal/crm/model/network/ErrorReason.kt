@@ -450,6 +450,8 @@ object ErrorReasonCode {
     const val GRAPH_FROM_REQUIRED = "graph_from_required"
     const val GRAPH_FULL_INVALID = "graph_full_invalid"
     const val HOUSEHOLD_ADDRESS_STALE = "household_address_stale"
+    const val HOUSEHOLD_ADDRESS_MISSING = "household_address_missing"
+    const val HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE = "household_address_sensitive_source"
     const val HOUSEHOLD_MEMBERS_ADDRESS_MISMATCH = "household_members_address_mismatch"
     const val HOUSEHOLD_MEMBERS_ALREADY_TOGETHER = "household_members_already_together"
     const val HOUSEHOLD_MEMBERS_DISTINCT_REQUIRED = "household_members_distinct_required"

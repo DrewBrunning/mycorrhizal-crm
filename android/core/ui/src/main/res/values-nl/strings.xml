@@ -3512,6 +3512,8 @@
     <string name="error_reason_graph_from_required">from (een Contact.VCardUID) is verplicht</string>
     <string name="error_reason_graph_full_invalid">full moet true of false zijn</string>
     <string name="error_reason_household_address_stale">Het huishouden heeft dat adres niet meer — voer de scan naar adressuggesties opnieuw uit</string>
+    <string name="error_reason_household_address_missing">Het huishouden heeft geen adres om toe te passen</string>
+    <string name="error_reason_household_address_sensitive_source">Als u dit huishoudadres toepast, wordt een privé- of geheim adres vervangen of gekopieerd</string>
     <string name="error_reason_household_members_address_mismatch">deze contacten delen geen adres</string>
     <string name="error_reason_household_members_already_together">Deze contacten zitten al samen in een huishouden</string>
     <string name="error_reason_household_members_distinct_required">er zijn minstens twee verschillende contacten nodig om een huishouden te vormen</string>
