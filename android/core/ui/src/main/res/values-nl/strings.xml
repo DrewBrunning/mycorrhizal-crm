@@ -75,7 +75,10 @@
     <string name="login_connect_to_server">Verbind met je Mycorrhizal-server</string>
     <string name="login_server_url">Server-URL</string>
     <string name="login_server_url_hint">https://crm.example.com</string>
-    <string name="login_saved_servers">Opgeslagen servers</string>
+    <string name="login_server">Server</string>
+    <string name="login_choose_server">Kies een server</string>
+    <string name="login_this_device">Dit apparaat</string>
+    <string name="login_this_device_only">Alleen dit apparaat</string>
     <string name="login_add_server">Server toevoegen</string>
     <string name="login_forget_server">%1$s vergeten</string>
     <string name="login_forget_server_title">Deze server vergeten?</string>

@@ -1,0 +1,1 @@
+- **Android's login screen now uses one drill-in server picker** ([#3866](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3866)): choose a remembered server, use this device only, or add a server from one row, with a bottom fade cue when the form scrolls.

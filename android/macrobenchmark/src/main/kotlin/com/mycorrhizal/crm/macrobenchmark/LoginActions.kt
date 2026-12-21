@@ -11,19 +11,25 @@ import androidx.test.uiautomator.Until
  * #263). UiAutomator, not Compose test APIs — a macrobenchmark runs against a
  * separately-built, minified `benchmark` APK it cannot instrument in-process.
  *
- * The Compose text fields expose their editable node as `android.widget.EditText`
- * to accessibility; on the password-mode login screen there are exactly three,
- * top-to-bottom: server URL, username/email, password.
+ * Issue #3866: the server is configured through the drill-in picker (the login
+ * screen no longer has an inline Server URL field), so after the picker work
+ * the credentials form exposes exactly two `android.widget.EditText` nodes,
+ * top-to-bottom: username/email, password.
  */
 internal object LoginActions {
 
     private const val EDIT_TEXT = "android.widget.EditText"
     private const val SIGN_IN = "Sign in"
+    private const val SERVER_ROW = "Server"
+    private const val CHOOSE_SERVER = "Choose a server"
+    private const val ADD_SERVER = "Add a server"
+    private const val ADD = "Add"
     private const val FIELD_ATTEMPTS = 3
 
     private const val LOGIN_SCREEN_TIMEOUT_MS = 20_000L
     private const val DASHBOARD_TIMEOUT_MS = 45_000L
     private const val DASHBOARD_FEED_TIMEOUT_MS = 45_000L
+    private const val PICKER_TIMEOUT_MS = 10_000L
 
     /**
      * No-op if the dashboard is already showing (later benchmark iterations
@@ -41,15 +47,16 @@ internal object LoginActions {
             "login screen ('$SIGN_IN') never appeared"
         }
 
-        val fieldCount = device.findObjects(By.clazz(EDIT_TEXT)).size
-        check(fieldCount >= 3) {
-            "expected 3 login fields (server URL, username, password), found $fieldCount"
+        ensureServerSelected(device)
+
+        val fields = device.findObjects(By.clazz(EDIT_TEXT))
+        check(fields.size >= 2) {
+            "expected 2 login fields (username, password), found ${fields.size}"
         }
-        // Re-resolve each field right before editing it: entering the server URL recomposes the
-        // login screen (it probes the server), which stales every UiObject2 found earlier.
-        replaceFieldText(device, 0, BenchmarkConfig.serverUrl)
-        replaceFieldText(device, 1, BenchmarkConfig.SEED_USERNAME)
-        replaceFieldText(device, 2, BenchmarkConfig.SEED_PASSWORD)
+        // Re-resolve each field right before editing it: the accessibility tree
+        // can go stale during recomposition/IME transitions.
+        replaceFieldText(device, 0, BenchmarkConfig.SEED_USERNAME)
+        replaceFieldText(device, 1, BenchmarkConfig.SEED_PASSWORD)
 
         // Dismiss the IME so it cannot cover the button, then submit. Wait for
         // the button rather than a single `findObject`: the accessibility tree
@@ -78,6 +85,58 @@ internal object LoginActions {
         device.waitForIdle()
         waitForFeed(device)
     }
+
+    /**
+     * Issue #3866: the active server row already shows [BenchmarkConfig.serverUrl]'s
+     * host when a profile is configured; otherwise traverse the picker to select a
+     * matching remembered row or add the URL.
+     */
+    private fun ensureServerSelected(device: UiDevice) {
+        val host = hostOf(BenchmarkConfig.serverUrl)
+        if (device.findObject(By.textContains(host)) != null) return
+
+        val row = checkNotNull(
+            device.wait(Until.findObject(By.textContains(SERVER_ROW)), PICKER_TIMEOUT_MS),
+        ) { "server row ('$SERVER_ROW') not found" }
+        row.click()
+        check(device.wait(Until.hasObject(By.text(CHOOSE_SERVER)), PICKER_TIMEOUT_MS) == true) {
+            "server picker never opened"
+        }
+        val remembered = device.findObject(By.text(host))
+        if (remembered != null) {
+            remembered.click()
+            check(
+                device.wait(Until.hasObject(By.textContains(host)), PICKER_TIMEOUT_MS) == true
+            ) {
+                "selecting a remembered server did not activate it on login"
+            }
+            return
+        }
+        val addServer = checkNotNull(
+            device.wait(Until.findObject(By.text(ADD_SERVER)), PICKER_TIMEOUT_MS),
+        ) { "picker missing '$ADD_SERVER'" }
+        addServer.click()
+        val field = checkNotNull(
+            device.wait(Until.findObject(By.clazz(EDIT_TEXT)), PICKER_TIMEOUT_MS),
+        ) { "add-server URL field not found" }
+        field.text = BenchmarkConfig.serverUrl
+        val add = checkNotNull(
+            device.wait(Until.findObject(By.text(ADD)), PICKER_TIMEOUT_MS),
+        ) { "add-server confirm button not found" }
+        add.click()
+        check(
+            device.wait(Until.hasObject(By.textContains(host)), PICKER_TIMEOUT_MS) == true
+        ) {
+            "adding a server did not activate it on login"
+        }
+    }
+
+    private fun hostOf(url: String): String = url
+        .substringAfter("://", url)
+        .substringBefore('/')
+        .substringBefore('?')
+        .substringBefore('#')
+        .ifBlank { url }
 
     /**
      * Blocks until the dashboard's feed is actually scrollable. The app-bar

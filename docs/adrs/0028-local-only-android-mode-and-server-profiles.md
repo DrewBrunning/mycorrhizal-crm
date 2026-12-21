@@ -93,7 +93,7 @@ ServerProfile { id: UUID, kind: Remote(url) | Local, label }
   is a separate, profile-owned file set that `LocalDataCleaner` does not touch. For a `Local` profile
   there is no "Log out"; the destructive action is an explicit **"Delete local data"** with a
   typed-confirmation, because it is the only copy.
-- **The Auth screen gains "Use on this device only"**, which creates (or re-activates) the `Local`
+- **The Auth screen gains "This device only" in its server picker**, which creates (or re-activates) the `Local`
   profile and lands in `RootSurface.Main` with no credentials entered. `isLoggedIn` keeps meaning
   "the active profile has a usable session"; for `Local` that session is minted on-device (Decision 2).
 - **App lock (ADR 0014) covers `Local` profiles.** `DefaultAppLockController` gates on "a resumable
@@ -230,7 +230,7 @@ included); the full 500-contact walk took a further ~60 ms.
 - *First install* ran migrations 0→66 in 369 ms (exec → healthy 983 ms on an empty database).
 
 **arm64-v8a only.** The embedded server ships for arm64-v8a alone; on any other ABI the `Local` kind
-is not offered (the Auth screen hides "Use on this device only"). The spike found no workable route
+is not offered (the Auth screen's server picker hides "This device only"). The spike found no workable route
 to the other ABIs:
 
 - `GOOS=android` links internally (`CGO_ENABLED=0`) only for `arm64`; `arm`, `amd64` and `386` require

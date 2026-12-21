@@ -64,7 +64,11 @@ class LocalizedErrorE2eTest : E2eBaseTest() {
             expected = hasText(GERMAN_INVALID_CREDENTIALS),
             labels = LoginFormLabels(
                 signIn = GERMAN_SIGN_IN,
+                server = "Server",
+                chooseServer = "Server auswählen",
+                addServer = "Server hinzufügen",
                 serverUrl = "Server-URL",
+                add = "Hinzufügen",
                 username = "Benutzername oder E-Mail",
                 password = "Passwort",
                 submit = GERMAN_SIGN_IN
