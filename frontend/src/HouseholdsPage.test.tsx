@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import './i18n/config';
 import type { Contact, ContactsResponse } from './api/contacts';
@@ -21,6 +22,7 @@ import {
 } from './api/households';
 import { SnackbarProvider } from './context/SnackbarContext';
 import HouseholdsPage from './HouseholdsPage';
+import { expectNoA11yViolations } from './testSupport/axe';
 import { UserFacingError } from './utils/userFacingError';
 
 // This codebase's vitest setup has no auto-cleanup and no globals: true.
@@ -124,11 +126,19 @@ beforeEach(() => {
   } as ContactsResponse);
 });
 
-function renderPage() {
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname + location.search}</div>;
+}
+
+function renderPage(initialEntry = '/households') {
   return render(
-    <SnackbarProvider>
-      <HouseholdsPage />
-    </SnackbarProvider>,
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <SnackbarProvider>
+        <HouseholdsPage />
+        <LocationProbe />
+      </SnackbarProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -647,4 +657,49 @@ test('a member-resolution failure falls back to an empty contact map instead of 
 
   // Falls back to displaying the raw vcard uid when names can't be resolved.
   expect(await screen.findByText('alice-uid')).toBeInTheDocument();
+});
+
+// #3845: Circles, Tags and Households share one Groups switcher. Households is
+// current on its own route; the other two link to /circles and /circles?tab=tags.
+test('the page-header group switcher links Circles, Tags and Households with Households current', async () => {
+  listHouseholdsMock.mockResolvedValue(listResponse());
+  renderPage();
+  await screen.findByText('Smith Family');
+
+  const header = screen.getByTestId('page-header');
+  const group = within(header).getByRole('group', { name: 'Group views' });
+  const circles = within(group).getByRole('link', { name: 'Circles' });
+  const tags = within(group).getByRole('link', { name: 'Tags' });
+  const households = within(group).getByRole('link', { name: 'Households' });
+  expect(circles).toHaveAttribute('href', '/circles');
+  expect(circles).not.toHaveAttribute('aria-current');
+  expect(tags).toHaveAttribute('href', '/circles?tab=tags');
+  expect(tags).not.toHaveAttribute('aria-current');
+  expect(households).toHaveAttribute('href', '/households');
+  expect(households).toHaveAttribute('aria-current', 'page');
+  for (const link of [circles, tags, households]) {
+    expect(link).not.toHaveAttribute('aria-pressed');
+  }
+
+  await expectNoA11yViolations();
+});
+
+test('choosing Tags from Households navigates to /circles?tab=tags', async () => {
+  listHouseholdsMock.mockResolvedValue(listResponse());
+  renderPage();
+  await screen.findByText('Smith Family');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Tags' }));
+  await waitFor(() =>
+    expect(screen.getByTestId('location')).toHaveTextContent('/circles?tab=tags'),
+  );
+});
+
+test('choosing Circles from Households navigates to /circles', async () => {
+  listHouseholdsMock.mockResolvedValue(listResponse());
+  renderPage();
+  await screen.findByText('Smith Family');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Circles' }));
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/circles'));
 });
