@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
@@ -560,6 +560,54 @@ test('the clear button patches a null self contact (T90)', async () => {
 
   await waitFor(() => expect(updateSelfContact).toHaveBeenCalledWith(null));
   await waitFor(() => expect(fetchAndCacheUserInfo).toHaveBeenCalled());
+});
+
+test('a failed self-contact lookup leaves the picker empty and the page usable (T90)', async () => {
+  vi.mocked(getCurrentUser).mockRejectedValue(new Error('boom'));
+  renderPage();
+
+  await waitFor(() => expect(getCurrentUser).toHaveBeenCalled());
+  await act(async () => {});
+  expect(getContactsByUid).not.toHaveBeenCalled();
+  expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+});
+
+test('self-contact lookups settling after unmount do not update state (T90)', async () => {
+  let rejectUser!: (error: Error) => void;
+  vi.mocked(getCurrentUser).mockReturnValue(
+    new Promise((_resolve, reject) => {
+      rejectUser = reject;
+    }),
+  );
+  const first = renderPage();
+  await waitFor(() => expect(getCurrentUser).toHaveBeenCalled());
+  first.unmount();
+  rejectUser(new Error('late failure'));
+
+  let resolveContacts!: (contacts: Map<string, Contact>) => void;
+  vi.mocked(getCurrentUser).mockReset();
+  vi.mocked(getCurrentUser).mockResolvedValue({
+    id: 1,
+    email: 'tester@example.com',
+    username: 'tester',
+    language: 'en',
+    is_admin: false,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    self_contact_vcard_uid: 'uid-me',
+  });
+  vi.mocked(getContactsByUid).mockReturnValue(
+    new Promise((resolve) => {
+      resolveContacts = resolve;
+    }),
+  );
+  const second = renderPage();
+  await waitFor(() => expect(getContactsByUid).toHaveBeenCalledWith(['uid-me']));
+  second.unmount();
+  resolveContacts(new Map());
+
+  await act(async () => {});
+  expect(getCurrentUser).toHaveBeenCalledTimes(2);
 });
 
 test('a failed self-contact save surfaces the error and keeps the old selection (T90)', async () => {

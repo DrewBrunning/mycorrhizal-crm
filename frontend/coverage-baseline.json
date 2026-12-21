@@ -9,10 +9,10 @@
       "branchesTotal": 94
     },
     "src/App.tsx": {
-      "lines": 96.8,
-      "linesTotal": 125,
-      "branches": 96.29,
-      "branchesTotal": 81
+      "lines": 98.55,
+      "linesTotal": 138,
+      "branches": 97.8,
+      "branchesTotal": 91
     },
     "src/AppThemeProvider.tsx": {
       "lines": 90.27,
@@ -39,10 +39,16 @@
       "branchesTotal": 40
     },
     "src/ContactDetailPage.tsx": {
-      "lines": 88.38,
-      "linesTotal": 439,
+      "lines": 88.4,
+      "linesTotal": 440,
       "branches": 79.62,
       "branchesTotal": 319
+    },
+    "src/ContactFieldsSettingsPage.tsx": {
+      "lines": 100,
+      "linesTotal": 3,
+      "branches": 100,
+      "branchesTotal": 0
     },
     "src/ContactSharesPage.tsx": {
       "lines": 95.65,
@@ -57,10 +63,10 @@
       "branchesTotal": 210
     },
     "src/DashboardPage.tsx": {
-      "lines": 82.94,
-      "linesTotal": 170,
-      "branches": 79.5,
-      "branchesTotal": 122
+      "lines": 85.4,
+      "linesTotal": 185,
+      "branches": 86.02,
+      "branchesTotal": 136
     },
     "src/DataSettingsPage.tsx": {
       "lines": 100,
@@ -75,8 +81,8 @@
       "branchesTotal": 224
     },
     "src/DeviceAuthPage.tsx": {
-      "lines": 95.55,
-      "linesTotal": 45,
+      "lines": 95.65,
+      "linesTotal": 46,
       "branches": 100,
       "branchesTotal": 22
     },
@@ -152,10 +158,28 @@
       "branches": 90.36,
       "branchesTotal": 83
     },
+    "src/SettingsAboutPage.tsx": {
+      "lines": 100,
+      "linesTotal": 3,
+      "branches": 100,
+      "branchesTotal": 2
+    },
+    "src/SettingsAdministrationPage.tsx": {
+      "lines": 100,
+      "linesTotal": 5,
+      "branches": 100,
+      "branchesTotal": 0
+    },
+    "src/SettingsLandingPage.tsx": {
+      "lines": 100,
+      "linesTotal": 6,
+      "branches": 100,
+      "branchesTotal": 2
+    },
     "src/SettingsPage.tsx": {
       "lines": 84.42,
       "linesTotal": 244,
-      "branches": 75.2,
+      "branches": 76,
       "branchesTotal": 125
     },
     "src/ShareTargetPage.tsx": {
@@ -352,9 +376,9 @@
     },
     "src/api/dashboard.ts": {
       "lines": 100,
-      "linesTotal": 3,
+      "linesTotal": 4,
       "branches": 100,
-      "branchesTotal": 2
+      "branchesTotal": 5
     },
     "src/api/dataDecayPolicies.ts": {
       "lines": 100,
@@ -719,7 +743,7 @@
     "src/components/AddActivityDialog.tsx": {
       "lines": 99.38,
       "linesTotal": 163,
-      "branches": 89.9,
+      "branches": 90.82,
       "branchesTotal": 109
     },
     "src/components/AddContactDialog.tsx": {
@@ -783,10 +807,10 @@
       "branchesTotal": 6
     },
     "src/components/AssistantActivitySettings.tsx": {
-      "lines": 97.14,
-      "linesTotal": 105,
-      "branches": 86.07,
-      "branchesTotal": 79
+      "lines": 97.43,
+      "linesTotal": 117,
+      "branches": 87.91,
+      "branchesTotal": 91
     },
     "src/components/AttachmentsSection.tsx": {
       "lines": 89.36,
@@ -851,8 +875,8 @@
     "src/components/CadenceOfferDialog.tsx": {
       "lines": 100,
       "linesTotal": 17,
-      "branches": 87.5,
-      "branchesTotal": 8
+      "branches": 90,
+      "branchesTotal": 10
     },
     "src/components/CadencePanel.tsx": {
       "lines": 100,
@@ -869,7 +893,7 @@
     "src/components/CardDAVSyncScopeSettings.tsx": {
       "lines": 89.28,
       "linesTotal": 112,
-      "branches": 69.15,
+      "branches": 70.09,
       "branchesTotal": 107
     },
     "src/components/CardNotesEditor.tsx": {
@@ -953,8 +977,8 @@
     "src/components/ContactHeader.tsx": {
       "lines": 94.4,
       "linesTotal": 125,
-      "branches": 91.51,
-      "branchesTotal": 165
+      "branches": 91.71,
+      "branchesTotal": 169
     },
     "src/components/ContactHouseholds.tsx": {
       "lines": 100,
@@ -1617,7 +1641,7 @@
       "branchesTotal": 4
     },
     "src/components/ProfilePictureUploadDialog.tsx": {
-      "lines": 75.75,
+      "lines": 76.51,
       "linesTotal": 132,
       "branches": 76.38,
       "branchesTotal": 72
@@ -1702,9 +1726,9 @@
     },
     "src/components/ReviewDuplicatesDialog.tsx": {
       "lines": 100,
-      "linesTotal": 41,
-      "branches": 97.05,
-      "branchesTotal": 34
+      "linesTotal": 51,
+      "branches": 97.36,
+      "branchesTotal": 38
     },
     "src/components/RouteAnnouncer.tsx": {
       "lines": 100,
@@ -2587,6 +2611,12 @@
       "linesTotal": 23,
       "branches": 87.5,
       "branchesTotal": 8
+    },
+    "src/settingsAreas.tsx": {
+      "lines": 100,
+      "linesTotal": 1,
+      "branches": 100,
+      "branchesTotal": 0
     },
     "src/staleClient/contract.ts": {
       "lines": 100,
