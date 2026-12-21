@@ -62,6 +62,10 @@ shadows the shared setting, and repairs the `CLAUDE.md` aliases).
 - **Staged `frontend/`:** `tsc --noEmit`, `biome ci`, `eslint` (`yarn lint`, type-aware;
   `no-floating-promises`/`no-misused-promises`/`await-thenable` are errors), and `knip` (issue
   #1907).
+- **Staged `link-icons` inputs or outputs** (`assets/link-field-type-icons.json`, `scripts/link-icons/**`,
+  `frontend/src/linkFieldTypeIcons.generated.ts`, `android/.../icons/MdiLinkIconPaths.kt`):
+  `node --test scripts/link-icons/generate.test.mjs` (issue #3885), the same drift test the
+  `Frontend (Vitest)` job runs.
 - **Staged `android/`:** no Gradle step (too slow); run `cd android && ./gradlew --warning-mode=fail
   detekt lintDebug :app:lintObtainiumDebug :app:lintFossDebug` locally. `detekt` includes the ktlint
   formatting gate (no baseline);

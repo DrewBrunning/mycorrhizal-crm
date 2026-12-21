@@ -1345,6 +1345,16 @@ jobs:
           node scripts/themes/generate.mjs --target web --check
           node scripts/themes/generate.mjs --target android --check
 
+      # #3885: the shared link-field-type icon set. The generator's drift test
+      # proves both committed artifacts (the web TS module and the Android
+      # Kotlin table) equal its output; --check independently names a drifted
+      # file (a hand edit or a changed JSON that was not regenerated).
+      - name: Link-field-type icons (drift test + generated-artifact check)
+        run: |
+          node --test scripts/link-icons/generate.test.mjs
+          node scripts/link-icons/generate.mjs --target web --check
+          node scripts/link-icons/generate.mjs --target android --check
+
       - name: Run tests with coverage (shuffled)
         working-directory: frontend
         # Issue #2060: a gitignored frontend/.env can set VITE_API_URL, and

@@ -75,6 +75,10 @@ var Areas = []Area{
 			{Label: "frontend: biome ci", Dir: "frontend", Argv: []string{"./node_modules/.bin/biome", "ci", "."}},
 			{Label: "frontend: eslint", Dir: "frontend", Argv: []string{"yarn", "lint"}},
 			{Label: "frontend: knip", Dir: "frontend", Argv: []string{"./node_modules/.bin/knip"}},
+			// Issue #3885: the shared link-field-type icon JSON and the files it
+			// generates for web/Android; in CI the drift test runs in the
+			// Frontend (Vitest) job beside the theme generator checks.
+			{Label: "frontend: link icons drift", Dir: "", Argv: []string{"node", "--test", "scripts/link-icons/generate.test.mjs"}},
 			{Label: "frontend: build", Dir: "frontend", Argv: []string{"yarn", "build"}},
 			{Label: "frontend: bundle budget", Dir: "frontend", Argv: []string{"yarn", "budget"}},
 		}, Focused: []Command{

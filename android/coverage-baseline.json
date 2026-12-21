@@ -726,6 +726,8 @@
     "com/mycorrhizal/crm/ui/components/WriteConflictDialog.kt": 90.19,
     "com/mycorrhizal/crm/ui/gallery/ThemeGalleryActivity.kt": 0,
     "com/mycorrhizal/crm/ui/gallery/ThemeGalleryScreen.kt": 96.96,
+    "com/mycorrhizal/crm/ui/icons/MdiLinkIconPaths.kt": 100,
+    "com/mycorrhizal/crm/ui/icons/MdiLinkIcons.kt": 100,
     "com/mycorrhizal/crm/ui/markdown/MarkdownParser.kt": 92.14,
     "com/mycorrhizal/crm/ui/markdown/MarkdownText.kt": 86.14,
     "com/mycorrhizal/crm/ui/theme/GeneratedThemes.kt": 99.9,

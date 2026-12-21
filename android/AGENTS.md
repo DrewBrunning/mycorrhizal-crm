@@ -160,8 +160,10 @@ Kotlin copy (`core/model/.../registry/`, `ContactFieldKey`, etc.) by hand, with 
 mirror. The network models in `core/model/network` are pinned against the shared contract fixtures;
 the generated TS types do not cover Kotlin, so contract changes need a deliberate Android review.
 
-## Generated theme palettes
+## Generated artifacts
 
+`core/ui/.../icons/MdiLinkIconPaths.kt` comes from `assets/link-field-type-icons.json` via
+`node scripts/link-icons/generate.mjs --target android`; drift test `scripts/link-icons/generate.test.mjs`.
 `core/ui/.../theme/GeneratedThemes.kt` is generated from `assets/themes/*.json` by
 `node scripts/themes/generate.mjs --target android` — never hand-edited; drift test
 `scripts/themes/generate.test.mjs`. Standard: `docs/design/theme-standards.md`.
