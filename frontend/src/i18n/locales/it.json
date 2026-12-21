@@ -125,6 +125,16 @@
     "sharedPendingBadge_other": "{{count}} condivisioni attendono la tua risposta",
     "sharedPendingBadge_many": "{{count}} condivisioni attendono la tua risposta"
   },
+  "peopleViews": {
+    "label": "Viste delle persone",
+    "list": "Elenco"
+  },
+  "groupViews": {
+    "label": "Viste dei gruppi",
+    "circles": "Cerchie",
+    "tags": "Tag",
+    "households": "Nuclei familiari"
+  },
   "household": {
     "title": "Nuclei familiari",
     "description": "I nuclei familiari raggruppano le persone e gli animali che condividono una casa. Abilitano suggerimenti per indirizzi condivisi e un elenco combinato di biglietti e regali, e i loro membri contano come contatti ambientali per la cadenza. A differenza di una cerchia, un nucleo familiare riguarda la convivenza, non un gruppo sociale.",
@@ -188,8 +198,6 @@
   "circlesTags": {
     "title": "Cerchie e tag",
     "description": "Gestisci le cerchie e i tag usati per raggruppare i contatti. Rinominare o eliminare qui si applica ovunque vengano usati.",
-    "tabCircles": "Cerchie",
-    "tabTags": "Tag",
     "newCirclePlaceholder": "Nome nuova cerchia…",
     "newTagPlaceholder": "Nuovo tag…",
     "add": "Aggiungi",

@@ -34,9 +34,9 @@
     },
     "src/CirclesTagsPage.tsx": {
       "lines": 100,
-      "linesTotal": 58,
+      "linesTotal": 56,
       "branches": 100,
-      "branchesTotal": 40
+      "branchesTotal": 38
     },
     "src/ContactDetailPage.tsx": {
       "lines": 88.4,
@@ -1286,6 +1286,12 @@
       "branches": 85.71,
       "branchesTotal": 21
     },
+    "src/components/GroupViewSwitcher.tsx": {
+      "lines": 100,
+      "linesTotal": 3,
+      "branches": 100,
+      "branchesTotal": 0
+    },
     "src/components/HouseholdDialog.tsx": {
       "lines": 97.72,
       "linesTotal": 44,
@@ -1610,6 +1616,12 @@
       "branches": 89.15,
       "branchesTotal": 83
     },
+    "src/components/PeopleViewSwitcher.tsx": {
+      "lines": 100,
+      "linesTotal": 3,
+      "branches": 100,
+      "branchesTotal": 0
+    },
     "src/components/PersonalInfoDialog.tsx": {
       "lines": 100,
       "linesTotal": 52,
@@ -1897,6 +1909,12 @@
       "linesTotal": 4,
       "branches": 95.65,
       "branchesTotal": 23
+    },
+    "src/components/ViewSwitcher.tsx": {
+      "lines": 100,
+      "linesTotal": 3,
+      "branches": 100,
+      "branchesTotal": 2
     },
     "src/components/WebhooksSettings.tsx": {
       "lines": 88.8,

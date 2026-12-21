@@ -121,6 +121,16 @@
     "sharedPendingBadge_one": "{{count}} Freigabe wartet auf Ihre Antwort",
     "sharedPendingBadge_other": "{{count}} Freigaben warten auf Ihre Antwort"
   },
+  "peopleViews": {
+    "label": "Personenansichten",
+    "list": "Liste"
+  },
+  "groupViews": {
+    "label": "Gruppenansichten",
+    "circles": "Kreise",
+    "tags": "Tags",
+    "households": "Haushalte"
+  },
   "household": {
     "title": "Haushalte",
     "description": "Haushalte gruppieren die Menschen und Haustiere, die sich ein Zuhause teilen. Sie ermöglichen Vorschläge für gemeinsame Adressen und eine gemeinsame Karten- und Geschenkeliste; ihre Mitglieder zählen für die Kadenz als Umgebungskontakte. Anders als ein Kreis geht es bei einem Haushalt um das Zusammenleben, nicht um eine soziale Gruppe.",
@@ -182,8 +192,6 @@
   "circlesTags": {
     "title": "Kreise & Tags",
     "description": "Verwalten Sie die Kreise und Tags, mit denen Sie Kontakte gruppieren. Umbenennen oder Löschen wirkt sich überall aus, wo sie verwendet werden.",
-    "tabCircles": "Kreise",
-    "tabTags": "Tags",
     "newCirclePlaceholder": "Neuer Kreisname…",
     "newTagPlaceholder": "Neuer Tag…",
     "add": "Hinzufügen",

@@ -125,6 +125,16 @@
     "sharedPendingBadge_other": "{{count}} recursos compartidos esperan tu respuesta",
     "sharedPendingBadge_many": "{{count}} recursos compartidos esperan tu respuesta"
   },
+  "peopleViews": {
+    "label": "Vistas de personas",
+    "list": "Lista"
+  },
+  "groupViews": {
+    "label": "Vistas de grupos",
+    "circles": "Círculos",
+    "tags": "Etiquetas",
+    "households": "Hogares"
+  },
   "household": {
     "title": "Hogares",
     "description": "Los hogares agrupan a las personas y mascotas que comparten una vivienda. Habilitan sugerencias de direcciones compartidas y una lista combinada de tarjetas y regalos, y sus miembros cuentan como contactos ambientales para la cadencia. A diferencia de un círculo, un hogar se trata de vivir juntos, no de un grupo social.",
@@ -188,8 +198,6 @@
   "circlesTags": {
     "title": "Círculos y etiquetas",
     "description": "Administra los círculos y etiquetas que usas para agrupar contactos. Cambiar el nombre o eliminar uno aquí se aplica en todos los lugares donde se usa.",
-    "tabCircles": "Círculos",
-    "tabTags": "Etiquetas",
     "newCirclePlaceholder": "Nombre del nuevo círculo…",
     "newTagPlaceholder": "Nueva etiqueta…",
     "add": "Añadir",

@@ -1,0 +1,1 @@
+- **Groups switcher** ([#3845](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3845)): Circles, Tags and Households now share one Circles / Tags / Households switcher in the page header.

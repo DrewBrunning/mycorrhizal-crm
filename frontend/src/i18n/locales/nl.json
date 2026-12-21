@@ -121,6 +121,16 @@
     "sharedPendingBadge_one": "{{count}} deling wacht op je antwoord",
     "sharedPendingBadge_other": "{{count}} delingen wachten op je antwoord"
   },
+  "peopleViews": {
+    "label": "Personenweergaven",
+    "list": "Lijst"
+  },
+  "groupViews": {
+    "label": "Groepsweergaven",
+    "circles": "Kringen",
+    "tags": "Tags",
+    "households": "Huishoudens"
+  },
   "household": {
     "title": "Huishoudens",
     "description": "Huishoudens groeperen de mensen en huisdieren die samen een huis delen. Ze zorgen voor suggesties op basis van gedeelde adressen en een gezamenlijke kaartjes- en cadeaulijst, en hun leden tellen mee als achtergrondcontacten voor het contactritme. In tegenstelling tot een kring gaat een huishouden over samenwonen, niet over een sociale groep.",
@@ -182,8 +192,6 @@
   "circlesTags": {
     "title": "Kringen en tags",
     "description": "Beheer de kringen en tags waarmee je contacten groepeert. Een kring of tag hier hernoemen of verwijderen geldt overal waar die wordt gebruikt.",
-    "tabCircles": "Kringen",
-    "tabTags": "Tags",
     "newCirclePlaceholder": "Naam van nieuwe kring…",
     "newTagPlaceholder": "Naam van nieuwe tag…",
     "add": "Toevoegen",
