@@ -1,0 +1,1 @@
+- **Handles saved without a link now survive vCard export** ([#3883](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3883)): online service handles without a link are preserved when exporting contacts.

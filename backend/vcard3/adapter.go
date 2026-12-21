@@ -176,14 +176,18 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 	// ImppAddresses[], X-SOCIALPROFILE always reads/writes SocialProfiles[].
 	// Array membership is the sole decision; no presence-based heuristic.
 	for _, os := range r.Card.ImppAddresses {
-		if os.URI == "" {
+		if os.URI == "" && os.User == "" {
 			continue
 		}
 		tokens := contextTypeTokens(os.Contexts, &diags, "impp")
 		if isPreferred(os.Pref) {
 			tokens = append(tokens, "PREF")
 		}
-		f := newTypedField(os.URI, tokens)
+		value := os.URI
+		if value == "" {
+			value = os.User
+		}
+		f := newTypedField(value, tokens)
 		// RFC 9554 SS4.9/4.10: SERVICE-TYPE/USERNAME "MAY be specified on an
 		// IMPP or a SOCIALPROFILE property" — vCard 3.0 has no real custom
 		// parameters, so (mirroring the X-SOCIALPROFILE/X-SERVICE-TYPE
@@ -205,7 +209,7 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 		}
 	}
 	for _, os := range r.Card.SocialProfiles {
-		if os.URI == "" {
+		if os.URI == "" && os.User == "" {
 			continue
 		}
 		tokens := contextTypeTokens(os.Contexts, &diags, "social")
@@ -213,7 +217,11 @@ func (Adapter) Export(r *contactmodel.Record) ([]byte, []contactmodel.Diagnostic
 			tokens = append(tokens, "PREF")
 		}
 		grp := nextGroup()
-		f := newTypedField(os.URI, tokens)
+		value := os.URI
+		if value == "" {
+			value = os.User
+		}
+		f := newTypedField(value, tokens)
 		f.Group = grp
 		card.Add(PropXSocialProfile, f)
 		if os.Service != "" {
@@ -820,9 +828,15 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 		ctx, pref := contextsAndPrefFromTokens(typeTokens(f))
 		service := labelFromGroup(serviceTypeFields, f.Group)
 		user := labelFromGroup(usernameFields, f.Group)
-		rec.Card.ImppAddresses = append(rec.Card.ImppAddresses, contactmodel.OnlineService{
-			URI: f.Value, Service: service, User: user, Contexts: ctx, Pref: pref,
-		})
+		os := contactmodel.OnlineService{
+			Service: service, User: user, Contexts: ctx, Pref: pref,
+		}
+		if !hasAbsoluteURIScheme(f.Value) && f.Value == user {
+			os.User = f.Value
+		} else {
+			os.URI = f.Value
+		}
+		rec.Card.ImppAddresses = append(rec.Card.ImppAddresses, os)
 	}
 	for _, f := range card[PropXSocialProfile] {
 		if f.Value == "" {
@@ -831,9 +845,15 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 		ctx, pref := contextsAndPrefFromTokens(typeTokens(f))
 		service := labelFromGroup(serviceTypeFields, f.Group)
 		user := labelFromGroup(usernameFields, f.Group)
-		rec.Card.SocialProfiles = append(rec.Card.SocialProfiles, contactmodel.OnlineService{
-			URI: f.Value, Service: service, User: user, Contexts: ctx, Pref: pref,
-		})
+		os := contactmodel.OnlineService{
+			Service: service, User: user, Contexts: ctx, Pref: pref,
+		}
+		if !hasAbsoluteURIScheme(f.Value) && f.Value == user {
+			os.User = f.Value
+		} else {
+			os.URI = f.Value
+		}
+		rec.Card.SocialProfiles = append(rec.Card.SocialProfiles, os)
 	}
 }
 
@@ -1293,6 +1313,27 @@ func deriveFN(c NComponents) string {
 		}
 	}
 	return strings.TrimSpace(strings.Join(parts, " "))
+}
+
+// hasAbsoluteURIScheme reports whether s begins with a valid URI scheme
+// followed by a colon. vCard 3.0 handle-only online services are represented
+// as text, so import must distinguish them from scheme-bearing URIs such as
+// xmpp:, signal:, and tel:.
+func hasAbsoluteURIScheme(s string) bool {
+	colon := strings.IndexByte(s, ':')
+	if colon <= 0 {
+		return false
+	}
+	for i := 0; i < colon; i++ {
+		c := s[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z':
+		case i > 0 && (c >= '0' && c <= '9' || c == '+' || c == '-' || c == '.'):
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // looksLikeURI is a permissive heuristic used only to decide whether a

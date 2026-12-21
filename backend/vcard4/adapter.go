@@ -910,10 +910,17 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 	for _, f := range card[PropImpp] {
 		ctx, _ := splitTypeTokens(f)
 		service, user := serviceTypeAndUsername(f)
-		rec.Card.ImppAddresses = append(rec.Card.ImppAddresses, contactmodel.OnlineService{
-			ID: idOrSynthetic(propID(f), "svc", idx), URI: f.Value,
-			Service: service, User: user, Contexts: ctx, Pref: prefOf(f),
-		})
+		os := contactmodel.OnlineService{
+			ID: idOrSynthetic(propID(f), "svc", idx), Service: service,
+			Contexts: ctx, Pref: prefOf(f),
+		}
+		if strings.EqualFold(paramValue(f, ParamValue), "text") {
+			os.User = f.Value
+		} else {
+			os.URI = f.Value
+			os.User = user
+		}
+		rec.Card.ImppAddresses = append(rec.Card.ImppAddresses, os)
 		idx++
 	}
 	for _, f := range card[PropSocialprofile] {
@@ -944,9 +951,15 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 // entry present is reported via a warn Diagnostic and not emitted.
 func exportOnlineServices(rec *contactmodel.Record, card vcard.Card, diags *[]contactmodel.Diagnostic) {
 	for i, os := range rec.Card.ImppAddresses {
-		f := &vcard.Field{Value: os.URI}
-		if os.User != "" {
-			setParam(f, ParamUsername, os.User)
+		f := &vcard.Field{}
+		if os.URI != "" {
+			f.Value = os.URI
+			if os.User != "" {
+				setParam(f, ParamUsername, os.User)
+			}
+		} else if os.User != "" {
+			f.Value = os.User
+			setParam(f, ParamValue, "text")
 		}
 		if os.Service != "" {
 			setParam(f, ParamServiceType, os.Service)
