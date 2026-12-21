@@ -199,11 +199,30 @@ val MIGRATION_21_22: Migration = object : Migration(startVersion = 21, endVersio
 }
 
 /**
+ * Issue #3870: adds `cached_link_field_types`, the offline mirror of the
+ * server's link field type registry. A new table only — no existing table's
+ * schema changed. Hand-written rather than relying on the destructive
+ * fallback for the same reason as every migration since 13: the destructive
+ * path drops *every* table, `pending_interactions` (a real not-yet-synced
+ * outbox) included.
+ */
+val MIGRATION_22_23: Migration = object : Migration(startVersion = 22, endVersion = 23) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `cached_link_field_types` (`id` TEXT NOT NULL, " +
+                "`name` TEXT NOT NULL, `protocol` TEXT NOT NULL, `category` TEXT NOT NULL, " +
+                "`icon` TEXT, `isDefault` INTEGER NOT NULL, `position` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))"
+        )
+    }
+}
+
+/**
  * The [AppDatabase] schema version. A `const val` (rather than a bare `18` in the `@Database`
  * annotation) so [MigrationVersionCoverageTest] can read the exact same value the annotation
  * compiles with, instead of a second, independently-maintained copy of the number.
  */
-const val CURRENT_VERSION: Int = 22
+const val CURRENT_VERSION: Int = 23
 
 /**
  * Issue #480: the lowest [AppDatabase] version this repo has any evidence of shipping.
@@ -230,7 +249,8 @@ val REGISTERED_MIGRATIONS: List<Migration> = listOf(
     MIGRATION_18_19,
     MIGRATION_19_20,
     MIGRATION_20_21,
-    MIGRATION_21_22
+    MIGRATION_21_22,
+    MIGRATION_22_23
 )
 
 /**
