@@ -101,7 +101,7 @@ test.describe('Firefox smoke (issue #1479)', () => {
     });
 
     try {
-      await page.goto('/settings');
+      await page.goto('/settings/appearance');
       await page.getByLabel('Date Format').click();
       await page.getByRole('option', { name: 'US full (MMMM D, YYYY)' }).click();
       await expect

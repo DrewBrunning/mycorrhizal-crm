@@ -1614,6 +1614,40 @@
   },
   "settings": {
     "title": "Settings",
+    "sections": {
+      "account": {
+        "title": "Account",
+        "description": "Password, two-factor, passkeys, sessions, API tokens, your contact and account deletion."
+      },
+      "appearance": {
+        "title": "Appearance",
+        "description": "Language, date and time formats, theme."
+      },
+      "privacy": {
+        "title": "Privacy & security",
+        "description": "Biometric devices and assistant activity."
+      },
+      "contactFields": {
+        "title": "Contacts & fields",
+        "description": "Field visibility, custom fields and link types."
+      },
+      "tracking": {
+        "title": "Tracking & notifications",
+        "description": "Notifications and birthday reminders."
+      },
+      "integrations": {
+        "title": "Integrations",
+        "description": "Calendar and contact sync, feeds, webhooks, photos and files."
+      },
+      "administration": {
+        "title": "Administration",
+        "description": "User management, system events and system status."
+      },
+      "about": {
+        "title": "About",
+        "description": "Version and build details."
+      }
+    },
     "language": {
       "title": "Language",
       "label": "Language",
@@ -4661,7 +4695,9 @@
       "note_requires_content_or_image": "A note needs text or at least one image",
       "image_processing_busy": "Image processing is busy; try again shortly",
       "image_not_found": "Image not found",
-      "image_insufficient_storage": "Not enough disk space to store the image"
+      "image_insufficient_storage": "Not enough disk space to store the image",
+      "household_address_missing": "The household has no address to apply",
+      "household_address_sensitive_source": "Applying this household address would replace or copy a private or secret address"
     }
   },
   "activityImages": {

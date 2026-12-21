@@ -107,7 +107,7 @@ test.describe('Assistant activity (#3351)', { tag: '@v190-web' }, () => {
         await bearer.dispose();
       }
 
-      await page.goto('/settings');
+      await page.goto('/settings/privacy');
       await waitForLoading(page);
 
       const table = page.getByRole('table', { name: 'Assistant activity' });

@@ -3748,6 +3748,8 @@
     <string name="error_reason_graph_from_required">from (a Contact.VCardUID) is required</string>
     <string name="error_reason_graph_full_invalid">full must be true or false</string>
     <string name="error_reason_household_address_stale">The household no longer has that address — re-run the address suggestion scan</string>
+    <string name="error_reason_household_address_missing">The household has no address to apply</string>
+    <string name="error_reason_household_address_sensitive_source">Applying this household address would replace or copy a private or secret address</string>
     <string name="error_reason_household_members_address_mismatch">these contacts do not share an address</string>
     <string name="error_reason_household_members_already_together">These contacts are already in a household together</string>
     <string name="error_reason_household_members_distinct_required">at least two distinct contacts are required to form a household</string>

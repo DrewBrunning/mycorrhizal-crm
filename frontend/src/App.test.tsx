@@ -147,6 +147,22 @@ test('the shell starts with a skip link and exposes one valid main landmark', ()
   expectValidAriaReferences(document.body);
 });
 
+test('a storage event for user_info refreshes the signed-in state', async () => {
+  renderApp();
+  expect(screen.getByRole('heading', { level: 1, name: 'Login' })).toBeInTheDocument();
+
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'other' }));
+  });
+  expect(screen.getByRole('heading', { level: 1, name: 'Login' })).toBeInTheDocument();
+
+  act(() => {
+    setLoggedInUser(false);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'user_info' }));
+  });
+  expect(await screen.findByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
+});
+
 // #3289: one account menu at every breakpoint; the standalone Logout button is
 // gone. The menu carries Settings, Data, admin Users, Send feedback and Logout.
 test.each([1280, 600, 375])(
@@ -461,6 +477,11 @@ test('at /settings only the Settings nav item is current', () => {
 test('a /settings/<other> route with no nav item of its own keeps Settings current', () => {
   visit('/settings/security');
   expect(currentNavPaths()).toEqual(['/settings']);
+});
+
+test('/api-tokens redirects to /settings/account', async () => {
+  visit('/api-tokens');
+  await waitFor(() => expect(window.location.pathname).toBe('/settings/account'));
 });
 
 test('a path that merely shares a string prefix with a nav item is not current for it', () => {

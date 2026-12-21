@@ -78,7 +78,7 @@ test.describe('Two-factor authentication', () => {
       });
 
       // --- Enrollment ---
-      await page.goto('/settings');
+      await page.goto('/settings/account');
       await waitForLoading(page);
 
       await page.getByText('Enable two-factor authentication').click();

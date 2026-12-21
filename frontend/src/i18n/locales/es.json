@@ -1616,6 +1616,40 @@
   },
   "settings": {
     "title": "Ajustes",
+    "sections": {
+      "account": {
+        "title": "Cuenta",
+        "description": "Contraseña, verificación en dos pasos, llaves de acceso, sesiones, tokens de API, tu contacto y eliminación de la cuenta."
+      },
+      "appearance": {
+        "title": "Apariencia",
+        "description": "Idioma, formatos de fecha y hora, tema."
+      },
+      "privacy": {
+        "title": "Privacidad y seguridad",
+        "description": "Dispositivos biométricos y actividad del asistente."
+      },
+      "contactFields": {
+        "title": "Contactos y campos",
+        "description": "Visibilidad de campos, campos personalizados y tipos de enlace."
+      },
+      "tracking": {
+        "title": "Seguimiento y notificaciones",
+        "description": "Notificaciones y recordatorios de cumpleaños."
+      },
+      "integrations": {
+        "title": "Integraciones",
+        "description": "Sincronización de calendario y contactos, canales, webhooks, fotos y archivos."
+      },
+      "administration": {
+        "title": "Administración",
+        "description": "Gestión de usuarios, eventos del sistema y estado del sistema."
+      },
+      "about": {
+        "title": "Acerca de",
+        "description": "Versión y detalles de la compilación."
+      }
+    },
     "language": {
       "title": "Idioma",
       "label": "Idioma",
@@ -4798,7 +4832,9 @@
       "note_requires_content_or_image": "Una nota necesita texto o al menos una imagen",
       "image_processing_busy": "El procesamiento de imágenes está ocupado; inténtalo de nuevo en breve",
       "image_not_found": "Imagen no encontrada",
-      "image_insufficient_storage": "No hay suficiente espacio en disco para guardar la imagen"
+      "image_insufficient_storage": "No hay suficiente espacio en disco para guardar la imagen",
+      "household_address_missing": "El hogar no tiene ninguna dirección que aplicar",
+      "household_address_sensitive_source": "Aplicar esta dirección del hogar reemplazaría o copiaría una dirección privada o secreta"
     }
   },
   "activityImages": {

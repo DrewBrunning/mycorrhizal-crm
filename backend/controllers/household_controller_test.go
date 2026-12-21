@@ -41,6 +41,7 @@ func registerHouseholdRoutes(t *testing.T, router *gin.Engine) {
 	router.POST("/households/:id/members", withValidated(func() any { return &models.HouseholdMemberInput{} }), AddHouseholdMember)
 	router.DELETE("/households/:id/members/:vcard_uid", RemoveHouseholdMember)
 	router.POST("/households/:id/suggest-relationships", SuggestHouseholdRelationships)
+	router.POST("/households/:id/apply-address", withValidated(func() any { return &models.ApplyHouseholdAddressInput{} }), ApplyHouseholdAddress)
 }
 
 func TestCreateHousehold(t *testing.T) {

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CachedLifeEventDao {
@@ -111,5 +112,26 @@ interface CachedCadencePolicyDao {
     suspend fun deleteForContact(entityId: String)
 
     @Query("DELETE FROM cached_cadence_policies")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface CachedLinkFieldTypeDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<CachedLinkFieldType>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: CachedLinkFieldType)
+
+    @Query("SELECT * FROM cached_link_field_types ORDER BY position ASC, name ASC")
+    suspend fun getAll(): List<CachedLinkFieldType>
+
+    @Query("SELECT * FROM cached_link_field_types ORDER BY position ASC, name ASC")
+    fun observeAll(): Flow<List<CachedLinkFieldType>>
+
+    @Query("DELETE FROM cached_link_field_types WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM cached_link_field_types")
     suspend fun deleteAll()
 }

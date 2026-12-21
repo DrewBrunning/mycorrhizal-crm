@@ -1614,6 +1614,40 @@
   },
   "settings": {
     "title": "Instellingen",
+    "sections": {
+      "account": {
+        "title": "Account",
+        "description": "Wachtwoord, tweestapsverificatie, passkeys, sessies, API-tokens, jouw contact en accountverwijdering."
+      },
+      "appearance": {
+        "title": "Weergave",
+        "description": "Taal, datum- en tijdnotaties, thema."
+      },
+      "privacy": {
+        "title": "Privacy en beveiliging",
+        "description": "Biometrische apparaten en assistentactiviteit."
+      },
+      "contactFields": {
+        "title": "Contacten en velden",
+        "description": "Zichtbaarheid van velden, aangepaste velden en koppelingstypen."
+      },
+      "tracking": {
+        "title": "Tracking en meldingen",
+        "description": "Meldingen en verjaardagsherinneringen."
+      },
+      "integrations": {
+        "title": "Integraties",
+        "description": "Agenda- en contactsynchronisatie, feeds, webhooks, foto’s en bestanden."
+      },
+      "administration": {
+        "title": "Beheer",
+        "description": "Gebruikersbeheer, systeemgebeurtenissen en systeemstatus."
+      },
+      "about": {
+        "title": "Over",
+        "description": "Versie- en builddetails."
+      }
+    },
     "language": {
       "title": "Taal",
       "label": "Taal",
@@ -4661,7 +4695,9 @@
       "note_requires_content_or_image": "Een notitie heeft tekst of minstens één afbeelding nodig",
       "image_processing_busy": "De afbeeldingsverwerking is bezet; probeer het zo meteen opnieuw",
       "image_not_found": "Afbeelding niet gevonden",
-      "image_insufficient_storage": "Onvoldoende schijfruimte om de afbeelding op te slaan"
+      "image_insufficient_storage": "Onvoldoende schijfruimte om de afbeelding op te slaan",
+      "household_address_missing": "Het huishouden heeft geen adres om toe te passen",
+      "household_address_sensitive_source": "Als u dit huishoudadres toepast, wordt een privé- of geheim adres vervangen of gekopieerd"
     }
   },
   "activityImages": {

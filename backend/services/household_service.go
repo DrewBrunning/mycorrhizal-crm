@@ -1,13 +1,17 @@
 package services
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
+	"mycorrhizal/config"
 	"mycorrhizal/contactmodel"
 	apperrors "mycorrhizal/errors"
 	"mycorrhizal/models"
@@ -687,4 +691,270 @@ func DismissAddressHouseholdSuggestion(db *gorm.DB, userID uint, memberVCardUIDs
 		return fmt.Errorf("recording dismissed household suggestion: %w", err)
 	}
 	return nil
+}
+
+// ApplyHouseholdAddress implements POST /api/v1/households/{id}/apply-address
+// (ADR 0051 §2–§3): one explicit, previewable action that copies the
+// household's stored address onto its current, non-pet members. Nothing else
+// propagates the address. Each contact is written through the normal record
+// update path (one transaction per contact) and the response reports every
+// member's outcome; dry_run computes the same outcomes and writes nothing.
+func ApplyHouseholdAddress(ctx context.Context, db *gorm.DB, cfg config.Config, userID uint, householdID string, input models.ApplyHouseholdAddressInput) (*models.ApplyHouseholdAddressResponse, error) {
+	mode := input.Mode
+	if mode == "" {
+		mode = "fill_empty"
+	}
+	if mode != "fill_empty" && mode != "replace_home" {
+		return nil, apperrors.ErrInvalidInput("mode", "mode must be one of fill_empty, replace_home").
+			WithReason(apperrors.ReasonValidationInvalid, map[string]any{"field": "mode"})
+	}
+
+	var household models.Household
+	if err := db.Where("id = ? AND user_id = ?", householdID, userID).First(&household).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, apperrors.ErrNotFound("Household").WithDetails("id", householdID)
+		}
+		return nil, apperrors.ErrDatabase("Failed to retrieve household").WithError(err)
+	}
+	if household.Address == nil {
+		return nil, householdAddressMissingError()
+	}
+	householdKey := neutralAddressKey(*household.Address)
+	if householdKey == "" {
+		return nil, householdAddressMissingError()
+	}
+
+	var members []models.HouseholdMember
+	if err := db.Where("household_id = ? AND user_id = ?", household.ID, userID).Order("id ASC").Find(&members).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve household members").WithError(err)
+	}
+
+	memberUIDs := make([]string, 0, len(members))
+	for _, m := range members {
+		memberUIDs = append(memberUIDs, m.MemberVCardUID)
+	}
+	contactsByUID := map[string]models.Contact{}
+	if len(memberUIDs) > 0 {
+		var contacts []models.Contact
+		if err := db.Where("user_id = ? AND vcard_uid IN ?", userID, memberUIDs).Find(&contacts).Error; err != nil {
+			return nil, apperrors.ErrDatabase("Failed to retrieve household member contacts").WithError(err)
+		}
+		for _, c := range contacts {
+			contactsByUID[c.VCardUID] = c
+		}
+	}
+
+	// §2.5 apply gate: check every member, target or not. A matching address
+	// above normal sensitivity (or a sensitive member contact) blocks the whole
+	// action unless acknowledged; a dry run reports it instead of failing.
+	sensitiveSet := map[string]bool{}
+	for _, m := range members {
+		c, ok := contactsByUID[m.MemberVCardUID]
+		if !ok {
+			continue
+		}
+		for _, a := range c.Addresses {
+			if AddressNormalizedKey(a) == householdKey && isAboveNormalSensitivity(a.Sensitivity) {
+				sensitiveSet[m.MemberVCardUID] = true
+				break
+			}
+		}
+	}
+	sensitiveUIDs := make([]string, 0, len(sensitiveSet))
+	for uid := range sensitiveSet {
+		sensitiveUIDs = append(sensitiveUIDs, uid)
+	}
+	sort.Strings(sensitiveUIDs)
+	triggered := len(sensitiveUIDs) > 0
+
+	resp := &models.ApplyHouseholdAddressResponse{
+		DryRun: input.DryRun,
+		Mode:   mode,
+		SensitiveSource: models.ApplyHouseholdAddressSensitiveSource{
+			Triggered:       triggered,
+			MemberVCardUIDs: sensitiveUIDs,
+		},
+		Members: []models.ApplyHouseholdAddressMember{},
+	}
+
+	if triggered && !input.DryRun && !input.AcknowledgeSensitive {
+		return nil, apperrors.ErrConflict("Applying this household address would replace or copy a private or secret address").
+			WithReason(apperrors.ReasonHouseholdAddressSensitiveSource, nil).
+			WithDetails("member_vcard_uids", sensitiveUIDs)
+	}
+
+	requested := map[string]bool{}
+	for _, uid := range input.MemberVCardUIDs {
+		requested[uid] = true
+	}
+	today := Now().Format("2006-01-02")
+
+	for _, m := range members {
+		if len(requested) > 0 && !requested[m.MemberVCardUID] {
+			continue
+		}
+		contact, live := contactsByUID[m.MemberVCardUID]
+		if !live {
+			// A membership whose contact is trashed/missing is not a target;
+			// report it as not current rather than writing to it.
+			resp.Members = append(resp.Members, models.ApplyHouseholdAddressMember{
+				MemberVCardUID: m.MemberVCardUID,
+				Outcome:        models.HouseholdApplyOutcomeSkippedNotCurrent,
+			})
+			continue
+		}
+		base := models.ApplyHouseholdAddressMember{
+			MemberVCardUID: m.MemberVCardUID,
+			Revision:       contact.ETag,
+		}
+		if !AmbientTenureCurrent(m.Since, m.Until, today) {
+			base.Outcome = models.HouseholdApplyOutcomeSkippedNotCurrent
+			resp.Members = append(resp.Members, base)
+			continue
+		}
+		if m.Role == models.HouseholdRolePet {
+			base.Outcome = models.HouseholdApplyOutcomeSkippedPet
+			resp.Members = append(resp.Members, base)
+			continue
+		}
+
+		homeIdx := -1
+		hasHouseholdKey := false
+		for i, a := range contact.Addresses {
+			if AddressNormalizedKey(a) == householdKey {
+				hasHouseholdKey = true
+			}
+			if homeIdx == -1 && strings.EqualFold(a.Type, "home") {
+				homeIdx = i
+			}
+		}
+		if hasHouseholdKey {
+			base.Outcome = models.HouseholdApplyOutcomeUnchanged
+			resp.Members = append(resp.Members, base)
+			continue
+		}
+
+		outcome := ""
+		replace := false
+		switch mode {
+		case "fill_empty":
+			if homeIdx == -1 {
+				outcome = models.HouseholdApplyOutcomeAdded
+			} else {
+				base.Outcome = models.HouseholdApplyOutcomeSkippedHasHome
+				resp.Members = append(resp.Members, base)
+				continue
+			}
+		case "replace_home":
+			if homeIdx == -1 {
+				outcome = models.HouseholdApplyOutcomeAdded
+			} else {
+				outcome = models.HouseholdApplyOutcomeReplaced
+				replace = true
+				prev := models.AddressFromContactAddress(contact.Addresses[homeIdx])
+				base.PreviousAddress = &prev
+			}
+		}
+
+		if input.DryRun {
+			base.Outcome = outcome
+			resp.Members = append(resp.Members, base)
+			continue
+		}
+
+		updated, stale, appErr := writeHouseholdAddressToContact(ctx, db, cfg, userID, contact, household.ID, *household.Address, homeIdx, replace)
+		if appErr != nil {
+			if stale {
+				base.Outcome = models.HouseholdApplyOutcomeSkippedStale
+			} else {
+				base.Outcome = models.HouseholdApplyOutcomeFailed
+				base.ReasonCode = appErr.ReasonCode
+			}
+			resp.Members = append(resp.Members, base)
+			continue
+		}
+		base.Outcome = outcome
+		base.Revision = updated.ETag
+		resp.Members = append(resp.Members, base)
+	}
+
+	return resp, nil
+}
+
+func householdAddressMissingError() *apperrors.AppError {
+	return apperrors.ErrConflict("The household has no address to apply").
+		WithReason(apperrors.ReasonHouseholdAddressMissing, nil)
+}
+
+func isAboveNormalSensitivity(s string) bool {
+	return s != "" && s != models.RelationshipSensitivityNormal
+}
+
+// writeHouseholdAddressToContact loads the member's full persisted record,
+// applies the household address to it, and submits it through
+// UpdateContactFromRecord with the revision read at request start. The normal
+// write path supplies validation, revision/ETag bump, audit event and CardDAV
+// consistency. A 412 maps to the caller's skipped_stale outcome; any other
+// error is returned for the caller's failed outcome.
+func writeHouseholdAddressToContact(
+	ctx context.Context,
+	db *gorm.DB,
+	cfg config.Config,
+	userID uint,
+	contact models.Contact,
+	householdID string,
+	householdAddress contactmodel.Address,
+	homeIdx int,
+	replace bool,
+) (*models.Contact, bool, *apperrors.AppError) {
+	record := models.RecordForContact(&contact, cfg.ProfilePhotoDir, db)
+
+	newAddress := householdAddressForMember(householdAddress, "")
+	if replace {
+		newAddress = householdAddressForMember(householdAddress, contact.Addresses[homeIdx].ID)
+		cardAddrs := append([]contactmodel.Address(nil), record.Card.Addresses...)
+		cardAddrs[homeIdx] = newAddress
+		record.Card.Addresses = cardAddrs
+	} else {
+		cardAddrs := append(append([]contactmodel.Address(nil), record.Card.Addresses...), newAddress)
+		record.Card.Addresses = cardAddrs
+	}
+
+	in := models.ContactRecordInput{
+		Gender:      contact.Gender,
+		Card:        record.Card,
+		CRM:         record.Envelope,
+		Passthrough: record.Passthrough,
+	}
+	auditCtx := models.WithAuditDetail(ctx, map[string]any{
+		"via":          "household_apply_address",
+		"household_id": householdID,
+	})
+	writeDB := db.WithContext(auditCtx)
+	updated, appErr := UpdateContactFromRecord(
+		auditCtx, writeDB, cfg, userID, contact.ID,
+		strconv.FormatInt(contact.Revision, 10), in, ContactUpdateOptions{},
+	)
+	if appErr != nil {
+		if appErr.Code == apperrors.ErrCodePreconditionFailed {
+			return nil, true, appErr
+		}
+		return nil, false, appErr
+	}
+	return updated, false, nil
+}
+
+// householdAddressForMember builds the neutral address written to a member:
+// the household's whole value, typed home, normal sensitivity, un-geocoded,
+// and (for replace_home) keeping the replaced entry's ID. An empty id lets
+// deriveDenormalized mint a fresh one on save.
+func householdAddressForMember(a contactmodel.Address, id string) contactmodel.Address {
+	out := a
+	out.ID = id
+	out.Coordinates = ""
+	out.Sensitivity = ""
+	// Legacy flat Type "home" is carried in Contexts by AddressFromContactAddress
+	// (and maps back to Type "home" on the reverse projection).
+	out.Contexts = []string{"home"}
+	return out
 }

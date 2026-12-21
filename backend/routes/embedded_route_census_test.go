@@ -295,6 +295,7 @@ var embeddedRouteRows = []embeddedRouteRow{
 		"POST /api/v1/households",
 		"POST /api/v1/households/:id/members",
 		"POST /api/v1/households/:id/suggest-relationships",
+		"POST /api/v1/households/:id/apply-address",
 		"POST /api/v1/households/suggest-addresses",
 		"POST /api/v1/households/suggestions/accept",
 		"POST /api/v1/households/suggestions/dismiss",

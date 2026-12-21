@@ -122,6 +122,7 @@ import {
 import CirclesTagsPage from './CirclesTagsPage';
 import CircleTagTriagePage from './CircleTagTriagePage';
 import ContactDetailPage from './ContactDetailPage';
+import ContactFieldsSettingsPage from './ContactFieldsSettingsPage';
 import ContactSharesPage from './ContactSharesPage';
 import ContactsPage from './ContactsPage';
 import BrandLogo from './components/BrandLogo';
@@ -145,6 +146,9 @@ import NotFoundPage from './NotFoundPage';
 import OccasionsPage from './OccasionsPage';
 import PrepViewPage from './PrepViewPage';
 import RegisterPage from './RegisterPage';
+import SettingsAboutPage from './SettingsAboutPage';
+import SettingsAdministrationPage from './SettingsAdministrationPage';
+import SettingsLandingPage from './SettingsLandingPage';
 import SettingsPage from './SettingsPage';
 // Imported statically like ContactSharesPage: lazy-loading these two reshuffled the
 // shared chunk split (a 273 KiB "errorHandler" chunk tripped the new-chunk gate).
@@ -958,7 +962,71 @@ function AppContent({
                 path="/settings"
                 element={
                   <Suspense fallback={<RouteLoadingFallback />}>
+                    <SettingsLandingPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/settings/account"
+                element={
+                  <Suspense fallback={<RouteLoadingFallback />}>
                     <SettingsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/settings/appearance"
+                element={
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                    <SettingsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/settings/privacy"
+                element={
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                    <SettingsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/settings/contacts-fields"
+                element={
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                    <ContactFieldsSettingsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/settings/tracking"
+                element={
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                    <SettingsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/settings/integrations"
+                element={
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                    <SettingsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/settings/administration"
+                element={
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                    <SettingsAdministrationPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/settings/about"
+                element={
+                  <Suspense fallback={<RouteLoadingFallback />}>
+                    <SettingsAboutPage />
                   </Suspense>
                 }
               />
@@ -1107,7 +1175,7 @@ function AppContent({
                   </Suspense>
                 }
               />
-              <Route path="/api-tokens" element={<Navigate to="/settings" replace />} />
+              <Route path="/api-tokens" element={<Navigate to="/settings/account" replace />} />
               <Route
                 path="/circle-tag-triage"
                 element={

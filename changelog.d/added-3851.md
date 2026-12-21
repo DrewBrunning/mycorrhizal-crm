@@ -1,0 +1,1 @@
+- **Apply a household's address to its members** ([#3851](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3851)): a household can now copy its shared address onto current members in one explicit, previewable action, with per-member outcomes and a confirmation step when a private or secret address is involved.

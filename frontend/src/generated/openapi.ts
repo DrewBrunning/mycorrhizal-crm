@@ -265,6 +265,33 @@ export type ApplyContactAddressSuggestionInput = {
   source_kind: 'relationship' | 'household';
 };
 
+export type ApplyHouseholdAddressInput = {
+  acknowledge_sensitive?: boolean;
+  dry_run?: boolean;
+  member_vcard_uids?: string[];
+  mode?: 'fill_empty' | 'replace_home';
+};
+
+export type ApplyHouseholdAddressMember = {
+  member_vcard_uid: string;
+  outcome: 'added' | 'replaced' | 'unchanged' | 'skipped_has_home' | 'skipped_stale' | 'skipped_not_current' | 'skipped_pet' | 'failed';
+  previous_address?: Address;
+  reason_code?: string;
+  revision: string;
+};
+
+export type ApplyHouseholdAddressResponse = {
+  dry_run: boolean;
+  members: ApplyHouseholdAddressMember[];
+  mode: 'fill_empty' | 'replace_home';
+  sensitive_source: ApplyHouseholdAddressSensitiveSource;
+};
+
+export type ApplyHouseholdAddressSensitiveSource = {
+  member_vcard_uids: string[];
+  triggered: boolean;
+};
+
 export type Attachment = {
   contact_vcard_uid?: string;
   content_type?: string;

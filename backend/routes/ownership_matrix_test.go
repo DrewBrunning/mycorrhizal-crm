@@ -935,6 +935,38 @@ func buildBodyOwnershipTable(fx ownFixtures) map[string]ownRow {
 		}),
 		"AcceptHouseholdSuggestionInput.MemberVCardUIDs":  dto(ownHouseholdSuggestionProbe("/api/v1/households/suggestions/accept")),
 		"DismissHouseholdSuggestionInput.MemberVCardUIDs": dto(ownHouseholdSuggestionProbe("/api/v1/households/suggestions/dismiss")),
+		"ApplyHouseholdAddressInput.MemberVCardUIDs": dto(func(t *testing.T, h *ownHarness) {
+			// member_vcard_uids only narrows the owned household's membership; a
+			// foreign or nonexistent UID is ignored, so both requests have the
+			// same 200/empty-members answer and neither touches the victim.
+			addr := models.AddressFromContactAddress(models.ContactAddress{Type: "home", Street: "1 Apply Way", City: "Springfield", Country: "USA"})
+			var hh models.Household
+			require.NoError(t, h.db.First(&hh, "id = ?", h.fx.ownerHouseholdID).Error)
+			hh.Address = &addr
+			require.NoError(t, h.db.Save(&hh).Error)
+			require.NoError(t, h.db.Create(&models.HouseholdMember{
+				HouseholdID: hh.ID, UserID: h.fx.ownerID, MemberVCardUID: h.fx.ownerC1UID, Role: models.HouseholdRoleAdult,
+			}).Error)
+			path := "/api/v1/households/" + h.fx.ownerHouseholdID + "/apply-address"
+			body := func(uid string) string {
+				return fmt.Sprintf(`{"member_vcard_uids":%s}`, jsonArray([]string{uid}))
+			}
+			st, rb := h.req(http.MethodPost, path, body(h.fx.ownerC1UID))
+			require.Equalf(t, http.StatusOK, st, "control probe -> %d (%s); want 200", st, rb)
+			require.Contains(t, rb, `"outcome":"added"`)
+
+			var victimBefore models.Contact
+			require.NoError(t, h.db.First(&victimBefore, "vcard_uid = ? AND user_id = ?", h.fx.victimC1UID, h.fx.victimID).Error)
+			fSt, fBody := h.req(http.MethodPost, path, body(h.fx.victimC1UID))
+			mSt, mBody := h.req(http.MethodPost, path, body(ownNonexistentUID))
+			require.Equalf(t, http.StatusOK, fSt, "foreign member UID -> %d (%s); want 200 ignored", fSt, fBody)
+			require.Equalf(t, fSt, mSt, "foreign vs nonexistent member UID status differs")
+			require.JSONEq(t, fBody, mBody, "foreign vs nonexistent member UID bodies differ")
+			var victimAfter models.Contact
+			require.NoError(t, h.db.First(&victimAfter, "id = ?", victimBefore.ID).Error)
+			require.Equal(t, victimBefore.Addresses, victimAfter.Addresses, "a foreign member UID must not write the victim contact")
+			require.Equal(t, victimBefore.ETag, victimAfter.ETag)
+		}),
 
 		// ── numeric _id / _ids body references (issue #3480) ────────────────
 		"ActivityInput.ContactIDs": dto(func(t *testing.T, h *ownHarness) {

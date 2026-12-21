@@ -253,4 +253,20 @@ object LocalDatabaseSchemaFixtures {
         createV20Tables(db)
         db.execSQL("ALTER TABLE `pending_interactions` ADD COLUMN `ownerKey` TEXT")
     }
+
+    /**
+     * The issue-#3454 v22 shape (post [MIGRATION_21_22]): v21 plus the outbox's `attempts` and
+     * `failedPermanently`. The "before" database for the v22→v23 hop ([MIGRATION_22_23] adds the
+     * new `cached_link_field_types` table only). Does not set `db.version`.
+     */
+    fun createV22Tables(db: SQLiteDatabase) {
+        createV21Tables(db)
+        db.execSQL(
+            "ALTER TABLE `pending_interactions` ADD COLUMN `attempts` INTEGER NOT NULL DEFAULT 0"
+        )
+        db.execSQL(
+            "ALTER TABLE `pending_interactions` ADD COLUMN `failedPermanently` " +
+                "INTEGER NOT NULL DEFAULT 0"
+        )
+    }
 }

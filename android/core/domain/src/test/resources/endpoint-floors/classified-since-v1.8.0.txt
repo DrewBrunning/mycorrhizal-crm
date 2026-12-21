@@ -31,3 +31,11 @@ POST /notifications/health/reenable | ALLOW only reachable from the health secti
 # The route predates v1.8.0 (backend routes.go, v1.8.0); only the Android call is new, so a
 # server the app supports already answers it.
 GET /auth/device/grants | ALLOW server route exists since v1.8.0 (routes.go at the v1.8.0 tag); only the Android call is new
+
+# Issue #3870: the link-field-types registry predates v1.8.0, so every supported server already
+# answers these routes; only the Android calls are new (no ServerFeature gate is needed).
+DELETE /link-field-types/{} | ALLOW route predates v1.8.0 (backend routes.go); only the Android call is new
+GET /link-field-types | ALLOW route predates v1.8.0 (backend routes.go); only the Android call is new
+POST /link-field-types | ALLOW route predates v1.8.0 (backend routes.go); only the Android call is new
+PUT /link-field-types/reorder | ALLOW route predates v1.8.0 (backend routes.go); only the Android call is new
+PUT /link-field-types/{} | ALLOW route predates v1.8.0 (backend routes.go); only the Android call is new

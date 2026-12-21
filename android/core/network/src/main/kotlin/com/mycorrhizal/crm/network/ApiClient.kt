@@ -100,6 +100,7 @@ import com.mycorrhizal.crm.model.network.CreateFieldDefinitionResponse
 import com.mycorrhizal.crm.model.network.CreateGiftResponse
 import com.mycorrhizal.crm.model.network.CreateHouseholdResponse
 import com.mycorrhizal.crm.model.network.CreateLifeEventResponse
+import com.mycorrhizal.crm.model.network.CreateLinkFieldTypeResponse
 import com.mycorrhizal.crm.model.network.CreateNoteResponse
 import com.mycorrhizal.crm.model.network.CreateOccasionEventResponse
 import com.mycorrhizal.crm.model.network.CreateOccasionObligationResponse
@@ -203,6 +204,10 @@ import com.mycorrhizal.crm.model.network.JobRunsResponse
 import com.mycorrhizal.crm.model.network.LifeEvent
 import com.mycorrhizal.crm.model.network.LifeEventInput
 import com.mycorrhizal.crm.model.network.LifeEventsPage
+import com.mycorrhizal.crm.model.network.LinkFieldType
+import com.mycorrhizal.crm.model.network.LinkFieldTypeInput
+import com.mycorrhizal.crm.model.network.LinkFieldTypeReorderInput
+import com.mycorrhizal.crm.model.network.LinkFieldTypesResponse
 import com.mycorrhizal.crm.model.network.LoginRequest
 import com.mycorrhizal.crm.model.network.LoginResponse
 import com.mycorrhizal.crm.model.network.MainImageResponse
@@ -2440,6 +2445,43 @@ class ApiClient(
     /** DELETE /api/v1/cadence-policies/{id} — `{ message }`. */
     suspend fun deleteCadencePolicy(id: String): Result<Unit> =
         executeDelete("$PLACEHOLDER_ORIGIN$CADENCE_POLICIES_PATH/$id")
+
+    // --- Link field types (issue #3870) ---
+
+    /** GET /api/v1/link-field-types — `{ link_field_types: [...] }` (defaults seed server-side). */
+    suspend fun listLinkFieldTypes(): Result<LinkFieldTypesResponse> =
+        executeGet("$PLACEHOLDER_ORIGIN$LINK_FIELD_TYPES_PATH") { _, body ->
+            moshi.adapter(LinkFieldTypesResponse::class.java).fromJson(body)
+        }
+
+    /** POST /api/v1/link-field-types — wrapped `{ link_field_type }`, unwrapped here. */
+    suspend fun createLinkFieldType(input: LinkFieldTypeInput): Result<LinkFieldType> =
+        executePost(LINK_FIELD_TYPES_PATH, input) { _, body ->
+            moshi.adapter(CreateLinkFieldTypeResponse::class.java).fromJson(body)?.linkFieldType
+        }
+
+    /** PUT /api/v1/link-field-types/{id} — full replace; raw (unwrapped) type response. */
+    suspend fun updateLinkFieldType(id: String, input: LinkFieldTypeInput): Result<LinkFieldType> =
+        executePut("$PLACEHOLDER_ORIGIN$LINK_FIELD_TYPES_PATH/$id", input) { _, body ->
+            moshi.adapter(LinkFieldType::class.java).fromJson(body)
+        }
+
+    /** DELETE /api/v1/link-field-types/{id} — `{ message }`. */
+    suspend fun deleteLinkFieldType(id: String): Result<Unit> =
+        executeDelete("$PLACEHOLDER_ORIGIN$LINK_FIELD_TYPES_PATH/$id")
+
+    /**
+     * PUT /api/v1/link-field-types/reorder — [order] must be every one of the user's type ids
+     * exactly once; the server rejects an incomplete, duplicate or foreign set. Returns
+     * `{ link_field_types: [...] }` in the new order.
+     */
+    suspend fun reorderLinkFieldTypes(order: List<String>): Result<LinkFieldTypesResponse> =
+        executePut(
+            "$PLACEHOLDER_ORIGIN$LINK_FIELD_TYPES_PATH/reorder",
+            LinkFieldTypeReorderInput(order)
+        ) { _, body ->
+            moshi.adapter(LinkFieldTypesResponse::class.java).fromJson(body)
+        }
 
     /**
      * GET /api/v1/data-decay-policies/overdue — contacts whose info is due
@@ -4843,6 +4885,7 @@ class ApiClient(
         private const val PREFERENCES_PATH = "$API_V1/preferences"
         private const val CONVERSATION_AGENDA_PATH = "$API_V1/conversation-agenda"
         private const val CADENCE_POLICIES_PATH = "$API_V1/cadence-policies"
+        private const val LINK_FIELD_TYPES_PATH = "$API_V1/link-field-types"
         private const val DATA_DECAY_POLICIES_PATH = "$API_V1/data-decay-policies"
         private const val OCCASION_EVENTS_PATH = "$API_V1/occasion-events"
         private const val OCCASION_OBLIGATIONS_PATH = "$API_V1/occasion-obligations"
