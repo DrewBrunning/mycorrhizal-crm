@@ -440,6 +440,41 @@ class NotificationChannelsScreenTest {
     }
 
     @Test
+    fun `an unlabelled web device row is labelled browser and re-enables with web kind`() {
+        var called: Triple<String, String?, Int?>? = null
+        setHealth(
+            healthState(
+                NotificationChannelHealth(
+                    channel = "push",
+                    state = "failing",
+                    consecutiveFailures = 10,
+                    reason = "endpoint_not_found",
+                    devices = listOf(
+                        NotificationDeviceHealth(
+                            kind = "web",
+                            id = 8,
+                            state = "disabled",
+                            consecutiveFailures = 10,
+                            reason = "endpoint_not_found"
+                        )
+                    )
+                )
+            )
+        ) { c, k, i -> called = Triple(c, k, i) }
+
+        composeTestRule.onNodeWithText(
+            "Browser: Disabled",
+            substring = true,
+            useUnmergedTree = false
+        )
+            .assertExists()
+        composeTestRule.onNodeWithContentDescription(
+            "Re-enable Browser"
+        ).performScrollTo().performClick()
+        assertEquals(Triple("push", "web", 8), called)
+    }
+
+    @Test
     fun `an apns push device row is labelled mobile and re-enables with apns kind`() {
         var called: Triple<String, String?, Int?>? = null
         setHealth(

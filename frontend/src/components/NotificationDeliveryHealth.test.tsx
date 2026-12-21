@@ -300,6 +300,43 @@ test('an apns device is listed as mobile and re-enabled with target_kind apns', 
   });
 });
 
+test('an unlabelled web device is named Browser and re-enabled with target_kind web', async () => {
+  const push: ChannelHealth = {
+    ...base,
+    channel: 'push',
+    state: 'failing',
+    consecutive_failures: 10,
+    reason: 'endpoint_not_found',
+    reason_params: { status: 404 },
+    devices: [
+      {
+        kind: 'web',
+        id: 8,
+        label: '',
+        state: 'disabled',
+        consecutive_failures: 10,
+        last_success_at: null,
+        last_failure_at: '2026-12-02T06:00:00Z',
+        reason: 'endpoint_not_found',
+        reason_params: { status: 404 },
+        disabled_at: '2026-12-02T06:00:00Z',
+      },
+    ],
+  };
+  const calls = mockFetch([() => health([push]), () => ({ ok: true, health: health([base]) })]);
+  renderIt();
+  const browser = await screen.findByRole('group', { name: 'Browser' });
+  expect(within(browser).getByText('Disabled')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Re-enable Browser' }));
+  await waitFor(() => expect(calls).toHaveLength(2));
+  expect(JSON.parse(String(calls[1].init?.body))).toEqual({
+    channel: 'push',
+    target_kind: 'web',
+    target_id: 8,
+  });
+});
+
 test('every disabled button has a 44px minimum target', async () => {
   mockFetch([
     () =>
