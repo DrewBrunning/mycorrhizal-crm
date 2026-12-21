@@ -6,8 +6,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mycorrhizal.crm.MainActivity
 import com.mycorrhizal.crm.testing.assumeOrFailInCi
@@ -79,7 +77,11 @@ class ForceUpdateGateE2ETest {
         // server's /health (resolved on URL change) declares a floor above this
         // build, so the auth form is swapped for the blocking screen instead of
         // submitting the user into a session the server would refuse.
-        replaceTextInField("Server URL", COMPAT_BACKEND_URL)
+        compose.ensureServerConfigured(
+            COMPAT_BACKEND_URL,
+            timeoutMs = 30_000L,
+            waitForActiveServer = false
+        )
 
         // The blocking screen appears and names the versions + server URL. The
         // versions live inside the one formatted message node, so match them as
@@ -100,7 +102,11 @@ class ForceUpdateGateE2ETest {
     @Test
     fun preLoginForceUpdateGate_returnsToTheAuthFlow() {
         waitForText("Sign in")
-        replaceTextInField("Server URL", COMPAT_BACKEND_URL)
+        compose.ensureServerConfigured(
+            COMPAT_BACKEND_URL,
+            timeoutMs = 30_000L,
+            waitForActiveServer = false
+        )
 
         waitForText("Update required")
 
@@ -120,13 +126,6 @@ class ForceUpdateGateE2ETest {
 
     private fun waitForSubstringText(text: String, timeoutMs: Long = 30_000) {
         compose.waitUntilAtLeastOneExists(hasText(text, substring = true), timeoutMs)
-    }
-
-    private fun replaceTextInField(label: String, text: String) {
-        waitForText(label)
-        val field = compose.onNodeWithText(label)
-        field.performTextClearance()
-        field.performTextInput(text)
     }
 
     private fun clearSession() {

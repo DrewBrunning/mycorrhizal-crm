@@ -1,12 +1,12 @@
 package com.mycorrhizal.crm.e2e
 
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.mycorrhizal.crm.domain.profile.defaultProfileLabel
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -51,14 +51,15 @@ class MidSessionExpiryE2eTest : E2eBaseTest() {
 
         waitForText("Sign in")
         // The login ViewModel hydrates the remembered server asynchronously, so
-        // wait for the field (not just the screen) before asserting it.
+        // wait for the server row (not just the screen) to show its host. Issue
+        // #3866: the remembered server is the single drill-in row, not an inline
+        // editable URL field.
+        val host = defaultProfileLabel(E2eConfig.serverUrl)
         compose.waitUntil(30_000L) {
             runCatching {
-                compose.onNode(hasText("Server URL") and hasSetTextAction())
-                    .assert(hasText(E2eConfig.serverUrl))
+                compose.onNodeWithTag("login_server_row").assert(hasText(host))
             }.isSuccess
         }
-        compose.onNode(hasText("Server URL") and hasSetTextAction())
-            .assert(hasText(E2eConfig.serverUrl))
+        compose.onNodeWithTag("login_server_row").assert(hasText(host))
     }
 }

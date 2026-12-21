@@ -49,7 +49,10 @@ can sign in again.
 
 ## Signing in
 
-The login screen offers the methods the active server supports:
+The login screen has one read-only **Server** row showing the active profile. Tapping it opens the
+server picker: choose a remembered server, choose **This device only** when local mode is available,
+or add a server URL in the picker's Add flow. The screen then offers the methods the active server
+supports:
 
 - **Username and password**, the password-manager/autofill form, or a `mycorrhizal_` **API token**.
 - **SSO** when the server has OIDC configured.
@@ -59,14 +62,14 @@ The login screen offers the methods the active server supports:
 - **Sign in with biometrics** when this install already holds a device grant (ADR 0014 addendum).
   Reaching the login screen with an enrolled device opens the OS prompt automatically; cancelling it
   leaves the normal server/username/password form and the **Sign in with biometrics** button for a
-  retry. The action appears only while the server field still names the grant's server; it runs the
+  retry. The action appears only while the active server still matches the grant's server; it runs the
   same OS biometric/device-credential prompt as App lock, then exchanges the revocable grant for a
   session. An explicit logout keeps this credential so you can sign in with biometrics next time.
   Signing in with a different account removes the previous account's local grant and offers
   enrollment again; **Settings → Privacy & security → Turn off biometric sign-in** or turning App
   lock off revokes it (server first). Password changes/resets and 2FA posture changes also revoke it.
 
-The password/passkey/biometric form is never shown without the server URL, and a failed or dismissed
+The password/passkey/biometric form is never shown without an active server, and a failed or dismissed
 prompt leaves the password form usable.
 
 ## Server profiles
@@ -122,7 +125,7 @@ server blocks them.
 Constraints:
 
 - **arm64-v8a devices only.** The embedded server is built for, and shipped on,
-  arm64-v8a alone; on any other ABI the "Use on this device only" entry is
+  arm64-v8a alone; on any other ABI the sign-in picker's "This device only" row is
   hidden. (The pure-Go SQLite stack's x86_64 syscalls are blocked by Android's
   seccomp filter, and `GOOS=android` links internally only for arm64.)
 - **The local store is the only copy.** It is not backed by any server and is
@@ -178,11 +181,11 @@ server that has its own Me) rather than creating a second "Me"; the bundle
 records which contact is Me (`self_contact_uid`), and a bundle without it
 imports every contact as new.
 
-The entry point ("Use on this device only", on the sign-in screen and in
-**Settings → Account → Servers**, below the profile list so it stays reachable however many
-profiles exist) is offered in every distribution variant. A local profile
-holds the only copy of its data, so the app pairs it with the user-initiated
-account-bundle backup described above.
+The entry point ("This device only", in the sign-in screen's server picker, and
+"Use on this device only" in **Settings → Account → Servers**, below the profile
+list so it stays reachable however many profiles exist) is offered in every
+distribution variant. A local profile holds the only copy of its data, so the
+app pairs it with the user-initiated account-bundle backup described above.
 
 ## Deep links
 

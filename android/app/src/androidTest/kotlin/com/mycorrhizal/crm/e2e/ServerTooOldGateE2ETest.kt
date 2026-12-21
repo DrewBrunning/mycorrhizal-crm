@@ -6,8 +6,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mycorrhizal.crm.MainActivity
 import kotlinx.coroutines.runBlocking
@@ -88,7 +86,7 @@ class ServerTooOldGateE2ETest {
         // this app's 1.0.0 baseline, so the auth form is swapped for the
         // blocking screen instead of authenticating against a contract this
         // app does not implement.
-        replaceTextInField("Server URL", serverUrl)
+        compose.ensureServerConfigured(serverUrl, timeoutMs = 30_000L, waitForActiveServer = false)
 
         waitForText("Server needs an upgrade")
         waitForSubstringText(BASELINE_VERSION)
@@ -106,7 +104,7 @@ class ServerTooOldGateE2ETest {
     @Test
     fun preLoginServerTooOldGate_returnsToTheAuthFlow() {
         waitForText("Sign in")
-        replaceTextInField("Server URL", stubUrl())
+        compose.ensureServerConfigured(stubUrl(), timeoutMs = 30_000L, waitForActiveServer = false)
 
         waitForText("Server needs an upgrade")
 
@@ -129,13 +127,6 @@ class ServerTooOldGateE2ETest {
 
     private fun waitForSubstringText(text: String, timeoutMs: Long = 30_000) {
         compose.waitUntilAtLeastOneExists(hasText(text, substring = true), timeoutMs)
-    }
-
-    private fun replaceTextInField(label: String, text: String) {
-        waitForText(label)
-        val field = compose.onNodeWithText(label)
-        field.performTextClearance()
-        field.performTextInput(text)
     }
 
     private fun clearSession() {
