@@ -669,7 +669,10 @@
       "impp": "Adres",
       "user": "Gebruikersnaam",
       "contexts": "Contexten",
-      "label": "Label"
+      "label": "Label",
+      "linksTo": "Linkt naar {{url}}",
+      "uriTreatedAsHandle": "Behandeld als gebruikersnaam van {{service}}",
+      "uriNotLink": "Geen link. Kies een dienst zodat deze rij aanklikbaar is, of voer een volledige URL in."
     },
     "speakToAs": {
       "pronouns": "Voornaamwoorden",

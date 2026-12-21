@@ -669,7 +669,10 @@
       "impp": "Address",
       "user": "Username",
       "contexts": "Contexts",
-      "label": "Label"
+      "label": "Label",
+      "linksTo": "Links to {{url}}",
+      "uriTreatedAsHandle": "Treated as a {{service}} username",
+      "uriNotLink": "Not a link. Pick a service so this row is tappable, or enter a full URL."
     },
     "speakToAs": {
       "pronouns": "Pronouns",

@@ -24,6 +24,10 @@ function makeLinkFieldType(name: string, icon: string, id = name.toLowerCase()):
 
 const WHATSAPP = makeLinkFieldType('WhatsApp', 'mdiWhatsapp');
 const INSTAGRAM = makeLinkFieldType('Instagram', 'mdiInstagram');
+const INSTAGRAM_LINK: LinkFieldType = {
+  ...INSTAGRAM,
+  protocol: 'https://instagram.com/{value}',
+};
 
 const onChange = vi.fn();
 
@@ -129,6 +133,84 @@ test('uriOnly shows a handle example in the address input', () => {
   renderEditor({ uriOnly: true, value: [{ uri: '' }] });
 
   expect(screen.getByLabelText('Address')).toHaveAttribute('placeholder', 'user@server');
+});
+
+// Issue #3872: the editor tells the user where a handle will link, and warns
+// when a bare handle typed into the URI box will not be tappable.
+test('shows a Links to preview under Username when the row resolves to a link', () => {
+  renderEditor({
+    linkFieldTypes: [INSTAGRAM_LINK],
+    value: [{ service: 'Instagram', user: 'alice', uri: '' }],
+  });
+
+  expect(screen.getByText('Links to https://instagram.com/alice')).toBeInTheDocument();
+});
+
+test('treats a bare handle in URI as a username and shows both hints', () => {
+  renderEditor({
+    linkFieldTypes: [INSTAGRAM_LINK],
+    value: [{ service: 'Instagram', uri: '@alice', user: '' }],
+  });
+
+  expect(screen.getByText('Treated as a Instagram username')).toBeInTheDocument();
+  expect(screen.getByText('Links to https://instagram.com/alice')).toBeInTheDocument();
+});
+
+test('warns that a bare handle in URI is not a link when no service matches a template', () => {
+  renderEditor({
+    linkFieldTypes: [INSTAGRAM_LINK],
+    value: [{ uri: '@alice', user: '' }],
+  });
+
+  expect(
+    screen.getByText('Not a link. Pick a service so this row is tappable, or enter a full URL.'),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/^Links to /)).toBeNull();
+});
+
+test('warns that a bare handle is not a link when the matched service has no template', () => {
+  renderEditor({
+    linkFieldTypes: [{ ...WHATSAPP, protocol: '' }],
+    value: [{ service: 'WhatsApp', uri: 'alice', user: '' }],
+  });
+
+  expect(
+    screen.getByText('Not a link. Pick a service so this row is tappable, or enter a full URL.'),
+  ).toBeInTheDocument();
+});
+
+test('shows no URI hint for an absolute URI', () => {
+  renderEditor({
+    linkFieldTypes: [INSTAGRAM_LINK],
+    value: [{ uri: 'https://example.com/a' }],
+  });
+
+  expect(screen.queryByText(/^Treated as /)).toBeNull();
+  expect(screen.queryByText(/^Not a link/)).toBeNull();
+});
+
+test('keeps the URI input as type=url and still saves a bare handle', () => {
+  renderEditor({ linkFieldTypes: [INSTAGRAM_LINK], value: [{ uri: '@alice' }] });
+
+  const uriInput = screen.getByLabelText('URI');
+  expect(uriInput).toHaveAttribute('type', 'url');
+  fireEvent.change(uriInput, { target: { value: '@alice2' } });
+
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(onChange.mock.calls[0][0][0]).toMatchObject({ uri: '@alice2' });
+});
+
+test('uriOnly keeps its URI input without handle guidance', () => {
+  renderEditor({
+    uriOnly: true,
+    linkFieldTypes: [INSTAGRAM_LINK],
+    value: [{ service: 'Instagram', uri: '@alice' }],
+  });
+
+  expect(screen.getByLabelText('Address')).toHaveAttribute('type', 'url');
+  expect(screen.queryByText(/^Treated as /)).toBeNull();
+  expect(screen.queryByText(/^Not a link/)).toBeNull();
+  expect(screen.queryByText(/^Links to /)).toBeNull();
 });
 
 // Round-trip safety: editing one field of an existing entry preserves every

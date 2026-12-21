@@ -779,7 +779,10 @@
       "impp": "Adresse",
       "user": "Utilisateur",
       "contexts": "Contextes",
-      "label": "Libellé"
+      "label": "Libellé",
+      "linksTo": "Lien vers {{url}}",
+      "uriTreatedAsHandle": "Traité comme nom d'utilisateur de {{service}}",
+      "uriNotLink": "Ce n'est pas un lien. Choisissez un service pour que cette ligne soit cliquable ou saisissez une URL complète."
     },
     "importedResources": {
       "title": "Ressources importées",

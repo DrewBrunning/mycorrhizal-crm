@@ -779,7 +779,10 @@
       "impp": "Dirección",
       "user": "Usuario",
       "contexts": "Contextos",
-      "label": "Etiqueta"
+      "label": "Etiqueta",
+      "linksTo": "Enlaza a {{url}}",
+      "uriTreatedAsHandle": "Se trata como nombre de usuario de {{service}}",
+      "uriNotLink": "No es un enlace. Elige un servicio para que esta fila sea pulsable o introduce una URL completa."
     },
     "importedResources": {
       "title": "Recursos importados",
