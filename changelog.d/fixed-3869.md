@@ -1,0 +1,1 @@
+- **Social handles now link and show their icon even when the service is typed as Twitter or X** ([#3869](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3869)): common aliases such as IG and bsky are recognised, and a handle typed into the URI box still becomes a tappable link.

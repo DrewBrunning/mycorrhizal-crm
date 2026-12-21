@@ -63,6 +63,7 @@ import {
   buildTelLink,
   isSafeUrlString,
   looksLikeAbsoluteUri,
+  matchLinkFieldType,
   resolveOnlineServiceLink,
 } from '../utils/linkResolution';
 import { usePhoneFormatter } from '../utils/phoneFormat';
@@ -580,9 +581,7 @@ export default function ContactInformation({
           const href = resolveOnlineServiceLink(s, linkFieldTypes);
           const suffix = s.contexts?.length ? ` (${contextLabels(s.contexts)})` : '';
           const copyValue = s.uri || s.user || label;
-          const matched = s.service
-            ? linkFieldTypes.find((lt) => lt.name.toLowerCase() === s.service?.toLowerCase())
-            : null;
+          const matched = matchLinkFieldType(s.service, linkFieldTypes);
           const iconPath = resolveLinkFieldTypeIcon(matched?.icon);
           return (
             <Box

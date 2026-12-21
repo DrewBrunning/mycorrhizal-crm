@@ -10,7 +10,7 @@ import type { ContactFieldKey } from '../contactFields';
 import { SnackbarProvider } from '../context/SnackbarContext';
 import { DateFormatProvider } from '../DateFormatProvider';
 import i18n from '../i18n/config';
-import { resolveLinkFieldTypeIcon } from '../linkFieldTypeIcons';
+import { LINK_FIELD_TYPE_ICON_FALLBACK, resolveLinkFieldTypeIcon } from '../linkFieldTypeIcons';
 import ContactInformation from './ContactInformation';
 
 // This codebase's vitest setup does not auto-cleanup between tests (no
@@ -412,6 +412,37 @@ test('a social profile resolves through the LinkFieldType registry to a working 
   await waitFor(() => {
     const link = within(row).getByText(/WhatsApp: 15551234567/);
     expect(link.closest('a')).toHaveAttribute('href', 'https://wa.me/15551234567');
+  });
+});
+
+test('a Twitter/alice row renders as an x.com link with the registry icon', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    {
+      id: 'x-twitter-id',
+      name: 'X/Twitter',
+      protocol: 'https://x.com/{value}',
+      category: 'social',
+      icon: 'mdiTwitter',
+      is_default: true,
+      position: 0,
+      created_at: '',
+      updated_at: '',
+    },
+  ]);
+  renderInformation(
+    { socialProfiles: [{ service: 'Twitter', user: 'alice' }] },
+    {},
+    { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
+  );
+  const row = fieldRow('Social Profiles');
+  await waitFor(() => {
+    const link = within(row)
+      .getByText(/Twitter: alice/)
+      .closest('a');
+    expect(link).toHaveAttribute('href', 'https://x.com/alice');
+    const iconPath = link?.parentElement?.querySelector('svg path');
+    expect(iconPath?.getAttribute('d')).toBe(resolveLinkFieldTypeIcon('mdiTwitter'));
+    expect(iconPath?.getAttribute('d')).not.toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
   });
 });
 
