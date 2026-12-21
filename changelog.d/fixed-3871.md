@@ -1,0 +1,1 @@
+- **Lichen's row in the Android theme picker is back to one short description** ([#3871](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3871)): the full low-contrast note now appears only under the closed picker while Lichen is active, matching web.

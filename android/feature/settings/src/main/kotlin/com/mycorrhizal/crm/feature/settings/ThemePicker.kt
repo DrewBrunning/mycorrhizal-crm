@@ -162,7 +162,6 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        LowContrastNote(id)
                                     }
                                 }
                             },
@@ -189,15 +188,15 @@ internal fun ThemePicker(themeId: String, onSelect: (String) -> Unit) {
                 }
             }
         }
-        // Web parity (ThemeSelect): while Low contrast is active its trade-off stays visible
-        // under the closed picker as well as on the menu option.
+        // Web parity (ThemeSelect, #3871): while Low contrast is active its trade-off stays
+        // visible under the closed picker, not inside the menu row.
         if (GeneratedThemes.getValue(activeId).tier == ThemeTier.LOW_CONTRAST) {
             LowContrastNote(activeId, Modifier.padding(top = 4.dp))
         }
     }
 }
 
-/** #3113: the low-contrast option states its trade-off where it is chosen, not only once selected. */
+/** Web parity (#3871): the trade-off note sits under the closed picker while this theme is active. */
 @Composable
 private fun LowContrastNote(themeId: String, modifier: Modifier = Modifier) {
     if (GeneratedThemes.getValue(themeId).tier != ThemeTier.LOW_CONTRAST) return

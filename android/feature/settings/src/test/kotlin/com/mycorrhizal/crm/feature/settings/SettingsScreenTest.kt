@@ -469,8 +469,8 @@ class SettingsScreenTest {
             composeTestRule.onNodeWithText(title).assertExists()
         }
         val last = themesByGroup().last().second.last()
-        // The menu scrolls once descriptions and the low-contrast note make it taller than the
-        // test screen, so bring the last option into view before clicking it.
+        // The menu scrolls once descriptions make it taller than the test screen, so bring the
+        // last option into view before clicking it.
         composeTestRule.onNodeWithTag(themeOptionTag(last)).performScrollTo().performClick()
         assertEquals(last, changedTo)
     }
@@ -505,6 +505,10 @@ class SettingsScreenTest {
     private val lowContrastNote: String
         get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
             .getString(com.mycorrhizal.crm.ui.R.string.settings_theme_low_contrast_note)
+
+    private val lowContrastDescription: String
+        get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<Context>()
+            .getString(com.mycorrhizal.crm.ui.R.string.theme_low_contrast_description)
 
     private fun showThemePicker(themeId: String = AppSettingsRepository.THEME_ID_DEFAULT) {
         show { AppearanceSettingsContent(state = SettingsUiState(themeId = themeId)) }
@@ -552,6 +556,24 @@ class SettingsScreenTest {
     @Test
     fun `the closed picker shows the low-contrast note while that theme is active`() {
         showThemePicker("low-contrast")
+
+        composeTestRule.onAllNodesWithText(lowContrastNote, substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `choosing the low-contrast theme reveals the note under the closed picker`() {
+        var state by mutableStateOf(
+            SettingsUiState(themeId = AppSettingsRepository.THEME_ID_DEFAULT)
+        )
+        show {
+            AppearanceSettingsContent(
+                state = state,
+                onThemeIdChange = { state = state.copy(themeId = it) }
+            )
+        }
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
+        composeTestRule.onNodeWithTag(themeOptionTag("low-contrast"))
+            .performScrollTo().performClick()
 
         composeTestRule.onAllNodesWithText(lowContrastNote, substring = true).assertCountEquals(1)
     }
@@ -634,20 +656,29 @@ class SettingsScreenTest {
         ).assertExists()
     }
 
+    // #3871: the menu row keeps the same height as every other option -- name plus short
+    // description only, matching web. The full trade-off note stays under the closed picker.
     @Test
-    fun `the low-contrast option carries its note before it is chosen`() {
+    fun `the low-contrast menu option shows only its description, not the full note`() {
         showThemePicker()
         composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
 
-        val note = lowContrastNote
         composeTestRule.onNodeWithTag(themeOptionTag("low-contrast"))
-            .assertTextContains(note, substring = true)
-        // Only that option carries it: the note is not repeated under the picker or elsewhere.
-        composeTestRule.onAllNodesWithText(note, substring = true).assertCountEquals(1)
-        composeTestRule.onNodeWithTag(themeOptionTag("high-contrast")).assert(
+            .assertTextContains(lowContrastDescription, substring = true)
+        composeTestRule.onAllNodesWithText(lowContrastNote, substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the low-contrast note is not repeated inside the menu while that theme is active`() {
+        showThemePicker("low-contrast")
+        composeTestRule.onNodeWithTag(THEME_PICKER_TAG).performClick()
+
+        // The one visible note is the closed picker's note, not inside the active menu row.
+        composeTestRule.onAllNodesWithText(lowContrastNote, substring = true).assertCountEquals(1)
+        composeTestRule.onNodeWithTag(themeOptionTag("low-contrast")).assert(
             SemanticsMatcher("has no low-contrast note") { node ->
                 node.config.getOrElse(SemanticsProperties.Text) { emptyList() }
-                    .none { it.text.contains(note) }
+                    .none { it.text.contains(lowContrastNote) }
             }
         )
     }
