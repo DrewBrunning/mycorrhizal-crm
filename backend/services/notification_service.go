@@ -439,6 +439,7 @@ func (pushNotificationSender) Enabled(db *gorm.DB, cfg config.Config, user model
 	// No browser subscriptions: the channel is enabled only if the user has a
 	// mobile FCM device AND the server is configured to deliver to it (M2 —
 	// an fcm registration alone is inert until FCM_SERVICE_ACCOUNT_FILE is set).
+	// APNs has no sender today, so an apns-only device never enables push.
 	var deviceCount int64
 	if err := db.Model(&models.DeviceRegistration{}).
 		Where("user_id = ? AND client = ?", user.ID, string(models.PushClientFCM)).
@@ -631,11 +632,12 @@ func (pushNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg config.
 	for _, device := range devices {
 		switch models.PushClient(device.Client) {
 		case models.PushClientAPNS:
-			// Accepted at registration but delivery is not implemented (M2
-			// design decision 2). Logged, never marked sent — so the reminder
-			// stays due for push and an eventual APNS sender picks it up
-			// without a contract change.
-			logger.Warn().Uint("device_id", device.ID).Msg("APNS delivery is not implemented; skipping mobile push device")
+			// Accepted and stored at registration (issue #3843), but the
+			// project does not host an APNs relay or own Apple credentials, so
+			// no sender exists today. Never mark the reminder sent — it stays
+			// due for push if an APNs relay is configured later. The admin
+			// health view reports these devices as undeliverable.
+			logger.Debug().Uint("device_id", device.ID).Msg("APNs delivery is not configured; skipping mobile push device")
 			continue
 		case models.PushClientFCM:
 			if fcmAccount == nil {

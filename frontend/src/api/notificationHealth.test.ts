@@ -12,6 +12,7 @@ const GOTIFY_FAILING = {
   reachable: false,
   enabled_user_count: 1,
   device_count: 0,
+  undeliverable_device_count: 0,
   fcm_configured: false,
   last_attempt_at: '2026-08-27T17:40:00Z',
   last_sent_at: '2026-08-27T17:04:00Z',

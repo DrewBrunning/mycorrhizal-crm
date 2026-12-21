@@ -2704,6 +2704,7 @@ export type NotificationChannelHealth = {
   last_sent_at: string | null;
   reachable: boolean;
   status: 'unconfigured' | 'no_devices' | 'healthy' | 'failing';
+  undeliverable_device_count: number;
 };
 
 export type NotificationChannelUserHealth = {

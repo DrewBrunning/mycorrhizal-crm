@@ -4241,6 +4241,7 @@
     "enabledUsers": "Utenti attivati",
     "deliveredCount": "Consegnati: {{delivered}} / {{attempted}}",
     "deviceCount": "Dispositivi: {{n}}",
+    "undeliverableDevices": "Dispositivi non recapitabili: {{n}}",
     "fcmConfigured": "FCM configurato",
     "lastSuccess": "Ultimo successo",
     "lastFailure": "Ultimo errore",

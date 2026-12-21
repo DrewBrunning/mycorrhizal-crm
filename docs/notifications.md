@@ -57,6 +57,16 @@ There is nothing to configure on the server. The VAPID keypair that identifies t
 
 A registration can lapse — if you clear site data, or the browser's push service drops the subscription, that device stops receiving notifications and is removed from the list automatically the next time a delivery fails. Re-enable it from the same screen.
 
+## Mobile push (Android)
+
+Android reminders can arrive through Firebase Cloud Messaging (FCM), with the app's background polling as a fallback. To let the server deliver to Android devices, set `FCM_SERVICE_ACCOUNT_FILE` to the path of a Firebase service-account JSON (`project_id`, `client_email`, `private_key`). The app registers its device token through `POST /api/v1/notifications/devices` with `client: "fcm"`. Without that file, registrations are stored but inert, and the admin notification health reports them as undeliverable.
+
+## iOS push and APNs
+
+The server does not host an APNs relay, and the project does not own an Apple developer account. `POST /api/v1/notifications/devices` accepts `client: "apns"` and stores the token, but no notification is delivered to it. The admin notification health (`GET /api/v1/admin/notification-health`) reports those registrations in `undeliverable_device_count` rather than counting them as receivable devices.
+
+For iOS, use Web Push from an installed PWA (iOS 16.4 and later), local notifications scheduled by the app, ntfy or Gotify, or polling instead. See the [third-party clients guide](development/third-party-clients.html#4-push-and-reminders-on-ios) for the client-facing details.
+
 ## Delivery health
 
 **Settings → Notifications → Delivery health** (web and Android) shows, for every channel you have set up and for each browser or mobile push device, whether reminders are actually arriving: the last successful delivery, the last failure, how many daily runs in a row have failed, and why.

@@ -31,6 +31,9 @@ export interface NotificationChannelHealth {
   // Push only: currently-receivable endpoints (web subscriptions + FCM
   // devices when FCM is configured); 0 for non-push channels.
   device_count: number;
+  // Push only: registered mobile devices whose client has no configured
+  // sender right now (APNs without a relay, FCM without a service account).
+  undeliverable_device_count: number;
   // Push only: the server has an FCM service account file (M2).
   fcm_configured: boolean;
   last_attempt_at: string | null;

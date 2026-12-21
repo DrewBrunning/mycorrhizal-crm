@@ -74,25 +74,32 @@ enabled finish with `error=oidc_second_factor_required` and must sign in another
 
 ## 4. Push and reminders on iOS
 
-There is **no APNs sender**, and none will be added: it needs a project-owned Apple developer
-account and relay, the same objection as [ADR 0029](../adrs/0029-deep-links.md). Server channels are
-email, ntfy, Gotify, Web Push and FCM ([notifications.md](../notifications.md)). An iOS client should
-use one of:
+The server does not host an APNs relay, and the project does not own an Apple
+developer account, so native iOS push does not work out of the box. Server
+channels are email, ntfy, Gotify, Web Push and FCM ([notifications.md](../notifications.md)).
+`POST /notifications/devices` accepts `client: "apns"` and stores the token,
+but no notification is delivered to it; the admin notification health reports
+those registrations as undeliverable (`undeliverable_device_count`). An iOS
+client should use one of:
 
-- **ntfy or Gotify** (recommended). Configured per user through `PUT /notifications/config`
-  (`routes.go`); the server posts to the user's own ntfy/Gotify server and the user subscribes with
-  that app. No Apple account on the project's side.
-- **Polling** `GET /reminders/upcoming` on app foreground or a `BGAppRefreshTask`. iOS decides when
-  background refresh runs, so treat it as best-effort.
-- **Web Push** works only for a web client served over HTTPS; a native app cannot use the browser
-  subscription endpoint meaningfully (`POST /notifications/push-subscriptions` takes a browser
-  `endpoint` + keys).
+- **Web Push as an installed PWA** (iOS 16.4+): a home-screen web app can
+  subscribe through `POST /notifications/push-subscriptions` and receives Web
+  Push with no Apple developer account.
+- **Local notifications on the device**: schedule reminders from the synced
+  reminder list with `UNUserNotificationCenter`. iOS caps pending local
+  notifications at 64, so reschedule on background refresh; this does not cover
+  server-originated, non-time-based events.
+- **ntfy or Gotify** (recommended for server-originated delivery). Configured
+  per user through `PUT /notifications/config` (`routes.go`); the server posts
+  to the user's own ntfy/Gotify server and the user subscribes with that app.
+- **Polling** `GET /reminders/upcoming` on app foreground or a
+  `BGAppRefreshTask`. iOS decides when background refresh runs, so treat it as
+  best-effort.
 
-**Known gap (follow-up):** `POST /notifications/devices` accepts `client: "apns"`
-(`models.DeviceRegistrationInput`) but delivery for it is a logged skip
-(`services/notification_service.go`, "APNS delivery is not implemented"). An iOS client must **not**
-register an APNs token and expect pushes. The endpoint is FCM-only in practice; see the PR for the
-follow-up to either reject `apns` or document it in the OpenAPI contract.
+A follow-up ([#3905](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3905))
+adds an optional operator-configured APNs relay URL so an operator or
+third-party client author can plug in their own Apple credentials without the
+CRM server holding Apple keys.
 
 ## 5. Deep links and universal links
 

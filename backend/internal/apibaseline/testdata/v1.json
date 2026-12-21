@@ -23763,6 +23763,11 @@
             "healthy",
             "failing"
           ]
+        },
+        {
+          "name": "undeliverable_device_count",
+          "type": "integer",
+          "required": true
         }
       ]
     },

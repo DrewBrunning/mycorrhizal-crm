@@ -15544,7 +15544,7 @@ paths:
   /notifications/devices:
     get:
       summary: List the user's registered mobile push devices
-      description: M2 — platform-agnostic mobile device push registrations (FCM today, APNS accepted).
+      description: M2 — platform-agnostic mobile device push registrations. `fcm` devices are delivered when the server has an FCM service account; `apns` registrations are accepted and stored but not delivered by the server, and the admin notification health reports them as undeliverable (issue #3843).
       operationId: listDeviceRegistrations
       tags:
         - Notifications
@@ -15568,7 +15568,7 @@ paths:
                       $ref: "#/components/schemas/DeviceRegistrationResponse"
     post:
       summary: Register a mobile device push token
-      description: Called by the native app after the platform push service (FCM/APNS) hands out a token. Re-registering the same (client, token) reassigns the row to the calling user instead of duplicating it — the token identifies a physical app install, not a person.
+      description: Called by the native app after the platform push service (FCM/APNS) hands out a token. Re-registering the same (client, token) reassigns the row to the calling user instead of duplicating it — the token identifies a physical app install, not a person. An `apns` registration is accepted and stored, but the server does not deliver to it (the admin notification health reports it as undeliverable, issue #3843).
       operationId: createDeviceRegistration
       tags:
         - Notifications
@@ -21175,7 +21175,10 @@ components:
         email, or no user for the push-style channels, has nothing set up),
         `failing` (configured, but the most recent delivery attempt failed),
         and `no_devices` (push is provisioned but no browser subscription or
-        mobile device can currently receive), alongside `healthy`.
+        mobile device can currently receive), alongside `healthy`. For push,
+        `undeliverable_device_count` reports registered mobile devices whose
+        client has no configured sender (APNs registrations today, or FCM
+        devices when no service account is configured).
       properties:
         channel: { type: string, enum: [email, ntfy, gotify, push], description: "The notification channel wire name, in dispatch order" }
         status:
@@ -21186,6 +21189,7 @@ components:
         reachable: { type: boolean, description: "True exactly when status is healthy — the other statuses are each a different reason the channel cannot deliver right now" }
         enabled_user_count: { type: integer, description: "Number of users for whom the channel is actually on (per-user toggle + usable per-user config)" }
         device_count: { type: integer, description: "Currently-receivable push endpoints (web subscriptions + FCM devices when FCM is configured); 0 for non-push channels" }
+        undeliverable_device_count: { type: integer, description: "Push-only: registered mobile devices whose client has no configured sender right now (APNs registrations without a relay, FCM devices without a service account); 0 for non-push channels" }
         fcm_configured: { type: boolean, description: "Push-only: the server has an FCM service account file (M2); false for non-push channels" }
         last_attempt_at: { type: string, format: date-time, nullable: true, description: "Most recent terminal delivery (sent or failed)" }
         last_sent_at: { type: string, format: date-time, nullable: true, description: "Most recent successful delivery" }
@@ -21194,7 +21198,7 @@ components:
         last_error: { type: string, description: "Length-capped error of the most recent failed delivery; empty unless status is failing" }
         attempted_count: { type: integer, description: "Terminal delivery attempts (sent + failed); pending rows are not attempts" }
         delivered_count: { type: integer, description: "Successfully-delivered rows" }
-      required: [channel, status, configured, reachable, enabled_user_count, device_count, fcm_configured, last_attempt_at, last_sent_at, last_failed_at, consecutive_failures, last_error, attempted_count, delivered_count]
+      required: [channel, status, configured, reachable, enabled_user_count, device_count, undeliverable_device_count, fcm_configured, last_attempt_at, last_sent_at, last_failed_at, consecutive_failures, last_error, attempted_count, delivered_count]
     DiagnosticCheck:
       type: object
       description: >
@@ -23767,14 +23771,14 @@ components:
       required: [token, client]
       properties:
         token: { type: string, maxLength: 1024, description: "The platform push service's device token (FCM registration token, or an APNS device token)." }
-        client: { type: string, enum: [fcm, apns] }
+        client: { type: string, enum: [fcm, apns], description: "fcm is delivered when the server has an FCM service account; apns is accepted and stored but not delivered by the server (reported as undeliverable in admin notification health)." }
         device_label: { type: string, maxLength: 200 }
     DeviceRegistrationResponse:
       type: object
       properties:
         id: { type: integer }
         token: { type: string }
-        client: { type: string, enum: [fcm, apns] }
+        client: { type: string, enum: [fcm, apns], description: "fcm is delivered when configured; apns is accepted and stored but not delivered." }
         device_label: { type: string }
         created_at: { type: string, format: date-time }
 

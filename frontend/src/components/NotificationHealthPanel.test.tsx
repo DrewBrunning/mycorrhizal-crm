@@ -24,6 +24,7 @@ function row(overrides: Partial<NotificationChannelHealth> = {}): NotificationCh
     reachable: true,
     enabled_user_count: 1,
     device_count: 0,
+    undeliverable_device_count: 0,
     fcm_configured: false,
     last_attempt_at: null,
     last_sent_at: null,
@@ -97,6 +98,24 @@ test('shows the device count and FCM hint for a push channel', async () => {
   await waitFor(() => expect(getNotificationChannelHealth).toHaveBeenCalled());
   expect(screen.getByText('Devices: 2')).toBeInTheDocument();
   expect(screen.getByText('FCM configured')).toBeInTheDocument();
+});
+
+test('flags registered devices that no configured sender can deliver to', async () => {
+  vi.mocked(getNotificationChannelHealth).mockResolvedValue({
+    channels: [
+      row({
+        channel: 'push',
+        status: 'no_devices',
+        device_count: 0,
+        undeliverable_device_count: 1,
+      }),
+    ],
+  });
+
+  render(<NotificationHealthPanel />);
+
+  await waitFor(() => expect(getNotificationChannelHealth).toHaveBeenCalled());
+  expect(screen.getByText('Undeliverable devices: 1')).toBeInTheDocument();
 });
 
 test('surfaces a load error', async () => {

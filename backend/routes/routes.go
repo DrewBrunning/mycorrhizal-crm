@@ -871,8 +871,10 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			}
 
 			// Mobile push device registrations (M2 — M2). Platform-agnostic: a device registers
-			// a token + client (fcm today, apns accepted), the backend
-			// dispatches delivery by client. The web app never enrolls
+			// a token + client (fcm delivered; apns accepted and stored but
+			// not delivered, reported undeliverable in admin health, issue
+			// #3843), the backend dispatches delivery by client. The web app
+			// never enrolls
 			// devices; it lists and deletes them in Settings.
 			if !cfg.IsEmbedded() {
 				protected.GET("/notifications/devices", controllers.ListDeviceRegistrations)

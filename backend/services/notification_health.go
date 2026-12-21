@@ -74,9 +74,14 @@ type NotificationChannelHealth struct {
 	// on (per-user toggle + usable per-user config, per the senders' Enabled).
 	EnabledUserCount int64 `json:"enabled_user_count"`
 	// DeviceCount is the number of currently-receivable push endpoints (web
-	// subscriptions + FCM devices when FCM is configured). Zero for non-push
-	// channels.
+	// subscriptions + FCM devices when FCM is configured). APNs devices are
+	// not receivable while no relay is configured. Zero for non-push channels.
 	DeviceCount int64 `json:"device_count"`
+	// UndeliverableDeviceCount is push-only: registered mobile devices that
+	// cannot currently receive because their client has no configured sender
+	// (APNs while no relay is configured, FCM while no service account is
+	// configured). Zero for non-push channels.
+	UndeliverableDeviceCount int64 `json:"undeliverable_device_count"`
 	// FCMConfigured is push-only: whether the server has an FCM service
 	// account file (M2). False for non-push channels.
 	FCMConfigured bool `json:"fcm_configured"`
@@ -198,10 +203,11 @@ func notificationChannelSetup(ctx context.Context, db *gorm.DB, cfg config.Confi
 		}
 		h.Configured = count > 0
 	case models.ChannelPush:
-		// FCM service account is what makes a mobile device deliverable (M2);
-		// an apns registration alone is accepted but never dispatched, so only
-		// fcm devices count toward DeviceCount, and only when the server can
-		// actually reach them.
+		// FCM service account is what makes an Android device deliverable
+		// (M2). An apns registration is accepted and stored but has no sender
+		// on the server (the project does not host an APNs relay or own Apple
+		// credentials), so it is reported as undeliverable rather than counted
+		// as a receivable endpoint.
 		sa, err := LoadFCMServiceAccount(cfg.FCMServiceAccountFile)
 		if err != nil {
 			// Set-but-invalid is rejected at boot (ErrFCMInvalidServiceAccount),
@@ -210,7 +216,7 @@ func notificationChannelSetup(ctx context.Context, db *gorm.DB, cfg config.Confi
 		}
 		h.FCMConfigured = sa != nil
 
-		var webSubs, fcmDevices int64
+		var webSubs, fcmDevices, apnsDevices int64
 		if err := db.WithContext(ctx).Model(&models.PushSubscription{}).Count(&webSubs).Error; err != nil {
 			return err
 		}
@@ -219,10 +225,18 @@ func notificationChannelSetup(ctx context.Context, db *gorm.DB, cfg config.Confi
 			Count(&fcmDevices).Error; err != nil {
 			return err
 		}
+		if err := db.WithContext(ctx).Model(&models.DeviceRegistration{}).
+			Where("client = ?", models.PushClientAPNS).
+			Count(&apnsDevices).Error; err != nil {
+			return err
+		}
 		h.DeviceCount = webSubs
 		if h.FCMConfigured {
 			h.DeviceCount += fcmDevices
+		} else {
+			h.UndeliverableDeviceCount += fcmDevices
 		}
+		h.UndeliverableDeviceCount += apnsDevices
 
 		// VAPID keys are generated server-wide on first use, so their
 		// presence marks "the server can do web push" even when no browser
@@ -235,7 +249,7 @@ func notificationChannelSetup(ctx context.Context, db *gorm.DB, cfg config.Confi
 		}
 		vapidPresent := vapidCount == 2
 
-		h.Configured = h.FCMConfigured || vapidPresent || webSubs > 0 || fcmDevices > 0
+		h.Configured = h.FCMConfigured || vapidPresent || webSubs > 0 || fcmDevices > 0 || apnsDevices > 0
 	}
 	return nil
 }
