@@ -11,6 +11,7 @@ import { SnackbarProvider } from '../context/SnackbarContext';
 import { DateFormatProvider } from '../DateFormatProvider';
 import i18n from '../i18n/config';
 import { LINK_FIELD_TYPE_ICON_FALLBACK, resolveLinkFieldTypeIcon } from '../linkFieldTypeIcons';
+import { LINK_FIELD_TYPE_ICON_PATHS } from '../linkFieldTypeIcons.generated';
 import ContactInformation from './ContactInformation';
 
 // This codebase's vitest setup does not auto-cleanup between tests (no
@@ -445,6 +446,71 @@ test('a Twitter/alice row renders as an x.com link with the registry icon', asyn
     expect(iconPath?.getAttribute('d')).not.toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
   });
 });
+
+// Issue #3886: contact detail resolves icons from the shared generated set.
+test('a social profile with a shared-set icon renders its generated path', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    {
+      id: 'mastodon-id',
+      name: 'Mastodon',
+      protocol: 'https://mastodon.social/@{value}',
+      category: 'social',
+      icon: 'mdiMastodon',
+      is_default: true,
+      position: 0,
+      created_at: '',
+      updated_at: '',
+    },
+  ]);
+  renderInformation(
+    { socialProfiles: [{ service: 'Mastodon', user: 'alice' }] },
+    {},
+    { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
+  );
+  const row = fieldRow('Social Profiles');
+  await waitFor(() => {
+    const link = within(row)
+      .getByText(/Mastodon: alice/)
+      .closest('a');
+    expect(link).toHaveAttribute('href', 'https://mastodon.social/@alice');
+    const iconPath = link?.parentElement?.querySelector('svg path');
+    expect(iconPath?.getAttribute('d')).toBe(LINK_FIELD_TYPE_ICON_PATHS.mdiMastodon);
+    expect(iconPath?.getAttribute('d')).not.toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
+  });
+});
+
+test.each(['mdiTumblr', 'junk', '', undefined])(
+  'a social profile with unknown icon %j renders the fallback path',
+  async (icon) => {
+    vi.mocked(getLinkFieldTypes).mockResolvedValue([
+      {
+        id: 'x-id',
+        name: 'X',
+        protocol: 'https://x.com/{value}',
+        category: 'social',
+        icon,
+        is_default: true,
+        position: 0,
+        created_at: '',
+        updated_at: '',
+      },
+    ]);
+    renderInformation(
+      { socialProfiles: [{ service: 'X', user: 'alice' }] },
+      {},
+      { enabledFields: new Set<ContactFieldKey>(['socialProfiles']) },
+    );
+    const row = fieldRow('Social Profiles');
+    await waitFor(() => {
+      const link = within(row)
+        .getByText(/X: alice/)
+        .closest('a');
+      expect(link).toHaveAttribute('href', 'https://x.com/alice');
+      const iconPath = link?.parentElement?.querySelector('svg path');
+      expect(iconPath?.getAttribute('d')).toBe(LINK_FIELD_TYPE_ICON_FALLBACK);
+    });
+  },
+);
 
 // T34 finding: the registry fetch must not fire for accounts that never
 // enable the fields it resolves -- socialProfiles/otherOnlineServices are

@@ -2228,7 +2228,9 @@
         "other": "Overig"
       },
       "icon": "Pictogram",
-      "iconHelp": "Kies uit de lijst of typ een eigen MDI-pictogramnaam.",
+      "iconHelp": "Kies een pictogram uit de lijst.",
+      "iconDefault": "Standaard linkpictogram",
+      "iconLegacy": "{{name}} — wordt getoond als het standaardpictogram",
       "defaultBadge": "Standaard",
       "noLinkChip": "Geen link",
       "noProtocol": "Geen linksjabloon ingesteld",

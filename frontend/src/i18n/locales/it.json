@@ -2236,7 +2236,9 @@
         "other": "Altro"
       },
       "icon": "Icona",
-      "iconHelp": "Scegli dall'elenco o digita il nome di un'icona MDI personalizzata.",
+      "iconHelp": "Scegli un'icona dall'elenco.",
+      "iconDefault": "Icona di link predefinita",
+      "iconLegacy": "{{name}} — mostrato come icona predefinita",
       "defaultBadge": "Predefinito",
       "noLinkChip": "Nessun link",
       "noProtocol": "Nessun modello di link impostato",

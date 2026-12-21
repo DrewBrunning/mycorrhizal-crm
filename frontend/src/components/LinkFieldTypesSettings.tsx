@@ -6,7 +6,6 @@ import EditIcon from '@mui/icons-material/Edit';
 import LinkIcon from '@mui/icons-material/Link';
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Card,
@@ -38,7 +37,11 @@ import type {
 } from '../api/linkFieldTypes';
 import { useSnackbar } from '../context/SnackbarContext';
 import { useLinkFieldTypes } from '../hooks/useLinkFieldTypes';
-import { LINK_FIELD_TYPE_ICON_OPTIONS, resolveLinkFieldTypeIcon } from '../linkFieldTypeIcons';
+import {
+  LINK_FIELD_TYPE_ICON_OPTIONS,
+  LINK_FIELD_TYPE_ICONS,
+  resolveLinkFieldTypeIcon,
+} from '../linkFieldTypeIcons';
 import { getErrorMessage } from '../utils/errorHandler';
 import { isSafeUrlString } from '../utils/linkResolution';
 import LoadError from './LoadError';
@@ -145,6 +148,10 @@ export default function LinkFieldTypesSettings() {
     editingLinkFieldType !== null &&
     trimmedProtocol === (editingLinkFieldType.protocol ?? '').trim();
   const protocolBlocksSave = unsafeTemplate || (missingPlaceholder && !protocolUnchanged);
+  // #3886: a stored icon outside the shared set stays selectable (and is
+  // saved unchanged if left alone) rather than being silently blanked.
+  const legacyIcon =
+    form.icon && !Object.hasOwn(LINK_FIELD_TYPE_ICONS, form.icon) ? form.icon : null;
 
   let protocolHelperText = t('settings.linkFieldTypes.protocolHelp');
   let protocolError = false;
@@ -373,32 +380,45 @@ export default function LinkFieldTypesSettings() {
                 </MenuItem>
               ))}
             </TextField>
-            <Autocomplete
-              freeSolo
-              options={LINK_FIELD_TYPE_ICON_OPTIONS}
+            <TextField
+              select
+              label={t('settings.linkFieldTypes.icon')}
               value={form.icon}
-              onInputChange={(_, value) => setForm((f) => ({ ...f, icon: value }))}
-              renderOption={(props, option) => (
-                <Box
-                  component="li"
-                  {...props}
-                  sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-                >
+              onChange={(e) => setForm((f) => ({ ...f, icon: e.target.value }))}
+              size="small"
+              fullWidth
+              helperText={t('settings.linkFieldTypes.iconHelp')}
+              slotProps={{ select: { displayEmpty: true } }}
+            >
+              {legacyIcon && (
+                <MenuItem value={legacyIcon}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <SvgIcon fontSize="small">
+                      <path d={resolveLinkFieldTypeIcon(legacyIcon)} />
+                    </SvgIcon>
+                    {t('settings.linkFieldTypes.iconLegacy', { name: legacyIcon })}
+                  </Box>
+                </MenuItem>
+              )}
+              <MenuItem value="">
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <SvgIcon fontSize="small">
-                    <path d={resolveLinkFieldTypeIcon(option)} />
+                    <path d={resolveLinkFieldTypeIcon('')} />
                   </SvgIcon>
-                  {option}
+                  {t('settings.linkFieldTypes.iconDefault')}
                 </Box>
-              )}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label={t('settings.linkFieldTypes.icon')}
-                  size="small"
-                  helperText={t('settings.linkFieldTypes.iconHelp')}
-                />
-              )}
-            />
+              </MenuItem>
+              {LINK_FIELD_TYPE_ICON_OPTIONS.map((option) => (
+                <MenuItem key={option} value={option}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <SvgIcon fontSize="small">
+                      <path d={resolveLinkFieldTypeIcon(option)} />
+                    </SvgIcon>
+                    {option}
+                  </Box>
+                </MenuItem>
+              ))}
+            </TextField>
           </Stack>
         </DialogContent>
         <DialogActions>

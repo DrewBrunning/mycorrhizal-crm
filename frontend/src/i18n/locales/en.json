@@ -2228,7 +2228,9 @@
         "other": "Other"
       },
       "icon": "Icon",
-      "iconHelp": "Pick from the list or type a custom MDI icon name.",
+      "iconHelp": "Pick an icon from the list.",
+      "iconDefault": "Default link icon",
+      "iconLegacy": "{{name}} — shown as the default icon",
       "defaultBadge": "Default",
       "noLinkChip": "Won't link",
       "noProtocol": "No link template set",

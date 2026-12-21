@@ -2188,7 +2188,9 @@
         "other": "Sonstiges"
       },
       "icon": "Symbol",
-      "iconHelp": "Aus der Liste wählen oder einen eigenen MDI-Symbolnamen eingeben.",
+      "iconHelp": "Wählen Sie ein Symbol aus der Liste.",
+      "iconDefault": "Standard-Link-Symbol",
+      "iconLegacy": "{{name}} — wird als Standardsymbol angezeigt",
       "defaultBadge": "Standard",
       "noLinkChip": "Kein Link",
       "noProtocol": "Keine Link-Vorlage festgelegt",
