@@ -190,6 +190,8 @@ type Config struct {
 	GeocoderProvider              string `cfgreg:"env=GEOCODER_PROVIDER;type=string;range=none, nominatim or maptiler;default=none;required=false;restart=true;desc=Geocoding provider for the explicit per-address find-coordinates action; none disables geocoding entirely, otherwise the address text of that one address is sent to the provider"`
 	GeocoderAPIKey                string `cfgreg:"env=GEOCODER_API_KEY;type=string;range=required when GEOCODER_PROVIDER=maptiler;default=;required=false;restart=true;desc=API key for the maptiler geocoder (unused for nominatim, which takes no key)"`
 	FCMServiceAccountFile         string `cfgreg:"env=FCM_SERVICE_ACCOUNT_FILE;type=string;range=path to an existing file;default=;required=false;restart=true;desc=Path to the Firebase service-account JSON for FCM mobile push"`
+	APNSRelayURL                  string `cfgreg:"env=APNS_RELAY_URL;type=string;range=absolute https URL;default=;required=false;restart=true;desc=Optional operator-run HTTPS relay URL for APNs push delivery; the server POSTs {token, title, body, data} so the relay can hold Apple credentials"`
+	APNSRelayToken                string `cfgreg:"env=APNS_RELAY_TOKEN;type=string;default=;required=false;restart=true;desc=Optional bearer token sent to the APNs relay (never logged or returned)"`
 	DBIntegrityCheckEnabled       bool   `cfgreg:"env=DB_INTEGRITY_CHECK_ENABLED;type=bool;default=true;required=false;restart=true;desc=Enable the scheduled live-DB PRAGMA integrity_check job"`
 	DBIntegrityCheckIntervalHours int    `cfgreg:"env=DB_INTEGRITY_CHECK_INTERVAL_HOURS;type=int;range=>=1, invalid value refuses to boot;default=24;required=false;restart=true;desc=Interval for the scheduled DB integrity check, in hours"`
 	DBRestoreDrillEnabled         bool   `cfgreg:"env=DB_RESTORE_DRILL_ENABLED;type=bool;default=true;required=false;restart=true;desc=Enable the scheduled backup-restore drill job"`
@@ -714,6 +716,8 @@ func LoadConfig() *Config {
 	cfg.GeocoderProvider = strings.ToLower(strings.TrimSpace(getEnv("GEOCODER_PROVIDER", cfg.GeocoderProvider)))
 	cfg.GeocoderAPIKey = getEnv("GEOCODER_API_KEY", cfg.GeocoderAPIKey)
 	cfg.FCMServiceAccountFile = getEnv("FCM_SERVICE_ACCOUNT_FILE", cfg.FCMServiceAccountFile)
+	cfg.APNSRelayURL = getEnv("APNS_RELAY_URL", cfg.APNSRelayURL)
+	cfg.APNSRelayToken = getEnv("APNS_RELAY_TOKEN", cfg.APNSRelayToken)
 	cfg.DBIntegrityCheckEnabled = getBoolEnv("DB_INTEGRITY_CHECK_ENABLED", cfg.DBIntegrityCheckEnabled)
 	cfg.DBIntegrityCheckIntervalHours = checkedInt("DB_INTEGRITY_CHECK_INTERVAL_HOURS", cfg.DBIntegrityCheckIntervalHours)
 	cfg.DBRestoreDrillEnabled = getBoolEnv("DB_RESTORE_DRILL_ENABLED", cfg.DBRestoreDrillEnabled)
@@ -1470,6 +1474,20 @@ func (c *Config) Validate() []ValidationError {
 			errors = append(errors, ValidationError{
 				Field:   "FCM_SERVICE_ACCOUNT_FILE",
 				Message: fmt.Sprintf("FCM service account file '%s' does not exist: %v. Unset it to disable mobile push, or point it at a valid Firebase service-account JSON.", fcmPath, err),
+			})
+		}
+	}
+
+	// APNS_RELAY_URL (issue #3905) is the operator-run relay that forwards APNs
+	// pushes using the operator's own Apple credentials. It must be an absolute
+	// HTTPS URL: a bearer token rides on the request, so plain HTTP would leak
+	// it, and a malformed value should fail at boot instead of on the first
+	// reminder. Empty means APNs delivery stays disabled.
+	if relayURL := c.APNSRelayURL; relayURL != "" {
+		if u, err := url.Parse(relayURL); err != nil || u.Scheme != "https" || u.Host == "" {
+			errors = append(errors, ValidationError{
+				Field:   "APNS_RELAY_URL",
+				Message: fmt.Sprintf("APNS_RELAY_URL %q must be an absolute https URL, e.g. https://relay.example.com/apns. Unset it to leave APNs delivery disabled.", relayURL),
 			})
 		}
 	}

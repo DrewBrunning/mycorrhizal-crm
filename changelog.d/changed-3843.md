@@ -1,0 +1,1 @@
+- **APNs device registrations are reported as undeliverable** ([#3843](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3843)): the server still accepts and stores `apns` tokens, but the admin notification health now counts them as undeliverable devices instead of implying they can receive reminders.

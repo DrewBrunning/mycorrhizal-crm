@@ -160,7 +160,7 @@ export async function deleteDeviceRegistration(id: number): Promise<void> {
 // FailureReason* / TargetKind* constants and must stay in sync with them (and
 // with the Android copy) — there is no dynamic type-list endpoint, by design.
 export type ChannelHealthState = 'ok' | 'failing' | 'disabled';
-export type DeviceKind = 'web' | 'fcm';
+export type DeviceKind = 'web' | 'fcm' | 'apns';
 
 export interface DeviceHealth {
   kind: DeviceKind;

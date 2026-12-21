@@ -1269,7 +1269,10 @@ design is ADR-0010 / CON-04, issue #479).
   embedded (local-only) shape.
 - **Retention**: until removed — there is no TTL. A row also goes when the push service says the address
   is dead: a 404/410 from Web Push, or a permanent rejection for an FCM/APNs token, deletes it on the
-  next send (`services/notification_service.go`).
+  next send (`services/notification_service.go`). When the operator configures `APNS_RELAY_URL`
+  (issue #3905), an APNs delivery POSTs the device token plus reminder title/body/data (the same
+  minimal shape as FCM, no contact record) to that operator-configured HTTPS relay; the relay
+  receives no persisted copy of contacts, and `APNS_RELAY_TOKEN` stays in operator env, never DB.
 - **Deletion / propagation**: hard-delete (no `deleted_at` — edge/operational rows, trap #7). The user
   removes one from Settings (`DELETE /notifications/push-subscriptions/:id`,
   `DELETE /notifications/devices/:id`); `DeleteUser` removes every row for the account

@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import com.mycorrhizal.crm.model.network.HEALTH_DEVICE_FCM
+import com.mycorrhizal.crm.model.network.HEALTH_DEVICE_WEB
 import com.mycorrhizal.crm.model.network.HEALTH_STATE_DISABLED
 import com.mycorrhizal.crm.model.network.HEALTH_STATE_FAILING
 import com.mycorrhizal.crm.model.network.NotificationChannelHealth
@@ -260,10 +260,10 @@ private fun channelName(channel: String): String = stringResource(
 @Composable
 private fun deviceName(device: NotificationDeviceHealth): String = device.label.ifEmpty {
     stringResource(
-        if (device.kind == HEALTH_DEVICE_FCM) {
-            R.string.notif_health_device_mobile
-        } else {
+        if (device.kind == HEALTH_DEVICE_WEB) {
             R.string.notif_health_device_browser
+        } else {
+            R.string.notif_health_device_mobile
         }
     )
 }

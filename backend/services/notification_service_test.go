@@ -1207,16 +1207,19 @@ func TestSendReminders_FCMStaleRegistrationDropped(t *testing.T) {
 	assert.Empty(t, deliveries, "a stale-token send must not be recorded as sent — it stays due")
 }
 
-// TestSendReminders_APNSNeverMarkedSent verifies M2 design decision 2: an apns
-// registration is accepted but its delivery is a logged skip, never a marked-
-// sent delivery row.
+// TestSendReminders_APNSNeverMarkedSent pins issue #3843's chosen behaviour:
+// an apns registration is accepted and stored, but with no sender configured
+// delivery is skipped and the reminder is never marked sent (no delivery row),
+// so it stays due if an APNs relay is configured later.
 func TestSendReminders_APNSNeverMarkedSent(t *testing.T) {
 	db := setupNotificationTestDB(t)
 	user := newNotificationUser(t, db, false, false, true, "", "")
 	newDueReminder(t, db, user, "iOS device")
 
-	_, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{Token: "apns-token", Client: "apns"})
-	require.NoError(t, err)
+	device, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{Token: "apns-token", Client: "apns"})
+	require.NoError(t, err, "apns registration succeeds even though delivery is unavailable")
+	require.NotNil(t, device)
+	require.Equal(t, "apns", device.Client)
 
 	originalSender := sendReminderEmailFn
 	sendReminderEmailFn = func(_ context.Context, u models.User, reminders []models.Reminder, cfg config.Config, db *gorm.DB) error {
@@ -1229,7 +1232,11 @@ func TestSendReminders_APNSNeverMarkedSent(t *testing.T) {
 
 	var deliveries []models.NotificationDelivery
 	require.NoError(t, db.Find(&deliveries).Error)
-	assert.Empty(t, deliveries, "an apns-only device must never produce a sent delivery row")
+	assert.Empty(t, deliveries, "an apns-only device must never produce a delivery row while no sender exists")
+
+	var remaining int64
+	require.NoError(t, db.Model(&models.DeviceRegistration{}).Where("id = ?", device.ID).Count(&remaining).Error)
+	assert.Equal(t, int64(1), remaining, "the stored registration is kept until a sender is configured")
 }
 
 // TestSendReminders_PushChannelDispatchToBoth verifies the push channel

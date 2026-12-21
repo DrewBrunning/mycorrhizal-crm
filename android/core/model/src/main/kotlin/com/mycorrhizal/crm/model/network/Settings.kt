@@ -173,9 +173,10 @@ const val HEALTH_STATE_OK = "ok"
 const val HEALTH_STATE_FAILING = "failing"
 const val HEALTH_STATE_DISABLED = "disabled"
 
-/** Push device kinds a re-enable can target: a browser subscription or an FCM device. */
+/** Push device kinds a re-enable can target: a browser subscription, FCM or APNs device. */
 const val HEALTH_DEVICE_WEB = "web"
 const val HEALTH_DEVICE_FCM = "fcm"
+const val HEALTH_DEVICE_APNS = "apns"
 
 /** HTTP status of the last rejection, when the failure was an HTTP one. */
 @JsonClass(generateAdapter = true)
