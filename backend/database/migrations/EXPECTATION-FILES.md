@@ -32,12 +32,33 @@ changes:
     column: etag
     from: 'W/"fixture-etag-1"'
     to: ""
+
+# Rows a migration INSERTS (e.g. seeded defaults for existing users) cannot be
+# named by rowid or have generated UUID/timestamp values pinned ahead of time.
+# Declare each inserted row's table, how many to expect, and matching cells:
+# "*" accepts any rendered value, every other value is compared exactly.
+added_rows:
+  - table: link_field_types
+    count: 1
+    match:
+      id: "*"
+      created_at: "*"
+      updated_at: "*"
+      user_id: "1"
+      name: "Steam"
+      protocol: "https://steamcommunity.com/id/{value}"
+      category: "social"
+      icon: "mdiSteam"
+      is_default: "1"
+      position: "19"
 ```
 
 `table`/`row`/`column` identify the cell exactly as the suite's content
 snapshot reads it (the fixture data is deterministic, so rowids are stable).
 `from`/`to` are compared to the canonical cell rendering, so numeric and
-boolean cells take their plain values and strings should be quoted.
+boolean cells take their plain values and strings should be quoted. Inserted
+rows are declared under `added_rows` (`table`, `count`, `match`); `"*"` in a
+match cell accepts any rendered value (use it for generated ids/timestamps).
 
 ## Guarantees (the file cannot rot)
 

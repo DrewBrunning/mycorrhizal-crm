@@ -50,6 +50,7 @@ func TestMigrationsAddStorageSamples(t *testing.T) {
 	// Down drops the table. 000043 is no longer the migration tip — later
 	// migrations sit on top — so roll those back first, then 000043's own down
 	// migration.
+	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
 	require.NoError(t, MigrateDown(dbPath)) // 000107_notification_channel_health_apns
 	require.NoError(t, MigrateDown(dbPath)) // 000106_secret_field_values_atrest
 	require.NoError(t, MigrateDown(dbPath)) // 000105_birthday_filter

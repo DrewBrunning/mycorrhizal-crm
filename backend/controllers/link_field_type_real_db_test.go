@@ -70,10 +70,45 @@ func TestLinkFieldType_RealMigratedSchema(t *testing.T) {
 		LinkFieldTypes []models.LinkFieldType `json:"link_field_types"`
 	}
 	require.NoError(t, json.Unmarshal(listResp.Body.Bytes(), &listed))
+	require.Len(t, listed.LinkFieldTypes, 23)
 	require.Len(t, listed.LinkFieldTypes, len(models.LinkFieldTypeDefaults))
+	for i, id := range []string{
+		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-4].ID,
+		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-3].ID,
+		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-2].ID,
+		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-1].ID,
+	} {
+		assert.Truef(t, middleware.ValidateVar(id, "uuid4"), "default at tail index %d has a non-uuid4 id %q", i, id)
+	}
 	byName := map[string]models.LinkFieldType{}
 	for _, lt := range listed.LinkFieldTypes {
 		byName[lt.Name] = lt
+	}
+	assert.Equal(t, []string{"Steam", "Xbox", "PlayStation", "Nintendo Switch"}, []string{
+		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-4].Name,
+		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-3].Name,
+		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-2].Name,
+		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-1].Name,
+	})
+	for _, want := range []struct {
+		name     string
+		protocol string
+		icon     string
+		position int
+	}{
+		{"Steam", "https://steamcommunity.com/id/{value}", "mdiSteam", 19},
+		{"Xbox", "https://account.xbox.com/en-us/profile?gamertag={value}", "mdiMicrosoftXbox", 20},
+		{"PlayStation", "", "mdiSonyPlaystation", 21},
+		{"Nintendo Switch", "", "mdiNintendoSwitch", 22},
+	} {
+		lt, ok := byName[want.name]
+		require.Truef(t, ok, "%s default must be seeded", want.name)
+		assert.True(t, lt.IsDefault, want.name)
+		assert.Equal(t, models.LinkFieldTypeCategorySocial, lt.Category, want.name)
+		assert.Equal(t, want.protocol, lt.Protocol, want.name)
+		assert.Equal(t, want.icon, lt.Icon, want.name)
+		assert.Equal(t, want.position, lt.Position, want.name)
+		assert.Truef(t, middleware.ValidateVar(lt.ID, "uuid4"), "%s id %q must satisfy uuid4", want.name, lt.ID)
 	}
 	whatsapp, ok := byName["WhatsApp"]
 	require.True(t, ok, "WhatsApp default must be seeded")

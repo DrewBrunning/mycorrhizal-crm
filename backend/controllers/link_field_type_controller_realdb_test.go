@@ -106,6 +106,7 @@ func TestLinkFieldTypeController_ListDoesNotLeak(t *testing.T) {
 		LinkFieldTypes []models.LinkFieldType `json:"link_field_types"`
 	}
 	require.NoError(t, json.Unmarshal(ownerListResp.Body.Bytes(), &ownerListed))
+	require.Len(t, ownerListed.LinkFieldTypes, 23)
 	require.Len(t, ownerListed.LinkFieldTypes, len(models.LinkFieldTypeDefaults))
 	for _, lt := range ownerListed.LinkFieldTypes {
 		var row models.LinkFieldType
@@ -121,6 +122,7 @@ func TestLinkFieldTypeController_ListDoesNotLeak(t *testing.T) {
 		LinkFieldTypes []models.LinkFieldType `json:"link_field_types"`
 	}
 	require.NoError(t, json.Unmarshal(otherListResp.Body.Bytes(), &otherListed))
+	require.Len(t, otherListed.LinkFieldTypes, 23)
 	require.Len(t, otherListed.LinkFieldTypes, len(models.LinkFieldTypeDefaults))
 	for _, lt := range otherListed.LinkFieldTypes {
 		var row models.LinkFieldType

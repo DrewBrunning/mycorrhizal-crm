@@ -88,6 +88,7 @@ func TestMigrationBackfillsFieldDefinitionPosition(t *testing.T) {
 	assert.Equal(t, int64(1), idxCount, "the display-order index must exist after 000066")
 
 	// The down migration drops the index and the column.
+	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
 	require.NoError(t, MigrateDown(dbPath)) // 000107_notification_channel_health_apns
 	require.NoError(t, MigrateDown(dbPath)) // 000106_secret_field_values_atrest
 	require.NoError(t, MigrateDown(dbPath)) // 000105_birthday_filter
