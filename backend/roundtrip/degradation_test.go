@@ -155,11 +155,13 @@ func TestClassify_UnrelatedWarnDoesNotExplainOnlineServiceLoss(t *testing.T) {
 	}
 }
 
-// TestRoundTrip_UnresolvedOnlineServiceWarnsAndIsAccepted is the deterministic
-// reproduction of the #3914/#3917 nightly counterexample: a social profile
-// whose stored URI is absolute-looking but not a safe URL and carries a handle.
-// Both vCard adapters export the handle as plain text with the
-// link-unresolved warn; the round trip must classify that warned change as an
+// TestRoundTrip_UnresolvedOnlineServiceWarnsAndIsAccepted pins the
+// #3914/#3917 classification rule against the fallback that still emits the
+// link-unresolved warn: an unresolvable bare handle stored as URI (the
+// scheme-prefixed unparseable case from that nightly counterexample is now
+// emitted verbatim without warning — #3922). Both vCard adapters export the
+// handle as plain text with the link-unresolved warn, so re-import lands it in
+// User with URI empty; the round trip must classify that warned change as an
 // acceptable degradation rather than a defect.
 func TestRoundTrip_UnresolvedOnlineServiceWarnsAndIsAccepted(t *testing.T) {
 	t.Parallel()
@@ -167,7 +169,7 @@ func TestRoundTrip_UnresolvedOnlineServiceWarnsAndIsAccepted(t *testing.T) {
 	rec := &contactmodel.Record{Card: contactmodel.Card{
 		Kind: "individual",
 		SocialProfiles: []contactmodel.OnlineService{
-			{URI: "https://:-", User: "alice"},
+			{URI: "barehandle"},
 		},
 	}}
 	for _, f := range []format{formats[0], formats[1]} {
@@ -183,6 +185,42 @@ func TestRoundTrip_UnresolvedOnlineServiceWarnsAndIsAccepted(t *testing.T) {
 			for _, d := range report.Differences {
 				for _, problem := range classify(d, f, byConcept[d.Concept], exportDiags) {
 					t.Errorf("%s\n  %s\n  output: %s", d.String(), problem, out)
+				}
+			}
+		})
+	}
+}
+
+// TestRoundTrip_UnparseableSchemeOnlineServiceKeptVerbatim pins the #3922
+// behavior that supersedes the old fallback for scheme-prefixed but
+// unparseable addresses (such as the invalid port in "https://:-"): both vCard
+// adapters carry the address verbatim and preserve its username, emitting no
+// link-unresolved warning because no mappable data is degraded.
+func TestRoundTrip_UnparseableSchemeOnlineServiceKeptVerbatim(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{
+			{URI: "https://:-", User: "alice"},
+		},
+	}}
+	for _, f := range []format{formats[0], formats[1]} {
+		t.Run(f.name, func(t *testing.T) {
+			out, exportDiags, err := f.exporter.Export(rec)
+			require.NoError(t, err)
+			if hasWarn(exportDiags, "onlineservice.link-unresolved") {
+				t.Fatalf("export diagnostics = %+v, want no link-unresolved warn for verbatim address", exportDiags)
+			}
+			roundTripped, _, err := f.importer.Import(out)
+			require.NoError(t, err)
+			require.Len(t, roundTripped.Card.SocialProfiles, 1, "output: %s", out)
+			got := roundTripped.Card.SocialProfiles[0]
+			if got.URI != "https://:-" || got.User != "alice" {
+				t.Fatalf("online service = %+v, want URI https://:- and User alice\n  output: %s", got, out)
+			}
+			report := semanticequal.Compare(rec, roundTripped)
+			for _, d := range report.Differences {
+				if d.Concept == "social" {
+					t.Fatalf("online service changed on round trip: %s\n  output: %s", d.String(), out)
 				}
 			}
 		})

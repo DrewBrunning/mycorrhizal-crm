@@ -831,6 +831,15 @@ func prepareV3OnlineService(os contactmodel.OnlineService, diags *[]contactmodel
 		})
 		return "", "", false
 	}
+	if onlineurl.IsVerbatimSchemeAddress(os.URI) {
+		// A scheme-prefixed address that is merely not a *parseable* absolute
+		// URL (an invalid port, say) is still address data: emit it verbatim
+		// as the property value so the round trip keeps it (#3922). Falling
+		// through to the text form would drop the URI with no diagnostic
+		// (TEST-07). Import reads a scheme-prefixed value back as the URI, so
+		// the X-USERNAME companion stays distinguishable from the handle.
+		return os.URI, os.User, true
+	}
 	value = os.User
 	if value == "" {
 		value = os.URI

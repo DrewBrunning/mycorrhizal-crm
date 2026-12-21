@@ -27,6 +27,28 @@ func TestSchemeChecks(t *testing.T) {
 	}
 }
 
+func TestIsVerbatimSchemeAddress(t *testing.T) {
+	t.Parallel()
+	// Scheme-prefixed, non-blocklisted addresses are emittable verbatim even
+	// when URL parsing would reject them (an invalid port is still address
+	// data — TEST-07).
+	for _, raw := range []string{"https://:-", "https://x:y", "urn:a:b", "mailto:a@b", "tel:+15551234567"} {
+		if !IsVerbatimSchemeAddress(raw) {
+			t.Errorf("IsVerbatimSchemeAddress(%q) = false, want true", raw)
+		}
+	}
+	// Empty, unprefixed, blocklisted-scheme, whitespace-padded, or carrying
+	// control characters — none can be emitted verbatim without corrupting a
+	// property line or being silently re-trimmed on import.
+	for _, raw := range []string{"", "   ", "barehandle", "@alice", " https://x", "https://x ",
+		"javascript:alert(1)", "java\tscript:alert(1)", "data:text/html,x", "file:///etc/passwd",
+		"https://exa\tmple.com", "https://exa\nmple.com"} {
+		if IsVerbatimSchemeAddress(raw) {
+			t.Errorf("IsVerbatimSchemeAddress(%q) = true, want false", raw)
+		}
+	}
+}
+
 func TestEncodeURIComponent(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{

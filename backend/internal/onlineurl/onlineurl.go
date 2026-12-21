@@ -68,6 +68,32 @@ func IsAbsoluteSafeURI(raw string) bool {
 	return !disallowedSchemes[strings.ToLower(u.Scheme)]
 }
 
+// IsVerbatimSchemeAddress reports whether raw is a scheme-prefixed address
+// that can be emitted verbatim as a property value: it starts with a scheme,
+// that scheme is not blocklisted, and it carries no character (control
+// characters, CR/LF, tabs or surrounding whitespace) that would corrupt a
+// property line or be silently re-trimmed on import.
+//
+// It is deliberately looser than IsAbsoluteSafeURI: an address that merely
+// fails URL parsing (an invalid port such as "https://:-", the shrunk
+// counterexample the TEST-07 property search found) is still address data and
+// must round-trip. The scheme blocklist, not URL parseability, is the
+// security boundary — disallowed-scheme addresses are never echoed.
+func IsVerbatimSchemeAddress(raw string) bool {
+	if raw == "" || raw != strings.TrimSpace(raw) {
+		return false
+	}
+	if !absoluteSchemeRE.MatchString(raw) || HasDisallowedScheme(raw) {
+		return false
+	}
+	for _, r := range raw {
+		if r <= ' ' || unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
+}
+
 // EncodeURIComponent percent-encodes s exactly like JavaScript's
 // encodeURIComponent for the unreserved set it leaves literal:
 // A-Z a-z 0-9 - _ . ! ~ * ' ( ).
