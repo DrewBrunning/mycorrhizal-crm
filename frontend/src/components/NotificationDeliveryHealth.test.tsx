@@ -263,6 +263,43 @@ test('push devices are listed under the channel and re-enabled individually', as
   });
 });
 
+test('an apns device is listed as mobile and re-enabled with target_kind apns', async () => {
+  const push: ChannelHealth = {
+    ...base,
+    channel: 'push',
+    state: 'failing',
+    consecutive_failures: 10,
+    reason: 'endpoint_not_found',
+    reason_params: { status: 410 },
+    devices: [
+      {
+        kind: 'apns',
+        id: 11,
+        label: '',
+        state: 'disabled',
+        consecutive_failures: 10,
+        last_success_at: null,
+        last_failure_at: '2026-12-02T06:00:00Z',
+        reason: 'endpoint_not_found',
+        reason_params: { status: 410 },
+        disabled_at: '2026-12-02T06:00:00Z',
+      },
+    ],
+  };
+  const calls = mockFetch([() => health([push]), () => ({ ok: true, health: health([base]) })]);
+  renderIt();
+  const mobile = await screen.findByRole('group', { name: 'Mobile device' });
+  expect(within(mobile).getByText('Disabled')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Re-enable Mobile device' }));
+  await waitFor(() => expect(calls).toHaveLength(2));
+  expect(JSON.parse(String(calls[1].init?.body))).toEqual({
+    channel: 'push',
+    target_kind: 'apns',
+    target_id: 11,
+  });
+});
+
 test('every disabled button has a 44px minimum target', async () => {
   mockFetch([
     () =>

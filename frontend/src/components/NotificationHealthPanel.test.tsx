@@ -26,6 +26,7 @@ function row(overrides: Partial<NotificationChannelHealth> = {}): NotificationCh
     device_count: 0,
     undeliverable_device_count: 0,
     fcm_configured: false,
+    apns_configured: false,
     last_attempt_at: null,
     last_sent_at: null,
     last_failed_at: null,
@@ -81,7 +82,7 @@ test('shows the consecutive-failure count, last error, and delivery totals when 
   expect(screen.getByText(/3 \/ 12/)).toBeInTheDocument();
 });
 
-test('shows the device count and FCM hint for a push channel', async () => {
+test('shows the device count and sender hints for a push channel', async () => {
   vi.mocked(getNotificationChannelHealth).mockResolvedValue({
     channels: [
       row({
@@ -89,6 +90,7 @@ test('shows the device count and FCM hint for a push channel', async () => {
         status: 'healthy',
         device_count: 2,
         fcm_configured: true,
+        apns_configured: true,
       }),
     ],
   });
@@ -98,6 +100,7 @@ test('shows the device count and FCM hint for a push channel', async () => {
   await waitFor(() => expect(getNotificationChannelHealth).toHaveBeenCalled());
   expect(screen.getByText('Devices: 2')).toBeInTheDocument();
   expect(screen.getByText('FCM configured')).toBeInTheDocument();
+  expect(screen.getByText('APNs relay configured')).toBeInTheDocument();
 });
 
 test('flags registered devices that no configured sender can deliver to', async () => {

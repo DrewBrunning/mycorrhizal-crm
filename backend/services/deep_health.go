@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"sort"
 	"strings"
@@ -353,6 +354,17 @@ func probeServerIntegrations(ctx context.Context, cfg config.Config) map[string]
 		} else {
 			_ = f.Close()
 			out["push_fcm"] = HealthCheckDetail{Status: DeepStatusOK}
+		}
+	}
+
+	if cfg.APNSRelayURL != "" {
+		u, err := url.Parse(cfg.APNSRelayURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" {
+			logger.Error().Msg("deep health: APNs relay URL is misconfigured")
+			out["push_apns"] = HealthCheckDetail{Status: DeepStatusDegraded,
+				Reason: "misconfigured"}
+		} else {
+			out["push_apns"] = HealthCheckDetail{Status: DeepStatusOK}
 		}
 	}
 

@@ -46,6 +46,7 @@ func TestMigrationsAddBirthdayFilter(t *testing.T) {
 	assert.Error(t, err, "mode is CHECK-constrained")
 	require.NoError(t, db.Close())
 
+	require.NoError(t, MigrateDown(dbPath)) // 000107_notification_channel_health_apns
 	require.NoError(t, MigrateDown(dbPath)) // 000106_secret_field_values_atrest
 
 	require.NoError(t, MigrateDown(dbPath)) // 000105_birthday_filter

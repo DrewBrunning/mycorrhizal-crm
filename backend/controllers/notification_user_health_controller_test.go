@@ -102,7 +102,7 @@ func TestUserNotificationHealth_ReenableValidation(t *testing.T) {
 		"kind without id":     `{"channel":"push","target_kind":"web"}`,
 		"id without kind":     `{"channel":"push","target_id":3}`,
 		"target on non-push":  `{"channel":"ntfy","target_kind":"web","target_id":1}`,
-		"unknown target kind": `{"channel":"push","target_kind":"apns","target_id":1}`,
+		"unknown target kind": `{"channel":"push","target_kind":"windows","target_id":1}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := doHealthJSON(router, "POST", "/notifications/health/reenable", body)
@@ -219,11 +219,14 @@ func TestUserNotificationHealth_ReenableForeignDeviceIs404(t *testing.T) {
 	require.NoError(t, db.Create(&sub).Error)
 	dev := models.DeviceRegistration{UserID: other.ID, Token: "t", Client: "fcm"}
 	require.NoError(t, db.Create(&dev).Error)
+	apnsDev := models.DeviceRegistration{UserID: other.ID, Token: "a", Client: "apns"}
+	require.NoError(t, db.Create(&apnsDev).Error)
 	require.NoError(t, db.Create(&models.NotificationChannelState{UserID: other.ID, Channel: "push", TargetKind: "web", TargetID: sub.ID, ConsecutiveFailures: 6}).Error)
 
 	for _, body := range []string{
 		`{"channel":"push","target_kind":"web","target_id":` + itoa(sub.ID) + `}`,
 		`{"channel":"push","target_kind":"fcm","target_id":` + itoa(dev.ID) + `}`,
+		`{"channel":"push","target_kind":"apns","target_id":` + itoa(apnsDev.ID) + `}`,
 		`{"channel":"push","target_kind":"web","target_id":9999}`,
 	} {
 		w := doHealthJSON(router, "POST", "/notifications/health/reenable", body)
@@ -267,6 +270,32 @@ func TestUserNotificationHealth_MissingUserIs404(t *testing.T) {
 	require.NoError(t, db.Exec("DELETE FROM users").Error)
 	assert.Equal(t, http.StatusNotFound, doHealthJSON(router, "GET", "/notifications/health", "").Code)
 	assert.Equal(t, http.StatusNotFound, doHealthJSON(router, "POST", "/notifications/health/reenable", `{"channel":"ntfy"}`).Code)
+}
+
+func TestUserNotificationHealth_ReenableAPNSDeviceThroughController(t *testing.T) {
+	db, router := setupRouter(t)
+	uid := healthRouterUser(t, db, router)
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(relay.Close)
+	dev := models.DeviceRegistration{UserID: uid, Token: "apns-tok", Client: "apns", DeviceLabel: "iPhone"}
+	require.NoError(t, db.Create(&dev).Error)
+	require.NoError(t, db.Create(&models.NotificationChannelState{
+		UserID: uid, Channel: "push", TargetKind: "apns", TargetID: dev.ID, ConsecutiveFailures: 4,
+	}).Error)
+
+	cfg := config.Config{APNSRelayURL: relay.URL}
+	r := gin.New()
+	r.Use(func(c *gin.Context) { c.Set("db", db); c.Set("userID", uid); c.Set("cfg", cfg); c.Next() })
+	r.POST("/notifications/health/reenable", ReenableNotificationChannel)
+
+	w := doHealthJSON(r, "POST", "/notifications/health/reenable",
+		`{"channel":"push","target_kind":"apns","target_id":`+itoa(dev.ID)+`}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"ok":true`)
+	assert.Contains(t, w.Body.String(), `"kind":"apns"`)
+	assert.Contains(t, w.Body.String(), `"iPhone"`)
 }
 
 func TestUserNotificationHealth_ReenableWebDeviceThroughController(t *testing.T) {

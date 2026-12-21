@@ -48,9 +48,9 @@ function channelName(t: TFn, channel: NotificationChannel): string {
 
 function deviceName(t: TFn, device: DeviceHealth): string {
   if (device.label) return device.label;
-  return device.kind === 'fcm'
-    ? t('notifications.health.deviceMobile')
-    : t('notifications.health.deviceBrowser');
+  return device.kind === 'web'
+    ? t('notifications.health.deviceBrowser')
+    : t('notifications.health.deviceMobile');
 }
 
 const chipColor = {

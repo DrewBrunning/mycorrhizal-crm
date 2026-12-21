@@ -192,6 +192,16 @@ function ChannelCard({ health }: { health: NotificationChannelHealth }) {
               {t('notificationHealth.fcmConfigured')}
             </Typography>
           )}
+          {health.apns_configured && (
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
+              {t('notificationHealth.apnsConfigured')}
+            </Typography>
+          )}
         </>
       )}
 

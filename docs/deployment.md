@@ -320,7 +320,7 @@ restarting a healthy app because an optional integration is down).
   are pending or dirty. Gate inbound traffic on this, not on `/health`.
 - `/health` returns `healthy`, `degraded`, or `unhealthy` — the roll-up of the DB read/write probe,
   migration lag, the last DB-integrity-check and restore-drill outcomes, background-job locks, and
-  reachability of server-scoped integrations (OIDC, email, FCM). It reports only that one status
+  reachability of server-scoped integrations (OIDC, email, FCM, APNs relay). It reports only that one status
   word plus the running build's version/commit and the client-compatibility fields; the **per-facet
   breakdown** (job names, integrity/restore-drill/data-integrity state, integration reachability) is
   **admin-only** — `GET /api/v1/admin/system-status` returns it (issue #864).

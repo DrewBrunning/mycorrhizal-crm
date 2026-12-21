@@ -4110,6 +4110,7 @@
     "deviceCount": "Geräte: {{n}}",
     "undeliverableDevices": "Nicht zustellbare Geräte: {{n}}",
     "fcmConfigured": "FCM eingerichtet",
+    "apnsConfigured": "APNs-Relay eingerichtet",
     "lastSuccess": "Letzte Zustellung",
     "lastFailure": "Letzter Fehler",
     "never": "nie",

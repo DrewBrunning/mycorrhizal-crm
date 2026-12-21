@@ -61,6 +61,8 @@ func TestComputeNotificationChannelHealth(t *testing.T) {
 			assert.Equal(t, NotificationHealthUnconfigured, r.Status)
 			assert.False(t, r.Configured)
 			assert.False(t, r.Reachable)
+			assert.False(t, r.FCMConfigured)
+			assert.False(t, r.APNSConfigured)
 			assert.Zero(t, r.EnabledUserCount)
 			assert.Zero(t, r.AttemptedCount)
 			assert.Zero(t, r.DeliveredCount)
@@ -246,7 +248,7 @@ func TestComputeNotificationChannelHealth(t *testing.T) {
 		assert.Zero(t, push.UndeliverableDeviceCount)
 	})
 
-	t.Run("push with only an APNS device reports it undeliverable", func(t *testing.T) {
+	t.Run("push with only an APNS device reports it undeliverable until a relay is configured", func(t *testing.T) {
 		clear(t)
 		user := models.User{Username: "apns-user", Email: "apns@example.com", Password: "password123", NotifyPush: true}
 		require.NoError(t, db.Create(&user).Error)
@@ -254,7 +256,7 @@ func TestComputeNotificationChannelHealth(t *testing.T) {
 			UserID: user.ID, Token: "apns-tok", Client: string(models.PushClientAPNS),
 		}).Error)
 
-		// Apns registrations are accepted and stored, but with no sender the
+		// Apns registrations are accepted and stored, but with no relay the
 		// device must be reported as undeliverable rather than counted as a
 		// receivable endpoint.
 		h := channels(t)[string(models.ChannelPush)]
@@ -262,6 +264,24 @@ func TestComputeNotificationChannelHealth(t *testing.T) {
 		assert.True(t, h.Configured, "a registered device means the channel is set up")
 		assert.Zero(t, h.DeviceCount)
 		assert.Equal(t, int64(1), h.UndeliverableDeviceCount)
+		assert.False(t, h.APNSConfigured)
+
+		// Configuring the relay makes the same device receivable and clears
+		// the undeliverable count.
+		cfgRelay := config.Config{APNSRelayURL: "https://relay.example.com/apns"}
+		rows, err := ComputeNotificationChannelHealth(ctx, db, cfgRelay)
+		require.NoError(t, err)
+		var push *NotificationChannelHealth
+		for i := range rows {
+			if rows[i].Channel == string(models.ChannelPush) {
+				push = &rows[i]
+			}
+		}
+		require.NotNil(t, push)
+		assert.Equal(t, NotificationHealthHealthy, push.Status)
+		assert.True(t, push.APNSConfigured)
+		assert.Equal(t, int64(1), push.DeviceCount)
+		assert.Zero(t, push.UndeliverableDeviceCount)
 	})
 
 	t.Run("gotify is configured only when a token is stored", func(t *testing.T) {

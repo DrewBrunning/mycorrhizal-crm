@@ -36,6 +36,8 @@ export interface NotificationChannelHealth {
   undeliverable_device_count: number;
   // Push only: the server has an FCM service account file (M2).
   fcm_configured: boolean;
+  // Push only: the server has an APNs relay URL configured (issue #3905).
+  apns_configured: boolean;
   last_attempt_at: string | null;
   last_sent_at: string | null;
   last_failed_at: string | null;

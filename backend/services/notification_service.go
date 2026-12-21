@@ -437,25 +437,30 @@ func (pushNotificationSender) Enabled(db *gorm.DB, cfg config.Config, user model
 		return true
 	}
 	// No browser subscriptions: the channel is enabled only if the user has a
-	// mobile FCM device AND the server is configured to deliver to it (M2 —
-	// an fcm registration alone is inert until FCM_SERVICE_ACCOUNT_FILE is set).
-	// APNs has no sender today, so an apns-only device never enables push.
-	var deviceCount int64
+	// mobile device whose client has a configured sender on this server: FCM
+	// needs a service account, APNs needs an operator-run relay URL.
+	var fcmDevices, apnsDevices int64
 	if err := db.Model(&models.DeviceRegistration{}).
 		Where("user_id = ? AND client = ?", user.ID, string(models.PushClientFCM)).
-		Count(&deviceCount).Error; err != nil {
+		Count(&fcmDevices).Error; err != nil {
 		logger.Warn().Err(err).Uint("user_id", user.ID).Msg("Failed to count FCM device registrations for enablement")
 		return false
 	}
-	if deviceCount == 0 {
+	if err := db.Model(&models.DeviceRegistration{}).
+		Where("user_id = ? AND client = ?", user.ID, string(models.PushClientAPNS)).
+		Count(&apnsDevices).Error; err != nil {
+		logger.Warn().Err(err).Uint("user_id", user.ID).Msg("Failed to count APNs device registrations for enablement")
 		return false
 	}
-	sa, err := LoadFCMServiceAccount(cfg.FCMServiceAccountFile)
-	if err != nil {
-		logger.Warn().Err(err).Uint("user_id", user.ID).Msg("FCM service account misconfigured")
-		return false
+	if fcmDevices > 0 {
+		sa, err := LoadFCMServiceAccount(cfg.FCMServiceAccountFile)
+		if err != nil {
+			logger.Warn().Err(err).Uint("user_id", user.ID).Msg("FCM service account misconfigured")
+		} else if sa != nil {
+			return true
+		}
 	}
-	return sa != nil
+	return apnsDevices > 0 && apnsRelayConfigured(cfg)
 }
 
 // webPushRecordOverhead is the fixed non-payload overhead webpush-go's
@@ -630,29 +635,41 @@ func (pushNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg config.
 	}
 
 	for _, device := range devices {
+		var target ChannelTarget
+		var send func(r models.Reminder) (bool, error)
+		devToken := device.Token
 		switch models.PushClient(device.Client) {
 		case models.PushClientAPNS:
-			// Accepted and stored at registration (issue #3843), but the
-			// project does not host an APNs relay or own Apple credentials, so
-			// no sender exists today. Never mark the reminder sent — it stays
-			// due for push if an APNs relay is configured later. The admin
-			// health view reports these devices as undeliverable.
-			logger.Debug().Uint("device_id", device.ID).Msg("APNs delivery is not configured; skipping mobile push device")
-			continue
+			// Accepted and stored at registration (issue #3843); delivered only
+			// through an operator-configured APNs relay (issue #3905). When no
+			// relay is configured, skip without marking anything sent so the
+			// reminder stays due once a relay is added.
+			if !apnsRelayConfigured(cfg) {
+				logger.Debug().Uint("device_id", device.ID).Msg("APNS relay is not configured; skipping mobile push device")
+				continue
+			}
+			target = ChannelTarget{Kind: TargetKindAPNS, ID: device.ID}
+			send = func(r models.Reminder) (bool, error) {
+				return sendAPNSMessage(ctx, cfg, devToken, title, notificationShortBody(r, contactMap), fcmReminderData(r))
+			}
 		case models.PushClientFCM:
 			if fcmAccount == nil {
 				continue
 			}
+			target = ChannelTarget{Kind: TargetKindFCM, ID: device.ID}
+			send = func(r models.Reminder) (bool, error) {
+				return sendFCMMessage(ctx, cfg, fcmAccount, devToken, title, notificationShortBody(r, contactMap), fcmReminderData(r))
+			}
+		default:
+			continue
 		}
-		target := ChannelTarget{Kind: TargetKindFCM, ID: device.ID}
 		if isChannelDisabled(db, cfg, user.ID, models.ChannelPush, target) {
 			continue
 		}
 		var deviceErr error
 		var attempted, removed bool
 		for _, r := range reminders {
-			body := notificationShortBody(r, contactMap)
-			stale, err := sendFCMMessage(ctx, cfg, fcmAccount, device.Token, title, body, fcmReminderData(r))
+			stale, err := send(r)
 			if err != nil {
 				recordNotificationDelivery(ctx, db, r.ID, models.ChannelPush, false, err.Error())
 				if sendErr == nil {
@@ -666,11 +683,11 @@ func (pushNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg config.
 			}
 			if stale {
 				if delErr := db.Delete(&device).Error; delErr != nil {
-					logger.Warn().Err(delErr).Uint("device_id", device.ID).Msg("Failed to delete stale FCM device registration")
+					logger.Warn().Err(delErr).Uint("device_id", device.ID).Msg("Failed to delete stale mobile push device registration")
 				} else {
 					deleteChannelState(db, user.ID, target)
 					removed = true
-					logger.Info().Uint("device_id", device.ID).Msg("Removed stale FCM device registration (404 from FCM)")
+					logger.Info().Uint("device_id", device.ID).Str("client", device.Client).Msg("Removed stale mobile push device registration (404/410 from push service)")
 				}
 				continue
 			}
@@ -683,6 +700,72 @@ func (pushNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg config.
 	}
 
 	return sendErr
+}
+
+// apnsRelayConfigured reports whether the server has an operator-configured
+// APNs relay URL. Config validation enforces HTTPS at boot; a hand-built
+// Config is assumed valid here.
+func apnsRelayConfigured(cfg config.Config) bool {
+	return cfg.APNSRelayURL != ""
+}
+
+// ---------------------------------------------------------------------------
+// Mobile push (APNs relay)
+// ---------------------------------------------------------------------------
+
+// sendAPNSMessage delivers one notification through the operator-configured
+// APNs relay (issue #3905). The relay holds the Apple credentials; the CRM
+// server only POSTs {"token","title","body","data"} (minimal data, reusing the
+// FCM reminder shape) with an optional bearer token. Returns stale=true on
+// 404/410 so the caller drops the registration, mirroring FCM's stale-token
+// handling. Uses clientFor so the webhook SSRF policy governs the call.
+func sendAPNSMessage(ctx context.Context, cfg config.Config, token, title, message string, data map[string]string) (stale bool, err error) {
+	if ferr := faults.Hook(faultNotificationDelivery); ferr != nil {
+		return false, ferr
+	}
+	if cfg.WebhookBlockPrivateURLs && isPrivateURL(ctx, cfg.APNSRelayURL) {
+		return false, ErrNotificationPrivateAddress
+	}
+
+	payload := map[string]interface{}{
+		"token": token,
+		"title": title,
+		"body":  message,
+	}
+	if len(data) > 0 {
+		payload["data"] = data
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return false, err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.APNSRelayURL, bytes.NewReader(body))
+	if err != nil {
+		return false, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if cfg.APNSRelayToken != "" {
+		req.Header.Set("Authorization", "Bearer "+cfg.APNSRelayToken)
+	}
+
+	resp, err := clientFor(cfg).Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer func() {
+		io.Copy(io.Discard, resp.Body) //nolint:errcheck
+		resp.Body.Close()
+	}()
+
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+		return true, nil
+	}
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		return false, nil
+	}
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	return false, fmt.Errorf("unexpected status %d from APNs relay: %s", resp.StatusCode, strings.TrimSpace(string(bodyBytes)))
 }
 
 // ---------------------------------------------------------------------------
@@ -928,6 +1011,17 @@ func ListDeviceRegistrations(db *gorm.DB, userID uint) ([]models.DeviceRegistrat
 	return devices, nil
 }
 
+// deviceChannelTarget maps a mobile device row to its push-channel health
+// target kind (web/fcm/apns), so health rows are removed under the right
+// device kind on reassignment/deletion/stale-token cleanup.
+func deviceChannelTarget(device models.DeviceRegistration) ChannelTarget {
+	kind := TargetKindFCM
+	if models.PushClient(device.Client) == models.PushClientAPNS {
+		kind = TargetKindAPNS
+	}
+	return ChannelTarget{Kind: kind, ID: device.ID}
+}
+
 // CreateDeviceRegistration registers a mobile device push token. Re-registering
 // the same (client, token) reassigns the existing row's UserID (and label)
 // instead of duplicating it: a device re-registers on every app launch, and
@@ -941,7 +1035,7 @@ func CreateDeviceRegistration(db *gorm.DB, userID uint, input models.DeviceRegis
 		if existing.UserID != userID {
 			// The row moves to a new owner: the previous owner's health
 			// record for it must not follow (or leak into) the new one.
-			deleteChannelState(db, existing.UserID, ChannelTarget{Kind: TargetKindFCM, ID: existing.ID})
+			deleteChannelState(db, existing.UserID, deviceChannelTarget(existing))
 		}
 		existing.UserID = userID
 		existing.DeviceLabel = input.DeviceLabel
@@ -967,14 +1061,14 @@ func CreateDeviceRegistration(db *gorm.DB, userID uint, input models.DeviceRegis
 
 // DeleteDeviceRegistration removes one of the user's mobile push devices.
 func DeleteDeviceRegistration(db *gorm.DB, userID uint, id uint) error {
-	result := db.Where("id = ? AND user_id = ?", id, userID).Delete(&models.DeviceRegistration{})
-	if result.Error != nil {
-		return result.Error
+	var device models.DeviceRegistration
+	if err := db.Where("id = ? AND user_id = ?", id, userID).First(&device).Error; err != nil {
+		return err
 	}
-	if result.RowsAffected == 0 {
-		return gorm.ErrRecordNotFound
+	if err := db.Delete(&device).Error; err != nil {
+		return err
 	}
-	deleteChannelState(db, userID, ChannelTarget{Kind: TargetKindFCM, ID: id})
+	deleteChannelState(db, userID, deviceChannelTarget(device))
 	return nil
 }
 
@@ -1244,19 +1338,19 @@ func TestNotificationChannel(ctx context.Context, db *gorm.DB, cfg config.Config
 }
 
 // deliverPushToUser sends one arbitrary title/body to every push endpoint the
-// user has registered — browser Web Push subscriptions and FCM mobile devices —
-// deleting any that come back stale. It returns the first send error, a
-// "not configured" error when the user has no usable endpoint, and nil when at
-// least one endpoint accepted the message. Shared by the Settings "test" button
-// (TestNotificationChannel) and operational alerting (issue #428), so the two
-// dispatch the push channel identically.
+// user has registered — browser Web Push subscriptions and mobile FCM/APNs
+// devices — deleting any that come back stale. It returns the first send
+// error, a "not configured" error when the user has no usable endpoint, and
+// nil when at least one endpoint accepted the message. Shared by the Settings
+// "test" button (TestNotificationChannel) and operational alerting (issue
+// #428), so the two dispatch the push channel identically.
 func deliverPushToUser(ctx context.Context, db *gorm.DB, cfg config.Config, user models.User, title, message string) error {
 	var subs []models.PushSubscription
 	if err := db.Where("user_id = ?", user.ID).Find(&subs).Error; err != nil {
 		return err
 	}
 	var devices []models.DeviceRegistration
-	if err := db.Where("user_id = ? AND client = ?", user.ID, string(models.PushClientFCM)).Find(&devices).Error; err != nil {
+	if err := db.Where("user_id = ?", user.ID).Find(&devices).Error; err != nil {
 		return err
 	}
 	if len(subs) == 0 && len(devices) == 0 {
@@ -1291,35 +1385,63 @@ func deliverPushToUser(ctx context.Context, db *gorm.DB, cfg config.Config, user
 	}
 
 	if len(devices) > 0 {
-		fcmAccount, err := LoadFCMServiceAccount(cfg.FCMServiceAccountFile)
-		if err != nil || fcmAccount == nil {
-			if len(subs) == 0 {
-				// Nothing else was even attempted — a silent no-op would
-				// look like success. Surface the missing config instead.
-				return fmt.Errorf("mobile push delivery is not configured on this server (FCM_SERVICE_ACCOUNT_FILE unset)")
-			}
-			// A web subscription was already probed above; an
-			// unconfigured FCM device is inert-by-design (M2 design
-			// decision 4), not a failure of the channel as a whole.
-		} else {
-			for _, device := range devices {
-				attempted = true
-				stale, err := sendFCMMessage(ctx, cfg, fcmAccount, device.Token, title, message, nil)
-				if err != nil {
-					if sendErr == nil {
-						sendErr = err
-					}
+		fcmAccount, fcmErr := LoadFCMServiceAccount(cfg.FCMServiceAccountFile)
+		if fcmErr != nil {
+			logger.Warn().Err(fcmErr).Msg("FCM service account misconfigured; mobile push test skipped")
+		}
+		var sawFCM, sawAPNS bool
+		for _, device := range devices {
+			switch models.PushClient(device.Client) {
+			case models.PushClientFCM:
+				sawFCM = true
+				if fcmAccount == nil {
 					continue
 				}
-				if stale {
-					if delErr := db.Delete(&device).Error; delErr != nil {
-						logger.Warn().Err(delErr).Uint("device_id", device.ID).Msg("Failed to delete stale FCM device registration")
-					} else {
-						deleteChannelState(db, user.ID, ChannelTarget{Kind: TargetKindFCM, ID: device.ID})
-					}
+			case models.PushClientAPNS:
+				sawAPNS = true
+				if !apnsRelayConfigured(cfg) {
+					continue
+				}
+			default:
+				continue
+			}
+			attempted = true
+			var stale bool
+			var err error
+			if models.PushClient(device.Client) == models.PushClientAPNS {
+				stale, err = sendAPNSMessage(ctx, cfg, device.Token, title, message, nil)
+			} else {
+				stale, err = sendFCMMessage(ctx, cfg, fcmAccount, device.Token, title, message, nil)
+			}
+			if err != nil {
+				if sendErr == nil {
+					sendErr = err
+				}
+				continue
+			}
+			if stale {
+				if delErr := db.Delete(&device).Error; delErr != nil {
+					logger.Warn().Err(delErr).Uint("device_id", device.ID).Msg("Failed to delete stale mobile push device registration")
+				} else {
+					deleteChannelState(db, user.ID, deviceChannelTarget(device))
 				}
 			}
 		}
+		if !attempted && len(subs) == 0 && (sawFCM || sawAPNS) {
+			// Nothing else was even attempted — a silent no-op would look like
+			// success. Surface the missing server config instead.
+			switch {
+			case sawFCM && sawAPNS:
+				return fmt.Errorf("mobile push delivery is not configured on this server (FCM_SERVICE_ACCOUNT_FILE and APNS_RELAY_URL unset)")
+			case sawAPNS:
+				return fmt.Errorf("mobile push delivery is not configured on this server (APNS_RELAY_URL unset)")
+			default:
+				return fmt.Errorf("mobile push delivery is not configured on this server (FCM_SERVICE_ACCOUNT_FILE unset)")
+			}
+		}
+		// A web subscription was already probed above (or another mobile
+		// sender is configured); an unconfigured device is inert-by-design
+		// (M2 design decision 4), not a failure of the channel as a whole.
 	}
 
 	if !attempted {

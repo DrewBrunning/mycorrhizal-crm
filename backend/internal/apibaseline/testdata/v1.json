@@ -23683,6 +23683,11 @@
       "name": "NotificationChannelHealth",
       "properties": [
         {
+          "name": "apns_configured",
+          "type": "boolean",
+          "required": true
+        },
+        {
           "name": "attempted_count",
           "type": "integer",
           "required": true
@@ -23966,7 +23971,8 @@
           "required": true,
           "enum": [
             "web",
-            "fcm"
+            "fcm",
+            "apns"
           ]
         },
         {
@@ -25344,7 +25350,8 @@
           "required": false,
           "enum": [
             "web",
-            "fcm"
+            "fcm",
+            "apns"
           ]
         }
       ]

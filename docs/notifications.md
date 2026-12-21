@@ -61,11 +61,23 @@ A registration can lapse — if you clear site data, or the browser's push servi
 
 Android reminders can arrive through Firebase Cloud Messaging (FCM), with the app's background polling as a fallback. To let the server deliver to Android devices, set `FCM_SERVICE_ACCOUNT_FILE` to the path of a Firebase service-account JSON (`project_id`, `client_email`, `private_key`). The app registers its device token through `POST /api/v1/notifications/devices` with `client: "fcm"`. Without that file, registrations are stored but inert, and the admin notification health reports them as undeliverable.
 
-## iOS push and APNs
+## iOS push and APNs relay
 
-The server does not host an APNs relay, and the project does not own an Apple developer account. `POST /api/v1/notifications/devices` accepts `client: "apns"` and stores the token, but no notification is delivered to it. The admin notification health (`GET /api/v1/admin/notification-health`) reports those registrations in `undeliverable_device_count` rather than counting them as receivable devices.
+The server does not host an APNs relay, and the project does not own an Apple developer account. It can still deliver to iOS devices through an **operator-run relay** that holds the Apple credentials and forwards to APNs:
 
-For iOS, use Web Push from an installed PWA (iOS 16.4 and later), local notifications scheduled by the app, ntfy or Gotify, or polling instead. See the [third-party clients guide](development/third-party-clients.html#4-push-and-reminders-on-ios) for the client-facing details.
+- Set `APNS_RELAY_URL` to an absolute HTTPS URL. Optionally set `APNS_RELAY_TOKEN`, which is sent as `Authorization: Bearer <token>`; it is never logged or returned by the API.
+- For each reminder the server `POST`s JSON with `Content-Type: application/json` to that URL:
+
+  ```json
+  {"token":"<device token>","title":"<title>","body":"<body>","data":{"type":"reminder","reminder_id":"42","due_at":"2026-12-21T06:00:00Z","deep_link":"mycorrhizal://contacts/7"}}
+  ```
+
+  `data` is the same reminder payload FCM uses (`type`, `reminder_id`, canonical UTC `due_at`, and `deep_link` when the reminder has a contact). Test notifications omit `data`.
+- A `404` or `410` response means the device token is stale: the server deletes that registration and its health row. Any other non-2xx response is recorded as a failed delivery, and the reminder stays due for the next run.
+- With `WEBHOOK_BLOCK_PRIVATE_URLS=true`, the relay URL is subject to the same private-address guard as ntfy, Gotify and webhooks.
+- When `APNS_RELAY_URL` is unset, `POST /api/v1/notifications/devices` still accepts and stores `client: "apns"`, but nothing is delivered to it. Admin notification health (`GET /api/v1/admin/notification-health`) reports `apns_configured: false` and counts those registrations in `undeliverable_device_count`.
+
+The relay receives the device token and reminder title/body/data, so point it only at a relay you trust. For iOS without a relay, use Web Push from an installed PWA (iOS 16.4 and later), local notifications scheduled by the app, ntfy or Gotify, or polling instead. See the [third-party clients guide](development/third-party-clients.html#4-push-and-reminders-on-ios) for the client-facing details.
 
 ## Delivery health
 
@@ -102,7 +114,7 @@ Self-hosted ntfy and Gotify instances usually live on a private address (`http:/
 - `WEBHOOK_BLOCK_PRIVATE_URLS=false` (the default) lets the server reach private addresses. Correct for a personal, self-hosted setup.
 - `WEBHOOK_BLOCK_PRIVATE_URLS=true` blocks them. Set this on a multi-tenant or cloud deployment, where you do not control who can enter a URL.
 
-The same setting also governs outgoing webhooks. The settings screen warns when a URL you have typed looks like a private address, so a blocked target shows up while you are configuring it rather than as silence at 06:00.
+The same setting also governs outgoing webhooks and the operator-configured APNs relay. The settings screen warns when a URL you have typed looks like a private address, so a blocked target shows up while you are configuring it rather than as silence at 06:00.
 
 ## When notifications do not arrive
 

@@ -4110,6 +4110,7 @@
     "deviceCount": "Devices: {{n}}",
     "undeliverableDevices": "Undeliverable devices: {{n}}",
     "fcmConfigured": "FCM configured",
+    "apnsConfigured": "APNs relay configured",
     "lastSuccess": "Last success",
     "lastFailure": "Last failure",
     "never": "never",

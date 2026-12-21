@@ -4110,6 +4110,7 @@
     "deviceCount": "Apparaten: {{n}}",
     "undeliverableDevices": "Niet-bezorgbare apparaten: {{n}}",
     "fcmConfigured": "FCM ingesteld",
+    "apnsConfigured": "APNs-relay ingesteld",
     "lastSuccess": "Laatst geslaagd",
     "lastFailure": "Laatst mislukt",
     "never": "nooit",

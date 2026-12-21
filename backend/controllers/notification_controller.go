@@ -279,7 +279,8 @@ func loadNotificationUser(c *gin.Context, db *gorm.DB, userID uint) (models.User
 
 // ListDeviceRegistrations returns the current user's registered mobile push
 // devices (M2). Platform-agnostic: each row carries its client (fcm, apns);
-// apns rows are stored but currently undeliverable (issue #3843).
+// an apns device is deliverable only when the server has an APNs relay
+// configured (issue #3905).
 func ListDeviceRegistrations(c *gin.Context) {
 	db := c.MustGet("db").(*gorm.DB)
 	userID, ok := currentUserID(c)

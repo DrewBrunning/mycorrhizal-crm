@@ -2690,6 +2690,7 @@ export type NoteInput = {
 };
 
 export type NotificationChannelHealth = {
+  apns_configured: boolean;
   attempted_count: number;
   channel: 'email' | 'ntfy' | 'gotify' | 'push';
   configured: boolean;
@@ -2749,7 +2750,7 @@ export type NotificationDeviceHealth = {
   consecutive_failures: number;
   disabled_at: string | null;
   id: number;
-  kind: 'web' | 'fcm';
+  kind: 'web' | 'fcm' | 'apns';
   label: string;
   last_failure_at: string | null;
   last_success_at: string | null;
@@ -3080,7 +3081,7 @@ export type ReadinessResponse = {
 export type ReenableNotificationChannelRequest = {
   channel: 'email' | 'ntfy' | 'gotify' | 'push';
   target_id?: number;
-  target_kind?: 'web' | 'fcm';
+  target_kind?: 'web' | 'fcm' | 'apns';
 };
 
 export type Relation = {

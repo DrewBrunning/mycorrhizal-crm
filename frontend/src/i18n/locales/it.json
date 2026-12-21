@@ -4243,6 +4243,7 @@
     "deviceCount": "Dispositivi: {{n}}",
     "undeliverableDevices": "Dispositivi non recapitabili: {{n}}",
     "fcmConfigured": "FCM configurato",
+    "apnsConfigured": "Relay APNs configurato",
     "lastSuccess": "Ultimo successo",
     "lastFailure": "Ultimo errore",
     "never": "mai",
