@@ -99,4 +99,8 @@ var LinkFieldTypeDefaults = []LinkFieldType{
 	{Name: "Reddit", Protocol: "https://www.reddit.com/user/{value}", Category: LinkFieldTypeCategorySocial, Icon: "mdiReddit", Position: 16},
 	{Name: "Spotify", Protocol: "https://open.spotify.com/user/{value}", Category: LinkFieldTypeCategorySocial, Icon: "mdiSpotify", Position: 17},
 	{Name: "Twitch", Protocol: "https://www.twitch.tv/{value}", Category: LinkFieldTypeCategorySocial, Icon: "mdiTwitch", Position: 18},
+	{Name: "Steam", Protocol: "https://steamcommunity.com/id/{value}", Category: LinkFieldTypeCategorySocial, Icon: "mdiSteam", Position: 19},
+	{Name: "Xbox", Protocol: "https://account.xbox.com/en-us/profile?gamertag={value}", Category: LinkFieldTypeCategorySocial, Icon: "mdiMicrosoftXbox", Position: 20},
+	{Name: "PlayStation", Protocol: "", Category: LinkFieldTypeCategorySocial, Icon: "mdiSonyPlaystation", Position: 21},
+	{Name: "Nintendo Switch", Protocol: "", Category: LinkFieldTypeCategorySocial, Icon: "mdiNintendoSwitch", Position: 22},
 }

@@ -25,6 +25,14 @@ func closeFixtureDB(t *testing.T, db *gorm.DB) {
 // returns a reopened GORM handle, asserting the fixture's row counts survive.
 func migrateFixtureTo(t *testing.T, f *Fixture, target uint) *gorm.DB {
 	t.Helper()
+	return migrateFixtureToWithExpectations(t, f, target, nil)
+}
+
+// migrateFixtureToWithExpectations is migrateFixtureTo with the declared
+// expectation files: rows explicitly declared under added_rows are the only
+// legitimate growth in a user-data table across the upgrade.
+func migrateFixtureToWithExpectations(t *testing.T, f *Fixture, target uint, declared []*expectFile) *gorm.DB {
+	t.Helper()
 	before := tableCounts(t, f.DB)
 	closeFixtureDB(t, f.DB)
 
@@ -48,8 +56,39 @@ func migrateFixtureTo(t *testing.T, f *Fixture, target uint) *gorm.DB {
 	// assertRowCountsPreserved (not a raw loop): migrationDiagnosticTables
 	// legitimately gain rows during a real migration run (system_events), so
 	// they are excluded from the user-data preservation check.
-	assertRowCountsPreserved(t, fmt.Sprintf("%s -> version %d", f.Release.Tag, target), before, tableCounts(t, db))
+	added := declaredAddedRowCounts(declared)
+	if len(added) == 0 {
+		assertRowCountsPreserved(t, fmt.Sprintf("%s -> version %d", f.Release.Tag, target), before, tableCounts(t, db))
+	} else {
+		assertRowCountsPreservedWithDeclaredAdditions(t, fmt.Sprintf("%s -> version %d", f.Release.Tag, target), before, tableCounts(t, db), added)
+	}
 	return db
+}
+
+// declaredAddedRowCounts sums each table's declared added_rows across the
+// expectation files traversed by an upgrade.
+func declaredAddedRowCounts(declared []*expectFile) map[string]int64 {
+	added := map[string]int64{}
+	for _, ef := range declared {
+		for _, ar := range ef.AddedRows {
+			added[ar.Table] += int64(ar.Count)
+		}
+	}
+	return added
+}
+
+// assertRowCountsPreservedWithDeclaredAdditions is assertRowCountsPreserved
+// for upgrades whose expectation files declare inserted rows: every other
+// user-data table must keep its exact pre-upgrade count.
+func assertRowCountsPreservedWithDeclaredAdditions(t *testing.T, step string, before, after map[string]int64, added map[string]int64) {
+	t.Helper()
+	for table, want := range before {
+		if migrationDiagnosticTables[table] {
+			continue
+		}
+		assert.Equalf(t, want+added[table], after[table],
+			"%s must preserve %s row counts (plus declared added_rows)", step, table)
+	}
 }
 
 // TestUpgradeEachAdjacentHop is issue #529's "the longest supported skip is

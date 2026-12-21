@@ -44,6 +44,7 @@ func TestMigrationSecretFieldValuesAtRest_DowngradeRefusesEncryptedValues(t *tes
 	latest := latestFieldValuesAtRestVersion(t)
 	require.GreaterOrEqual(t, latest, uint(106), "issue #3728 adds migration 000106")
 
+	require.NoError(t, MigrateDown(dbPath), "the later migration rolls back first")
 	err = MigrateDown(dbPath)
 	require.Error(t, err, "rolling back over encrypted secret field values must be refused")
 	assert.Contains(t, err.Error(), "cannot roll back 000106")
@@ -53,7 +54,7 @@ func TestMigrationSecretFieldValuesAtRest_DowngradeRefusesEncryptedValues(t *tes
 	sqlDB2, err := sql.Open("sqlite", openDSN(dbPath))
 	require.NoError(t, err)
 	require.NoError(t, sqlDB2.QueryRow("SELECT version, dirty FROM schema_migrations").Scan(&version, &dirty))
-	assert.Equal(t, latest, version, "a refused downgrade leaves the applied version untouched")
+	assert.Equal(t, latest-1, version, "a refused downgrade leaves the applied version untouched")
 	assert.False(t, dirty, "a refused downgrade must not leave schema_migrations dirty")
 
 	// The .down.sql itself is the backstop for callers that drive the migrator
@@ -92,12 +93,13 @@ func TestMigrationSecretFieldValuesAtRest_NoSchemaChangeAndCleanDown(t *testing.
 	assert.False(t, dirty)
 	require.NoError(t, sqlDB.Close())
 
-	// With no encrypted custom-field values, the no-op down rollback succeeds.
-	require.NoError(t, MigrateDown(dbPath))
+	// With no encrypted custom-field values, the no-op down rollbacks succeed.
+	require.NoError(t, MigrateDown(dbPath)) // 000107_link_field_type_gaming_defaults
+	require.NoError(t, MigrateDown(dbPath)) // 000106_secret_field_values_atrest
 	sqlDB2, err := sql.Open("sqlite", openDSN(dbPath))
 	require.NoError(t, err)
 	require.NoError(t, sqlDB2.QueryRow("SELECT version, dirty FROM schema_migrations").Scan(&version, &dirty))
-	assert.Equal(t, latest-1, version)
+	assert.Equal(t, latest-2, version)
 	assert.False(t, dirty)
 	require.NoError(t, sqlDB2.Close())
 

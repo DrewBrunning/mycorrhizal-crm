@@ -1,0 +1,67 @@
+# MIG-03 (issue #438) expectation file for migration 000107 (issue #3881).
+#
+# The migration appends the four gaming-platform defaults (positions 19-22 in
+# LinkFieldTypeDefaults) to every user who already has at least one link field
+# type. The seeded fixture user has one row (position 1), so the migration
+# inserts four new rows at positions 2-5. Ids are generated v4 UUIDs and
+# timestamps are CURRENT_TIMESTAMP, hence the "*" wildcards; the other cells
+# are pinned exactly.
+migration: "000107_link_field_type_gaming_defaults"
+changes: []
+added_rows:
+  - table: link_field_types
+    count: 1
+    match:
+      id: "*"
+      created_at: "*"
+      updated_at: "*"
+      deleted_at: "NULL"
+      user_id: "1"
+      name: "Steam"
+      protocol: "https://steamcommunity.com/id/{value}"
+      category: "social"
+      icon: "mdiSteam"
+      is_default: "1"
+      position: "2"
+  - table: link_field_types
+    count: 1
+    match:
+      id: "*"
+      created_at: "*"
+      updated_at: "*"
+      deleted_at: "NULL"
+      user_id: "1"
+      name: "Xbox"
+      protocol: "https://account.xbox.com/en-us/profile?gamertag={value}"
+      category: "social"
+      icon: "mdiMicrosoftXbox"
+      is_default: "1"
+      position: "3"
+  - table: link_field_types
+    count: 1
+    match:
+      id: "*"
+      created_at: "*"
+      updated_at: "*"
+      deleted_at: "NULL"
+      user_id: "1"
+      name: "PlayStation"
+      protocol: ""
+      category: "social"
+      icon: "mdiSonyPlaystation"
+      is_default: "1"
+      position: "4"
+  - table: link_field_types
+    count: 1
+    match:
+      id: "*"
+      created_at: "*"
+      updated_at: "*"
+      deleted_at: "NULL"
+      user_id: "1"
+      name: "Nintendo Switch"
+      protocol: ""
+      category: "social"
+      icon: "mdiNintendoSwitch"
+      is_default: "1"
+      position: "5"
