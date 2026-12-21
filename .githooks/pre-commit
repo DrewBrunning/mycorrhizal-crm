@@ -123,6 +123,7 @@ staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
 
 backend_changed=false
 frontend_changed=false
+link_icons_changed=false
 changelog_relevant=false
 go_modules_changed=false
 
@@ -133,6 +134,14 @@ while IFS= read -r f; do
   esac
   case "$f" in
     frontend/*) frontend_changed=true ;;
+  esac
+  # Issue #3885: the shared icon JSON, its generator/drift test and the two
+  # generated artifacts live outside frontend/, so they run the drift test on
+  # their own (the Frontend (Vitest) job runs it in CI).
+  case "$f" in
+    assets/link-field-type-icons.json|scripts/link-icons/*|frontend/src/linkFieldTypeIcons.generated.ts|android/core/ui/src/main/kotlin/com/mycorrhizal/crm/ui/icons/MdiLinkIconPaths.kt)
+      link_icons_changed=true
+      ;;
   esac
   case "$f" in
     backend/*.go|backend/go.mod|backend/go.sum|backend/tools.mod|backend/tools.sum)
@@ -206,6 +215,14 @@ if [ "$frontend_changed" = true ]; then
     run "frontend: eslint (yarn lint)" frontend yarn lint
     run "frontend: knip (unused files/exports/dependencies, issue #1907)" frontend ./node_modules/.bin/knip
   fi
+fi
+
+if [ "$link_icons_changed" = true ]; then
+  echo ""
+  echo "${BOLD}## Link-field-type icons (staged icon JSON, generator or generated artifacts)${RESET}"
+  # Issue #3885: same drift test as CI's Frontend (Vitest) job. The generated
+  # files are never hand-edited; this fails naming the drifted file.
+  run "link-icons: generator drift test (issue #3885)" . node --test scripts/link-icons/generate.test.mjs
 fi
 
 echo ""

@@ -2522,6 +2522,12 @@
       "branches": 100,
       "branchesTotal": 0
     },
+    "src/linkFieldTypeIcons.generated.ts": {
+      "lines": 0,
+      "linesTotal": 3,
+      "branches": 100,
+      "branchesTotal": 0
+    },
     "src/linkFieldTypeIcons.ts": {
       "lines": 100,
       "linesTotal": 6,
