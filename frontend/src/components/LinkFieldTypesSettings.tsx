@@ -40,6 +40,7 @@ import { useSnackbar } from '../context/SnackbarContext';
 import { useLinkFieldTypes } from '../hooks/useLinkFieldTypes';
 import { LINK_FIELD_TYPE_ICON_OPTIONS, resolveLinkFieldTypeIcon } from '../linkFieldTypeIcons';
 import { getErrorMessage } from '../utils/errorHandler';
+import { isSafeUrlString } from '../utils/linkResolution';
 import LoadError from './LoadError';
 
 const CATEGORIES: LinkFieldTypeCategory[] = ['messaging', 'social', 'other'];
@@ -130,6 +131,34 @@ export default function LinkFieldTypesSettings() {
     category,
     items: linkFieldTypes.filter((lt) => lt.category === category),
   })).filter((g) => g.items.length > 0);
+
+  // #3873: preview what the template resolves to before saving, and flag
+  // templates that can never produce a tappable link.
+  const trimmedProtocol = form.protocol.trim();
+  const hasPlaceholder = trimmedProtocol.includes('{value}');
+  const missingPlaceholder = trimmedProtocol !== '' && !hasPlaceholder;
+  const previewUrl = hasPlaceholder
+    ? trimmedProtocol.split('{value}').join(encodeURIComponent('alice'))
+    : '';
+  const unsafeTemplate = previewUrl !== '' && !isSafeUrlString(previewUrl);
+  const protocolUnchanged =
+    editingLinkFieldType !== null &&
+    trimmedProtocol === (editingLinkFieldType.protocol ?? '').trim();
+  const protocolBlocksSave = unsafeTemplate || (missingPlaceholder && !protocolUnchanged);
+
+  let protocolHelperText = t('settings.linkFieldTypes.protocolHelp');
+  let protocolError = false;
+  if (trimmedProtocol !== '') {
+    if (missingPlaceholder) {
+      protocolHelperText = t('settings.linkFieldTypes.missingPlaceholder');
+      protocolError = true;
+    } else if (unsafeTemplate) {
+      protocolHelperText = t('settings.linkFieldTypes.unsafeTemplate');
+      protocolError = true;
+    } else {
+      protocolHelperText = t('settings.linkFieldTypes.preview', { url: previewUrl });
+    }
+  }
 
   return (
     <>
@@ -264,6 +293,14 @@ export default function LinkFieldTypesSettings() {
                                 sx={{ height: 18, fontSize: '0.7rem' }}
                               />
                             )}
+                            {(!lt.protocol?.trim() || !lt.protocol.includes('{value}')) && (
+                              <Chip
+                                size="small"
+                                variant="outlined"
+                                label={t('settings.linkFieldTypes.noLinkChip')}
+                                sx={{ height: 18, fontSize: '0.7rem' }}
+                              />
+                            )}
                           </Box>
                         }
                         secondary={
@@ -316,7 +353,8 @@ export default function LinkFieldTypesSettings() {
               size="small"
               fullWidth
               placeholder="https://example.com/{value}"
-              helperText={t('settings.linkFieldTypes.protocolHelp')}
+              error={protocolError}
+              helperText={protocolHelperText}
             />
             <TextField
               select
@@ -368,7 +406,7 @@ export default function LinkFieldTypesSettings() {
           <Button
             onClick={() => void handleSave()}
             variant="contained"
-            disabled={saving || !form.name.trim()}
+            disabled={saving || !form.name.trim() || protocolBlocksSave}
           >
             {saving ? t('common.saving') : t('common.save')}
           </Button>

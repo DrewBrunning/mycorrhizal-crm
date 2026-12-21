@@ -2226,6 +2226,9 @@
       "name": "Nome",
       "protocol": "Modello di link",
       "protocolHelp": "Un URL con {value} al posto del nome utente, ad es. https://example.com/{value}. Lascia vuoto se non c'è ancora un link funzionante.",
+      "preview": "Esempio: {{url}}",
+      "missingPlaceholder": "Aggiungi {value} al posto del nome utente, altrimenti questo tipo non creerà mai un link.",
+      "unsafeTemplate": "Questo modello di link non è consentito.",
       "category": "Categoria",
       "categoryOptions": {
         "messaging": "Messaggistica",
@@ -2235,6 +2238,7 @@
       "icon": "Icona",
       "iconHelp": "Scegli dall'elenco o digita il nome di un'icona MDI personalizzata.",
       "defaultBadge": "Predefinito",
+      "noLinkChip": "Nessun link",
       "noProtocol": "Nessun modello di link impostato",
       "loading": "Caricamento dei tipi di link...",
       "empty": "Ancora nessun tipo di link.",

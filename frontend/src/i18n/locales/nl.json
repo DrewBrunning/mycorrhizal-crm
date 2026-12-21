@@ -2218,6 +2218,9 @@
       "name": "Naam",
       "protocol": "Linksjabloon",
       "protocolHelp": "Een URL met {value} op de plek van de gebruikersnaam, bijv. https://example.com/{value}. Laat leeg als er nog geen werkende link is.",
+      "preview": "Voorbeeld: {{url}}",
+      "missingPlaceholder": "Voeg {value} toe waar de gebruikersnaam komt, anders maakt dit type nooit een link.",
+      "unsafeTemplate": "Dit linksjabloon is niet toegestaan.",
       "category": "Categorie",
       "categoryOptions": {
         "messaging": "Berichten",
@@ -2227,6 +2230,7 @@
       "icon": "Pictogram",
       "iconHelp": "Kies uit de lijst of typ een eigen MDI-pictogramnaam.",
       "defaultBadge": "Standaard",
+      "noLinkChip": "Geen link",
       "noProtocol": "Geen linksjabloon ingesteld",
       "loading": "Linktypen laden...",
       "empty": "Nog geen linktypen.",

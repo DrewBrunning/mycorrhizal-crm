@@ -2218,6 +2218,9 @@
       "name": "Name",
       "protocol": "Link Template",
       "protocolHelp": "A URL with {value} in place of the handle, e.g. https://example.com/{value}. Leave blank if there's no working link yet.",
+      "preview": "Example: {{url}}",
+      "missingPlaceholder": "Add {value} where the username goes, or this type will never link.",
+      "unsafeTemplate": "This link template isn't allowed.",
       "category": "Category",
       "categoryOptions": {
         "messaging": "Messaging",
@@ -2227,6 +2230,7 @@
       "icon": "Icon",
       "iconHelp": "Pick from the list or type a custom MDI icon name.",
       "defaultBadge": "Default",
+      "noLinkChip": "Won't link",
       "noProtocol": "No link template set",
       "loading": "Loading link field types...",
       "empty": "No link field types yet.",

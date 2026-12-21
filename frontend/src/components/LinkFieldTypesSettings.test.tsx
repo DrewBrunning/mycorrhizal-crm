@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import {
@@ -213,4 +213,187 @@ test('the first item in a category cannot move further up', async () => {
 
   expect(screen.getByLabelText('Move Signal up')).toBeDisabled();
   expect(screen.getByLabelText('Move Signal down')).toBeDisabled();
+});
+
+// Issue #3873: the add/edit dialog previews what a template resolves to.
+test('shows a live preview for a template containing {value}', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'X' } });
+  const protocolField = screen.getByLabelText('Link Template');
+
+  fireEvent.change(protocolField, { target: { value: 'https://x.com/{value}' } });
+  expect(screen.getByText('Example: https://x.com/alice')).toBeInTheDocument();
+  expect(protocolField).not.toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+
+  // Every {value} occurrence is substituted, like resolveOnlineServiceLink.
+  fireEvent.change(protocolField, { target: { value: 'https://x.com/{value}?ref={value}' } });
+  expect(screen.getByText('Example: https://x.com/alice?ref=alice')).toBeInTheDocument();
+});
+
+test('warns and disables Save when adding a template without {value}', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Broken' } });
+  fireEvent.change(screen.getByLabelText('Link Template'), {
+    target: { value: 'https://x.com/' },
+  });
+
+  expect(
+    screen.getByText('Add {value} where the username goes, or this type will never link.'),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText('Link Template')).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+});
+
+test('warns and disables Save when an edit changes a valid template to one without {value}', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    linkFieldType({ id: '4', name: 'Valid', protocol: 'https://x.com/{value}' }),
+  ]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Valid')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByLabelText('Edit Valid'));
+  expect(screen.getByText('Example: https://x.com/alice')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText('Link Template'), {
+    target: { value: 'https://x.com/' },
+  });
+  expect(
+    screen.getByText('Add {value} where the username goes, or this type will never link.'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+});
+
+test('an unchanged stored template without {value} warns but still saves an unrelated edit', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    linkFieldType({ id: '4', name: 'Legacy', protocol: 'https://x.com/' }),
+  ]);
+  vi.mocked(updateLinkFieldType).mockResolvedValue(
+    linkFieldType({
+      id: '4',
+      name: 'Legacy',
+      protocol: 'https://x.com/',
+      category: 'social',
+      is_default: false,
+    }),
+  );
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Legacy')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByLabelText('Edit Legacy'));
+  expect(
+    screen.getByText('Add {value} where the username goes, or this type will never link.'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+
+  fireEvent.mouseDown(screen.getByLabelText('Category *'));
+  fireEvent.click(screen.getByRole('option', { name: 'Social' }));
+  expect(
+    screen.getByText('Add {value} where the username goes, or this type will never link.'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+
+  fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+  await waitFor(() =>
+    expect(updateLinkFieldType).toHaveBeenCalledWith(
+      '4',
+      expect.objectContaining({ protocol: 'https://x.com/', category: 'social' }),
+    ),
+  );
+});
+
+test('changing a stored template without {value} to another invalid template disables Save', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    linkFieldType({ id: '4', name: 'Legacy', protocol: 'https://x.com/' }),
+  ]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Legacy')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByLabelText('Edit Legacy'));
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+
+  fireEvent.change(screen.getByLabelText('Link Template'), {
+    target: { value: 'https://x.com/u/' },
+  });
+  expect(
+    screen.getByText('Add {value} where the username goes, or this type will never link.'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+});
+
+test('shows an unsafe-template error and disables Save for a dangerous scheme', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Unsafe' } });
+  fireEvent.change(screen.getByLabelText('Link Template'), {
+    target: { value: 'javascript:alert(1)//{value}' },
+  });
+
+  expect(screen.getByText("This link template isn't allowed.")).toBeInTheDocument();
+  expect(screen.getByLabelText('Link Template')).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+});
+
+test('an empty template shows the existing help without error and still allows Save', async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('No link field types yet.')).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /add link type/i }));
+  fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Later' } });
+
+  expect(screen.getByText(/A URL with \{value\} in place of the handle/)).toBeInTheDocument();
+  expect(screen.getByLabelText('Link Template')).not.toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+
+  // Clearing a template that was briefly invalid returns to the clean state.
+  const protocolField = screen.getByLabelText('Link Template');
+  fireEvent.change(protocolField, { target: { value: 'https://x.com/' } });
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+  fireEvent.change(protocolField, { target: { value: '' } });
+  expect(screen.getByText(/A URL with \{value\} in place of the handle/)).toBeInTheDocument();
+  expect(screen.queryByText(/Add \{value\} where/)).toBeNull();
+  expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+});
+
+test("flags rows with no working {value} template with a Won't link chip", async () => {
+  vi.mocked(getLinkFieldTypes).mockResolvedValue([
+    linkFieldType({ id: 'a', name: 'Discord', protocol: '', category: 'messaging' }),
+    linkFieldType({
+      id: 'b',
+      name: 'WhatsApp',
+      protocol: 'https://wa.me/{value}',
+      category: 'messaging',
+      position: 1,
+    }),
+    linkFieldType({
+      id: 'c',
+      name: 'Broken',
+      protocol: 'https://x.com/',
+      category: 'social',
+      is_default: false,
+      position: 2,
+    }),
+  ]);
+  renderSettings();
+  await waitFor(() => expect(screen.getByText('Discord')).toBeInTheDocument());
+
+  const discordRow = screen.getByText('Discord').closest('li') as HTMLElement;
+  const whatsappRow = screen.getByText('WhatsApp').closest('li') as HTMLElement;
+  const brokenRow = screen.getByText('Broken').closest('li') as HTMLElement;
+
+  expect(within(discordRow).getByText("Won't link")).toBeInTheDocument();
+  expect(within(brokenRow).getByText("Won't link")).toBeInTheDocument();
+  expect(within(whatsappRow).queryByText("Won't link")).toBeNull();
 });

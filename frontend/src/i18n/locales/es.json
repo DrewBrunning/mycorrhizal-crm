@@ -2226,6 +2226,9 @@
       "name": "Nombre",
       "protocol": "Plantilla de enlace",
       "protocolHelp": "Una URL con {value} en el lugar del usuario, p. ej. https://example.com/{value}. Déjalo en blanco si aún no hay un enlace funcional.",
+      "preview": "Ejemplo: {{url}}",
+      "missingPlaceholder": "Añade {value} donde va el nombre de usuario o este tipo nunca enlazará.",
+      "unsafeTemplate": "Esta plantilla de enlace no está permitida.",
       "category": "Categoría",
       "categoryOptions": {
         "messaging": "Mensajería",
@@ -2235,6 +2238,7 @@
       "icon": "Icono",
       "iconHelp": "Elige de la lista o escribe el nombre de un icono MDI personalizado.",
       "defaultBadge": "Predeterminado",
+      "noLinkChip": "No enlaza",
       "noProtocol": "Sin plantilla de enlace",
       "loading": "Cargando tipos de enlace...",
       "empty": "Aún no hay tipos de enlace.",
