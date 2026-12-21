@@ -194,6 +194,23 @@ func RecordAuditEventWithSnapshot(db *gorm.DB, entityType, entityID, operation s
 type auditState struct {
 	isNew  bool
 	before string
+	detail map[string]any
+}
+
+// AuditDetailKey is the context key carrying optional provenance metadata to
+// attach to the next audited update event's snapshot (for example
+// household apply-address recording via/household_id). Internal only.
+type auditDetailKey struct{}
+
+// WithAuditDetail attaches provenance fields to the audit snapshot recorded by
+// an audited save performed with the returned context. The fields are merged
+// into the top-level before-snapshot JSON object, so undo (which ignores
+// unknown fields) keeps working unchanged.
+func WithAuditDetail(ctx context.Context, detail map[string]any) context.Context {
+	if len(detail) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, auditDetailKey{}, detail)
 }
 
 // auditContextKey is an unexported key type so no other package's
@@ -211,6 +228,11 @@ func auditBeforeSave[T any](tx *gorm.DB, entityType string, entityID any, isNew 
 		return
 	}
 	state := &auditState{isNew: isNew}
+	if tx.Statement.Context != nil {
+		if detail, ok := tx.Statement.Context.Value(auditDetailKey{}).(map[string]any); ok && len(detail) > 0 {
+			state.detail = detail
+		}
+	}
 	if !isNew {
 		var old T
 		if err := tx.Session(&gorm.Session{NewDB: true}).Where("id = ?", entityID).First(&old).Error; err != nil {
@@ -249,6 +271,9 @@ func auditAfterSave(tx *gorm.DB, entityType, entityID string, userID uint) {
 		} else {
 			before = state.before
 		}
+		if !state.isNew && len(state.detail) > 0 && before != "" {
+			before = mergeAuditDetailJSON(before, state.detail)
+		}
 	}
 	recordAudit(tx, entityType, entityID, op, userID, before)
 }
@@ -286,6 +311,26 @@ func auditAfterDelete(tx *gorm.DB, entityType, entityID string, userID uint, mod
 		return
 	}
 	recordAudit(tx, entityType, entityID, AuditOpDelete, userID, raw)
+}
+
+// mergeAuditDetailJSON adds provenance fields to a pre-update snapshot object.
+// If the snapshot is not a JSON object it is returned unchanged so a malformed
+// historical value can never be masked.
+func mergeAuditDetailJSON(before string, detail map[string]any) string {
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(before), &obj); err != nil || obj == nil {
+		return before
+	}
+	for k, v := range detail {
+		if _, exists := obj[k]; !exists {
+			obj[k] = v
+		}
+	}
+	merged, err := json.Marshal(obj)
+	if err != nil {
+		return before
+	}
+	return string(merged)
 }
 
 // redactedJSONForAudit marshals a model's before-snapshot, honoring the

@@ -520,6 +520,8 @@ const (
 	ReasonGraphFromRequired                     ReasonCode = "graph_from_required"
 	ReasonGraphFullInvalid                      ReasonCode = "graph_full_invalid"
 	ReasonHouseholdAddressStale                 ReasonCode = "household_address_stale"
+	ReasonHouseholdAddressMissing               ReasonCode = "household_address_missing"
+	ReasonHouseholdAddressSensitiveSource       ReasonCode = "household_address_sensitive_source"
 	ReasonHouseholdMembersAddressMismatch       ReasonCode = "household_members_address_mismatch"
 	ReasonHouseholdMembersAlreadyTogether       ReasonCode = "household_members_already_together"
 	ReasonHouseholdMembersDistinctRequired      ReasonCode = "household_members_distinct_required"
@@ -1031,6 +1033,8 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonGraphFromRequired:                     {Template: "from (a Contact.VCardUID) is required", Params: nil},
 	ReasonGraphFullInvalid:                      {Template: "full must be true or false", Params: nil},
 	ReasonHouseholdAddressStale:                 {Template: "The household no longer has that address — re-run the address suggestion scan", Params: nil},
+	ReasonHouseholdAddressMissing:               {Template: "The household has no address to apply", Params: nil},
+	ReasonHouseholdAddressSensitiveSource:       {Template: "Applying this household address would replace or copy a private or secret address", Params: nil},
 	ReasonHouseholdMembersAddressMismatch:       {Template: "these contacts do not share an address", Params: nil},
 	ReasonHouseholdMembersAlreadyTogether:       {Template: "These contacts are already in a household together", Params: nil},
 	ReasonHouseholdMembersDistinctRequired:      {Template: "at least two distinct contacts are required to form a household", Params: nil},

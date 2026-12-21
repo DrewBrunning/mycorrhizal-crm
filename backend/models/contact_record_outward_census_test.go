@@ -252,6 +252,13 @@ var outwardProjectionSites = []outwardSiteRow{
 			"LifeEvent date; the record is saved back, never sent outward.",
 	},
 	{
+		file: "services/household_service.go", fn: "writeHouseholdAddressToContact",
+		class: outwardSiteInternal,
+		reason: "Household apply-address (ADR 0051): reads the member's owner " +
+			"record to edit its own addresses and saves it back through " +
+			"UpdateContactFromRecord. No outward copy.",
+	},
+	{
 		file: "services/hobby_preference_backfill.go", fn: "MigrateHobbyPreferencesToPersonalInfo",
 		class: outwardSiteInternal,
 		reason: "One-shot data migration: reads the canonical record to " +

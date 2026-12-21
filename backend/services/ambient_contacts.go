@@ -23,7 +23,7 @@ import (
 // self-contact set has no co-residents (there is nobody to live with), but the
 // flag still applies.
 
-// ambientTenureCurrent reports whether a household membership with the given
+// AmbientTenureCurrent reports whether a household membership with the given
 // since/until partial dates (YYYY, YYYY-MM or YYYY-MM-DD; "" = open) is current
 // on today (a YYYY-MM-DD wall-clock date, ADR 0015). Partial dates compare by
 // the prefix they specify, so until "2026-10" is still current on 2026-10-20
@@ -35,7 +35,7 @@ import (
 // is the safe side here, since ambient suppresses overdue nudges -- a wrongly
 // non-ambient contact just scores from logged activity, as before #1733. A
 // trailing time ("2026-10-20T00:00:00Z") is tolerated and ignored.
-func ambientTenureCurrent(since, until, today string) bool {
+func AmbientTenureCurrent(since, until, today string) bool {
 	if since != "" {
 		s, ok := tenureDatePrefix(since)
 		if !ok || !partialDateNotAfter(s, today) {
@@ -117,8 +117,8 @@ func ambientByEntityID(db *gorm.DB, userID uint, uids []string, now time.Time) (
 	today := now.Format("2006-01-02")
 	for _, r := range rows {
 		if r.SharedRow != nil &&
-			ambientTenureCurrent(r.Since, r.Until, today) &&
-			ambientTenureCurrent(r.SelfSince, r.SelfUntil, today) {
+			AmbientTenureCurrent(r.Since, r.Until, today) &&
+			AmbientTenureCurrent(r.SelfSince, r.SelfUntil, today) {
 			result[r.VCardUID] = scoring.AmbientReasonHousehold // co-residence wins the reason
 			continue
 		}

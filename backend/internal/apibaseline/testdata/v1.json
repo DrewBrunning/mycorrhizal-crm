@@ -6949,6 +6949,36 @@
     },
     {
       "method": "POST",
+      "path": "/households/{id}/apply-address",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "request_body": "ref:ApplyHouseholdAddressInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:ApplyHouseholdAddressResponse"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "409",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "POST",
       "path": "/households/{id}/members",
       "parameters": [
         {
@@ -12773,6 +12803,119 @@
             "relationship",
             "household"
           ]
+        }
+      ]
+    },
+    {
+      "name": "ApplyHouseholdAddressInput",
+      "properties": [
+        {
+          "name": "acknowledge_sensitive",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "dry_run",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "member_vcard_uids",
+          "type": "array\u003cstring\u003e",
+          "required": false
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "fill_empty",
+            "replace_home"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ApplyHouseholdAddressMember",
+      "properties": [
+        {
+          "name": "member_vcard_uid",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "outcome",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "added",
+            "replaced",
+            "unchanged",
+            "skipped_has_home",
+            "skipped_stale",
+            "skipped_not_current",
+            "skipped_pet",
+            "failed"
+          ]
+        },
+        {
+          "name": "previous_address",
+          "type": "ref:Address",
+          "required": false
+        },
+        {
+          "name": "reason_code",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "revision",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ApplyHouseholdAddressResponse",
+      "properties": [
+        {
+          "name": "dry_run",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "members",
+          "type": "array\u003cobject\u003e",
+          "required": true
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "fill_empty",
+            "replace_home"
+          ]
+        },
+        {
+          "name": "sensitive_source",
+          "type": "ref:ApplyHouseholdAddressSensitiveSource",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ApplyHouseholdAddressSensitiveSource",
+      "properties": [
+        {
+          "name": "member_vcard_uids",
+          "type": "array\u003cstring\u003e",
+          "required": true
+        },
+        {
+          "name": "triggered",
+          "type": "boolean",
+          "required": true
         }
       ]
     },

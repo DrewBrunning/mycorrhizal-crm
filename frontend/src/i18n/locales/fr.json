@@ -4798,7 +4798,9 @@
       "note_requires_content_or_image": "Une note doit contenir du texte ou au moins une image",
       "image_processing_busy": "Le traitement des images est occupé ; réessayez bientôt",
       "image_not_found": "Image introuvable",
-      "image_insufficient_storage": "Espace disque insuffisant pour enregistrer l’image"
+      "image_insufficient_storage": "Espace disque insuffisant pour enregistrer l’image",
+      "household_address_missing": "Le foyer n’a aucune adresse à appliquer",
+      "household_address_sensitive_source": "Appliquer cette adresse du foyer remplacerait ou copierait une adresse privée ou secrète"
     }
   },
   "activityImages": {

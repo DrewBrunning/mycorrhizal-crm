@@ -1929,6 +1929,14 @@ private fun localizedReason(reason: ErrorReason?, errorField: String? = null): S
             R.string.error_reason_graph_full_invalid
         )
 
+        ErrorReasonCode.HOUSEHOLD_ADDRESS_MISSING -> stringResource(
+            R.string.error_reason_household_address_missing
+        )
+
+        ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE -> stringResource(
+            R.string.error_reason_household_address_sensitive_source
+        )
+
         ErrorReasonCode.HOUSEHOLD_ADDRESS_STALE -> stringResource(
             R.string.error_reason_household_address_stale
         )

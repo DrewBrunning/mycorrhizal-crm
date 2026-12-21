@@ -4798,7 +4798,9 @@
       "note_requires_content_or_image": "Una nota necesita texto o al menos una imagen",
       "image_processing_busy": "El procesamiento de imágenes está ocupado; inténtalo de nuevo en breve",
       "image_not_found": "Imagen no encontrada",
-      "image_insufficient_storage": "No hay suficiente espacio en disco para guardar la imagen"
+      "image_insufficient_storage": "No hay suficiente espacio en disco para guardar la imagen",
+      "household_address_missing": "El hogar no tiene ninguna dirección que aplicar",
+      "household_address_sensitive_source": "Aplicar esta dirección del hogar reemplazaría o copiaría una dirección privada o secreta"
     }
   },
   "activityImages": {

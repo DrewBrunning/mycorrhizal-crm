@@ -150,6 +150,7 @@ func buildIdemTable() map[string]idemRow {
 		"POST /api/v1/households/suggestions/accept",
 		"POST /api/v1/households/suggestions/dismiss",
 		"POST /api/v1/households/:id/suggest-relationships",
+		"POST /api/v1/households/:id/apply-address",
 		"POST /api/v1/relationship-edges/suggest",
 		"POST /api/v1/contacts/bulk",
 		"POST /api/v1/contacts/merge",

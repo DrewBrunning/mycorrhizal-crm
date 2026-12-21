@@ -4661,7 +4661,9 @@
       "note_requires_content_or_image": "Eine Notiz braucht Text oder mindestens ein Bild",
       "image_processing_busy": "Die Bildverarbeitung ist ausgelastet; versuchen Sie es gleich noch einmal",
       "image_not_found": "Bild nicht gefunden",
-      "image_insufficient_storage": "Nicht genügend Speicherplatz für das Bild"
+      "image_insufficient_storage": "Nicht genügend Speicherplatz für das Bild",
+      "household_address_missing": "Der Haushalt hat keine Adresse, die angewendet werden kann",
+      "household_address_sensitive_source": "Wenn Sie diese Haushaltsadresse anwenden, würde eine private oder geheime Adresse ersetzt oder kopiert"
     }
   },
   "activityImages": {

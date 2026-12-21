@@ -602,6 +602,7 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.DELETE("/households/:id/members/:vcard_uid", controllers.RemoveHouseholdMember)
 			protected.PATCH("/households/:id/members/:vcard_uid", controllers.UpdateHouseholdMember)
 			protected.POST("/households/:id/suggest-relationships", controllers.SuggestHouseholdRelationships)
+			protected.POST("/households/:id/apply-address", middleware.ValidateJSONMiddleware(&models.ApplyHouseholdAddressInput{}), controllers.ApplyHouseholdAddress)
 
 			// T40 address-based household suggestions (T40). The
 			// literal /suggestions paths are registered before any /:id

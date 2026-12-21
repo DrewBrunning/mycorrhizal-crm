@@ -4661,7 +4661,9 @@
       "note_requires_content_or_image": "Een notitie heeft tekst of minstens één afbeelding nodig",
       "image_processing_busy": "De afbeeldingsverwerking is bezet; probeer het zo meteen opnieuw",
       "image_not_found": "Afbeelding niet gevonden",
-      "image_insufficient_storage": "Onvoldoende schijfruimte om de afbeelding op te slaan"
+      "image_insufficient_storage": "Onvoldoende schijfruimte om de afbeelding op te slaan",
+      "household_address_missing": "Het huishouden heeft geen adres om toe te passen",
+      "household_address_sensitive_source": "Als u dit huishoudadres toepast, wordt een privé- of geheim adres vervangen of gekopieerd"
     }
   },
   "activityImages": {

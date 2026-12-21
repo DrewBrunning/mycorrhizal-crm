@@ -4661,7 +4661,9 @@
       "note_requires_content_or_image": "A note needs text or at least one image",
       "image_processing_busy": "Image processing is busy; try again shortly",
       "image_not_found": "Image not found",
-      "image_insufficient_storage": "Not enough disk space to store the image"
+      "image_insufficient_storage": "Not enough disk space to store the image",
+      "household_address_missing": "The household has no address to apply",
+      "household_address_sensitive_source": "Applying this household address would replace or copy a private or secret address"
     }
   },
   "activityImages": {

@@ -153,6 +153,58 @@ type DismissHouseholdSuggestionInput struct {
 	MemberVCardUIDs []string `json:"member_vcard_uids" validate:"required,min=2,dive,required,uuid4"`
 }
 
+// ApplyHouseholdAddressInput is the DTO for POST
+// /households/{id}/apply-address (ADR 0051 §3). mode defaults to fill_empty;
+// an empty member_vcard_uids list means every member; dry_run previews without
+// writing; acknowledge_sensitive opts into applying over an above-normal
+// matching address.
+type ApplyHouseholdAddressInput struct {
+	Mode                 string   `json:"mode,omitempty" validate:"omitempty,oneof=fill_empty replace_home"`
+	MemberVCardUIDs      []string `json:"member_vcard_uids" validate:"omitempty,dive,required,uuid4"`
+	DryRun               bool     `json:"dry_run"`
+	AcknowledgeSensitive bool     `json:"acknowledge_sensitive"`
+}
+
+// HouseholdApplyOutcome* are the per-member outcomes of apply-address
+// (ADR 0051 §2.4/§3).
+const (
+	HouseholdApplyOutcomeAdded             = "added"
+	HouseholdApplyOutcomeReplaced          = "replaced"
+	HouseholdApplyOutcomeUnchanged         = "unchanged"
+	HouseholdApplyOutcomeSkippedHasHome    = "skipped_has_home"
+	HouseholdApplyOutcomeSkippedStale      = "skipped_stale"
+	HouseholdApplyOutcomeSkippedNotCurrent = "skipped_not_current"
+	HouseholdApplyOutcomeSkippedPet        = "skipped_pet"
+	HouseholdApplyOutcomeFailed            = "failed"
+)
+
+// ApplyHouseholdAddressSensitiveSource reports whether any household member's
+// address matching the household's normalized key is above normal sensitivity.
+type ApplyHouseholdAddressSensitiveSource struct {
+	Triggered       bool     `json:"triggered"`
+	MemberVCardUIDs []string `json:"member_vcard_uids"`
+}
+
+// ApplyHouseholdAddressMember is one member's outcome in the apply-address
+// response. revision is the contact's ETag (current for unchanged/skipped/
+// preview, post-write for added/replaced).
+type ApplyHouseholdAddressMember struct {
+	MemberVCardUID  string                `json:"member_vcard_uid"`
+	Outcome         string                `json:"outcome"`
+	Revision        string                `json:"revision"`
+	PreviousAddress *contactmodel.Address `json:"previous_address,omitempty"`
+	ReasonCode      string                `json:"reason_code,omitempty"`
+}
+
+// ApplyHouseholdAddressResponse is the 200 body of POST
+// /households/{id}/apply-address.
+type ApplyHouseholdAddressResponse struct {
+	DryRun          bool                                 `json:"dry_run"`
+	Mode            string                               `json:"mode"`
+	SensitiveSource ApplyHouseholdAddressSensitiveSource `json:"sensitive_source"`
+	Members         []ApplyHouseholdAddressMember        `json:"members"`
+}
+
 // ApplyContactAddressSuggestionInput is the DTO for POST
 // /contacts/address-suggestions/apply: it names a single address suggestion by
 // its identity (the recipient contact, the source that implies the shared

@@ -3852,6 +3852,8 @@
     <string name="error_reason_graph_from_required">from (un Contact.VCardUID) est requis</string>
     <string name="error_reason_graph_full_invalid">full doit être true ou false</string>
     <string name="error_reason_household_address_stale">Le foyer n’a plus cette adresse — relancez l’analyse des suggestions d’adresse</string>
+    <string name="error_reason_household_address_missing">Le foyer n’a aucune adresse à appliquer</string>
+    <string name="error_reason_household_address_sensitive_source">Appliquer cette adresse du foyer remplacerait ou copierait une adresse privée ou secrète</string>
     <string name="error_reason_household_members_address_mismatch">ces contacts ne partagent pas d’adresse</string>
     <string name="error_reason_household_members_already_together">Ces contacts sont déjà ensemble dans un foyer</string>
     <string name="error_reason_household_members_distinct_required">au moins deux contacts distincts sont nécessaires pour former un foyer</string>
