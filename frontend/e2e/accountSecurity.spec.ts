@@ -56,7 +56,7 @@ test.describe('Account security', () => {
     const newPasswordClient = await apiContext(playwright);
     try {
       await loginUser(page, user);
-      await page.goto('/settings');
+      await page.goto('/settings/account');
       await waitForLoading(page);
 
       await page.getByLabel(/^current password/i).fill(user.password);
@@ -96,7 +96,7 @@ test.describe('Account security', () => {
       expect((await otherDevice.get(`${API_BASE_URL}/users/me`)).status()).toBe(200);
       await loginUser(page, user);
 
-      await page.goto('/settings');
+      await page.goto('/settings/account');
       await waitForLoading(page);
 
       // Pin the precondition at the server before trusting the UI: this
@@ -135,7 +135,7 @@ test.describe('Account security', () => {
     const anonymous = await apiContext(playwright);
     try {
       await loginUser(page, user);
-      await page.goto('/settings');
+      await page.goto('/settings/account');
       await waitForLoading(page);
 
       await page.getByRole('button', { name: 'Delete my account' }).click();

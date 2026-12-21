@@ -38,7 +38,7 @@ test.describe('Date format selection (v0.4.1)', () => {
     try {
       // Change the date format through the real Settings UI. The dropdown must
       // list the new built-out options.
-      await page.goto('/settings');
+      await page.goto('/settings/appearance');
       const formatSelect = page.getByLabel('Date Format');
       await expect(formatSelect).toBeVisible();
       await formatSelect.click();
@@ -81,7 +81,7 @@ test.describe('Date format selection (v0.4.1)', () => {
 
       // Switching format re-renders: pick the full-month US format and confirm
       // the dates follow.
-      await page.goto('/settings');
+      await page.goto('/settings/appearance');
       await page.getByLabel('Date Format').click();
       await page.getByRole('option', { name: 'US full (MMMM D, YYYY)' }).click();
 

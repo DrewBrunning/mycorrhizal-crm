@@ -42,7 +42,7 @@ test.describe('Failed load states', { tag: '@failure-modes' }, () => {
     { path: '/notes', name: 'Notes', shared: true },
     { path: '/activities', name: 'Activities', shared: true },
     { path: '/occasions', name: 'Occasions', shared: true },
-    { path: '/settings', name: 'Settings', shared: true },
+    { path: '/settings/account', name: 'Account settings', shared: true },
     { path: '/settings/data', name: 'Data settings', shared: true },
     { path: '/households', name: 'Households', shared: true },
     { path: '/circles', name: 'Circles', shared: true },

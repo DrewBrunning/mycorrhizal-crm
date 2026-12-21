@@ -18,7 +18,7 @@ async function bodyBackground(page: Page): Promise<string> {
 
 /** Opens Settings' color-theme picker and clicks the theme with `data-value` = `id`. */
 async function pickTheme(page: Page, id: string): Promise<void> {
-  await page.goto('/settings');
+  await page.goto('/settings/appearance');
   const picker = page.getByRole('combobox', { name: 'Colour theme' });
   await expect(picker).toBeVisible();
   await picker.click();
@@ -57,7 +57,7 @@ test.describe('Theme picker', () => {
 
   test('an unknown stored theme id falls back to the default theme', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('themeId', 'no-such-theme'));
-    await page.goto('/settings');
+    await page.goto('/settings/appearance');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'mycorrhizal');
   });
 

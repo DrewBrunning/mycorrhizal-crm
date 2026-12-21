@@ -47,16 +47,18 @@ test.describe('Settings hub and sub-pages', () => {
     await expect(page.getByText('Version', { exact: true })).toBeVisible();
   });
 
-  test.each([
+  for (const route of [
     '/settings/account',
     '/settings/appearance',
     '/settings/privacy',
     '/settings/tracking',
     '/settings/integrations',
     '/settings/administration',
-  ])('%s renders its page heading', async ({ page }, route) => {
-    await page.goto(route);
-    await waitForLoading(page);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  });
+  ]) {
+    test(`${route} renders its page heading`, async ({ page }) => {
+      await page.goto(route);
+      await waitForLoading(page);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    });
+  }
 });
