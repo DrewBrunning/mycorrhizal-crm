@@ -595,6 +595,8 @@ class HouseholdDetailViewModel @Inject constructor(
         if (!dialog.canApply) return
         val mode = dialog.mode
         val acknowledged = dialog.acknowledgeSensitive
+        val memberRevisions = dialog.result?.members.orEmpty()
+            .associate { it.memberVCardUid to it.revision }
         addressApplyJob?.cancel()
         _uiState.update { state ->
             val apply = state.addressApply ?: return@update state
@@ -605,7 +607,8 @@ class HouseholdDetailViewModel @Inject constructor(
                 householdId = householdId,
                 mode = mode,
                 dryRun = false,
-                acknowledgeSensitive = acknowledged
+                acknowledgeSensitive = acknowledged,
+                memberRevisions = memberRevisions
             ).foldApiError(
                 onSuccess = { response ->
                     _uiState.update { state ->

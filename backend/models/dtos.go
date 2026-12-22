@@ -157,12 +157,15 @@ type DismissHouseholdSuggestionInput struct {
 // /households/{id}/apply-address (ADR 0051 §3). mode defaults to fill_empty;
 // an empty member_vcard_uids list means every member; dry_run previews without
 // writing; acknowledge_sensitive opts into applying over an above-normal
-// matching address.
+// matching address. MemberRevisions maps a member's vCard UID to the revision
+// the preview returned for it; a confirming call without an entry for a member
+// treats that member as stale and writes nothing (ignored when DryRun).
 type ApplyHouseholdAddressInput struct {
-	Mode                 string   `json:"mode,omitempty" validate:"omitempty,oneof=fill_empty replace_home"`
-	MemberVCardUIDs      []string `json:"member_vcard_uids" validate:"omitempty,dive,required,uuid4"`
-	DryRun               bool     `json:"dry_run"`
-	AcknowledgeSensitive bool     `json:"acknowledge_sensitive"`
+	Mode                 string            `json:"mode,omitempty" validate:"omitempty,oneof=fill_empty replace_home"`
+	MemberVCardUIDs      []string          `json:"member_vcard_uids" validate:"omitempty,dive,required,uuid4"`
+	DryRun               bool              `json:"dry_run"`
+	AcknowledgeSensitive bool              `json:"acknowledge_sensitive"`
+	MemberRevisions      map[string]string `json:"member_revisions,omitempty"`
 }
 
 // HouseholdApplyOutcome* are the per-member outcomes of apply-address

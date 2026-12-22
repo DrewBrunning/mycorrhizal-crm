@@ -268,6 +268,7 @@ export type ApplyContactAddressSuggestionInput = {
 export type ApplyHouseholdAddressInput = {
   acknowledge_sensitive?: boolean;
   dry_run?: boolean;
+  member_revisions?: Record<string, string>;
   member_vcard_uids?: string[];
   mode?: 'fill_empty' | 'replace_home';
 };

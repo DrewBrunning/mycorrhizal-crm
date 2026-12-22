@@ -178,10 +178,14 @@ export default function HouseholdApplyAddressDialog({
     setApplying(true);
     setError('');
     try {
+      const memberRevisions = Object.fromEntries(
+        result.members.map((member) => [member.member_vcard_uid, member.revision]),
+      );
       const response = await applyHouseholdAddress(householdId, {
         mode,
         dry_run: false,
         ...(sensitiveTriggered && acknowledged ? { acknowledge_sensitive: true } : {}),
+        member_revisions: memberRevisions,
       });
       if (seq !== requestSeq.current) return;
       setResult(response);

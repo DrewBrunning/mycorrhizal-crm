@@ -12907,6 +12907,11 @@
           "required": false
         },
         {
+          "name": "member_revisions",
+          "type": "object",
+          "required": false
+        },
+        {
           "name": "member_vcard_uids",
           "type": "array\u003cstring\u003e",
           "required": false

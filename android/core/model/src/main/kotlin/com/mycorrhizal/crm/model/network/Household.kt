@@ -126,14 +126,17 @@ data class HouseholdMemberInput(
 /**
  * POST /households/{id}/apply-address body (ADR 0051 §3). [memberVCardUids]
  * may only narrow the server's target set; null omits the key and targets all
- * current non-pet members.
+ * current non-pet members. [memberRevisions] maps a member vCard UID to the
+ * revision returned by the preview; a confirming call without an entry treats
+ * that member as skipped_stale (null omits the key, so previews send none).
  */
 @JsonClass(generateAdapter = true)
 data class ApplyHouseholdAddressInput(
     val mode: String = HouseholdApplyModes.FILL_EMPTY,
     @Json(name = "member_vcard_uids") val memberVCardUids: List<String>? = null,
     @Json(name = "dry_run") val dryRun: Boolean = false,
-    @Json(name = "acknowledge_sensitive") val acknowledgeSensitive: Boolean = false
+    @Json(name = "acknowledge_sensitive") val acknowledgeSensitive: Boolean = false,
+    @Json(name = "member_revisions") val memberRevisions: Map<String, String>? = null
 )
 
 /** [ApplyHouseholdAddressResponse.sensitiveSource]: above-normal addresses matching the household key. */

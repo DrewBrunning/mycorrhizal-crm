@@ -53,6 +53,19 @@ func contactWithAddresses(t *testing.T, db *gorm.DB, userID uint, name string, a
 
 func applyHouseholdAddress(t *testing.T, db *gorm.DB, userID uint, householdID string, in models.ApplyHouseholdAddressInput) (*models.ApplyHouseholdAddressResponse, error) {
 	t.Helper()
+	if !in.DryRun && len(in.MemberRevisions) == 0 {
+		previewIn := in
+		previewIn.DryRun = true
+		preview, err := ApplyHouseholdAddress(context.Background(), db, config.Config{}, userID, householdID, previewIn)
+		if err != nil {
+			return nil, err
+		}
+		revisions := make(map[string]string, len(preview.Members))
+		for _, m := range preview.Members {
+			revisions[m.MemberVCardUID] = m.Revision
+		}
+		in.MemberRevisions = revisions
+	}
 	return ApplyHouseholdAddress(context.Background(), db, config.Config{}, userID, householdID, in)
 }
 
@@ -437,7 +450,12 @@ func TestApplyHouseholdAddress_StaleRevisionSkipsOnlyThatContact(t *testing.T) {
 	}))
 	defer func() { _ = db.Callback().Query().Remove("test:stale_household_apply") }()
 
-	resp, err := applyHouseholdAddress(t, db, user.ID, hh.ID, models.ApplyHouseholdAddressInput{})
+	resp, err := applyHouseholdAddress(t, db, user.ID, hh.ID, models.ApplyHouseholdAddressInput{
+		MemberRevisions: map[string]string{
+			stale.VCardUID: stale.ETag,
+			fresh.VCardUID: fresh.ETag,
+		},
+	})
 	require.NoError(t, err)
 	assert.Equal(t, models.HouseholdApplyOutcomeSkippedStale, memberResult(t, resp, stale.VCardUID).Outcome)
 	assert.Equal(t, models.HouseholdApplyOutcomeAdded, memberResult(t, resp, fresh.VCardUID).Outcome)
@@ -447,6 +465,196 @@ func TestApplyHouseholdAddress_StaleRevisionSkipsOnlyThatContact(t *testing.T) {
 	require.NoError(t, db.First(&storedFresh, fresh.ID).Error)
 	assert.Empty(t, storedStale.Addresses, "stale contact must not be written")
 	assert.Len(t, storedFresh.Addresses, 1, "other contacts still apply")
+}
+
+func previewRevisions(resp *models.ApplyHouseholdAddressResponse) map[string]string {
+	revisions := make(map[string]string, len(resp.Members))
+	for _, m := range resp.Members {
+		revisions[m.MemberVCardUID] = m.Revision
+	}
+	return revisions
+}
+
+func TestApplyHouseholdAddress_ConfirmWithPreviewRevisionsWrites(t *testing.T) {
+	db, user, hh, _ := applyAddressFixture(t)
+	added := contactWithAddresses(t, db, user.ID, "Alice")
+	replaced := contactWithAddresses(t, db, user.ID, "Bob",
+		models.ContactAddress{Type: "home", Street: "9 Old Rd", City: "Oldtown"})
+	addMemberWith(t, db, hh, user, added, models.HouseholdRoleAdult, "", "")
+	addMemberWith(t, db, hh, user, replaced, models.HouseholdRoleAdult, "", "")
+
+	preview, err := ApplyHouseholdAddress(context.Background(), db, config.Config{}, user.ID, hh.ID, models.ApplyHouseholdAddressInput{
+		Mode: "replace_home", DryRun: true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, models.HouseholdApplyOutcomeAdded, memberResult(t, preview, added.VCardUID).Outcome)
+	assert.Equal(t, models.HouseholdApplyOutcomeReplaced, memberResult(t, preview, replaced.VCardUID).Outcome)
+
+	resp, err := applyHouseholdAddress(t, db, user.ID, hh.ID, models.ApplyHouseholdAddressInput{
+		Mode:            "replace_home",
+		MemberRevisions: previewRevisions(preview),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, models.HouseholdApplyOutcomeAdded, memberResult(t, resp, added.VCardUID).Outcome)
+	assert.Equal(t, models.HouseholdApplyOutcomeReplaced, memberResult(t, resp, replaced.VCardUID).Outcome)
+
+	var storedAdded, storedReplaced models.Contact
+	require.NoError(t, db.First(&storedAdded, added.ID).Error)
+	require.NoError(t, db.First(&storedReplaced, replaced.ID).Error)
+	require.Len(t, storedAdded.Addresses, 1)
+	assert.Equal(t, "1 Main St", storedAdded.Addresses[0].Street)
+	require.Len(t, storedReplaced.Addresses, 1)
+	assert.Equal(t, "1 Main St", storedReplaced.Addresses[0].Street)
+	assert.NotEqual(t, added.Revision, storedAdded.Revision)
+	assert.NotEqual(t, replaced.Revision, storedReplaced.Revision)
+}
+
+func TestApplyHouseholdAddress_NoRevisionsWritesNothing(t *testing.T) {
+	db, user, hh, _ := applyAddressFixture(t)
+	added := contactWithAddresses(t, db, user.ID, "Alice")
+	replaced := contactWithAddresses(t, db, user.ID, "Bob",
+		models.ContactAddress{Type: "home", Street: "9 Old Rd", City: "Oldtown"})
+	addMemberWith(t, db, hh, user, added, models.HouseholdRoleAdult, "", "")
+	addMemberWith(t, db, hh, user, replaced, models.HouseholdRoleAdult, "", "")
+
+	preview, err := ApplyHouseholdAddress(context.Background(), db, config.Config{}, user.ID, hh.ID, models.ApplyHouseholdAddressInput{
+		Mode: "replace_home", DryRun: true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, models.HouseholdApplyOutcomeAdded, memberResult(t, preview, added.VCardUID).Outcome)
+	assert.Equal(t, models.HouseholdApplyOutcomeReplaced, memberResult(t, preview, replaced.VCardUID).Outcome)
+
+	// Call the service directly: the helper would synthesize a preview first.
+	resp, err := ApplyHouseholdAddress(context.Background(), db, config.Config{}, user.ID, hh.ID, models.ApplyHouseholdAddressInput{
+		Mode: "replace_home",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, models.HouseholdApplyOutcomeSkippedStale, memberResult(t, resp, added.VCardUID).Outcome)
+	assert.Equal(t, models.HouseholdApplyOutcomeSkippedStale, memberResult(t, resp, replaced.VCardUID).Outcome)
+	assert.Equal(t, added.ETag, memberResult(t, resp, added.VCardUID).Revision)
+	assert.Equal(t, replaced.ETag, memberResult(t, resp, replaced.VCardUID).Revision)
+
+	var storedAdded, storedReplaced models.Contact
+	require.NoError(t, db.First(&storedAdded, added.ID).Error)
+	require.NoError(t, db.First(&storedReplaced, replaced.ID).Error)
+	assert.Equal(t, added.Revision, storedAdded.Revision)
+	assert.Equal(t, added.ETag, storedAdded.ETag)
+	assert.Empty(t, storedAdded.Addresses)
+	assert.Equal(t, replaced.Revision, storedReplaced.Revision)
+	assert.Equal(t, replaced.ETag, storedReplaced.ETag)
+	require.Len(t, storedReplaced.Addresses, 1)
+	assert.Equal(t, "9 Old Rd", storedReplaced.Addresses[0].Street)
+	assert.Zero(t, updateAuditCount(t, db, added.VCardUID))
+	assert.Zero(t, updateAuditCount(t, db, replaced.VCardUID))
+}
+
+func TestApplyHouseholdAddress_MemberJoinedAfterPreviewIsSkippedStale(t *testing.T) {
+	db, user, hh, _ := applyAddressFixture(t)
+	alice := contactWithAddresses(t, db, user.ID, "Alice")
+	bob := contactWithAddresses(t, db, user.ID, "Bob")
+	addMemberWith(t, db, hh, user, alice, models.HouseholdRoleAdult, "", "")
+	addMemberWith(t, db, hh, user, bob, models.HouseholdRoleAdult, "", "")
+
+	preview, err := ApplyHouseholdAddress(context.Background(), db, config.Config{}, user.ID, hh.ID, models.ApplyHouseholdAddressInput{DryRun: true})
+	require.NoError(t, err)
+	revisions := previewRevisions(preview)
+
+	charlie := contactWithAddresses(t, db, user.ID, "Charlie")
+	addMemberWith(t, db, hh, user, charlie, models.HouseholdRoleAdult, "", "")
+	assert.NotContains(t, revisions, charlie.VCardUID)
+
+	resp, err := applyHouseholdAddress(t, db, user.ID, hh.ID, models.ApplyHouseholdAddressInput{
+		MemberRevisions: revisions,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, models.HouseholdApplyOutcomeAdded, memberResult(t, resp, alice.VCardUID).Outcome)
+	assert.Equal(t, models.HouseholdApplyOutcomeAdded, memberResult(t, resp, bob.VCardUID).Outcome)
+	assert.Equal(t, models.HouseholdApplyOutcomeSkippedStale, memberResult(t, resp, charlie.VCardUID).Outcome)
+
+	var storedCharlie models.Contact
+	require.NoError(t, db.First(&storedCharlie, charlie.ID).Error)
+	assert.Equal(t, charlie.Revision, storedCharlie.Revision)
+	assert.Equal(t, charlie.ETag, storedCharlie.ETag)
+	assert.Empty(t, storedCharlie.Addresses)
+	assert.Zero(t, updateAuditCount(t, db, charlie.VCardUID))
+}
+
+func TestApplyHouseholdAddress_AlreadyUpToDateNeedsNoRevision(t *testing.T) {
+	db, user, hh, _ := applyAddressFixture(t)
+	existing := models.ContactAddress{ID: "existing-1", Type: "work", Street: "1 main st.", City: "SPRINGFIELD", Region: "IL", Postal: "62704", Country: "usa"}
+	member := contactWithAddresses(t, db, user.ID, "Dana", existing)
+	addMemberWith(t, db, hh, user, member, models.HouseholdRoleAdult, "", "")
+
+	for name, revisions := range map[string]map[string]string{
+		"with entry":    {member.VCardUID: member.ETag},
+		"without entry": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			resp, err := ApplyHouseholdAddress(context.Background(), db, config.Config{}, user.ID, hh.ID, models.ApplyHouseholdAddressInput{
+				Mode: "replace_home", MemberRevisions: revisions,
+			})
+			require.NoError(t, err)
+			res := memberResult(t, resp, member.VCardUID)
+			assert.Equal(t, models.HouseholdApplyOutcomeUnchanged, res.Outcome)
+			assert.Equal(t, member.ETag, res.Revision)
+		})
+	}
+
+	var stored models.Contact
+	require.NoError(t, db.First(&stored, member.ID).Error)
+	assert.Equal(t, member.Revision, stored.Revision)
+	assert.Equal(t, member.ETag, stored.ETag)
+	require.Len(t, stored.Addresses, 1)
+	assert.Equal(t, existing, stored.Addresses[0])
+	assert.Zero(t, updateAuditCount(t, db, member.VCardUID))
+}
+
+func TestApplyHouseholdAddress_UnknownRevisionUIDIsIgnored(t *testing.T) {
+	db, user, hh, _ := applyAddressFixture(t)
+	member := contactWithAddresses(t, db, user.ID, "Alice")
+	addMemberWith(t, db, hh, user, member, models.HouseholdRoleAdult, "", "")
+
+	preview, err := ApplyHouseholdAddress(context.Background(), db, config.Config{}, user.ID, hh.ID, models.ApplyHouseholdAddressInput{DryRun: true})
+	require.NoError(t, err)
+	revisions := previewRevisions(preview)
+	revisions["11111111-1111-4111-8111-111111111111"] = "not-a-member-revision"
+
+	resp, err := applyHouseholdAddress(t, db, user.ID, hh.ID, models.ApplyHouseholdAddressInput{MemberRevisions: revisions})
+	require.NoError(t, err)
+	assert.Equal(t, models.HouseholdApplyOutcomeAdded, memberResult(t, resp, member.VCardUID).Outcome)
+	assert.Len(t, resp.Members, 1)
+
+	var stored models.Contact
+	require.NoError(t, db.First(&stored, member.ID).Error)
+	require.Len(t, stored.Addresses, 1)
+	assert.Equal(t, "1 Main St", stored.Addresses[0].Street)
+}
+
+func TestApplyHouseholdAddress_DryRunIgnoresMemberRevisions(t *testing.T) {
+	db, user, hh, _ := applyAddressFixture(t)
+	member := contactWithAddresses(t, db, user.ID, "Alice",
+		models.ContactAddress{Type: "home", Street: "9 Old Rd", City: "Oldtown"})
+	addMemberWith(t, db, hh, user, member, models.HouseholdRoleAdult, "", "")
+
+	withoutMap, err := ApplyHouseholdAddress(context.Background(), db, config.Config{}, user.ID, hh.ID, models.ApplyHouseholdAddressInput{
+		Mode: "replace_home", DryRun: true,
+	})
+	require.NoError(t, err)
+	withWrongMap, err := ApplyHouseholdAddress(context.Background(), db, config.Config{}, user.ID, hh.ID, models.ApplyHouseholdAddressInput{
+		Mode:            "replace_home",
+		DryRun:          true,
+		MemberRevisions: map[string]string{member.VCardUID: "wrong-revision"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, withoutMap, withWrongMap)
+
+	var stored models.Contact
+	require.NoError(t, db.First(&stored, member.ID).Error)
+	assert.Equal(t, member.Revision, stored.Revision)
+	assert.Equal(t, member.ETag, stored.ETag)
+	require.Len(t, stored.Addresses, 1)
+	assert.Equal(t, "9 Old Rd", stored.Addresses[0].Street)
+	assert.Zero(t, updateAuditCount(t, db, member.VCardUID))
 }
 
 func TestApplyHouseholdAddress_InvalidMode(t *testing.T) {

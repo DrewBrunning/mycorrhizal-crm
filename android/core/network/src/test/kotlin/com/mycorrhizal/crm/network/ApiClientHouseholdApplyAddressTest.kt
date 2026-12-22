@@ -83,7 +83,8 @@ class ApiClientHouseholdApplyAddressTest {
                 ApplyHouseholdAddressInput(
                     mode = HouseholdApplyModes.REPLACE_HOME,
                     dryRun = false,
-                    acknowledgeSensitive = true
+                    acknowledgeSensitive = true,
+                    memberRevisions = mapOf("u1" to "r1", "u2" to "r2")
                 )
             ).getOrThrow()
 
@@ -94,6 +95,10 @@ class ApiClientHouseholdApplyAddressTest {
             assertTrue(body, body.contains(""""mode":"replace_home""""))
             assertTrue(body, body.contains(""""dry_run":false"""))
             assertTrue(body, body.contains(""""acknowledge_sensitive":true"""))
+            assertTrue(
+                body,
+                body.contains(""""member_revisions":{"u1":"r1","u2":"r2"}""")
+            )
             assertTrue(body, !body.contains("member_vcard_uids"))
 
             assertEquals(false, response.dryRun)
@@ -134,6 +139,10 @@ class ApiClientHouseholdApplyAddressTest {
                 "h1",
                 ApplyHouseholdAddressInput(dryRun = true)
             ).getOrThrow()
+
+            val request = server.takeRequest()
+            val body = request.body.readUtf8()
+            assertTrue(body, !body.contains("member_revisions"))
 
             assertEquals(true, response.dryRun)
             assertEquals(HouseholdApplyModes.FILL_EMPTY, response.mode)

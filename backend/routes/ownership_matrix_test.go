@@ -956,8 +956,19 @@ func buildBodyOwnershipTable(fx ownFixtures) map[string]ownRow {
 				HouseholdID: hh.ID, UserID: h.fx.ownerID, MemberVCardUID: h.fx.ownerC1UID, Role: models.HouseholdRoleAdult,
 			}).Error)
 			path := "/api/v1/households/" + h.fx.ownerHouseholdID + "/apply-address"
+			previewSt, previewBody := h.req(http.MethodPost, path,
+				fmt.Sprintf(`{"member_vcard_uids":%s,"dry_run":true}`, jsonArray([]string{h.fx.ownerC1UID})))
+			require.Equalf(t, http.StatusOK, previewSt, "preview probe -> %d (%s); want 200", previewSt, previewBody)
+			var preview models.ApplyHouseholdAddressResponse
+			require.NoError(t, json.Unmarshal([]byte(previewBody), &preview))
+			require.Len(t, preview.Members, 1)
 			body := func(uid string) string {
-				return fmt.Sprintf(`{"member_vcard_uids":%s}`, jsonArray([]string{uid}))
+				return fmt.Sprintf(
+					`{"member_vcard_uids":%s,"member_revisions":{%s:%s}}`,
+					jsonArray([]string{uid}),
+					jstr(h.fx.ownerC1UID),
+					jstr(preview.Members[0].Revision),
+				)
 			}
 			st, rb := h.req(http.MethodPost, path, body(h.fx.ownerC1UID))
 			require.Equalf(t, http.StatusOK, st, "control probe -> %d (%s); want 200", st, rb)

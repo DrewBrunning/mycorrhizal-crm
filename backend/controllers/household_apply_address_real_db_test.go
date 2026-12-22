@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"mycorrhizal/contactmodel"
@@ -28,6 +29,38 @@ func applyAddressReq(t *testing.T, router http.Handler, householdID, body string
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	return w
+}
+
+// applyAddressConfirmReq behaves like a real client confirm: when the body is
+// not a dry run, it previews first and echoes the previewed member revisions.
+// Dry runs and bodies that already carry member_revisions pass through.
+func applyAddressConfirmReq(t *testing.T, router http.Handler, householdID, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	var payload map[string]any
+	require.NoError(t, json.Unmarshal([]byte(body), &payload))
+	if dry, _ := payload["dry_run"].(bool); dry {
+		return applyAddressReq(t, router, householdID, body)
+	}
+	if _, ok := payload["member_revisions"]; !ok {
+		previewPayload := map[string]any{}
+		for k, v := range payload {
+			previewPayload[k] = v
+		}
+		previewPayload["dry_run"] = true
+		previewBody, err := json.Marshal(previewPayload)
+		require.NoError(t, err)
+		previewW := applyAddressReq(t, router, householdID, string(previewBody))
+		require.Equal(t, http.StatusOK, previewW.Code, previewW.Body.String())
+		preview := decodeApplyResponse(t, previewW)
+		revisions := map[string]string{}
+		for _, m := range preview.Members {
+			revisions[m.MemberVCardUID] = m.Revision
+		}
+		payload["member_revisions"] = revisions
+	}
+	confirmBody, err := json.Marshal(payload)
+	require.NoError(t, err)
+	return applyAddressReq(t, router, householdID, string(confirmBody))
 }
 
 func applyTestHousehold(t *testing.T, db *gorm.DB, userID uint) models.Household {
@@ -74,7 +107,7 @@ func TestApplyHouseholdAddress_HTTP_FillEmptyAddsAndBumpsETag(t *testing.T) {
 	member := applyTestContact(t, db, user.ID, "Alice")
 	applyTestMember(t, db, hh, user.ID, member, models.HouseholdRoleAdult)
 
-	w := applyAddressReq(t, router, hh.ID, `{}`)
+	w := applyAddressConfirmReq(t, router, hh.ID, `{}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	resp := decodeApplyResponse(t, w)
 	assert.False(t, resp.DryRun)
@@ -147,7 +180,7 @@ func TestApplyHouseholdAddress_HTTP_SensitiveSourceAndDryRun(t *testing.T) {
 
 	// Acknowledged call applies to the other target; the sensitive source
 	// address is unchanged.
-	acked := applyAddressReq(t, router, hh.ID, `{"mode":"replace_home","acknowledge_sensitive":true}`)
+	acked := applyAddressConfirmReq(t, router, hh.ID, `{"mode":"replace_home","acknowledge_sensitive":true}`)
 	require.Equal(t, http.StatusOK, acked.Code, acked.Body.String())
 	ackResp := decodeApplyResponse(t, acked)
 	assert.True(t, ackResp.SensitiveSource.Triggered)
@@ -159,6 +192,85 @@ func TestApplyHouseholdAddress_HTTP_SensitiveSourceAndDryRun(t *testing.T) {
 	require.NoError(t, db.First(&storedTarget, target.ID).Error)
 	require.Len(t, storedTarget.Addresses, 1)
 	assert.Empty(t, storedTarget.Addresses[0].Sensitivity)
+}
+
+func TestApplyHouseholdAddress_HTTP_MemberChangedAfterPreviewIsSkippedStale(t *testing.T) {
+	db, router := setupRouter(t)
+	registerApplyAddressRoute(router)
+	router.PUT("/contacts/:id", withValidated(func() any { return &models.ContactRecordInput{} }), UpdateContact)
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+
+	hh := applyTestHousehold(t, db, user.ID)
+	alice := applyTestContact(t, db, user.ID, "Alice", models.ContactAddress{
+		Type: "home", Street: "1 Old Alice Rd", City: "Springfield",
+	})
+	bob := applyTestContact(t, db, user.ID, "Bob", models.ContactAddress{
+		Type: "home", Street: "5 Old Bob Rd", City: "Springfield",
+	})
+	applyTestMember(t, db, hh, user.ID, alice, models.HouseholdRoleAdult)
+	applyTestMember(t, db, hh, user.ID, bob, models.HouseholdRoleAdult)
+
+	previewW := applyAddressReq(t, router, hh.ID, `{"mode":"replace_home","dry_run":true}`)
+	require.Equal(t, http.StatusOK, previewW.Code, previewW.Body.String())
+	preview := decodeApplyResponse(t, previewW)
+	revisions := map[string]string{}
+	for _, m := range preview.Members {
+		revisions[m.MemberVCardUID] = m.Revision
+	}
+	require.Len(t, revisions, 2)
+
+	// Alice's home address changes on another surface after the preview.
+	var aliceStored models.Contact
+	require.NoError(t, db.First(&aliceStored, alice.ID).Error)
+	record := models.RecordForContact(&aliceStored, "", db)
+	require.NotEmpty(t, record.Card.Addresses)
+	record.Card.Addresses[0] = contactmodel.Address{
+		ID:         record.Card.Addresses[0].ID,
+		Components: []contactmodel.AddressComponent{{Kind: "name", Value: "2 New Alice Rd"}, {Kind: "locality", Value: "Springfield"}},
+		Contexts:   []string{"home"},
+	}
+	putBody, err := json.Marshal(models.ContactRecordInput{
+		Gender:      aliceStored.Gender,
+		Card:        record.Card,
+		CRM:         record.Envelope,
+		Passthrough: record.Passthrough,
+	})
+	require.NoError(t, err)
+	putReq, _ := http.NewRequest(http.MethodPut, "/contacts/"+strconv.Itoa(int(alice.ID)), bytes.NewBuffer(putBody))
+	putReq.Header.Set("Content-Type", "application/json")
+	putW := httptest.NewRecorder()
+	router.ServeHTTP(putW, putReq)
+	require.Equal(t, http.StatusOK, putW.Code, putW.Body.String())
+	var aliceAfterPut models.Contact
+	require.NoError(t, db.First(&aliceAfterPut, alice.ID).Error)
+	require.NotEqual(t, aliceStored.ETag, aliceAfterPut.ETag)
+
+	confirmBody, err := json.Marshal(map[string]any{
+		"mode":             "replace_home",
+		"member_revisions": revisions,
+	})
+	require.NoError(t, err)
+	confirmW := applyAddressReq(t, router, hh.ID, string(confirmBody))
+	require.Equal(t, http.StatusOK, confirmW.Code, confirmW.Body.String())
+	resp := decodeApplyResponse(t, confirmW)
+	outcomes := map[string]models.ApplyHouseholdAddressMember{}
+	for _, m := range resp.Members {
+		outcomes[m.MemberVCardUID] = m
+	}
+	assert.Equal(t, models.HouseholdApplyOutcomeSkippedStale, outcomes[alice.VCardUID].Outcome)
+	assert.Equal(t, aliceAfterPut.ETag, outcomes[alice.VCardUID].Revision)
+	assert.Equal(t, models.HouseholdApplyOutcomeReplaced, outcomes[bob.VCardUID].Outcome)
+
+	var aliceFinal, bobFinal models.Contact
+	require.NoError(t, db.First(&aliceFinal, alice.ID).Error)
+	require.NoError(t, db.First(&bobFinal, bob.ID).Error)
+	assert.Equal(t, aliceAfterPut.Revision, aliceFinal.Revision)
+	assert.Equal(t, aliceAfterPut.ETag, aliceFinal.ETag)
+	require.Len(t, aliceFinal.Addresses, 1)
+	assert.Equal(t, "2 New Alice Rd", aliceFinal.Addresses[0].Street)
+	require.Len(t, bobFinal.Addresses, 1)
+	assert.Equal(t, "1 Main St", bobFinal.Addresses[0].Street)
 }
 
 func TestApplyHouseholdAddress_HTTP_MissingAddressIsConflict(t *testing.T) {
@@ -203,7 +315,7 @@ func TestApplyHouseholdAddress_HTTP_OwnershipAndFilter(t *testing.T) {
 	// member_vcard_uids narrows to Alice; Bob and a non-member are untouched.
 	stranger := applyTestContact(t, db, user.ID, "Stranger")
 	body, _ := json.Marshal(map[string]any{"member_vcard_uids": []string{alice.VCardUID, stranger.VCardUID}})
-	w := applyAddressReq(t, router, hh.ID, string(body))
+	w := applyAddressConfirmReq(t, router, hh.ID, string(body))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	resp := decodeApplyResponse(t, w)
 	require.Len(t, resp.Members, 1)
@@ -239,7 +351,7 @@ func TestApplyHouseholdAddress_HTTP_StoreModeIsNormalSensitivity(t *testing.T) {
 	member := applyTestContact(t, db, user.ID, "Alice")
 	applyTestMember(t, db, hh, user.ID, member, models.HouseholdRoleAdult)
 
-	w := applyAddressReq(t, router, hh.ID, `{}`)
+	w := applyAddressConfirmReq(t, router, hh.ID, `{}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var stored models.Contact

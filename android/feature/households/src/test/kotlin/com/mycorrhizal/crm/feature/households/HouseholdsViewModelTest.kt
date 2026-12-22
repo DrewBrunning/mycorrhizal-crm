@@ -1203,6 +1203,64 @@ class HouseholdDetailViewModelTest {
         }
 
     @Test
+    fun `confirmAddressApply sends the previewed member revisions and the preview sends none`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubHousehold()
+            val revisions = mapOf("u1" to "rev-u1", "u2" to "rev-u2")
+            coEvery {
+                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+            } returns Result.success(
+                applyResponse(
+                    members = listOf(
+                        applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                        applyMember("u2", HouseholdApplyOutcomes.SKIPPED_HAS_HOME)
+                    )
+                )
+            )
+            coEvery {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    false,
+                    revisions
+                )
+            } returns Result.success(
+                applyResponse(
+                    dryRun = false,
+                    members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED))
+                )
+            )
+
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.openAddressApply()
+            advanceUntilIdle()
+            vm.confirmAddressApply()
+            advanceUntilIdle()
+
+            assertTrue(vm.uiState.value.addressApply!!.completed)
+            coVerify(exactly = 1) {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    true,
+                    false,
+                    null
+                )
+            }
+            coVerify(exactly = 1) {
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    false,
+                    revisions
+                )
+            }
+        }
+
+    @Test
     fun `openAddressApply is ignored when the household has no address`() =
         runTest(mainDispatcherRule.testDispatcher) {
             stubHousehold(address = null)
@@ -1409,8 +1467,15 @@ class HouseholdDetailViewModelTest {
                     sensitiveUids = listOf("u1")
                 )
             )
+            val revisions = mapOf("u1" to "rev-u1", "u2" to "rev-u2")
             coEvery {
-                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, true)
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    true,
+                    revisions
+                )
             } returns Result.success(
                 applyResponse(
                     dryRun = false,
@@ -1449,7 +1514,8 @@ class HouseholdDetailViewModelTest {
                     "h1",
                     HouseholdApplyModes.FILL_EMPTY,
                     false,
-                    true
+                    true,
+                    revisions
                 )
             }
         }
@@ -1499,7 +1565,13 @@ class HouseholdDetailViewModelTest {
                 )
             )
             coEvery {
-                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    false,
+                    mapOf("u1" to "rev-u1", "u2" to "rev-u2")
+                )
             } returns Result.success(
                 applyResponse(
                     dryRun = false,
@@ -1542,7 +1614,13 @@ class HouseholdDetailViewModelTest {
                 applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
             )
             coEvery {
-                householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+                householdRepository.applyAddress(
+                    "h1",
+                    HouseholdApplyModes.FILL_EMPTY,
+                    false,
+                    false,
+                    mapOf("u1" to "rev-u1")
+                )
             } returns Result.failure(
                 ApiError.Client(
                     409,

@@ -375,6 +375,7 @@ describe('applyHouseholdAddress', () => {
       mode: 'replace_home',
       dry_run: false,
       acknowledge_sensitive: true,
+      member_revisions: { 'alice-uid': 'rev-1' },
     });
 
     const [, init] = fetchMock.mock.calls[0];
@@ -382,6 +383,7 @@ describe('applyHouseholdAddress', () => {
       mode: 'replace_home',
       dry_run: false,
       acknowledge_sensitive: true,
+      member_revisions: { 'alice-uid': 'rev-1' },
     });
     expect(result.dry_run).toBe(false);
   });
