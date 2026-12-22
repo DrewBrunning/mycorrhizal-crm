@@ -57,10 +57,10 @@
       "branchesTotal": 37
     },
     "src/ContactsPage.tsx": {
-      "lines": 93.83,
-      "linesTotal": 292,
-      "branches": 90,
-      "branchesTotal": 210
+      "lines": 95.21,
+      "linesTotal": 397,
+      "branches": 90.21,
+      "branchesTotal": 276
     },
     "src/DashboardPage.tsx": {
       "lines": 85.4,
@@ -614,6 +614,12 @@
       "branches": 92.85,
       "branchesTotal": 28
     },
+    "src/api/savedViews.ts": {
+      "lines": 100,
+      "linesTotal": 14,
+      "branches": 100,
+      "branchesTotal": 10
+    },
     "src/api/seafile.ts": {
       "lines": 100,
       "linesTotal": 24,
@@ -725,7 +731,7 @@
     "src/auth.ts": {
       "lines": 100,
       "linesTotal": 114,
-      "branches": 98.78,
+      "branches": 100,
       "branchesTotal": 82
     },
     "src/components/Abbr.tsx": {
@@ -1759,6 +1765,12 @@
       "linesTotal": 2,
       "branches": 100,
       "branchesTotal": 0
+    },
+    "src/components/SavedViewsBar.tsx": {
+      "lines": 97.29,
+      "linesTotal": 74,
+      "branches": 88.33,
+      "branchesTotal": 60
     },
     "src/components/SeafileFilePickerDialog.tsx": {
       "lines": 77.77,

@@ -68,8 +68,11 @@ type embeddedRouteRow struct {
 var embeddedRouteRows = []embeddedRouteRow{
 	{class: embeddedClassLocal, reason: embeddedReasonLocal, routes: []string{
 		"DELETE /api/v1/account",
+		"DELETE /api/v1/contact-views/:id",
 		"DELETE /api/v1/contacts/:id/entity-links/:linkId",
+		"GET /api/v1/contact-views",
 		"GET /api/v1/contacts/:id/entity-links",
+		"POST /api/v1/contact-views",
 		"POST /api/v1/contacts/:id/entity-links",
 		"POST /api/v1/contacts/:id/entity-links/:linkId/adopt",
 		"POST /api/v1/contacts/:id/entity-links/from-existing",
@@ -133,6 +136,7 @@ var embeddedRouteRows = []embeddedRouteRow{
 		"GET /api/v1/activities/:id/images/:image_id/file",
 		"GET /api/v1/activities/:id/images/:image_id/thumbnail",
 		"DELETE /api/v1/activities/:id/images/:image_id",
+		"PATCH /api/v1/contact-views/:id",
 		"PATCH /api/v1/activities/:id/images/:image_id",
 		"GET /api/v1/attachments/:id/download",
 		"GET /api/v1/audit",

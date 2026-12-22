@@ -1349,3 +1349,23 @@ type BirthdayFilterResponse struct {
 	Mode      string   `json:"mode"`
 	CircleIDs []string `json:"circle_ids"`
 }
+
+// SavedContactViewInput is the POST /contact-views body (issue #3835): a view
+// name plus the filters and sort it stores. Sort/order mirror the contact list's
+// supported sort control. CircleID must be one of the caller's own circles.
+type SavedContactViewInput struct {
+	Name            string  `json:"name" validate:"required,min=1,max=100"`
+	Search          string  `json:"search" validate:"max=256"`
+	CircleID        *string `json:"circle_id" validate:"omitempty,max=64"`
+	Favorites       bool    `json:"favorites"`
+	HasContactInfo  bool    `json:"has_contact_info"`
+	IncludeArchived bool    `json:"include_archived"`
+	Sort            string  `json:"sort" validate:"required,oneof=name updated_at"`
+	Order           string  `json:"order" validate:"required,oneof=asc desc"`
+}
+
+// SavedContactViewRenameInput is the PATCH /contact-views/{id} body. Only the
+// name can change, so a view whose circle is gone can still be renamed.
+type SavedContactViewRenameInput struct {
+	Name string `json:"name" validate:"required,min=1,max=100"`
+}

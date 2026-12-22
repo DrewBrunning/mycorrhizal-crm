@@ -490,6 +490,8 @@ const (
 	ReasonContactFieldValueInvalid              ReasonCode = "contact_field_value_invalid"
 	ReasonContactGiftCurrencyRequired           ReasonCode = "contact_gift_currency_required"
 	ReasonContactHasContactInfoInvalid          ReasonCode = "contact_has_contact_info_invalid"
+	ReasonContactSavedViewNotFound              ReasonCode = "contact_saved_view_not_found"
+	ReasonContactSavedViewAlreadyExists         ReasonCode = "contact_saved_view_already_exists"
 	ReasonContactInvalidID                      ReasonCode = "contact_invalid_id"
 	ReasonContactLifeEventEndBeforeStart        ReasonCode = "contact_life_event_end_before_start"
 	ReasonContactLinkFieldOrderIncomplete       ReasonCode = "contact_link_field_order_incomplete"
@@ -711,6 +713,8 @@ var reasonRegistry = map[ReasonCode]reasonSpec{
 	ReasonCircleMembershipNotFound:                  {Template: "Circle membership not found"},
 	ReasonCircleMembershipAlreadyExists:             {Template: "Circle membership already exists"},
 	ReasonContactNotFound:                           {Template: "Contact not found"},
+	ReasonContactSavedViewNotFound:                  {Template: "Saved view not found"},
+	ReasonContactSavedViewAlreadyExists:             {Template: "Saved view already exists"},
 	ReasonContactShareNotFound:                      {Template: "Contact share not found"},
 	ReasonContactSubscriptionNotFound:               {Template: "Contact subscription not found"},
 	ReasonContactConversationAgendaItemNotFound:     {Template: "Conversation agenda item not found"},
@@ -1101,6 +1105,7 @@ var notFoundReasons = map[string]ReasonCode{
 	"Circle":                             ReasonCircleNotFound,
 	"Circle membership":                  ReasonCircleMembershipNotFound,
 	"Contact":                            ReasonContactNotFound,
+	"Saved view":                         ReasonContactSavedViewNotFound,
 	"Contact share":                      ReasonContactShareNotFound,
 	"Share grant":                        ReasonShareGrantNotFound,
 	"Contact subscription":               ReasonContactSubscriptionNotFound,
@@ -1167,6 +1172,7 @@ var alreadyExistsReasons = map[string]ReasonCode{
 	"Paperless link":                 ReasonPaperlessLinkAlreadyExists,
 	"Passkey":                        ReasonAuthPasskeyAlreadyExists,
 	"Relationship edge":              ReasonRelationshipEdgeAlreadyExists,
+	"Saved view":                     ReasonContactSavedViewAlreadyExists,
 	"Seafile link":                   ReasonSeafileLinkAlreadyExists,
 	"Tagging":                        ReasonContactTaggingAlreadyExists,
 	"User":                           ReasonAccountUserAlreadyExists,

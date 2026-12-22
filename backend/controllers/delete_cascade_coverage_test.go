@@ -126,6 +126,7 @@ var declaredCascadeCoverage = map[string]cascadeBucket{
 	"push_subscriptions":          goCascadeUser,
 	"reach_out_cursors":           goCascadeUser,
 	"recovery_codes":              goCascadeUser,
+	"saved_contact_views":         goCascadeUser,
 	"seafile_configs":             goCascadeUser,
 	"share_blocks":                goCascadeUser,
 	"share_grants":                goCascadeUser,
@@ -781,6 +782,7 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 	require.NoError(t, db.Create(&models.ImmichConfig{UserID: target.ID, BaseURL: "https://immich.example"}).Error)
 	require.NoError(t, db.Create(&models.ImportRun{UserID: target.ID, Format: models.ImportFormatCSV, TotalProcessed: 3, Created: 2, Skipped: 1}).Error)
 	require.NoError(t, db.Create(&models.LinkFieldType{UserID: target.ID, Name: "x", Protocol: "https://x/{value}", Category: "other"}).Error)
+	require.NoError(t, db.Create(&models.SavedContactView{UserID: target.ID, Name: "sweep view", Sort: models.SavedContactViewSortName, SortOrder: models.SavedContactViewOrderAsc}).Error)
 	require.NoError(t, db.Create(&models.NotificationConfig{UserID: target.ID}).Error)
 	require.NoError(t, db.Create(&models.PaperlessConfig{UserID: target.ID, BaseURL: "https://paperless.example"}).Error)
 	require.NoError(t, db.Create(&models.PushSubscription{UserID: target.ID, Endpoint: "https://e", P256dh: "p", Auth: "a"}).Error)
@@ -855,6 +857,7 @@ func seedUserCascadeFixtures(t *testing.T, db *gorm.DB, admin, target models.Use
 		scopedCount("import_runs", &models.ImportRun{}, "user_id = ?", target.ID),
 		scopedCount("life_events", &models.LifeEvent{}, "user_id = ?", target.ID),
 		scopedCount("link_field_types", &models.LinkFieldType{}, "user_id = ?", target.ID),
+		scopedCount("saved_contact_views", &models.SavedContactView{}, "user_id = ?", target.ID),
 		scopedCount("notes", &models.Note{}, "user_id = ?", target.ID),
 		scopedCount("note_images", &models.NoteImage{}, "user_id = ?", target.ID),
 		scopedCount("mcp_tool_calls", &models.MCPToolCall{}, "user_id = ?", target.ID),

@@ -113,6 +113,7 @@ var registeredModels = []any{
 	&RecoveryCode{},
 	&RelationshipEdge{},
 	&Reminder{},
+	&SavedContactView{},
 	&ReminderCompletion{},
 	&SeafileConfig{},
 	&ServerSetting{},

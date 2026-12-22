@@ -813,7 +813,22 @@
       "sensitivityHelpSecret": "Same as Private, for addresses you want treated with the most care. Kept on your own map and backups; withheld from sync, exports, shares and MCP unless explicitly included.",
       "sensitivityIndicator": "Private or secret address: withheld from sync, exports, shares and MCP"
     },
-    "reviewDuplicates": "Review duplicates"
+    "reviewDuplicates": "Review duplicates",
+    "savedViews": {
+      "label": "Saved views",
+      "saveCurrent": "Save view",
+      "nameLabel": "View name",
+      "save": "Save",
+      "renameTitle": "Rename view",
+      "actionsFor": "Actions for {{name}}",
+      "rename": "Rename",
+      "delete": "Delete",
+      "saveFailed": "Couldn't save view",
+      "deleteFailed": "Couldn't delete view",
+      "missingCircle": "The circle in this view no longer exists, so it was left out.",
+      "deleteTitle": "Delete view",
+      "deleteConfirm": "Delete the saved view \"{{name}}\"? Your contacts are not affected."
+    }
   },
   "timeline": {
     "reminderCompleted": "Reminder Completed",
@@ -4369,6 +4384,8 @@
       "calendar_subscription_not_found": "Calendar subscription not found",
       "circle_not_found": "Circle not found",
       "circle_already_exists": "A circle with this name already exists",
+      "contact_saved_view_not_found": "Saved view not found",
+      "contact_saved_view_already_exists": "Saved view already exists",
       "circle_membership_not_found": "Circle membership not found",
       "circle_membership_already_exists": "Circle membership already exists",
       "contact_not_found": "Contact not found",

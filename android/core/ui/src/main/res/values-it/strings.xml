@@ -3555,6 +3555,8 @@
     <string name="error_reason_calendar_subscription_not_found">Non trovato: sottoscrizione del calendario</string>
     <string name="error_reason_circle_not_found">Non trovato: cerchia</string>
     <string name="error_reason_circle_already_exists">Esiste già una cerchia con questo nome</string>
+    <string name="error_reason_contact_saved_view_not_found">Non trovato: vista salvata</string>
+    <string name="error_reason_contact_saved_view_already_exists">Esiste già una vista salvata con questo nome</string>
     <string name="error_reason_circle_membership_not_found">Non trovato: appartenenza alla cerchia</string>
     <string name="error_reason_circle_membership_already_exists">Esiste già: appartenenza alla cerchia</string>
     <string name="error_reason_contact_not_found">Non trovato: contatto</string>

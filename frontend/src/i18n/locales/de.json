@@ -813,7 +813,22 @@
     "keywordsLabel": "Schlagwörter",
     "cardNotesLabel": "Notizen (vCard)",
     "preferredLanguagesLabel": "Bevorzugte Sprachen",
-    "reviewDuplicates": "Duplikate prüfen"
+    "reviewDuplicates": "Duplikate prüfen",
+    "savedViews": {
+      "label": "Gespeicherte Ansichten",
+      "saveCurrent": "Ansicht speichern",
+      "nameLabel": "Ansichtsname",
+      "save": "Speichern",
+      "renameTitle": "Ansicht umbenennen",
+      "actionsFor": "Aktionen für {{name}}",
+      "rename": "Umbenennen",
+      "delete": "Löschen",
+      "saveFailed": "Ansicht konnte nicht gespeichert werden",
+      "deleteFailed": "Ansicht konnte nicht gelöscht werden",
+      "missingCircle": "Der Kreis in dieser Ansicht existiert nicht mehr und wurde daher weggelassen.",
+      "deleteTitle": "Ansicht löschen",
+      "deleteConfirm": "Die gespeicherte Ansicht „{{name}}“ löschen? Ihre Kontakte bleiben unverändert."
+    }
   },
   "timeline": {
     "reminderCompleted": "Erinnerung erledigt",
@@ -4369,6 +4384,8 @@
       "calendar_subscription_not_found": "Kalenderabonnement nicht gefunden",
       "circle_not_found": "Kreis nicht gefunden",
       "circle_already_exists": "Ein Kreis mit diesem Namen existiert bereits",
+      "contact_saved_view_not_found": "Gespeicherte Ansicht nicht gefunden",
+      "contact_saved_view_already_exists": "Eine gespeicherte Ansicht mit diesem Namen existiert bereits",
       "circle_membership_not_found": "Kreismitgliedschaft nicht gefunden",
       "circle_membership_already_exists": "Kreismitgliedschaft existiert bereits",
       "contact_not_found": "Kontakt nicht gefunden",

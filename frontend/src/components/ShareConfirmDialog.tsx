@@ -19,7 +19,8 @@ interface ShareConfirmDialogProps {
 }
 
 // ShareConfirmDialog is the confirmation step for the consequential standing-share
-// actions (revoke, block, leave, re-confirm).
+// actions (revoke, block, leave, re-confirm). Also confirms deleting a saved
+// contact-list view.
 export default function ShareConfirmDialog({
   open,
   title,

@@ -835,6 +835,14 @@ func buildBodyOwnershipTable(fx ownFixtures) map[string]ownRow {
 				},
 				h.fx.ownerCircleID, h.fx.victimCircleID, ownNonexistentUID, http.StatusBadRequest, false)
 		}),
+		"SavedContactViewInput.CircleID": dto(func(t *testing.T, h *ownHarness) {
+			// A foreign circle and a nonexistent one are the same 400.
+			h.assertMasked(http.MethodPost, "/api/v1/contact-views",
+				func(cid string) string {
+					return fmt.Sprintf(`{"name":%s,"sort":"name","order":"asc","circle_id":%s}`, jstr("probe "+cid), jstr(cid))
+				},
+				h.fx.ownerCircleID, h.fx.victimCircleID, ownNonexistentUID, http.StatusBadRequest, false)
+		}),
 		"SelfContactInput.VCardUID": dto(func(t *testing.T, h *ownHarness) {
 			h.assertMasked(http.MethodPatch, "/api/v1/users/me/self-contact",
 				func(uid string) string { return fmt.Sprintf(`{"vcard_uid":%s}`, jstr(uid)) },
@@ -1209,6 +1217,7 @@ var ownBodyFieldExemptions = func() map[string]string {
 		"CardDAVSyncScope.DefaultCircleID",
 		"CardDAVSyncScopeCircle.CircleID",
 		"CircleMember.CircleID",
+		"SavedContactView.CircleID",
 		"Contact.MainImageID",
 		"ContactDeletionSnapshot.ContactID",
 		"ContactEntityLink.EntityID",
