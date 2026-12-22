@@ -309,15 +309,19 @@ test('the appearance section shows only the appearance cards', async () => {
   expect(screen.queryByRole('button', { name: /create token/i })).not.toBeInTheDocument();
 });
 
-test('the appearance section makes no token, current-user or contacts request', async () => {
-  renderPage('appearance');
-  await screen.findByRole('heading', { level: 1, name: 'Appearance' });
-  await act(async () => {});
+test.each(SECTION_TITLES.filter(([section]) => section !== 'account'))(
+  'section %s makes no token, current-user or contacts request',
+  async (section, title) => {
+    renderPage(section);
+    await screen.findByRole('heading', { level: 1, name: title });
+    await act(async () => {});
 
-  expect(getApiTokens).not.toHaveBeenCalled();
-  expect(getCurrentUser).not.toHaveBeenCalled();
-  expect(getContacts).not.toHaveBeenCalled();
-});
+    expect(getApiTokens).not.toHaveBeenCalled();
+    expect(getCurrentUser).not.toHaveBeenCalled();
+    expect(getContacts).not.toHaveBeenCalled();
+    expect(getContactsByUid).not.toHaveBeenCalled();
+  },
+);
 
 test('the privacy section shows only the privacy cards', () => {
   renderPage('privacy');

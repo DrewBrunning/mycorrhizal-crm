@@ -833,7 +833,7 @@
     "src/components/BirthdayFilterSettings.tsx": {
       "lines": 98.3,
       "linesTotal": 59,
-      "branches": 85,
+      "branches": 90,
       "branchesTotal": 40
     },
     "src/components/BrandLogo.tsx": {
@@ -845,7 +845,7 @@
     "src/components/BuildVersionCard.tsx": {
       "lines": 82.14,
       "linesTotal": 28,
-      "branches": 70.37,
+      "branches": 74.07,
       "branchesTotal": 27
     },
     "src/components/BulkActionsBar.tsx": {
@@ -1331,7 +1331,7 @@
     "src/components/ImmichSettings.tsx": {
       "lines": 89.47,
       "linesTotal": 57,
-      "branches": 84.78,
+      "branches": 86.95,
       "branchesTotal": 46
     },
     "src/components/ImportContactsDialog.tsx": {
@@ -1499,7 +1499,7 @@
     "src/components/NextcloudSettings.tsx": {
       "lines": 96.77,
       "linesTotal": 62,
-      "branches": 93.18,
+      "branches": 95.45,
       "branchesTotal": 44
     },
     "src/components/NotFoundState.tsx": {
@@ -1521,9 +1521,9 @@
       "branchesTotal": 27
     },
     "src/components/NotificationSettings.tsx": {
-      "lines": 80.12,
+      "lines": 80.76,
       "linesTotal": 156,
-      "branches": 77.96,
+      "branches": 78.81,
       "branchesTotal": 118
     },
     "src/components/OccasionEventAttendeesDialog.tsx": {
@@ -1601,7 +1601,7 @@
     "src/components/PaperlessSettings.tsx": {
       "lines": 100,
       "linesTotal": 53,
-      "branches": 95,
+      "branches": 97.5,
       "branchesTotal": 40
     },
     "src/components/PasskeyEnrollmentOffer.tsx": {
@@ -1653,7 +1653,7 @@
       "branchesTotal": 4
     },
     "src/components/ProfilePictureUploadDialog.tsx": {
-      "lines": 75.75,
+      "lines": 76.51,
       "linesTotal": 132,
       "branches": 76.38,
       "branchesTotal": 72
@@ -1763,7 +1763,7 @@
     "src/components/SeafileSettings.tsx": {
       "lines": 100,
       "linesTotal": 53,
-      "branches": 95,
+      "branches": 97.5,
       "branchesTotal": 40
     },
     "src/components/SearchNotesActivities.tsx": {
