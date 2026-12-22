@@ -744,11 +744,7 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
               </form>
             </CardContent>
           </Card>
-        </>
-      )}
 
-      {section === 'account' && (
-        <>
           {/* N8: TOTP two-factor auth */}
           <TwoFactorSettings />
 
@@ -760,215 +756,170 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
 
           {/* Issue #866: active-session inventory */}
           <SessionsSettings />
-        </>
-      )}
 
-      {section === 'privacy' && (
-        <>
-          {/* Issue #3301: enrolled biometric devices, revocable from another session */}
-          <DeviceGrantsSettings />
-
-          {/* Issue #3351: the user's own MCP call history */}
-          <AssistantActivitySettings />
-        </>
-      )}
-
-      {section === 'tracking' && (
-        <>
-          {/* Issue #3441: whose birthdays are listed and reminded, by circle */}
-          <BirthdayFilterSettings />
-
-          <NotificationSettings />
-        </>
-      )}
-
-      {section === 'integrations' && (
-        <>
-          {/* Issue #1993 / ADR 0041: which circles the CardDAV address book serves */}
-          <CardDAVSyncScopeSettings />
-
-          <CalendarSyncSettings />
-
-          <ContactSyncSettings />
-
-          <FeedsSettings />
-
-          <WebhooksSettings />
-
-          <ImmichSettings />
-
-          <PaperlessSettings />
-
-          <GeoPulseSettings />
-
-          <SeafileSettings />
-
-          <NextcloudSettings />
-        </>
-      )}
-
-      {section === 'account' && (
-        <Card sx={{ mb: 2 }}>
-          <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-            <Box
-              sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                <KeyIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
-                <Typography
-                  id={apiTokensTitleId}
-                  variant="subtitle1"
-                  component="h2"
-                  sx={{ fontWeight: 500 }}
-                >
-                  <GlossaryText text={t('apiTokens.title')} terms={['api']} />
-                </Typography>
-              </Box>
-              <Stack direction="row" spacing={1}>
-                <Button
-                  aria-describedby={apiTokensTitleId}
-                  variant="outlined"
-                  size="small"
-                  color="error"
-                  startIcon={<BlockIcon />}
-                  onClick={() => setRevokeAllDialogOpen(true)}
-                  disabled={activeTokenCount === 0}
-                >
-                  {t('apiTokens.revokeAllButton')}
-                </Button>
-                <Button
-                  variant="outlined"
-                  size="small"
-                  startIcon={<AddIcon />}
-                  onClick={() => setCreateDialogOpen(true)}
-                >
-                  {t('apiTokens.createButton')}
-                </Button>
-              </Stack>
-            </Box>
-            <Divider sx={{ mb: 1.5 }} />
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-              {t('apiTokens.hint')}
-            </Typography>
-            {tokensLoading && <CircularProgress />}
-            {tokensError && <Alert severity="error">{tokensError}</Alert>}
-            {!tokensLoading && !tokensError && (
-              /* At narrow (mobile) widths the table overflows and this
-               container becomes horizontally scrollable via MUI's own
-               overflow-x: auto -- tabIndex + role/aria-label make that
-               scrollable region reachable and named for keyboard/screen
-               reader users (axe's scrollable-region-focusable, WCAG
-               2.1.1/2.1.3; caught by the mobileLayout.spec.ts automatic a11y
-               scan, issue #259). */
-              <TableContainer
-                component={Paper}
-                variant="outlined"
-                tabIndex={0}
-                role="region"
-                aria-label={t('apiTokens.title')}
+          <Card sx={{ mb: 2 }}>
+            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  mb: 1,
+                }}
               >
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>{t('apiTokens.columns.name')}</TableCell>
-                      <TableCell>{t('apiTokens.columns.scope')}</TableCell>
-                      <TableCell>{t('apiTokens.columns.created')}</TableCell>
-                      <TableCell>{t('apiTokens.columns.lastUsed')}</TableCell>
-                      <TableCell>{t('apiTokens.columns.expires')}</TableCell>
-                      <TableCell>{t('apiTokens.columns.status')}</TableCell>
-                      <TableCell>{t('apiTokens.columns.actions')}</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {tokens.length === 0 ? (
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                  <KeyIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+                  <Typography
+                    id={apiTokensTitleId}
+                    variant="subtitle1"
+                    component="h2"
+                    sx={{ fontWeight: 500 }}
+                  >
+                    <GlossaryText text={t('apiTokens.title')} terms={['api']} />
+                  </Typography>
+                </Box>
+                <Stack direction="row" spacing={1}>
+                  <Button
+                    aria-describedby={apiTokensTitleId}
+                    variant="outlined"
+                    size="small"
+                    color="error"
+                    startIcon={<BlockIcon />}
+                    onClick={() => setRevokeAllDialogOpen(true)}
+                    disabled={activeTokenCount === 0}
+                  >
+                    {t('apiTokens.revokeAllButton')}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<AddIcon />}
+                    onClick={() => setCreateDialogOpen(true)}
+                  >
+                    {t('apiTokens.createButton')}
+                  </Button>
+                </Stack>
+              </Box>
+              <Divider sx={{ mb: 1.5 }} />
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                {t('apiTokens.hint')}
+              </Typography>
+              {tokensLoading && <CircularProgress />}
+              {tokensError && <Alert severity="error">{tokensError}</Alert>}
+              {!tokensLoading && !tokensError && (
+                /* At narrow (mobile) widths the table overflows and this
+                 container becomes horizontally scrollable via MUI's own
+                 overflow-x: auto -- tabIndex + role/aria-label make that
+                 scrollable region reachable and named for keyboard/screen
+                 reader users (axe's scrollable-region-focusable, WCAG
+                 2.1.1/2.1.3; caught by the mobileLayout.spec.ts automatic a11y
+                 scan, issue #259). */
+                <TableContainer
+                  component={Paper}
+                  variant="outlined"
+                  tabIndex={0}
+                  role="region"
+                  aria-label={t('apiTokens.title')}
+                >
+                  <Table>
+                    <TableHead>
                       <TableRow>
-                        <TableCell colSpan={7} align="center">
-                          <Typography
-                            sx={{
-                              color: 'text.secondary',
-                            }}
-                          >
-                            {t('apiTokens.noTokens')}
-                          </Typography>
-                        </TableCell>
+                        <TableCell>{t('apiTokens.columns.name')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.scope')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.created')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.lastUsed')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.expires')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.status')}</TableCell>
+                        <TableCell>{t('apiTokens.columns.actions')}</TableCell>
                       </TableRow>
-                    ) : (
-                      tokens.map((token) => (
-                        <TableRow key={token.id}>
-                          {/* The token description is user-entered text, so it is
-                            exempt from the pseudo-locale scan (issue #2883);
-                            without the marker a token created by a parallel
-                            spec fails pseudoLocale.spec.ts. */}
-                          <TableCell sx={{ overflowWrap: 'anywhere' }} data-user-content>
-                            {token.name}
-                          </TableCell>
-                          <TableCell>
-                            <Stack
-                              direction="row"
-                              spacing={0.5}
-                              sx={{ flexWrap: 'wrap', gap: 0.5 }}
+                    </TableHead>
+                    <TableBody>
+                      {tokens.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={7} align="center">
+                            <Typography
+                              sx={{
+                                color: 'text.secondary',
+                              }}
                             >
-                              {apiTokenScopeLabelKeys(tokenScopes(token)).map((key) => (
-                                <Chip key={key} label={t(key)} size="small" variant="outlined" />
-                              ))}
-                            </Stack>
-                          </TableCell>
-                          <TableCell>{formatLocalDateTime(new Date(token.created_at))}</TableCell>
-                          <TableCell>{formatDate(token.last_used_at)}</TableCell>
-                          <TableCell>{formatDate(token.expires_at)}</TableCell>
-                          <TableCell>
-                            {token.revoked_at ? (
-                              <Chip label={t('apiTokens.revoked')} color="error" size="small" />
-                            ) : isExpired(token) ? (
-                              <Chip label={t('apiTokens.expired')} color="warning" size="small" />
-                            ) : (
-                              <Chip label={t('apiTokens.active')} color="success" size="small" />
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {isActive(token) && (
-                              <Stack direction="row" spacing={0.5}>
-                                <Tooltip title={t('apiTokens.rotateDialog.title')}>
-                                  <IconButton
-                                    size="small"
-                                    onClick={() => {
-                                      setRotatingToken(token);
-                                      setRotateDialogOpen(true);
-                                    }}
-                                    aria-label={t('apiTokens.rotateDialog.title')}
-                                  >
-                                    <AutorenewIcon fontSize="small" />
-                                  </IconButton>
-                                </Tooltip>
-                                <Tooltip title={t('apiTokens.revokeDialog.title')}>
-                                  <IconButton
-                                    size="small"
-                                    color="error"
-                                    onClick={() => {
-                                      setRevokingToken(token);
-                                      setRevokeDialogOpen(true);
-                                    }}
-                                    aria-label={t('apiTokens.revokeDialog.title')}
-                                  >
-                                    <BlockIcon fontSize="small" />
-                                  </IconButton>
-                                </Tooltip>
-                              </Stack>
-                            )}
+                              {t('apiTokens.noTokens')}
+                            </Typography>
                           </TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            )}
-          </CardContent>
-        </Card>
-      )}
+                      ) : (
+                        tokens.map((token) => (
+                          <TableRow key={token.id}>
+                            {/* The token description is user-entered text, so it is
+                              exempt from the pseudo-locale scan (issue #2883);
+                              without the marker a token created by a parallel
+                              spec fails pseudoLocale.spec.ts. */}
+                            <TableCell sx={{ overflowWrap: 'anywhere' }} data-user-content>
+                              {token.name}
+                            </TableCell>
+                            <TableCell>
+                              <Stack
+                                direction="row"
+                                spacing={0.5}
+                                sx={{ flexWrap: 'wrap', gap: 0.5 }}
+                              >
+                                {apiTokenScopeLabelKeys(tokenScopes(token)).map((key) => (
+                                  <Chip key={key} label={t(key)} size="small" variant="outlined" />
+                                ))}
+                              </Stack>
+                            </TableCell>
+                            <TableCell>{formatLocalDateTime(new Date(token.created_at))}</TableCell>
+                            <TableCell>{formatDate(token.last_used_at)}</TableCell>
+                            <TableCell>{formatDate(token.expires_at)}</TableCell>
+                            <TableCell>
+                              {token.revoked_at ? (
+                                <Chip label={t('apiTokens.revoked')} color="error" size="small" />
+                              ) : isExpired(token) ? (
+                                <Chip label={t('apiTokens.expired')} color="warning" size="small" />
+                              ) : (
+                                <Chip label={t('apiTokens.active')} color="success" size="small" />
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {isActive(token) && (
+                                <Stack direction="row" spacing={0.5}>
+                                  <Tooltip title={t('apiTokens.rotateDialog.title')}>
+                                    <IconButton
+                                      size="small"
+                                      onClick={() => {
+                                        setRotatingToken(token);
+                                        setRotateDialogOpen(true);
+                                      }}
+                                      aria-label={t('apiTokens.rotateDialog.title')}
+                                    >
+                                      <AutorenewIcon fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                  <Tooltip title={t('apiTokens.revokeDialog.title')}>
+                                    <IconButton
+                                      size="small"
+                                      color="error"
+                                      onClick={() => {
+                                        setRevokingToken(token);
+                                        setRevokeDialogOpen(true);
+                                      }}
+                                      aria-label={t('apiTokens.revokeDialog.title')}
+                                    >
+                                      <BlockIcon fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                </Stack>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </CardContent>
+          </Card>
 
-      {section === 'account' && (
-        <>
           {/* Create token dialog */}
           <AppDialog
             open={createDialogOpen}
@@ -1235,6 +1186,50 @@ export default function SettingsPage({ section }: { section: SettingsSection }) 
 
           {/* Issue #972: self-service account deletion, last as the danger zone. */}
           <DeleteAccountSettings />
+        </>
+      )}
+
+      {section === 'privacy' && (
+        <>
+          {/* Issue #3301: enrolled biometric devices, revocable from another session */}
+          <DeviceGrantsSettings />
+
+          {/* Issue #3351: the user's own MCP call history */}
+          <AssistantActivitySettings />
+        </>
+      )}
+
+      {section === 'tracking' && (
+        <>
+          {/* Issue #3441: whose birthdays are listed and reminded, by circle */}
+          <BirthdayFilterSettings />
+
+          <NotificationSettings />
+        </>
+      )}
+
+      {section === 'integrations' && (
+        <>
+          {/* Issue #1993 / ADR 0041: which circles the CardDAV address book serves */}
+          <CardDAVSyncScopeSettings />
+
+          <CalendarSyncSettings />
+
+          <ContactSyncSettings />
+
+          <FeedsSettings />
+
+          <WebhooksSettings />
+
+          <ImmichSettings />
+
+          <PaperlessSettings />
+
+          <GeoPulseSettings />
+
+          <SeafileSettings />
+
+          <NextcloudSettings />
         </>
       )}
     </Box>
