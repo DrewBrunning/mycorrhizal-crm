@@ -1,9 +1,12 @@
 package com.mycorrhizal.crm.feature.contacts
 
 import com.mycorrhizal.crm.model.network.Email
+import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.OnlineService
 import com.mycorrhizal.crm.model.network.Phone
+import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmailSpec
+import com.mycorrhizal.crm.ui.components.LinkAwareOnlineServiceSpec
 import com.mycorrhizal.crm.ui.components.LinkSpec
 import com.mycorrhizal.crm.ui.components.MultiValueSpec
 import com.mycorrhizal.crm.ui.components.OnlineServiceSpec
@@ -199,5 +202,279 @@ class MultiValueSpecTest {
             OnlineService(uri = "y"),
             OnlineService(uri = "z")
         )
+    }
+
+    // --- Issue #3889: LinkAwareOnlineServiceSpec ----------------------------
+
+    private val linkTypes = listOf(
+        LinkFieldType(
+            id = "ig",
+            name = "Instagram",
+            protocol = "https://instagram.com/{value}",
+            category = "social",
+            position = 1
+        ),
+        LinkFieldType(
+            id = "li",
+            name = "LinkedIn",
+            protocol = "https://www.linkedin.com/in/{value}",
+            category = "social",
+            position = 2
+        ),
+        LinkFieldType(
+            id = "bsky",
+            name = "BlueSky",
+            protocol = "https://bsky.app/profile/{value}",
+            category = "social",
+            position = 3
+        )
+    )
+    private val linkAware = LinkAwareOnlineServiceSpec(linkTypes)
+
+    @Test
+    fun `link aware spec reads uri first then falls back to user`() {
+        assertEquals(
+            "https://instagram.com/alice",
+            linkAware.value(
+                OnlineService(
+                    service = "Instagram",
+                    uri = "https://instagram.com/alice",
+                    user = "alice"
+                )
+            )
+        )
+        assertEquals(
+            "alice",
+            linkAware.value(OnlineService(service = "Instagram", user = "alice"))
+        )
+        assertEquals(
+            "alice",
+            linkAware.value(OnlineService(service = "Instagram", uri = " ", user = "alice"))
+        )
+    }
+
+    @Test
+    fun `service first then a bare handle stores user`() {
+        val row = linkAware.withValue(
+            linkAware.withServiceName(linkAware.blank(), "Instagram"),
+            "alice"
+        )
+        assertEquals(OnlineService(service = "Instagram", user = "alice"), row)
+        assertNull(row.uri)
+    }
+
+    @Test
+    fun `handle first then choosing a configured service moves it to user`() {
+        val typed = linkAware.withValue(linkAware.blank(), "alice")
+        assertEquals(OnlineService(uri = "alice"), typed)
+
+        val moved = linkAware.withServiceName(typed, "Instagram")
+        assertEquals(OnlineService(service = "Instagram", user = "alice"), moved)
+        assertNull(moved.uri)
+
+        // The legacy handle move needs a configured type; an unconfigured name only sets service.
+        val unmoved = linkAware.withServiceName(typed, "Mastodon")
+        assertEquals(OnlineService(service = "Mastodon", uri = "alice"), unmoved)
+        assertNull(unmoved.user)
+    }
+
+    @Test
+    fun `service without a configured type keeps a bare handle in uri`() {
+        val row = linkAware.withValue(
+            linkAware.withServiceName(linkAware.blank(), "Mastodon"),
+            "alice@example.social"
+        )
+        assertEquals(
+            OnlineService(service = "Mastodon", uri = "alice@example.social"),
+            row
+        )
+        assertNull(row.user)
+    }
+
+    @Test
+    fun `an absolute url is always stored in uri`() {
+        val row = linkAware.withValue(
+            linkAware.withServiceName(linkAware.blank(), "Instagram"),
+            "https://instagram.com/alice"
+        )
+        assertEquals(
+            OnlineService(service = "Instagram", uri = "https://instagram.com/alice"),
+            row
+        )
+        assertNull(row.user)
+    }
+
+    @Test
+    fun `a scheme-less url with a path is stored in uri before or after picking the service`() {
+        val typedFirst = linkAware.withValue(
+            linkAware.withServiceName(linkAware.blank(), "LinkedIn"),
+            "linkedin.com/in/alice"
+        )
+        assertEquals(
+            OnlineService(service = "LinkedIn", uri = "linkedin.com/in/alice"),
+            typedFirst
+        )
+        assertNull(typedFirst.user)
+
+        val serviceFirst = linkAware.withServiceName(
+            linkAware.withValue(linkAware.blank(), "linkedin.com/in/alice"),
+            "LinkedIn"
+        )
+        assertEquals(
+            OnlineService(service = "LinkedIn", uri = "linkedin.com/in/alice"),
+            serviceFirst
+        )
+        assertNull(serviceFirst.user)
+    }
+
+    @Test
+    fun `a dotted handle without a path stays in user for a configured type`() {
+        val row = linkAware.withValue(
+            linkAware.withServiceName(linkAware.blank(), "BlueSky"),
+            "alice.bsky.social"
+        )
+        assertEquals(
+            OnlineService(service = "BlueSky", user = "alice.bsky.social"),
+            row
+        )
+        assertNull(row.uri)
+    }
+
+    @Test
+    fun `editing a legacy uri handle to a new bare handle moves it to user`() {
+        val oldRow = OnlineService(service = "Instagram", uri = "alice")
+        assertEquals(
+            OnlineService(service = "Instagram", user = "bob"),
+            linkAware.withValue(oldRow, "bob")
+        )
+    }
+
+    @Test
+    fun `replacing a url keeps a sibling user from a web row`() {
+        val row = OnlineService(service = "X", uri = "https://x.com/alice", user = "alice")
+        assertEquals(
+            OnlineService(service = "X", uri = "https://x.com/bob", user = "alice"),
+            linkAware.withValue(row, "https://x.com/bob")
+        )
+        assertEquals(
+            OnlineService(service = "X", uri = "x.com/bob", user = "alice"),
+            linkAware.withValue(row, "x.com/bob")
+        )
+    }
+
+    @Test
+    fun `clearing the value clears both uri and user`() {
+        val row = OnlineService(service = "X", uri = "https://x.com/alice", user = "alice")
+        assertEquals(
+            OnlineService(service = "X", uri = null, user = null),
+            linkAware.withValue(row, "")
+        )
+    }
+
+    @Test
+    fun `withServiceName moves only a blank-user bare legacy handle on a matching type`() {
+        // A bare handle in uri moves when the chosen service matches a configured type.
+        assertEquals(
+            OnlineService(service = "Instagram", user = "@alice"),
+            linkAware.withServiceName(OnlineService(uri = "@alice"), "Instagram")
+        )
+        // A row that already has a URL never moves.
+        assertEquals(
+            OnlineService(service = "Instagram", uri = "https://instagram.com/alice"),
+            linkAware.withServiceName(
+                OnlineService(uri = "https://instagram.com/alice"),
+                "Instagram"
+            )
+        )
+        // A scheme-less URL is a link, not a handle, and stays in uri.
+        assertEquals(
+            OnlineService(service = "LinkedIn", uri = "linkedin.com/in/alice"),
+            linkAware.withServiceName(
+                OnlineService(uri = "linkedin.com/in/alice"),
+                "LinkedIn"
+            )
+        )
+        // A user already present means there is no legacy handle to rescue.
+        assertEquals(
+            OnlineService(service = "Instagram", uri = "alice", user = "bob"),
+            linkAware.withServiceName(
+                OnlineService(uri = "alice", user = "bob"),
+                "Instagram"
+            )
+        )
+    }
+
+    @Test
+    fun `with no types loaded the link aware spec behaves like the existing spec`() {
+        val noTypes = LinkAwareOnlineServiceSpec(emptyList())
+        val legacyUser = OnlineService(service = "Instagram", user = "alice")
+        assertEquals(
+            OnlineServiceSpec.value(legacyUser),
+            noTypes.value(legacyUser)
+        )
+        // Today's OnlineServiceSpec moves a user-only row to uri on edit.
+        assertEquals(
+            OnlineServiceSpec.withValue(legacyUser, "bob"),
+            noTypes.withValue(legacyUser, "bob")
+        )
+        // And choosing a service never moves a legacy uri handle without a configured type.
+        val legacyUri = OnlineService(uri = "alice")
+        assertEquals(
+            OnlineService(service = "Instagram", uri = "alice"),
+            noTypes.withServiceName(legacyUri, "Instagram")
+        )
+        // A brand-new row's bare handle still goes to uri, as before.
+        assertEquals(
+            OnlineServiceSpec.withValue(OnlineService(), "alice"),
+            noTypes.withValue(OnlineService(), "alice")
+        )
+        // Clearing a row that carries both a URL and a username follows the old spec exactly.
+        val bothFields = OnlineService(
+            service = "Instagram",
+            uri = "https://instagram.com/alice",
+            user = "alice"
+        )
+        assertEquals(
+            OnlineService(service = "Instagram", uri = "", user = "alice"),
+            noTypes.withValue(bothFields, "")
+        )
+        assertEquals(
+            OnlineServiceSpec.withValue(bothFields, ""),
+            noTypes.withValue(bothFields, "")
+        )
+        assertEquals(
+            OnlineServiceSpec.withValue(bothFields, "https://instagram.com/bob"),
+            noTypes.withValue(bothFields, "https://instagram.com/bob")
+        )
+        // Clearing a URL must not make a hidden username reappear in the editor.
+        assertEquals("", noTypes.value(noTypes.withValue(bothFields, "")))
+    }
+
+    @Test
+    fun `link aware spec delegates the rest of the editor contract`() {
+        val loaded = OnlineService(
+            id = "s1",
+            service = "Instagram",
+            user = "alice",
+            contexts = listOf("work"),
+            pref = 1,
+            label = "custom"
+        )
+        assertEquals(OnlineServiceSpec.type(loaded), linkAware.type(loaded))
+        assertEquals(
+            OnlineServiceSpec.withType(loaded, "home"),
+            linkAware.withType(loaded, "home")
+        )
+        assertEquals(OnlineServiceSpec.pref(loaded), linkAware.pref(loaded))
+        assertEquals(OnlineServiceSpec.withPref(loaded, 2), linkAware.withPref(loaded, 2))
+        assertEquals(OnlineServiceSpec.blank(), linkAware.blank())
+        assertEquals(OnlineServiceSpec.typeOptions, linkAware.typeOptions)
+        assertEquals(OnlineServiceSpec.keyboardType, linkAware.keyboardType)
+        assertEquals(OnlineServiceSpec.itemLabel, linkAware.itemLabel)
+        assertEquals(OnlineServiceSpec.supportsPref, linkAware.supportsPref)
+        assertEquals(OnlineServiceSpec.supportsService, linkAware.supportsService)
+        assertEquals(OnlineServiceSpec.serviceName(loaded), linkAware.serviceName(loaded))
+        assertEquals(R.string.contact_online_service_handle_or_url, linkAware.valueLabel)
+        assertEquals(R.string.contact_example_online_service_handle, linkAware.valueExample)
     }
 }

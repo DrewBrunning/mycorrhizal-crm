@@ -37,13 +37,14 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { getCurrentUser } from './api/admin';
 import { type BulkAction, runBulkOperation } from './api/bulkOperations';
 import { type Contact, favoriteContact, unfavoriteContact } from './api/contacts';
 import { type FieldDefinition, getFieldDefinitions } from './api/fieldDefinitions';
+import type { SavedContactView } from './api/savedViews';
 import { APP_BAR_HEIGHT, APP_BAR_HEIGHT_VAR } from './appBarHeight';
 import { getCachedSelfContactVCardUID } from './auth';
 import AddContactDialog from './components/AddContactDialog';
@@ -57,6 +58,7 @@ import MergeContactsDialog from './components/MergeContactsDialog';
 import PageHeader from './components/PageHeader';
 import PeopleViewSwitcher from './components/PeopleViewSwitcher';
 import ReviewDuplicatesDialog from './components/ReviewDuplicatesDialog';
+import SavedViewsBar from './components/SavedViewsBar';
 import SearchNotesActivities from './components/SearchNotesActivities';
 import Surface from './components/Surface';
 import { type ContactFieldKey, resolveEnabledFields } from './contactFields';
@@ -335,6 +337,35 @@ export default function ContactsPage() {
       },
       { replace: true },
     );
+  };
+
+  // Issue #3835: applying a saved view replaces every filter, including the
+  // ones it leaves empty, and returns to page one. One transition, so the
+  // state-owned and URL-owned filters change together and cause one request.
+  // The search draft follows too, or a half-typed term would overwrite it.
+  const applySavedView = (view: SavedContactView) => {
+    ownWriteRef.current = view.search;
+    startTransition(() => {
+      setSearchInput(view.search);
+      setSelectedCircle(view.circle_name ?? '');
+      setShowArchived(view.include_archived);
+      setSearchParams(
+        (prev) => {
+          const nextParams = new URLSearchParams(prev);
+          if (view.search) nextParams.set('search', view.search);
+          else nextParams.delete('search');
+          if (view.favorites) nextParams.set('favorites', 'true');
+          else nextParams.delete('favorites');
+          if (view.has_contact_info) nextParams.set('has_contact_info', 'true');
+          else nextParams.delete('has_contact_info');
+          nextParams.set('sort', view.sort);
+          nextParams.set('order', view.order);
+          nextParams.delete('page');
+          return nextParams;
+        },
+        { replace: true },
+      );
+    });
   };
 
   // #2188: the list asks the server for `limit` rows at `offset` (the sort's
@@ -676,6 +707,11 @@ export default function ContactsPage() {
           }}
         >
           <MenuItem value="">{t('contacts.allCircles')}</MenuItem>
+          {/* A saved view can select a circle before (or without) the circle
+              list loading; keep the value displayable. */}
+          {selectedCircle && !circles.some((c) => c.name === selectedCircle) && (
+            <MenuItem value={selectedCircle}>{selectedCircle}</MenuItem>
+          )}
           {circles.map((c) => (
             <MenuItem key={c.id} value={c.name}>
               {c.name}
@@ -789,6 +825,21 @@ export default function ContactsPage() {
             )}
           </>
         }
+      />
+      {/* Issue #3835: saved views bar — below the People view switcher and
+          above the filters/list, per ADR 0050 §2. */}
+      <SavedViewsBar
+        filters={{
+          search: searchQuery,
+          circleName: selectedCircle,
+          favorites: showFavorites,
+          hasContactInfo,
+          includeArchived: showArchived,
+          sort,
+          order,
+        }}
+        circles={circles}
+        onApply={applySavedView}
       />
       {/* T111: search, filters and bulk actions are pinned above the scrolling
           list. The sticky offset clears the fixed AppBar (the shared

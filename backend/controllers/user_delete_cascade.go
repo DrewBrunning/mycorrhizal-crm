@@ -382,6 +382,12 @@ func deleteUserCascade(tx *gorm.DB, userID uint) error {
 		return err
 	}
 
+	// Saved contact-list views (issue #3835 — hard, including soft-deleted
+	// rows: the account is gone)
+	if err := tx.Unscoped().Where("user_id = ?", userID).Delete(&models.SavedContactView{}).Error; err != nil {
+		return err
+	}
+
 	// T93: duplicate-pair dismissal memory (hard, edge/join-shaped — account
 	// gone, no tombstoning needed)
 	if err := tx.Where("user_id = ?", userID).Delete(&models.DismissedDuplicatePair{}).Error; err != nil {

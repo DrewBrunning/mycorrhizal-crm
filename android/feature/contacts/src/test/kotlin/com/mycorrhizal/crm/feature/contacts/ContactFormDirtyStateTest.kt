@@ -7,6 +7,7 @@ import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.CircleRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
+import com.mycorrhizal.crm.domain.repository.LinkFieldTypeRepository
 import com.mycorrhizal.crm.domain.repository.MapRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.domain.repository.TagRepository
@@ -40,6 +41,7 @@ class ContactFormDirtyStateTest {
     private val tagRepository = mockk<TagRepository>()
     private val authRepository = mockk<AuthRepository>()
     private val mapRepository = mockk<MapRepository>()
+    private val linkFieldTypeRepository = mockk<LinkFieldTypeRepository>()
     private val activeProfile = MutableStateFlow<ServerProfile?>(
         ServerProfile("r1", ServerProfileKind.Remote("https://home.example"), "Home")
     )
@@ -54,12 +56,15 @@ class ContactFormDirtyStateTest {
         coEvery { tagRepository.tagsForContact(any()) } returns Result.success(emptyList())
         every { authRepository.observeSession() } returns flowOf(SessionState())
         coEvery { authRepository.getFavoriteCountries() } returns Result.success(listOf("NZ", "JP"))
+        coEvery { linkFieldTypeRepository.list() } returns Result.success(emptyList())
+        every { linkFieldTypeRepository.observe() } returns flowOf(emptyList())
         return ContactFormViewModel(
             contactRepository,
             circleRepository,
             tagRepository,
             authRepository,
             mapRepository,
+            linkFieldTypeRepository,
             sessionManager,
             if (id == null) SavedStateHandle() else SavedStateHandle(mapOf("contactId" to id))
         )

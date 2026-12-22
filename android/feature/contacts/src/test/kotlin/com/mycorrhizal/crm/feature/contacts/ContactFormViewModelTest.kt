@@ -6,6 +6,7 @@ import com.mycorrhizal.crm.domain.profile.ServerProfile
 import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.CircleRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
+import com.mycorrhizal.crm.domain.repository.LinkFieldTypeRepository
 import com.mycorrhizal.crm.domain.repository.TagRepository
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressComponent
@@ -19,6 +20,7 @@ import com.mycorrhizal.crm.model.network.Email
 import com.mycorrhizal.crm.model.network.EntryPeriod
 import com.mycorrhizal.crm.model.network.GeocodeDraftRequest
 import com.mycorrhizal.crm.model.network.GeocodeDraftResponse
+import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.Name
 import com.mycorrhizal.crm.model.network.Nickname
 import com.mycorrhizal.crm.model.network.OnlineService
@@ -36,6 +38,7 @@ import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.CONTACT_TYPE_OPTIONS
 import com.mycorrhizal.crm.ui.components.CONTEXT_OPTIONS
 import com.mycorrhizal.crm.ui.components.EmailSpec
+import com.mycorrhizal.crm.ui.components.LinkAwareOnlineServiceSpec
 import com.mycorrhizal.crm.ui.components.LinkSpec
 import com.mycorrhizal.crm.ui.components.OnlineServiceSpec
 import com.mycorrhizal.crm.ui.components.PERSONAL_INFO_KIND_OPTIONS
@@ -63,6 +66,7 @@ class ContactFormViewModelTest {
     private val tagRepository = mockk<TagRepository>()
     private val authRepository = mockk<com.mycorrhizal.crm.domain.repository.AuthRepository>()
     private val mapRepository = mockk<com.mycorrhizal.crm.domain.repository.MapRepository>()
+    private val linkFieldTypeRepository = mockk<LinkFieldTypeRepository>()
     private val activeProfile = kotlinx.coroutines.flow.MutableStateFlow<ServerProfile?>(
         ServerProfile("r1", ServerProfileKind.Remote("https://home.example"), "Home")
     )
@@ -85,12 +89,16 @@ class ContactFormViewModelTest {
             com.mycorrhizal.crm.domain.repository.SessionState()
         )
         coEvery { authRepository.getFavoriteCountries() } returns Result.success(listOf("NZ", "JP"))
+        coEvery { linkFieldTypeRepository.list() } returns Result.success(emptyList())
+        io.mockk.every { linkFieldTypeRepository.observe() } returns
+            kotlinx.coroutines.flow.flowOf(emptyList())
         return ContactFormViewModel(
             contactRepository,
             circleRepository,
             tagRepository,
             authRepository,
             mapRepository,
+            linkFieldTypeRepository,
             sessionManager,
             if (id == null) SavedStateHandle() else SavedStateHandle(mapOf("contactId" to id))
         )
@@ -2791,6 +2799,277 @@ class ContactFormViewModelTest {
                             ) == true
                         } &&
                         input.card?.addresses?.map { it.id } == listOf("a1")
+                },
+                any()
+            )
+        }
+    }
+
+    // --- Issue #3874: link-type service suggestions -------------------------
+
+    private val configuredLinkTypes = listOf(
+        LinkFieldType(
+            id = "signal",
+            name = "Signal",
+            protocol = "https://signal.me/#p/{value}",
+            category = "messaging",
+            position = 1
+        ),
+        LinkFieldType(
+            id = "instagram",
+            name = "Instagram",
+            protocol = "https://instagram.com/{value}",
+            category = "social",
+            position = 2
+        ),
+        LinkFieldType(
+            id = "other",
+            name = "Other service",
+            protocol = "https://example.com/{value}",
+            category = "other",
+            position = 3
+        )
+    )
+
+    @Test
+    fun `link types load once and split messaging suggestions from all suggestions`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val vm = createViewModel()
+        coEvery { linkFieldTypeRepository.list() } returns Result.success(configuredLinkTypes)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(configuredLinkTypes, state.linkFieldTypes)
+        assertEquals(listOf("Signal"), state.serviceSuggestionsMessaging)
+        assertEquals(
+            listOf("Signal", "Instagram", "Other service"),
+            state.serviceSuggestionsAll
+        )
+        coVerify(exactly = 1) { linkFieldTypeRepository.list() }
+    }
+
+    @Test
+    fun `a failed link-type load leaves suggestion lists empty without an error`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val vm = createViewModel()
+        coEvery { linkFieldTypeRepository.list() } returns
+            Result.failure(RuntimeException("offline"))
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertTrue(state.linkFieldTypes.isEmpty())
+        assertTrue(state.serviceSuggestionsMessaging.isEmpty())
+        assertTrue(state.serviceSuggestionsAll.isEmpty())
+        assertNull(state.error)
+        assertNull(state.errorRes)
+    }
+
+    @Test
+    fun `an empty link-type list leaves suggestion lists empty without an error`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val vm = createViewModel()
+        coEvery { linkFieldTypeRepository.list() } returns Result.success(emptyList())
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertTrue(state.linkFieldTypes.isEmpty())
+        assertTrue(state.serviceSuggestionsMessaging.isEmpty())
+        assertTrue(state.serviceSuggestionsAll.isEmpty())
+        assertNull(state.error)
+        assertNull(state.errorRes)
+    }
+
+    @Test
+    fun `saving an online service keeps the picked service name and stores no type id`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val created = ContactRecordResponse(id = 9, card = Card(name = Name(full = "Carol King")))
+        coEvery { contactRepository.createContact(any()) } returns Result.success(created)
+        val vm = createViewModel()
+        coEvery { linkFieldTypeRepository.list() } returns Result.success(configuredLinkTypes)
+        advanceUntilIdle()
+
+        vm.onGivenNameChange("Carol")
+        vm.onSocialChange(listOf(OnlineService(service = "Instagram", uri = "alice")))
+        vm.save()
+        advanceUntilIdle()
+
+        coVerify {
+            contactRepository.createContact(
+                match<ContactRecordInput> { input ->
+                    input.card?.socialProfiles?.single() ==
+                        OnlineService(service = "Instagram", uri = "alice")
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `cached link types from observe are available before the network refresh fails`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = createViewModel()
+            io.mockk.every { linkFieldTypeRepository.observe() } returns
+                kotlinx.coroutines.flow.flowOf(configuredLinkTypes)
+            coEvery { linkFieldTypeRepository.list() } returns
+                Result.failure(RuntimeException("offline"))
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(configuredLinkTypes, state.linkFieldTypes)
+            assertEquals(
+                listOf("Signal", "Instagram", "Other service"),
+                state.serviceSuggestionsAll
+            )
+            assertNull(state.error)
+            assertNull(state.errorRes)
+            coVerify(exactly = 1) { linkFieldTypeRepository.list() }
+
+            val spec = LinkAwareOnlineServiceSpec(state.linkFieldTypes)
+            val row = spec.withValue(spec.withServiceName(spec.blank(), "Instagram"), "alice")
+            assertEquals(OnlineService(service = "Instagram", user = "alice"), row)
+        }
+
+    @Test
+    fun `brief cache gaps from observe do not clear the loaded link types`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = createViewModel()
+            io.mockk.every { linkFieldTypeRepository.observe() } returns
+                kotlinx.coroutines.flow.flowOf(configuredLinkTypes, emptyList())
+            coEvery { linkFieldTypeRepository.list() } returns
+                Result.failure(RuntimeException("offline"))
+            advanceUntilIdle()
+
+            assertEquals(configuredLinkTypes, vm.uiState.value.linkFieldTypes)
+            assertEquals(
+                listOf("Signal", "Instagram", "Other service"),
+                vm.uiState.value.serviceSuggestionsAll
+            )
+        }
+
+    // --- Issue #3889: canonical online-service user storage -----------------
+
+    @Test
+    fun `picking the service then typing a handle saves service and user with no uri`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val created = ContactRecordResponse(id = 9, card = Card(name = Name(full = "Carol King")))
+        coEvery { contactRepository.createContact(any()) } returns Result.success(created)
+        val vm = createViewModel()
+        coEvery { linkFieldTypeRepository.list() } returns Result.success(configuredLinkTypes)
+        advanceUntilIdle()
+
+        val spec = LinkAwareOnlineServiceSpec(vm.uiState.value.linkFieldTypes)
+        val row = spec.withValue(spec.withServiceName(spec.blank(), "Instagram"), "alice")
+        vm.onGivenNameChange("Carol")
+        vm.onSocialChange(listOf(row))
+        vm.save()
+        advanceUntilIdle()
+
+        coVerify {
+            contactRepository.createContact(
+                match<ContactRecordInput> { input ->
+                    val social = input.card?.socialProfiles?.single()
+                    social == OnlineService(service = "Instagram", user = "alice") &&
+                        social.uri == null
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `an untouched legacy uri handle is shown and saved unchanged`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val legacy = OnlineService(id = "s1", service = "Instagram", uri = "alice")
+        val record = ContactRecordResponse(
+            id = 5,
+            uid = "u5",
+            card = Card(
+                name = Name(
+                    full = "Dana White",
+                    components = listOf(
+                        com.mycorrhizal.crm.model.network.NameComponent(
+                            kind = "given",
+                            value = "Dana"
+                        )
+                    )
+                ),
+                socialProfiles = listOf(legacy)
+            )
+        )
+        coEvery { contactRepository.getContact(5) } returns Result.success(record)
+        coEvery { contactRepository.updateContact(5, any(), any()) } returns Result.success(record)
+        val vm = createViewModel(5)
+        coEvery { linkFieldTypeRepository.list() } returns Result.success(configuredLinkTypes)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        val spec = LinkAwareOnlineServiceSpec(state.linkFieldTypes)
+        assertEquals("alice", spec.value(state.socialProfiles.single()))
+
+        vm.save()
+        advanceUntilIdle()
+
+        coVerify {
+            contactRepository.updateContact(
+                5,
+                match<ContactRecordInput> { input ->
+                    input.card?.socialProfiles?.single() == legacy
+                },
+                any()
+            )
+        }
+    }
+
+    @Test
+    fun `with no link types loaded editing rows keeps the pre-existing behaviour`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val legacy = OnlineService(id = "s1", service = "Instagram", user = "alice")
+        val record = ContactRecordResponse(
+            id = 5,
+            uid = "u5",
+            card = Card(
+                name = Name(
+                    full = "Dana White",
+                    components = listOf(
+                        com.mycorrhizal.crm.model.network.NameComponent(
+                            kind = "given",
+                            value = "Dana"
+                        )
+                    )
+                ),
+                socialProfiles = listOf(legacy)
+            )
+        )
+        coEvery { contactRepository.getContact(5) } returns Result.success(record)
+        coEvery { contactRepository.updateContact(5, any(), any()) } returns Result.success(record)
+        val vm = createViewModel(5)
+        coEvery { linkFieldTypeRepository.list() } returns
+            Result.failure(RuntimeException("offline"))
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertTrue(state.linkFieldTypes.isEmpty())
+        val spec = LinkAwareOnlineServiceSpec(state.linkFieldTypes)
+        val edited = spec.withValue(state.socialProfiles.single(), "bob")
+        assertEquals(
+            OnlineServiceSpec.withValue(legacy, "bob"),
+            edited
+        )
+
+        vm.onSocialChange(listOf(edited))
+        vm.save()
+        advanceUntilIdle()
+        coVerify {
+            contactRepository.updateContact(
+                5,
+                match<ContactRecordInput> { input ->
+                    input.card?.socialProfiles?.single() ==
+                        OnlineService(id = "s1", service = "Instagram", uri = "bob")
                 },
                 any()
             )

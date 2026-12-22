@@ -8772,6 +8772,133 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # --- Saved contact-list views (issue #3835) ---
+  /contact-views:
+    get:
+      summary: List saved contact-list views
+      operationId: listSavedContactViews
+      tags:
+        - Contacts
+      description: >
+        The authenticated user's named contact-list views (filters + sort),
+        ordered by name. Small per-user configuration list, not paginated.
+      responses:
+        "200":
+          description: The user's saved views.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contact_views]
+                properties:
+                  contact_views:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SavedContactView"
+    post:
+      summary: Create a saved contact-list view
+      operationId: createSavedContactView
+      tags:
+        - Contacts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedContactViewInput"
+      responses:
+        "201":
+          description: Saved view created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, contact_view]
+                properties:
+                  message: { type: string, example: "Saved view created" }
+                  contact_view:
+                    $ref: "#/components/schemas/SavedContactView"
+        "400":
+          description: >
+            Validation failed, or circle_id is not one of the caller's circles
+            (reason_code circle_not_found).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >
+            The caller already has a saved view with this name (compared
+            case-insensitively, surrounding whitespace ignored). reason_code is
+            contact_saved_view_already_exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /contact-views/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      summary: Rename a saved contact-list view
+      operationId: renameSavedContactView
+      tags:
+        - Contacts
+      description: >
+        Changes the name only, so a view whose circle no longer exists can still
+        be renamed. Other properties are ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedContactViewRenameInput"
+      responses:
+        "200":
+          description: The renamed saved view (raw, not wrapped).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedContactView"
+        "400":
+          description: Validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Saved view not found (or not owned by the caller).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Another saved view of the caller already has this name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: Delete a saved contact-list view
+      operationId: deleteSavedContactView
+      tags:
+        - Contacts
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "404":
+          description: Saved view not found (or not owned by the caller).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   # --- Households ---
   /households:
     get:
@@ -22207,6 +22334,49 @@ components:
           minItems: 1
           items: { type: string, format: uuid }
           description: The caller's full set of LinkFieldType IDs in the desired display order.
+
+    # --- Saved contact-list views (issue #3835) ---
+    SavedContactView:
+      type: object
+      description: >
+        A named, per-user combination of contact-list filters and sort order.
+        Stored server-side so it follows the user across devices.
+      required: [id, created_at, updated_at, name, search, circle_id, circle_name, favorites, has_contact_info, include_archived, sort, order]
+      properties:
+        id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        name: { type: string }
+        search: { type: string }
+        circle_id: { type: string, format: uuid, nullable: true }
+        circle_name:
+          type: string
+          nullable: true
+          description: >
+            Current name of the circle in circle_id. Null when the view has no
+            circle or the circle no longer exists.
+        favorites: { type: boolean }
+        has_contact_info: { type: boolean }
+        include_archived: { type: boolean }
+        sort: { type: string, enum: [name, updated_at] }
+        order: { type: string, enum: [asc, desc] }
+    SavedContactViewInput:
+      type: object
+      required: [name, sort, order]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        search: { type: string, maxLength: 256 }
+        circle_id: { type: string, maxLength: 64, nullable: true }
+        favorites: { type: boolean }
+        has_contact_info: { type: boolean }
+        include_archived: { type: boolean }
+        sort: { type: string, enum: [name, updated_at] }
+        order: { type: string, enum: [asc, desc] }
+    SavedContactViewRenameInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
 
     # --- Conversation agenda (T21) ---
     ConversationAgenda:

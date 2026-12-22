@@ -365,7 +365,8 @@ func TestMigrationLinkFieldTypeGamingDefaults_DownPreservesUserEdits(t *testing.
 	require.NoError(t, err)
 	require.NoError(t, sqlDB.Close())
 
-	require.NoError(t, MigrateDown(dbPath))
+	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
+	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
 	version, dirty, ok, err := MigrationVersion(dbPath)
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -415,7 +416,8 @@ func TestMigrationLinkFieldTypeGamingDefaults_UpDownUpRoundTrip(t *testing.T) {
 	require.Len(t, firstUp, 23)
 	require.NoError(t, sqlDB.Close())
 
-	require.NoError(t, MigrateDown(dbPath))
+	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
+	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
 	sqlDB = openGamingLinkTypeDB(t, dbPath)
 	afterDown := queryGamingLinkTypeRows(t, sqlDB, userID, "position")
 	assert.Equal(t, before, afterDown, "down must restore the pre-up rows exactly")

@@ -100,6 +100,7 @@ unleash:
         - ^reminder_clock\.go$
         - ^reminder_controller\.go$
         - ^request_context\.go$
+        - ^saved_contact_view_controller\.go$
         - ^seafile_controller\.go$
         - ^search_controller\.go$
         - ^second_factor_proof\.go$

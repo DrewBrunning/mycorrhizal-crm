@@ -368,6 +368,7 @@
     <string name="contact_value_n">Waarde %1$d</string>
     <string name="contact_phone_number">Telefoonnummer</string>
     <string name="contact_online_service_value">Adres / URL</string>
+    <string name="contact_online_service_handle_or_url">Gebruikersnaam of URL</string>
     <string name="contact_title_or_role">Titel of rol</string>
     <string name="contact_personal_info_value">Expertise / hobby / interesse</string>
     <string name="contact_url">URL</string>
@@ -388,6 +389,7 @@
     <string name="contact_example_phone">+31 6 1234 5678</string>
     <string name="contact_phone_format_hint">Internationaal formaat aanbevolen.</string>
     <string name="contact_example_online_service">https://… of gebruiker@server</string>
+    <string name="contact_example_online_service_handle">@alice of https://…</string>
     <string name="contact_example_url">https://voorbeeld.nl</string>
     <string name="contact_example_language_tag">nl-NL</string>
     <string name="contact_example_languages">nl, en-US, nl-BE</string>
@@ -3218,6 +3220,8 @@
     <string name="error_reason_calendar_subscription_not_found">Agenda-abonnement niet gevonden</string>
     <string name="error_reason_circle_not_found">Kring niet gevonden</string>
     <string name="error_reason_circle_already_exists">Er bestaat al een kring met deze naam</string>
+    <string name="error_reason_contact_saved_view_not_found">Opgeslagen weergave niet gevonden</string>
+    <string name="error_reason_contact_saved_view_already_exists">Er bestaat al een opgeslagen weergave met deze naam</string>
     <string name="error_reason_circle_membership_not_found">Kringlidmaatschap niet gevonden</string>
     <string name="error_reason_circle_membership_already_exists">Kringlidmaatschap bestaat al</string>
     <string name="error_reason_contact_not_found">Contact niet gevonden</string>

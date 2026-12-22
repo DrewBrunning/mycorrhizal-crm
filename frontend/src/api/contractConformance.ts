@@ -199,6 +199,7 @@ import type {
   RelationshipEdgeStatus,
 } from './relationshipEdges';
 import type { Reminder, ReminderCompletion } from './reminders';
+import type { SavedContactView } from './savedViews';
 import type {
   SearchActivityHit,
   SearchContactHit,
@@ -563,6 +564,7 @@ export type Conformance = [
   NoDrift<ResponseDrift<DeliberateException<LifeEvent, 'type'>, S.LifeEvent>>,
   NoDrift<ResponseDrift<LifeEventSuggestion, S.LifeEventSuggestion>>,
   NoDrift<ResponseDrift<Circle, S.Circle>>,
+  NoDrift<ResponseDrift<SavedContactView, S.SavedContactView>>,
   // Standing shares (ADR 0042, issue #2292). Partial<> on purpose: the spec's
   // share-grant schemas carry no `required:` list (adding one is a MAINT-02
   // "became required" baseline break), but every field below is emitted without

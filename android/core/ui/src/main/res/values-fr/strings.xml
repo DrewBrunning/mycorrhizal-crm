@@ -428,6 +428,7 @@
          ajouter/supprimer pour les éditeurs à valeurs multiples. -->
     <string name="contact_phone_number">Numéro de téléphone</string>
     <string name="contact_online_service_value">Adresse / URL</string>
+    <string name="contact_online_service_handle_or_url">Pseudo ou URL</string>
     <string name="contact_title_or_role">Poste ou rôle</string>
     <string name="contact_personal_info_value">Compétence / loisir / centre d\'intérêt</string>
     <string name="contact_url">URL</string>
@@ -448,6 +449,7 @@
     <string name="contact_example_phone">+1 555 123 4567</string>
     <string name="contact_phone_format_hint">Format international recommandé.</string>
     <string name="contact_example_online_service">https://… ou user@server</string>
+    <string name="contact_example_online_service_handle">@alice ou https://…</string>
     <string name="contact_example_url">https://example.com</string>
     <string name="contact_example_language_tag">de-AT</string>
     <string name="contact_example_languages">de, en-US, de-AT</string>
@@ -3558,6 +3560,8 @@
     <string name="error_reason_calendar_subscription_not_found">Abonnement au calendrier introuvable</string>
     <string name="error_reason_circle_not_found">Cercle introuvable</string>
     <string name="error_reason_circle_already_exists">Un cercle portant ce nom existe déjà</string>
+    <string name="error_reason_contact_saved_view_not_found">Vue enregistrée introuvable</string>
+    <string name="error_reason_contact_saved_view_already_exists">Une vue enregistrée portant ce nom existe déjà</string>
     <string name="error_reason_circle_membership_not_found">Appartenance au cercle introuvable</string>
     <string name="error_reason_circle_membership_already_exists">Une appartenance au cercle existe déjà</string>
     <string name="error_reason_contact_not_found">Contact introuvable</string>

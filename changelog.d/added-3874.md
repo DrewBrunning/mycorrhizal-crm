@@ -1,0 +1,1 @@
+- **Contact form suggests configured link types** ([#3874](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3874)): the Service field on social profiles and other online services offers your configured services, so names match and links resolve.

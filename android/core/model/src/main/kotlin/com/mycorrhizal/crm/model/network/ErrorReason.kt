@@ -119,6 +119,8 @@ object ErrorReasonCode {
     const val CALENDAR_SUBSCRIPTION_NOT_FOUND = "calendar_subscription_not_found"
     const val CIRCLE_NOT_FOUND = "circle_not_found"
     const val CIRCLE_ALREADY_EXISTS = "circle_already_exists"
+    const val CONTACT_SAVED_VIEW_NOT_FOUND = "contact_saved_view_not_found"
+    const val CONTACT_SAVED_VIEW_ALREADY_EXISTS = "contact_saved_view_already_exists"
     const val CIRCLE_MEMBERSHIP_NOT_FOUND = "circle_membership_not_found"
     const val CIRCLE_MEMBERSHIP_ALREADY_EXISTS = "circle_membership_already_exists"
     const val CONTACT_NOT_FOUND = "contact_not_found"

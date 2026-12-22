@@ -102,6 +102,7 @@ unleash:
         - ^relationship_type_registry\.go$
         - ^reminder\.go$
         - ^revision_cas\.go$
+        - ^saved_contact_view\.go$
         - ^seafile_config\.go$
         - ^session\.go$
         - ^share_grant\.go$

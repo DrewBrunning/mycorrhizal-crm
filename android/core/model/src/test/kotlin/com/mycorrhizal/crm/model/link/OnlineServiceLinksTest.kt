@@ -186,4 +186,20 @@ class OnlineServiceLinksTest {
         assertFalse(OnlineServiceLinks.isSafeUrl("vbscript:msgbox(1)"))
         assertFalse(OnlineServiceLinks.isSafeUrl("file:///etc/passwd"))
     }
+
+    @Test
+    fun `absolute and scheme-less url checks share the storage classifier rules`() {
+        assertTrue(OnlineServiceLinks.isAbsoluteUri("https://x.com/alice"))
+        assertTrue(OnlineServiceLinks.isAbsoluteUri("mailto:alice@example.com"))
+        assertFalse(OnlineServiceLinks.isAbsoluteUri("linkedin.com/in/alice"))
+        assertFalse(OnlineServiceLinks.isAbsoluteUri("   "))
+
+        assertTrue(OnlineServiceLinks.isSchemelessUrl("linkedin.com/in/alice"))
+        assertTrue(OnlineServiceLinks.isSchemelessUrl("  example.com/a  "))
+        assertFalse(OnlineServiceLinks.isSchemelessUrl("alice.bsky.social"))
+        assertFalse(OnlineServiceLinks.isSchemelessUrl("example.com"))
+        assertFalse(OnlineServiceLinks.isSchemelessUrl("example.com/"))
+        assertFalse(OnlineServiceLinks.isSchemelessUrl("@example.com/a"))
+        assertFalse(OnlineServiceLinks.isSchemelessUrl("example.com/a b"))
+    }
 }
