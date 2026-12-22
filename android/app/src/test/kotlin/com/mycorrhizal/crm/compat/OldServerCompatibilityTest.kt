@@ -54,7 +54,6 @@ import io.mockk.mockk
 import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -153,10 +152,16 @@ class OldServerCompatibilityTest {
             DefaultServerCapabilitiesStore(),
             mockk<LocalServerHost>(relaxed = true)
         )
-        val resolved = runBlocking {
-            withTimeout(RESOLVE_TIMEOUT_MS) { viewModel.serverVersion.filterNotNull().first() }
+        // The capabilities are published after the version, so wait for the set that belongs to
+        // this server rather than reading whatever is there once the version appears.
+        val capabilities = runBlocking {
+            withTimeout(RESOLVE_TIMEOUT_MS) {
+                viewModel.serverCapabilities.first {
+                    it.serverVersion == AppVersion.parse(version)
+                }
+            }
         }
-        return Resolved(resolved, viewModel.serverCapabilities.value)
+        return Resolved(viewModel.serverVersion.value, capabilities)
     }
 
     private fun setContent(resolved: Resolved, content: @Composable () -> Unit) {
@@ -370,7 +375,9 @@ class OldServerCompatibilityTest {
             val store = DefaultServerCapabilitiesStore().apply { record(resolved.capabilities) }
             val api = mockk<ApiClient>()
             val dao = mockk<CachedOccasionEventDao>(relaxed = true)
-            coEvery { api.listOccasionEvents(includeAttendees = false) } returns Result.success(
+            coEvery {
+                api.listOccasionEvents(includeAttendees = false, any(), any())
+            } returns Result.success(
                 OccasionEventsResponse(occasionEvents = emptyList())
             )
             val repository = OccasionEventRepositoryImpl(
@@ -382,7 +389,7 @@ class OldServerCompatibilityTest {
 
             assertTrue(repository.list().isSuccess)
 
-            coVerify(exactly = 1) { api.listOccasionEvents(includeAttendees = false) }
-            coVerify(exactly = 0) { api.listOccasionEvents(includeAttendees = true) }
+            coVerify(exactly = 1) { api.listOccasionEvents(includeAttendees = false, any(), any()) }
+            coVerify(exactly = 0) { api.listOccasionEvents(includeAttendees = true, any(), any()) }
         }
 }
