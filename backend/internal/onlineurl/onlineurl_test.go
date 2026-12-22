@@ -49,6 +49,29 @@ func TestIsVerbatimSchemeAddress(t *testing.T) {
 	}
 }
 
+func TestIsSchemelessURL(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		raw  string
+		want bool
+	}{
+		{"instagram.com/100%real", true},
+		{"  example.com/a  ", true},
+		{"instagram.com/a\x01b", true},
+		{"example.com", false},
+		{"example.com/", false},
+		{"example.com/a b", false},
+		{"alice.bsky.social", false},
+		{"https://example.com/a", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		if got := IsSchemelessURL(tc.raw); got != tc.want {
+			t.Errorf("IsSchemelessURL(%q) = %v, want %v", tc.raw, got, tc.want)
+		}
+	}
+}
+
 func TestNormalizeSchemelessURL(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -66,6 +89,9 @@ func TestNormalizeSchemelessURL(t *testing.T) {
 		{"alice.bsky.social", "", false},
 		{"https://example.com/a", "", false},
 		{"", "", false},
+		{"instagram.com/100%real", "https://instagram.com/100%25real", true},
+		{"instagram.com/a%20b", "https://instagram.com/a%20b", true},
+		{"instagram.com/a%", "https://instagram.com/a%25", true},
 	}
 	for _, tc := range cases {
 		got, ok := NormalizeSchemelessURL(tc.raw)

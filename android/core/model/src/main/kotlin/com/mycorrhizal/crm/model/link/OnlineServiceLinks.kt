@@ -31,6 +31,9 @@ object OnlineServiceLinks {
             """\.[A-Za-z]{2,}/\S+$"""
     )
 
+    // Issue #3961: a '%' not followed by two hex digits is a literal percent.
+    private val STRAY_PERCENT = Regex("%(?![0-9A-Fa-f]{2})")
+
     private const val VALUE_PLACEHOLDER = "{value}"
     private const val AT_VALUE_PLACEHOLDER = "@{value}"
     private const val HEX = "0123456789ABCDEF"
@@ -89,7 +92,7 @@ object OnlineServiceLinks {
 
         val trimmedUri = uri?.trim().orEmpty()
         if (isSchemelessUrl(trimmedUri)) {
-            val candidate = "https://$trimmedUri"
+            val candidate = "https://" + trimmedUri.replace(STRAY_PERCENT, "%25")
             return if (isAbsoluteSafeUri(candidate)) candidate else null
         }
         if (trimmedUri.isNotEmpty() && !service.user.isNullOrBlank()) return null

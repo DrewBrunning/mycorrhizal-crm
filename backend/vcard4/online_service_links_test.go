@@ -403,3 +403,139 @@ func TestExport_BlockedSchemeWithUsernameNeverLeaksURIV4(t *testing.T) {
 		})
 	}
 }
+
+func TestRoundTrip_SchemelessURLWithStrayPercentV4(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{Service: "Instagram", URI: "instagram.com/100%real"}},
+	}}
+	out, diags := exportV4(t, rec)
+	if got := linkUnresolvedDiags(diags); len(got) != 0 {
+		t.Fatalf("scheme-less URL must not warn: %+v", got)
+	}
+	roundTripped, _, err := Adapter{}.Import(out)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if len(roundTripped.Card.SocialProfiles) != 1 {
+		t.Fatalf("SocialProfiles = %+v, want 1\n%s", roundTripped.Card.SocialProfiles, out)
+	}
+	got := roundTripped.Card.SocialProfiles[0]
+	if got.URI != "https://instagram.com/100%25real" || got.User != "" || got.Service != "Instagram" {
+		t.Errorf("row = %+v, want URI https://instagram.com/100%%25real, empty user, service Instagram", got)
+	}
+}
+
+func TestRoundTrip_UnrepresentableUsernameKeepsUsernameAndDropsURIV4(t *testing.T) {
+	t.Parallel()
+	usernames := []string{"al\"ice", "a,b:c", "a,b", "a\nb"}
+	for _, collection := range []string{"social", "impp"} {
+		for _, username := range usernames {
+			t.Run(collection+"/"+username, func(t *testing.T) {
+				rec := &contactmodel.Record{Card: contactmodel.Card{}}
+				row := contactmodel.OnlineService{Service: "Instagram", URI: "foo bar", User: username}
+				if collection == "impp" {
+					rec.Card.ImppAddresses = []contactmodel.OnlineService{row}
+				} else {
+					rec.Card.SocialProfiles = []contactmodel.OnlineService{row}
+				}
+				out, diags := exportV4(t, rec)
+				roundTripped, _, err := Adapter{}.Import(out)
+				if err != nil {
+					t.Fatalf("Import: %v\n%s", err, out)
+				}
+				var got contactmodel.OnlineService
+				if collection == "impp" {
+					if len(roundTripped.Card.ImppAddresses) != 1 {
+						t.Fatalf("ImppAddresses = %+v, want 1", roundTripped.Card.ImppAddresses)
+					}
+					got = roundTripped.Card.ImppAddresses[0]
+				} else {
+					if len(roundTripped.Card.SocialProfiles) != 1 {
+						t.Fatalf("SocialProfiles = %+v, want 1", roundTripped.Card.SocialProfiles)
+					}
+					got = roundTripped.Card.SocialProfiles[0]
+				}
+				if got.User != username || got.URI != "" || got.Service != "Instagram" {
+					t.Errorf("row = %+v, want user %q, empty uri, service Instagram\n%s", got, username, out)
+				}
+				gotDiags := linkUnresolvedDiags(diags)
+				if len(gotDiags) != 1 {
+					t.Fatalf("warnings = %+v, want one", gotDiags)
+				}
+				wantMsg := `Instagram "foo bar" was not exported: vCard 4.0 cannot store it together with this username`
+				if gotDiags[0].Message != wantMsg {
+					t.Errorf("message = %q, want %q", gotDiags[0].Message, wantMsg)
+				}
+			})
+		}
+	}
+}
+
+func TestRoundTrip_RepresentableUsernameStillKeepsURIV4(t *testing.T) {
+	t.Parallel()
+	for _, collection := range []string{"social", "impp"} {
+		for _, username := range []string{"alice", "a:b", "a;b"} {
+			t.Run(collection+"/"+username, func(t *testing.T) {
+				rec := &contactmodel.Record{Card: contactmodel.Card{}}
+				row := contactmodel.OnlineService{Service: "Instagram", URI: "foo bar", User: username}
+				if collection == "impp" {
+					rec.Card.ImppAddresses = []contactmodel.OnlineService{row}
+				} else {
+					rec.Card.SocialProfiles = []contactmodel.OnlineService{row}
+				}
+				out, diags := exportV4(t, rec)
+				roundTripped, _, err := Adapter{}.Import(out)
+				if err != nil {
+					t.Fatalf("Import: %v\n%s", err, out)
+				}
+				var got contactmodel.OnlineService
+				if collection == "impp" {
+					if len(roundTripped.Card.ImppAddresses) != 1 {
+						t.Fatalf("ImppAddresses = %+v, want 1", roundTripped.Card.ImppAddresses)
+					}
+					got = roundTripped.Card.ImppAddresses[0]
+				} else {
+					if len(roundTripped.Card.SocialProfiles) != 1 {
+						t.Fatalf("SocialProfiles = %+v, want 1", roundTripped.Card.SocialProfiles)
+					}
+					got = roundTripped.Card.SocialProfiles[0]
+				}
+				if got.URI != "foo bar" || got.User != username || got.Service != "Instagram" {
+					t.Errorf("row = %+v, want uri foo bar, user %q, service Instagram\n%s", got, username, out)
+				}
+				gotDiags := linkUnresolvedDiags(diags)
+				if len(gotDiags) != 1 {
+					t.Fatalf("warnings = %+v, want one", gotDiags)
+				}
+				wantMsg := `Instagram "foo bar" has no usable link template; exported as plain text, other apps may ignore it`
+				if gotDiags[0].Message != wantMsg {
+					t.Errorf("message = %q, want %q", gotDiags[0].Message, wantMsg)
+				}
+			})
+		}
+	}
+}
+
+func TestExport_BlockedSchemeWithUnrepresentableUsernameNeverLeaksURIV4(t *testing.T) {
+	t.Parallel()
+	for _, collection := range []string{"social", "impp"} {
+		t.Run(collection, func(t *testing.T) {
+			rec := &contactmodel.Record{Card: contactmodel.Card{}}
+			row := contactmodel.OnlineService{Service: "Instagram", URI: "javascript:alert(1)", User: "a,b"}
+			if collection == "impp" {
+				rec.Card.ImppAddresses = []contactmodel.OnlineService{row}
+			} else {
+				rec.Card.SocialProfiles = []contactmodel.OnlineService{row}
+			}
+			out, diags := exportV4(t, rec)
+			combined := string(out)
+			for _, d := range diags {
+				combined += "\n" + d.Message
+			}
+			if strings.Contains(strings.ToLower(combined), "javascript") || strings.Contains(combined, "alert(1)") {
+				t.Fatalf("blocked-scheme URI leaked into output or diagnostics:\n%s\ndiags=%+v", out, diags)
+			}
+		})
+	}
+}

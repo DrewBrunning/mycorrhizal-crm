@@ -5,6 +5,8 @@ import (
 
 	"mycorrhizal/contactmodel"
 	"mycorrhizal/models"
+	"mycorrhizal/vcard3"
+	"mycorrhizal/vcard4"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -306,4 +308,129 @@ func TestMergeImportedContact_CSVInstantMessagingUnchanged(t *testing.T) {
 		{Type: "telegram", Value: "tg:@old"},
 		{Type: "telegram", Value: "tg:@new"},
 	}, existing.IMPPs)
+}
+
+func TestMergeImportedContact_SchemelessURIMatchesNormalizedExport(t *testing.T) {
+	cases := []struct {
+		name     string
+		existing contactmodel.OnlineService
+		incoming contactmodel.OnlineService
+		wantRows int
+		wantURI  string
+		wantUser string
+	}{
+		{
+			name:     "typed existing matches https export",
+			existing: contactmodel.OnlineService{Service: "Facebook", URI: "facebook.com/alice", User: "alice"},
+			incoming: contactmodel.OnlineService{Service: "Facebook", URI: "https://facebook.com/alice", User: "alice"},
+			wantRows: 1, wantURI: "facebook.com/alice", wantUser: "alice",
+		},
+		{
+			name:     "typed existing without username matches https export",
+			existing: contactmodel.OnlineService{Service: "Instagram", URI: "instagram.com/alice"},
+			incoming: contactmodel.OnlineService{Service: "Instagram", URI: "https://instagram.com/alice"},
+			wantRows: 1, wantURI: "instagram.com/alice",
+		},
+		{
+			name:     "https existing matches typed incoming",
+			existing: contactmodel.OnlineService{Service: "Instagram", URI: "https://instagram.com/alice"},
+			incoming: contactmodel.OnlineService{Service: "Instagram", URI: "instagram.com/alice"},
+			wantRows: 1, wantURI: "https://instagram.com/alice",
+		},
+		{
+			name:     "match fills missing username",
+			existing: contactmodel.OnlineService{Service: "Facebook", URI: "facebook.com/alice"},
+			incoming: contactmodel.OnlineService{Service: "Facebook", URI: "https://facebook.com/alice", User: "alice"},
+			wantRows: 1, wantURI: "facebook.com/alice", wantUser: "alice",
+		},
+		{
+			name:     "different normalized paths stay separate",
+			existing: contactmodel.OnlineService{Service: "Facebook", URI: "facebook.com/alice"},
+			incoming: contactmodel.OnlineService{Service: "Facebook", URI: "https://facebook.com/bob"},
+			wantRows: 2, wantURI: "facebook.com/alice",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			existing := &models.Contact{}
+			models.ApplyRecordToContact(existing, &contactmodel.Record{Card: contactmodel.Card{
+				SocialProfiles: []contactmodel.OnlineService{tc.existing},
+			}}, "")
+			incoming := &models.Contact{}
+			models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+				SocialProfiles: []contactmodel.OnlineService{tc.incoming},
+			}}, "")
+
+			MergeImportedContact(existing, incoming)
+
+			require.Len(t, existing.Card.SocialProfiles, tc.wantRows)
+			assert.Equal(t, tc.wantURI, existing.Card.SocialProfiles[0].URI)
+			assert.Equal(t, tc.wantUser, existing.Card.SocialProfiles[0].User)
+		})
+	}
+}
+
+func TestMergeImportedContact_SchemelessURIKeysMatchImppRows(t *testing.T) {
+	existing := &models.Contact{}
+	models.ApplyRecordToContact(existing, &contactmodel.Record{Card: contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{
+			Service: "Facebook", URI: "facebook.com/alice", User: "alice",
+		}},
+	}}, "")
+	incoming := &models.Contact{}
+	models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{
+			Service: "Facebook", URI: "https://facebook.com/alice", User: "alice",
+		}},
+	}}, "")
+
+	MergeImportedContact(existing, incoming)
+
+	require.Len(t, existing.Card.ImppAddresses, 1)
+	assert.Equal(t, "facebook.com/alice", existing.Card.ImppAddresses[0].URI)
+	assert.Equal(t, "alice", existing.Card.ImppAddresses[0].User)
+}
+
+type roundTripVCardAdapter interface {
+	contactmodel.Importer
+	contactmodel.Exporter
+}
+
+func TestMergeImportedContact_SchemelessExportRoundTripDoesNotDuplicate(t *testing.T) {
+	adapters := []struct {
+		name    string
+		adapter roundTripVCardAdapter
+	}{
+		{"vcard3", vcard3.Adapter{}},
+		{"vcard4", vcard4.Adapter{}},
+	}
+	for _, tc := range adapters {
+		t.Run(tc.name, func(t *testing.T) {
+			stored := contactmodel.OnlineService{Service: "Facebook", URI: "facebook.com/alice", User: "alice"}
+			existing := &models.Contact{}
+			models.ApplyRecordToContact(existing, &contactmodel.Record{Card: contactmodel.Card{
+				SocialProfiles: []contactmodel.OnlineService{stored},
+			}}, "")
+
+			rec := &contactmodel.Record{Card: contactmodel.Card{
+				SocialProfiles: []contactmodel.OnlineService{stored},
+			}}
+			models.ApplyLinkTypesToVCardRecord(rec, models.LinkFieldTypeDefaults)
+			out, _, err := tc.adapter.Export(rec)
+			require.NoError(t, err)
+			importedRec, _, err := tc.adapter.Import(out)
+			require.NoError(t, err)
+			incoming := &models.Contact{}
+			models.ApplyRecordToContact(incoming, importedRec, "")
+
+			diff := ComputeImportMergeDiff(existing, incoming)
+			assert.Empty(t, diff.Added, "re-importing an exported contact must not report a new profile row")
+
+			MergeImportedContact(existing, incoming)
+
+			require.Len(t, existing.Card.SocialProfiles, 1)
+			assert.Equal(t, "facebook.com/alice", existing.Card.SocialProfiles[0].URI, "the stored URI keeps the form it was typed in")
+			assert.Equal(t, "alice", existing.Card.SocialProfiles[0].User)
+		})
+	}
 }

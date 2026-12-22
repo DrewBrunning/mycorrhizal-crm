@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"mycorrhizal/contactmodel"
+	"mycorrhizal/internal/onlineurl"
 	"mycorrhizal/models"
 
 	"gorm.io/gorm"
@@ -229,10 +230,22 @@ func unionURLs(a, b []models.ContactURL) []models.ContactURL {
 // caller can apply the array-specific blank-row rule.
 func onlineServiceKey(row contactmodel.OnlineService) string {
 	service := strings.ToLower(strings.TrimSpace(row.Service))
-	if uri := strings.ToLower(strings.TrimSpace(row.URI)); uri != "" {
+	if uri := onlineServiceURIKey(row.URI); uri != "" {
 		return "uri|" + service + "|" + uri
 	}
 	return onlineServiceUserKey(row)
+}
+
+// onlineServiceURIKey normalizes the URI part of an online-service identity
+// key so a scheme-less URI stored on the contact matches its https:// form
+// written by vCard export (#3962). It changes only the comparison key; the
+// stored row keeps the URI as typed.
+func onlineServiceURIKey(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if normalized, ok := onlineurl.NormalizeSchemelessURL(trimmed); ok {
+		trimmed = normalized
+	}
+	return strings.ToLower(trimmed)
 }
 
 // onlineServiceUserKey is the shared service+username key used both as the

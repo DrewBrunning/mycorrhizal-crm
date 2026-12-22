@@ -89,6 +89,11 @@ func ResolveOnlineServiceURL(os contactmodel.OnlineService, types []LinkFieldTyp
 	if normalized, ok := onlineurl.NormalizeSchemelessURL(os.URI); ok {
 		return normalized, true
 	}
+	if onlineurl.IsSchemelessURL(os.URI) {
+		// Matches the scheme-less pattern but failed the safe-URL check (e.g.
+		// a control character): never fall back to the link-type template.
+		return "", false
+	}
 	if strings.TrimSpace(os.URI) != "" && strings.TrimSpace(os.User) != "" {
 		return "", false
 	}
@@ -169,6 +174,11 @@ func applyLinkTypesToOnlineServices(rows []contactmodel.OnlineService, types []L
 			// and keeps User unchanged, even when a user is set.
 			if normalized, ok := onlineurl.NormalizeSchemelessURL(os.URI); ok {
 				os.URI = normalized
+				continue
+			}
+			if onlineurl.IsSchemelessURL(os.URI) {
+				// Matches the scheme-less pattern but failed the safe-URL
+				// check: leave the row unchanged for the text fallback.
 				continue
 			}
 			// Only a bare handle with no user treats the uri as the handle.

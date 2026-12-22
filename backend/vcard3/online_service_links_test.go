@@ -387,3 +387,25 @@ func TestRoundTrip_UnparseableSchemeURIWithoutHandleV3(t *testing.T) {
 	rec := &contactmodel.Record{Card: contactmodel.Card{SocialProfiles: []contactmodel.OnlineService{want}}}
 	roundTripOnlineService(t, rec, want, "social")
 }
+
+func TestRoundTrip_SchemelessURLWithStrayPercentV3(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{Service: "Instagram", URI: "instagram.com/100%real"}},
+	}}
+	out, diags := exportV3(t, rec)
+	if got := linkUnresolvedDiags3(diags); len(got) != 0 {
+		t.Fatalf("scheme-less URL must not warn: %+v", got)
+	}
+	roundTripped, _, err := (Adapter{}).Import(out)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if len(roundTripped.Card.SocialProfiles) != 1 {
+		t.Fatalf("SocialProfiles = %+v, want 1\n%s", roundTripped.Card.SocialProfiles, out)
+	}
+	got := roundTripped.Card.SocialProfiles[0]
+	if got.URI != "https://instagram.com/100%25real" || got.User != "" || got.Service != "Instagram" {
+		t.Errorf("row = %+v, want URI https://instagram.com/100%%25real, empty user, service Instagram", got)
+	}
+}

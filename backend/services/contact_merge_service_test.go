@@ -481,3 +481,72 @@ func TestComputeContactMergeResolution_OnlineServiceArraysNeverMix(t *testing.T)
 	assert.Equal(t, []contactmodel.OnlineService{keeperSocial}, keeper.Card.SocialProfiles)
 	assert.Equal(t, res.OtherOnlineServices, keeper.Card.OtherOnlineServices)
 }
+
+func TestComputeContactMergeResolution_SchemelessURIMatchesNormalizedExport(t *testing.T) {
+	cases := []struct {
+		name     string
+		existing contactmodel.OnlineService
+		incoming contactmodel.OnlineService
+		wantRows int
+		wantURI  string
+		wantUser string
+	}{
+		{
+			name:     "typed existing matches https export",
+			existing: contactmodel.OnlineService{Service: "Facebook", URI: "facebook.com/alice", User: "alice"},
+			incoming: contactmodel.OnlineService{Service: "Facebook", URI: "https://facebook.com/alice", User: "alice"},
+			wantRows: 1, wantURI: "facebook.com/alice", wantUser: "alice",
+		},
+		{
+			name:     "typed existing without username matches https export",
+			existing: contactmodel.OnlineService{Service: "Instagram", URI: "instagram.com/alice"},
+			incoming: contactmodel.OnlineService{Service: "Instagram", URI: "https://instagram.com/alice"},
+			wantRows: 1, wantURI: "instagram.com/alice",
+		},
+		{
+			name:     "https existing matches typed incoming",
+			existing: contactmodel.OnlineService{Service: "Instagram", URI: "https://instagram.com/alice"},
+			incoming: contactmodel.OnlineService{Service: "Instagram", URI: "instagram.com/alice"},
+			wantRows: 1, wantURI: "https://instagram.com/alice",
+		},
+		{
+			name:     "match fills missing username",
+			existing: contactmodel.OnlineService{Service: "Facebook", URI: "facebook.com/alice"},
+			incoming: contactmodel.OnlineService{Service: "Facebook", URI: "https://facebook.com/alice", User: "alice"},
+			wantRows: 1, wantURI: "facebook.com/alice", wantUser: "alice",
+		},
+		{
+			name:     "different normalized paths stay separate",
+			existing: contactmodel.OnlineService{Service: "Facebook", URI: "facebook.com/alice"},
+			incoming: contactmodel.OnlineService{Service: "Facebook", URI: "https://facebook.com/bob"},
+			wantRows: 2, wantURI: "facebook.com/alice",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			keeper := mergeContactWithOnlineServices(nil, []contactmodel.OnlineService{tc.existing}, nil)
+			loser := mergeContactWithOnlineServices(nil, []contactmodel.OnlineService{tc.incoming}, nil)
+
+			res := ComputeContactMergeResolution(keeper, loser)
+
+			require.Len(t, res.SocialProfiles, tc.wantRows)
+			assert.Equal(t, tc.wantURI, res.SocialProfiles[0].URI)
+			assert.Equal(t, tc.wantUser, res.SocialProfiles[0].User)
+		})
+	}
+}
+
+func TestComputeContactMergeResolution_SchemelessURIKeysMatchImppRows(t *testing.T) {
+	keeper := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{Service: "Facebook", URI: "facebook.com/alice", User: "alice"},
+	}, nil, nil)
+	loser := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{Service: "Facebook", URI: "https://facebook.com/alice", User: "alice"},
+	}, nil, nil)
+
+	res := ComputeContactMergeResolution(keeper, loser)
+
+	require.Len(t, res.ImppAddresses, 1)
+	assert.Equal(t, "facebook.com/alice", res.ImppAddresses[0].URI)
+	assert.Equal(t, "alice", res.ImppAddresses[0].User)
+}
