@@ -11,7 +11,6 @@ object CacheSurfaces {
     const val NOTES = "notes"
     const val OCCASION_EVENTS = "occasion_events"
     const val GIFTS = "gifts"
-    val ALL: List<String> = listOf(NOTES, OCCASION_EVENTS, GIFTS)
 }
 
 /**
