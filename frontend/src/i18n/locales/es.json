@@ -4947,8 +4947,8 @@
       "pet": "Añadir mascota"
     },
     "empty": {
-      "organisation": "Aún no hay organizaciones. Añade una o créalas desde tus contactos en Ajustes.",
-      "place": "Aún no hay lugares. Añade uno o créalos desde tus contactos en Ajustes.",
+      "organisation": "Aún no hay organizaciones. Añade una o créalas desde tus contactos en Ajustes → Datos.",
+      "place": "Aún no hay lugares. Añade uno o créalos desde tus contactos en Ajustes → Datos.",
       "pet": "Aún no hay mascotas."
     },
     "search": "Buscar por nombre",
@@ -5341,7 +5341,7 @@
     "asking": "«{{name}}» quiere iniciar sesión en tu cuenta.",
     "checkCode": "Comprueba que este código coincide con el del dispositivo:",
     "access": "Si lo apruebas, obtendrá este acceso:",
-    "warning": "Aprueba solo un dispositivo que tengas en la mano y en el que acabes de empezar a iniciar sesión. Al aprobarlo, tendrá acceso a tu cuenta hasta que lo revoques en Ajustes > Tokens de API.",
+    "warning": "Aprueba solo un dispositivo que tengas en la mano y en el que acabes de empezar a iniciar sesión. Al aprobarlo, tendrá acceso a tu cuenta hasta que lo revoques en Ajustes > Cuenta > Tokens de API.",
     "currentPassword": "Contraseña actual",
     "passwordHelp": "Necesaria para aprobar. Las cuentas que solo inician sesión con inicio de sesión único pueden dejarla vacía.",
     "authenticatorCode": "Código de autenticación",

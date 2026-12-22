@@ -113,7 +113,7 @@ test.describe('Custom field migration (#3376)', { tag: '@v190-web' }, () => {
       await setFieldValue(request, contactA.ID, definition.id, valueA);
       await setFieldValue(request, contactB.ID, definition.id, valueB);
 
-      await page.goto('/settings/data');
+      await page.goto('/settings/contacts-fields');
       await waitForLoading(page);
 
       // --- Edit the string field to multi: the server refuses the shape change ---

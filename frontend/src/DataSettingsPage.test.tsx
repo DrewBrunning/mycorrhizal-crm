@@ -26,10 +26,7 @@ afterEach(() => {
 // three import dialogs and the export field picker are stubbed as minimal
 // interactive stand-ins (rather than always-null) so tests can exercise the
 // open/close/complete callbacks the page wires them to.
-vi.mock('./components/CalendarSyncSettings', () => ({ default: () => null }));
 vi.mock('./components/ContactAddressSuggestions', () => ({ default: () => null }));
-vi.mock('./components/ContactFieldSettings', () => ({ default: () => null }));
-vi.mock('./components/CustomFieldsSettings', () => ({ default: () => null }));
 vi.mock('./components/ExportFieldPickerDialog', () => ({
   default: (props: {
     open: boolean;
@@ -168,6 +165,27 @@ test('shows the empty state when there is no import history', async () => {
 
   expect(await screen.findByText('No imports yet.')).toBeInTheDocument();
   expect(historyMock).toHaveBeenCalledTimes(1);
+});
+
+test('shows the entities-from-contacts helper and no contact-field, custom-field or sync cards', async () => {
+  historyMock.mockResolvedValue([]);
+  renderPage();
+
+  expect(
+    await screen.findByRole('button', {
+      name: 'Create organisations and places from my contacts…',
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('heading', { level: 2, name: 'Contact Fields' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('heading', { level: 2, name: 'Custom Fields' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('heading', { level: 2, name: 'Calendar Sync' }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { level: 2, name: 'Contact Sync' })).not.toBeInTheDocument();
 });
 
 test('renders one row per import run with its counts', async () => {
