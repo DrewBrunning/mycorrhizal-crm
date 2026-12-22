@@ -4,7 +4,7 @@ import { API_BASE_URL, APP_ORIGIN } from './global-setup';
 // Issue #3440: RFC 8628 device authorization through the real stack. A
 // cookie-less "device" starts a flow and polls; the signed-in user approves
 // the code on /device; the device then receives one API token that works and
-// shows up under Settings > API tokens.
+// shows up under Settings > Account > API tokens.
 
 test.describe('Device authorization', () => {
   test('a device signs in with a code approved on /device', async ({

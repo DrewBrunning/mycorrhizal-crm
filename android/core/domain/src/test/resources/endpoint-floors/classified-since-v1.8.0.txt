@@ -39,3 +39,7 @@ GET /link-field-types | ALLOW route predates v1.8.0 (backend routes.go); only th
 POST /link-field-types | ALLOW route predates v1.8.0 (backend routes.go); only the Android call is new
 PUT /link-field-types/reorder | ALLOW route predates v1.8.0 (backend routes.go); only the Android call is new
 PUT /link-field-types/{} | ALLOW route predates v1.8.0 (backend routes.go); only the Android call is new
+
+# v1.10.0 household address write-through (ADR 0051, #3853). The household detail action is hidden
+# below 1.10.0.
+POST /households/{}/apply-address | FEATURE HOUSEHOLD_ADDRESS_APPLY

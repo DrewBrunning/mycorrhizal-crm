@@ -28,6 +28,31 @@ object HouseholdRoles {
     val ALL: List<String> = listOf(ADULT, CHILD, PET, ROOMMATE)
 }
 
+/**
+ * Mirrors backend/models/dtos.go's ApplyHouseholdAddressInput mode oneof
+ * (`fill_empty|replace_home`; frontend trap 4 — hardcoded mirror).
+ */
+object HouseholdApplyModes {
+    const val FILL_EMPTY = "fill_empty"
+    const val REPLACE_HOME = "replace_home"
+    val ALL: List<String> = listOf(FILL_EMPTY, REPLACE_HOME)
+}
+
+/**
+ * Mirrors backend/models/dtos.go's HouseholdApplyOutcome* constants
+ * (frontend trap 4 — hardcoded mirror).
+ */
+object HouseholdApplyOutcomes {
+    const val ADDED = "added"
+    const val REPLACED = "replaced"
+    const val UNCHANGED = "unchanged"
+    const val SKIPPED_HAS_HOME = "skipped_has_home"
+    const val SKIPPED_STALE = "skipped_stale"
+    const val SKIPPED_NOT_CURRENT = "skipped_not_current"
+    const val SKIPPED_PET = "skipped_pet"
+    const val FAILED = "failed"
+}
+
 @JsonClass(generateAdapter = true)
 data class Household(
     val id: String = "",
@@ -96,6 +121,46 @@ data class HouseholdMemberInput(
     val role: String? = null,
     val since: String? = null,
     val until: String? = null
+)
+
+/**
+ * POST /households/{id}/apply-address body (ADR 0051 §3). [memberVCardUids]
+ * may only narrow the server's target set; null omits the key and targets all
+ * current non-pet members.
+ */
+@JsonClass(generateAdapter = true)
+data class ApplyHouseholdAddressInput(
+    val mode: String = HouseholdApplyModes.FILL_EMPTY,
+    @Json(name = "member_vcard_uids") val memberVCardUids: List<String>? = null,
+    @Json(name = "dry_run") val dryRun: Boolean = false,
+    @Json(name = "acknowledge_sensitive") val acknowledgeSensitive: Boolean = false
+)
+
+/** [ApplyHouseholdAddressResponse.sensitiveSource]: above-normal addresses matching the household key. */
+@JsonClass(generateAdapter = true)
+data class ApplyHouseholdAddressSensitiveSource(
+    val triggered: Boolean = false,
+    @Json(name = "member_vcard_uids") val memberVCardUids: List<String> = emptyList()
+)
+
+/** One member's outcome in an apply-address preview or result. */
+@JsonClass(generateAdapter = true)
+data class ApplyHouseholdAddressMember(
+    @Json(name = "member_vcard_uid") val memberVCardUid: String = "",
+    val outcome: String = "",
+    val revision: String = "",
+    @Json(name = "previous_address") val previousAddress: Address? = null,
+    @Json(name = "reason_code") val reasonCode: String? = null
+)
+
+/** POST /households/{id}/apply-address response (ADR 0051 §3). */
+@JsonClass(generateAdapter = true)
+data class ApplyHouseholdAddressResponse(
+    @Json(name = "dry_run") val dryRun: Boolean = false,
+    val mode: String = HouseholdApplyModes.FILL_EMPTY,
+    @Json(name = "sensitive_source") val sensitiveSource: ApplyHouseholdAddressSensitiveSource =
+        ApplyHouseholdAddressSensitiveSource(),
+    val members: List<ApplyHouseholdAddressMember> = emptyList()
 )
 
 /** POST /households/{id}/suggest-relationships response — newly created suggested edges. */

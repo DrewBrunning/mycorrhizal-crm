@@ -10,6 +10,8 @@ import com.mycorrhizal.crm.domain.repository.MemberHousehold
 import com.mycorrhizal.crm.model.network.AcceptHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressInput
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressResponse
 import com.mycorrhizal.crm.model.network.DismissHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.Household
 import com.mycorrhizal.crm.model.network.HouseholdInput
@@ -145,6 +147,20 @@ class HouseholdRepositoryImpl @Inject constructor(
 
     override suspend fun suggestRelationships(id: String): Result<List<RelationshipEdge>> =
         apiClient.suggestHouseholdRelationships(id).map { it.suggestedEdges }
+
+    override suspend fun applyAddress(
+        householdId: String,
+        mode: String,
+        dryRun: Boolean,
+        acknowledgeSensitive: Boolean
+    ): Result<ApplyHouseholdAddressResponse> = apiClient.applyHouseholdAddress(
+        householdId,
+        ApplyHouseholdAddressInput(
+            mode = mode,
+            dryRun = dryRun,
+            acknowledgeSensitive = acknowledgeSensitive
+        )
+    )
 
     override suspend fun suggestAddressHouseholds(): Result<List<AddressHouseholdSuggestion>> =
         apiClient.suggestAddressHouseholds().map { it.suggestions }

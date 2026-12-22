@@ -1,5 +1,4 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
 import './i18n/config';
@@ -15,17 +14,12 @@ import {
 } from './api/apiTokens';
 import { changePassword } from './api/auth';
 import { type Contact, getContacts, getContactsByUid } from './api/contacts';
-import {
-  getTwoFactorStatus,
-  updateDAVPasswordPolicy,
-  updateSelfContact,
-  updateTimeFormat,
-} from './api/users';
+import { updateDateFormat, updateLanguage, updateSelfContact, updateTimeFormat } from './api/users';
 import { fetchAndCacheUserInfo, isAdmin } from './auth';
 import { SnackbarProvider } from './context/SnackbarContext';
-import { DateFormatProvider } from './DateFormatProvider';
+import { DateFormatProvider, setDateFormatPreference } from './DateFormatProvider';
 import i18n from './i18n/config';
-import SettingsPage from './SettingsPage';
+import SettingsPage, { type SettingsSection } from './SettingsPage';
 import { getTimeFormat, setTimeFormat } from './timeFormat';
 import { UserFacingError } from './utils/userFacingError';
 
@@ -33,33 +27,74 @@ import { UserFacingError } from './utils/userFacingError';
 afterEach(cleanup);
 
 // These child sections are separately tested (their own *.test.tsx files) and
-// each fires its own config fetch on mount — stub them out so this file can
-// focus on password change and API tokens without also mocking their unrelated
-// endpoints. Left unmocked, their mount-time fetches reject under jsdom and the
-// async `handleFetchError` console.error lands during vitest worker teardown,
-// surfacing as `EnvironmentTeardownError: Closing rpc while "onUserConsoleLog"
-// was pending` and failing the run even though every assertion passed.
-vi.mock('./components/WebhooksSettings', () => ({ default: () => null }));
-vi.mock('./components/FeedsSettings', () => ({ default: () => null }));
-vi.mock('./components/ImmichSettings', () => ({ default: () => null }));
-vi.mock('./components/NotificationSettings', () => ({ default: () => null }));
-vi.mock('./components/PaperlessSettings', () => ({ default: () => null }));
-vi.mock('./components/SeafileSettings', () => ({ default: () => null }));
-vi.mock('./components/NextcloudSettings', () => ({ default: () => null }));
-vi.mock('./components/LinkFieldTypesSettings', () => ({ default: () => null }));
-vi.mock('./components/GeoPulseSettings', () => ({ default: () => null }));
-vi.mock('./components/CardDAVSyncScopeSettings', () => ({ default: () => null }));
-vi.mock('./components/BirthdayFilterSettings', () => ({ default: () => null }));
-// SessionsSettings is separately tested too; unmocked it calls getSessions on
-// mount, which rejects under jsdom and then sets state from the promise's
-// finally after teardown ("window is not defined"), failing an otherwise green
-// run in the minimum-version floor job.
-vi.mock('./components/SessionsSettings', () => ({ default: () => null }));
-// PasskeySettings is rendered for real; its list call must not leave the test
-// process (it used to hit 127.0.0.1:3000 and log ECONNREFUSED in every test).
-vi.mock('./api/webauthn', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./api/webauthn')>()),
-  listPasskeys: vi.fn().mockResolvedValue([]),
+// each fires its own config fetch on mount — stub them out with markers so
+// these tests can focus on section composition and the inline cards.
+vi.mock('./components/WebhooksSettings', () => ({
+  default: () => <div data-testid="webhooks-settings" />,
+}));
+vi.mock('./components/FeedsSettings', () => ({
+  default: () => <div data-testid="feeds-settings" />,
+}));
+vi.mock('./components/ImmichSettings', () => ({
+  default: () => <div data-testid="immich-settings" />,
+}));
+vi.mock('./components/NotificationSettings', () => ({
+  default: () => <div data-testid="notification-settings" />,
+}));
+vi.mock('./components/PaperlessSettings', () => ({
+  default: () => <div data-testid="paperless-settings" />,
+}));
+vi.mock('./components/SeafileSettings', () => ({
+  default: () => <div data-testid="seafile-settings" />,
+}));
+vi.mock('./components/NextcloudSettings', () => ({
+  default: () => <div data-testid="nextcloud-settings" />,
+}));
+vi.mock('./components/GeoPulseSettings', () => ({
+  default: () => <div data-testid="geo-pulse-settings" />,
+}));
+vi.mock('./components/CardDAVSyncScopeSettings', () => ({
+  default: () => <div data-testid="carddav-sync-scope-settings" />,
+}));
+vi.mock('./components/CalendarSyncSettings', () => ({
+  default: () => <div data-testid="calendar-sync-settings" />,
+}));
+vi.mock('./components/ContactSyncSettings', () => ({
+  default: () => <div data-testid="contact-sync-settings" />,
+}));
+vi.mock('./components/BirthdayFilterSettings', () => ({
+  default: () => <div data-testid="birthday-filter-settings" />,
+}));
+vi.mock('./components/SessionsSettings', () => ({
+  default: () => <div data-testid="sessions-settings" />,
+}));
+vi.mock('./components/TwoFactorSettings', () => ({
+  default: () => <div data-testid="two-factor-settings" />,
+}));
+vi.mock('./components/PasskeySettings', () => ({
+  default: () => <div data-testid="passkey-settings" />,
+}));
+vi.mock('./components/DAVPasswordSettings', () => ({
+  default: () => <div data-testid="dav-password-settings" />,
+}));
+vi.mock('./components/DeleteAccountSettings', () => ({
+  default: () => <div data-testid="delete-account-settings" />,
+}));
+vi.mock('./components/DeviceGrantsSettings', () => ({
+  default: () => <div data-testid="device-grants-settings" />,
+}));
+vi.mock('./components/AssistantActivitySettings', () => ({
+  default: () => <div data-testid="assistant-activity-settings" />,
+}));
+// Removed from Settings entirely: markers prove it stays off every section.
+vi.mock('./components/LinkFieldTypesSettings', () => ({
+  default: () => <div data-testid="link-field-types-settings" />,
+}));
+vi.mock('./components/BuildVersionCard', () => ({
+  default: () => <div data-testid="build-version-card" />,
+}));
+vi.mock('./components/EntitiesFromContactsSettings', () => ({
+  default: () => <div data-testid="entities-from-contacts-settings" />,
 }));
 
 vi.mock('./api/auth', async (importOriginal) => {
@@ -88,8 +123,8 @@ vi.mock('./api/users', async (importOriginal) => {
     ...actual,
     updateSelfContact: vi.fn(),
     updateTimeFormat: vi.fn(),
-    getTwoFactorStatus: vi.fn(),
-    updateDAVPasswordPolicy: vi.fn(),
+    updateLanguage: vi.fn(),
+    updateDateFormat: vi.fn(),
   };
 });
 vi.mock('./api/admin', async (importOriginal) => {
@@ -122,9 +157,6 @@ beforeEach(() => {
   vi.mocked(revokeAllApiTokens).mockReset();
   vi.mocked(rotateApiToken).mockReset();
   vi.mocked(getApiTokens).mockResolvedValue({ tokens: [] });
-  vi.mocked(getTwoFactorStatus).mockReset();
-  vi.mocked(getTwoFactorStatus).mockResolvedValue({ enabled: false });
-  vi.mocked(updateDAVPasswordPolicy).mockReset();
 
   // T90: reset the picker mocks. Default /users/me has no self contact and
   // no contacts resolve.
@@ -140,9 +172,14 @@ beforeEach(() => {
     self_contact_vcard_uid: null,
   });
   vi.mocked(getContacts).mockReset();
+  vi.mocked(getContacts).mockResolvedValue({ contacts: [], next_cursor: '', limit: 100 });
   vi.mocked(getContactsByUid).mockReset();
   vi.mocked(getContactsByUid).mockResolvedValue(new Map());
   vi.mocked(updateSelfContact).mockReset();
+  vi.mocked(updateLanguage).mockReset();
+  vi.mocked(updateLanguage).mockResolvedValue('ok');
+  vi.mocked(updateDateFormat).mockReset();
+  vi.mocked(updateDateFormat).mockResolvedValue('ok');
   vi.mocked(fetchAndCacheUserInfo).mockReset();
   vi.mocked(isAdmin).mockReset();
   vi.mocked(isAdmin).mockReturnValue(false);
@@ -166,17 +203,177 @@ function contact(overrides: Partial<Contact> = {}): Contact {
   return { ID: 1, firstname: 'First', lastname: 'Last', ...overrides };
 }
 
-function renderPage() {
+function renderPage(section: SettingsSection = 'account') {
   return render(
     <AppThemeProvider>
       <DateFormatProvider>
         <SnackbarProvider>
-          <SettingsPage />
+          <SettingsPage section={section} />
         </SnackbarProvider>
       </DateFormatProvider>
     </AppThemeProvider>,
   );
 }
+
+// --- Section headings and document titles --------------------------------
+
+const SECTION_TITLES: readonly [SettingsSection, string][] = [
+  ['account', 'Account'],
+  ['appearance', 'Appearance'],
+  ['privacy', 'Privacy & security'],
+  ['tracking', 'Tracking & notifications'],
+  ['integrations', 'Integrations'],
+];
+
+test.each(SECTION_TITLES)(
+  'section %s renders its own level-1 heading and document title',
+  (section, title) => {
+    renderPage(section);
+
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    expect(document.title).toBe(`${title} · Mycorrhizal CRM`);
+  },
+);
+
+// --- Section composition --------------------------------------------------
+
+const ALL_SECTION_MARKERS = [
+  'two-factor-settings',
+  'passkey-settings',
+  'dav-password-settings',
+  'sessions-settings',
+  'delete-account-settings',
+  'device-grants-settings',
+  'assistant-activity-settings',
+  'birthday-filter-settings',
+  'notification-settings',
+  'carddav-sync-scope-settings',
+  'calendar-sync-settings',
+  'contact-sync-settings',
+  'feeds-settings',
+  'webhooks-settings',
+  'immich-settings',
+  'paperless-settings',
+  'geo-pulse-settings',
+  'seafile-settings',
+  'nextcloud-settings',
+];
+
+function expectOnlyMarkers(...present: string[]) {
+  for (const marker of ALL_SECTION_MARKERS) {
+    if (present.includes(marker)) {
+      expect(screen.getByTestId(marker)).toBeInTheDocument();
+    } else {
+      expect(screen.queryByTestId(marker)).not.toBeInTheDocument();
+    }
+  }
+}
+
+test('the account section shows only the account cards', async () => {
+  renderPage('account');
+
+  expect(screen.getByRole('heading', { level: 2, name: 'Your contact' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 2, name: 'Change Password' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /create token/i })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
+  expectOnlyMarkers(
+    'two-factor-settings',
+    'passkey-settings',
+    'dav-password-settings',
+    'sessions-settings',
+    'delete-account-settings',
+  );
+
+  // Appearance cards stay off the account section.
+  expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Date Format' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Time Format' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Theme' })).not.toBeInTheDocument();
+});
+
+test('the appearance section shows only the appearance cards', async () => {
+  renderPage('appearance');
+
+  expect(screen.getByRole('heading', { level: 1, name: 'Appearance' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 2, name: 'Appearance' })).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Date Format' })).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Time Format' })).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Theme' })).toBeInTheDocument();
+  expectOnlyMarkers();
+
+  expect(screen.queryByRole('heading', { level: 2, name: 'Your contact' })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('heading', { level: 2, name: 'Change Password' }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /create token/i })).not.toBeInTheDocument();
+});
+
+test.each(SECTION_TITLES.filter(([section]) => section !== 'account'))(
+  'section %s makes no token, current-user or contacts request',
+  async (section, title) => {
+    renderPage(section);
+    await screen.findByRole('heading', { level: 1, name: title });
+    await act(async () => {});
+
+    expect(getApiTokens).not.toHaveBeenCalled();
+    expect(getCurrentUser).not.toHaveBeenCalled();
+    expect(getContacts).not.toHaveBeenCalled();
+    expect(getContactsByUid).not.toHaveBeenCalled();
+  },
+);
+
+test('the privacy section shows only the privacy cards', () => {
+  renderPage('privacy');
+
+  expectOnlyMarkers('device-grants-settings', 'assistant-activity-settings');
+  expect(screen.queryByRole('heading', { level: 2, name: 'Your contact' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /create token/i })).not.toBeInTheDocument();
+});
+
+test('the tracking section shows only the tracking cards', () => {
+  renderPage('tracking');
+
+  expectOnlyMarkers('birthday-filter-settings', 'notification-settings');
+  expect(screen.queryByRole('heading', { level: 2, name: 'Your contact' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /create token/i })).not.toBeInTheDocument();
+});
+
+test('the integrations section shows only the integration cards', () => {
+  renderPage('integrations');
+
+  expectOnlyMarkers(
+    'carddav-sync-scope-settings',
+    'calendar-sync-settings',
+    'contact-sync-settings',
+    'feeds-settings',
+    'webhooks-settings',
+    'immich-settings',
+    'paperless-settings',
+    'geo-pulse-settings',
+    'seafile-settings',
+    'nextcloud-settings',
+  );
+  expect(screen.queryByRole('heading', { level: 2, name: 'Your contact' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /create token/i })).not.toBeInTheDocument();
+  expect(getApiTokens).not.toHaveBeenCalled();
+});
+
+test.each(SECTION_TITLES)(
+  'section %s leaves removed panels off Settings (even for admins)',
+  (section) => {
+    vi.mocked(isAdmin).mockReturnValue(true);
+    renderPage(section);
+
+    expect(screen.queryByTestId('link-field-types-settings')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('build-version-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('entities-from-contacts-settings')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'View system status' })).not.toBeInTheDocument();
+  },
+);
 
 // --- Language ---------------------------------------------------------------
 
@@ -186,10 +383,41 @@ test('the language select shows the active language even when the detected tag i
   // warned "out-of-range value" on every render).
   await i18n.changeLanguage('en-US');
   try {
-    renderPage();
+    renderPage('appearance');
     expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent('English');
   } finally {
     await i18n.changeLanguage('en');
+  }
+});
+
+test('changing the language updates i18n and syncs to the backend', async () => {
+  try {
+    renderPage('appearance');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Language' }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Deutsch' }));
+
+    await waitFor(() => expect(updateLanguage).toHaveBeenCalledWith('de'));
+    expect(i18n.resolvedLanguage).toBe('de');
+  } finally {
+    await i18n.changeLanguage('en');
+  }
+});
+
+test('changing the date format shows the new format and syncs to the backend', async () => {
+  setDateFormatPreference('eu');
+  try {
+    renderPage('appearance');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Date Format' }));
+    fireEvent.click(
+      within(screen.getByRole('listbox')).getByRole('option', { name: 'ISO (YYYY-MM-DD)' }),
+    );
+
+    await waitFor(() => expect(updateDateFormat).toHaveBeenCalledWith('iso'));
+    expect(screen.getByRole('combobox', { name: 'Date Format' })).toHaveTextContent(
+      'ISO (YYYY-MM-DD)',
+    );
+  } finally {
+    setDateFormatPreference('eu');
   }
 });
 
@@ -200,7 +428,7 @@ test('the Time format control offers Automatic / 12-hour / 24-hour and persists 
   vi.mocked(updateTimeFormat).mockResolvedValue('ok');
   setTimeFormat('auto');
   try {
-    renderPage();
+    renderPage('appearance');
 
     const select = screen.getByRole('combobox', { name: 'Time Format' });
     expect(select).toHaveTextContent('Automatic (follows your language)');
@@ -229,7 +457,7 @@ test('a failed backend sync keeps the local time-format choice', async () => {
   const errorSpy = silenceAppConsoleErrors();
   setTimeFormat('auto');
   try {
-    renderPage();
+    renderPage('appearance');
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Time Format' }));
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: /^12-hour/ }));
 
@@ -569,7 +797,7 @@ test('a failed self-contact lookup leaves the picker empty and the page usable (
   await waitFor(() => expect(getCurrentUser).toHaveBeenCalled());
   await act(async () => {});
   expect(getContactsByUid).not.toHaveBeenCalled();
-  expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Account' })).toBeInTheDocument();
 });
 
 test('self-contact lookups settling after unmount do not update state (T90)', async () => {
@@ -607,7 +835,9 @@ test('self-contact lookups settling after unmount do not update state (T90)', as
   resolveContacts(new Map());
 
   await act(async () => {});
-  expect(getCurrentUser).toHaveBeenCalledTimes(2);
+  // Only the self-contact effect asks for the current user; the DAV password
+  // card (the other caller) is stubbed out in this file.
+  expect(getCurrentUser).toHaveBeenCalledTimes(1);
 });
 
 test('a failed self-contact save surfaces the error and keeps the old selection (T90)', async () => {
@@ -640,40 +870,123 @@ test('a failed self-contact save surfaces the error and keeps the old selection 
   expect(fetchAndCacheUserInfo).not.toHaveBeenCalled();
 });
 
-// --- System-status cross-link (issue #649) --------------------------------
+test('the create-token dialog closes from Escape or Cancel without creating a token', async () => {
+  renderPage('account');
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
 
-test('admins see a link to the system-status page', async () => {
-  vi.mocked(isAdmin).mockReturnValue(true);
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  let dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText('Create app password')).toBeInTheDocument();
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-  render(
-    <MemoryRouter>
-      <AppThemeProvider>
-        <DateFormatProvider>
-          <SnackbarProvider>
-            <SettingsPage />
-          </SnackbarProvider>
-        </DateFormatProvider>
-      </AppThemeProvider>
-    </MemoryRouter>,
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  expect(createApiTokenWithScopes).not.toHaveBeenCalled();
+});
+
+test('the create-token dialog expiry, never-expires and scope controls feed the submitted token', async () => {
+  const created = { ...apiToken({ id: 12, name: 'Enter token' }), token: 'mcrh_live_enter' };
+  vi.mocked(createApiTokenWithScopes).mockResolvedValue(created);
+  renderPage('account');
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Description'), {
+    target: { value: 'Enter token' },
+  });
+
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Expires in' }));
+  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: '30 days' }));
+
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Access' }));
+  fireEvent.click(
+    within(screen.getByRole('listbox')).getByRole('option', {
+      name: 'Contacts sync (CardDAV)',
+    }),
   );
+  const neverExpires = within(dialog).getByRole('switch', { name: 'Never expires' });
+  expect(neverExpires).toBeEnabled();
+  fireEvent.click(neverExpires);
+  expect(neverExpires).toBeChecked();
 
-  expect(await screen.findByText('View system status')).toBeInTheDocument();
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Access' }));
+  fireEvent.click(
+    within(screen.getByRole('listbox')).getByRole('option', { name: 'API / automation' }),
+  );
+  expect(within(dialog).getByRole('switch', { name: 'Never expires' })).not.toBeChecked();
+  expect(within(dialog).getByRole('switch', { name: 'Never expires' })).toBeDisabled();
+
+  fireEvent.keyDown(within(dialog).getByLabelText('Description'), { key: 'Enter' });
+  await waitFor(() =>
+    expect(createApiTokenWithScopes).toHaveBeenCalledWith(
+      'Enter token',
+      30,
+      ['api:read', 'api:write'],
+      false,
+    ),
+  );
 });
 
-test('non-admins do not see the system-status link', async () => {
-  renderPage();
+test('Escape closes the one-time token dialog and removes the secret', async () => {
+  const created = { ...apiToken({ id: 13, name: 'Once' }), token: 'mcrh_live_once' };
+  vi.mocked(createApiTokenWithScopes).mockResolvedValue(created);
+  renderPage('account');
+  await waitFor(() => expect(screen.getByText(/no api tokens/i)).toBeInTheDocument());
 
-  await waitFor(() => expect(screen.getByText('About')).toBeInTheDocument());
-  expect(screen.queryByText('View system status')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /create token/i }));
+  fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'Once' } });
+  fireEvent.click(screen.getByRole('button', { name: /^create$/i }));
+
+  await screen.findByDisplayValue('mcrh_live_once');
+  const dialog = screen
+    .getByRole('heading', { name: 'Token Created' })
+    .closest('[role="dialog"]') as HTMLElement;
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByDisplayValue('mcrh_live_once')).not.toBeInTheDocument());
 });
 
-// Issue #2301: the wizard is reachable from Settings, and opening Settings alone
-// never scans the contacts (ADR 0043: no background job, no automatic creation).
-test('Settings offers the create-entities-from-contacts helper without scanning on load', () => {
-  renderPage();
-  expect(
-    screen.getByRole('button', { name: 'Create organisations and places from my contacts…' }),
-  ).toBeInTheDocument();
+test('the revoke, revoke-all and rotate dialogs dismiss from Cancel and Escape without calling the API', async () => {
+  vi.mocked(getApiTokens).mockResolvedValue({
+    tokens: [apiToken({ id: 14, name: 'Runner' })],
+  });
+  renderPage('account');
+  await screen.findByText('Runner');
+
+  fireEvent.click(screen.getByRole('button', { name: /revoke token/i }));
+  let dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /revoke token/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /^revoke all$/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /^revoke all$/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  fireEvent.click(screen.getByRole('button', { name: /rotate token/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /rotate token/i }));
+  dialog = await screen.findByRole('dialog');
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  expect(revokeApiToken).not.toHaveBeenCalled();
+  expect(revokeAllApiTokens).not.toHaveBeenCalled();
+  expect(rotateApiToken).not.toHaveBeenCalled();
 });
 
 // #2920: each token action's failure is worded by getErrorMessageOr, so a
