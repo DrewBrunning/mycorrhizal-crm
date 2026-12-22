@@ -220,7 +220,10 @@
       "sensitiveWarning": "Questo indirizzo corrisponde a un indirizzo privato o segreto su: {{members}}",
       "sensitiveCheckbox": "Ho capito che questo indirizzo potrebbe provenire da un contatto privato o segreto",
       "apply": "Applica",
-      "applying": "Applicazione…"
+      "applying": "Applicazione…",
+      "previewReady": "Anteprima pronta",
+      "finished": "Applicazione completata",
+      "saveFirst": "Salva le modifiche prima di applicare l’indirizzo"
     }
   },
   "circlesTags": {

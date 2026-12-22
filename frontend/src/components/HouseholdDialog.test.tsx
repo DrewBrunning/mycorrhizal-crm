@@ -148,3 +148,39 @@ test('edit mode offers Apply address to members only when the household has an a
   );
   expect(screen.queryByRole('button', { name: 'Apply address to members' })).toBeNull();
 });
+
+const addressed = {
+  id: 'h1',
+  created_at: '',
+  updated_at: '',
+  name: 'Smith Family',
+  type: 'family_unit' as const,
+  address: {
+    components: [
+      { kind: 'name', value: '1 Main St' },
+      { kind: 'locality', value: 'Springfield' },
+    ],
+  },
+};
+const APPLY = 'Apply address to members';
+const SAVE_FIRST = 'Save your changes before applying the address';
+
+test('Apply is enabled with no reason shown while the form is untouched', () => {
+  renderDialog({ household: addressed, onApplyAddress: vi.fn() });
+
+  expect(screen.getByRole('button', { name: APPLY })).toBeEnabled();
+  expect(screen.getByRole('button', { name: APPLY })).not.toHaveAccessibleDescription();
+  expect(screen.queryByText(SAVE_FIRST)).toBeNull();
+});
+
+test('editing the address disables Apply and says why', () => {
+  const onApplyAddress = vi.fn();
+  renderDialog({ household: addressed, onApplyAddress });
+
+  fireEvent.change(screen.getByDisplayValue('1 Main St'), { target: { value: '2 Side St' } });
+
+  const button = screen.getByRole('button', { name: APPLY });
+  expect(button).toBeDisabled();
+  expect(button).toHaveAccessibleDescription(SAVE_FIRST);
+  expect(screen.getByText(SAVE_FIRST)).toBeVisible();
+});

@@ -214,7 +214,10 @@
       "sensitiveWarning": "Diese Adresse entspricht einer privaten oder geheimen Adresse bei: {{members}}",
       "sensitiveCheckbox": "Ich verstehe, dass diese Adresse von einem privaten oder geheimen Kontakt stammen kann",
       "apply": "Anwenden",
-      "applying": "Wird angewendet…"
+      "applying": "Wird angewendet…",
+      "previewReady": "Vorschau bereit",
+      "finished": "Anwenden abgeschlossen",
+      "saveFirst": "Speichern Sie Ihre Änderungen, bevor Sie die Adresse übernehmen"
     }
   },
   "circlesTags": {

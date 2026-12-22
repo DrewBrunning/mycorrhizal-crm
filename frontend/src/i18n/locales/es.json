@@ -220,7 +220,10 @@
       "sensitiveWarning": "Esta dirección coincide con una dirección privada o secreta en: {{members}}",
       "sensitiveCheckbox": "Entiendo que esta dirección puede proceder de un contacto privado o secreto",
       "apply": "Aplicar",
-      "applying": "Aplicando…"
+      "applying": "Aplicando…",
+      "previewReady": "Vista previa lista",
+      "finished": "Aplicación terminada",
+      "saveFirst": "Guarda los cambios antes de aplicar la dirección"
     }
   },
   "circlesTags": {

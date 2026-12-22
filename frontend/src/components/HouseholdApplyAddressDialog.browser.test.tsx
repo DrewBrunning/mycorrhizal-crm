@@ -2,7 +2,7 @@ import { Box } from '@mui/material';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import type { Contact } from '../api/contacts';
 import { applyHouseholdAddress, type Household, type HouseholdMember } from '../api/households';
 import i18n from '../i18n/config';
@@ -141,4 +141,77 @@ test('household card with a long member name fits 375px without horizontal overf
     .closest('.MuiPaper-root');
   expect(card).not.toBeNull();
   expect((card as HTMLElement).scrollWidth).toBeLessThanOrEqual((card as HTMLElement).clientWidth);
+});
+
+test('arrowing to the other mode keeps keyboard focus on the chosen radio', async () => {
+  await page.viewport(800, 800);
+  await i18n.changeLanguage('en');
+  vi.mocked(applyHouseholdAddress)
+    .mockResolvedValueOnce({
+      dry_run: true,
+      mode: 'fill_empty',
+      sensitive_source: { triggered: false, member_vcard_uids: [] },
+      members: [{ member_vcard_uid: 'alice-uid', outcome: 'added', revision: 'rev-1' }],
+    })
+    // The second preview never answers, so the dialog stays in its loading state.
+    .mockReturnValue(new Promise(() => {}));
+  render(
+    <ThemeProvider theme={createTheme()}>
+      <HouseholdApplyAddressDialog
+        open
+        household={household}
+        contactsByUid={contactsByUid}
+        onClose={vi.fn()}
+        onApplied={vi.fn()}
+      />
+    </ThemeProvider>,
+  );
+  await screen.findByText('Will add');
+
+  screen.getByRole('radio', { name: 'Fill empty home addresses' }).focus();
+  await userEvent.keyboard('{ArrowDown}');
+
+  const replace = screen.getByRole('radio', { name: 'Replace home addresses' });
+  await vi.waitFor(() => expect(replace).toBeChecked());
+  // Give the focus trap a chance to move focus before asserting it stayed.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(document.activeElement).toBe(replace);
+});
+
+test.each([
+  [1024, 'desktop'],
+  [375, 'phone'],
+])('the open add-member form fills the household card at %ipx (%s)', async (width) => {
+  await page.viewport(width, 812);
+  await i18n.changeLanguage('en');
+  render(
+    <ThemeProvider theme={createTheme()}>
+      <Box sx={{ p: 2 }}>
+        <HouseholdList
+          households={[household]}
+          members={[]}
+          contactsByUid={contactsByUid}
+          suggestPendingId={null}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onSuggest={vi.fn()}
+          onApplyAddress={vi.fn()}
+          onAddMember={vi.fn()}
+          onRemoveMember={vi.fn()}
+          onRoleChange={vi.fn()}
+        />
+      </Box>
+    </ThemeProvider>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Add Member' }));
+
+  const search = screen.getByPlaceholderText('Search contacts…');
+  const card = search.closest('.MuiPaper-root') as HTMLElement;
+  const form = search.closest('.MuiAutocomplete-root')?.parentElement?.parentElement as HTMLElement;
+  const style = getComputedStyle(card);
+  const contentWidth =
+    card.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+  expect(Math.abs(form.getBoundingClientRect().width - contentWidth)).toBeLessThanOrEqual(1);
+  expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 });

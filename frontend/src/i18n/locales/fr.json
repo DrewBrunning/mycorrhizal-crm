@@ -220,7 +220,10 @@
       "sensitiveWarning": "Cette adresse correspond à une adresse privée ou secrète pour : {{members}}",
       "sensitiveCheckbox": "Je comprends que cette adresse peut provenir d’un contact privé ou secret",
       "apply": "Appliquer",
-      "applying": "Application…"
+      "applying": "Application…",
+      "previewReady": "Aperçu prêt",
+      "finished": "Application terminée",
+      "saveFirst": "Enregistrez vos modifications avant d’appliquer l’adresse"
     }
   },
   "circlesTags": {

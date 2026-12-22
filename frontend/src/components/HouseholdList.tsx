@@ -355,8 +355,16 @@ export default function HouseholdList({
                 </Button>
               )}
               {isAddOpen ? (
-                <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-                  <Box sx={{ flex: 1 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    gap: 1,
+                    alignItems: 'flex-start',
+                    flexBasis: '100%',
+                    minWidth: 0,
+                  }}
+                >
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
                     <ContactAutocomplete
                       excludeUids={excludeUids}
                       onSelect={(c) => {

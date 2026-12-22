@@ -8,7 +8,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type CardAddress,
@@ -57,7 +57,13 @@ export default function HouseholdDialog({
   const [addressDirty, setAddressDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const { markDirty, requestClose, guardElement } = useDirtyDialog(open, onClose);
+  const { isDirty, markDirty, requestClose, guardElement } = useDirtyDialog(open, onClose);
+  const saveFirstId = useId();
+  const canOfferApply = !!(
+    household &&
+    onApplyAddress &&
+    formatHouseholdAddress(household.address)
+  );
 
   useEffect(() => {
     if (open) {
@@ -148,14 +154,21 @@ export default function HouseholdDialog({
           )}
         </Box>
       </DialogContent>
+      {/* The server applies the stored address, so unsaved edits must be saved first. */}
+      {canOfferApply && isDirty && (
+        <Typography id={saveFirstId} variant="caption" sx={{ px: 3, color: 'text.secondary' }}>
+          {t('household.applyAddress.saveFirst')}
+        </Typography>
+      )}
       <DialogActions>
-        {isEditing && household && onApplyAddress && formatHouseholdAddress(household.address) && (
+        {canOfferApply && (
           <Button
             onClick={(event) => {
               event.currentTarget.focus();
               onApplyAddress(household);
             }}
-            disabled={saving}
+            disabled={saving || isDirty}
+            aria-describedby={isDirty ? saveFirstId : undefined}
             sx={{ mr: 'auto', minHeight: 44 }}
           >
             {t('household.applyAddress.button')}

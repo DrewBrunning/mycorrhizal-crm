@@ -214,7 +214,10 @@
       "sensitiveWarning": "This address matches a private or secret address on: {{members}}",
       "sensitiveCheckbox": "I understand this address may come from a private or secret contact",
       "apply": "Apply",
-      "applying": "Applying…"
+      "applying": "Applying…",
+      "previewReady": "Preview ready",
+      "finished": "Finished applying",
+      "saveFirst": "Save your changes before applying the address"
     }
   },
   "circlesTags": {

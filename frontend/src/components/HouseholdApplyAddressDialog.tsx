@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../api/client';
 import type { Contact } from '../api/contacts';
 import {
   type ApplyHouseholdAddressMember,
@@ -31,6 +32,16 @@ import {
 import { localizeReason } from '../i18n/reason';
 import { getErrorMessage } from '../utils/errorHandler';
 import AppDialog from './AppDialog';
+
+// Off screen but still in the accessibility tree.
+const visuallyHidden = {
+  position: 'absolute',
+  width: '1px',
+  height: '1px',
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
+} as const;
 
 interface HouseholdApplyAddressDialogProps {
   open: boolean;
@@ -76,13 +87,14 @@ export default function HouseholdApplyAddressDialog({
   }, [open]);
 
   const loadPreview = useCallback(
-    async (nextMode: HouseholdApplyMode) => {
+    // `keepError` leaves an already-shown apply failure above the new preview.
+    async (nextMode: HouseholdApplyMode, keepError = '') => {
       if (!householdId) return;
       const seq = ++requestSeq.current;
       setMode(nextMode);
       setAcknowledged(false);
       setResult(null);
-      setError('');
+      setError(keepError);
       setLoading(true);
       try {
         const response = await applyHouseholdAddress(householdId, {
@@ -155,7 +167,8 @@ export default function HouseholdApplyAddressDialog({
     !!result && !isFinal && !busy && hasActionable && (!sensitiveTriggered || acknowledged);
 
   const handleModeChange = (nextMode: HouseholdApplyMode) => {
-    if (busy || isFinal) return;
+    // A pending preview does not block: requestSeq discards the stale reply.
+    if (applying || isFinal) return;
     void loadPreview(nextMode);
   };
 
@@ -175,16 +188,34 @@ export default function HouseholdApplyAddressDialog({
       onApplied();
     } catch (err) {
       if (seq !== requestSeq.current) return;
-      setError(getErrorMessage(err));
+      const message = getErrorMessage(err);
+      // A member's address turned private/secret after the preview: preview
+      // again so the warning and its acknowledgement checkbox appear.
+      if (err instanceof ApiError && err.reasonCode === 'household_address_sensitive_source') {
+        setApplying(false);
+        void loadPreview(mode, message);
+        return;
+      }
+      setError(message);
     } finally {
       if (seq === requestSeq.current) setApplying(false);
     }
   };
 
+  const announcement = () => {
+    if (applying) return t('household.applyAddress.applying');
+    if (loading) return t('common.loading');
+    if (!result) return '';
+    if (members.length === 0) return t('household.noMembers');
+    return result.dry_run
+      ? t('household.applyAddress.previewReady')
+      : t('household.applyAddress.finished');
+  };
+
   return (
     <AppDialog
       open={open}
-      onClose={busy ? undefined : onClose}
+      onClose={applying ? undefined : onClose}
       maxWidth="sm"
       fullWidth
       aria-labelledby="household-apply-address-title"
@@ -194,6 +225,11 @@ export default function HouseholdApplyAddressDialog({
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1, minWidth: 0 }}>
+          {/* Stays mounted so screen readers pick up each change. */}
+          <Box role="status" sx={visuallyHidden}>
+            {announcement()}
+          </Box>
+
           {error && (
             <Alert severity="error" role="alert" sx={{ overflowWrap: 'anywhere' }}>
               {error}
@@ -201,7 +237,7 @@ export default function HouseholdApplyAddressDialog({
           )}
 
           {!isFinal && (
-            <FormControl component="fieldset" disabled={busy}>
+            <FormControl component="fieldset" disabled={applying}>
               <FormLabel component="legend">{t('household.applyAddress.modeLabel')}</FormLabel>
               <RadioGroup
                 value={mode}
@@ -263,71 +299,78 @@ export default function HouseholdApplyAddressDialog({
                 </>
               )}
 
-              <Box
-                component="ul"
-                aria-live="polite"
-                sx={{
-                  listStyle: 'none',
-                  p: 0,
-                  m: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 1,
-                  minWidth: 0,
-                }}
-              >
-                {members.map((member: ApplyHouseholdAddressMember) => (
-                  <Box
-                    component="li"
-                    key={member.member_vcard_uid}
-                    sx={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 0.25,
-                      minWidth: 0,
-                    }}
-                  >
+              {members.length === 0 && (
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  {t('household.noMembers')}
+                </Typography>
+              )}
+
+              {members.length > 0 && (
+                <Box
+                  component="ul"
+                  sx={{
+                    listStyle: 'none',
+                    p: 0,
+                    m: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 1,
+                    minWidth: 0,
+                  }}
+                >
+                  {members.map((member: ApplyHouseholdAddressMember) => (
                     <Box
+                      component="li"
+                      key={member.member_vcard_uid}
                       sx={{
                         display: 'flex',
-                        flexWrap: 'wrap',
-                        justifyContent: 'space-between',
-                        columnGap: 1,
-                        rowGap: 0.25,
+                        flexDirection: 'column',
+                        gap: 0.25,
                         minWidth: 0,
                       }}
                     >
-                      <Typography
-                        variant="body2"
-                        sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          justifyContent: 'space-between',
+                          columnGap: 1,
+                          rowGap: 0.25,
+                          minWidth: 0,
+                        }}
                       >
-                        {memberName(member.member_vcard_uid)}
-                      </Typography>
-                      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                        {outcomeLabel(member.outcome, result.dry_run)}
-                      </Typography>
+                        <Typography
+                          variant="body2"
+                          sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}
+                        >
+                          {memberName(member.member_vcard_uid)}
+                        </Typography>
+                        <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                          {outcomeLabel(member.outcome, result.dry_run)}
+                        </Typography>
+                      </Box>
+                      {member.outcome === 'replaced' && member.previous_address && (
+                        <Typography
+                          variant="caption"
+                          sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
+                        >
+                          {t('household.applyAddress.previousAddress', {
+                            address: formatHouseholdAddress(member.previous_address),
+                          })}
+                        </Typography>
+                      )}
+                      {member.reason_code && (
+                        <Typography
+                          variant="caption"
+                          sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
+                        >
+                          {localizeReason(member.reason_code, undefined) ?? member.reason_code}
+                        </Typography>
+                      )}
                     </Box>
-                    {member.outcome === 'replaced' && member.previous_address && (
-                      <Typography
-                        variant="caption"
-                        sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
-                      >
-                        {t('household.applyAddress.previousAddress', {
-                          address: formatHouseholdAddress(member.previous_address),
-                        })}
-                      </Typography>
-                    )}
-                    {member.reason_code && (
-                      <Typography
-                        variant="caption"
-                        sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
-                      >
-                        {localizeReason(member.reason_code, undefined) ?? member.reason_code}
-                      </Typography>
-                    )}
-                  </Box>
-                ))}
-              </Box>
+                  ))}
+                </Box>
+              )}
             </>
           )}
         </Stack>
@@ -339,7 +382,7 @@ export default function HouseholdApplyAddressDialog({
           </Button>
         ) : (
           <>
-            <Button onClick={onClose} disabled={busy} sx={{ minHeight: 44 }}>
+            <Button onClick={onClose} disabled={applying} sx={{ minHeight: 44 }}>
               {t('common.cancel')}
             </Button>
             <Button
