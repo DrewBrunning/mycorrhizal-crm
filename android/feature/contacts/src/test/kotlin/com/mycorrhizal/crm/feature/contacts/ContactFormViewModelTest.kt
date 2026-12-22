@@ -90,6 +90,8 @@ class ContactFormViewModelTest {
         )
         coEvery { authRepository.getFavoriteCountries() } returns Result.success(listOf("NZ", "JP"))
         coEvery { linkFieldTypeRepository.list() } returns Result.success(emptyList())
+        io.mockk.every { linkFieldTypeRepository.observe() } returns
+            kotlinx.coroutines.flow.flowOf(emptyList())
         return ContactFormViewModel(
             contactRepository,
             circleRepository,
@@ -2904,6 +2906,31 @@ class ContactFormViewModelTest {
             )
         }
     }
+
+    @Test
+    fun `cached link types from observe are available before the network refresh fails`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = createViewModel()
+            io.mockk.every { linkFieldTypeRepository.observe() } returns
+                kotlinx.coroutines.flow.flowOf(configuredLinkTypes)
+            coEvery { linkFieldTypeRepository.list() } returns
+                Result.failure(RuntimeException("offline"))
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(configuredLinkTypes, state.linkFieldTypes)
+            assertEquals(
+                listOf("Signal", "Instagram", "Other service"),
+                state.serviceSuggestionsAll
+            )
+            assertNull(state.error)
+            assertNull(state.errorRes)
+            coVerify(exactly = 1) { linkFieldTypeRepository.list() }
+
+            val spec = LinkAwareOnlineServiceSpec(state.linkFieldTypes)
+            val row = spec.withValue(spec.withServiceName(spec.blank(), "Instagram"), "alice")
+            assertEquals(OnlineService(service = "Instagram", user = "alice"), row)
+        }
 
     // --- Issue #3889: canonical online-service user storage -----------------
 

@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.model.network.DEFAULT_ENABLED_CONTACT_FIELDS
@@ -75,7 +76,10 @@ class ContactFormScreenTest {
         },
         onKeywordsChange: (List<String>) -> Unit = {},
         onCardKindChange: (String) -> Unit = {},
-        onAmbientChange: (Boolean) -> Unit = {}
+        onAmbientChange: (Boolean) -> Unit = {},
+        onImppChange: (List<OnlineService>) -> Unit = {},
+        onSocialChange: (List<OnlineService>) -> Unit = {},
+        onOtherServicesChange: (List<OnlineService>) -> Unit = {}
     ) {
         composeTestRule.setContent {
             MycorrhizalTheme {
@@ -97,9 +101,9 @@ class ContactFormScreenTest {
                         onEmailsChange = {},
                         onPhonesChange = {},
                         onAddressesChange = {},
-                        onImppChange = {},
-                        onSocialChange = {},
-                        onOtherServicesChange = {},
+                        onImppChange = onImppChange,
+                        onSocialChange = onSocialChange,
+                        onOtherServicesChange = onOtherServicesChange,
                         onLinksChange = {},
                         onBirthdayChange = {},
                         onCardNotesChange = onCardNotesChange,
@@ -716,5 +720,34 @@ class ContactFormScreenTest {
         )
         composeTestRule.onAllNodesWithText("Address / URL").assertCountEquals(1)
         composeTestRule.onAllNodesWithText("Handle or URL").assertCountEquals(2)
+    }
+
+    @Test
+    fun `typing a social handle uses link types from the screen state`() {
+        var social: List<OnlineService>? = null
+        setContent(
+            state = ContactFormState(
+                enabledFields = setOf(ContactFieldKey.SOCIAL_PROFILES),
+                socialProfiles = listOf(OnlineService(service = "Instagram")),
+                linkFieldTypes = listOf(
+                    LinkFieldType(
+                        id = "instagram",
+                        name = "Instagram",
+                        protocol = "https://instagram.com/{value}",
+                        category = "social",
+                        position = 2
+                    )
+                )
+            ),
+            onSocialChange = { social = it }
+        )
+        composeTestRule.onNodeWithContentDescription("Handle or URL")
+            .performScrollTo()
+            .performTextReplacement("alice")
+
+        assertEquals(
+            listOf(OnlineService(service = "Instagram", user = "alice")),
+            social
+        )
     }
 }

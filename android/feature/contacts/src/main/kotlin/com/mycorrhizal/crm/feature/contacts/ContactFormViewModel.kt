@@ -608,24 +608,34 @@ class ContactFormViewModel @Inject constructor(
 
     /**
      * Issue #3874: load the link field types once for service suggestions and (issue
-     * #3889) the canonical handle rules. A failure or empty list leaves everything
-     * empty — the service field stays plain free text with no error UI.
+     * #3889) the canonical handle rules. Issue #3874 review F5: seed from the cached
+     * registry via [LinkFieldTypeRepository.observe] first, then refresh once with
+     * [LinkFieldTypeRepository.list], so a cached type is available before the network
+     * request finishes. A failure or empty list leaves everything empty — the service
+     * field stays plain free text with no error UI.
      */
     private fun loadLinkFieldTypes() {
         viewModelScope.launch {
+            linkFieldTypeRepository.observe().collect { types ->
+                applyLinkFieldTypes(types)
+            }
+        }
+        viewModelScope.launch {
             linkFieldTypeRepository.list().foldApiError(
-                onSuccess = { types ->
-                    _uiState.update {
-                        it.copy(
-                            linkFieldTypes = types,
-                            serviceSuggestionsMessaging = types
-                                .filter { type -> type.category == "messaging" }
-                                .map { type -> type.name },
-                            serviceSuggestionsAll = types.map { type -> type.name }
-                        )
-                    }
-                },
+                onSuccess = { types -> applyLinkFieldTypes(types) },
                 onError = {}
+            )
+        }
+    }
+
+    private fun applyLinkFieldTypes(types: List<LinkFieldType>) {
+        _uiState.update {
+            it.copy(
+                linkFieldTypes = types,
+                serviceSuggestionsMessaging = types
+                    .filter { type -> type.category == "messaging" }
+                    .map { type -> type.name },
+                serviceSuggestionsAll = types.map { type -> type.name }
             )
         }
     }

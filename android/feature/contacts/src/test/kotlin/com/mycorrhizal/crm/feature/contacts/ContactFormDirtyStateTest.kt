@@ -57,6 +57,7 @@ class ContactFormDirtyStateTest {
         every { authRepository.observeSession() } returns flowOf(SessionState())
         coEvery { authRepository.getFavoriteCountries() } returns Result.success(listOf("NZ", "JP"))
         coEvery { linkFieldTypeRepository.list() } returns Result.success(emptyList())
+        every { linkFieldTypeRepository.observe() } returns flowOf(emptyList())
         return ContactFormViewModel(
             contactRepository,
             circleRepository,

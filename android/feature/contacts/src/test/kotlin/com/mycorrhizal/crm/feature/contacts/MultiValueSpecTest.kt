@@ -4,6 +4,7 @@ import com.mycorrhizal.crm.model.network.Email
 import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.OnlineService
 import com.mycorrhizal.crm.model.network.Phone
+import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.EmailSpec
 import com.mycorrhizal.crm.ui.components.LinkAwareOnlineServiceSpec
 import com.mycorrhizal.crm.ui.components.LinkSpec
@@ -12,7 +13,6 @@ import com.mycorrhizal.crm.ui.components.OnlineServiceSpec
 import com.mycorrhizal.crm.ui.components.PhoneSpec
 import com.mycorrhizal.crm.ui.components.applyPrefToggle
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -428,6 +428,24 @@ class MultiValueSpecTest {
             OnlineServiceSpec.withValue(OnlineService(), "alice"),
             noTypes.withValue(OnlineService(), "alice")
         )
+        // Clearing a row that carries both a URL and a username follows the old spec exactly.
+        val bothFields = OnlineService(
+            service = "Instagram",
+            uri = "https://instagram.com/alice",
+            user = "alice"
+        )
+        assertEquals(
+            OnlineService(service = "Instagram", uri = "", user = "alice"),
+            noTypes.withValue(bothFields, "")
+        )
+        assertEquals(
+            OnlineServiceSpec.withValue(bothFields, ""),
+            noTypes.withValue(bothFields, "")
+        )
+        assertEquals(
+            OnlineServiceSpec.withValue(bothFields, "https://instagram.com/bob"),
+            noTypes.withValue(bothFields, "https://instagram.com/bob")
+        )
     }
 
     @Test
@@ -454,7 +472,7 @@ class MultiValueSpecTest {
         assertEquals(OnlineServiceSpec.supportsPref, linkAware.supportsPref)
         assertEquals(OnlineServiceSpec.supportsService, linkAware.supportsService)
         assertEquals(OnlineServiceSpec.serviceName(loaded), linkAware.serviceName(loaded))
-        assertNotNull(linkAware.valueLabel)
-        assertNotNull(linkAware.valueExample)
+        assertEquals(R.string.contact_online_service_handle_or_url, linkAware.valueLabel)
+        assertEquals(R.string.contact_example_online_service_handle, linkAware.valueExample)
     }
 }
