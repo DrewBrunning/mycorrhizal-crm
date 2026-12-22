@@ -148,5 +148,29 @@
     "types": [{ "name": "Instagram", "protocol": "https://instagram.com/{value}", "position": 13 }],
     "row": { "service": "Instagram", "user": "alice", "uri": "foo bar" },
     "expectUrl": null
+  },
+  {
+    "name": "scheme-less URL escapes a stray percent sign",
+    "types": [{ "name": "Instagram", "protocol": "https://instagram.com/{value}", "position": 13 }],
+    "row": { "service": "Instagram", "user": "", "uri": "instagram.com/100%real" },
+    "expectUrl": "https://instagram.com/100%25real"
+  },
+  {
+    "name": "scheme-less URL escapes a stray percent sign even with a username",
+    "types": [{ "name": "Instagram", "protocol": "https://instagram.com/{value}", "position": 13 }],
+    "row": { "service": "Instagram", "user": "alice", "uri": "instagram.com/100%real" },
+    "expectUrl": "https://instagram.com/100%25real"
+  },
+  {
+    "name": "scheme-less URL leaves a valid percent escape alone",
+    "types": [{ "name": "Instagram", "protocol": "https://instagram.com/{value}", "position": 13 }],
+    "row": { "service": "Instagram", "user": "", "uri": "instagram.com/a%20b" },
+    "expectUrl": "https://instagram.com/a%20b"
+  },
+  {
+    "name": "scheme-less URL escapes a trailing stray percent sign",
+    "types": [{ "name": "Instagram", "protocol": "https://instagram.com/{value}", "position": 13 }],
+    "row": { "service": "Instagram", "user": "", "uri": "instagram.com/a%" },
+    "expectUrl": "https://instagram.com/a%25"
   }
 ]

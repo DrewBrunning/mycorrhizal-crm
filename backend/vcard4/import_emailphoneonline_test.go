@@ -3,7 +3,9 @@ package vcard4
 import (
 	"testing"
 
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/internal/rfctest"
+	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/require"
 )
@@ -126,6 +128,58 @@ func TestImport_SocialProfileTextValueWithUsername(t *testing.T) {
 	require.Equal(t, "Instagram", rec.Card.SocialProfiles[0].Service)
 	require.Equal(t, "alice", rec.Card.SocialProfiles[0].User)
 	require.Equal(t, "foo bar", rec.Card.SocialProfiles[0].URI)
+}
+
+func TestImport_TextValueEqualToUsernameBecomesUsernameOnly(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name       string
+		value      string
+		username   string
+		wantURI    string
+		wantUser   string
+		wantLinkOk bool
+	}{
+		{name: "equal", value: "alice", username: "alice", wantURI: "", wantUser: "alice", wantLinkOk: true},
+		{name: "different", value: "foo bar", username: "alice", wantURI: "foo bar", wantUser: "alice"},
+		{name: "no username", value: "alice", username: "", wantURI: "", wantUser: "alice", wantLinkOk: true},
+	}
+	for _, prop := range []struct {
+		name       string
+		collection string
+	}{
+		{name: "SOCIALPROFILE", collection: "social"},
+		{name: "IMPP", collection: "impp"},
+	} {
+		for _, tc := range cases {
+			t.Run(prop.name+"/"+tc.name, func(t *testing.T) {
+				params := ";VALUE=text;SERVICE-TYPE=Instagram"
+				if tc.username != "" {
+					params += ";USERNAME=" + tc.username
+				}
+				raw := []byte("BEGIN:VCARD\r\nVERSION:4.0\r\nUID=text-user\r\nFN=Test\r\n" +
+					prop.name + params + ":" + tc.value + "\r\nEND:VCARD\r\n")
+				rec, _, err := Adapter{}.Import(raw)
+				require.NoError(t, err)
+				var got contactmodel.OnlineService
+				if prop.collection == "impp" {
+					require.Len(t, rec.Card.ImppAddresses, 1)
+					got = rec.Card.ImppAddresses[0]
+				} else {
+					require.Len(t, rec.Card.SocialProfiles, 1)
+					got = rec.Card.SocialProfiles[0]
+				}
+				require.Equal(t, tc.wantURI, got.URI)
+				require.Equal(t, tc.wantUser, got.User)
+				require.Equal(t, "Instagram", got.Service)
+				if tc.wantLinkOk {
+					url, ok := models.ResolveOnlineServiceURL(got, models.LinkFieldTypeDefaults)
+					require.True(t, ok, "expected a resolved link")
+					require.Equal(t, "https://instagram.com/alice", url)
+				}
+			})
+		}
+	}
 }
 
 func TestImport_SocialProfile(t *testing.T) {

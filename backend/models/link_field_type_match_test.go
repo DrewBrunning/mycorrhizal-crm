@@ -193,6 +193,19 @@ func TestApplyLinkTypesToVCardRecordLeavesUnresolvableRowsUntouched(t *testing.T
 	assert.Equal(t, "alice", rec.Card.SocialProfiles[0].User)
 }
 
+func TestApplyLinkTypesToVCardRecordLeavesUnsafeSchemelessURIUntouched(t *testing.T) {
+	t.Parallel()
+	row := contactmodel.OnlineService{Service: "Instagram", URI: "instagram.com/a\x01b"}
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{row},
+	}}
+	ApplyLinkTypesToVCardRecord(rec, LinkFieldTypeDefaults)
+	require.Len(t, rec.Card.SocialProfiles, 1)
+	assert.Equal(t, row, rec.Card.SocialProfiles[0], "a scheme-less URL that fails the safe-URL check must not fall back to the template")
+	_, ok := ResolveOnlineServiceURL(row, LinkFieldTypeDefaults)
+	assert.False(t, ok, "an unsafe scheme-less URI must not resolve through the template")
+}
+
 func TestLoadLinkFieldTypesForExportDefaultsWhenUserHasNoRows(t *testing.T) {
 	t.Parallel()
 	db := dbtest.New(t)

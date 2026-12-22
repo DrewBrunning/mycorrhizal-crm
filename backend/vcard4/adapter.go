@@ -916,7 +916,7 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 			Contexts: ctx, Pref: prefOf(f),
 		}
 		if strings.EqualFold(paramValue(f, ParamValue), "text") {
-			if user != "" {
+			if user != "" && user != f.Value {
 				os.URI = f.Value
 				os.User = user
 			} else {
@@ -936,7 +936,7 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 			Service: service,
 		}
 		if strings.EqualFold(paramValue(f, ParamValue), "text") {
-			if user != "" {
+			if user != "" && user != f.Value {
 				os.URI = f.Value
 				os.User = user
 			} else {
@@ -1030,6 +1030,18 @@ func buildV4OnlineServiceField(os contactmodel.OnlineService, i int, diags *[]co
 			value = os.URI
 		}
 		if strings.TrimSpace(os.URI) != "" && !onlineurl.HasDisallowedScheme(os.URI) && strings.TrimSpace(os.User) != "" {
+			if strings.ContainsAny(os.User, ",\"\r\n") {
+				// vCard 4.0 cannot carry both values safely: keep the username
+				// and report the address as lost (#3964).
+				f.Value = os.User
+				setParam(f, ParamValue, "text")
+				*diags = append(*diags, contactmodel.Diagnostic{
+					Severity: "warn", Concept: "onlineservice.link-unresolved",
+					Message: fmt.Sprintf(`%s %q was not exported: vCard 4.0 cannot store it together with this username`,
+						onlineServiceLabel(os.Service), os.URI),
+				})
+				break
+			}
 			// An unresolvable URI with a username still carries both: emit the
 			// URI as the text value and the handle in USERNAME (#3941).
 			value = os.URI

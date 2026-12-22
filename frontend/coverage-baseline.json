@@ -2980,7 +2980,7 @@
     },
     "src/utils/linkResolution.ts": {
       "lines": 100,
-      "linesTotal": 63,
+      "linesTotal": 64,
       "branches": 94.2,
       "branchesTotal": 69
     },

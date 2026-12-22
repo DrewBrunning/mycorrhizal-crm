@@ -165,7 +165,8 @@ export function resolveOnlineServiceLink(
       return isSafeUrlString(uri) ? uri : null;
     }
     if (isSchemelessUrl(uri)) {
-      const candidate = `https://${uri.trim()}`;
+      const trimmed = uri.trim();
+      const candidate = `https://${trimmed.replace(/%(?![0-9A-Fa-f]{2})/g, '%25')}`;
       /* v8 ignore next -- https:// + a regex-matched host/path is always accepted by the blocklist-only isSafeUrlString */
       return isSafeUrlString(candidate) ? candidate : null;
     }

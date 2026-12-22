@@ -226,7 +226,7 @@ class OnlineServiceLinksTest {
     @Test
     fun `resolve rejects a scheme-less uri that fails URI parsing`() {
         val types = emptyList<LinkFieldType>()
-        val row = OnlineService(service = "Facebook", user = "", uri = "example.com/a%zz")
+        val row = OnlineService(service = "Facebook", user = "", uri = "example.com/a|b")
 
         assertNull(OnlineServiceLinks.resolve(row, types))
     }

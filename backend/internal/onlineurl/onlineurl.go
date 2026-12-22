@@ -54,20 +54,57 @@ func IsAbsoluteURI(raw string) bool {
 	return trimmed != "" && absoluteSchemeRE.MatchString(trimmed)
 }
 
+// IsSchemelessURL reports whether raw (trimmed) matches the scheme-less URL
+// pattern (a dotted host, slash and non-empty path). It does not check that
+// the result is a safe absolute URI; callers use it to tell "not a URL" apart
+// from "matches the pattern but cannot be emitted".
+func IsSchemelessURL(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	return trimmed != "" && schemelessURLRE.MatchString(trimmed)
+}
+
 // NormalizeSchemelessURL reports whether raw (trimmed) is a scheme-less URL
 // (a dotted host, slash and non-empty path, e.g. "linkedin.com/in/alice") and
 // returns it prefixed with "https://" when the result is a safe absolute URI.
-// Only a URI is tested this way; a handle is never treated as a URL.
+// A '%' not followed by two hex digits is a literal percent sign and is escaped
+// to "%25"; valid escapes are left alone. Only a URI is tested this way; a
+// handle is never treated as a URL.
 func NormalizeSchemelessURL(raw string) (string, bool) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || !schemelessURLRE.MatchString(trimmed) {
 		return "", false
 	}
-	normalized := "https://" + trimmed
+	normalized := "https://" + escapeStrayPercents(trimmed)
 	if !IsAbsoluteSafeURI(normalized) {
 		return "", false
 	}
 	return normalized, true
+}
+
+// escapeStrayPercents turns every '%' not followed by two hex digits into
+// "%25" so the value survives url.Parse as a URI.
+func escapeStrayPercents(s string) string {
+	if !strings.Contains(s, "%") {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && !isValidPercentEscape(s, i) {
+			b.WriteString("%25")
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+func isValidPercentEscape(s string, i int) bool {
+	return i+2 < len(s) && isHexDigit(s[i+1]) && isHexDigit(s[i+2])
+}
+
+func isHexDigit(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
 }
 
 // IsAbsoluteSafeURI reports whether raw is a non-empty absolute URI with a

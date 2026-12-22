@@ -1318,7 +1318,7 @@ func contactOnlineServiceBlank(s contactmodel.OnlineService) bool {
 	return strings.TrimSpace(s.URI) == "" && strings.TrimSpace(s.User) == ""
 }
 func contactOnlineServiceKey(s contactmodel.OnlineService) string {
-	if uri := strings.ToLower(strings.TrimSpace(s.URI)); uri != "" {
+	if uri := onlineServiceURIKey(s.URI); uri != "" {
 		return "uri|" + uri
 	}
 	return onlineServiceUserKey(s)
