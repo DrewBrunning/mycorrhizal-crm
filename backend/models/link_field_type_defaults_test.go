@@ -8,7 +8,8 @@ import (
 )
 
 // TestLinkFieldTypeDefaults_IncludeGamingPlatforms pins issue #3881's appended
-// gaming-platform defaults (positions 19-22) in the order and shape users see.
+// gaming-platform defaults (positions 19-22) in the order and shape new users
+// are seeded with.
 func TestLinkFieldTypeDefaults_IncludeGamingPlatforms(t *testing.T) {
 	require.Len(t, LinkFieldTypeDefaults, 23)
 

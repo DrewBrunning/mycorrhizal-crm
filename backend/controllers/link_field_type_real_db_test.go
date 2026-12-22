@@ -72,24 +72,10 @@ func TestLinkFieldType_RealMigratedSchema(t *testing.T) {
 	require.NoError(t, json.Unmarshal(listResp.Body.Bytes(), &listed))
 	require.Len(t, listed.LinkFieldTypes, 23)
 	require.Len(t, listed.LinkFieldTypes, len(models.LinkFieldTypeDefaults))
-	for i, id := range []string{
-		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-4].ID,
-		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-3].ID,
-		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-2].ID,
-		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-1].ID,
-	} {
-		assert.Truef(t, middleware.ValidateVar(id, "uuid4"), "default at tail index %d has a non-uuid4 id %q", i, id)
-	}
 	byName := map[string]models.LinkFieldType{}
 	for _, lt := range listed.LinkFieldTypes {
 		byName[lt.Name] = lt
 	}
-	assert.Equal(t, []string{"Steam", "Xbox", "PlayStation", "Nintendo Switch"}, []string{
-		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-4].Name,
-		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-3].Name,
-		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-2].Name,
-		listed.LinkFieldTypes[len(listed.LinkFieldTypes)-1].Name,
-	})
 	for _, want := range []struct {
 		name     string
 		protocol string
@@ -110,6 +96,13 @@ func TestLinkFieldType_RealMigratedSchema(t *testing.T) {
 		assert.Equal(t, want.position, lt.Position, want.name)
 		assert.Truef(t, middleware.ValidateVar(lt.ID, "uuid4"), "%s id %q must satisfy uuid4", want.name, lt.ID)
 	}
+	require.Equal(t, []string{"Signal", "Messenger", "WhatsApp", "Telegram", "Discord", "Wire", "Session", "Line", "Element", "GroupMe", "Slack", "X/Twitter", "BlueSky", "Instagram", "Threads", "TikTok", "Reddit", "Spotify", "Twitch", "Steam", "Xbox", "PlayStation", "Nintendo Switch"}, func() []string {
+		names := make([]string, len(listed.LinkFieldTypes))
+		for i, lt := range listed.LinkFieldTypes {
+			names[i] = lt.Name
+		}
+		return names
+	}(), "new users get the 19 messaging/social defaults followed by the four gaming defaults")
 	whatsapp, ok := byName["WhatsApp"]
 	require.True(t, ok, "WhatsApp default must be seeded")
 	assert.True(t, whatsapp.IsDefault)
