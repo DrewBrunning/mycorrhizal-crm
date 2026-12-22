@@ -1083,6 +1083,10 @@ describe('getContactDisplayName', () => {
     expect(getContactDisplayName(record)).toBe('Bob');
   });
 
+  test('falls back to the full name when there are no name components', () => {
+    expect(getContactDisplayName({ card: { name: { full: 'Acme Corp' } } })).toBe('Acme Corp');
+  });
+
   test('returns an empty string when there is no name data at all', () => {
     expect(getContactDisplayName({ card: {} })).toBe('');
   });

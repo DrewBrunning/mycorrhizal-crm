@@ -1123,7 +1123,8 @@
     "addToSelected": "Aan selectie toevoegen",
     "existingLoadFailed": "De activiteiten konden niet worden geladen",
     "existingSaveFailed": "Toevoegen aan de geselecteerde activiteiten is mislukt",
-    "existingPartialFailure": "Kon niet worden bijgewerkt: {{names}}"
+    "existingPartialFailure": "Kon niet worden bijgewerkt: {{names}}",
+    "preselectedLoadFailed": "Het geselecteerde contact kon niet worden geladen."
   },
   "activities": {
     "title": "Activiteiten",

@@ -5,7 +5,13 @@ import { createActivity } from './api/activities';
 import { listCircles } from './api/circles';
 import { ApiError } from './api/client';
 import { dismissContactSyncConflict, restoreContactSyncConflict } from './api/contactSyncConflicts';
-import { type Contact, type ContactsResponse, getContacts } from './api/contacts';
+import {
+  type Contact,
+  type ContactRecordResponse,
+  type ContactsResponse,
+  getContactRecord,
+  getContacts,
+} from './api/contacts';
 import { type DashboardResponse, getDashboard } from './api/dashboard';
 import { getUpcomingOccasions, type UpcomingOccasion } from './api/occasionObligations';
 import { completeReminder, getUpcomingReminders, skipReminder } from './api/reminders';
@@ -13,7 +19,7 @@ import DashboardPage from './DashboardPage';
 import { DateFormatProvider } from './DateFormatProvider';
 import i18n from './i18n/config';
 import { silenceAppConsoleErrors } from './testSupport/consoleErrors';
-import { makeActivity, makeContact } from './testSupport/factories';
+import { makeActivity } from './testSupport/factories';
 import { localISODate } from './utils/localDate';
 import { UserFacingError } from './utils/userFacingError';
 
@@ -47,7 +53,7 @@ vi.mock('./api/activities', async (importOriginal) => {
 });
 vi.mock('./api/contacts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/contacts')>();
-  return { ...actual, getContacts: vi.fn() };
+  return { ...actual, getContacts: vi.fn(), getContactRecord: vi.fn() };
 });
 vi.mock('./api/circles', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/circles')>();
@@ -64,6 +70,24 @@ vi.mock('./api/occasionObligations', async (importOriginal) => {
 
 function contactsPage(contacts: Contact[]): ContactsResponse {
   return { contacts, next_cursor: '', limit: 100 };
+}
+
+function contactRecord(id: number, firstname: string, lastname: string): ContactRecordResponse {
+  return {
+    id,
+    uid: `uid-${id}`,
+    etag: 'etag-1',
+    revision: 1,
+    card: {
+      name: {
+        components: [
+          { kind: 'given', value: firstname },
+          { kind: 'surname', value: lastname },
+        ],
+      },
+    },
+    crm: {},
+  };
 }
 
 const getDashboardMock = vi.mocked(getDashboard);
@@ -99,6 +123,8 @@ function emptyDashboard(): DashboardResponse {
 
 beforeEach(() => {
   vi.mocked(getContacts).mockResolvedValue(contactsPage([]));
+  vi.mocked(getContactRecord).mockReset();
+  vi.mocked(getContactRecord).mockResolvedValue(contactRecord(4, 'Fay', 'Vorite'));
   getDashboardMock.mockReset();
   getUpcomingRemindersMock.mockReset();
   completeReminderMock.mockReset();
@@ -214,13 +240,26 @@ test('the quick add-activity button on a favorite opens the dialog preselected',
     favorites: [{ ID: 4, firstname: 'Fay', lastname: 'Vorite', is_favorite: true }],
     random_contacts: [{ ID: 2, firstname: 'Randy', lastname: 'Contact', archived: false }],
   });
+  vi.mocked(createActivity).mockResolvedValue(makeActivity({ ID: 9 }));
   renderPage();
 
   expect(
     await screen.findByRole('button', { name: 'Add activity for Randy Contact' }),
   ).toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: 'Add activity for Fay Vorite' }));
-  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  const dialog = await screen.findByRole('dialog');
+  expect(await within(dialog).findByText('Fay Vorite')).toBeInTheDocument();
+  expect(getContactRecord).toHaveBeenCalledWith(4);
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Title' }), {
+    target: { value: 'Coffee' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+  await waitFor(() =>
+    expect(createActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Coffee', contact_ids: [4] }),
+    ),
+  );
 });
 
 test('favorite and random contact cards show their circles and each opens quick-add', async () => {
@@ -260,9 +299,7 @@ async function openQuickAddDialogAndSave() {
     ...emptyDashboard(),
     favorites: [{ ID: 4, firstname: 'Fay', lastname: 'Vorite', is_favorite: true }],
   });
-  vi.mocked(getContacts).mockResolvedValue(
-    contactsPage([makeContact({ ID: 4, firstname: 'Fay', lastname: 'Vorite' })]),
-  );
+  vi.mocked(getContactRecord).mockResolvedValue(contactRecord(4, 'Fay', 'Vorite'));
   renderPage();
   fireEvent.click(await screen.findByRole('button', { name: 'Add activity for Fay Vorite' }));
   const dialog = await screen.findByRole('dialog');

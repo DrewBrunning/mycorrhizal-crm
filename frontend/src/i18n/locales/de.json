@@ -1123,7 +1123,8 @@
     "addToSelected": "Zu Auswahl hinzufügen",
     "existingLoadFailed": "Aktivitäten konnten nicht geladen werden",
     "existingSaveFailed": "Hinzufügen zu den ausgewählten Aktivitäten fehlgeschlagen",
-    "existingPartialFailure": "Konnte nicht aktualisiert werden: {{names}}"
+    "existingPartialFailure": "Konnte nicht aktualisiert werden: {{names}}",
+    "preselectedLoadFailed": "Der ausgewählte Kontakt konnte nicht geladen werden."
   },
   "activities": {
     "title": "Aktivitäten",
