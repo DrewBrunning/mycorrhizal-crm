@@ -126,7 +126,7 @@ func TestMigrationsWidenNotificationChannelHealthForAPNS(t *testing.T) {
 	require.NoError(t, sqlDB2.Close())
 
 	require.NoError(t, MigrateDown(dbPath)) // roll back 000108_link_field_type_gaming_defaults
-	require.NoError(t, MigrateDown(dbPath)) // roll back 000107_notification_channel_health_apns
+	require.NoError(t, MigrateDown(dbPath)) // roll back 000107
 
 	sqlDB3, err := sql.Open("sqlite", openDSN(dbPath))
 	require.NoError(t, err)
