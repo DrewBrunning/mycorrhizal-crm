@@ -428,6 +428,7 @@
          ajouter/supprimer pour les éditeurs à valeurs multiples. -->
     <string name="contact_phone_number">Numéro de téléphone</string>
     <string name="contact_online_service_value">Adresse / URL</string>
+    <string name="contact_online_service_handle_or_url">Pseudo ou URL</string>
     <string name="contact_title_or_role">Poste ou rôle</string>
     <string name="contact_personal_info_value">Compétence / loisir / centre d\'intérêt</string>
     <string name="contact_url">URL</string>
@@ -448,6 +449,7 @@
     <string name="contact_example_phone">+1 555 123 4567</string>
     <string name="contact_phone_format_hint">Format international recommandé.</string>
     <string name="contact_example_online_service">https://… ou user@server</string>
+    <string name="contact_example_online_service_handle">@alice ou https://…</string>
     <string name="contact_example_url">https://example.com</string>
     <string name="contact_example_language_tag">de-AT</string>
     <string name="contact_example_languages">de, en-US, de-AT</string>

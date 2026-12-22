@@ -36,11 +36,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.model.link.OnlineServiceLinks
 import com.mycorrhizal.crm.model.network.Anniversary
 import com.mycorrhizal.crm.model.network.AnniversaryDate
 import com.mycorrhizal.crm.model.network.Email
 import com.mycorrhizal.crm.model.network.GrammaticalGender
 import com.mycorrhizal.crm.model.network.LanguagePref
+import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.OnlineService
 import com.mycorrhizal.crm.model.network.PartialDate
 import com.mycorrhizal.crm.model.network.PersonalInfo
@@ -295,6 +297,98 @@ object OnlineServiceSpec : MultiValueSpec<OnlineService> {
     )
 }
 
+/**
+ * Issue #3889: the social-profile / other-online-service editor spec. On the
+ * web, `OnlineService.user` is the canonical home for a handle and `uri` is a
+ * link. The existing [OnlineServiceSpec] stays byte-for-byte as it was for
+ * IMPP rows and its tests; this spec adds the registry-aware storage rules:
+ *
+ *  - read `uri` if it is non-blank, else `user`;
+ *  - a bare handle for a configured service is stored in `user`;
+ *  - an absolute URI, or a scheme-less URL with a path (the #3941 pattern),
+ *    is stored in `uri`; `user` is only cleared when it was the displayed
+ *    source, so a web row carrying both a URL and a username keeps both;
+ *  - a bare handle for an unconfigured service is stored in `uri`, matching
+ *    the old spec's behaviour;
+ *  - picking a service moves a legacy bare handle from `uri` to `user` on
+ *    that edit only; untouched rows are never rewritten.
+ *
+ * With no configured types (a failed/empty registry load), the rules reduce
+ * to the existing [OnlineServiceSpec] behaviour.
+ */
+class LinkAwareOnlineServiceSpec(private val types: List<LinkFieldType>) :
+    MultiValueSpec<OnlineService> {
+    override fun value(item: OnlineService): String =
+        item.uri?.takeIf { it.isNotBlank() } ?: item.user.orEmpty()
+
+    override fun withValue(item: OnlineService, value: String): OnlineService {
+        if (value.isBlank()) return item.copy(uri = null, user = null)
+        val displayedWasUser = item.uri.isNullOrBlank()
+        val clearedUser = if (displayedWasUser) null else item.user
+        val trimmed = value.trim()
+        return when {
+            isAbsoluteUri(trimmed) || isSchemelessUrl(trimmed) ->
+                item.copy(uri = value, user = clearedUser)
+
+            OnlineServiceLinks.findType(types, item.service) != null ->
+                item.copy(uri = null, user = value)
+
+            else ->
+                item.copy(uri = value, user = clearedUser)
+        }
+    }
+
+    override fun withServiceName(item: OnlineService, service: String): OnlineService {
+        val uri = item.uri
+        val legacyBareHandle = !uri.isNullOrBlank() &&
+            item.user.isNullOrBlank() &&
+            !isAbsoluteUri(uri.trim()) &&
+            !isSchemelessUrl(uri.trim())
+        return if (legacyBareHandle &&
+            OnlineServiceLinks.findType(types, service) != null
+        ) {
+            item.copy(service = service, user = uri, uri = null)
+        } else {
+            item.copy(service = service)
+        }
+    }
+
+    override fun type(item: OnlineService) = OnlineServiceSpec.type(item)
+    override fun withType(item: OnlineService, type: String?) =
+        OnlineServiceSpec.withType(item, type)
+    override fun pref(item: OnlineService) = OnlineServiceSpec.pref(item)
+    override fun withPref(item: OnlineService, pref: Int?) = OnlineServiceSpec.withPref(item, pref)
+    override fun blank() = OnlineServiceSpec.blank()
+    override val typeOptions = OnlineServiceSpec.typeOptions
+    override val keyboardType = OnlineServiceSpec.keyboardType
+    override val valueLabel = R.string.contact_online_service_handle_or_url
+    override val valueExample = R.string.contact_example_online_service_handle
+    override val valueHint = OnlineServiceSpec.valueHint
+    override val itemLabel = OnlineServiceSpec.itemLabel
+    override val supportsPref = OnlineServiceSpec.supportsPref
+    override val valueMode = OnlineServiceSpec.valueMode
+    override val supportsService = OnlineServiceSpec.supportsService
+    override fun serviceName(item: OnlineService) = OnlineServiceSpec.serviceName(item)
+    override val contentType = OnlineServiceSpec.contentType
+    override val warnsOnMalformedEmail = OnlineServiceSpec.warnsOnMalformedEmail
+
+    private companion object {
+        val ABSOLUTE_URI = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
+
+        // Issue #3941: dotted host, a slash and a non-empty path. The slash is
+        // required so a dotted handle such as `alice.bsky.social` stays a handle.
+        val SCHEMELESS_URL = Regex(
+            """^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?""" +
+                """(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*""" +
+                """\.[A-Za-z]{2,}/\S+$"""
+        )
+
+        fun isAbsoluteUri(raw: String): Boolean = ABSOLUTE_URI.containsMatchIn(raw)
+
+        fun isSchemelessUrl(raw: String): Boolean = SCHEMELESS_URL.matches(raw)
+    }
+}
+
 object LinkSpec : MultiValueSpec<Resource> {
     override fun value(item: Resource) = item.uri.orEmpty()
     override fun withValue(item: Resource, value: String) = item.copy(uri = value)
@@ -465,7 +559,8 @@ fun <T> MultiValueEditor(
     spec: MultiValueSpec<T>,
     onChange: (List<T>) -> Unit,
     label: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    serviceSuggestions: List<String> = emptyList()
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Caption in the same mono/primary treatment the contact form's other section
@@ -537,7 +632,8 @@ fun <T> MultiValueEditor(
                 },
                 onRemove = {
                     onChange(items.filterIndexed { i, _ -> i != index })
-                }
+                },
+                serviceSuggestions = serviceSuggestions
             )
         }
         // Issue #1724: visible "Add email" text (web parity) instead of a bare
@@ -561,7 +657,8 @@ private fun <T> MultiValueRow(
     onServiceNameChange: (String) -> Unit,
     onTypeChange: (String?) -> Unit,
     onPrefToggle: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    serviceSuggestions: List<String>
 ) {
     val valueLabel = stringResource(spec.valueLabel)
     val valueExample = spec.valueExample?.let { stringResource(it) }
@@ -589,13 +686,23 @@ private fun <T> MultiValueRow(
             // The service name (e.g. "Signal") is what the detail screen's link-action
             // resolver keys on, so it gets its own field rather than riding the generic
             // value field (issue: a handle alone never resolves to a link action).
-            ThemedOutlinedTextField(
-                value = spec.serviceName(item),
-                onValueChange = onServiceNameChange,
-                label = { Text(stringResource(R.string.contact_online_service_service)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            val serviceLabel = stringResource(R.string.contact_online_service_service)
+            if (serviceSuggestions.isEmpty()) {
+                ThemedOutlinedTextField(
+                    value = spec.serviceName(item),
+                    onValueChange = onServiceNameChange,
+                    label = { Text(serviceLabel) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                ServiceSuggestionsField(
+                    service = spec.serviceName(item),
+                    suggestions = serviceSuggestions,
+                    label = serviceLabel,
+                    onServiceNameChange = onServiceNameChange
+                )
+            }
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -673,6 +780,58 @@ private fun <T> MultiValueRow(
                     onClick = onPrefToggle,
                     label = { Text(stringResource(R.string.contact_preferred)) },
                     modifier = Modifier.focusRing()
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Issue #3874: the editable service-name field with registry suggestions.
+ * Free text stays valid and reports on every keystroke; the menu narrows to
+ * suggestions whose name contains the typed text case-insensitively (all of
+ * them when blank), and picking one passes the type's exact name. This is the
+ * [CountryField] editable-anchor pattern, with the menu styling from
+ * `LabelledDropdown`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ServiceSuggestionsField(
+    service: String,
+    suggestions: List<String>,
+    label: String,
+    onServiceNameChange: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val query = service.trim()
+    val matches = suggestions.filter { it.contains(query, ignoreCase = true) }
+    ExposedDropdownMenuBox(
+        expanded = expanded && matches.isNotEmpty(),
+        onExpandedChange = { expanded = it }
+    ) {
+        ThemedOutlinedTextField(
+            value = service,
+            onValueChange = {
+                expanded = true
+                onServiceNameChange(it)
+            },
+            label = { Text(label) },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+        )
+        ExposedDropdownMenu(
+            expanded = expanded && matches.isNotEmpty(),
+            onDismissRequest = { expanded = false }
+        ) {
+            matches.forEach { suggestion ->
+                DropdownMenuItem(
+                    text = { Text(suggestion) },
+                    onClick = {
+                        expanded = false
+                        onServiceNameChange(suggestion)
+                    }
                 )
             }
         }

@@ -9,6 +9,7 @@ import com.mycorrhizal.crm.domain.profile.ServerProfileKind
 import com.mycorrhizal.crm.domain.repository.AuthRepository
 import com.mycorrhizal.crm.domain.repository.CircleRepository
 import com.mycorrhizal.crm.domain.repository.ContactRepository
+import com.mycorrhizal.crm.domain.repository.LinkFieldTypeRepository
 import com.mycorrhizal.crm.domain.repository.MapRepository
 import com.mycorrhizal.crm.domain.repository.TagRepository
 import com.mycorrhizal.crm.model.network.Address
@@ -27,6 +28,7 @@ import com.mycorrhizal.crm.model.network.EntryPeriod
 import com.mycorrhizal.crm.model.network.GeocodeDraftRequest
 import com.mycorrhizal.crm.model.network.GrammaticalGender
 import com.mycorrhizal.crm.model.network.LanguagePref
+import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.Name
 import com.mycorrhizal.crm.model.network.NameComponent
 import com.mycorrhizal.crm.model.network.Nickname
@@ -160,6 +162,12 @@ data class ContactFormState(
     val contactInformation: String = "",
     val allCircles: List<Circle> = emptyList(),
     val allTags: List<Tag> = emptyList(),
+    // Issue #3874/#3889: the user's link field types registry (loaded once from the
+    // repository; empty when the load fails/returns nothing). The suggestion lists are
+    // derived from it at load time so the editor does no filtering by category.
+    val linkFieldTypes: List<LinkFieldType> = emptyList(),
+    val serviceSuggestionsMessaging: List<String> = emptyList(),
+    val serviceSuggestionsAll: List<String> = emptyList(),
     // Issue #832 (web parity): which fields the settings screen has enabled. Resolved from
     // SessionState via resolveEnabledFields — see ContactDetailUiState.enabledFields's doc.
     val enabledFields: Set<ContactFieldKey> = DEFAULT_ENABLED_CONTACT_FIELDS,
@@ -190,6 +198,9 @@ data class ContactFormState(
         favouriteCountries = emptyList(),
         allCircles = emptyList(),
         allTags = emptyList(),
+        linkFieldTypes = emptyList(),
+        serviceSuggestionsMessaging = emptyList(),
+        serviceSuggestionsAll = emptyList(),
         enabledFields = emptySet(),
         localProfile = false,
         baseline = null
@@ -545,6 +556,9 @@ class ContactFormViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     // ADR 0031 / issue #1287: the explicit per-address "find coordinates" lookup.
     private val mapRepository: MapRepository,
+    // Issue #3874: the link field type registry backs the online-service suggestions and
+    // the canonical handle storage rules.
+    private val linkFieldTypeRepository: LinkFieldTypeRepository,
     // Issue #1287 follow-up: whether the active profile is on-device (no geocode routes).
     sessionManager: SessionManager,
     savedStateHandle: SavedStateHandle
@@ -575,6 +589,7 @@ class ContactFormViewModel @Inject constructor(
             markBaseline()
         }
         loadOptions()
+        loadLinkFieldTypes()
         viewModelScope.launch {
             sessionManager.observeActiveProfile().collect { profile ->
                 _uiState.update { it.copy(localProfile = profile?.kind is ServerProfileKind.Local) }
@@ -588,6 +603,30 @@ class ContactFormViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Issue #3874: load the link field types once for service suggestions and (issue
+     * #3889) the canonical handle rules. A failure or empty list leaves everything
+     * empty — the service field stays plain free text with no error UI.
+     */
+    private fun loadLinkFieldTypes() {
+        viewModelScope.launch {
+            linkFieldTypeRepository.list().foldApiError(
+                onSuccess = { types ->
+                    _uiState.update {
+                        it.copy(
+                            linkFieldTypes = types,
+                            serviceSuggestionsMessaging = types
+                                .filter { type -> type.category == "messaging" }
+                                .map { type -> type.name },
+                            serviceSuggestionsAll = types.map { type -> type.name }
+                        )
+                    }
+                },
+                onError = {}
+            )
         }
     }
 

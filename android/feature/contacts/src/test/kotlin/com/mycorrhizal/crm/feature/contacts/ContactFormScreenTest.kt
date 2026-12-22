@@ -17,7 +17,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -31,6 +33,8 @@ import androidx.compose.ui.test.performTextInput
 import com.mycorrhizal.crm.model.network.Circle
 import com.mycorrhizal.crm.model.network.ContactFieldKey
 import com.mycorrhizal.crm.model.network.DEFAULT_ENABLED_CONTACT_FIELDS
+import com.mycorrhizal.crm.model.network.LinkFieldType
+import com.mycorrhizal.crm.model.network.OnlineService
 import com.mycorrhizal.crm.model.network.Tag
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
@@ -635,5 +639,82 @@ class ContactFormScreenTest {
         composeTestRule.onNodeWithText("Create contact").assertIsDisplayed().performClick()
 
         assertTrue(saved)
+    }
+
+    // --- Issue #3874 / #3889: online-service service suggestions and labels ---
+
+    @Test
+    fun `each online service editor gets its category suggestions`() {
+        val types = listOf(
+            LinkFieldType(
+                id = "signal",
+                name = "Signal",
+                protocol = "https://signal.me/#p/{value}",
+                category = "messaging",
+                position = 1
+            ),
+            LinkFieldType(
+                id = "instagram",
+                name = "Instagram",
+                protocol = "https://instagram.com/{value}",
+                category = "social",
+                position = 2
+            )
+        )
+        setContent(
+            state = ContactFormState(
+                enabledFields = setOf(
+                    ContactFieldKey.IMPP_ADDRESSES,
+                    ContactFieldKey.SOCIAL_PROFILES,
+                    ContactFieldKey.OTHER_ONLINE_SERVICES
+                ),
+                imppAddresses = listOf(OnlineService()),
+                socialProfiles = listOf(OnlineService()),
+                otherOnlineServices = listOf(OnlineService()),
+                linkFieldTypes = types,
+                serviceSuggestionsMessaging = listOf("Signal"),
+                serviceSuggestionsAll = listOf("Signal", "Instagram")
+            )
+        )
+        val serviceFields = composeTestRule.onAllNodes(
+            hasText("Service") and hasSetTextAction()
+        )
+
+        // Instant messaging: only messaging-category types.
+        serviceFields[0].performScrollTo().performClick()
+        composeTestRule.onNode(hasText("Signal") and hasClickAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Instagram") and hasClickAction()).assertDoesNotExist()
+        composeTestRule.onNode(hasText("Signal") and hasClickAction()).performClick()
+
+        // Social profiles: all types.
+        serviceFields[1].performScrollTo().performClick()
+        composeTestRule.onNode(hasText("Signal") and hasClickAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Instagram") and hasClickAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Instagram") and hasClickAction()).performClick()
+
+        // Other online services: all types.
+        serviceFields[2].performScrollTo().performClick()
+        composeTestRule.onNode(hasText("Signal") and hasClickAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Instagram") and hasClickAction()).assertIsDisplayed()
+    }
+
+    @Test
+    fun `social and other rows use handle or url while instant messaging stays address or url`() {
+        setContent(
+            state = ContactFormState(
+                enabledFields = setOf(
+                    ContactFieldKey.IMPP_ADDRESSES,
+                    ContactFieldKey.SOCIAL_PROFILES,
+                    ContactFieldKey.OTHER_ONLINE_SERVICES
+                ),
+                imppAddresses = listOf(OnlineService(service = "Signal", uri = "tel:+1")),
+                socialProfiles = listOf(OnlineService(service = "Instagram", user = "alice")),
+                otherOnlineServices = listOf(
+                    OnlineService(service = "Keybase", uri = "keybase.io/ada")
+                )
+            )
+        )
+        composeTestRule.onAllNodesWithText("Address / URL").assertCountEquals(1)
+        composeTestRule.onAllNodesWithText("Handle or URL").assertCountEquals(2)
     }
 }
