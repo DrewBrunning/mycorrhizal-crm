@@ -1523,6 +1523,7 @@
     <string name="action_rename">Rename</string>
     <string name="action_retry">Retry</string>
     <string name="saved_data_banner_message">Showing saved data</string>
+    <string name="saved_data_banner_last_updated">Last updated %1$s</string>
 
     <!-- Tags -->
     <string name="tags_title">Tags</string>
@@ -2760,6 +2761,7 @@
     <string name="occasions_no_circles">No circles yet</string>
     <string name="occasions_search_contacts">Search contacts</string>
     <string name="occasions_rsvp_hint">Record what each guest told you — no invitation is sent from here.</string>
+    <string name="occasions_attendees_unavailable_offline">Attendees unavailable offline</string>
     <string name="occasions_error_missing_event_id">This event could not be opened (missing id).</string>
     <string name="occasions_validation_title_required">Enter a title for this event.</string>
     <string name="occasions_validation_start_required">Choose a start date and time.</string>

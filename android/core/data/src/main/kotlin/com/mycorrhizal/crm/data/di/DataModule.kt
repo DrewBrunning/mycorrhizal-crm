@@ -7,6 +7,7 @@ import androidx.room.Room
 import com.mycorrhizal.crm.data.auth.AndroidLocalAuthCapabilities
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CacheSyncStateDao
 import com.mycorrhizal.crm.data.local.CachedActivityDao
 import com.mycorrhizal.crm.data.local.CachedCadencePolicyDao
 import com.mycorrhizal.crm.data.local.CachedCircleDao
@@ -331,6 +332,9 @@ object DataModule {
     @Provides
     fun provideCachedOccasionEventDao(db: AppDatabase): CachedOccasionEventDao =
         db.cachedOccasionEventDao()
+
+    @Provides
+    fun provideCacheSyncStateDao(db: AppDatabase): CacheSyncStateDao = db.cacheSyncStateDao()
 
     @Provides
     fun providePendingInteractionDao(db: AppDatabase): PendingInteractionDao =

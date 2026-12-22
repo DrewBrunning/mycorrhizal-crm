@@ -1494,6 +1494,7 @@
     <string name="action_rename">Umbenennen</string>
     <string name="action_retry">Erneut versuchen</string>
     <string name="saved_data_banner_message">Gespeicherte Daten werden angezeigt</string>
+    <string name="saved_data_banner_last_updated">Zuletzt aktualisiert: %1$s</string>
 
 
     <!-- Tags -->
@@ -2733,6 +2734,7 @@
     <string name="occasions_no_circles">Noch keine Kreise</string>
     <string name="occasions_search_contacts">Kontakte suchen</string>
     <string name="occasions_rsvp_hint">Notieren Sie, was Ihnen jeder Gast gesagt hat — von hier wird keine Einladung versendet.</string>
+    <string name="occasions_attendees_unavailable_offline">Teilnehmende sind offline nicht verfügbar</string>
     <string name="occasions_error_missing_event_id">Diese Veranstaltung konnte nicht geöffnet werden (fehlende ID).</string>
     <string name="occasions_validation_title_required">Geben Sie einen Titel für diese Veranstaltung ein.</string>
     <string name="occasions_validation_start_required">Wählen Sie ein Startdatum und eine Uhrzeit.</string>

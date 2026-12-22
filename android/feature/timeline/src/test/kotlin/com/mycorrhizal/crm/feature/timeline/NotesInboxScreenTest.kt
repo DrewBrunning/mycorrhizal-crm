@@ -462,4 +462,34 @@ class NotesInboxScreenTest {
 
         composeTestRule.onNodeWithText("Retry").assertDoesNotExist()
     }
+
+    @Test
+    fun `a cached inbox shows the saved-data banner and Retry reloads`() {
+        var retries = 0
+        setContent(
+            NotesInboxUiState(
+                isLoading = false,
+                notes = listOf(Note(id = 1, content = "Call Dana")),
+                showingSavedData = true,
+                lastSyncedAt = "2026-12-18T12:00:00Z"
+            ),
+            onRefresh = { retries++ }
+        )
+
+        composeTestRule.onNodeWithText("Showing saved data").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("saved-data-banner").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Retry").performClick()
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun `a live inbox shows no saved-data banner`() {
+        setContent(
+            NotesInboxUiState(
+                isLoading = false,
+                notes = listOf(Note(id = 1, content = "Call Dana"))
+            )
+        )
+        composeTestRule.onNodeWithText("Showing saved data").assertDoesNotExist()
+    }
 }

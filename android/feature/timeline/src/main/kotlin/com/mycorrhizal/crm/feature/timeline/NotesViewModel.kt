@@ -38,7 +38,10 @@ data class NotesUiState(
     @StringRes val errorRes: Int? = null,
     val error: ApiError? = null,
     /** ADR 0008: a delete was rejected with 412 — the record changed elsewhere since the list loaded. */
-    val conflict: Boolean = false
+    val conflict: Boolean = false,
+    /** ADR 0048: rows came from the offline mirror; shows SavedDataBanner. */
+    val showingSavedData: Boolean = false,
+    val lastSyncedAt: String? = null
 )
 
 @HiltViewModel
@@ -110,7 +113,9 @@ class NotesViewModel @Inject constructor(
                         it.copy(
                             isLoading = false,
                             notes = page.notes.sortedByNoteDate(),
-                            nextCursor = page.nextCursor
+                            nextCursor = page.nextCursor,
+                            showingSavedData = page.servedFromCache,
+                            lastSyncedAt = page.lastSyncedAt
                         )
                     }
                     loadImagesFor(page.notes)

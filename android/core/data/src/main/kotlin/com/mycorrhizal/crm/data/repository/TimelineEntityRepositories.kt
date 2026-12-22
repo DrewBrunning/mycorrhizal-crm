@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.local.CacheSurfaces
+import com.mycorrhizal.crm.data.local.CacheSyncState
 import com.mycorrhizal.crm.data.local.CachedConversationAgenda
 import com.mycorrhizal.crm.data.local.CachedConversationAgendaDao
 import com.mycorrhizal.crm.data.local.CachedGift
@@ -21,6 +23,10 @@ import com.mycorrhizal.crm.model.network.LifeEventInput
 import com.mycorrhizal.crm.model.network.Preference
 import com.mycorrhizal.crm.model.network.PreferenceInput
 import com.mycorrhizal.crm.network.ApiClient
+import com.mycorrhizal.crm.network.canServeSavedData
+import com.mycorrhizal.crm.network.toApiErrorOrUnknown
+import java.time.Clock
+import java.time.Instant
 import javax.inject.Inject
 
 /**
@@ -79,18 +85,51 @@ class LifeEventRepositoryImpl @Inject constructor(
     )
 }
 
+/**
+ * Online-first gift access (ADR 0048). The cache stores the full server shape
+ * (SQLCipher-encrypted); a connectivity-class failure on the list serves the
+ * saved rows flagged `servedFromCache` with the last-sync timestamp.
+ */
 class GiftRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
-    private val dao: CachedGiftDao
+    private val dao: CachedGiftDao,
+    private val clock: Clock
 ) : GiftRepository {
+
+    constructor(apiClient: ApiClient, dao: CachedGiftDao) : this(
+        apiClient,
+        dao,
+        Clock.systemUTC()
+    )
+
     override suspend fun listForContact(entityId: String): Result<List<Gift>> {
         val result = apiClient.listGifts(entityId = entityId)
         val page = result.getOrNull()
         if (page != null) {
-            dao.deleteForContact(entityId)
-            dao.upsertAll(page.gifts.filterNot { it.deleted == true }.map { it.toCached(entityId) })
+            dao.replaceForContact(
+                entityId,
+                page.gifts.filterNot { it.deleted == true }.map { it.toCached(entityId) }
+            )
+            recordSuccess()
+            return Result.success(page.gifts)
         }
-        return result.map { page -> page.gifts }
+        val error = result.exceptionOrNull().toApiErrorOrUnknown()
+        if (error.canServeSavedData()) {
+            val saved = dao.getForContact(entityId)
+            if (saved.isNotEmpty()) {
+                val sync = recordAttempt("cached")
+                return Result.success(
+                    saved.map {
+                        it.toGift(
+                            servedFromCache = true,
+                            lastSyncedAt = sync?.lastSyncedAt
+                        )
+                    }
+                )
+            }
+        }
+        recordAttempt("error")
+        return Result.failure(error)
     }
 
     override suspend fun create(input: GiftInput): Result<Gift> {
@@ -111,13 +150,70 @@ class GiftRepositoryImpl @Inject constructor(
         return result
     }
 
+    private suspend fun recordSuccess() {
+        val now = Instant.now(clock).toString()
+        val existing = dao.getSyncState(CacheSurfaces.GIFTS)
+        dao.upsertSyncState(
+            (existing ?: CacheSyncState(surface = CacheSurfaces.GIFTS)).copy(
+                lastSyncedAt = now,
+                lastAttemptAt = now,
+                lastResult = "success",
+                rowCount = dao.count(),
+                approxBytes = dao.approxBytes()
+            )
+        )
+    }
+
+    private suspend fun recordAttempt(result: String): CacheSyncState? {
+        val existing = dao.getSyncState(CacheSurfaces.GIFTS)
+        val updated = (existing ?: CacheSyncState(surface = CacheSurfaces.GIFTS)).copy(
+            lastAttemptAt = Instant.now(clock).toString(),
+            lastResult = result,
+            rowCount = dao.count(),
+            approxBytes = dao.approxBytes()
+        )
+        dao.upsertSyncState(updated)
+        return existing
+    }
+
     private fun Gift.toCached(entityId: String): CachedGift = CachedGift(
         id = id,
+        entityId = entityId.ifBlank { this.entityId },
+        status = status,
+        occasion = occasion,
+        description = description,
+        updatedAt = updatedAt ?: createdAt,
+        deleted = deleted ?: false,
+        url = url,
+        notes = notes,
+        date = date,
+        valueCents = valueCents,
+        currency = currency,
+        lifeEventId = lifeEventId,
+        activityId = activityId
+    )
+
+    private fun CachedGift.toGift(
+        servedFromCache: Boolean = false,
+        lastSyncedAt: String? = null
+    ): Gift = Gift(
+        id = id,
+        createdAt = updatedAt,
+        updatedAt = updatedAt,
         entityId = entityId,
         status = status,
         occasion = occasion,
         description = description,
-        updatedAt = updatedAt
+        url = url,
+        notes = notes,
+        date = date,
+        valueCents = valueCents,
+        currency = currency,
+        lifeEventId = lifeEventId,
+        activityId = activityId,
+        deleted = deleted,
+        servedFromCache = servedFromCache,
+        lastSyncedAt = lastSyncedAt
     )
 }
 

@@ -66,18 +66,39 @@ func loadOwnedOccasionEvent(c *gin.Context, db *gorm.DB, userID uint, id string)
 // display data. A nil result is normalized to an empty slice (CLAUDE.md
 // frontend trap #8 — a collection field must never serialize as an absent key).
 func attendeeViews(db *gorm.DB, userID uint, eventID string) ([]models.OccasionEventAttendeeView, error) {
-	var attendees []models.OccasionEventAttendee
-	if err := db.Where("event_id = ? AND user_id = ?", eventID, userID).Order("created_at asc").Find(&attendees).Error; err != nil {
+	byEvent, err := attendeeViewsForEvents(db, userID, []string{eventID})
+	if err != nil {
 		return nil, err
 	}
-	views := []models.OccasionEventAttendeeView{}
+	return byEvent[eventID], nil
+}
+
+// attendeeViewsForEvents batch-loads enriched attendees for a set of events
+// (ADR 0048's additive ?include=attendees expansion). Every requested event
+// gets a non-nil slice, so an event with no attendees serializes `[]`.
+func attendeeViewsForEvents(db *gorm.DB, userID uint, eventIDs []string) (map[string][]models.OccasionEventAttendeeView, error) {
+	out := make(map[string][]models.OccasionEventAttendeeView, len(eventIDs))
+	for _, id := range eventIDs {
+		out[id] = []models.OccasionEventAttendeeView{}
+	}
+	if len(eventIDs) == 0 {
+		return out, nil
+	}
+	var attendees []models.OccasionEventAttendee
+	if err := db.Where("event_id IN ? AND user_id = ?", eventIDs, userID).Order("created_at asc").Find(&attendees).Error; err != nil {
+		return nil, err
+	}
 	if len(attendees) == 0 {
-		return views, nil
+		return out, nil
 	}
 
 	uids := make([]string, 0, len(attendees))
+	seen := make(map[string]bool, len(attendees))
 	for _, a := range attendees {
-		uids = append(uids, a.EntityID)
+		if !seen[a.EntityID] {
+			seen[a.EntityID] = true
+			uids = append(uids, a.EntityID)
+		}
 	}
 	var contacts []models.Contact
 	if err := db.Where("user_id = ? AND vcard_uid IN ?", userID, uids).Find(&contacts).Error; err != nil {
@@ -96,9 +117,18 @@ func attendeeViews(db *gorm.DB, userID uint, eventID string) ([]models.OccasionE
 			view.ContactID = contact.ID
 			view.ContactName = eventContactName(&contact)
 		}
-		views = append(views, view)
+		out[a.EventID] = append(out[a.EventID], view)
 	}
-	return views, nil
+	return out, nil
+}
+
+// occasionEventWithAttendees is the optional list-expansion row for
+// GET /occasion-events?include=attendees (ADR 0048). Embedding keeps every
+// existing OccasionEvent field flattened; Attendees is always present (even
+// empty) when the expansion was requested.
+type occasionEventWithAttendees struct {
+	models.OccasionEvent
+	Attendees []models.OccasionEventAttendeeView `json:"attendees"`
 }
 
 // CreateOccasionEvent creates a new OccasionEvent for the authenticated user.
@@ -191,6 +221,8 @@ func ListOccasionEvents(c *gin.Context) {
 		return
 	}
 
+	includeAttendees := c.Query("include") == "attendees"
+
 	var events []models.OccasionEvent
 
 	if params.Since {
@@ -212,8 +244,17 @@ func ListOccasionEvents(c *gin.Context) {
 		for i := range events {
 			events[i].Deleted = events[i].DeletedAt.Valid
 		}
+		responseEvents := any(events)
+		if includeAttendees {
+			expanded, expandErr := expandEventAttendees(db, userID, events)
+			if expandErr != nil {
+				apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve occasion event attendees").WithError(expandErr))
+				return
+			}
+			responseEvents = expanded
+		}
 		c.JSON(http.StatusOK, gin.H{
-			"occasion_events": events,
+			"occasion_events": responseEvents,
 			"next_cursor":     nextCursor,
 			"limit":           params.Limit,
 			"sync":            buildSyncMeta(SyncModeIncremental),
@@ -253,13 +294,43 @@ func ListOccasionEvents(c *gin.Context) {
 		nextCursor = EncodeCursor(events[len(events)-1].UpdatedAt, events[len(events)-1].ID)
 	}
 
+	responseEvents := any(events)
+	if includeAttendees {
+		expanded, expandErr := expandEventAttendees(db, userID, events)
+		if expandErr != nil {
+			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve occasion event attendees").WithError(expandErr))
+			return
+		}
+		responseEvents = expanded
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"occasion_events": events,
+		"occasion_events": responseEvents,
 		"next_cursor":     nextCursor,
 		"limit":           params.Limit,
 		"total":           total,
 		"sync":            buildSyncMeta(SyncModeIncremental),
 	})
+}
+
+// expandEventAttendees builds the list rows carrying the attendees expansion.
+func expandEventAttendees(db *gorm.DB, userID uint, events []models.OccasionEvent) ([]occasionEventWithAttendees, error) {
+	ids := make([]string, len(events))
+	for i, e := range events {
+		ids[i] = e.ID
+	}
+	views, err := attendeeViewsForEvents(db, userID, ids)
+	if err != nil {
+		return nil, err
+	}
+	expanded := make([]occasionEventWithAttendees, len(events))
+	for i, e := range events {
+		expanded[i] = occasionEventWithAttendees{
+			OccasionEvent: e,
+			Attendees:     views[e.ID],
+		}
+	}
+	return expanded, nil
 }
 
 // parseEventWindow reads the optional ?from=/?to= RFC 3339 bounds on starts_at.

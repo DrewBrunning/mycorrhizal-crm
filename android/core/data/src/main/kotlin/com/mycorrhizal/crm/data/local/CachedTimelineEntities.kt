@@ -17,7 +17,7 @@ data class CachedLifeEvent(
     val deleted: Boolean = false
 )
 
-/** Local cache of one gift. */
+/** Local cache of one gift (ADR 0048: full server shape, encrypted at rest by SQLCipher). */
 @Entity(tableName = "cached_gifts")
 data class CachedGift(
     @PrimaryKey val id: String,
@@ -26,7 +26,14 @@ data class CachedGift(
     val occasion: String? = null,
     val description: String = "",
     val updatedAt: String? = null,
-    val deleted: Boolean = false
+    val deleted: Boolean = false,
+    val url: String? = null,
+    val notes: String? = null,
+    val date: String? = null,
+    val valueCents: Long? = null,
+    val currency: String? = null,
+    val lifeEventId: String? = null,
+    val activityId: Int? = null
 )
 
 /** Local cache of one preference. */

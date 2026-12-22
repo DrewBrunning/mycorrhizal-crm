@@ -1540,6 +1540,7 @@
     <string name="action_rename">Renommer</string>
     <string name="action_retry">Réessayer</string>
     <string name="saved_data_banner_message">Affichage des données enregistrées</string>
+    <string name="saved_data_banner_last_updated">Dernière mise à jour : %1$s</string>
 
 
     <!-- Tags -->
@@ -2832,6 +2833,7 @@
     <string name="occasions_no_circles">Aucun cercle pour le moment</string>
     <string name="occasions_search_contacts">Rechercher des contacts</string>
     <string name="occasions_rsvp_hint">Notez ce que chaque invité vous a dit — aucune invitation n\'est envoyée ici.</string>
+    <string name="occasions_attendees_unavailable_offline">Participants indisponibles hors ligne</string>
     <string name="occasions_error_missing_event_id">Cet événement n\'a pas pu être ouvert (identifiant manquant).</string>
     <string name="occasions_validation_title_required">Saisissez un titre pour cet événement.</string>
     <string name="occasions_validation_start_required">Choisissez une date et une heure de début.</string>

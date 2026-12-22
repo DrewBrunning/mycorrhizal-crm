@@ -21,8 +21,10 @@ data class Note(
     /** ADR 0006/0008: monotonic per-row write counter; the value an `If-Match` precondition echoes. */
     val revision: Int? = null,
     /** T17 change-feed tombstone marker. */
-    val deleted: Boolean = false
-)
+    val deleted: Boolean = false,
+    /** ADR 0048: set client-side when served from the offline mirror; never on the wire. */
+    @Transient override val servedFromCache: Boolean = false
+) : ServedFromCache
 
 /** Request body for POST /contacts/{id}/notes and PUT /notes/{id}. */
 @JsonClass(generateAdapter = true)

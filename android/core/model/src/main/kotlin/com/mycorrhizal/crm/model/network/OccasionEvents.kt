@@ -21,8 +21,14 @@ data class OccasionEvent(
     val sensitivity: String = "normal",
     val notes: String? = null,
     /** Change-feed tombstone marker (T17); only present via `?since=`. */
-    val deleted: Boolean = false
-)
+    val deleted: Boolean = false,
+    /** ADR 0048: present on GET /occasion-events?include=attendees; empty otherwise. */
+    val attendees: List<OccasionEventAttendeeView> = emptyList(),
+    /** ADR 0048: set client-side when served from the offline mirror; never on the wire. */
+    @Transient override val servedFromCache: Boolean = false,
+    /** ISO-8601 instant of the cached list's last successful sync; set client-side only. */
+    @Transient val lastSyncedAt: String? = null
+) : ServedFromCache
 
 /** POST/PUT /occasion-events request body. */
 @JsonClass(generateAdapter = true)
@@ -78,7 +84,13 @@ data class OccasionEventAttendeeView(
 @JsonClass(generateAdapter = true)
 data class OccasionEventDetail(
     @Json(name = "occasion_event") val occasionEvent: OccasionEvent? = null,
-    val attendees: List<OccasionEventAttendeeView> = emptyList()
+    val attendees: List<OccasionEventAttendeeView> = emptyList(),
+    /** ADR 0048: true when this detail was served from the offline mirror. */
+    @Transient val servedFromCache: Boolean = false,
+    /** ISO-8601 instant of the last successful sync; set client-side only. */
+    @Transient val lastSyncedAt: String? = null,
+    /** ADR 0048: the connected server predated ?include=attendees, so no offline roster exists. */
+    @Transient val attendeesUnavailableOffline: Boolean = false
 )
 
 /** POST /occasion-events/{id}/attendees request body. */

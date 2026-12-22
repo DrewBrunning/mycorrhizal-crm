@@ -9,6 +9,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,6 +109,35 @@ class LocalDataCleanerTest {
             assertEquals(listOf("k1", "k2"), kept.map { it.idempotencyKey })
             assertEquals(listOf("p1:7", "p1:7"), kept.map { it.ownerKey })
         }
+
+    @Test
+    fun `clear wipes the notes, occasion attendees, gifts and sync state mirrors`() = runBlocking {
+        db.cachedNoteDao().upsert(CachedNote(id = 1, content = "secret note", contactId = 3))
+        db.cachedGiftDao().upsert(
+            CachedGift(
+                id = "g1",
+                entityId = "uid-1",
+                occasion = "secret occasion",
+                description = "secret gift",
+                notes = "secret gift note"
+            )
+        )
+        db.cachedOccasionEventDao().upsert(CachedOccasionEvent(id = "e1", title = "secret event"))
+        db.cachedOccasionEventDao().upsertAttendees(
+            listOf(
+                CachedOccasionEventAttendee(id = "a1", eventId = "e1", entityId = "uid-1")
+            )
+        )
+        db.cacheSyncStateDao().upsert(CacheSyncState(surface = CacheSurfaces.NOTES, rowCount = 1))
+
+        cleaner.clear()
+
+        assertTrue(db.cachedNoteDao().getAll().isEmpty())
+        assertTrue(db.cachedGiftDao().getForContact("uid-1").isEmpty())
+        assertTrue(db.cachedOccasionEventDao().getAll().isEmpty())
+        assertTrue(db.cachedOccasionEventDao().getAllAttendees().isEmpty())
+        assertTrue(db.cacheSyncStateDao().getAll().isEmpty())
+    }
 
     @Test
     fun `clear still wipes the outbox`() = runBlocking {

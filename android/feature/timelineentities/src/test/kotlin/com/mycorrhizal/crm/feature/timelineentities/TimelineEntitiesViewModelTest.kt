@@ -792,6 +792,42 @@ class GiftsViewModelTest {
 
             coVerify { preferenceRepo.delete("p1") }
         }
+
+    @Test fun `cached gifts set the saved-data banner and last synced time`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        stubContact(contacts)
+        coEvery { repo.listForContact(UID) } returns Result.success(
+            listOf(
+                Gift(
+                    id = "g1",
+                    entityId = UID,
+                    description = "Socks",
+                    servedFromCache = true,
+                    lastSyncedAt = "2026-12-18T12:00:00Z"
+                )
+            )
+        )
+        val vm = vm()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.showingSavedData)
+        assertEquals("2026-12-18T12:00:00Z", vm.uiState.value.lastSyncedAt)
+    }
+
+    @Test fun `a live gifts load clears the saved-data banner`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        stubContact(contacts)
+        coEvery { repo.listForContact(UID) } returns Result.success(
+            listOf(Gift(id = "g1", entityId = UID, description = "Socks"))
+        )
+        val vm = vm()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showingSavedData)
+        assertNull(vm.uiState.value.lastSyncedAt)
+    }
 }
 
 class PreferencesViewModelTest {

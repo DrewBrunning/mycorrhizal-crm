@@ -155,6 +155,17 @@ class ServerCapabilitiesTest {
         val feature = ServerFeature.HOUSEHOLD_ADDRESS_APPLY
         assertEquals(v(1, 10, 0), feature.minServerVersion)
         assertFalse(ServerCapabilities.isSupported(v(1, 9, 0), feature))
+        assertFalse(ServerCapabilities.isSupported(v(1, 9, 99), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 10, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(null, feature))
+    }
+
+    @Test
+    fun `occasion event attendee list expansion is floored at 1_10_0`() {
+        val feature = ServerFeature.OCCASION_EVENT_LIST_ATTENDEES
+        assertEquals(v(1, 10, 0), feature.minServerVersion)
+        assertFalse(ServerCapabilities.isSupported(v(1, 9, 0), feature))
+        assertFalse(ServerCapabilities.isSupported(v(1, 9, 99), feature))
         assertTrue(ServerCapabilities.isSupported(v(1, 10, 0), feature))
         assertTrue(ServerCapabilities.isSupported(null, feature))
     }
@@ -172,8 +183,8 @@ class ServerCapabilitiesTest {
     @Test
     fun `no feature floor is above the newest released server tag`() {
         // The registry may only name versions that ship (or will ship) as released tags; the
-        // highest floor is the unreleased v1.10.0 (HOUSEHOLD_ADDRESS_APPLY), which this test pins
-        // so a typo (1.100.0) fails.
+        // highest floor is the unreleased v1.10.0 (HOUSEHOLD_ADDRESS_APPLY and
+        // OCCASION_EVENT_LIST_ATTENDEES, ADR 0048), which this test pins so a typo fails.
         assertEquals(v(1, 10, 0), ServerFeature.entries.maxOf { it.minServerVersion })
     }
 }

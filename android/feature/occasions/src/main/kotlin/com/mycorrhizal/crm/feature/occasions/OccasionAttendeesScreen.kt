@@ -51,6 +51,7 @@ import com.mycorrhizal.crm.model.registry.OccasionRsvp
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.ErrorState
+import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
 import com.mycorrhizal.crm.ui.components.focusRing
@@ -125,6 +126,19 @@ fun OccasionAttendeesScreen(
                     ).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (state.showingSavedData) {
+                        SavedDataBanner(
+                            onRetry = viewModel::load,
+                            lastSyncedAt = state.lastSyncedAt
+                        )
+                    }
+                    if (state.attendeesUnavailableOffline) {
+                        Text(
+                            stringResource(R.string.occasions_attendees_unavailable_offline),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("occasion-attendees-unavailable-offline")
+                        )
+                    }
                     Text(
                         stringResource(R.string.occasions_rsvp_hint),
                         style = MaterialTheme.typography.bodySmall,
@@ -133,6 +147,9 @@ fun OccasionAttendeesScreen(
 
                     if (state.isLoading && state.attendees.isEmpty()) {
                         Text(stringResource(R.string.a11y_state_loading))
+                    } else if (state.attendeesUnavailableOffline) {
+                        // The cached event came from a server without the attendee expansion;
+                        // the unavailable note above already says so.
                     } else if (state.attendees.isEmpty()) {
                         Text(
                             stringResource(R.string.occasions_no_attendees),

@@ -1373,6 +1373,7 @@
     <string name="action_rename">Hernoemen</string>
     <string name="action_retry">Opnieuw proberen</string>
     <string name="saved_data_banner_message">Opgeslagen gegevens worden getoond</string>
+    <string name="saved_data_banner_last_updated">Laatst bijgewerkt: %1$s</string>
     <string name="tags_title">Tags</string>
     <string name="tags_new">Nieuwe tag</string>
     <string name="tags_rename">Tag hernoemen</string>
@@ -2542,6 +2543,7 @@
     <string name="occasions_no_circles">Nog geen kringen</string>
     <string name="occasions_search_contacts">Contacten zoeken</string>
     <string name="occasions_rsvp_hint">Leg vast wat elke gast je heeft laten weten — vanaf hier wordt geen uitnodiging verstuurd.</string>
+    <string name="occasions_attendees_unavailable_offline">Deelnemers zijn niet offline beschikbaar</string>
     <string name="occasions_error_missing_event_id">Dit evenement kon niet worden geopend (id ontbreekt).</string>
     <string name="occasions_validation_title_required">Vul een titel in voor dit evenement.</string>
     <string name="occasions_validation_start_required">Kies een startdatum en -tijd.</string>

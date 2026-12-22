@@ -1,5 +1,7 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.local.CacheSurfaces
+import com.mycorrhizal.crm.data.local.CacheSyncState
 import com.mycorrhizal.crm.data.local.CachedNote
 import com.mycorrhizal.crm.data.local.CachedNoteDao
 import com.mycorrhizal.crm.domain.repository.ContactNotesPage
@@ -10,6 +12,10 @@ import com.mycorrhizal.crm.model.network.Note
 import com.mycorrhizal.crm.model.network.NoteImage
 import com.mycorrhizal.crm.model.network.NoteInput
 import com.mycorrhizal.crm.network.ApiClient
+import com.mycorrhizal.crm.network.canServeSavedData
+import com.mycorrhizal.crm.network.toApiErrorOrUnknown
+import java.time.Clock
+import java.time.Instant
 import javax.inject.Inject
 
 /**
@@ -21,12 +27,22 @@ private const val NOTES_SORT_DATE = "date"
 
 /**
  * Online-first note access. Writes go to the server; successful responses are
- * mirrored into the Room cache.
+ * mirrored into the Room cache. ADR 0048: a connectivity-class failure on a
+ * first-page read serves the saved notes (flagged `servedFromCache`) with the
+ * last-sync timestamp; 404/403/validation errors never fall back.
  */
 class NoteRepositoryImpl @Inject constructor(
     private val apiClient: ApiClient,
-    private val dao: CachedNoteDao
+    private val dao: CachedNoteDao,
+    private val clock: Clock
 ) : NoteRepository {
+
+    /** Test/simple construction with the system clock. */
+    constructor(apiClient: ApiClient, dao: CachedNoteDao) : this(
+        apiClient,
+        dao,
+        Clock.systemUTC()
+    )
 
     override suspend fun listForContact(
         contactId: Int,
@@ -47,14 +63,42 @@ class NoteRepositoryImpl @Inject constructor(
         )
         val response = result.getOrNull()
         if (response != null) {
-            dao.upsertAll(response.notes.map { it.toCached() })
-        }
-        return result.map { response ->
-            ContactNotesPage(
-                notes = response.notes,
-                nextCursor = response.nextCursor
+            val cached = response.notes.map { it.toCached(defaultContactId = contactId) }
+            val unfilteredComplete = cursor == null &&
+                search.isNullOrBlank() &&
+                fromDate.isNullOrBlank() &&
+                toDate.isNullOrBlank() &&
+                response.nextCursor.isNullOrEmpty()
+            if (unfilteredComplete) {
+                dao.replaceForContact(contactId, cached)
+            } else {
+                dao.upsertAll(cached)
+            }
+            recordSuccess()
+            return Result.success(
+                ContactNotesPage(
+                    notes = response.notes,
+                    nextCursor = response.nextCursor
+                )
             )
         }
+        val error = result.exceptionOrNull().toApiErrorOrUnknown()
+        if (cursor == null && error.canServeSavedData()) {
+            val saved = dao.getForContact(contactId)
+            if (saved.isNotEmpty()) {
+                val sync = recordAttempt("cached")
+                return Result.success(
+                    ContactNotesPage(
+                        notes = saved.map { it.toNote(servedFromCache = true) },
+                        nextCursor = null,
+                        servedFromCache = true,
+                        lastSyncedAt = sync?.lastSyncedAt
+                    )
+                )
+            }
+        }
+        recordAttempt("error")
+        return Result.failure(error)
     }
 
     override suspend fun listNotes(
@@ -73,21 +117,71 @@ class NoteRepositoryImpl @Inject constructor(
                 NOTES_SORT_DATE
             )
         }
-        result.getOrNull()?.let { page -> dao.upsertAll(page.notes.map { it.toCached() }) }
-        return result.map { page ->
-            UnfiledNotesPage(
-                notes = page.notes,
-                nextCursor = page.nextCursor,
-                total = page.total
+        val page = result.getOrNull()
+        if (page != null) {
+            val cached = page.notes.map { it.toCached() }
+            if (cursor == null && page.nextCursor.isNullOrEmpty()) {
+                // A complete first page is the whole set for the selected scope.
+                if (scope == NotesScope.ALL) {
+                    dao.replaceAll(cached)
+                } else {
+                    dao.replaceUnassigned(cached)
+                }
+            } else {
+                dao.upsertAll(cached)
+            }
+            recordSuccess()
+            return Result.success(
+                UnfiledNotesPage(
+                    notes = page.notes,
+                    nextCursor = page.nextCursor,
+                    total = page.total
+                )
             )
         }
+        val error = result.exceptionOrNull().toApiErrorOrUnknown()
+        if (cursor == null && error.canServeSavedData()) {
+            val saved = when (scope) {
+                NotesScope.ALL -> dao.getAll()
+                NotesScope.UNFILED -> dao.getUnassigned()
+            }
+            if (saved.isNotEmpty()) {
+                val sync = recordAttempt("cached")
+                return Result.success(
+                    UnfiledNotesPage(
+                        notes = saved.map { it.toNote(servedFromCache = true) },
+                        nextCursor = null,
+                        total = saved.size,
+                        servedFromCache = true,
+                        lastSyncedAt = sync?.lastSyncedAt
+                    )
+                )
+            }
+        }
+        recordAttempt("error")
+        return Result.failure(error)
     }
 
-    override suspend fun get(id: Int): Result<Note> = apiClient.getNote(id)
+    override suspend fun get(id: Int): Result<Note> {
+        val result = apiClient.getNote(id)
+        result.getOrNull()?.let {
+            dao.upsert(it.toCached())
+            return Result.success(it)
+        }
+        val error = result.exceptionOrNull().toApiErrorOrUnknown()
+        if (error.canServeSavedData()) {
+            val saved = dao.getById(id)
+            if (saved != null && !saved.deleted) {
+                recordAttempt("cached")
+                return Result.success(saved.toNote(servedFromCache = true))
+            }
+        }
+        return Result.failure(error)
+    }
 
     override suspend fun create(contactId: Int, input: NoteInput): Result<Note> {
         val result = apiClient.createNote(contactId, input)
-        result.getOrNull()?.let { dao.upsert(it.toCached()) }
+        result.getOrNull()?.let { dao.upsert(it.toCached(defaultContactId = contactId)) }
         return result
     }
 
@@ -128,10 +222,53 @@ class NoteRepositoryImpl @Inject constructor(
         sensitivity: String
     ): Result<NoteImage> = apiClient.patchNoteImageSensitivity(noteId, imageId, sensitivity)
 
-    private fun Note.toCached(): CachedNote = CachedNote(
+    private suspend fun recordSuccess() {
+        val now = Instant.now(clock).toString()
+        val existing = dao.getSyncState(CacheSurfaces.NOTES)
+        dao.upsertSyncState(
+            (existing ?: CacheSyncState(surface = CacheSurfaces.NOTES)).copy(
+                lastSyncedAt = now,
+                lastAttemptAt = now,
+                lastResult = "success",
+                rowCount = dao.count(),
+                approxBytes = dao.approxBytes()
+            )
+        )
+    }
+
+    private suspend fun recordAttempt(result: String): CacheSyncState? {
+        val existing = dao.getSyncState(CacheSurfaces.NOTES)
+        val updated = (existing ?: CacheSyncState(surface = CacheSurfaces.NOTES)).copy(
+            lastAttemptAt = Instant.now(clock).toString(),
+            lastResult = result,
+            rowCount = dao.count(),
+            approxBytes = dao.approxBytes()
+        )
+        dao.upsertSyncState(updated)
+        return existing
+    }
+
+    private fun Note.toCached(defaultContactId: Int? = null): CachedNote = CachedNote(
         id = id,
+        uuid = uuid,
         content = content,
         date = date,
+        contactId = contactId ?: defaultContactId,
+        revision = revision,
+        updatedAt = updatedAt ?: createdAt,
         deleted = deleted
+    )
+
+    private fun CachedNote.toNote(servedFromCache: Boolean = false): Note = Note(
+        id = id,
+        createdAt = updatedAt,
+        updatedAt = updatedAt,
+        uuid = uuid,
+        content = content,
+        date = date,
+        contactId = contactId,
+        revision = revision,
+        deleted = deleted,
+        servedFromCache = servedFromCache
     )
 }

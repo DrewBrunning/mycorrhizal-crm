@@ -96,6 +96,7 @@ import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
+import com.mycorrhizal.crm.ui.components.SavedDataBanner
 import com.mycorrhizal.crm.ui.components.ScreenTitle
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
@@ -200,6 +201,9 @@ internal fun EntityListScaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (uiState.showingSavedData) {
+                SavedDataBanner(onRetry = onRefresh, lastSyncedAt = uiState.lastSyncedAt)
+            }
             RefreshableContent(
                 isRefreshing = uiState.isLoading && uiState.items.isNotEmpty(),
                 onRefresh = onRefresh,

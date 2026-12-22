@@ -422,6 +422,46 @@ class NotesViewModelTest {
 
         assertEquals(listOf(9), vm.uiState.value.imagesByNote[3]?.map { it.id })
     }
+
+    @Test
+    fun `cached contact notes set the saved-data banner and last synced time`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery {
+            noteRepository.listForContact(5, null, null, null, null, null)
+        } returns Result.success(
+            ContactNotesPage(
+                notes = listOf(Note(id = 3, content = "Saved", contactId = 5)),
+                nextCursor = null,
+                servedFromCache = true,
+                lastSyncedAt = "2026-12-18T12:00:00Z"
+            )
+        )
+
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertTrue(state.showingSavedData)
+        assertEquals("2026-12-18T12:00:00Z", state.lastSyncedAt)
+    }
+
+    @Test
+    fun `a live contact notes load clears the saved-data banner`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery {
+            noteRepository.listForContact(5, null, null, null, null, null)
+        } returns Result.success(
+            ContactNotesPage(notes = listOf(Note(id = 3, content = "Live")), nextCursor = null)
+        )
+
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showingSavedData)
+        assertNull(vm.uiState.value.lastSyncedAt)
+    }
 }
 
 class NoteFormViewModelTest {

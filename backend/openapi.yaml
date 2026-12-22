@@ -12306,6 +12306,14 @@ paths:
           in: query
           description: Only events starting at or before this RFC 3339 instant.
           schema: { type: string, format: date-time }
+        - name: include
+          in: query
+          description: >
+            Additive response expansion (ADR 0048). `attendees` attaches an
+            `attendees` array (the same enriched rows as the event detail) to
+            each returned event. Omitted or any other value leaves the default
+            response unchanged.
+          schema: { type: string, enum: [attendees] }
       responses:
         "400":
           description: from/to are not RFC 3339 timestamps.
@@ -22501,6 +22509,13 @@ components:
         deleted:
           type: boolean
           description: T17 change-feed tombstone marker; only true via ?since=.
+        attendees:
+          type: array
+          description: >
+            Present only on GET /occasion-events?include=attendees (ADR 0048);
+            always an array (possibly empty) when the expansion is requested.
+          items:
+            $ref: "#/components/schemas/OccasionEventAttendeeView"
 
     OccasionEventInput:
       type: object
