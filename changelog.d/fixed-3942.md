@@ -1,0 +1,1 @@
+- **Merging or importing contacts keeps chat usernames that have no address** ([#3942](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3942)): a handle stored as just a username is no longer dropped when contacts are merged or a vCard is imported into an existing contact.

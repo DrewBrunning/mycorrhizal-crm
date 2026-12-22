@@ -2447,6 +2447,7 @@
     <string name="import_diff_kind_address">address</string>
     <string name="import_diff_kind_url">website</string>
     <string name="import_diff_kind_impp">IM</string>
+    <string name="import_diff_kind_online_service">Online profile</string>
     <plurals name="import_vcf_result">
         <item quantity="one">Import complete: %1$d created, %2$d updated, %3$d skipped.</item>
         <item quantity="other">Import complete: %1$d created, %2$d updated, %3$d skipped.</item>

@@ -2420,6 +2420,7 @@
     <string name="import_diff_kind_address">Adresse</string>
     <string name="import_diff_kind_url">Website</string>
     <string name="import_diff_kind_impp">IM</string>
+    <string name="import_diff_kind_online_service">Online-Profil</string>
     <plurals name="import_vcf_result">
         <item quantity="one">Import abgeschlossen: %1$d erstellt, %2$d aktualisiert, %3$d übersprungen.</item>
         <item quantity="other">Import abgeschlossen: %1$d erstellt, %2$d aktualisiert, %3$d übersprungen.</item>

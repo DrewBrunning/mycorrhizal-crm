@@ -102,9 +102,10 @@ type ImportScalarChange struct {
 }
 
 // ImportAddedValue is one multi-valued entry the "Merge" action will append
-// to the matched existing contact — a phone/email/address/url/impp the
-// existing contact does not already carry. Kind is a stable lowercase token
-// ("email", "phone", "address", "url", "impp"); Value is a display rendering.
+// to the matched existing contact — a phone/email/address/url/impp or a
+// social profile / other online service the existing contact does not already
+// carry. Kind is a stable lowercase token ("email", "phone", "address", "url",
+// "impp", "online_service"); Value is a display rendering.
 type ImportAddedValue struct {
 	Kind  string `json:"kind"`
 	Value string `json:"value"`

@@ -24423,7 +24423,7 @@ components:
     ImportAddedValue:
       type: object
       properties:
-        kind: { type: string, description: "One of email, phone, address, url, impp." }
+        kind: { type: string, description: "One of email, phone, address, url, impp, online_service." }
         value: { type: string, description: "Display rendering of the appended entry." }
     ImportRecordsRequest:
       type: object

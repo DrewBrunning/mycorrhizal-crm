@@ -2247,6 +2247,7 @@
     <string name="import_diff_kind_address">adres</string>
     <string name="import_diff_kind_url">website</string>
     <string name="import_diff_kind_impp">chat</string>
+    <string name="import_diff_kind_online_service">Onlineprofiel</string>
     <plurals name="import_vcf_result">
         <item quantity="one">Import voltooid: %1$d gemaakt, %2$d bijgewerkt, %3$d overgeslagen.</item>
         <item quantity="other">Import voltooid: %1$d gemaakt, %2$d bijgewerkt, %3$d overgeslagen.</item>

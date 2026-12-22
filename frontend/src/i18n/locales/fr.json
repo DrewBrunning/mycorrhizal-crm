@@ -628,7 +628,8 @@
           "phone": "téléphone",
           "address": "adresse",
           "url": "site web",
-          "impp": "IM"
+          "impp": "IM",
+          "online_service": "Profil en ligne"
         },
         "allResolved": "Tous les conflits résolus — vérifiez les décisions ci-dessous.",
         "fixRow": "Corriger cette ligne",

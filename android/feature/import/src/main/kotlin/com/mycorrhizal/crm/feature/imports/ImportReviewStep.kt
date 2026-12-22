@@ -538,6 +538,7 @@ private fun kindRes(kind: String): Int = when (kind) {
     "address" -> R.string.import_diff_kind_address
     "url" -> R.string.import_diff_kind_url
     "impp" -> R.string.import_diff_kind_impp
+    "online_service" -> R.string.import_diff_kind_online_service
     else -> R.string.import_diff_kind_email
 }
 

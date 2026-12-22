@@ -574,6 +574,27 @@ test('a duplicate row defaults to Merge, shows the match, and renders the diff',
   expect(screen.getByText('1 to update')).toBeInTheDocument();
 });
 
+test('an online service addition is labelled Online profile', async () => {
+  await loadPreview([
+    row({
+      parsed_contact: { firstname: 'Bob', lastname: 'Smith', email: 'bob@example.com' },
+      duplicate_match: dupMatch({
+        existing_firstname: 'Bob',
+        existing_lastname: 'Smith',
+        existing_email: 'bob@example.com',
+      }),
+      suggested_action: 'update',
+      merge_diff: {
+        updated: [],
+        added: [{ kind: 'online_service', value: 'Instagram: alice' }],
+      },
+    }),
+  ]);
+
+  expect(screen.getByText('+ new Online profile: Instagram: alice')).toBeInTheDocument();
+  expect(screen.queryByText(/online_service/)).not.toBeInTheDocument();
+});
+
 test('resolving every conflict zeroes the remaining count', async () => {
   await loadPreview([
     row({
