@@ -91,6 +91,7 @@ function contactFromRecord(record: ContactRecordResponse): Contact {
     uid: record.uid,
     firstname: given ?? '',
     lastname: surname ?? '',
+    nickname: record.card.nicknames?.[0]?.name,
   };
 }
 
@@ -123,6 +124,8 @@ export default function AddActivityDialog({
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [preselectedState, setPreselectedState] = useState<PreselectedState>('idle');
   const [preselectedRetryKey, setPreselectedRetryKey] = useState(0);
+  const wasOpenRef = useRef(false);
+  const previousPreselectedIdRef = useRef<number | undefined>(preselectedContactId);
   const [searchInput, setSearchInput] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -235,7 +238,14 @@ export default function AddActivityDialog({
   // unlinked when the contact was outside those 100 rows. Ignore a response
   // that arrives after the dialog closed or the preselected contact changed.
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+    const openedFresh = !wasOpenRef.current;
+    const contactChanged = previousPreselectedIdRef.current !== preselectedContactId;
+    wasOpenRef.current = true;
+    previousPreselectedIdRef.current = preselectedContactId;
     if (preselectedContactId === undefined) {
       setPreselectedState('idle');
       void loadContacts('');
@@ -243,12 +253,15 @@ export default function AddActivityDialog({
     }
     let cancelled = false;
     setPreselectedState('loading');
-    setSelectedContacts([]);
+    // Clear only when the dialog opens or the preselected contact changes;
+    // a retry must keep contacts the user picked while the load failed.
+    if (openedFresh || contactChanged) setSelectedContacts([]);
     const loadPreselected = async () => {
       try {
         const record = await getContactRecord(preselectedContactId);
         if (cancelled) return;
-        setSelectedContacts([contactFromRecord(record)]);
+        const loaded = contactFromRecord(record);
+        setSelectedContacts((prev) => [loaded, ...prev.filter((c) => c.ID !== loaded.ID)]);
         setPreselectedState('ready');
       } catch (err) {
         console.error('Failed to load preselected contact:', err);
