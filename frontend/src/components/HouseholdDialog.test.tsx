@@ -122,3 +122,65 @@ test('removing the address sends an explicit null', async () => {
   await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
   expect(onSave).toHaveBeenCalledWith({ name: 'Apt 4B', type: 'roommates', address: null });
 });
+
+test('edit mode offers Apply address to members only when the household has an address', () => {
+  const onApplyAddress = vi.fn();
+  const withAddress = {
+    id: 'h1',
+    created_at: '',
+    updated_at: '',
+    name: 'Apt 4B',
+    type: 'roommates' as const,
+    address: { components: [{ kind: 'name', value: '1 Main St' }] },
+  };
+  const { rerender } = renderDialog({ household: withAddress, onApplyAddress });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply address to members' }));
+  expect(onApplyAddress).toHaveBeenCalledWith(withAddress);
+
+  rerender(
+    <HouseholdDialog
+      open
+      onClose={vi.fn()}
+      onSave={vi.fn().mockResolvedValue(undefined)}
+      onApplyAddress={onApplyAddress}
+      household={{ ...withAddress, address: null }}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: 'Apply address to members' })).toBeNull();
+});
+
+const addressed = {
+  id: 'h1',
+  created_at: '',
+  updated_at: '',
+  name: 'Smith Family',
+  type: 'family_unit' as const,
+  address: {
+    components: [
+      { kind: 'name', value: '1 Main St' },
+      { kind: 'locality', value: 'Springfield' },
+    ],
+  },
+};
+const APPLY = 'Apply address to members';
+const SAVE_FIRST = 'Save your changes before applying the address';
+
+test('Apply is enabled with no reason shown while the form is untouched', () => {
+  renderDialog({ household: addressed, onApplyAddress: vi.fn() });
+
+  expect(screen.getByRole('button', { name: APPLY })).toBeEnabled();
+  expect(screen.getByRole('button', { name: APPLY })).not.toHaveAccessibleDescription();
+  expect(screen.queryByText(SAVE_FIRST)).toBeNull();
+});
+
+test('editing the address disables Apply and says why', () => {
+  const onApplyAddress = vi.fn();
+  renderDialog({ household: addressed, onApplyAddress });
+
+  fireEvent.change(screen.getByDisplayValue('1 Main St'), { target: { value: '2 Side St' } });
+
+  const button = screen.getByRole('button', { name: APPLY });
+  expect(button).toBeDisabled();
+  expect(button).toHaveAccessibleDescription(SAVE_FIRST);
+  expect(screen.getByText(SAVE_FIRST)).toBeVisible();
+});

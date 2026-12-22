@@ -193,7 +193,38 @@
     "address": "Indirizzo",
     "livesAt": "Vive a",
     "yourRole": "Ruolo: {{role}}",
-    "alsoHere": "Anche qui:"
+    "alsoHere": "Anche qui:",
+    "applyAddress": {
+      "button": "Applica indirizzo ai membri",
+      "title": "Applica indirizzo ai membri",
+      "modeLabel": "Modalità",
+      "modes": {
+        "fill_empty": "Compila gli indirizzi di casa vuoti",
+        "replace_home": "Sostituisci gli indirizzi di casa"
+      },
+      "outcomes": {
+        "added": "Aggiunto",
+        "replaced": "Sostituito",
+        "unchanged": "Invariato",
+        "skipped_has_home": "Ha un indirizzo di casa (saltato)",
+        "skipped_stale": "Contatto modificato (saltato)",
+        "skipped_not_current": "Non è un membro attuale (saltato)",
+        "skipped_pet": "Animale domestico (saltato)",
+        "failed": "Non riuscito"
+      },
+      "preview": {
+        "added": "Verrà aggiunto",
+        "replaced": "Verrà sostituito"
+      },
+      "previousAddress": "Indirizzo precedente: {{address}}",
+      "sensitiveWarning": "Questo indirizzo corrisponde a un indirizzo privato o segreto su: {{members}}",
+      "sensitiveCheckbox": "Ho capito che questo indirizzo potrebbe provenire da un contatto privato o segreto",
+      "apply": "Applica",
+      "applying": "Applicazione…",
+      "previewReady": "Anteprima pronta",
+      "finished": "Applicazione completata",
+      "saveFirst": "Salva le modifiche prima di applicare l’indirizzo"
+    }
   },
   "circlesTags": {
     "title": "Cerchie e tag",

@@ -187,7 +187,38 @@
     "address": "Address",
     "livesAt": "Lives at",
     "yourRole": "Role: {{role}}",
-    "alsoHere": "Also here:"
+    "alsoHere": "Also here:",
+    "applyAddress": {
+      "button": "Apply address to members",
+      "title": "Apply address to members",
+      "modeLabel": "Mode",
+      "modes": {
+        "fill_empty": "Fill empty home addresses",
+        "replace_home": "Replace home addresses"
+      },
+      "outcomes": {
+        "added": "Added",
+        "replaced": "Replaced",
+        "unchanged": "Unchanged",
+        "skipped_has_home": "Has a home address (skipped)",
+        "skipped_stale": "Contact changed (skipped)",
+        "skipped_not_current": "Not a current member (skipped)",
+        "skipped_pet": "Pet (skipped)",
+        "failed": "Failed"
+      },
+      "preview": {
+        "added": "Will add",
+        "replaced": "Will replace"
+      },
+      "previousAddress": "Previous address: {{address}}",
+      "sensitiveWarning": "This address matches a private or secret address on: {{members}}",
+      "sensitiveCheckbox": "I understand this address may come from a private or secret contact",
+      "apply": "Apply",
+      "applying": "Applying…",
+      "previewReady": "Preview ready",
+      "finished": "Finished applying",
+      "saveFirst": "Save your changes before applying the address"
+    }
   },
   "circlesTags": {
     "title": "Circles & Tags",

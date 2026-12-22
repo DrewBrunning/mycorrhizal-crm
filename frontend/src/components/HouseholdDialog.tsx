@@ -8,7 +8,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type CardAddress,
@@ -16,7 +16,12 @@ import {
   cardAddressesToValues,
   valuesToCardAddresses,
 } from '../api/contacts';
-import { HOUSEHOLD_TYPES, type Household, type HouseholdType } from '../api/households';
+import {
+  formatHouseholdAddress,
+  HOUSEHOLD_TYPES,
+  type Household,
+  type HouseholdType,
+} from '../api/households';
 import { useDirtyDialog } from '../hooks/useDirtyDialog';
 import AddressFields from './AddressFields';
 import AppDialog from './AppDialog';
@@ -32,6 +37,7 @@ interface HouseholdDialogProps {
   open: boolean;
   onClose: () => void;
   onSave: (data: HouseholdFormData) => Promise<void>;
+  onApplyAddress?: (household: Household) => void;
   household?: Household | null;
 }
 
@@ -39,6 +45,7 @@ export default function HouseholdDialog({
   open,
   onClose,
   onSave,
+  onApplyAddress,
   household,
 }: HouseholdDialogProps) {
   const { t } = useTranslation();
@@ -50,7 +57,13 @@ export default function HouseholdDialog({
   const [addressDirty, setAddressDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const { markDirty, requestClose, guardElement } = useDirtyDialog(open, onClose);
+  const { isDirty, markDirty, requestClose, guardElement } = useDirtyDialog(open, onClose);
+  const saveFirstId = useId();
+  const canOfferApply = !!(
+    household &&
+    onApplyAddress &&
+    formatHouseholdAddress(household.address)
+  );
 
   useEffect(() => {
     if (open) {
@@ -141,7 +154,26 @@ export default function HouseholdDialog({
           )}
         </Box>
       </DialogContent>
+      {/* The server applies the stored address, so unsaved edits must be saved first. */}
+      {canOfferApply && isDirty && (
+        <Typography id={saveFirstId} variant="caption" sx={{ px: 3, color: 'text.secondary' }}>
+          {t('household.applyAddress.saveFirst')}
+        </Typography>
+      )}
       <DialogActions>
+        {canOfferApply && (
+          <Button
+            onClick={(event) => {
+              event.currentTarget.focus();
+              onApplyAddress(household);
+            }}
+            disabled={saving || isDirty}
+            aria-describedby={isDirty ? saveFirstId : undefined}
+            sx={{ mr: 'auto', minHeight: 44 }}
+          >
+            {t('household.applyAddress.button')}
+          </Button>
+        )}
         <Button onClick={requestClose} disabled={saving}>
           {t('household.cancel')}
         </Button>

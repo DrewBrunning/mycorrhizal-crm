@@ -124,7 +124,17 @@ import type {
 } from './geopulse';
 import type { GIFT_STATUSES, Gift } from './gifts';
 import type { GraphChain, GraphChainStep, GraphConnectionsResponse } from './graph';
-import type { HOUSEHOLD_TYPES, Household, HouseholdMember } from './households';
+import type {
+  ApplyHouseholdAddressMember,
+  ApplyHouseholdAddressResponse,
+  ApplyHouseholdAddressSensitiveSource,
+  HOUSEHOLD_APPLY_MODES,
+  HOUSEHOLD_TYPES,
+  Household,
+  HouseholdApplyMode,
+  HouseholdApplyOutcome,
+  HouseholdMember,
+} from './households';
 import type {
   ColumnMapping,
   DiscoveredCustomProperty,
@@ -580,6 +590,11 @@ export type Conformance = [
   NoDrift<ResponseDrift<Tag, S.Tag>>,
   NoDrift<ResponseDrift<ContactTag, S.ContactTag>>,
   NoDrift<ResponseDrift<Household, S.Household>>,
+  NoDrift<ResponseDrift<ApplyHouseholdAddressMember, S.ApplyHouseholdAddressMember>>,
+  NoDrift<
+    ResponseDrift<ApplyHouseholdAddressSensitiveSource, S.ApplyHouseholdAddressSensitiveSource>
+  >,
+  NoDrift<ResponseDrift<ApplyHouseholdAddressResponse, S.ApplyHouseholdAddressResponse>>,
   // Issue #2301: reusable entities (ADR 0043).
   NoDrift<ResponseDrift<Entity, S.Entity>>,
   NoDrift<ResponseDrift<EntityListResponse, S.EntityListResponse>>,
@@ -778,6 +793,14 @@ export type EnumConformance = [
   Assert<SameMembers<(typeof GIFT_STATUSES)[number], Defined<S.Gift['status']>>>,
   Assert<SameMembers<(typeof LIFE_EVENT_CATEGORIES)[number], Defined<S.LifeEvent['category']>>>,
   Assert<SameMembers<(typeof HOUSEHOLD_TYPES)[number], Defined<S.Household['type']>>>,
+  Assert<
+    SameMembers<
+      (typeof HOUSEHOLD_APPLY_MODES)[number],
+      NonNullable<S.ApplyHouseholdAddressInput['mode']>
+    >
+  >,
+  Assert<SameMembers<HouseholdApplyMode, NonNullable<S.ApplyHouseholdAddressInput['mode']>>>,
+  Assert<SameMembers<HouseholdApplyOutcome, S.ApplyHouseholdAddressMember['outcome']>>,
   Assert<SameMembers<(typeof TIMELINE_TYPES)[number], S.TimelineItem['type']>>,
   Assert<SameMembers<OccasionEventRSVP, Defined<S.OccasionEventAttendee['rsvp']>>>,
   Assert<SameMembers<OccasionSensitivity, Defined<S.OccasionObligation['sensitivity']>>>,

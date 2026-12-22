@@ -138,6 +138,7 @@ interface HouseholdListProps {
   onEdit: (household: Household) => void;
   onDelete: (id: string) => void;
   onSuggest: (household: Household) => void;
+  onApplyAddress?: (household: Household) => void;
   onAddMember: (householdId: string, vcardUid: string, role?: string) => void;
   onRemoveMember: (householdId: string, vcardUid: string) => void;
   onRoleChange: (householdId: string, member: HouseholdMember, role: string) => void;
@@ -151,6 +152,7 @@ export default function HouseholdList({
   onEdit,
   onDelete,
   onSuggest,
+  onApplyAddress,
   onAddMember,
   onRemoveMember,
   onRoleChange,
@@ -210,7 +212,7 @@ export default function HouseholdList({
             >
               <Box sx={{ minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                  <Typography variant="h6" component="span">
+                  <Typography variant="h6" component="span" sx={{ overflowWrap: 'anywhere' }}>
                     {household.name}
                   </Typography>
                   <Chip
@@ -291,8 +293,14 @@ export default function HouseholdList({
                 </Typography>
               )}
               {householdMembers.map((member) => (
-                <Box key={member.id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Typography variant="body2" sx={{ flex: 1 }}>
+                <Box
+                  key={member.id}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}
+                >
+                  <Typography
+                    variant="body2"
+                    sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+                  >
                     {memberName(member)}
                   </Typography>
                   <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -324,10 +332,39 @@ export default function HouseholdList({
               ))}
             </Box>
 
-            <Box sx={{ mt: 2 }}>
+            <Box
+              sx={{
+                mt: 2,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 1,
+              }}
+            >
+              {onApplyAddress && formatHouseholdAddress(household.address) && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={(event) => {
+                    event.currentTarget.focus();
+                    onApplyAddress(household);
+                  }}
+                  sx={{ minHeight: 44 }}
+                >
+                  {t('household.applyAddress.button')}
+                </Button>
+              )}
               {isAddOpen ? (
-                <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-                  <Box sx={{ flex: 1 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    gap: 1,
+                    alignItems: 'flex-start',
+                    flexBasis: '100%',
+                    minWidth: 0,
+                  }}
+                >
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
                     <ContactAutocomplete
                       excludeUids={excludeUids}
                       onSelect={(c) => {

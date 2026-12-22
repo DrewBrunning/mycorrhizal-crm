@@ -187,7 +187,38 @@
     "address": "Adres",
     "livesAt": "Woont op",
     "yourRole": "Rol: {{role}}",
-    "alsoHere": "Ook hier:"
+    "alsoHere": "Ook hier:",
+    "applyAddress": {
+      "button": "Adres op leden toepassen",
+      "title": "Adres op leden toepassen",
+      "modeLabel": "Modus",
+      "modes": {
+        "fill_empty": "Lege thuisadressen invullen",
+        "replace_home": "Thuisadressen vervangen"
+      },
+      "outcomes": {
+        "added": "Toegevoegd",
+        "replaced": "Vervangen",
+        "unchanged": "Ongewijzigd",
+        "skipped_has_home": "Heeft een thuisadres (overgeslagen)",
+        "skipped_stale": "Contact gewijzigd (overgeslagen)",
+        "skipped_not_current": "Geen huidig lid (overgeslagen)",
+        "skipped_pet": "Huisdier (overgeslagen)",
+        "failed": "Mislukt"
+      },
+      "preview": {
+        "added": "Wordt toegevoegd",
+        "replaced": "Wordt vervangen"
+      },
+      "previousAddress": "Vorig adres: {{address}}",
+      "sensitiveWarning": "Dit adres komt overeen met een privé- of geheim adres bij: {{members}}",
+      "sensitiveCheckbox": "Ik begrijp dat dit adres afkomstig kan zijn van een privé- of geheim contact",
+      "apply": "Toepassen",
+      "applying": "Bezig met toepassen…",
+      "previewReady": "Voorbeeld gereed",
+      "finished": "Toepassen voltooid",
+      "saveFirst": "Sla je wijzigingen op voordat je het adres toepast"
+    }
   },
   "circlesTags": {
     "title": "Kringen en tags",

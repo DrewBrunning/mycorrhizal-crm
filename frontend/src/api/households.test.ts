@@ -3,6 +3,7 @@ import {
   type AddressHouseholdSuggestion,
   acceptAddressHouseholdSuggestion,
   addHouseholdMember,
+  applyHouseholdAddress,
   createHousehold,
   deleteHousehold,
   dismissAddressHouseholdSuggestion,
@@ -330,6 +331,65 @@ describe('updateHouseholdMember', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(errorResponse()));
 
     await expect(updateHouseholdMember('h1', 'alice-uid', 'child')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      status: 404,
+    });
+  });
+});
+
+describe('applyHouseholdAddress', () => {
+  const previewResponse = {
+    dry_run: true,
+    mode: 'fill_empty' as const,
+    sensitive_source: { triggered: false, member_vcard_uids: [] },
+    members: [
+      {
+        member_vcard_uid: 'alice-uid',
+        outcome: 'added' as const,
+        revision: 'rev-1',
+      },
+    ],
+  };
+
+  test('POSTs a dry run to /households/:id/apply-address and returns the response', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(okResponse(previewResponse));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await applyHouseholdAddress('h1', { mode: 'fill_empty', dry_run: true });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/households/h1/apply-address');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ mode: 'fill_empty', dry_run: true });
+    expect(result).toEqual(previewResponse);
+  });
+
+  test('sends the selected mode, acknowledge_sensitive and dry_run false on apply', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse({ ...previewResponse, dry_run: false }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await applyHouseholdAddress('h1', {
+      mode: 'replace_home',
+      dry_run: false,
+      acknowledge_sensitive: true,
+    });
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(init.body)).toEqual({
+      mode: 'replace_home',
+      dry_run: false,
+      acknowledge_sensitive: true,
+    });
+    expect(result.dry_run).toBe(false);
+  });
+
+  test('throws an ApiError when the response is not ok', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(errorResponse()));
+
+    await expect(applyHouseholdAddress('h1', { dry_run: true })).rejects.toMatchObject({
       code: 'NOT_FOUND',
       status: 404,
     });

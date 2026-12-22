@@ -229,11 +229,15 @@ func TriggerWebhooks(ctx context.Context, db *gorm.DB, cfg config.Config, userID
 	// The goroutines below outlive the caller (a handler returns as soon as
 	// this function does), so detach from ctx's cancellation/deadline while
 	// keeping its values — the correlation ID rides along, but the request
-	// ending does not abort an in-flight delivery.
+	// ending does not abort an in-flight delivery. The db may itself carry the
+	// request context (handlers pass db.WithContext(reqCtx)), so reset that
+	// context too: otherwise the lookup and delivery writes fail with
+	// "context canceled" once the HTTP response returns.
 	deliveryCtx := context.WithoutCancel(ctx)
+	deliveryDB := db.WithContext(deliveryCtx)
 
 	var webhooks []models.Webhook
-	if err := db.Where("user_id = ? AND is_active = ? AND deleted_at IS NULL", userID, true).Find(&webhooks).Error; err != nil {
+	if err := deliveryDB.Where("user_id = ? AND is_active = ? AND deleted_at IS NULL", userID, true).Find(&webhooks).Error; err != nil {
 		logger.Error().Err(err).Uint("user_id", userID).Msg("Failed to load webhooks for triggering")
 		return 0
 	}
@@ -284,7 +288,7 @@ func TriggerWebhooks(ctx context.Context, db *gorm.DB, cfg config.Config, userID
 		webhookGoroutines(func() {
 			deliverySem <- struct{}{}
 			defer func() { <-deliverySem }()
-			deliverWebhook(deliveryCtx, db, cfg, wh, eventType, payload, 1)
+			deliverWebhook(deliveryCtx, deliveryDB, cfg, wh, eventType, payload, 1)
 		})
 	}
 	return queued
