@@ -812,7 +812,21 @@
     "keywordsLabel": "Palabras clave",
     "cardNotesLabel": "Notas (vCard)",
     "preferredLanguagesLabel": "Idiomas preferidos",
-    "reviewDuplicates": "Revisar duplicados"
+    "reviewDuplicates": "Revisar duplicados",
+    "savedViews": {
+      "label": "Vistas guardadas",
+      "saveCurrent": "Guardar vista",
+      "nameLabel": "Nombre de la vista",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "renameTitle": "Renombrar vista",
+      "actionsFor": "Acciones para {{name}}",
+      "rename": "Renombrar",
+      "delete": "Eliminar",
+      "saveFailed": "No se pudo guardar la vista",
+      "deleteFailed": "No se pudo eliminar la vista",
+      "missingCircle": "El círculo \"{{name}}\" ya no existe y se quitó de esta vista."
+    }
   },
   "timeline": {
     "reminderCompleted": "Recordatorio Completado",
@@ -4475,6 +4489,8 @@
       "calendar_subscription_not_found": "No se encontró: suscripción de calendario",
       "circle_not_found": "No se encontró: círculo",
       "circle_already_exists": "Ya existe un círculo con este nombre",
+      "contact_saved_view_not_found": "No se encontró: vista guardada",
+      "contact_saved_view_already_exists": "Ya existe una vista guardada con este nombre",
       "circle_membership_not_found": "No se encontró: pertenencia al círculo",
       "circle_membership_already_exists": "Ya existe: pertenencia al círculo",
       "contact_not_found": "No se encontró: contacto",

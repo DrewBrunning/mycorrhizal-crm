@@ -3209,6 +3209,8 @@
     <string name="error_reason_calendar_subscription_not_found">Agenda-abonnement niet gevonden</string>
     <string name="error_reason_circle_not_found">Kring niet gevonden</string>
     <string name="error_reason_circle_already_exists">Er bestaat al een kring met deze naam</string>
+    <string name="error_reason_contact_saved_view_not_found">Opgeslagen weergave niet gevonden</string>
+    <string name="error_reason_contact_saved_view_already_exists">Er bestaat al een opgeslagen weergave met deze naam</string>
     <string name="error_reason_circle_membership_not_found">Kringlidmaatschap niet gevonden</string>
     <string name="error_reason_circle_membership_already_exists">Kringlidmaatschap bestaat al</string>
     <string name="error_reason_contact_not_found">Contact niet gevonden</string>

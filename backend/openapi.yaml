@@ -8772,6 +8772,128 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # --- Saved contact-list views (issue #3835) ---
+  /saved-views:
+    get:
+      summary: List saved contact-list views
+      operationId: listSavedContactViews
+      tags:
+        - Contacts
+      description: >
+        The authenticated user's named contact-list views (filters + sort),
+        sorted by name. Small per-user configuration list, not paginated.
+      responses:
+        "200":
+          description: The user's saved views.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saved_views]
+                properties:
+                  saved_views:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SavedContactView"
+    post:
+      summary: Create a saved contact-list view
+      operationId: createSavedContactView
+      tags:
+        - Contacts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedContactViewInput"
+      responses:
+        "201":
+          description: Saved view created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, saved_view]
+                properties:
+                  message: { type: string, example: "Saved view created" }
+                  saved_view:
+                    $ref: "#/components/schemas/SavedContactView"
+        "400":
+          description: Validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >
+            The caller already has a saved view with this name (compared
+            case-insensitively, surrounding whitespace ignored). reason_code is
+            contact_saved_view_already_exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /saved-views/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      summary: Update a saved contact-list view
+      operationId: updateSavedContactView
+      tags:
+        - Contacts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedContactViewInput"
+      responses:
+        "200":
+          description: The updated saved view (raw, not wrapped).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedContactView"
+        "400":
+          description: Validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Saved view not found (or not owned by the caller).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Another saved view of the caller already has this name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: Delete a saved contact-list view
+      operationId: deleteSavedContactView
+      tags:
+        - Contacts
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "404":
+          description: Saved view not found (or not owned by the caller).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   # --- Households ---
   /households:
     get:
@@ -22199,6 +22321,38 @@ components:
           minItems: 1
           items: { type: string, format: uuid }
           description: The caller's full set of LinkFieldType IDs in the desired display order.
+
+    # --- Saved contact-list views (issue #3835) ---
+    SavedContactView:
+      type: object
+      description: >
+        A named, per-user combination of contact-list filters and sort order.
+        Stored server-side so it follows the user across devices.
+      required: [id, created_at, updated_at, name, search, circle, favorites, has_contact_info, include_archived, sort, order]
+      properties:
+        id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        name: { type: string }
+        search: { type: string }
+        circle: { type: string }
+        favorites: { type: boolean }
+        has_contact_info: { type: boolean }
+        include_archived: { type: boolean }
+        sort: { type: string, enum: [name, updated_at] }
+        order: { type: string, enum: [asc, desc] }
+    SavedContactViewInput:
+      type: object
+      required: [name, sort, order]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        search: { type: string, maxLength: 256 }
+        circle: { type: string, maxLength: 200 }
+        favorites: { type: boolean }
+        has_contact_info: { type: boolean }
+        include_archived: { type: boolean }
+        sort: { type: string, enum: [name, updated_at] }
+        order: { type: string, enum: [asc, desc] }
 
     # --- Conversation agenda (T21) ---
     ConversationAgenda:

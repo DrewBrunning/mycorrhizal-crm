@@ -3195,6 +3195,31 @@ export type RowImportAction = {
   row_index?: number;
 };
 
+export type SavedContactView = {
+  circle: string;
+  created_at: string;
+  favorites: boolean;
+  has_contact_info: boolean;
+  id: string;
+  include_archived: boolean;
+  name: string;
+  order: 'asc' | 'desc';
+  search: string;
+  sort: 'name' | 'updated_at';
+  updated_at: string;
+};
+
+export type SavedContactViewInput = {
+  circle?: string;
+  favorites?: boolean;
+  has_contact_info?: boolean;
+  include_archived?: boolean;
+  name: string;
+  order: 'asc' | 'desc';
+  search?: string;
+  sort: 'name' | 'updated_at';
+};
+
 export type SeafileConfigInput = {
   api_token?: string;
   base_url: string;

@@ -51,6 +51,7 @@ func TestMigrationsAddNotificationChannelHealth(t *testing.T) {
 	require.NoError(t, sqlDB.QueryRow("SELECT COUNT(*) FROM notification_channel_health").Scan(&n))
 	assert.Zero(t, n, "deleting the user removes its health rows")
 	require.NoError(t, sqlDB.Close())
+	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 
 	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
 	require.NoError(t, MigrateDown(dbPath)) // 000107_notification_channel_health_apns
@@ -125,6 +126,7 @@ func TestMigrationsWidenNotificationChannelHealthForAPNS(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, sqlDB2.Close())
 
+	require.NoError(t, MigrateDown(dbPath)) // roll back 000109_saved_contact_views
 	require.NoError(t, MigrateDown(dbPath)) // roll back 000108_link_field_type_gaming_defaults
 	require.NoError(t, MigrateDown(dbPath)) // roll back 000107_notification_channel_health_apns
 

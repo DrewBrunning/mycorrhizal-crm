@@ -202,6 +202,16 @@ trashed contacts forever.
 - **Backups**: no — gone before any subsequent backup is taken (unless a backup predates the delete, in
   which case restoring it resurrects the edge along with its endpoints — see §10).
 
+### Saved contact-list views (`saved_contact_views`, issue #3835)
+
+`saved_contact_views` stores a user's named contact-list filter+sort lenses
+(`name`, optional `search` term, circle filter, favorites/contact-info/archived
+flags and sort/order). It is per-user UI configuration, not contact content: no
+contact fields are copied, it is hard-deleted when the user deletes a view and
+swept by `DeleteUser`/`DeleteOwnAccount`, and it is deliberately excluded from the
+account bundle (a preference re-created on the destination rather than portable
+content). Export, share, sync and MCP surfaces never read it.
+
 ### Reusable entities (ADR 0043, issue #2295)
 
 `entities` and `contact_entity_links` soft-delete (the link is a deliberate ADR 0004 exception: it carries authored

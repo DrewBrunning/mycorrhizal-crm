@@ -782,7 +782,21 @@
       "sensitivityHelpSecret": "Hetzelfde als privé, voor adressen die je extra zorgvuldig wilt behandelen. Blijft op je eigen kaart en in je back-ups; wordt niet meegenomen bij synchronisatie, exports, delingen en MCP, tenzij je dat uitdrukkelijk kiest.",
       "sensitivityIndicator": "Privé- of geheim adres: niet meegenomen bij synchronisatie, exports, delingen en MCP"
     },
-    "reviewDuplicates": "Dubbele contacten bekijken"
+    "reviewDuplicates": "Dubbele contacten bekijken",
+    "savedViews": {
+      "label": "Opgeslagen weergaven",
+      "saveCurrent": "Weergave opslaan",
+      "nameLabel": "Weergavenaam",
+      "save": "Opslaan",
+      "cancel": "Annuleren",
+      "renameTitle": "Weergave hernoemen",
+      "actionsFor": "Acties voor {{name}}",
+      "rename": "Hernoemen",
+      "delete": "Verwijderen",
+      "saveFailed": "Weergave opslaan is mislukt",
+      "deleteFailed": "Weergave verwijderen is mislukt",
+      "missingCircle": "De kring \"{{name}}\" bestaat niet meer en is uit deze weergave verwijderd."
+    }
   },
   "timeline": {
     "reminderCompleted": "Herinnering voltooid",
@@ -4338,6 +4352,8 @@
       "calendar_subscription_not_found": "Agendaabonnement niet gevonden",
       "circle_not_found": "Kring niet gevonden",
       "circle_already_exists": "Er bestaat al een kring met deze naam",
+      "contact_saved_view_not_found": "Opgeslagen weergave niet gevonden",
+      "contact_saved_view_already_exists": "Er bestaat al een opgeslagen weergave met deze naam",
       "circle_membership_not_found": "Kringlidmaatschap niet gevonden",
       "circle_membership_already_exists": "Kringlidmaatschap bestaat al",
       "contact_not_found": "Contact niet gevonden",

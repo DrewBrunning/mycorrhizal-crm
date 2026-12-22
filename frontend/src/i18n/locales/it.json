@@ -812,7 +812,21 @@
     "keywordsLabel": "Parole chiave",
     "cardNotesLabel": "Note (vCard)",
     "preferredLanguagesLabel": "Lingue preferite",
-    "reviewDuplicates": "Controlla i duplicati"
+    "reviewDuplicates": "Controlla i duplicati",
+    "savedViews": {
+      "label": "Viste salvate",
+      "saveCurrent": "Salva vista",
+      "nameLabel": "Nome della vista",
+      "save": "Salva",
+      "cancel": "Annulla",
+      "renameTitle": "Rinomina vista",
+      "actionsFor": "Azioni per {{name}}",
+      "rename": "Rinomina",
+      "delete": "Elimina",
+      "saveFailed": "Impossibile salvare la vista",
+      "deleteFailed": "Impossibile eliminare la vista",
+      "missingCircle": "La cerchia \"{{name}}\" non esiste più ed è stata rimossa da questa vista."
+    }
   },
   "timeline": {
     "reminderCompleted": "Promemoria Completato",
@@ -4475,6 +4489,8 @@
       "calendar_subscription_not_found": "Non trovato: sottoscrizione del calendario",
       "circle_not_found": "Non trovato: cerchia",
       "circle_already_exists": "Esiste già una cerchia con questo nome",
+      "contact_saved_view_not_found": "Non trovato: vista salvata",
+      "contact_saved_view_already_exists": "Esiste già una vista salvata con questo nome",
       "circle_membership_not_found": "Non trovato: appartenenza alla cerchia",
       "circle_membership_already_exists": "Esiste già: appartenenza alla cerchia",
       "contact_not_found": "Non trovato: contatto",

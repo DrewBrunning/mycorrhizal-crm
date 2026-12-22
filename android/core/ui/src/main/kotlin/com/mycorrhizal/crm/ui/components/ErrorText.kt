@@ -541,6 +541,14 @@ private fun localizedReason(reason: ErrorReason?, errorField: String? = null): S
             R.string.error_reason_circle_already_exists
         )
 
+        ErrorReasonCode.CONTACT_SAVED_VIEW_NOT_FOUND -> stringResource(
+            R.string.error_reason_contact_saved_view_not_found
+        )
+
+        ErrorReasonCode.CONTACT_SAVED_VIEW_ALREADY_EXISTS -> stringResource(
+            R.string.error_reason_contact_saved_view_already_exists
+        )
+
         ErrorReasonCode.CIRCLE_MEMBERSHIP_NOT_FOUND -> stringResource(
             R.string.error_reason_circle_membership_not_found
         )

@@ -1,0 +1,1 @@
+- **Saved contact-list views** ([#3835](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3835)): save a named combination of filters and sort on the Contacts page, then apply, rename or delete it from any device.

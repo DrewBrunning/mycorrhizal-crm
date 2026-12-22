@@ -1349,3 +1349,18 @@ type BirthdayFilterResponse struct {
 	Mode      string   `json:"mode"`
 	CircleIDs []string `json:"circle_ids"`
 }
+
+// SavedContactViewInput is the POST/PUT /saved-views body (issue #3835): the
+// whole named contact-list view — its name plus the filters and sort it stores.
+// Sort/order mirror the contact list's supported sort control; booleans are
+// explicit because a saved view always carries a value for each filter.
+type SavedContactViewInput struct {
+	Name            string `json:"name" validate:"required,min=1,max=100"`
+	Search          string `json:"search" validate:"max=256"`
+	Circle          string `json:"circle" validate:"max=200"`
+	Favorites       bool   `json:"favorites"`
+	HasContactInfo  bool   `json:"has_contact_info"`
+	IncludeArchived bool   `json:"include_archived"`
+	Sort            string `json:"sort" validate:"required,oneof=name updated_at"`
+	Order           string `json:"order" validate:"required,oneof=asc desc"`
+}

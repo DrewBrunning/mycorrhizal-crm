@@ -161,6 +161,8 @@ func TestAuthorizationMatrix_BOLAValidBodyMutations(t *testing.T) {
 	require.NoError(t, db.First(&tagBefore, "id = ?", res.tag).Error)
 	var linkTypeBefore models.LinkFieldType
 	require.NoError(t, db.First(&linkTypeBefore, "id = ?", res.linkType).Error)
+	var savedViewBefore models.SavedContactView
+	require.NoError(t, db.First(&savedViewBefore, "id = ?", res.savedView).Error)
 	var fieldDefBefore models.FieldDefinition
 	require.NoError(t, db.First(&fieldDefBefore, "id = ?", res.fieldDef).Error)
 	var giftBefore models.Gift
@@ -599,6 +601,20 @@ func TestAuthorizationMatrix_BOLAValidBodyMutations(t *testing.T) {
 				assert.Equal(t, linkTypeBefore.Name, after.Name)
 				assert.Equal(t, linkTypeBefore.Protocol, after.Protocol)
 				assert.Equal(t, linkTypeBefore.Category, after.Category)
+			},
+		},
+		{
+			route:    "PUT /api/v1/saved-views/:id",
+			name:     "saved-contact-view",
+			path:     "/api/v1/saved-views/" + res.savedView,
+			intruder: models.SavedContactViewInput{Name: "intruder overwrite", Sort: "name", Order: "asc"},
+			owner:    models.SavedContactViewInput{Name: "owner edit", Sort: "name", Order: "asc"},
+			unchanged: func(t *testing.T) {
+				var after models.SavedContactView
+				require.NoError(t, db.First(&after, "id = ?", res.savedView).Error)
+				assert.Equal(t, savedViewBefore.Name, after.Name)
+				assert.Equal(t, savedViewBefore.Sort, after.Sort)
+				assert.Equal(t, savedViewBefore.SortOrder, after.SortOrder)
 			},
 		},
 		{

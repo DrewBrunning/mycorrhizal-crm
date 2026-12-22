@@ -137,6 +137,7 @@ type seeded struct {
 	edge               string
 	fieldDef           string
 	linkType           string
+	savedView          string
 	extIdentity        string
 	extActivity        string
 	webhook            string
@@ -202,6 +203,8 @@ func seedResources(t *testing.T, db *gorm.DB, ownerID uint) seeded {
 	require.NoError(t, db.Create(&fieldDef).Error)
 	linkType := models.LinkFieldType{UserID: ownerID, Name: "whatsapp", Protocol: "https://wa.me/{value}", Category: models.LinkFieldTypeCategoryMessaging}
 	require.NoError(t, db.Create(&linkType).Error)
+	savedView := models.SavedContactView{UserID: ownerID, Name: "matrix view", Sort: models.SavedContactViewSortName, SortOrder: models.SavedContactViewOrderAsc}
+	require.NoError(t, db.Create(&savedView).Error)
 
 	extIdentity := models.ExternalIdentity{UserID: ownerID, EntityID: ec.VCardUID, System: "immich", ExternalID: "matrix-person-1"}
 	require.NoError(t, db.Create(&extIdentity).Error)
@@ -242,6 +245,7 @@ func seedResources(t *testing.T, db *gorm.DB, ownerID uint) seeded {
 		edge:               edge.ID,
 		fieldDef:           fieldDef.ID,
 		linkType:           linkType.ID,
+		savedView:          savedView.ID,
 		extIdentity:        extIdentity.ID,
 		extActivity:        extActivity.ID,
 		webhook:            strconv.FormatUint(uint64(webhook.ID), 10),
@@ -536,6 +540,12 @@ func buildTable(s seeded) map[string]authzRow {
 		"GET /api/v1/link-field-types/:id":     {class: classItem, probe: "/api/v1/link-field-types/" + s.linkType},
 		"PUT /api/v1/link-field-types/:id":     {class: classItem, probe: "/api/v1/link-field-types/" + s.linkType},
 		"DELETE /api/v1/link-field-types/:id":  {class: classItem, probe: "/api/v1/link-field-types/" + s.linkType},
+
+		// --- saved contact-list views (issue #3835) -------------------------
+		"GET /api/v1/saved-views":        {class: classProtected},
+		"POST /api/v1/saved-views":       {class: classProtected},
+		"PUT /api/v1/saved-views/:id":    {class: classItem, probe: "/api/v1/saved-views/" + s.savedView},
+		"DELETE /api/v1/saved-views/:id": {class: classItem, probe: "/api/v1/saved-views/" + s.savedView},
 
 		// --- households -----------------------------------------------------
 		"POST /api/v1/households":                           {class: classProtected},

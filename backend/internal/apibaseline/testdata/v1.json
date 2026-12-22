@@ -9871,6 +9871,88 @@
     },
     {
       "method": "GET",
+      "path": "/saved-views",
+      "parameters": null,
+      "responses": [
+        {
+          "status": "200",
+          "schema": "object"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/saved-views",
+      "parameters": null,
+      "request_body": "ref:SavedContactViewInput",
+      "responses": [
+        {
+          "status": "201",
+          "schema": "object"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "409",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/saved-views/{id}",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "request_body": "ref:SavedContactViewInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:SavedContactView"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "409",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/saved-views/{id}",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:MessageResponse"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/seafile/config",
       "parameters": null,
       "responses": [
@@ -25850,6 +25932,127 @@
           "name": "row_index",
           "type": "integer",
           "required": false
+        }
+      ]
+    },
+    {
+      "name": "SavedContactView",
+      "properties": [
+        {
+          "name": "circle",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "favorites",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "has_contact_info",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "include_archived",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "order",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "sort",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "name",
+            "updated_at"
+          ]
+        },
+        {
+          "name": "updated_at",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "SavedContactViewInput",
+      "properties": [
+        {
+          "name": "circle",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "favorites",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "has_contact_info",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "include_archived",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "order",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "sort",
+          "type": "string",
+          "required": true,
+          "enum": [
+            "name",
+            "updated_at"
+          ]
         }
       ]
     },

@@ -98,6 +98,7 @@ var bundleExcluded = map[string]string{
 	"PushSubscription":              "push subscription endpoint/credential",
 	"ReachOutCursor":                "per-instance suggestion cursor; not portable data",
 	"ReachOutSuggestion":            "computed suggestion; re-derived on the destination",
+	"SavedContactView":              "per-instance contact-list UI preference (named filter+sort lens); not portable contact data",
 	"RecoveryCode":                  "2FA credential material; never exported",
 	"SeafileConfig":                 "per-instance integration configuration/credential",
 	"Session":                       "authentication session; never exported",

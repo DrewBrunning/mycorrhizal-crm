@@ -57,10 +57,10 @@
       "branchesTotal": 37
     },
     "src/ContactsPage.tsx": {
-      "lines": 93.83,
-      "linesTotal": 292,
-      "branches": 90,
-      "branchesTotal": 210
+      "lines": 95.21,
+      "linesTotal": 397,
+      "branches": 90.21,
+      "branchesTotal": 276
     },
     "src/DashboardPage.tsx": {
       "lines": 85.4,
@@ -614,6 +614,12 @@
       "branches": 92.85,
       "branchesTotal": 28
     },
+    "src/api/savedViews.ts": {
+      "lines": 100,
+      "linesTotal": 14,
+      "branches": 100,
+      "branchesTotal": 10
+    },
     "src/api/seafile.ts": {
       "lines": 100,
       "linesTotal": 24,
@@ -725,7 +731,7 @@
     "src/auth.ts": {
       "lines": 100,
       "linesTotal": 114,
-      "branches": 98.78,
+      "branches": 100,
       "branchesTotal": 82
     },
     "src/components/Abbr.tsx": {
@@ -1511,14 +1517,14 @@
     "src/components/NotificationDeliveryHealth.tsx": {
       "lines": 98.11,
       "linesTotal": 53,
-      "branches": 94.11,
+      "branches": 96.07,
       "branchesTotal": 51
     },
     "src/components/NotificationHealthPanel.tsx": {
       "lines": 100,
       "linesTotal": 13,
-      "branches": 95.65,
-      "branchesTotal": 23
+      "branches": 96.29,
+      "branchesTotal": 27
     },
     "src/components/NotificationSettings.tsx": {
       "lines": 80.76,

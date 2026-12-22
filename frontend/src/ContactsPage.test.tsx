@@ -6,6 +6,7 @@ import './i18n/config';
 import { getCurrentUser } from './api/admin';
 import { type BulkOperationResult, runBulkOperation } from './api/bulkOperations';
 import { listCircles } from './api/circles';
+import { ApiError } from './api/client';
 import {
   type ContactMergePreviewResponse,
   commitContactMerge,
@@ -19,6 +20,13 @@ import {
   unfavoriteContact,
 } from './api/contacts';
 import { type FieldDefinition, getFieldDefinitions } from './api/fieldDefinitions';
+import {
+  createSavedContactView,
+  deleteSavedContactView,
+  listSavedContactViews,
+  type SavedContactView,
+  updateSavedContactView,
+} from './api/savedViews';
 import { searchAll } from './api/search';
 import { listTags } from './api/tags';
 import ContactsPage from './ContactsPage';
@@ -54,6 +62,12 @@ vi.mock('./api/fieldDefinitions', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/fieldDefinitions')>();
   return { ...actual, getFieldDefinitions: vi.fn() };
 });
+vi.mock('./api/savedViews', () => ({
+  listSavedContactViews: vi.fn(),
+  createSavedContactView: vi.fn(),
+  updateSavedContactView: vi.fn(),
+  deleteSavedContactView: vi.fn(),
+}));
 vi.mock('./api/admin', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/admin')>();
   return { ...actual, getCurrentUser: vi.fn() };
@@ -90,6 +104,10 @@ beforeEach(() => {
   vi.mocked(listCircles).mockReset();
   vi.mocked(listTags).mockReset();
   vi.mocked(getFieldDefinitions).mockReset();
+  vi.mocked(listSavedContactViews).mockReset();
+  vi.mocked(createSavedContactView).mockReset();
+  vi.mocked(updateSavedContactView).mockReset();
+  vi.mocked(deleteSavedContactView).mockReset();
   vi.mocked(getCurrentUser).mockReset();
   vi.mocked(runBulkOperation).mockReset();
   vi.mocked(searchAll).mockReset();
@@ -131,6 +149,7 @@ beforeEach(() => {
     next_cursor: '',
     limit: 100,
   });
+  vi.mocked(listSavedContactViews).mockResolvedValue([]);
   vi.mocked(searchAll).mockResolvedValue(makeSearchResult());
 });
 
@@ -147,6 +166,27 @@ function contact(id: number, uid: string, firstname: string, isFavorite = false)
     phone: undefined,
     is_favorite: isFavorite,
   });
+}
+
+function savedView(overrides: Partial<SavedContactView> = {}): SavedContactView {
+  return {
+    id: 'view-1',
+    name: 'Saved view',
+    search: '',
+    circle: '',
+    favorites: false,
+    has_contact_info: false,
+    include_archived: false,
+    sort: 'name',
+    order: 'asc',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    ...overrides,
+  };
+}
+
+function circle(name: string) {
+  return { id: `circle-${name}`, created_at: '', updated_at: '', name };
 }
 
 // FieldDefinition has required wire metadata the page ignores; fill it once so
@@ -1812,4 +1852,383 @@ test('phones: the page header carries the view switcher but not the desktop acti
   for (const name of ['Add Contact', 'Import', 'Review duplicates']) {
     expect(within(actions).queryByRole('button', { name })).toBeNull();
   }
+});
+
+// --- Issue #3835: saved contact-list views -----------------------------------
+
+test('saving the current filter+sort creates a named view and applying it re-applies the same criteria', async () => {
+  mockTwoPages();
+  vi.mocked(listCircles).mockResolvedValue({
+    circles: [circle('Family')],
+    members: [],
+    total: 1,
+    next_cursor: '',
+    limit: 100,
+  });
+  const created = savedView({
+    id: 'view-family',
+    name: 'Favorites in Family',
+    circle: 'Family',
+    favorites: true,
+    sort: 'updated_at',
+    order: 'desc',
+  });
+  vi.mocked(createSavedContactView).mockResolvedValue(created);
+  vi.mocked(listSavedContactViews).mockResolvedValue([
+    savedView({ id: 'existing-view', name: 'Zzz existing' }),
+  ]);
+
+  renderPage('/contacts?favorites=true&sort=updated_at&order=desc');
+  await screen.findByLabelText('Select Alice');
+
+  fireEvent.mouseDown(screen.getByLabelText('Filter by Circle'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Family' }));
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenLastCalledWith(expect.objectContaining({ circle: 'Family' })),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
+  const dialog = await screen.findByRole('dialog');
+  const nameInput = within(dialog).getByLabelText('View name');
+  fireEvent.change(nameInput, { target: { value: 'Favorites in Family' } });
+  fireEvent.keyDown(nameInput, { key: 'Enter' });
+
+  await waitFor(() =>
+    expect(createSavedContactView).toHaveBeenCalledWith({
+      name: 'Favorites in Family',
+      search: '',
+      circle: 'Family',
+      favorites: true,
+      has_contact_info: false,
+      include_archived: false,
+      sort: 'updated_at',
+      order: 'desc',
+    }),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  const chip = await screen.findByRole('button', { name: 'Favorites in Family' });
+
+  // Change the active lens away from the saved one, then apply the view back.
+  fireEvent.click(screen.getByLabelText('Show favourites'));
+  fireEvent.mouseDown(screen.getByLabelText('Sort'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Name (A–Z)' }));
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ favorites: false, sort: 'name', order: 'asc' }),
+    ),
+  );
+  expect(chip).toHaveAttribute('aria-pressed', 'false');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Favorites in Family' }));
+
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        circle: 'Family',
+        favorites: true,
+        sort: 'updated_at',
+        order: 'desc',
+      }),
+    ),
+  );
+  expect(screen.getByLabelText('Show favourites')).toBeChecked();
+  expect(screen.getByRole('button', { name: 'Favorites in Family' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('renaming a saved view updates that view and keeps its stored criteria', async () => {
+  mockTwoPages();
+  vi.mocked(listCircles).mockResolvedValue({
+    circles: [circle('Family')],
+    members: [],
+    total: 1,
+    next_cursor: '',
+    limit: 100,
+  });
+  const view = savedView({
+    id: 'view-1',
+    name: 'Family favorites',
+    circle: 'Family',
+    favorites: true,
+    sort: 'updated_at',
+    order: 'desc',
+  });
+  vi.mocked(listSavedContactViews).mockResolvedValue([
+    view,
+    savedView({ id: 'view-2', name: 'Another view' }),
+  ]);
+  vi.mocked(updateSavedContactView).mockResolvedValue({ ...view, name: 'Family regulars' });
+
+  renderPage();
+  await screen.findByRole('button', { name: 'Family favorites' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Family favorites' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+  const dialog = await screen.findByRole('dialog');
+  const input = within(dialog).getByLabelText('View name');
+  expect(input).toHaveValue('Family favorites');
+  fireEvent.change(input, { target: { value: 'Family regulars' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+  await waitFor(() =>
+    expect(updateSavedContactView).toHaveBeenCalledWith('view-1', {
+      name: 'Family regulars',
+      search: '',
+      circle: 'Family',
+      favorites: true,
+      has_contact_info: false,
+      include_archived: false,
+      sort: 'updated_at',
+      order: 'desc',
+    }),
+  );
+  expect(await screen.findByRole('button', { name: 'Family regulars' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Family favorites' })).not.toBeInTheDocument();
+});
+
+test('deleting a saved view removes it from the list', async () => {
+  mockTwoPages();
+  const view = savedView({ id: 'view-1', name: 'Recent people' });
+  vi.mocked(listSavedContactViews).mockResolvedValue([view]);
+  vi.mocked(deleteSavedContactView).mockResolvedValue(undefined);
+
+  renderPage();
+  await screen.findByRole('button', { name: 'Recent people' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Recent people' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+
+  await waitFor(() => expect(deleteSavedContactView).toHaveBeenCalledWith('view-1'));
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Recent people' })).not.toBeInTheDocument(),
+  );
+});
+
+test('a duplicate saved-view name shows the translated server reason in the dialog', async () => {
+  mockTwoPages();
+  vi.mocked(createSavedContactView).mockRejectedValue(
+    new ApiError(
+      'Saved view already exists',
+      'ALREADY_EXISTS',
+      409,
+      undefined,
+      undefined,
+      'contact_saved_view_already_exists',
+    ),
+  );
+
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('View name'), {
+    target: { value: 'Existing view' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+  expect(await within(dialog).findByText('Saved view already exists')).toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+test('a saved-views fetch failure hides the views without blocking the contact list', async () => {
+  mockTwoPages();
+  vi.mocked(listSavedContactViews).mockRejectedValue(new Error('views down'));
+
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+  expect(screen.getByRole('button', { name: 'Save view' })).toBeInTheDocument();
+  expect(screen.queryByText('views down')).not.toBeInTheDocument();
+});
+
+test('a failed saved-view delete reports the error and keeps the view', async () => {
+  mockTwoPages();
+  const view = savedView({ id: 'view-1', name: 'Keep me' });
+  vi.mocked(listSavedContactViews).mockResolvedValue([view]);
+  vi.mocked(deleteSavedContactView).mockRejectedValue(new Error('server down'));
+
+  renderPage();
+  await screen.findByRole('button', { name: 'Keep me' });
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Keep me' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+
+  expect(await screen.findByText("Couldn't delete view")).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Keep me' })).toBeInTheDocument();
+});
+
+test('applying a saved view restores its stored search, archived and contact-info filters', async () => {
+  mockTwoPages();
+  vi.mocked(listCircles).mockResolvedValue({
+    circles: [circle('Family')],
+    members: [],
+    total: 1,
+    next_cursor: '',
+    limit: 100,
+  });
+  vi.mocked(listSavedContactViews).mockResolvedValue([
+    savedView({
+      id: 'view-all',
+      name: 'Searchable archived',
+      search: 'ada',
+      circle: 'Family',
+      has_contact_info: true,
+      include_archived: true,
+      sort: 'name',
+      order: 'desc',
+    }),
+  ]);
+
+  renderPage('/contacts?page=2');
+  await waitFor(() => expect(listCircles).toHaveBeenCalled());
+  fireEvent.click(await screen.findByRole('button', { name: 'Searchable archived' }));
+
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        search: 'ada',
+        circle: 'Family',
+        favorites: false,
+        hasContactInfo: true,
+        includeArchived: true,
+        sort: 'name',
+        order: 'desc',
+        offset: 0,
+      }),
+    ),
+  );
+  const search = screen.getByTestId('location-search').textContent ?? '';
+  expect(search).toContain('search=ada');
+  expect(search).toContain('has_contact_info=true');
+  expect(search).not.toContain('favorites=');
+  expect(search).toContain('sort=name');
+  expect(search).toContain('order=desc');
+  expect(screen.getByLabelText('Show archived')).toBeChecked();
+  expect(screen.getByLabelText('Only with contact info')).toBeChecked();
+});
+
+test('a saved circle that exists is applied once the circles list finishes loading', async () => {
+  mockTwoPages();
+  let resolveCircles!: (value: {
+    circles: ReturnType<typeof circle>[];
+    members: [];
+    total: number;
+    next_cursor: string;
+    limit: number;
+  }) => void;
+  vi.mocked(listCircles).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveCircles = resolve;
+      }),
+  );
+  vi.mocked(listSavedContactViews).mockResolvedValue([
+    savedView({ id: 'view-family', name: 'Pending existing circle', circle: 'Family' }),
+  ]);
+
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Pending existing circle' }));
+  expect(getContacts).not.toHaveBeenCalledWith(expect.objectContaining({ circle: 'Family' }));
+
+  await act(async () => {
+    resolveCircles({
+      circles: [circle('Family')],
+      members: [],
+      total: 1,
+      next_cursor: '',
+      limit: 100,
+    });
+  });
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenLastCalledWith(expect.objectContaining({ circle: 'Family' })),
+  );
+  expect(screen.queryByTestId('saved-view-notice')).not.toBeInTheDocument();
+});
+
+test('canceling the save-view dialog does not create a view', async () => {
+  mockTwoPages();
+  renderPage();
+  await screen.findByLabelText('Select Alice');
+  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('View name'), {
+    target: { value: 'Discarded view' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(createSavedContactView).not.toHaveBeenCalled();
+});
+
+test('a saved circle is re-checked when the circles list finishes loading', async () => {
+  mockTwoPages();
+  let resolveCircles!: (value: {
+    circles: ReturnType<typeof circle>[];
+    members: [];
+    total: number;
+    next_cursor: string;
+    limit: number;
+  }) => void;
+  vi.mocked(listCircles).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveCircles = resolve;
+      }),
+  );
+  const view = savedView({
+    id: 'view-pending',
+    name: 'Pending circle view',
+    circle: 'Gone Circle',
+  });
+  vi.mocked(listSavedContactViews).mockResolvedValue([view]);
+
+  renderPage();
+  const chip = await screen.findByRole('button', { name: 'Pending circle view' });
+  fireEvent.click(chip);
+  await act(async () => {
+    resolveCircles({ circles: [], members: [], total: 0, next_cursor: '', limit: 100 });
+  });
+
+  expect(await screen.findByTestId('saved-view-notice')).toHaveTextContent('Gone Circle');
+  expect(getContacts).not.toHaveBeenCalledWith(expect.objectContaining({ circle: 'Gone Circle' }));
+});
+
+test('applying a saved view whose circle was deleted drops the circle and shows a notice', async () => {
+  mockTwoPages();
+  vi.mocked(listCircles).mockResolvedValue({
+    circles: [circle('Family')],
+    members: [],
+    total: 1,
+    next_cursor: '',
+    limit: 100,
+  });
+  const view = savedView({
+    id: 'view-stale',
+    name: 'Gone circle favorites',
+    circle: 'Gone Circle',
+    favorites: true,
+    sort: 'updated_at',
+    order: 'desc',
+  });
+  vi.mocked(listSavedContactViews).mockResolvedValue([view]);
+
+  renderPage();
+  await waitFor(() => expect(listCircles).toHaveBeenCalled());
+  const chip = await screen.findByRole('button', { name: 'Gone circle favorites' });
+  fireEvent.click(chip);
+
+  await waitFor(() =>
+    expect(getContacts).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        circle: '',
+        favorites: true,
+        sort: 'updated_at',
+        order: 'desc',
+      }),
+    ),
+  );
+  const notice = await screen.findByTestId('saved-view-notice');
+  expect(notice).toHaveTextContent('Gone Circle');
+  expect(notice).toHaveTextContent(/no longer exists/);
+  expect(screen.queryByTestId('saved-view-notice')).not.toHaveTextContent('Family');
 });

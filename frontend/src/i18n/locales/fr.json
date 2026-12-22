@@ -812,7 +812,21 @@
     "keywordsLabel": "Mots-clés",
     "cardNotesLabel": "Notes (vCard)",
     "preferredLanguagesLabel": "Langues préférées",
-    "reviewDuplicates": "Examiner les doublons"
+    "reviewDuplicates": "Examiner les doublons",
+    "savedViews": {
+      "label": "Vues enregistrées",
+      "saveCurrent": "Enregistrer la vue",
+      "nameLabel": "Nom de la vue",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "renameTitle": "Renommer la vue",
+      "actionsFor": "Actions pour {{name}}",
+      "rename": "Renommer",
+      "delete": "Supprimer",
+      "saveFailed": "Impossible d’enregistrer la vue",
+      "deleteFailed": "Impossible de supprimer la vue",
+      "missingCircle": "Le cercle « {{name}} » n’existe plus et a été retiré de cette vue."
+    }
   },
   "timeline": {
     "reminderCompleted": "Rappel terminé",
@@ -4475,6 +4489,8 @@
       "calendar_subscription_not_found": "Abonnement au calendrier introuvable",
       "circle_not_found": "Cercle introuvable",
       "circle_already_exists": "Un cercle portant ce nom existe déjà",
+      "contact_saved_view_not_found": "Vue enregistrée introuvable",
+      "contact_saved_view_already_exists": "Une vue enregistrée portant ce nom existe déjà",
       "circle_membership_not_found": "Appartenance au cercle introuvable",
       "circle_membership_already_exists": "Une appartenance au cercle existe déjà",
       "contact_not_found": "Contact introuvable",
