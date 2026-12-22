@@ -23,11 +23,11 @@ class ServerCapabilitiesTest {
 
     @Test
     fun `a server at or above a feature floor supports it`() {
-        // 1.9.0 is the newest floor in the registry, so a 1.9.0 server supports everything.
-        val newest = v(1, 9, 0)
+        // 1.10.0 is the newest floor in the registry, so a 1.10.0 server supports everything.
+        val newest = v(1, 10, 0)
         ServerFeature.entries.forEach { feature ->
             assertTrue(
-                "server 1.9.0 must support ${feature.name}",
+                "server 1.10.0 must support ${feature.name}",
                 ServerCapabilities.isSupported(newest, feature)
             )
         }
@@ -150,6 +150,16 @@ class ServerCapabilitiesTest {
     }
 
     @Test
+    fun `household address apply is floored at 1_10_0`() {
+        // POST /households/{id}/apply-address first ships in v1.10.0 (#3851, #3853).
+        val feature = ServerFeature.HOUSEHOLD_ADDRESS_APPLY
+        assertEquals(v(1, 10, 0), feature.minServerVersion)
+        assertFalse(ServerCapabilities.isSupported(v(1, 9, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 10, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(null, feature))
+    }
+
+    @Test
     fun `a post-baseline floor does not hide a baseline capability from a 1_6_0 server`() {
         // The 1.7.0 floors must not leak onto capabilities that shipped by the baseline.
         ServerFeature.entries
@@ -162,8 +172,8 @@ class ServerCapabilitiesTest {
     @Test
     fun `no feature floor is above the newest released server tag`() {
         // The registry may only name versions that ship (or will ship) as released tags; the
-        // highest floor is the unreleased v1.9.0 (MCP_CALLS, CUSTOM_FIELD_LIFECYCLE, MARKDOWN_EXPORT), which this test pins so a typo
-        // (1.90.0) fails.
-        assertEquals(v(1, 9, 0), ServerFeature.entries.maxOf { it.minServerVersion })
+        // highest floor is the unreleased v1.10.0 (HOUSEHOLD_ADDRESS_APPLY), which this test pins
+        // so a typo (1.100.0) fails.
+        assertEquals(v(1, 10, 0), ServerFeature.entries.maxOf { it.minServerVersion })
     }
 }
