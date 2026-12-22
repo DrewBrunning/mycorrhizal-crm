@@ -95,14 +95,13 @@ func ComputeContactMergeResolution(keeper, loser *models.Contact) *models.Contac
 	res.Phones = unionPhones(keeper.Phones, loser.Phones)
 	res.Addresses = unionAddresses(keeper.Addresses, loser.Addresses)
 	res.URLs = unionURLs(keeper.URLs, loser.URLs)
-	res.ImppAddresses, _ = unionOnlineServices(
-		models.EffectiveImppAddresses(keeper),
-		models.EffectiveImppAddresses(loser),
-	)
+	keeperImpps := models.EffectiveImppAddresses(keeper)
+	usedIDs := onlineServiceIDSet(keeperImpps, keeper.Card.SocialProfiles, keeper.Card.OtherOnlineServices)
+	res.ImppAddresses, _ = unionOnlineServices(keeperImpps, models.EffectiveImppAddresses(loser), usedIDs)
 	res.IMPPs = projectIMPPs(res.ImppAddresses)
 	var addedSocial, addedOther []contactmodel.OnlineService
-	res.SocialProfiles, addedSocial = unionOnlineServices(keeper.Card.SocialProfiles, loser.Card.SocialProfiles)
-	res.OtherOnlineServices, addedOther = unionOnlineServices(keeper.Card.OtherOnlineServices, loser.Card.OtherOnlineServices)
+	res.SocialProfiles, addedSocial = unionOnlineServices(keeper.Card.SocialProfiles, loser.Card.SocialProfiles, usedIDs)
+	res.OtherOnlineServices, addedOther = unionOnlineServices(keeper.Card.OtherOnlineServices, loser.Card.OtherOnlineServices, usedIDs)
 	res.AddedOnlineServices = append(addedSocial, addedOther...)
 	res.Circles = unionCircles(keeper.Circles, loser.Circles)
 	return res
@@ -233,50 +232,97 @@ func onlineServiceKey(row contactmodel.OnlineService) string {
 	if uri := strings.ToLower(strings.TrimSpace(row.URI)); uri != "" {
 		return "uri|" + service + "|" + uri
 	}
-	if user := strings.ToLower(strings.TrimSpace(row.User)); user != "" {
-		return "user|" + service + "|" + user
-	}
-	return ""
+	return onlineServiceUserKey(row)
 }
 
-// unionOnlineServices unions the keeper's rows followed by the merged-away
-// contact's rows using #3942's rules: rows with a URI dedup on service+URI and
-// fill in a username missing from the keeper's row; username-only rows dedup
-// on service+username; blank rows from the loser are skipped while the
-// keeper's blank rows survive as-is. A copied row whose ID already exists on
-// the keeper loses its ID so two rows cannot share one. It also returns the
-// rows copied from the loser (as stored) for the merge note.
-func unionOnlineServices(keeper, loser []contactmodel.OnlineService) (merged, added []contactmodel.OnlineService) {
-	usedIDs := make(map[string]bool, len(keeper))
-	for _, row := range keeper {
-		if row.ID != "" {
-			usedIDs[row.ID] = true
+// onlineServiceUserKey is the shared service+username key used both as the
+// identity of a username-only row and as the secondary matcher that recognizes
+// a username-only row and its URI-resolved export (issues #3942, #3946).
+func onlineServiceUserKey(row contactmodel.OnlineService) string {
+	user := strings.ToLower(strings.TrimSpace(row.User))
+	if user == "" {
+		return ""
+	}
+	return "user|" + strings.ToLower(strings.TrimSpace(row.Service)) + "|" + user
+}
+
+// onlineServiceIDSet seeds the shared ID set for all three online-service
+// arrays. JSContact stores them in one ID-keyed map, so IDs must be unique
+// across the whole contact, not just within one array (issue #3946 review).
+func onlineServiceIDSet(lists ...[]contactmodel.OnlineService) map[string]bool {
+	ids := make(map[string]bool)
+	for _, rows := range lists {
+		for _, row := range rows {
+			if row.ID != "" {
+				ids[row.ID] = true
+			}
 		}
 	}
+	return ids
+}
 
-	seen := make(map[string]int, len(keeper)+len(loser))
-	for _, row := range keeper {
-		key := onlineServiceKey(row)
-		if key != "" {
-			if _, ok := seen[key]; ok {
+// unionOnlineServices is the merge-side wrapper around mergeOnlineServiceRows:
+// keeper rows are preserved verbatim and loser rows are merged using the
+// merge key (service+URI, or service+username when the URI is blank).
+func unionOnlineServices(keeper, loser []contactmodel.OnlineService, usedIDs map[string]bool) (merged, added []contactmodel.OnlineService) {
+	return mergeOnlineServiceRows(keeper, loser, onlineServiceKey, usedIDs)
+}
+
+// mergeOnlineServiceRows merges incoming online-service rows into existing
+// ones using primaryKey for identity, plus a service+username fallback when
+// exactly one side has no URI (so a username-only row matches its resolved
+// export). Existing rows are always preserved — duplicate keeper rows and
+// their metadata must never be deleted by a merge. For a primary-key match the
+// keeper's username wins unless it is empty; for the username-only fallback a
+// missing URI is filled in. A copied row whose ID is already used anywhere on
+// the contact loses its ID so the ID-keyed JSContact map cannot drop a row.
+// It also returns the rows appended from incoming for diff/note reporting.
+func mergeOnlineServiceRows(existing, incoming []contactmodel.OnlineService, primaryKey func(contactmodel.OnlineService) string, usedIDs map[string]bool) (merged, added []contactmodel.OnlineService) {
+	merged = append([]contactmodel.OnlineService(nil), existing...)
+	for _, row := range incoming {
+		if contactOnlineServiceBlank(row) {
+			continue
+		}
+		rowKey := primaryKey(row)
+		matched := false
+		for i := range merged {
+			cand := &merged[i]
+			if primaryKey(*cand) != rowKey {
 				continue
 			}
-			seen[key] = len(merged)
-		}
-		merged = append(merged, row)
-	}
-
-	for _, row := range loser {
-		key := onlineServiceKey(row)
-		if key == "" {
-			continue
-		}
-		if idx, ok := seen[key]; ok {
-			if strings.TrimSpace(merged[idx].User) == "" && strings.TrimSpace(row.User) != "" {
-				merged[idx].User = row.User
+			if strings.TrimSpace(cand.User) == "" && strings.TrimSpace(row.User) != "" {
+				cand.User = row.User
 			}
+			matched = true
+		}
+		if matched {
 			continue
 		}
+
+		if userKey := onlineServiceUserKey(row); userKey != "" {
+			rowHasURI := strings.TrimSpace(row.URI) != ""
+			for i := range merged {
+				cand := &merged[i]
+				if onlineServiceUserKey(*cand) != userKey {
+					continue
+				}
+				candHasURI := strings.TrimSpace(cand.URI) != ""
+				switch {
+				case !candHasURI && rowHasURI:
+					cand.URI = row.URI
+					matched = true
+				case candHasURI && !rowHasURI:
+					matched = true
+				}
+				if matched {
+					break
+				}
+			}
+		}
+		if matched {
+			continue
+		}
+
 		copied := row
 		if copied.ID != "" && usedIDs[copied.ID] {
 			copied.ID = ""
@@ -284,7 +330,6 @@ func unionOnlineServices(keeper, loser []contactmodel.OnlineService) (merged, ad
 		if copied.ID != "" {
 			usedIDs[copied.ID] = true
 		}
-		seen[key] = len(merged)
 		merged = append(merged, copied)
 		added = append(added, copied)
 	}

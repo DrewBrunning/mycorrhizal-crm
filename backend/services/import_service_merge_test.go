@@ -7,6 +7,7 @@ import (
 	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 //: MergeImportedContact's
@@ -184,6 +185,70 @@ func TestMergeImportedContact_ExistingSurvivesWhenIncomingBlank(t *testing.T) {
 	assert.Equal(t, []models.ContactURL{{Type: "home", Value: "https://existing.example.com"}}, existing.URLs)
 	assert.Equal(t, []models.ContactIMPP{{Type: "home", Value: "existing-impp"}}, existing.IMPPs)
 	assert.Equal(t, []string{"Family"}, existing.Circles)
+}
+
+func TestMergeImportedContact_ClearsCollidingOnlineServiceIDsAcrossArrays(t *testing.T) {
+	existing := &models.Contact{Firstname: "Jane"}
+	models.ApplyRecordToContact(existing, &contactmodel.Record{Card: contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{ID: "svc1", Service: "Signal", URI: "signal:alice"}},
+	}}, "")
+	incoming := &models.Contact{}
+	models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{
+			{ID: "svc1", Service: "Instagram", User: "alice"},
+			{ID: "svc2", Service: "Mastodon", User: "bob"},
+		},
+		OtherOnlineServices: []contactmodel.OnlineService{
+			{ID: "svc1", Service: "Keybase", URI: "https://keybase.io/alice"},
+			{ID: "svc2", Service: "Example", URI: "https://example.com/alice"},
+		},
+	}}, "")
+
+	MergeImportedContact(existing, incoming)
+
+	require.Len(t, existing.Card.ImppAddresses, 1)
+	assert.Equal(t, "svc1", existing.Card.ImppAddresses[0].ID, "the existing row keeps its own ID")
+	require.Len(t, existing.Card.SocialProfiles, 2)
+	assert.Empty(t, existing.Card.SocialProfiles[0].ID, "an incoming ID colliding with another array is cleared")
+	assert.Equal(t, "svc2", existing.Card.SocialProfiles[1].ID)
+	require.Len(t, existing.Card.OtherOnlineServices, 2)
+	assert.Empty(t, existing.Card.OtherOnlineServices[0].ID, "an incoming ID colliding with another array is cleared")
+	assert.Empty(t, existing.Card.OtherOnlineServices[1].ID, "an incoming ID already used by an accepted row is cleared")
+}
+
+func TestMergeImportedContact_MatchesUsernameOnlyOnlineServiceWithURI(t *testing.T) {
+	existing := &models.Contact{Firstname: "Jane"}
+	pref := 1
+	models.ApplyRecordToContact(existing, &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{
+			ID:       "social-1",
+			Service:  "Instagram",
+			User:     "alice",
+			Contexts: []string{"work"},
+			Pref:     &pref,
+			Label:    "social",
+		}},
+	}}, "")
+	incoming := &models.Contact{}
+	models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{
+			Service: "Instagram",
+			URI:     "https://instagram.com/alice",
+			User:    "alice",
+		}},
+	}}, "")
+
+	MergeImportedContact(existing, incoming)
+
+	require.Len(t, existing.Card.SocialProfiles, 1, "the same account must not be appended twice")
+	row := existing.Card.SocialProfiles[0]
+	assert.Equal(t, "social-1", row.ID)
+	assert.Equal(t, "https://instagram.com/alice", row.URI, "the missing URI is filled in")
+	assert.Equal(t, "alice", row.User)
+	assert.Equal(t, []string{"work"}, row.Contexts)
+	assert.Equal(t, "social", row.Label)
+	require.NotNil(t, row.Pref)
+	assert.Equal(t, 1, *row.Pref)
 }
 
 // TestMergeImportedContact_AddsCardOnlineServices pins issue #3946's import

@@ -382,6 +382,46 @@ func TestImportMerge_RealDB_VCF_SocialProfile(t *testing.T) {
 	assert.Contains(t, notes[0].Content, "- Social profiles: added Instagram: alice")
 }
 
+func TestImportMerge_RealDB_VCF_UsernameOnlySocialMatchesURIExport(t *testing.T) {
+	db, existing, userID := newOnlineServiceImportDB(t, "import-social-resolved")
+	existing.Card.SocialProfiles = []contactmodel.OnlineService{{
+		ID:      "social-1",
+		Service: "Instagram",
+		User:    "alice",
+	}}
+	require.NoError(t, db.Save(existing).Error)
+
+	raw := "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n" +
+		"EMAIL:alice@example.com\r\n" +
+		"SOCIALPROFILE;SERVICE-TYPE=Instagram;USERNAME=alice:https://instagram.com/alice\r\nEND:VCARD\r\n"
+
+	contacts, previews, _, err := ParseVCF(strings.NewReader(raw), db, userID)
+	require.NoError(t, err)
+	require.Len(t, contacts, 1)
+	require.Len(t, previews, 1)
+	require.NotNil(t, previews[0].MergeDiff)
+	for _, added := range previews[0].MergeDiff.Added {
+		assert.NotEqual(t, "online_service", added.Kind, "the resolved export of a username-only row is not a new profile")
+	}
+
+	m := NewImportSessionManager()
+	sessionID := m.CreateVCFSession(userID, contacts, previews)
+	result, appErr := m.ConfirmVCF(context.Background(), db, userID, models.ImportConfirmRequest{
+		SessionID: sessionID,
+		Actions:   []models.RowImportAction{{RowIndex: 0, Action: "update"}},
+	}, testImportConfig(t), testImportLogger())
+	require.Nil(t, appErr)
+	assert.Equal(t, 1, result.Updated)
+
+	reloaded := reloadMergeImportContact(t, db, existing.ID)
+	require.Len(t, reloaded.Card.SocialProfiles, 1)
+	row := reloaded.Card.SocialProfiles[0]
+	assert.Equal(t, "social-1", row.ID)
+	assert.Equal(t, "Instagram", row.Service)
+	assert.Equal(t, "alice", row.User)
+	assert.Equal(t, "https://instagram.com/alice", row.URI)
+}
+
 func TestImportMerge_RealDB_VCF_SocialProfileIsIdempotent(t *testing.T) {
 	db, existing, userID := newOnlineServiceImportDB(t, "import-social-idempotent")
 	raw := "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n" +

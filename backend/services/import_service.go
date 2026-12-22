@@ -1319,9 +1319,9 @@ func contactOnlineServiceBlank(s contactmodel.OnlineService) bool {
 }
 func contactOnlineServiceKey(s contactmodel.OnlineService) string {
 	if uri := strings.ToLower(strings.TrimSpace(s.URI)); uri != "" {
-		return uri
+		return "uri|" + uri
 	}
-	return "user|" + strings.ToLower(strings.TrimSpace(s.Service)) + "|" + strings.ToLower(strings.TrimSpace(s.User))
+	return onlineServiceUserKey(s)
 }
 func contactOnlineServiceDisplay(s contactmodel.OnlineService) string {
 	if uri := strings.TrimSpace(s.URI); uri != "" {
@@ -1397,27 +1397,32 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 	existing.Phones, _ = mergeContactValues(existing.Phones, incoming.Phones, contactPhoneBlank, contactPhoneKey)
 	existing.Addresses, _ = mergeContactValues(existing.Addresses, incoming.Addresses, contactAddressBlank, contactAddressKey)
 	existing.URLs, _ = mergeContactValues(existing.URLs, incoming.URLs, contactURLBlank, contactURLKey)
-	mergedImpps, _ := mergeContactValues(
+	usedIDs := onlineServiceIDSet(
+		models.EffectiveImppAddresses(existing),
+		existing.Card.SocialProfiles,
+		existing.Card.OtherOnlineServices,
+	)
+	mergedImpps, _ := mergeOnlineServiceRows(
 		models.EffectiveImppAddresses(existing),
 		models.EffectiveImppAddresses(incoming),
-		contactOnlineServiceBlank,
 		contactOnlineServiceKey,
+		usedIDs,
 	)
 	models.SetImppAddresses(existing, mergedImpps)
 	if len(incoming.Card.SocialProfiles) > 0 {
-		existing.Card.SocialProfiles, _ = mergeContactValues(
+		existing.Card.SocialProfiles, _ = mergeOnlineServiceRows(
 			existing.Card.SocialProfiles,
 			incoming.Card.SocialProfiles,
-			contactOnlineServiceBlank,
 			contactOnlineServiceKey,
+			usedIDs,
 		)
 	}
 	if len(incoming.Card.OtherOnlineServices) > 0 {
-		existing.Card.OtherOnlineServices, _ = mergeContactValues(
+		existing.Card.OtherOnlineServices, _ = mergeOnlineServiceRows(
 			existing.Card.OtherOnlineServices,
 			incoming.Card.OtherOnlineServices,
-			contactOnlineServiceBlank,
 			contactOnlineServiceKey,
+			usedIDs,
 		)
 	}
 	if incoming.MiddleName != "" {
@@ -1533,24 +1538,29 @@ func ComputeImportMergeDiff(existing, incoming *models.Contact) models.ImportMer
 	addAdded("address", displayValues(addedAddresses, contactAddressDisplay))
 	_, addedURLs := mergeContactValues(existing.URLs, incoming.URLs, contactURLBlank, contactURLKey)
 	addAdded("url", displayValues(addedURLs, contactURLDisplay))
-	_, addedIMPPs := mergeContactValues(
+	usedIDs := onlineServiceIDSet(
+		models.EffectiveImppAddresses(existing),
+		existing.Card.SocialProfiles,
+		existing.Card.OtherOnlineServices,
+	)
+	_, addedIMPPs := mergeOnlineServiceRows(
 		models.EffectiveImppAddresses(existing),
 		models.EffectiveImppAddresses(incoming),
-		contactOnlineServiceBlank,
 		contactOnlineServiceKey,
+		usedIDs,
 	)
 	addAdded("impp", displayValues(addedIMPPs, contactOnlineServiceDisplay))
-	_, addedSocial := mergeContactValues(
+	_, addedSocial := mergeOnlineServiceRows(
 		existing.Card.SocialProfiles,
 		incoming.Card.SocialProfiles,
-		contactOnlineServiceBlank,
 		contactOnlineServiceKey,
+		usedIDs,
 	)
-	_, addedOther := mergeContactValues(
+	_, addedOther := mergeOnlineServiceRows(
 		existing.Card.OtherOnlineServices,
 		incoming.Card.OtherOnlineServices,
-		contactOnlineServiceBlank,
 		contactOnlineServiceKey,
+		usedIDs,
 	)
 	addAdded("online_service", displayValues(append(addedSocial, addedOther...), contactOnlineServiceDisplay))
 
@@ -1765,27 +1775,32 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 	_, addedURLs := mergeContactValues(original.URLs, incoming.URLs, contactURLBlank, contactURLKey)
 	addAdded("URLs", displayValues(addedURLs, contactURLDisplay))
 
-	_, addedIMPPs := mergeContactValues(
+	usedIDs := onlineServiceIDSet(
+		models.EffectiveImppAddresses(original),
+		original.Card.SocialProfiles,
+		original.Card.OtherOnlineServices,
+	)
+	_, addedIMPPs := mergeOnlineServiceRows(
 		models.EffectiveImppAddresses(original),
 		models.EffectiveImppAddresses(incoming),
-		contactOnlineServiceBlank,
 		contactOnlineServiceKey,
+		usedIDs,
 	)
 	addAdded("IMPPs", displayValues(addedIMPPs, contactOnlineServiceDisplay))
 
-	_, addedSocial := mergeContactValues(
+	_, addedSocial := mergeOnlineServiceRows(
 		original.Card.SocialProfiles,
 		incoming.Card.SocialProfiles,
-		contactOnlineServiceBlank,
 		contactOnlineServiceKey,
+		usedIDs,
 	)
 	addAdded("Social profiles", displayValues(addedSocial, contactOnlineServiceDisplay))
 
-	_, addedOther := mergeContactValues(
+	_, addedOther := mergeOnlineServiceRows(
 		original.Card.OtherOnlineServices,
 		incoming.Card.OtherOnlineServices,
-		contactOnlineServiceBlank,
 		contactOnlineServiceKey,
+		usedIDs,
 	)
 	addAdded("Other online services", displayValues(addedOther, contactOnlineServiceDisplay))
 
