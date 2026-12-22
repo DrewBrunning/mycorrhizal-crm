@@ -170,7 +170,7 @@ safety net; `replace_home` states the old value per member in the preview.
 (another user's household is `404`). Request:
 
 ```json
-{ "mode": "fill_empty | replace_home", "member_vcard_uids": ["…"], "dry_run": true, "acknowledge_sensitive": false }
+{ "mode": "fill_empty | replace_home", "member_vcard_uids": ["…"], "dry_run": true, "acknowledge_sensitive": false, "member_revisions": { "<vcard_uid>": "<preview revision>" } }
 ```
 
 `mode` defaults to `fill_empty`; `member_vcard_uids` defaults to all targets; `dry_run` defaults to
@@ -183,9 +183,10 @@ safety net; `replace_home` states the old value per member in the preview.
 ```
 
 `revision` is the contact's current ETag, to be echoed back on the confirming call (the real call
-re-reads and compares; a mismatch is `skipped_stale`). Document in `backend/openapi.yaml`, follow
-`.agents/skills/api-contract-change/SKILL.md`, add reason codes per ADR 0038 and the five-locale
-strings. Adding an endpoint is additive under MAINT-02.
+re-reads and compares; a mismatch — including a missing `member_revisions` entry — is
+`skipped_stale`, so a confirming call without it writes nothing). Document in `backend/openapi.yaml`,
+follow `.agents/skills/api-contract-change/SKILL.md`, add reason codes per ADR 0038 and the
+five-locale strings. Adding an endpoint is additive under MAINT-02.
 
 ## Consequences
 

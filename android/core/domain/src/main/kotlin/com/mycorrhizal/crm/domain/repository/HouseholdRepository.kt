@@ -57,13 +57,16 @@ interface HouseholdRepository {
      * ADR 0051 / #3851: preview (`dryRun=true`) or apply the household's stored
      * address to its current non-pet members. [mode] is `fill_empty` or
      * `replace_home`; [acknowledgeSensitive] only matters on a real call whose
-     * preview reported an above-normal sensitivity source.
+     * preview reported an above-normal sensitivity source. [memberRevisions]
+     * echoes the preview's revisions on the confirming call; a missing entry
+     * makes that member `skipped_stale`.
      */
     suspend fun applyAddress(
         householdId: String,
         mode: String = HouseholdApplyModes.FILL_EMPTY,
         dryRun: Boolean = true,
-        acknowledgeSensitive: Boolean = false
+        acknowledgeSensitive: Boolean = false,
+        memberRevisions: Map<String, String>? = null
     ): Result<ApplyHouseholdAddressResponse>
 
     /** T40: scan the user's contacts for shared-address household suggestions (read-only). */

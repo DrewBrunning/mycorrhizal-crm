@@ -534,7 +534,13 @@ class HouseholdDetailScreenTest {
             householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
         } returns Result.success(preview)
         coEvery {
-            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+            householdRepository.applyAddress(
+                "h1",
+                HouseholdApplyModes.FILL_EMPTY,
+                false,
+                false,
+                mapOf("u1" to "rev-u1", "u2" to "rev-u2")
+            )
         } returns Result.success(applied)
         mountApplyScreen(householdRepository, contactRepository)
 
@@ -562,7 +568,13 @@ class HouseholdDetailScreenTest {
         composeTestRule.onNodeWithTag("household-apply-confirm").assertDoesNotExist()
         composeTestRule.onNodeWithTag("household-apply-done").assertIsDisplayed()
         coVerify(exactly = 1) {
-            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+            householdRepository.applyAddress(
+                "h1",
+                HouseholdApplyModes.FILL_EMPTY,
+                false,
+                false,
+                mapOf("u1" to "rev-u1", "u2" to "rev-u2")
+            )
         }
     }
 
@@ -637,7 +649,13 @@ class HouseholdDetailScreenTest {
             )
         )
         coEvery {
-            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, true)
+            householdRepository.applyAddress(
+                "h1",
+                HouseholdApplyModes.FILL_EMPTY,
+                false,
+                true,
+                mapOf("u1" to "rev-u1", "u2" to "rev-u2")
+            )
         } returns Result.success(
             applyResponse(
                 dryRun = false,
@@ -676,7 +694,8 @@ class HouseholdDetailScreenTest {
                 "h1",
                 HouseholdApplyModes.FILL_EMPTY,
                 false,
-                true
+                true,
+                mapOf("u1" to "rev-u1", "u2" to "rev-u2")
             )
         }
     }
@@ -750,7 +769,13 @@ class HouseholdDetailScreenTest {
             )
         )
         coEvery {
-            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+            householdRepository.applyAddress(
+                "h1",
+                HouseholdApplyModes.FILL_EMPTY,
+                false,
+                false,
+                mapOf("u1" to "rev-u1", "u2" to "rev-u2", "u3" to "rev-u3")
+            )
         } returns Result.success(
             applyResponse(
                 dryRun = false,
@@ -794,7 +819,13 @@ class HouseholdDetailScreenTest {
             applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
         )
         coEvery {
-            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+            householdRepository.applyAddress(
+                "h1",
+                HouseholdApplyModes.FILL_EMPTY,
+                false,
+                false,
+                mapOf("u1" to "rev-u1")
+            )
         } returns Result.failure(
             ApiError.Client(
                 409,
@@ -854,7 +885,13 @@ class HouseholdDetailScreenTest {
         composeTestRule.onNodeWithText(str(R.string.households_apply_address))
             .assertDoesNotExist()
         coVerify(exactly = 0) {
-            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+            householdRepository.applyAddress(
+                "h1",
+                HouseholdApplyModes.FILL_EMPTY,
+                false,
+                false,
+                any()
+            )
         }
     }
 

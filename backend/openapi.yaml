@@ -9266,7 +9266,9 @@ paths:
         matching address is above normal sensitivity triggers
         `sensitive_source`; a real call refuses with 409
         `household_address_sensitive_source` (details.member_vcard_uids)
-        unless `acknowledge_sensitive` is true.
+        unless `acknowledge_sensitive` is true. A confirming call echoes the
+        preview's per-member `revision` in `member_revisions`; a missing or
+        mismatched entry is `skipped_stale`.
       requestBody:
         required: true
         content:
@@ -21135,6 +21137,18 @@ components:
         acknowledge_sensitive:
           type: boolean
           default: false
+        member_revisions:
+          type: object
+          description: >
+            Map of member vCard UID to the `revision` (contact ETag) returned by
+            the preview. On a confirming call (`dry_run: false`) only members
+            whose current revision equals the supplied value are written; a
+            missing entry counts as a mismatch and yields `skipped_stale`, so a
+            confirming call without `member_revisions` writes nothing. Members
+            that would not be written (`unchanged`, `skipped_*`) need no entry;
+            unknown UIDs are ignored. Ignored when `dry_run` is true.
+          additionalProperties:
+            type: string
     ApplyHouseholdAddressSensitiveSource:
       type: object
       required: [triggered, member_vcard_uids]

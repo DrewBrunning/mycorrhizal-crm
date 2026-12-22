@@ -302,11 +302,13 @@ class HouseholdRepositoryImplTest {
             coEvery { apiClient.applyHouseholdAddress("h1", any()) } returns
                 Result.success(response)
 
+            val revisions = mapOf("u1" to "r1")
             val result = repository.applyAddress(
                 householdId = "h1",
                 mode = HouseholdApplyModes.REPLACE_HOME,
                 dryRun = false,
-                acknowledgeSensitive = true
+                acknowledgeSensitive = true,
+                memberRevisions = revisions
             )
 
             assertEquals(response, result.getOrThrow())
@@ -315,6 +317,7 @@ class HouseholdRepositoryImplTest {
             assertEquals(HouseholdApplyModes.REPLACE_HOME, input.captured.mode)
             assertEquals(false, input.captured.dryRun)
             assertEquals(true, input.captured.acknowledgeSensitive)
+            assertEquals(revisions, input.captured.memberRevisions)
             assertNull(input.captured.memberVCardUids)
         }
 
@@ -343,5 +346,6 @@ class HouseholdRepositoryImplTest {
         assertEquals(HouseholdApplyModes.FILL_EMPTY, input.captured.mode)
         assertEquals(true, input.captured.dryRun)
         assertEquals(false, input.captured.acknowledgeSensitive)
+        assertNull(input.captured.memberRevisions)
     }
 }

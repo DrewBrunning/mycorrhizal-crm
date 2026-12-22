@@ -862,6 +862,16 @@ func ApplyHouseholdAddress(ctx context.Context, db *gorm.DB, cfg config.Config, 
 			continue
 		}
 
+		// §2.7: the confirming call must echo the revision the preview returned
+		// for this member. A missing entry counts as a mismatch (the caller
+		// never previewed it), so a confirming call without member_revisions
+		// writes nothing.
+		if rev, ok := input.MemberRevisions[m.MemberVCardUID]; !ok || rev != contact.ETag {
+			base.Outcome = models.HouseholdApplyOutcomeSkippedStale
+			resp.Members = append(resp.Members, base)
+			continue
+		}
+
 		updated, stale, appErr := writeHouseholdAddressToContact(ctx, db, cfg, userID, contact, household.ID, *household.Address, homeIdx, replace)
 		if appErr != nil {
 			if stale {

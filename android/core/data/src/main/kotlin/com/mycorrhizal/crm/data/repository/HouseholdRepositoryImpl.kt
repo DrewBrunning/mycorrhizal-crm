@@ -152,13 +152,15 @@ class HouseholdRepositoryImpl @Inject constructor(
         householdId: String,
         mode: String,
         dryRun: Boolean,
-        acknowledgeSensitive: Boolean
+        acknowledgeSensitive: Boolean,
+        memberRevisions: Map<String, String>?
     ): Result<ApplyHouseholdAddressResponse> = apiClient.applyHouseholdAddress(
         householdId,
         ApplyHouseholdAddressInput(
             mode = mode,
             dryRun = dryRun,
-            acknowledgeSensitive = acknowledgeSensitive
+            acknowledgeSensitive = acknowledgeSensitive,
+            memberRevisions = memberRevisions
         )
     )
 

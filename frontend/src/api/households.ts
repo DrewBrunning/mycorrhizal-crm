@@ -89,6 +89,9 @@ export interface ApplyHouseholdAddressInput {
   member_vcard_uids?: string[];
   dry_run?: boolean;
   acknowledge_sensitive?: boolean;
+  // Member vCard UID -> revision returned by the preview (ADR 0051 §2.7). A
+  // confirming call without an entry treats that member as skipped_stale.
+  member_revisions?: Record<string, string>;
 }
 
 export interface ApplyHouseholdAddressMember {

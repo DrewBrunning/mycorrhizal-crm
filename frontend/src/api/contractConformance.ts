@@ -125,6 +125,7 @@ import type {
 import type { GIFT_STATUSES, Gift } from './gifts';
 import type { GraphChain, GraphChainStep, GraphConnectionsResponse } from './graph';
 import type {
+  ApplyHouseholdAddressInput,
   ApplyHouseholdAddressMember,
   ApplyHouseholdAddressResponse,
   ApplyHouseholdAddressSensitiveSource,
@@ -592,6 +593,7 @@ export type Conformance = [
   NoDrift<ResponseDrift<Tag, S.Tag>>,
   NoDrift<ResponseDrift<ContactTag, S.ContactTag>>,
   NoDrift<ResponseDrift<Household, S.Household>>,
+  NoDrift<ResponseDrift<ApplyHouseholdAddressInput, S.ApplyHouseholdAddressInput>>,
   NoDrift<ResponseDrift<ApplyHouseholdAddressMember, S.ApplyHouseholdAddressMember>>,
   NoDrift<
     ResponseDrift<ApplyHouseholdAddressSensitiveSource, S.ApplyHouseholdAddressSensitiveSource>

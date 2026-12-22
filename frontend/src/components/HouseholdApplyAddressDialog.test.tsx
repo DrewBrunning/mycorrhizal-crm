@@ -101,7 +101,7 @@ function renderDialog(onClose = vi.fn(), onApplied = vi.fn()) {
 const applyButton = () => screen.getByRole('button', { name: 'Apply' });
 
 test('a sensitive-source refusal on apply re-previews the current mode and asks again', async () => {
-  const sensitive = response([row('alice-uid', 'replaced')], {
+  const sensitive = response([row('alice-uid', 'replaced', { revision: 'rev-sensitive' })], {
     mode: 'replace_home',
     sensitive_source: { triggered: true, member_vcard_uids: ['alice-uid'] },
   });
@@ -133,6 +133,63 @@ test('a sensitive-source refusal on apply re-previews the current mode and asks 
     mode: 'replace_home',
     dry_run: false,
     acknowledge_sensitive: true,
+    member_revisions: { 'alice-uid': 'rev-sensitive' },
+  });
+});
+
+test('confirming sends the preview revisions map and the preview sends none', async () => {
+  applyMock
+    .mockResolvedValueOnce(
+      response([
+        row('alice-uid', 'added', { revision: 'rev-alice' }),
+        row('blank-uid', 'added', { revision: 'rev-blank' }),
+      ]),
+    )
+    .mockResolvedValueOnce(
+      response([row('alice-uid', 'added', { revision: 'rev-alice-write' })], {
+        dry_run: false,
+      }),
+    );
+  renderDialog();
+  expect(await screen.findAllByText('Will add')).toHaveLength(2);
+  expect(applyMock).toHaveBeenNthCalledWith(1, 'h1', { mode: 'fill_empty', dry_run: true });
+
+  fireEvent.click(applyButton());
+  await screen.findByRole('button', { name: 'Close' });
+
+  expect(applyMock).toHaveBeenNthCalledWith(2, 'h1', {
+    mode: 'fill_empty',
+    dry_run: false,
+    member_revisions: { 'alice-uid': 'rev-alice', 'blank-uid': 'rev-blank' },
+  });
+});
+
+test('confirming after a mode change sends the second preview revisions', async () => {
+  applyMock
+    .mockResolvedValueOnce(response([row('alice-uid', 'added', { revision: 'rev-fill' })]))
+    .mockResolvedValueOnce(
+      response([row('alice-uid', 'replaced', { revision: 'rev-replace' })], {
+        mode: 'replace_home',
+      }),
+    )
+    .mockResolvedValueOnce(
+      response([row('alice-uid', 'replaced', { revision: 'rev-after' })], {
+        mode: 'replace_home',
+        dry_run: false,
+      }),
+    );
+  renderDialog();
+  await screen.findByText('Will add');
+  fireEvent.click(screen.getByRole('radio', { name: REPLACE }));
+  await screen.findByText('Will replace');
+
+  fireEvent.click(applyButton());
+  await screen.findByRole('button', { name: 'Close' });
+
+  expect(applyMock).toHaveBeenNthCalledWith(3, 'h1', {
+    mode: 'replace_home',
+    dry_run: false,
+    member_revisions: { 'alice-uid': 'rev-replace' },
   });
 });
 

@@ -826,6 +826,7 @@ test('previews two members with Will add, then applies and shows Added with no f
     expect(applyHouseholdAddressMock).toHaveBeenLastCalledWith('h1', {
       mode: 'fill_empty',
       dry_run: false,
+      member_revisions: { 'alice-uid': 'rev-1', 'bob-uid': 'rev-1' },
     }),
   );
   expect(await within(dialog).findAllByText('Added')).toHaveLength(2);
@@ -936,6 +937,7 @@ test('a sensitive source requires the acknowledgement checkbox before Apply is e
       mode: 'fill_empty',
       dry_run: false,
       acknowledge_sensitive: true,
+      member_revisions: { 'alice-uid': 'rev-1', 'bob-uid': 'rev-1' },
     }),
   );
 });
