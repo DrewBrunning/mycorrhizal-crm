@@ -274,7 +274,7 @@ migration the server writes a verified pre-migration snapshot** of the database
 into a `pre-migration/` directory beside `SQLITE_DB_PATH` (issue #530), and
 **refuses to migrate if it cannot** (`ErrPreMigrationBackupFailed`).
 `MYCORRHIZAL_PRE_MIGRATION_BACKUP_DIR` moves the target; nothing disables the
-backup. It is the database only — photos and attachments are unchanged by
+backup. It is the database only — photos, attachments and gallery images are unchanged by
 migrations — and it does not replace the routine four-piece `make backup`
 below. It is retained under your control: the app never deletes it. Keep the
 `pre-migration/` directory off any backup-rotation purge path, since it holds
@@ -395,7 +395,7 @@ backup:
 | SQLite database | `SQLITE_DB_PATH` (default `mycorrhizal.db` / `/app/data/mycorrhizal.db` in the image) | `DATA_PATH` (default `./data`) |
 | Profile photos | `PROFILE_PHOTO_DIR` (default `/app/static/photos`) | `PHOTOS_PATH` (default `./photos`) |
 | Attachments (N7) | `ATTACHMENTS_DIR` (default a sibling of the photos) | `ATTACHMENTS_PATH` (default `./attachments`) |
-| Gallery images (ADR 0040) | `IMAGES_DIR` (default an `images` sibling of the photos) | mount the same volume as photos, or a dedicated one |
+| Gallery images (ADR 0040) | `IMAGES_DIR` (default an `images` sibling of the photos) | `IMAGES_PATH` (default `./images`) |
 
 `backupverify` and the restore drill also reconcile `IMAGES_DIR` (`BACKUP_IMAGES_DIR` overrides it in
 the CLI; with neither set, an existing `images` sibling of the photo directory is checked): every live
@@ -472,34 +472,36 @@ it unless you pass `BACKUP_ALLOW_UNSIGNED=1` (see "Verifying a backup set is
 complete" below). Prefer `make backup` when you can; it is the path that
 authenticates the snapshot.
 
-Then back up the two directories (they cannot be snapshotted via SQLite):
+Then back up the three directories (they cannot be snapshotted via SQLite):
 
 ```sh
 rsync -a /path/to/photos/ /backups/photos/
 rsync -a /path/to/attachments/ /backups/attachments/
+rsync -a /path/to/images/ /backups/images/
 ```
 
 For the all-in-one Docker image, the host paths are whatever `DATA_PATH`/`PHOTOS_PATH`/
-`ATTACHMENTS_PATH` resolve to (defaults `./data`, `./photos`, `./attachments` next to your
-`docker-compose.yml`), so `make backup` from the host against `SQLITE_DB_PATH=./data/mycorrhizal.db`
-backups up the same file the container writes.
+`ATTACHMENTS_PATH`/`IMAGES_PATH` resolve to (defaults `./data`, `./photos`, `./attachments`,
+`./images` next to your `docker-compose.yml`), so `make backup` from the host against
+`SQLITE_DB_PATH=./data/mycorrhizal.db` backups up the same file the container writes.
 
 ### Offline backup (downtime, simplest)
 
 1. Stop the server: `docker compose stop`. A clean stop checkpoints the
    WAL, so the `.db` file is then complete on its own.
-2. Copy the database, photos, and attachments:
+2. Copy the database, photos, attachments, and gallery images:
    ```sh
    cp /path/to/data/mycorrhizal.db /backups/mycorrhizal.db
    rsync -a /path/to/photos/ /backups/photos/
    rsync -a /path/to/attachments/ /backups/attachments/
+   rsync -a /path/to/images/ /backups/images/
    ```
 3. Start the server again: `docker compose start`.
 
 ### Verifying a backup set is complete
 
 `make backup` verifies the database it writes (`PRAGMA integrity_check`); it says nothing about
-whether the photo and attachment directories you copied alongside it still line up with that
+whether the photo, attachment and gallery-image directories you copied alongside it still line up with that
 database. A database that restores perfectly can still hold an attachment row whose file was never
 copied — the failure is silent until someone opens that attachment. `make backup-verify`
 (`backend/cmd/backupverify`) closes that gap: point it at an assembled set and it reconciles every
@@ -778,7 +780,7 @@ including whether each type survives in backups, is §10 of `docs/security/data-
 **What a backup actually contains.** The DB snapshot holds every user's data at full sensitivity:
 `private`/`secret` contact fields, email addresses, notes, lifecycle data, attachment metadata, the
 audit trail, password hashes, API-token hashes, and TOTP recovery-code hashes — plus soft-deleted
-rows still inside their undo window (see below). The two plaintext directories (photos, attachments)
+rows still inside their undo window (see below). The three plaintext directories (photos, attachments, gallery images)
 complete the backup. The snapshot does **not** contain the secrets that unlock it: `JWT_SECRET_KEY`
 and `DATA_ENCRYPTION_KEY` live in the operator's environment, never in the database. Access to a
 backup is operator access — whoever can read the filesystem or backup store it lands in can read the

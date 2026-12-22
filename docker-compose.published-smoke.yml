@@ -44,6 +44,7 @@ services:
       - published-smoke-data:/app/data
       - published-smoke-photos:/app/static/photos
       - published-smoke-attachments:/app/static/attachments
+      - published-smoke-images:/app/static/images
     ports:
       - "7300:8080"
     healthcheck:
@@ -57,3 +58,4 @@ volumes:
   published-smoke-data:
   published-smoke-photos:
   published-smoke-attachments:
+  published-smoke-images:

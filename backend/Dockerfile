@@ -91,8 +91,9 @@ WORKDIR /app
 # Create non-root user for security
 RUN addgroup -g 1001 -S appgroup && adduser -u 1001 -S appuser -G appgroup
 
-# Create directories for data persistence
-RUN mkdir -p /app/static/photos /app/data && \
+# Create directories for data persistence (gallery images default to the
+# images sibling of the photo directory; ADR 0040, issue #3956)
+RUN mkdir -p /app/static/photos /app/static/attachments /app/static/images /app/data && \
     chown -R appuser:appgroup /app
 
 # Set default environment
