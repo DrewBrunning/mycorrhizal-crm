@@ -494,7 +494,26 @@ func TestComputeImportMergeDiff_MatchesUsernameOnlyOnlineServiceWithURI(t *testi
 
 	diff := ComputeImportMergeDiff(existing, incoming)
 
-	assert.Empty(t, diff.Added, "a username-only row and its URI-resolved export are the same account")
+	assert.Equal(t, []models.ImportAddedValue{
+		{Kind: "online_service", Value: "https://instagram.com/alice"},
+	}, diff.Added, "filling the missing URI is a change the preview must show")
+}
+
+func TestComputeImportMergeDiff_ReportsFilledImppUsername(t *testing.T) {
+	existing := &models.Contact{Firstname: "Jane"}
+	models.ApplyRecordToContact(existing, &contactmodel.Record{Card: contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{Service: "Telegram", URI: "tg:@alice"}},
+	}}, "")
+	incoming := &models.Contact{}
+	models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+		ImppAddresses: []contactmodel.OnlineService{{Service: "Telegram", URI: "tg:@alice", User: "alice"}},
+	}}, "")
+
+	diff := ComputeImportMergeDiff(existing, incoming)
+
+	assert.Equal(t, []models.ImportAddedValue{
+		{Kind: "impp", Value: "tg:@alice"},
+	}, diff.Added, "filling the missing username is a change the preview must show")
 }
 
 func TestComputeImportMergeDiff_ReportsOnlineServices(t *testing.T) {

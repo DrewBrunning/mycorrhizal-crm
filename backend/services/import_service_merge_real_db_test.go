@@ -400,9 +400,9 @@ func TestImportMerge_RealDB_VCF_UsernameOnlySocialMatchesURIExport(t *testing.T)
 	require.Len(t, contacts, 1)
 	require.Len(t, previews, 1)
 	require.NotNil(t, previews[0].MergeDiff)
-	for _, added := range previews[0].MergeDiff.Added {
-		assert.NotEqual(t, "online_service", added.Kind, "the resolved export of a username-only row is not a new profile")
-	}
+	assert.Contains(t, previews[0].MergeDiff.Added,
+		models.ImportAddedValue{Kind: "online_service", Value: "https://instagram.com/alice"},
+		"filling the URI is a change the preview must show")
 
 	m := NewImportSessionManager()
 	sessionID := m.CreateVCFSession(userID, contacts, previews)
@@ -420,6 +420,11 @@ func TestImportMerge_RealDB_VCF_UsernameOnlySocialMatchesURIExport(t *testing.T)
 	assert.Equal(t, "Instagram", row.Service)
 	assert.Equal(t, "alice", row.User)
 	assert.Equal(t, "https://instagram.com/alice", row.URI)
+
+	var notes []models.Note
+	require.NoError(t, db.Where("contact_id = ? AND user_id = ?", existing.ID, userID).Find(&notes).Error)
+	require.Len(t, notes, 1)
+	assert.Contains(t, notes[0].Content, "- Social profiles: added https://instagram.com/alice")
 }
 
 func TestImportMerge_RealDB_VCF_SocialProfileIsIdempotent(t *testing.T) {

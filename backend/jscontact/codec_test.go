@@ -251,6 +251,40 @@ func TestSyntheticKeyGenerationFromGoValue(t *testing.T) {
 	}
 }
 
+// TestSyntheticKeyGenerationSkipsExplicitKeys reproduces the merge/import
+// export collision: two rows without/with the synthetic ID k0 must both
+// survive in the ID-keyed onlineServices map.
+func TestSyntheticKeyGenerationSkipsExplicitKeys(t *testing.T) {
+	t.Parallel()
+	c := &Card{
+		UID: "synthetic-collision",
+		OnlineServices: []OnlineService{
+			{Service: "Signal", User: "alice"},
+			{ID: "k0", Service: "Instagram", User: "alice"},
+			{Service: "Keybase", URI: "https://keybase.io/alice"},
+		},
+	}
+	out, err := Marshal(c)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	var decoded struct {
+		OnlineServices map[string]map[string]any `json:"onlineServices"`
+	}
+	if err := json.Unmarshal(out, &decoded); err != nil {
+		t.Fatalf("re-decode: %v", err)
+	}
+	if len(decoded.OnlineServices) != 3 {
+		t.Fatalf("onlineServices has %d entries, want 3: %s", len(decoded.OnlineServices), out)
+	}
+	if got := decoded.OnlineServices["k0"]["service"]; got != "Instagram" {
+		t.Errorf(`onlineServices["k0"] service = %v, want Instagram`, got)
+	}
+	if got := decoded.OnlineServices["k1"]["service"]; got != "Signal" {
+		t.Errorf(`onlineServices["k1"] service = %v, want Signal`, got)
+	}
+}
+
 // TestContextsAndKeywordsBooleanSets exercises codec rule 4: Card.keywords
 // (a Card-level boolean-set) and Address.contexts (a nested boolean-set)
 // both convert cleanly between the wire {"x":true} map shape and Go []string.

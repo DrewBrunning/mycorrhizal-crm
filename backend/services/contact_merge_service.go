@@ -265,7 +265,8 @@ func onlineServiceIDSet(lists ...[]contactmodel.OnlineService) map[string]bool {
 // keeper rows are preserved verbatim and loser rows are merged using the
 // merge key (service+URI, or service+username when the URI is blank).
 func unionOnlineServices(keeper, loser []contactmodel.OnlineService, usedIDs map[string]bool) (merged, added []contactmodel.OnlineService) {
-	return mergeOnlineServiceRows(keeper, loser, onlineServiceKey, usedIDs)
+	merged, added, _ = mergeOnlineServiceRows(keeper, loser, onlineServiceKey, usedIDs)
+	return merged, added
 }
 
 // mergeOnlineServiceRows merges incoming online-service rows into existing
@@ -276,9 +277,19 @@ func unionOnlineServices(keeper, loser []contactmodel.OnlineService, usedIDs map
 // keeper's username wins unless it is empty; for the username-only fallback a
 // missing URI is filled in. A copied row whose ID is already used anywhere on
 // the contact loses its ID so the ID-keyed JSContact map cannot drop a row.
-// It also returns the rows appended from incoming for diff/note reporting.
-func mergeOnlineServiceRows(existing, incoming []contactmodel.OnlineService, primaryKey func(contactmodel.OnlineService) string, usedIDs map[string]bool) (merged, added []contactmodel.OnlineService) {
+// It returns the merged rows, the rows appended from incoming, and the
+// existing rows that were filled in place (for import preview/note reporting).
+func mergeOnlineServiceRows(existing, incoming []contactmodel.OnlineService, primaryKey func(contactmodel.OnlineService) string, usedIDs map[string]bool) (merged, added, filled []contactmodel.OnlineService) {
 	merged = append([]contactmodel.OnlineService(nil), existing...)
+	filledPos := make(map[int]int)
+	markFilled := func(idx int) {
+		if pos, ok := filledPos[idx]; ok {
+			filled[pos] = merged[idx]
+			return
+		}
+		filledPos[idx] = len(filled)
+		filled = append(filled, merged[idx])
+	}
 	for _, row := range incoming {
 		if contactOnlineServiceBlank(row) {
 			continue
@@ -292,6 +303,7 @@ func mergeOnlineServiceRows(existing, incoming []contactmodel.OnlineService, pri
 			}
 			if strings.TrimSpace(cand.User) == "" && strings.TrimSpace(row.User) != "" {
 				cand.User = row.User
+				markFilled(i)
 			}
 			matched = true
 		}
@@ -310,6 +322,7 @@ func mergeOnlineServiceRows(existing, incoming []contactmodel.OnlineService, pri
 				switch {
 				case !candHasURI && rowHasURI:
 					cand.URI = row.URI
+					markFilled(i)
 					matched = true
 				case candHasURI && !rowHasURI:
 					matched = true
@@ -333,7 +346,7 @@ func mergeOnlineServiceRows(existing, incoming []contactmodel.OnlineService, pri
 		merged = append(merged, copied)
 		added = append(added, copied)
 	}
-	return merged, added
+	return merged, added, filled
 }
 
 // projectIMPPs is the flat ContactIMPP projection of full online-service rows.

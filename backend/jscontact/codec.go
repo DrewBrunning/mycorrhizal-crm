@@ -129,17 +129,35 @@ func idMapToSlice[T any](m map[string]T, setKey func(*T, string)) []T {
 
 // idMapFromSlice converts an ordered slice into a wire Id-keyed map, using
 // getKey(element) as the map key, or a synthetic "k<index>" when that key is
-// empty. Each element's own MarshalJSON (invoked automatically while encoding
-// the resulting map[string]T) is responsible for emitting its own @type.
+// empty. Synthetic keys skip every key already claimed by any element, so an
+// explicit "k0" ID can never be overwritten by a synthetic key. Each element's
+// own MarshalJSON (invoked automatically while encoding the resulting
+// map[string]T) is responsible for emitting its own @type.
 func idMapFromSlice[T any](items []T, getKey func(T) string) map[string]T {
 	if len(items) == 0 {
 		return nil
 	}
-	m := make(map[string]T, len(items))
+	keys := make([]string, len(items))
+	used := make(map[string]bool, len(items))
 	for i, v := range items {
 		k := getKey(v)
+		keys[i] = k
+		if k != "" {
+			used[k] = true
+		}
+	}
+	m := make(map[string]T, len(items))
+	for i, v := range items {
+		k := keys[i]
 		if k == "" {
-			k = fmt.Sprintf("k%d", i)
+			for suffix := i; ; suffix++ {
+				candidate := fmt.Sprintf("k%d", suffix)
+				if !used[candidate] {
+					k = candidate
+					used[k] = true
+					break
+				}
+			}
 		}
 		m[k] = v
 	}
