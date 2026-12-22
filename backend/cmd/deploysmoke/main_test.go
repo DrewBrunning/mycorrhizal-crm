@@ -143,6 +143,10 @@ func (s *stubServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.postAttachment(w, r)
 	case r.Method == http.MethodGet && strings.HasPrefix(p, "/api/v1/attachments/") && strings.HasSuffix(p, "/download"):
 		s.getAttachment(w)
+	case r.Method == http.MethodPost && strings.HasSuffix(p, "/images"):
+		s.postGalleryImage(w, r)
+	case r.Method == http.MethodGet && strings.Contains(p, "/images/") && strings.HasSuffix(p, "/file"):
+		s.getGalleryImage(w)
 	case r.Method == http.MethodGet && strings.HasPrefix(p, "/api/v1/contacts/"):
 		s.refetch(w)
 	case r.Method == http.MethodPost && p == "/api/v1/relationship-edges":
@@ -295,6 +299,39 @@ func (s *stubServer) getPhoto(w http.ResponseWriter) {
 	case "photo-download-code":
 		w.WriteHeader(http.StatusInternalServerError)
 	case "photo-notimage":
+		_, _ = w.Write([]byte("this is not an image at all"))
+	default:
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(smokePNG)
+	}
+}
+
+func (s *stubServer) postGalleryImage(w http.ResponseWriter, r *http.Request) {
+	switch s.fault {
+	case "gallery-code":
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	case "gallery-garbage":
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte("not json"))
+		return
+	case "gallery-noid":
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"image":{}}`))
+		return
+	}
+	if f, _, err := r.FormFile("file"); err == nil {
+		_ = f.Close()
+	}
+	w.WriteHeader(http.StatusCreated)
+	_, _ = w.Write([]byte(`{"image":{"id":9}}`))
+}
+
+func (s *stubServer) getGalleryImage(w http.ResponseWriter) {
+	switch s.fault {
+	case "gallery-download-code":
+		w.WriteHeader(http.StatusInternalServerError)
+	case "gallery-notimage":
 		_, _ = w.Write([]byte("this is not an image at all"))
 	default:
 		w.Header().Set("Content-Type", "image/png")
@@ -552,6 +589,29 @@ func (s *stubServer) refetch(w http.ResponseWriter) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"card": card})
 }
 
+// TestSteps_UploadGalleryImageAfterPhoto pins a clean-install gallery-image
+// upload as part of the smoke workflow (issue #3956): the image's IMAGES_DIR
+// must exist and be writable by the non-root app user, exactly like the
+// profile-photo and attachment steps.
+func TestSteps_UploadGalleryImageAfterPhoto(t *testing.T) {
+	idx := func(name string) int {
+		for i, s := range steps {
+			if s.name == name {
+				return i
+			}
+		}
+		return -1
+	}
+	photo := idx("upload-photo")
+	gallery := idx("upload-gallery-image")
+	if gallery < 0 {
+		t.Fatal("deploysmoke steps do not include upload-gallery-image")
+	}
+	if photo < 0 || gallery < photo {
+		t.Fatalf("upload-gallery-image (index %d) must follow upload-photo (index %d)", gallery, photo)
+	}
+}
+
 func TestRun_HappyPath(t *testing.T) {
 	srv := newStubServer(t, "")
 	defer srv.Close()
@@ -622,6 +682,11 @@ func TestRun_StepFailures(t *testing.T) {
 		{"photo-code", "upload-photo"},
 		{"photo-download-code", "upload-photo"},
 		{"photo-notimage", "upload-photo"},
+		{"gallery-code", "upload-gallery-image"},
+		{"gallery-garbage", "upload-gallery-image"},
+		{"gallery-noid", "upload-gallery-image"},
+		{"gallery-download-code", "upload-gallery-image"},
+		{"gallery-notimage", "upload-gallery-image"},
 		{"search-code", "search-contact"},
 		{"search-garbage", "search-contact"},
 		{"search-nomatch", "search-contact"},

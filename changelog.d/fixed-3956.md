@@ -1,0 +1,1 @@
+- **Gallery image uploads now work on a clean Docker install** ([#3956](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3956)): the container creates and owns its images directory, mounts it persistently by default, and the clean-install smoke test uploads a gallery image.

@@ -18,6 +18,7 @@
 //   - create/refetch contact: the neutral Card round-trips through SQLite.
 //   - attach file: ATTACHMENTS_DIR exists and is writable by the app user.
 //   - upload photo: PROFILE_PHOTO_DIR exists and is writable by the app user.
+//   - upload gallery image: IMAGES_DIR exists and is writable by the app user.
 //   - search: the FTS index and its triggers were created on the empty DB.
 //   - export: the shared exporter path plus a JWT-authed read.
 //
@@ -142,6 +143,7 @@ var steps = []step{
 	{"relate-contact", (*smokeRun).relateContact},
 	{"attach-file", (*smokeRun).attachFile},
 	{"upload-photo", (*smokeRun).uploadPhoto},
+	{"upload-gallery-image", (*smokeRun).uploadGalleryImage},
 	{"search-contact", (*smokeRun).searchContact},
 	{"export", (*smokeRun).exportAndReadBack},
 	{"refetch-fields", (*smokeRun).refetchAndAssertFields},
@@ -409,6 +411,39 @@ func (r *smokeRun) uploadPhoto() error {
 	}
 	if _, _, err := image.Decode(bytes.NewReader(got)); err != nil {
 		return fmt.Errorf("GET .../profile_picture: response is not a decodable image (%d bytes): %w", len(got), err)
+	}
+	return nil
+}
+
+// uploadGalleryImage uploads a real PNG into the contact's gallery and reads
+// the stored full variant back. A failure here on a fresh install is almost
+// always IMAGES_DIR missing or not writable by the non-root app user (issue
+// #3956).
+func (r *smokeRun) uploadGalleryImage() error {
+	body, err := r.postMultipart(
+		fmt.Sprintf("/api/v1/contacts/%d/images", r.contactID),
+		"file", "deploysmoke-gallery.png", smokePNG,
+		"check IMAGES_DIR exists and is writable by the app user",
+		http.StatusCreated,
+	)
+	if err != nil {
+		return err
+	}
+	var out struct {
+		Image struct {
+			ID uint `json:"id"`
+		} `json:"image"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil || out.Image.ID == 0 {
+		return fmt.Errorf("POST .../images: no image id in %q: %v", truncate(body, 300), err)
+	}
+
+	got, err := r.getOK(fmt.Sprintf("/api/v1/contacts/%d/images/%d/file", r.contactID, out.Image.ID))
+	if err != nil {
+		return err
+	}
+	if _, _, err := image.Decode(bytes.NewReader(got)); err != nil {
+		return fmt.Errorf("GET .../images/%d/file: response is not a decodable image (%d bytes): %w", out.Image.ID, len(got), err)
 	}
 	return nil
 }
