@@ -276,7 +276,7 @@ points rather than offering actions that would fail (see
 The app is online-first, with a saved copy for reading when the server cannot be reached:
 
 - **Contacts and circles** are kept in an encrypted offline mirror on the phone. When a load fails because there is no connection, the list and a contact's details come from that copy, marked **Showing saved data**, with **Retry** to fetch fresh data. A server error such as "not found" never falls back to the saved copy. The mirror is wiped when you log out or switch server profile.
-- **Notes, occasions and gifts** keep a full saved copy in the same encrypted mirror ([ADR 0048](adrs/0048-android-offline-reads-notes-occasions-gifts.md)). Their lists and an event's attendees show **Showing saved data**, the last successful update time and **Retry** when the connection is unavailable; a not-found or permission error never falls back. Against a server older than `v1.10.0`, occasion attendees still need a connection. The mirror keeps the full result set (soft budget: 10,000 notes, 2,000 events, 5,000 gifts) with no silent truncation or eviction.
+- **Notes, occasions and gifts** keep a full saved copy in the same encrypted mirror ([ADR 0048](adrs/0048-android-offline-reads-notes-occasions-gifts.md)). Their lists and an event's attendees show **Showing saved data**, the last successful update time and **Retry** when the connection is unavailable; a not-found or permission error never falls back. Searching and date filters also work on the saved notes. Against a server older than `v1.10.0`, the attendees of an event are available offline only after you have opened that event while connected. The last update time is for the list on screen. **Settings > About** shows how many of each are saved and when they were last updated. The mirror keeps the full result set (soft budget: 10,000 notes, 2,000 events, 5,000 gifts) with no silent truncation or eviction.
 - **Calls and texts you log** wait in an offline queue and sync as new activities when the server is reachable. They stay queued if your session expires and sync once the same user signs back in. A different user signing in, or logging out yourself, clears them. An entry the server refuses for good, or that fails 20 times, stops blocking the queue, and **Settings → Tracking & notifications** shows how many could not sync.
 - Edits, deletes and everything else are online-only.
 
@@ -321,7 +321,9 @@ and secret addresses still appear on your own map. How sensitivity, geocoding an
 flavor, for example `release / obtainium`, plus any application-id suffix), and, when known, the **Commit** and
 **Built** date. **Server version** shows the version (and commit) of the server you are signed in to, with the build date
 beneath it when the server reports one; if the server lookup fails it shows a dash and the rest of Settings is
-unaffected. **Copy build details** puts all of this on the clipboard as plain text for a bug report.
+unaffected. **Saved for offline use** shows how many notes, occasions and gifts are saved on this phone and when each
+was last updated, with no content. **Copy build details** puts all of this on the clipboard as plain text for a bug
+report.
 
 ## Tablets and landscape phones
 
