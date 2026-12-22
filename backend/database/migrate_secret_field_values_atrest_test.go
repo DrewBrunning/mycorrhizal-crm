@@ -99,7 +99,8 @@ func TestMigrationSecretFieldValuesAtRest_NoSchemaChangeAndCleanDown(t *testing.
 	assert.False(t, dirty)
 	require.NoError(t, sqlDB.Close())
 
-	// With no encrypted custom-field values, the no-op down rollbacks succeed.
+	// With no encrypted custom-field values, the no-op down rollbacks succeed,
+	// including the 000106 boundary itself, and re-applying them is clean.
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
 	require.NoError(t, MigrateDown(dbPath)) // 000107_notification_channel_health_apns

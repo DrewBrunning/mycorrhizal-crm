@@ -16,12 +16,13 @@ import (
 func TestMigrationsAddSyncTerminalReasonParams(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "terminal-params.db")
 	require.NoError(t, MigrateUp(dbPath))
-	// Step back past the later migrations, seed rows as they existed before,
-	// then migrate up.
+	// Step back to 000103, seed rows as they existed before, then migrate up.
 	require.NoError(t, MigrateDown(dbPath)) // 000109_saved_contact_views
 	require.NoError(t, MigrateDown(dbPath)) // 000108_link_field_type_gaming_defaults
 	require.NoError(t, MigrateDown(dbPath)) // 000107_notification_channel_health_apns
 	require.NoError(t, MigrateDown(dbPath)) // 000106_secret_field_values_atrest
+	require.NoError(t, MigrateDown(dbPath)) // 000105_birthday_filter
+	require.NoError(t, MigrateDown(dbPath)) // 000104_sync_terminal_reason_params
 
 	sqlDB, err := sql.Open("sqlite", openDSN(dbPath))
 	require.NoError(t, err)

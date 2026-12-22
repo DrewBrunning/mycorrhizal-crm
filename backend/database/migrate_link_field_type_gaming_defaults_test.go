@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
-	"regexp"
 	"testing"
+
+	"mycorrhizal/middleware"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,8 +21,6 @@ const (
 	gamingLinkFieldTypesMigration     = uint(108)
 	gamingLinkFieldTypesMigrationFile = "migrations/000108_link_field_type_gaming_defaults.up.sql"
 )
-
-var uuidV4Lowercase = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
 var oldLinkFieldTypeDefaults = []string{
 	"Signal", "Messenger", "WhatsApp", "Telegram", "Discord", "Wire", "Session",
@@ -127,7 +126,8 @@ func assertGamingDefaultRow(t *testing.T, row linkFieldTypeMigrationRow, name, p
 	assert.False(t, row.DeletedAt.Valid, name)
 	assert.NotEmpty(t, row.CreatedAt, name)
 	assert.Equal(t, row.CreatedAt, row.UpdatedAt, "insertion timestamps must match", name)
-	assert.Regexp(t, uuidV4Lowercase, row.ID, "inserted id must be a lowercase v4 UUID", name)
+	assert.Truef(t, middleware.ValidateVar(row.ID, "uuid4"),
+		"inserted id %q must satisfy the uuid4 path-id validation", row.ID)
 }
 
 func TestMigrationLinkFieldTypeGamingDefaults_ExistingOldDefaultsBecome23(t *testing.T) {
@@ -430,7 +430,7 @@ func TestMigrationLinkFieldTypeGamingDefaults_UpDownUpRoundTrip(t *testing.T) {
 	require.Len(t, secondUp, 23)
 	assert.Equal(t, before, secondUp[:19], "re-up must leave the user's original rows untouched")
 	for _, r := range secondUp[19:] {
-		assert.Regexp(t, uuidV4Lowercase, r.ID)
+		assert.Truef(t, middleware.ValidateVar(r.ID, "uuid4"), "re-up id %q must satisfy uuid4", r.ID)
 		assert.Equal(t, r.CreatedAt, r.UpdatedAt)
 	}
 	assert.NotEqual(t, firstUp, secondUp, "re-up inserts new uuid/timestamp rows rather than old deleted ones")

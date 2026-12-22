@@ -606,7 +606,7 @@ added_rows:
 // TestExpectationDeclaredAddedRows covers the added_rows half of the semantic
 // contract: a migration that inserts rows declares their table, count and
 // matching cells (with "*" for generated values such as UUIDs/timestamps), and
-// the declaration is checked for validity in both directions.
+// the declaration is checked in both directions.
 func TestExpectationDeclaredAddedRows(t *testing.T) {
 	before := buildTestSnapshot(map[string]map[string]map[string]string{
 		"link_field_types": {
