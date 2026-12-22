@@ -1,0 +1,1 @@
+- **A contact sync list that fails to load now says so** ([#3891](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3891)): it offers a retry instead of claiming no address books are connected.

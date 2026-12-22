@@ -36,7 +36,7 @@ test.describe('Failed load states', { tag: '@failure-modes' }, () => {
 
   // Empty-state copy (en) that would be a lie on a failed load.
   const EMPTY_COPY =
-    /No unfiled notes|No notes yet|No activities yet|No one else here yet|No events yet|No passkeys yet|No webhooks|No custom fields|No calendar|No households|No circles yet|No tags yet|No incoming|No outgoing|No audit|No events|No users|No legacy circles/i;
+    /No unfiled notes|No notes yet|No activities yet|No one else here yet|No events yet|No passkeys yet|No webhooks|No custom fields|No address books|No calendar|No households|No circles yet|No tags yet|No incoming|No outgoing|No audit|No events|No users|No legacy circles/i;
 
   const routes: Array<{ path: string; name: string; shared?: boolean }> = [
     { path: '/notes', name: 'Notes', shared: true },
@@ -46,6 +46,10 @@ test.describe('Failed load states', { tag: '@failure-modes' }, () => {
     // Data settings no longer mounts the shared LoadError cards; its remaining
     // cards show their own error alerts, so any alert will do here.
     { path: '/settings/data', name: 'Data settings' },
+    // Hosts the calendar, contact-sync and webhook cards moved off Data.
+    { path: '/settings/integrations', name: 'Integration settings', shared: true },
+    // Hosts the custom-field and link-field-type cards.
+    { path: '/settings/contacts-fields', name: 'Contact field settings', shared: true },
     { path: '/households', name: 'Households', shared: true },
     { path: '/circles', name: 'Circles', shared: true },
     { path: '/circles?tab=tags', name: 'Tags', shared: true },
@@ -64,8 +68,8 @@ test.describe('Failed load states', { tag: '@failure-modes' }, () => {
       await failAllDataApis(page);
       await page.goto(path);
 
-      // Pages on the shared LoadError carry its title; the three pinned pages have their own
-      // (already-correct) error UI, so any alert will do there.
+      // Pages on the shared LoadError carry its title. The rows without `shared` (Data settings
+      // and the three pinned pages) have their own error UI, so any alert will do there.
       const alert = shared
         ? page
             .getByRole('alert')
