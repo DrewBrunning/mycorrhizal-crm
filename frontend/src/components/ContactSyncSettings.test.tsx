@@ -345,3 +345,17 @@ test('a never-succeeded terminal subscription says so', async () => {
   await waitFor(() => expect(screen.getByText('New book')).toBeInTheDocument());
   expect(screen.getByText('This subscription has never synced successfully.')).toBeInTheDocument();
 });
+
+// Issue #1779 / #3891: a failed list load must not claim nothing is connected.
+test('a failed load shows the shared load error, no empty state, and retries', async () => {
+  vi.mocked(getContactSubscriptions).mockRejectedValueOnce(new Error('boom'));
+  vi.mocked(getContactSubscriptions).mockResolvedValue([sub({ name: 'Recovered' })]);
+  render(<ContactSyncSettings />);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/couldn.t load this data/i);
+  expect(screen.queryByText('No address books connected yet.')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Recovered')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
