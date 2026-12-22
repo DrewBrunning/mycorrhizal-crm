@@ -324,6 +324,45 @@ func TestReenable_PushWholeChannelUnreadableFCMServiceAccountIsSkipped(t *testin
 	assert.Nil(t, stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindFCM, dev.ID}))
 }
 
+func TestReenable_PushWholeChannelBrowserOnlyIgnoresUnreadableFCMServiceAccount(t *testing.T) {
+	db := healthTestDB(t)
+	rec := logtest.Capture(t)
+	web := newFakeChannelServer(t, nil)
+	user := newNotificationUser(t, db, false, false, true, "", "")
+	sub := createWebPushSubscription(t, db, user, web.URL()+"/p")
+	badPath := filepath.Join(t.TempDir(), "fcm-sa.json")
+	require.NoError(t, os.WriteFile(badPath, []byte("{not json"), 0o600))
+
+	testErr, err := ReenableNotificationChannel(context.Background(), db,
+		config.Config{FCMServiceAccountFile: badPath}, user, models.ChannelPush, ChannelTarget{})
+	require.NoError(t, err)
+	require.NoError(t, testErr)
+	assert.Equal(t, 1, web.count())
+	assert.Empty(t, rec.Warnings(), "a browser-only user re-enabling push must not log a mobile-push warning")
+	st := stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindWeb, sub.ID})
+	require.NotNil(t, st)
+	assert.NotNil(t, st.LastSuccessAt)
+}
+
+func TestReenable_PushWholeChannelConfiguredFCMDeviceReportsSuccess(t *testing.T) {
+	db := healthTestDB(t)
+	cfg, fake := fcmTestConfig(t, 200)
+	user := newNotificationUser(t, db, false, false, true, "", "")
+	dev, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{
+		Token: "fcm-tok", Client: "fcm", DeviceLabel: "Pixel",
+	})
+	require.NoError(t, err)
+
+	testErr, err := ReenableNotificationChannel(context.Background(), db, cfg, user, models.ChannelPush, ChannelTarget{})
+	require.NoError(t, err)
+	require.NoError(t, testErr)
+	assert.Equal(t, 1, fake.count())
+	st := stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindFCM, dev.ID})
+	require.NotNil(t, st)
+	assert.Zero(t, st.ConsecutiveFailures)
+	assert.NotNil(t, st.LastSuccessAt)
+}
+
 func TestReenable_PushWholeChannelAllMobileDevicesSkippedReportsNotConfigured(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

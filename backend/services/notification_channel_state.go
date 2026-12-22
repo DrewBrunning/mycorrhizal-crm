@@ -645,31 +645,33 @@ func reenablePush(ctx context.Context, db *gorm.DB, cfg config.Config, user mode
 			first = terr
 		}
 	}
-	fcmAccount, fcmErr := LoadFCMServiceAccount(cfg.FCMServiceAccountFile)
-	if fcmErr != nil {
-		logger.Warn().Err(fcmErr).Msg("FCM service account misconfigured; mobile push test skipped")
-	}
-	for _, d := range devs {
-		switch models.PushClient(d.Client) {
-		case models.PushClientAPNS:
-			if !apnsRelayConfigured(cfg) {
-				logger.Debug().Uint("device_id", d.ID).Msg("APNS relay is not configured; skipping mobile push device")
-				continue
-			}
-			attempted = true
-			terr := testAPNSDevice(ctx, db, cfg, user, d, title, message)
-			if first == nil {
-				first = terr
-			}
-		case models.PushClientFCM:
-			if fcmAccount == nil {
-				logger.Debug().Uint("device_id", d.ID).Msg("FCM is not configured; skipping mobile push device")
-				continue
-			}
-			attempted = true
-			terr := testFCMDevice(ctx, db, cfg, user, d, fcmAccount, title, message)
-			if first == nil {
-				first = terr
+	if len(devs) > 0 {
+		fcmAccount, fcmErr := LoadFCMServiceAccount(cfg.FCMServiceAccountFile)
+		if fcmErr != nil {
+			logger.Warn().Err(fcmErr).Msg("FCM service account misconfigured; mobile push test skipped")
+		}
+		for _, d := range devs {
+			switch models.PushClient(d.Client) {
+			case models.PushClientAPNS:
+				if !apnsRelayConfigured(cfg) {
+					logger.Debug().Uint("device_id", d.ID).Msg("APNS relay is not configured; skipping mobile push device")
+					continue
+				}
+				attempted = true
+				terr := testAPNSDevice(ctx, db, cfg, user, d, title, message)
+				if first == nil {
+					first = terr
+				}
+			case models.PushClientFCM:
+				if fcmAccount == nil {
+					logger.Debug().Uint("device_id", d.ID).Msg("FCM is not configured; skipping mobile push device")
+					continue
+				}
+				attempted = true
+				terr := testFCMDevice(ctx, db, cfg, user, d, fcmAccount, title, message)
+				if first == nil {
+					first = terr
+				}
 			}
 		}
 	}

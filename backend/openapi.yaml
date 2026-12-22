@@ -15562,7 +15562,12 @@ paths:
         vocabulary (reason, reason_params) so the client can translate it (issue
         #3737); the raw Go error stays in the server log only, whatever
         WEBHOOK_BLOCK_PRIVATE_URLS is set to. The state is cleared either way.
-        For push, omit target_kind/target_id to re-enable every device.
+        For push, omit target_kind/target_id to re-enable every device; devices
+        whose sender is not configured on the server (APNs without
+        APNS_RELAY_URL, FCM without FCM_SERVICE_ACCOUNT_FILE) are skipped and
+        record no outcome, and if every push device is skipped the test returns
+        ok:false with reason not_configured. A targeted re-enable still reports
+        not_configured for that device.
       requestBody:
         required: true
         content:
