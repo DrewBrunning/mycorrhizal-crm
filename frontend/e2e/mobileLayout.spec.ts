@@ -224,7 +224,7 @@ for (const width of [320, 375] as const) {
       expect(create.ok(), `create field definition: ${create.status()}`).toBeTruthy();
       const id = (await create.json()).field_definition.id as string;
       try {
-        await page.goto('/settings/data');
+        await page.goto('/settings/contacts-fields');
         const row = page.getByRole('listitem').filter({ hasText: label });
         await expect(row).toBeVisible();
         const chips = await row.locator('.MuiChip-root').evaluateAll((els) =>

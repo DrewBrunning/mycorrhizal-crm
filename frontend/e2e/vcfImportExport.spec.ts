@@ -209,7 +209,7 @@ test.describe('contact subscription failure banner', () => {
       const sync = await request.post(`${API_BASE_URL}/contact-subscriptions/${id}/sync`);
       expect(sync.ok(), 'a 403 from the CardDAV server must fail the sync request').toBeFalsy();
 
-      await page.goto('/settings/data');
+      await page.goto('/settings/integrations');
       await waitForLoading(page);
       await expect(
         page.getByText(

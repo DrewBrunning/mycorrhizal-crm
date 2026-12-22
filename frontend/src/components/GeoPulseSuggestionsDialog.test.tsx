@@ -276,7 +276,7 @@ test('a failed lookup shows the reason and a way to the settings page', async ()
     await screen.findByText(/GeoPulse API token is invalid, expired, or not configured/),
   ).toBeInTheDocument();
   const link = screen.getByRole('link', { name: 'Open settings' });
-  expect(link).toHaveAttribute('href', '/settings');
+  expect(link).toHaveAttribute('href', '/settings/integrations');
   fireEvent.click(link);
   expect(props.onClose).toHaveBeenCalled();
 });

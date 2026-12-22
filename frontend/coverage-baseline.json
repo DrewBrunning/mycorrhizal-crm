@@ -177,10 +177,10 @@
       "branchesTotal": 2
     },
     "src/SettingsPage.tsx": {
-      "lines": 84.42,
-      "linesTotal": 244,
-      "branches": 76,
-      "branchesTotal": 125
+      "lines": 95.56,
+      "linesTotal": 248,
+      "branches": 81.37,
+      "branchesTotal": 145
     },
     "src/ShareTargetPage.tsx": {
       "lines": 92.85,
@@ -1511,14 +1511,14 @@
     "src/components/NotificationDeliveryHealth.tsx": {
       "lines": 98.11,
       "linesTotal": 53,
-      "branches": 94.11,
+      "branches": 96.07,
       "branchesTotal": 51
     },
     "src/components/NotificationHealthPanel.tsx": {
       "lines": 100,
       "linesTotal": 13,
-      "branches": 95.65,
-      "branchesTotal": 23
+      "branches": 96.29,
+      "branchesTotal": 27
     },
     "src/components/NotificationSettings.tsx": {
       "lines": 80.76,
