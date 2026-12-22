@@ -9,6 +9,7 @@ import {
   formatAddressLine,
   isHttpUrlString,
   isSafeUrlString,
+  isSchemelessUrl,
   looksLikeAbsoluteUri,
   matchLinkFieldType,
   resolveOnlineServiceLink,
@@ -88,6 +89,17 @@ test('looksLikeAbsoluteUri distinguishes a real URI from a bare handle', () => {
   expect(looksLikeAbsoluteUri('geo:1,2')).toBe(true);
   expect(looksLikeAbsoluteUri('some_handle')).toBe(false);
   expect(looksLikeAbsoluteUri('')).toBe(false);
+});
+
+test('isSchemelessUrl requires a dotted host, a slash and a non-empty path', () => {
+  expect(isSchemelessUrl('example.com/a')).toBe(true);
+  expect(isSchemelessUrl('  example.com/a  ')).toBe(true);
+  expect(isSchemelessUrl('example.com')).toBe(false);
+  expect(isSchemelessUrl('example.com/')).toBe(false);
+  expect(isSchemelessUrl('@example.com/a')).toBe(false);
+  expect(isSchemelessUrl('example.com/a b')).toBe(false);
+  expect(isSchemelessUrl('alice.bsky.social')).toBe(false);
+  expect(isSchemelessUrl('https://example.com/a')).toBe(false);
 });
 
 const whatsapp: LinkFieldType = {

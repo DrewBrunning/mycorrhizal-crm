@@ -49,6 +49,32 @@ func TestIsVerbatimSchemeAddress(t *testing.T) {
 	}
 }
 
+func TestNormalizeSchemelessURL(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		raw  string
+		want string
+		ok   bool
+	}{
+		{"example.com/a", "https://example.com/a", true},
+		{"  example.com/a  ", "https://example.com/a", true},
+		{"sub.example.co.uk/path?x=1", "https://sub.example.co.uk/path?x=1", true},
+		{"example.com", "", false},
+		{"example.com/", "", false},
+		{"@example.com/a", "", false},
+		{"example.com/a b", "", false},
+		{"alice.bsky.social", "", false},
+		{"https://example.com/a", "", false},
+		{"", "", false},
+	}
+	for _, tc := range cases {
+		got, ok := NormalizeSchemelessURL(tc.raw)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("NormalizeSchemelessURL(%q) = (%q, %v), want (%q, %v)", tc.raw, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
 func TestEncodeURIComponent(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{

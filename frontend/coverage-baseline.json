@@ -1577,8 +1577,8 @@
     "src/components/OnlineServiceEditor.tsx": {
       "lines": 76.47,
       "linesTotal": 34,
-      "branches": 88,
-      "branchesTotal": 25
+      "branches": 88.46,
+      "branchesTotal": 26
     },
     "src/components/OrganizationDialog.tsx": {
       "lines": 96,
@@ -2980,9 +2980,9 @@
     },
     "src/utils/linkResolution.ts": {
       "lines": 100,
-      "linesTotal": 59,
-      "branches": 94.02,
-      "branchesTotal": 67
+      "linesTotal": 63,
+      "branches": 94.2,
+      "branchesTotal": 69
     },
     "src/utils/localDate.ts": {
       "lines": 100,

@@ -73,15 +73,23 @@ func MatchLinkFieldType(service string, types []LinkFieldType) *LinkFieldType {
 }
 
 // ResolveOnlineServiceURL resolves one online-service row to a safe absolute
-// URL: an already-safe absolute URI wins unchanged; otherwise the handle
-// (User first, then a bare URI) is substituted into the matched type's
-// {value} template, URL-encoded like encodeURIComponent, and re-checked
-// against the safe-URL blocklist.
+// URL: an already-safe absolute URI wins unchanged; a scheme-less URL becomes
+// https://<trimmed uri>; otherwise the handle (User first, then a bare URI only
+// when User is empty) is substituted into the matched type's {value} template,
+// URL-encoded like encodeURIComponent, and re-checked against the safe-URL
+// blocklist. A non-blank URI that is not a URL and not a scheme-less URL does
+// not fall back to User, so web/backend/Android agree it is not tappable.
 func ResolveOnlineServiceURL(os contactmodel.OnlineService, types []LinkFieldType) (string, bool) {
 	if onlineurl.IsAbsoluteSafeURI(os.URI) {
 		return os.URI, true
 	}
 	if onlineurl.HasDisallowedScheme(os.URI) {
+		return "", false
+	}
+	if normalized, ok := onlineurl.NormalizeSchemelessURL(os.URI); ok {
+		return normalized, true
+	}
+	if strings.TrimSpace(os.URI) != "" && strings.TrimSpace(os.User) != "" {
 		return "", false
 	}
 	handle := strings.TrimSpace(os.User)
@@ -157,7 +165,13 @@ func applyLinkTypesToOnlineServices(rows []contactmodel.OnlineService, types []L
 				}
 				continue
 			}
-			// Non-absolute uri: only row 3 (no user) treats it as the handle.
+			// Non-absolute uri: a scheme-less URL becomes https://<uri>
+			// and keeps User unchanged, even when a user is set.
+			if normalized, ok := onlineurl.NormalizeSchemelessURL(os.URI); ok {
+				os.URI = normalized
+				continue
+			}
+			// Only a bare handle with no user treats the uri as the handle.
 			if strings.TrimSpace(os.User) == "" {
 				handle := strings.TrimSpace(os.URI)
 				if resolved, ok := ResolveOnlineServiceURL(*os, types); ok {

@@ -105,6 +105,40 @@ func TestCardDAVContactToAddressObjectFallsBackToContextUserForLinkTypes(t *test
 	assert.Equal(t, "https://instagram.com/alice", ig.Value)
 }
 
+func TestCardDAVGetServesSchemelessOnlineServiceURLAndKeepsStoredRow(t *testing.T) {
+	db := dbtest.New(t)
+	photoDir := t.TempDir()
+	backend := NewBackend(db, photoDir)
+	const uid = "online-services-schemeless"
+	contact := models.Contact{UserID: 1, VCardUID: uid}
+	rec := &contactmodel.Record{
+		UID: uid,
+		Card: contactmodel.Card{
+			UID:  uid,
+			Name: &contactmodel.Name{Full: "Ada Schemeless"},
+			SocialProfiles: []contactmodel.OnlineService{
+				{ID: "li-1", Service: "LinkedIn", URI: "linkedin.com/in/alice"},
+			},
+		},
+	}
+	models.ApplyRecordToContact(&contact, rec, "")
+	require.NoError(t, db.Create(&contact).Error)
+	ctx := ContextWithUser(context.Background(), contact.UserID, "tester", db, photoDir, "text/vcard;version=4.0")
+	path := "/carddav/addressbooks/tester/contacts/" + uid + ".vcf"
+
+	obj, err := backend.GetAddressObject(ctx, path, nil)
+	require.NoError(t, err)
+	require.NotNil(t, obj)
+	li := socialFieldByService(t, obj.Card, "LinkedIn")
+	assert.Equal(t, "https://linkedin.com/in/alice", li.Value)
+
+	var stored models.Contact
+	require.NoError(t, backend.db.First(&stored, contact.ID).Error)
+	require.Len(t, stored.Card.SocialProfiles, 1)
+	assert.Equal(t, "linkedin.com/in/alice", stored.Card.SocialProfiles[0].URI, "fetch must not rewrite the stored row")
+	assert.Empty(t, stored.Card.SocialProfiles[0].User)
+}
+
 func TestCardDAVPutOfServedCardStoresSynthesizedURLWithoutDuplicatingRows(t *testing.T) {
 	backend, contact, ctx, path := seedCardDAVOnlineServiceContact(t)
 

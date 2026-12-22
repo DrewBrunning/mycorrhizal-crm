@@ -124,5 +124,29 @@
     "types": [{ "name": "Instagram", "protocol": "https://instagram.com/{value}", "position": 13 }],
     "row": { "service": "Instagram", "user": "alice", "uri": "javascript:alert(1)" },
     "expectUrl": null
+  },
+  {
+    "name": "scheme-less URL wins over a matching template without a username",
+    "types": [{ "name": "LinkedIn", "protocol": "https://www.linkedin.com/in/{value}", "position": 20 }],
+    "row": { "service": "LinkedIn", "user": "", "uri": "linkedin.com/in/alice" },
+    "expectUrl": "https://linkedin.com/in/alice"
+  },
+  {
+    "name": "scheme-less URL wins even with a username and no matching type",
+    "types": [],
+    "row": { "service": "Facebook", "user": "alice", "uri": "facebook.com/alice" },
+    "expectUrl": "https://facebook.com/alice"
+  },
+  {
+    "name": "dotted handle without a slash still resolves through the template",
+    "types": [{ "name": "BlueSky", "protocol": "https://bsky.app/profile/{value}", "position": 12 }],
+    "row": { "service": "BlueSky", "user": "", "uri": "alice.bsky.social" },
+    "expectUrl": "https://bsky.app/profile/alice.bsky.social"
+  },
+  {
+    "name": "non-scheme-less uri with a username does not fall back to the username",
+    "types": [{ "name": "Instagram", "protocol": "https://instagram.com/{value}", "position": 13 }],
+    "row": { "service": "Instagram", "user": "alice", "uri": "foo bar" },
+    "expectUrl": null
   }
 ]

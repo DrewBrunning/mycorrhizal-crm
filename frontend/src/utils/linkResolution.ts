@@ -85,6 +85,16 @@ export function looksLikeAbsoluteUri(value: string): boolean {
   return /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value.trim());
 }
 
+// Issue #3941: a dotted host, a slash and a non-empty path. The slash is
+// required so a dotted handle such as alice.bsky.social stays a handle.
+const SCHEMELESS_URL_RE =
+  // eslint-disable-next-line security/detect-unsafe-regex -- exact #3941 pattern shared with the backend and Android; the host label quantifiers are disjoint and inputs are short typed link values, not a ReDoS vector
+  /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}\/\S+$/;
+
+export function isSchemelessUrl(value: string): boolean {
+  return SCHEMELESS_URL_RE.test(value.trim());
+}
+
 // Mirrors the backend and Android matcher alias table (#3869/#3870); keep all
 // three copies in sync. Normalized alias -> normalized service-name token.
 const LINK_TYPE_ALIASES: Record<string, string> = {
@@ -135,10 +145,12 @@ export function matchLinkFieldType(
 // Resolves an OnlineService (SocialProfiles/OtherOnlineServices/IMPP,
 // T34) to a tappable
 // href, or null if it isn't resolvable:
-//   1. A full URI is already a complete profile link — use it directly.
+//   1. A full URI is already a complete profile link — use it directly, and a
+//      scheme-less URL becomes https://<trimmed uri>. Both win over a username
+//      and need no link type.
 //   2. Else, match `service` against the user's LinkFieldType registry; the
 //      handle comes from `user` first, falling back to a bare (non-absolute)
-//      `uri` when `user` is empty. If the matched template contains the
+//      `uri` only when `user` is empty. If the matched template contains the
 //      {value} placeholder, substitute it.
 //   3. Else null — the field is not tappable, only copyable.
 // Every candidate href is passed through isSafeUrlString before being
@@ -151,6 +163,11 @@ export function resolveOnlineServiceLink(
   if (uri.trim()) {
     if (looksLikeAbsoluteUri(uri)) {
       return isSafeUrlString(uri) ? uri : null;
+    }
+    if (isSchemelessUrl(uri)) {
+      const candidate = `https://${uri.trim()}`;
+      /* v8 ignore next -- https:// + a regex-matched host/path is always accepted by the blocklist-only isSafeUrlString */
+      return isSafeUrlString(candidate) ? candidate : null;
     }
     // Non-absolute URI: only treat it as a bare handle when no user handle is
     // stored; isSafeUrlString alone would accept a handle with no scheme (e.g.

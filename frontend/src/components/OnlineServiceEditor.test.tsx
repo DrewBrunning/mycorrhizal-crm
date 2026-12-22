@@ -219,6 +219,19 @@ test('shows no URI hint for an absolute URI', () => {
   expect(screen.queryByText(/^Not a link/)).toBeNull();
 });
 
+// Issue #3941: a scheme-less URL is resolved to an https:// link directly, so
+// it is neither a handle to treat as a username nor a non-link.
+test('shows no URI hint for a scheme-less URL', () => {
+  renderEditor({
+    linkFieldTypes: [INSTAGRAM_LINK],
+    value: [{ uri: 'linkedin.com/in/alice' }],
+  });
+
+  expect(screen.queryByText(/^Treated as /)).toBeNull();
+  expect(screen.queryByText(/^Not a link/)).toBeNull();
+  expect(screen.getByText('Links to https://linkedin.com/in/alice')).toBeInTheDocument();
+});
+
 test('keeps the URI input as type=url and still saves a bare handle', () => {
   renderEditor({ linkFieldTypes: [INSTAGRAM_LINK], value: [{ uri: '@alice' }] });
 

@@ -310,6 +310,7 @@
     "internal/notices/collect.go": 95.37,
     "internal/notices/notices.go": 100,
     "internal/omitemptyguard/omitemptyguard.go": 100,
+    "internal/onlineurl/onlineurl.go": 93.48,
     "internal/patchcov/patchcov.go": 100,
     "internal/perfbench/artifacts.go": 96.15,
     "internal/perfbench/baseline.go": 100,
@@ -457,6 +458,7 @@
     "models/life_event.go": 100,
     "models/life_event_type_registry.go": 100,
     "models/link_field_type.go": 100,
+    "models/link_field_type_match.go": 100,
     "models/mcp_tool_call.go": 100,
     "models/note.go": 100,
     "models/notification.go": 100,
@@ -628,9 +630,9 @@
     "services/webhook_delivery_purge_service.go": 100,
     "services/webhook_service.go": 92.12,
     "services/wedding_sync.go": 88.14,
-    "vcard3/adapter.go": 93.86,
+    "vcard3/adapter.go": 94.89,
     "vcard3/components.go": 89.66,
-    "vcard4/adapter.go": 96.96,
+    "vcard4/adapter.go": 97.76,
     "vcard4/components.go": 100
   }
 }
