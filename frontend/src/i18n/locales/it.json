@@ -4964,8 +4964,8 @@
       "pet": "Aggiungi animale"
     },
     "empty": {
-      "organisation": "Ancora nessuna organizzazione. Aggiungine una o creale dai tuoi contatti nelle Impostazioni.",
-      "place": "Ancora nessun luogo. Aggiungine uno o creali dai tuoi contatti nelle Impostazioni.",
+      "organisation": "Ancora nessuna organizzazione. Aggiungine una o creale dai tuoi contatti in Impostazioni → Dati.",
+      "place": "Ancora nessun luogo. Aggiungine uno o creali dai tuoi contatti in Impostazioni → Dati.",
       "pet": "Ancora nessun animale."
     },
     "search": "Cerca per nome",
@@ -5358,7 +5358,7 @@
     "asking": "«{{name}}» chiede di accedere al tuo account.",
     "checkCode": "Controlla che questo codice corrisponda a quello sul dispositivo:",
     "access": "Se approvi, otterrà questo accesso:",
-    "warning": "Approva solo un dispositivo che hai in mano e da cui hai appena avviato l'accesso. L'approvazione gli dà accesso al tuo account finché non lo revochi in Impostazioni > Token API.",
+    "warning": "Approva solo un dispositivo che hai in mano e da cui hai appena avviato l'accesso. L'approvazione gli dà accesso al tuo account finché non lo revochi in Impostazioni > Account > Token API.",
     "currentPassword": "Password attuale",
     "passwordHelp": "Necessaria per approvare. Gli account che accedono solo tramite single sign-on possono lasciarla vuota.",
     "authenticatorCode": "Codice di autenticazione",

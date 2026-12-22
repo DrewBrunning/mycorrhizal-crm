@@ -4825,8 +4825,8 @@
       "pet": "Add pet"
     },
     "empty": {
-      "organisation": "No organisations yet. Add one, or create them from your contacts in Settings.",
-      "place": "No places yet. Add one, or create them from your contacts in Settings.",
+      "organisation": "No organisations yet. Add one, or create them from your contacts under Settings → Data.",
+      "place": "No places yet. Add one, or create them from your contacts under Settings → Data.",
       "pet": "No pets yet."
     },
     "search": "Search by name",
@@ -5196,7 +5196,7 @@
     "asking": "“{{name}}” is asking to sign in to your account.",
     "checkCode": "Check that this code matches the one on the device:",
     "access": "If you approve, it gets this access:",
-    "warning": "Only approve a device you are holding and that you just started signing in on. Approving gives it access to your account until you revoke it under Settings > API tokens.",
+    "warning": "Only approve a device you are holding and that you just started signing in on. Approving gives it access to your account until you revoke it under Settings > Account > API tokens.",
     "currentPassword": "Current password",
     "passwordHelp": "Required to approve. Accounts that sign in only through single sign-on can leave it empty.",
     "authenticatorCode": "Authenticator code",

@@ -4825,8 +4825,8 @@
       "pet": "Huisdier toevoegen"
     },
     "empty": {
-      "organisation": "Nog geen organisaties. Voeg er een toe of maak ze aan vanuit je contacten in Instellingen.",
-      "place": "Nog geen plaatsen. Voeg er een toe of maak ze aan vanuit je contacten in Instellingen.",
+      "organisation": "Nog geen organisaties. Voeg er een toe of maak ze aan vanuit je contacten onder Instellingen → Gegevens.",
+      "place": "Nog geen plaatsen. Voeg er een toe of maak ze aan vanuit je contacten onder Instellingen → Gegevens.",
       "pet": "Nog geen huisdieren."
     },
     "search": "Zoeken op naam",
@@ -5196,7 +5196,7 @@
     "asking": "“{{name}}” vraagt om in te loggen op je account.",
     "checkCode": "Controleer of deze code overeenkomt met die op het apparaat:",
     "access": "Als je goedkeurt, krijgt het apparaat deze toegang:",
-    "warning": "Keur alleen een apparaat goed dat je zelf vasthoudt en waarop je net bent begonnen met inloggen. Door goed te keuren krijgt het apparaat toegang tot je account totdat je die intrekt onder Instellingen > API-tokens.",
+    "warning": "Keur alleen een apparaat goed dat je zelf vasthoudt en waarop je net bent begonnen met inloggen. Door goed te keuren krijgt het apparaat toegang tot je account totdat je die intrekt onder Instellingen > Account > API-tokens.",
     "currentPassword": "Huidig wachtwoord",
     "passwordHelp": "Vereist om goed te keuren. Accounts die alleen via single sign-on inloggen, kunnen dit leeg laten.",
     "authenticatorCode": "Authenticatiecode",
