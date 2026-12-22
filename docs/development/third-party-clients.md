@@ -89,11 +89,13 @@ when a token is configured). `data` matches the FCM reminder payload:
 `type: "reminder"`, `reminder_id`, canonical UTC `due_at`, and `deep_link`
 (`mycorrhizal://contacts/<id>`) when the reminder is linked to a contact. A test
 notification sends no `data`. Your relay holds the Apple key and forwards to
-APNs; the CRM server never holds Apple credentials. A `404` or `410` from the
-relay means the token is stale, so the server deletes the registration. Test
-send and per-device re-enable both cover `apns` devices, and the admin
-notification health reports `apns_configured` and counts unrelayed tokens in
-`undeliverable_device_count`.
+APNs; the CRM server never holds Apple credentials. A `410 Gone` from the
+relay means the token is stale, so the server deletes the registration; the
+relay must answer `410` when Apple reports the token as unregistered. Any other
+non-2xx response, including `404`, is a failed delivery that keeps the
+registration. Test send and per-device re-enable both cover `apns` devices, and
+the admin notification health reports `apns_configured` and counts unrelayed
+tokens in `undeliverable_device_count`.
 
 Without a relay, `apns` registrations are accepted and stored but not
 delivered. An iOS client can use one of:

@@ -687,7 +687,7 @@ func (pushNotificationSender) Send(ctx context.Context, db *gorm.DB, cfg config.
 				} else {
 					deleteChannelState(db, user.ID, target)
 					removed = true
-					logger.Info().Uint("device_id", device.ID).Str("client", device.Client).Msg("Removed stale mobile push device registration (404/410 from push service)")
+					logger.Info().Uint("device_id", device.ID).Str("client", device.Client).Msg("Removed stale mobile push device registration (stale token from push service)")
 				}
 				continue
 			}
@@ -716,9 +716,11 @@ func apnsRelayConfigured(cfg config.Config) bool {
 // sendAPNSMessage delivers one notification through the operator-configured
 // APNs relay (issue #3905). The relay holds the Apple credentials; the CRM
 // server only POSTs {"token","title","body","data"} (minimal data, reusing the
-// FCM reminder shape) with an optional bearer token. Returns stale=true on
-// 404/410 so the caller drops the registration, mirroring FCM's stale-token
-// handling. Uses clientFor so the webhook SSRF policy governs the call.
+// FCM reminder shape) with an optional bearer token. Returns stale=true only
+// on 410 Gone (APNs's unregistered-token status) so the caller drops the
+// registration; a 404 (for example a mistyped relay path) is an ordinary
+// failed delivery and keeps the registration. Uses clientFor so the webhook
+// SSRF policy governs the call.
 func sendAPNSMessage(ctx context.Context, cfg config.Config, token, title, message string, data map[string]string) (stale bool, err error) {
 	if ferr := faults.Hook(faultNotificationDelivery); ferr != nil {
 		return false, ferr
@@ -758,7 +760,7 @@ func sendAPNSMessage(ctx context.Context, cfg config.Config, token, title, messa
 		resp.Body.Close()
 	}()
 
-	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+	if resp.StatusCode == http.StatusGone {
 		return true, nil
 	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {

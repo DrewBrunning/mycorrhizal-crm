@@ -524,7 +524,7 @@ func TestReenable_PushNoDevices(t *testing.T) {
 	user := newNotificationUser(t, db, false, false, true, "", "")
 	testErr, err := ReenableNotificationChannel(context.Background(), db, config.Config{}, user, models.ChannelPush, ChannelTarget{})
 	require.NoError(t, err)
-	require.Error(t, testErr)
+	require.EqualError(t, testErr, "no push devices registered")
 }
 
 func TestReenable_PushStaleDeviceReportsFailure(t *testing.T) {

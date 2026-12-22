@@ -73,7 +73,7 @@ The server does not host an APNs relay, and the project does not own an Apple de
   ```
 
   `data` is the same reminder payload FCM uses (`type`, `reminder_id`, canonical UTC `due_at`, and `deep_link` when the reminder has a contact). Test notifications omit `data`.
-- A `404` or `410` response means the device token is stale: the server deletes that registration and its health row. Any other non-2xx response is recorded as a failed delivery, and the reminder stays due for the next run.
+- A `410 Gone` response means the device token is stale: the relay must answer `410` when Apple reports the token as unregistered, and the server then deletes that registration and its health row. Any other non-2xx response, including `404`, is an ordinary failed delivery: it is recorded as failed, the reminder stays due for the next run, and the registration is kept.
 - With `WEBHOOK_BLOCK_PRIVATE_URLS=true`, the relay URL is subject to the same private-address guard as ntfy, Gotify and webhooks.
 - When `APNS_RELAY_URL` is unset, `POST /api/v1/notifications/devices` still accepts and stores `client: "apns"`, but nothing is delivered to it. Admin notification health (`GET /api/v1/admin/notification-health`) reports `apns_configured: false` and counts those registrations in `undeliverable_device_count`.
 

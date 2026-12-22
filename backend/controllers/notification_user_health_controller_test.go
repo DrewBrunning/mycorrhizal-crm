@@ -311,6 +311,32 @@ func TestUserNotificationHealth_ReenableWebDeviceThroughController(t *testing.T)
 	assert.Contains(t, w.Body.String(), `"Laptop"`)
 }
 
+func TestUserNotificationHealth_ReenablePushSkipsUnconfiguredAPNSDevice(t *testing.T) {
+	db, router := setupRouter(t)
+	uid := healthRouterUser(t, db, router)
+	fake := newFakeNtfyServer(t)
+	sub := models.PushSubscription{UserID: uid, Endpoint: fake.URL() + "/p",
+		P256dh: webPushP256dh(), Auth: webPushAuth(), DeviceLabel: "Laptop"}
+	require.NoError(t, db.Create(&sub).Error)
+	apnsDev := models.DeviceRegistration{UserID: uid, Token: "apns-tok", Client: "apns", DeviceLabel: "iPhone"}
+	require.NoError(t, db.Create(&apnsDev).Error)
+
+	w := doHealthJSON(router, "POST", "/notifications/health/reenable", `{"channel":"push"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"ok":true`)
+
+	var webState models.NotificationChannelState
+	require.NoError(t, db.Where("user_id = ? AND channel = ? AND device_kind = ? AND device_id = ?",
+		uid, "push", "web", sub.ID).First(&webState).Error)
+	assert.Zero(t, webState.ConsecutiveFailures)
+	assert.NotNil(t, webState.LastSuccessAt)
+	var apnsCount int64
+	require.NoError(t, db.Model(&models.NotificationChannelState{}).
+		Where("user_id = ? AND channel = ? AND device_kind = ? AND device_id = ?", uid, "push", "apns", apnsDev.ID).
+		Count(&apnsCount).Error)
+	assert.Zero(t, apnsCount, "the skipped APNs device records no outcome")
+}
+
 // Web Push subscription keys for tests are generated at run time (a real P-256
 // point and a 16-byte auth secret, the shapes RFC 8291 requires) rather than
 // written as literals, so no key-shaped string sits in the source.
