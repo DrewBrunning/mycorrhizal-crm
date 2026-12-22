@@ -43,7 +43,9 @@ test.describe('Failed load states', { tag: '@failure-modes' }, () => {
     { path: '/activities', name: 'Activities', shared: true },
     { path: '/occasions', name: 'Occasions', shared: true },
     { path: '/settings/account', name: 'Account settings', shared: true },
-    { path: '/settings/data', name: 'Data settings', shared: true },
+    // Data settings no longer mounts the shared LoadError cards; its remaining
+    // cards show their own error alerts, so any alert will do here.
+    { path: '/settings/data', name: 'Data settings' },
     { path: '/households', name: 'Households', shared: true },
     { path: '/circles', name: 'Circles', shared: true },
     { path: '/circles?tab=tags', name: 'Tags', shared: true },
