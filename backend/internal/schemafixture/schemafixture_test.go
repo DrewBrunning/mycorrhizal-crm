@@ -287,3 +287,23 @@ func TestGenerateDumpRefusesUnknownVersion(t *testing.T) {
 	_, err := GenerateDump(9999, "v9.9.9")
 	require.ErrorContains(t, err, "building schema at version 9999", "an unreachable version must fail at migration time, not yield a truncated dump")
 }
+
+// TestGenerateDumpRemovesScratchDirectory pins the cleanup half of the
+// per-call scratch directory: neither a successful dump nor a failure after the
+// directory exists may leave anything behind in TMPDIR.
+func TestGenerateDumpRemovesScratchDirectory(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+
+	_, err := GenerateDump(FloorVersion, FloorTag)
+	require.NoError(t, err)
+	left, err := os.ReadDir(tmp)
+	require.NoError(t, err)
+	assert.Empty(t, left, "a successful dump must remove its scratch directory")
+
+	_, err = GenerateDump(9999, "v9.9.9")
+	require.ErrorContains(t, err, "building schema at version 9999")
+	left, err = os.ReadDir(tmp)
+	require.NoError(t, err)
+	assert.Empty(t, left, "a failed dump must remove its scratch directory")
+}

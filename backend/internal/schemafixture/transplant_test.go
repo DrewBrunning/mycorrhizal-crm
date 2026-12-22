@@ -116,13 +116,18 @@ func TestTransplantDataToVersionPreservesSQLValueTypes(t *testing.T) {
 		UPDATE users SET username = ?, email = ?, created_at = ? WHERE id = ?`,
 		weirdName, weirdEmail, when, probeUserID).Error)
 
+	// Summed at runtime (constants would be folded exactly): 0.30000000000000004
+	// needs every digit of float64, so lossy formatting of REAL cannot pass.
+	tenth, fifth := 0.1, 0.2
+	confidence := tenth + fifth
+
 	prefID := "probe-preference"
 	prefValue := "it's a\nmulti-line value"
 	require.NoError(t, src.Exec(`
 		INSERT INTO preferences
 			(id, created_at, updated_at, user_id, entity_id, category, key, value, source, confidence, sensitivity, notes)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		prefID, when, when, probeUserID, "entity-probe", "probe", "key", prefValue, "fixture", 0.875, "normal", nil).Error)
+		prefID, when, when, probeUserID, "entity-probe", "probe", "key", prefValue, "fixture", confidence, "normal", nil).Error)
 
 	blob := []byte{0x00, 0x41, 0x00, 0xff}
 	require.NoError(t, src.Exec(`
@@ -145,6 +150,16 @@ func TestTransplantDataToVersionPreservesSQLValueTypes(t *testing.T) {
 	assert.True(t, when.Equal(gotUserCreated), "fractional-second UTC timestamps must round-trip: got %v", gotUserCreated)
 	assert.False(t, gotDeletedAt.Valid, "NULL must round-trip as NULL")
 
+	// The stored TEXT form is load-bearing (see literal), and a driver-parsed
+	// time.Time cannot see it, so read it uncast.
+	var rawUserCreated, rawPrefCreated string
+	require.NoError(t, out.Raw(`SELECT CAST(created_at AS TEXT) FROM users WHERE id = ?`,
+		probeUserID).Row().Scan(&rawUserCreated))
+	require.NoError(t, out.Raw(`SELECT CAST(created_at AS TEXT) FROM preferences WHERE id = ?`,
+		prefID).Row().Scan(&rawPrefCreated))
+	assert.Equal(t, when.Format(time.RFC3339Nano), rawUserCreated, "timestamps must be stored as RFC3339Nano UTC text")
+	assert.Equal(t, when.Format(time.RFC3339Nano), rawPrefCreated, "timestamps must be stored as RFC3339Nano UTC text")
+
 	var gotPrefValue string
 	var gotConfidence float64
 	var gotPrefCreated time.Time
@@ -153,7 +168,7 @@ func TestTransplantDataToVersionPreservesSQLValueTypes(t *testing.T) {
 		SELECT value, confidence, created_at, notes FROM preferences WHERE id = ?`,
 		prefID).Row().Scan(&gotPrefValue, &gotConfidence, &gotPrefCreated, &gotNotes))
 	assert.Equal(t, prefValue, gotPrefValue)
-	assert.Equal(t, 0.875, gotConfidence, "REAL values must round-trip")
+	assert.Equal(t, confidence, gotConfidence, "REAL values must round-trip at full precision")
 	assert.True(t, when.Equal(gotPrefCreated), "preference timestamp must round-trip: got %v", gotPrefCreated)
 	assert.False(t, gotNotes.Valid, "nullable TEXT must round-trip as NULL")
 
