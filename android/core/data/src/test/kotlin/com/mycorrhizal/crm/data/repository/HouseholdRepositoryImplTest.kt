@@ -5,10 +5,17 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
 import com.mycorrhizal.crm.model.network.AcceptHouseholdSuggestionInput
+import com.mycorrhizal.crm.model.network.Address
 import com.mycorrhizal.crm.model.network.AddressHouseholdSuggestion
 import com.mycorrhizal.crm.model.network.AddressSuggestionsResponse
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressInput
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressMember
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressResponse
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressSensitiveSource
 import com.mycorrhizal.crm.model.network.DismissHouseholdSuggestionInput
 import com.mycorrhizal.crm.model.network.Household
+import com.mycorrhizal.crm.model.network.HouseholdApplyModes
+import com.mycorrhizal.crm.model.network.HouseholdApplyOutcomes
 import com.mycorrhizal.crm.model.network.HouseholdMember
 import com.mycorrhizal.crm.model.network.HouseholdMemberInput
 import com.mycorrhizal.crm.model.network.HouseholdTypes
@@ -18,6 +25,7 @@ import com.mycorrhizal.crm.model.network.SuggestRelationshipsResponse
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.network.ApiError
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
@@ -269,5 +277,71 @@ class HouseholdRepositoryImplTest {
         assertEquals(listOf("h1", "h2"), result.map { it.household.id })
         assertEquals(listOf("u1", "u2"), result[0].members.map { it.memberVCardUid })
         assertEquals(listOf("u1"), result[1].members.map { it.memberVCardUid })
+    }
+
+    // Issue #3853: the Android client for the household apply-address endpoint.
+    @Test
+    fun `applyAddress forwards mode dryRun and acknowledgeSensitive and returns the response`() =
+        runTest {
+            val response = ApplyHouseholdAddressResponse(
+                dryRun = false,
+                mode = HouseholdApplyModes.REPLACE_HOME,
+                sensitiveSource = ApplyHouseholdAddressSensitiveSource(
+                    triggered = true,
+                    memberVCardUids = listOf("u1")
+                ),
+                members = listOf(
+                    ApplyHouseholdAddressMember(
+                        memberVCardUid = "u1",
+                        outcome = HouseholdApplyOutcomes.REPLACED,
+                        revision = "r1",
+                        previousAddress = Address(full = "1 Old Rd")
+                    )
+                )
+            )
+            coEvery { apiClient.applyHouseholdAddress("h1", any()) } returns
+                Result.success(response)
+
+            val result = repository.applyAddress(
+                householdId = "h1",
+                mode = HouseholdApplyModes.REPLACE_HOME,
+                dryRun = false,
+                acknowledgeSensitive = true
+            )
+
+            assertEquals(response, result.getOrThrow())
+            val input = slot<ApplyHouseholdAddressInput>()
+            coVerify { apiClient.applyHouseholdAddress("h1", capture(input)) }
+            assertEquals(HouseholdApplyModes.REPLACE_HOME, input.captured.mode)
+            assertEquals(false, input.captured.dryRun)
+            assertEquals(true, input.captured.acknowledgeSensitive)
+            assertNull(input.captured.memberVCardUids)
+        }
+
+    @Test
+    fun `applyAddress propagates the server refusal unchanged`() = runTest {
+        coEvery { apiClient.applyHouseholdAddress("h1", any()) } returns
+            Result.failure(ApiError.Client(409, "sensitive"))
+
+        val result = repository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+
+        assertTrue(result.isFailure)
+        assertEquals("sensitive", result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `applyAddress defaults to a fill_empty dry run`() = runTest {
+        coEvery { apiClient.applyHouseholdAddress("h1", any()) } returns Result.success(
+            ApplyHouseholdAddressResponse()
+        )
+
+        val result = repository.applyAddress("h1")
+
+        assertTrue(result.isSuccess)
+        val input = slot<ApplyHouseholdAddressInput>()
+        coVerify { apiClient.applyHouseholdAddress("h1", capture(input)) }
+        assertEquals(HouseholdApplyModes.FILL_EMPTY, input.captured.mode)
+        assertEquals(true, input.captured.dryRun)
+        assertEquals(false, input.captured.acknowledgeSensitive)
     }
 }

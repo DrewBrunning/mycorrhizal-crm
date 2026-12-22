@@ -142,8 +142,10 @@ not attempted at all:
   `v1.8.x` server the edit form says "Delete custom field" and warns that the
   values are removed instead of promising a restore. Notification delivery
   health (issue #3157) needs no floor: its section stays hidden when the
-  older server answers `404`. The web client
-  needs no such gate: it is served by the same release as the API.
+  older server answers `404`. The household address apply action
+  (`HOUSEHOLD_ADDRESS_APPLY`, ADR 0051, #3851/#3853: `POST /households/{id}/apply-address`)
+  first ships in `v1.10.0`, so the household detail action is hidden against a `v1.9.x`
+  server. The web client needs no such gate: it is served by the same release as the API.
 
 Two Android tests keep this from drifting (issue #3714). `ServerFeatureEndpointFloorTest`
 (`android/core/domain`) scans `ApiClient.kt` for the endpoints it calls and fails when one that

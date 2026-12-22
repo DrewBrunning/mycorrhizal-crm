@@ -1,0 +1,1 @@
+- **New link types for Steam, Xbox, PlayStation and Nintendo Switch** ([#3881](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3881)): existing users get the four gaming-platform defaults automatically, while names you already created or deleted are left alone.

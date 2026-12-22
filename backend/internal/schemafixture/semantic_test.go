@@ -59,13 +59,13 @@ func TestMigrationsPreserveSemanticContent(t *testing.T) {
 			before := captureContentSnapshot(t, f.DB)
 			beforeContacts := contactRecords(t, f.DB, f.Dataset)
 
-			afterDB := migrateFixtureTo(t, f, latest)
+			declared := loadExpectationFiles(t, expectDir, from.Version, latest)
+			afterDB := migrateFixtureToWithExpectations(t, f, latest, declared)
 			f.DB = afterDB
 
 			after := captureContentSnapshot(t, f.DB)
 			afterContacts := contactRecords(t, f.DB, f.Dataset)
 
-			declared := loadExpectationFiles(t, expectDir, from.Version, latest)
 			if len(declared) == 0 {
 				// Default: nothing changed. The raw content comparison is
 				// strict (catches renames, drops, reorders, hard deletes); the

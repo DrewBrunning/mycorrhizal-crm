@@ -2,26 +2,48 @@ package com.mycorrhizal.crm.feature.households
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.domain.repository.ContactRepository
 import com.mycorrhizal.crm.domain.repository.HouseholdDetail
 import com.mycorrhizal.crm.domain.repository.HouseholdRepository
+import com.mycorrhizal.crm.model.AppVersion
+import com.mycorrhizal.crm.model.network.Address
+import com.mycorrhizal.crm.model.network.AddressComponent
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressMember
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressResponse
+import com.mycorrhizal.crm.model.network.ApplyHouseholdAddressSensitiveSource
 import com.mycorrhizal.crm.model.network.ContactSummary
+import com.mycorrhizal.crm.model.network.ErrorReason
+import com.mycorrhizal.crm.model.network.ErrorReasonCode
 import com.mycorrhizal.crm.model.network.Household
+import com.mycorrhizal.crm.model.network.HouseholdApplyModes
+import com.mycorrhizal.crm.model.network.HouseholdApplyOutcomes
 import com.mycorrhizal.crm.model.network.HouseholdMember
 import com.mycorrhizal.crm.model.network.HouseholdTypes
 import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.testing.WithFontScale
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
+import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
@@ -357,5 +379,523 @@ class HouseholdDetailScreenTest {
         assertTrue(
             composeTestRule.onAllNodesWithText("boom").fetchSemanticsNodes().isNotEmpty()
         )
+    }
+
+    // --- Issue #3853: apply address to members ---
+
+    private val applyHome = Address(
+        components = listOf(AddressComponent("locality", "Leeds"))
+    )
+
+    private fun member(id: Int, uid: String) = HouseholdMember(
+        id = id,
+        householdId = "h1",
+        memberVCardUid = uid,
+        role = "adult"
+    )
+
+    private fun contact(id: Int, uid: String, name: String) = ContactSummary(
+        id = id,
+        uid = uid,
+        firstname = name
+    )
+
+    private fun applyMember(uid: String, outcome: String, previousAddress: Address? = null) =
+        ApplyHouseholdAddressMember(
+            memberVCardUid = uid,
+            outcome = outcome,
+            revision = "rev-$uid",
+            previousAddress = previousAddress
+        )
+
+    private fun applyResponse(
+        mode: String = HouseholdApplyModes.FILL_EMPTY,
+        dryRun: Boolean = true,
+        members: List<ApplyHouseholdAddressMember>,
+        sensitiveUids: List<String> = emptyList()
+    ) = ApplyHouseholdAddressResponse(
+        dryRun = dryRun,
+        mode = mode,
+        sensitiveSource = ApplyHouseholdAddressSensitiveSource(
+            triggered = sensitiveUids.isNotEmpty(),
+            memberVCardUids = sensitiveUids
+        ),
+        members = members
+    )
+
+    private fun mountApplyScreen(
+        householdRepository: HouseholdRepository,
+        contactRepository: ContactRepository,
+        members: List<HouseholdMember> = listOf(member(1, "u1"), member(2, "u2")),
+        contacts: Map<String, ContactSummary> = mapOf(
+            "u1" to contact(1, "u1", "Alice"),
+            "u2" to contact(2, "u2", "Bob")
+        ),
+        fontScale: Float? = null,
+        version: AppVersion? = null
+    ): HouseholdDetailViewModel {
+        coEvery { householdRepository.getWithMembers("h1") } returns Result.success(
+            HouseholdDetail(
+                household = Household(
+                    id = "h1",
+                    name = "Home",
+                    type = HouseholdTypes.FAMILY_UNIT,
+                    address = applyHome
+                ),
+                members = members
+            )
+        )
+        coEvery { contactRepository.resolveByUid(any()) } returns Result.success(contacts)
+        val vm = HouseholdDetailViewModel(
+            householdRepository,
+            contactRepository,
+            SavedStateHandle(mapOf("householdId" to "h1"))
+        )
+        composeTestRule.setContent {
+            val screen: @Composable () -> Unit = {
+                MycorrhizalTheme {
+                    HouseholdDetailScreen(
+                        onBack = {},
+                        onNavigateToContact = {},
+                        viewModel = vm
+                    )
+                }
+            }
+            val themed: @Composable () -> Unit = {
+                if (version == null) {
+                    screen()
+                } else {
+                    CompositionLocalProvider(LocalServerVersion provides version) { screen() }
+                }
+            }
+            if (fontScale == null) themed() else WithFontScale(fontScale) { themed() }
+        }
+        return vm
+    }
+
+    @Test
+    fun `apply address action is shown only when the household has an address`() {
+        mountDetail(Household(id = "h1", name = "Home", address = applyHome))
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.households_apply_address)
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `apply address action is hidden when the household has no address`() {
+        mountDetail(Household(id = "h1", name = "Home"))
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.households_apply_address)
+        ).assertDoesNotExist()
+    }
+
+    @Test
+    fun `apply address action is hidden on a server below 1_10_0`() {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        mountApplyScreen(householdRepository, contactRepository, version = AppVersion(1, 9, 0))
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.households_apply_address)
+        ).assertDoesNotExist()
+    }
+
+    @Test
+    fun `apply address action is shown on a server at 1_10_0`() {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        mountApplyScreen(householdRepository, contactRepository, version = AppVersion(1, 10, 0))
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.households_apply_address)
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `apply address previews Will add then shows Added after Apply`() {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        val preview = applyResponse(
+            members = listOf(
+                applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                applyMember("u2", HouseholdApplyOutcomes.ADDED)
+            )
+        )
+        val applied = applyResponse(
+            dryRun = false,
+            members = listOf(
+                applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                applyMember("u2", HouseholdApplyOutcomes.ADDED)
+            )
+        )
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+        } returns Result.success(preview)
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+        } returns Result.success(applied)
+        mountApplyScreen(householdRepository, contactRepository)
+
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.households_apply_address)
+        ).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("household-apply-member-u1")
+            .assertTextContains("Alice")
+            .assertTextContains(str(R.string.households_apply_outcome_added_preview))
+        composeTestRule.onNodeWithTag("household-apply-member-u2")
+            .assertTextContains("Bob")
+            .assertTextContains(str(R.string.households_apply_outcome_added_preview))
+        composeTestRule.onNodeWithTag("household-apply-confirm")
+            .assertIsDisplayed()
+            .assertIsEnabled()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("household-apply-member-u1")
+            .assertTextContains(str(R.string.households_apply_outcome_added))
+        composeTestRule.onNodeWithTag("household-apply-member-u2")
+            .assertTextContains(str(R.string.households_apply_outcome_added))
+        composeTestRule.onNodeWithTag("household-apply-confirm").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("household-apply-done").assertIsDisplayed()
+        coVerify(exactly = 1) {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+        }
+    }
+
+    @Test
+    fun `switching to replace_home shows Will replace with the previous address`() {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+        } returns Result.success(
+            applyResponse(
+                members = listOf(
+                    applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                    applyMember("u2", HouseholdApplyOutcomes.SKIPPED_HAS_HOME)
+                )
+            )
+        )
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.REPLACE_HOME, true, false)
+        } returns Result.success(
+            applyResponse(
+                mode = HouseholdApplyModes.REPLACE_HOME,
+                members = listOf(
+                    applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                    applyMember(
+                        "u2",
+                        HouseholdApplyOutcomes.REPLACED,
+                        previousAddress = Address(full = "2 Old Lane")
+                    )
+                )
+            )
+        )
+        mountApplyScreen(householdRepository, contactRepository)
+
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.households_apply_address)
+        ).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("household-apply-member-u2")
+            .assertTextContains(str(R.string.households_apply_outcome_skipped_has_home))
+
+        composeTestRule.onNodeWithTag("household-apply-mode-replace_home").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("household-apply-member-u2")
+            .assertTextContains(str(R.string.households_apply_outcome_replaced_preview))
+            .assertTextContains(str(R.string.households_apply_previous_address, "2 Old Lane"))
+        composeTestRule.onNodeWithTag("household-apply-confirm").assertIsEnabled()
+        coVerify(exactly = 1) {
+            householdRepository.applyAddress(
+                "h1",
+                HouseholdApplyModes.REPLACE_HOME,
+                true,
+                false
+            )
+        }
+    }
+
+    @Test
+    fun `sensitive source requires the acknowledgement before Apply`() {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+        } returns Result.success(
+            applyResponse(
+                members = listOf(
+                    applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                    applyMember("u2", HouseholdApplyOutcomes.ADDED)
+                ),
+                sensitiveUids = listOf("u1")
+            )
+        )
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, true)
+        } returns Result.success(
+            applyResponse(
+                dryRun = false,
+                members = listOf(
+                    applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                    applyMember("u2", HouseholdApplyOutcomes.ADDED)
+                )
+            )
+        )
+        mountApplyScreen(householdRepository, contactRepository)
+
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.households_apply_address)
+        ).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(
+            str(R.string.households_apply_sensitive_members, "Alice")
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            str(R.string.households_apply_sensitive_ack)
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("household-apply-sensitive-ack").assertIsOff()
+        composeTestRule.onNodeWithTag("household-apply-confirm").assertIsNotEnabled()
+
+        composeTestRule.onNodeWithTag("household-apply-sensitive-ack").performClick()
+        composeTestRule.onNodeWithTag("household-apply-sensitive-ack").assertIsOn()
+        composeTestRule.onNodeWithTag("household-apply-confirm")
+            .assertIsEnabled()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("household-apply-done").assertIsDisplayed()
+        coVerify(exactly = 1) {
+            householdRepository.applyAddress(
+                "h1",
+                HouseholdApplyModes.FILL_EMPTY,
+                false,
+                true
+            )
+        }
+    }
+
+    @Test
+    fun `apply dialog is accessible with 48dp targets and announces each outcome`() {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+        } returns Result.success(
+            applyResponse(
+                members = listOf(
+                    applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                    applyMember(
+                        "u2",
+                        HouseholdApplyOutcomes.REPLACED,
+                        previousAddress = Address(full = "2 Old Lane")
+                    )
+                ),
+                sensitiveUids = listOf("u1")
+            )
+        )
+        mountApplyScreen(householdRepository, contactRepository)
+
+        composeTestRule.onNodeWithContentDescription(str(R.string.households_apply_address))
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("household-apply-mode-fill_empty")
+            .assertHeightIsAtLeast(48.dp)
+        composeTestRule.onNodeWithTag("household-apply-mode-replace_home")
+            .assertHeightIsAtLeast(48.dp)
+        composeTestRule.onNodeWithTag("household-apply-sensitive-ack")
+            .assertHeightIsAtLeast(48.dp)
+        composeTestRule.onNodeWithTag("household-apply-confirm")
+            .assertHeightIsAtLeast(48.dp)
+        composeTestRule.onNodeWithTag("household-apply-cancel")
+            .assertHeightIsAtLeast(48.dp)
+        composeTestRule.onNodeWithTag("household-apply-member-u1")
+            .assertTextContains("Alice")
+            .assertTextContains(str(R.string.households_apply_outcome_added_preview))
+        composeTestRule.onNodeWithTag("household-apply-member-u2")
+            .assertTextContains("Bob")
+            .assertTextContains(str(R.string.households_apply_outcome_replaced_preview))
+            .assertTextContains(str(R.string.households_apply_previous_address, "2 Old Lane"))
+        composeTestRule.assertAccessibleSemantics()
+    }
+
+    @Test
+    fun `final outcomes show skipped stale and failed labels`() {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        val members = listOf(member(1, "u1"), member(2, "u2"), member(3, "u3"))
+        val contacts = mapOf(
+            "u1" to contact(1, "u1", "Alice"),
+            "u2" to contact(2, "u2", "Bob"),
+            "u3" to contact(3, "u3", "Carol")
+        )
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+        } returns Result.success(
+            applyResponse(
+                members = listOf(
+                    applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                    applyMember("u2", HouseholdApplyOutcomes.ADDED),
+                    applyMember("u3", HouseholdApplyOutcomes.ADDED)
+                )
+            )
+        )
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+        } returns Result.success(
+            applyResponse(
+                dryRun = false,
+                members = listOf(
+                    applyMember("u1", HouseholdApplyOutcomes.ADDED),
+                    applyMember("u2", HouseholdApplyOutcomes.SKIPPED_STALE),
+                    applyMember("u3", HouseholdApplyOutcomes.FAILED)
+                )
+            )
+        )
+        mountApplyScreen(
+            householdRepository,
+            contactRepository,
+            members = members,
+            contacts = contacts
+        )
+
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.households_apply_address)
+        ).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("household-apply-confirm").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("household-apply-member-u1")
+            .assertTextContains(str(R.string.households_apply_outcome_added))
+        composeTestRule.onNodeWithTag("household-apply-member-u2")
+            .assertTextContains(str(R.string.households_apply_outcome_skipped_stale))
+        composeTestRule.onNodeWithTag("household-apply-member-u3")
+            .assertTextContains(str(R.string.households_apply_outcome_failed))
+        composeTestRule.onNodeWithTag("household-apply-done").assertIsDisplayed()
+    }
+
+    @Test
+    fun `apply failure shows the localized reason and keeps the dialog open`() {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+        } returns Result.success(
+            applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
+        )
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+        } returns Result.failure(
+            ApiError.Client(
+                409,
+                "Applying this household address would replace or copy a private or secret address",
+                reason = ErrorReason(
+                    ErrorReasonCode.HOUSEHOLD_ADDRESS_SENSITIVE_SOURCE,
+                    emptyMap()
+                )
+            )
+        )
+        mountApplyScreen(
+            householdRepository,
+            contactRepository,
+            members = listOf(member(1, "u1")),
+            contacts = mapOf("u1" to contact(1, "u1", "Alice"))
+        )
+
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.households_apply_address)
+        ).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("household-apply-confirm").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(
+            str(R.string.error_reason_household_address_sensitive_source)
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("household-apply-confirm")
+            .assertIsDisplayed()
+            .assertIsEnabled()
+        composeTestRule.onNodeWithTag("household-apply-done").assertDoesNotExist()
+    }
+
+    @Test
+    fun `cancel closes the apply dialog without applying`() {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+        } returns Result.success(
+            applyResponse(members = listOf(applyMember("u1", HouseholdApplyOutcomes.ADDED)))
+        )
+        mountApplyScreen(
+            householdRepository,
+            contactRepository,
+            members = listOf(member(1, "u1")),
+            contacts = mapOf("u1" to contact(1, "u1", "Alice"))
+        )
+
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.households_apply_address)
+        ).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("household-apply-cancel").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(str(R.string.households_apply_address))
+            .assertDoesNotExist()
+        coVerify(exactly = 0) {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, false, false)
+        }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w640dp-h360dp")
+    fun `apply dialog scrolls instead of clipping in landscape at large font`() {
+        val householdRepository = mockk<HouseholdRepository>()
+        val contactRepository = mockk<ContactRepository>()
+        val members = (1..5).map { member(it, "u$it") }
+        val contacts = (1..5).associate { index ->
+            "u$index" to contact(index, "u$index", "Member $index")
+        }
+        coEvery {
+            householdRepository.applyAddress("h1", HouseholdApplyModes.FILL_EMPTY, true, false)
+        } returns Result.success(
+            applyResponse(
+                members = members.map {
+                    applyMember(it.memberVCardUid, HouseholdApplyOutcomes.ADDED)
+                }
+            )
+        )
+        mountApplyScreen(
+            householdRepository,
+            contactRepository,
+            members = members,
+            contacts = contacts,
+            fontScale = 2f
+        )
+
+        composeTestRule.onNodeWithContentDescription(
+            str(R.string.households_apply_address)
+        ).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("household-apply-done").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("household-apply-confirm").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("household-apply-cancel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("household-apply-member-u5")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains(str(R.string.households_apply_outcome_added_preview))
+        composeTestRule.onNodeWithTag("household-apply-confirm").assertIsDisplayed()
     }
 }
