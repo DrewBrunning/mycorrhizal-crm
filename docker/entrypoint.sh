@@ -22,22 +22,23 @@ if [ "$(id -u appuser)" != "$PUID" ]; then
 fi
 
 DATA_DIR="$(dirname "$SQLITE_DB_PATH")"
+PROFILE_PHOTO_DIR="${PROFILE_PHOTO_DIR:-/app/static/photos}"
+ATTACHMENTS_DIR="${ATTACHMENTS_DIR:-$(dirname "$PROFILE_PHOTO_DIR")/attachments}"
+IMAGES_DIR="${IMAGES_DIR:-$(dirname "$PROFILE_PHOTO_DIR")/images}"
 
-# On first startup the mounted directories may be owned by root
-if [ "$(stat -c '%u:%g' "$DATA_DIR")" != "$PUID:$PGID" ] || \
-    [ "$(stat -c '%u:%g' "$PROFILE_PHOTO_DIR")" != "$PUID:$PGID" ];
-then
-    NEEDS_CHOWN=1
-fi
-if [ -n "$ATTACHMENTS_DIR" ] && [ "$(stat -c '%u:%g' "$ATTACHMENTS_DIR")" != "$PUID:$PGID" ]; then
-    NEEDS_CHOWN=1
-fi
+# The bind-mounted storage directories may not exist (or be root-owned) on
+# first startup. Derive the same defaults as backend/config so every one of
+# them is created and belongs to the runtime user before the backend starts
+# (gallery images included, issue #3956).
+mkdir -p "$DATA_DIR" "$PROFILE_PHOTO_DIR" "$ATTACHMENTS_DIR" "$IMAGES_DIR"
+for storage_dir in "$DATA_DIR" "$PROFILE_PHOTO_DIR" "$ATTACHMENTS_DIR" "$IMAGES_DIR"; do
+    if [ "$(stat -c '%u:%g' "$storage_dir")" != "$PUID:$PGID" ]; then
+        NEEDS_CHOWN=1
+    fi
+done
 
 if [ "$NEEDS_CHOWN" = "1" ]; then
-    chown -R appuser:appgroup "$DATA_DIR" "$PROFILE_PHOTO_DIR"
-    if [ -n "$ATTACHMENTS_DIR" ]; then
-        chown -R appuser:appgroup "$ATTACHMENTS_DIR"
-    fi
+    chown -R appuser:appgroup "$DATA_DIR" "$PROFILE_PHOTO_DIR" "$ATTACHMENTS_DIR" "$IMAGES_DIR"
 fi
 
 # Render the nginx-edge HSTS header (issue #364). nginx.conf includes

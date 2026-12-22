@@ -20,6 +20,7 @@ services:
       - ${DATA_PATH:-./data}:/app/data
       - ${PHOTOS_PATH:-./photos}:/app/static/photos
       - ${ATTACHMENTS_PATH:-./attachments}:/app/static/attachments
+      - ${IMAGES_PATH:-./images}:/app/static/images
     ports:
       - "${FRONTEND_PORT:-7300}:8080"
     healthcheck:
