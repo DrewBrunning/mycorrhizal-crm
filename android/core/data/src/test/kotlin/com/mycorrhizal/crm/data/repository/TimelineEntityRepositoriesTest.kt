@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.data.local.AppDatabase
+import com.mycorrhizal.crm.data.local.CacheScopes
 import com.mycorrhizal.crm.data.local.CacheSurfaces
 import com.mycorrhizal.crm.data.local.CachedLifeEvent
 import com.mycorrhizal.crm.model.network.ConversationAgenda
@@ -182,7 +183,13 @@ class TimelineEntityRepositoriesTest {
     @Test
     fun `gifts listForContact resyncs the cache and drops deleted rows`() = runTest {
         val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
-        coEvery { apiClient.listGifts(entityId = "c1") } returns Result.success(
+        coEvery {
+            apiClient.listGifts(
+                entityId = "c1",
+                cursor = any(),
+                limit = any()
+            )
+        } returns Result.success(
             GiftsPage(
                 gifts = listOf(
                     Gift(id = "g1", entityId = "c1", occasion = "birthday"),
@@ -223,7 +230,13 @@ class TimelineEntityRepositoriesTest {
     @Test
     fun `gifts cache every server field`() = runTest {
         val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
-        coEvery { apiClient.listGifts(entityId = "c1") } returns Result.success(
+        coEvery {
+            apiClient.listGifts(
+                entityId = "c1",
+                cursor = any(),
+                limit = any()
+            )
+        } returns Result.success(
             GiftsPage(
                 gifts = listOf(
                     Gift(
@@ -264,7 +277,13 @@ class TimelineEntityRepositoriesTest {
     @Test
     fun `gifts connectivity failure serves the full cached rows flagged`() = runTest {
         val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
-        coEvery { apiClient.listGifts(entityId = "c1") } returns Result.success(
+        coEvery {
+            apiClient.listGifts(
+                entityId = "c1",
+                cursor = any(),
+                limit = any()
+            )
+        } returns Result.success(
             GiftsPage(
                 gifts = listOf(
                     Gift(
@@ -286,10 +305,19 @@ class TimelineEntityRepositoriesTest {
         repository.listForContact("c1")
         assertEquals(
             syncedAt,
-            db.cachedGiftDao().getSyncState(CacheSurfaces.GIFTS)?.lastSyncedAt
+            db.cachedGiftDao().getSyncState(
+                CacheSurfaces.GIFTS,
+                CacheScopes.entity("c1")
+            )?.lastSyncedAt
         )
 
-        coEvery { apiClient.listGifts(entityId = "c1") } returns Result.failure(
+        coEvery {
+            apiClient.listGifts(
+                entityId = "c1",
+                cursor = any(),
+                limit = any()
+            )
+        } returns Result.failure(
             ApiError.Network(java.io.IOException("offline"))
         )
         val result = repository.listForContact("c1").getOrThrow()
@@ -315,7 +343,13 @@ class TimelineEntityRepositoriesTest {
                 description = "Saved"
             )
         )
-        coEvery { apiClient.listGifts(entityId = "c1") } returns Result.failure(
+        coEvery {
+            apiClient.listGifts(
+                entityId = "c1",
+                cursor = any(),
+                limit = any()
+            )
+        } returns Result.failure(
             ApiError.Client(403, "forbidden")
         )
 
@@ -328,7 +362,13 @@ class TimelineEntityRepositoriesTest {
     @Test
     fun `gifts empty cache plus failure is the normal error`() = runTest {
         val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
-        coEvery { apiClient.listGifts(entityId = "c1") } returns Result.failure(
+        coEvery {
+            apiClient.listGifts(
+                entityId = "c1",
+                cursor = any(),
+                limit = any()
+            )
+        } returns Result.failure(
             ApiError.Network(java.io.IOException("offline"))
         )
 
@@ -338,16 +378,34 @@ class TimelineEntityRepositoriesTest {
     @Test
     fun `gifts retry success replaces the cache and clears cached flag`() = runTest {
         val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
-        coEvery { apiClient.listGifts(entityId = "c1") } returns Result.success(
+        coEvery {
+            apiClient.listGifts(
+                entityId = "c1",
+                cursor = any(),
+                limit = any()
+            )
+        } returns Result.success(
             GiftsPage(gifts = listOf(Gift(id = "g1", entityId = "c1", description = "Old")))
         )
         repository.listForContact("c1")
-        coEvery { apiClient.listGifts(entityId = "c1") } returns Result.failure(
+        coEvery {
+            apiClient.listGifts(
+                entityId = "c1",
+                cursor = any(),
+                limit = any()
+            )
+        } returns Result.failure(
             ApiError.Network(java.io.IOException("offline"))
         )
         assertTrue(repository.listForContact("c1").getOrThrow().single().servedFromCache)
 
-        coEvery { apiClient.listGifts(entityId = "c1") } returns Result.success(
+        coEvery {
+            apiClient.listGifts(
+                entityId = "c1",
+                cursor = any(),
+                limit = any()
+            )
+        } returns Result.success(
             GiftsPage(gifts = listOf(Gift(id = "g1", entityId = "c1", description = "Fresh")))
         )
         val fresh = repository.listForContact("c1").getOrThrow().single()
@@ -359,19 +417,40 @@ class TimelineEntityRepositoriesTest {
     @Test
     fun `gifts empty successful refresh clears the cached list`() = runTest {
         val repository = GiftRepositoryImpl(apiClient, db.cachedGiftDao(), fixedClock)
-        coEvery { apiClient.listGifts(entityId = "c1") } returns Result.success(
+        coEvery {
+            apiClient.listGifts(
+                entityId = "c1",
+                cursor = any(),
+                limit = any()
+            )
+        } returns Result.success(
             GiftsPage(gifts = listOf(Gift(id = "g1", entityId = "c1", description = "Old")))
         )
         repository.listForContact("c1")
 
-        coEvery { apiClient.listGifts(entityId = "c1") } returns Result.success(
+        coEvery {
+            apiClient.listGifts(
+                entityId = "c1",
+                cursor = any(),
+                limit = any()
+            )
+        } returns Result.success(
             GiftsPage(gifts = emptyList())
         )
         repository.listForContact("c1")
 
         assertTrue(db.cachedGiftDao().getForContact("c1").isEmpty())
-        assertEquals("success", db.cachedGiftDao().getSyncState(CacheSurfaces.GIFTS)?.lastResult)
-        assertEquals(0, db.cachedGiftDao().getSyncState(CacheSurfaces.GIFTS)?.rowCount)
+        assertEquals(
+            "success",
+            db.cachedGiftDao().getSyncState(
+                CacheSurfaces.GIFTS,
+                CacheScopes.entity("c1")
+            )?.lastResult
+        )
+        assertEquals(
+            0,
+            db.cachedGiftDao().getSyncState(CacheSurfaces.GIFTS, CacheScopes.entity("c1"))?.rowCount
+        )
     }
 
     // -- PreferenceRepositoryImpl --
@@ -535,5 +614,95 @@ class TimelineEntityRepositoriesTest {
 
         io.mockk.coVerify(exactly = 1) { apiClient.updateLifeEvent("le1", any(), 5) }
         io.mockk.coVerify(exactly = 1) { apiClient.deleteLifeEvent("le1", 5) }
+    }
+
+    // -- #3361 review: gift paging, per-contact freshness and order --
+
+    private fun giftRepository(clock: Clock = fixedClock) =
+        GiftRepositoryImpl(apiClient, db.cachedGiftDao(), clock)
+
+    private fun giftPage(entityId: String, cursor: String?, next: String?, vararg gifts: Gift) {
+        coEvery { apiClient.listGifts(entityId = entityId, cursor = cursor, limit = any()) } returns
+            Result.success(GiftsPage(gifts = gifts.toList(), nextCursor = next))
+    }
+
+    private fun giftsFail(entityId: String, cursor: String? = null) {
+        coEvery { apiClient.listGifts(entityId = entityId, cursor = cursor, limit = any()) } returns
+            Result.failure(ApiError.Network(java.io.IOException("offline")))
+    }
+
+    private fun gift(id: String, entityId: String = "c1", updatedAt: String? = null) =
+        Gift(id = id, entityId = entityId, description = id, updatedAt = updatedAt)
+
+    private suspend fun cachedGiftIds(entityId: String = "c1") =
+        db.cachedGiftDao().getForContact(entityId).map { it.id }.sorted()
+
+    @Test
+    fun `every gift page is fetched and cached`() = runTest {
+        giftPage("c1", null, "p2", gift("g1"))
+        giftPage("c1", "p2", null, gift("g2"))
+
+        val result = giftRepository().listForContact("c1").getOrThrow()
+
+        assertEquals(listOf("g1", "g2"), result.map { it.id })
+        assertEquals(listOf("g1", "g2"), cachedGiftIds())
+    }
+
+    @Test
+    fun `a failed later gift page removes nothing`() = runTest {
+        giftPage("c1", null, null, gift("old"))
+        giftRepository().listForContact("c1")
+        giftPage("c1", null, "p2", gift("g1"))
+        giftsFail("c1", "p2")
+
+        val result = giftRepository().listForContact("c1").getOrThrow()
+
+        assertTrue(result.all { it.servedFromCache })
+        assertEquals(listOf("g1", "old"), cachedGiftIds())
+    }
+
+    @Test
+    fun `a repeating gift cursor removes nothing`() = runTest {
+        giftPage("c1", null, null, gift("old"))
+        giftRepository().listForContact("c1")
+        giftPage("c1", null, "p2", gift("g1"))
+        giftPage("c1", "p2", "p2", gift("g2"))
+
+        giftRepository().listForContact("c1")
+
+        assertEquals(listOf("g1", "g2", "old"), cachedGiftIds())
+    }
+
+    @Test
+    fun `loading one contact's gifts does not refresh another's time`() = runTest {
+        giftPage("c1", null, null, gift("g1"))
+        giftPage("c2", null, null, gift("g2", "c2"))
+        val earlier = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC)
+        giftRepository(earlier).listForContact("c1")
+        giftRepository().listForContact("c2")
+        giftsFail("c1")
+
+        val saved = giftRepository().listForContact("c1").getOrThrow()
+
+        assertEquals("2026-12-01T00:00:00Z", saved.single().lastSyncedAt)
+    }
+
+    @Test
+    fun `offline gifts keep the server order of last update then id descending`() = runTest {
+        giftPage(
+            "c1",
+            null,
+            null,
+            gift("b", updatedAt = "2026-05-01T10:00:00.5Z"),
+            gift("d", updatedAt = "2026-05-01T10:00:00Z"),
+            gift("c", updatedAt = "2026-05-01T10:00:00Z"),
+            gift("a", updatedAt = "2026-04-01T10:00:00Z")
+        )
+        giftRepository().listForContact("c1")
+        giftsFail("c1")
+
+        val saved = giftRepository().listForContact("c1").getOrThrow()
+
+        assertEquals(listOf("b", "d", "c", "a"), saved.map { it.id })
     }
 }

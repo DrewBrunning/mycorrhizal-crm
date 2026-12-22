@@ -2607,13 +2607,15 @@ class ApiClient(
      * [com.mycorrhizal.crm.domain.compat.ServerFeature.OCCASION_EVENT_LIST_ATTENDEES].
      */
     suspend fun listOccasionEvents(
-        includeAttendees: Boolean = false
-    ): Result<OccasionEventsResponse> = if (includeAttendees) {
-        executeGet("$PLACEHOLDER_ORIGIN$OCCASION_EVENTS_PATH?include=attendees") { _, body ->
-            moshi.adapter(OccasionEventsResponse::class.java).fromJson(body)
-        }
-    } else {
-        executeGet("$PLACEHOLDER_ORIGIN$OCCASION_EVENTS_PATH") { _, body ->
+        includeAttendees: Boolean = false,
+        cursor: String? = null,
+        limit: Int? = null
+    ): Result<OccasionEventsResponse> {
+        val urlBuilder = "$PLACEHOLDER_ORIGIN$OCCASION_EVENTS_PATH".toHttpUrl().newBuilder()
+        if (includeAttendees) urlBuilder.addQueryParameter("include", "attendees")
+        cursor?.let { urlBuilder.addQueryParameter("cursor", it) }
+        limit?.let { urlBuilder.addQueryParameter("limit", it.toString()) }
+        return executeGet(urlBuilder.build().toString()) { _, body ->
             moshi.adapter(OccasionEventsResponse::class.java).fromJson(body)
         }
     }

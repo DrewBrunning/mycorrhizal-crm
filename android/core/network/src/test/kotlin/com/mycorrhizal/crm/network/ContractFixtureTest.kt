@@ -228,7 +228,7 @@ class ContractFixtureTest {
 
             assertTrue("expected success, got $result", result.isSuccess)
             val event = result.getOrThrow().occasionEvents.single()
-            val attendee = event.attendees.single()
+            val attendee = event.attendees!!.single()
             assertEquals("a1", attendee.id)
             assertEquals("Alice", attendee.contactName)
             assertEquals(3, attendee.contactId)

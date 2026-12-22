@@ -22,8 +22,12 @@ data class OccasionEvent(
     val notes: String? = null,
     /** Change-feed tombstone marker (T17); only present via `?since=`. */
     val deleted: Boolean = false,
-    /** ADR 0048: present on GET /occasion-events?include=attendees; empty otherwise. */
-    val attendees: List<OccasionEventAttendeeView> = emptyList(),
+    /**
+     * ADR 0048: present on GET /occasion-events?include=attendees. Null means the response had no
+     * `attendees` key (not requested, or a server that ignores the parameter): the roster is
+     * unknown, which is not the same as an empty one.
+     */
+    val attendees: List<OccasionEventAttendeeView>? = null,
     /** ADR 0048: set client-side when served from the offline mirror; never on the wire. */
     @Transient override val servedFromCache: Boolean = false,
     /** ISO-8601 instant of the cached list's last successful sync; set client-side only. */
@@ -89,7 +93,7 @@ data class OccasionEventDetail(
     @Transient val servedFromCache: Boolean = false,
     /** ISO-8601 instant of the last successful sync; set client-side only. */
     @Transient val lastSyncedAt: String? = null,
-    /** ADR 0048: the connected server predated ?include=attendees, so no offline roster exists. */
+    /** ADR 0048: no roster has been loaded for this event, so none can be shown offline. */
     @Transient val attendeesUnavailableOffline: Boolean = false
 )
 

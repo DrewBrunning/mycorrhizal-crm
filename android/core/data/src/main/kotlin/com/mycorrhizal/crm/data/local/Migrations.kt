@@ -237,6 +237,9 @@ val MIGRATION_23_24: Migration = object : Migration(startVersion = 23, endVersio
         connection.execSQL("ALTER TABLE `cached_gifts` ADD COLUMN `lifeEventId` TEXT")
         connection.execSQL("ALTER TABLE `cached_gifts` ADD COLUMN `activityId` INTEGER")
         connection.execSQL(
+            "ALTER TABLE `cached_occasion_events` ADD COLUMN `rosterSyncedAt` TEXT"
+        )
+        connection.execSQL(
             "CREATE TABLE IF NOT EXISTS `cached_occasion_event_attendees` (" +
                 "`id` TEXT NOT NULL, `eventId` TEXT NOT NULL, `entityId` TEXT NOT NULL, " +
                 "`contactId` INTEGER, `contactName` TEXT NOT NULL, `rsvp` TEXT NOT NULL, " +
@@ -251,10 +254,10 @@ val MIGRATION_23_24: Migration = object : Migration(startVersion = 23, endVersio
         )
         connection.execSQL(
             "CREATE TABLE IF NOT EXISTS `cache_sync_state` (" +
-                "`surface` TEXT NOT NULL, `lastSyncedAt` TEXT, `lastAttemptAt` TEXT, " +
-                "`lastResult` TEXT, `rowCount` INTEGER NOT NULL DEFAULT 0, " +
-                "`approxBytes` INTEGER NOT NULL DEFAULT 0, `attendeesSupported` INTEGER, " +
-                "PRIMARY KEY(`surface`))"
+                "`surface` TEXT NOT NULL, `scope` TEXT NOT NULL, `lastSyncedAt` TEXT, " +
+                "`lastAttemptAt` TEXT, `lastResult` TEXT, " +
+                "`rowCount` INTEGER NOT NULL, `approxBytes` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`surface`, `scope`))"
         )
     }
 }

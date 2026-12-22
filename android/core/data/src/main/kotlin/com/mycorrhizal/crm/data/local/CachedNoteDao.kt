@@ -7,7 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 
 @Dao
-abstract class CachedNoteDao {
+abstract class CachedNoteDao : SyncStateAccess {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun upsertAll(notes: List<CachedNote>)
 
@@ -32,14 +32,17 @@ abstract class CachedNoteDao {
     @Query("DELETE FROM cached_notes WHERE id = :id")
     abstract suspend fun deleteById(id: Int)
 
-    @Query("DELETE FROM cached_notes")
-    abstract suspend fun deleteAll()
+    @Query("SELECT id FROM cached_notes")
+    abstract suspend fun getAllIds(): List<Int>
 
-    @Query("DELETE FROM cached_notes WHERE contactId = :contactId")
-    abstract suspend fun deleteForContact(contactId: Int)
+    @Query("SELECT id FROM cached_notes WHERE contactId = :contactId")
+    abstract suspend fun getIdsForContact(contactId: Int): List<Int>
 
-    @Query("DELETE FROM cached_notes WHERE contactId IS NULL")
-    abstract suspend fun deleteUnassigned()
+    @Query("SELECT id FROM cached_notes WHERE contactId IS NULL")
+    abstract suspend fun getUnassignedIds(): List<Int>
+
+    @Query("DELETE FROM cached_notes WHERE id IN (:ids)")
+    abstract suspend fun deleteByIds(ids: List<Int>)
 
     @Query("SELECT COUNT(*) FROM cached_notes WHERE deleted = 0")
     abstract suspend fun count(): Int
@@ -50,28 +53,37 @@ abstract class CachedNoteDao {
     )
     abstract suspend fun approxBytes(): Long
 
-    /** Full-resync replacement in one transaction (ADR 0048). */
+    /**
+     * Full-resync pruning (ADR 0048): once every page of a list has been seen, drop the cached
+     * rows of that list which the server no longer returned.
+     */
     @Transaction
-    open suspend fun replaceAll(notes: List<CachedNote>) {
-        deleteAll()
-        upsertAll(notes)
+    open suspend fun retainAll(ids: Set<Int>) {
+        deleteMissing(getAllIds(), ids)
     }
 
     @Transaction
-    open suspend fun replaceForContact(contactId: Int, notes: List<CachedNote>) {
-        deleteForContact(contactId)
-        upsertAll(notes)
+    open suspend fun retainForContact(contactId: Int, ids: Set<Int>) {
+        deleteMissing(getIdsForContact(contactId), ids)
     }
 
     @Transaction
-    open suspend fun replaceUnassigned(notes: List<CachedNote>) {
-        deleteUnassigned()
-        upsertAll(notes)
+    open suspend fun retainUnassigned(ids: Set<Int>) {
+        deleteMissing(getUnassignedIds(), ids)
+    }
+
+    private suspend fun deleteMissing(cached: List<Int>, keep: Set<Int>) {
+        // Chunked to stay under SQLite's bound-parameter limit.
+        cached.filterNot { it in keep }.chunked(DELETE_CHUNK).forEach { deleteByIds(it) }
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun upsertSyncState(state: CacheSyncState)
+    abstract override suspend fun upsertSyncState(state: CacheSyncState)
 
-    @Query("SELECT * FROM cache_sync_state WHERE surface = :surface")
-    abstract suspend fun getSyncState(surface: String): CacheSyncState?
+    @Query("SELECT * FROM cache_sync_state WHERE surface = :surface AND scope = :scope")
+    abstract override suspend fun getSyncState(surface: String, scope: String): CacheSyncState?
+
+    private companion object {
+        const val DELETE_CHUNK = 500
+    }
 }

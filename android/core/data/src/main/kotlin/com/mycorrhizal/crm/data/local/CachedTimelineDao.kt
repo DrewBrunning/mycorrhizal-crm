@@ -29,7 +29,7 @@ interface CachedLifeEventDao {
 }
 
 @Dao
-abstract class CachedGiftDao {
+abstract class CachedGiftDao : SyncStateAccess {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun upsertAll(items: List<CachedGift>)
 
@@ -66,10 +66,10 @@ abstract class CachedGiftDao {
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun upsertSyncState(state: CacheSyncState)
+    abstract override suspend fun upsertSyncState(state: CacheSyncState)
 
-    @Query("SELECT * FROM cache_sync_state WHERE surface = :surface")
-    abstract suspend fun getSyncState(surface: String): CacheSyncState?
+    @Query("SELECT * FROM cache_sync_state WHERE surface = :surface AND scope = :scope")
+    abstract override suspend fun getSyncState(surface: String, scope: String): CacheSyncState?
 }
 
 @Dao

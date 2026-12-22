@@ -1,7 +1,7 @@
 package com.mycorrhizal.crm.data.repository
 
+import com.mycorrhizal.crm.data.local.CacheScopes
 import com.mycorrhizal.crm.data.local.CacheSurfaces
-import com.mycorrhizal.crm.data.local.CacheSyncState
 import com.mycorrhizal.crm.data.local.CachedConversationAgenda
 import com.mycorrhizal.crm.data.local.CachedConversationAgendaDao
 import com.mycorrhizal.crm.data.local.CachedGift
@@ -23,6 +23,7 @@ import com.mycorrhizal.crm.model.network.LifeEventInput
 import com.mycorrhizal.crm.model.network.Preference
 import com.mycorrhizal.crm.model.network.PreferenceInput
 import com.mycorrhizal.crm.network.ApiClient
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.network.canServeSavedData
 import com.mycorrhizal.crm.network.toApiErrorOrUnknown
 import java.time.Clock
@@ -103,34 +104,66 @@ class GiftRepositoryImpl @Inject constructor(
     )
 
     override suspend fun listForContact(entityId: String): Result<List<Gift>> {
-        val result = apiClient.listGifts(entityId = entityId)
-        val page = result.getOrNull()
-        if (page != null) {
-            dao.replaceForContact(
-                entityId,
-                page.gifts.filterNot { it.deleted == true }.map { it.toCached(entityId) }
+        val scope = CacheScopes.entity(entityId)
+        val gifts = mutableListOf<Gift>()
+        val cursors = mutableSetOf<String>()
+        var cursor: String? = null
+        var failure: Throwable? = null
+        do {
+            val result = apiClient.listGifts(
+                entityId = entityId,
+                cursor = cursor,
+                limit = CRAWL_PAGE_SIZE
             )
-            recordSuccess()
-            return Result.success(page.gifts)
+            val page = result.getOrNull()
+            if (page == null) {
+                failure = result.exceptionOrNull().toApiErrorOrUnknown()
+            } else {
+                gifts += page.gifts
+                cursor = page.nextCursor?.takeIf { it.isNotEmpty() }
+                if (cursor != null && !cursors.add(cursor)) {
+                    failure = ApiError.Unknown(IllegalStateException("repeating page cursor"))
+                }
+            }
+        } while (failure == null && cursor != null)
+
+        val live = gifts.distinctBy { it.id }
+        val cached = live.filterNot { it.deleted == true }.map { it.toCached(entityId) }
+        if (failure == null) {
+            dao.replaceForContact(entityId, cached)
+            dao.recordSuccess(
+                CacheSurfaces.GIFTS,
+                scope,
+                Instant.now(clock),
+                dao.count(),
+                dao.approxBytes()
+            )
+            return Result.success(live)
         }
-        val error = result.exceptionOrNull().toApiErrorOrUnknown()
+        // A crawl that stopped early only adds: nothing is removed from the mirror.
+        if (cached.isNotEmpty()) dao.upsertAll(cached)
+        val error = failure.toApiErrorOrUnknown()
         if (error.canServeSavedData()) {
             val saved = dao.getForContact(entityId)
             if (saved.isNotEmpty()) {
-                val sync = recordAttempt("cached")
+                recordAttempt(scope, "cached")
+                val lastSyncedAt = dao.lastSyncedAt(CacheSurfaces.GIFTS, scope)
                 return Result.success(
-                    saved.map {
-                        it.toGift(
-                            servedFromCache = true,
-                            lastSyncedAt = sync?.lastSyncedAt
-                        )
+                    saved.newestFirst().map {
+                        it.toGift(servedFromCache = true, lastSyncedAt = lastSyncedAt)
                     }
                 )
             }
         }
-        recordAttempt("error")
+        recordAttempt(scope, "error")
         return Result.failure(error)
     }
+
+    /** The server's list order: last update, then id, both descending. */
+    private fun List<CachedGift>.newestFirst(): List<CachedGift> = sortedWith(
+        compareByDescending<CachedGift> { instantOrNull(it.updatedAt) ?: Instant.MIN }
+            .thenByDescending { it.id }
+    )
 
     override suspend fun create(input: GiftInput): Result<Gift> {
         val result = apiClient.createGift(input)
@@ -150,30 +183,15 @@ class GiftRepositoryImpl @Inject constructor(
         return result
     }
 
-    private suspend fun recordSuccess() {
-        val now = Instant.now(clock).toString()
-        val existing = dao.getSyncState(CacheSurfaces.GIFTS)
-        dao.upsertSyncState(
-            (existing ?: CacheSyncState(surface = CacheSurfaces.GIFTS)).copy(
-                lastSyncedAt = now,
-                lastAttemptAt = now,
-                lastResult = "success",
-                rowCount = dao.count(),
-                approxBytes = dao.approxBytes()
-            )
+    private suspend fun recordAttempt(scope: String, result: String) {
+        dao.recordAttempt(
+            CacheSurfaces.GIFTS,
+            scope,
+            result,
+            Instant.now(clock),
+            dao.count(),
+            dao.approxBytes()
         )
-    }
-
-    private suspend fun recordAttempt(result: String): CacheSyncState? {
-        val existing = dao.getSyncState(CacheSurfaces.GIFTS)
-        val updated = (existing ?: CacheSyncState(surface = CacheSurfaces.GIFTS)).copy(
-            lastAttemptAt = Instant.now(clock).toString(),
-            lastResult = result,
-            rowCount = dao.count(),
-            approxBytes = dao.approxBytes()
-        )
-        dao.upsertSyncState(updated)
-        return existing
     }
 
     private fun Gift.toCached(entityId: String): CachedGift = CachedGift(
