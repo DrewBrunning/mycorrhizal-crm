@@ -1,10 +1,12 @@
 package schemafixture
 
 import (
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"mycorrhizal/database"
 	"mycorrhizal/internal/canonicalfixture"
@@ -93,6 +95,88 @@ func TestTransplantDataToVersionCopiesDataIntoHistoricalSchema(t *testing.T) {
 	assert.Contains(t, lifeEventCols, "date", "life_events.date predates the floor and must be copied")
 	assert.NotContains(t, lifeEventCols, "end_date", "life_events.end_date was added after the floor and must be absent")
 	assert.NotContains(t, tableColumnsOf(t, out, "preferences"), "level", "preferences.level was added after the floor and must be absent")
+}
+
+// TestTransplantDataToVersionPreservesSQLValueTypes is the value-level
+// counterpart to TestLiteralCoversEverySQLValueType: it inserts rows carrying
+// the SQLite value classes through a real current-schema database, transplants
+// at the floor version, and reads them back. This pins the literal + copyData
+// + driver interaction, which the string-only unit test cannot.
+func TestTransplantDataToVersionPreservesSQLValueTypes(t *testing.T) {
+	src := populatedSourceDB(t)
+
+	var probeUserID int64
+	require.NoError(t, src.Raw("SELECT id FROM users WHERE username = ?", "transplant-probe").Scan(&probeUserID).Error)
+	require.NotZero(t, probeUserID)
+
+	weirdName := "O'Brien\nsecond line"
+	weirdEmail := "probe'o@example.com"
+	when := time.Date(2026, 9, 1, 10, 22, 45, 123456789, time.UTC)
+	require.NoError(t, src.Exec(`
+		UPDATE users SET username = ?, email = ?, created_at = ? WHERE id = ?`,
+		weirdName, weirdEmail, when, probeUserID).Error)
+
+	// Summed at runtime (constants would be folded exactly): 0.30000000000000004
+	// needs every digit of float64, so lossy formatting of REAL cannot pass.
+	tenth, fifth := 0.1, 0.2
+	confidence := tenth + fifth
+
+	prefID := "probe-preference"
+	prefValue := "it's a\nmulti-line value"
+	require.NoError(t, src.Exec(`
+		INSERT INTO preferences
+			(id, created_at, updated_at, user_id, entity_id, category, key, value, source, confidence, sensitivity, notes)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		prefID, when, when, probeUserID, "entity-probe", "probe", "key", prefValue, "fixture", confidence, "normal", nil).Error)
+
+	blob := []byte{0x00, 0x41, 0x00, 0xff}
+	require.NoError(t, src.Exec(`
+		INSERT INTO data_encryption_keys (key_id, wrapped_dek, created_at)
+		VALUES (?, ?, ?)`, "probe-key", blob, when).Error)
+
+	outPath := filepath.Join(t.TempDir(), "transplanted-types.db")
+	require.NoError(t, TransplantDataToVersion(src, SupportedReleases[0].Version, outPath))
+	out := databaseMustOpen(t, outPath)
+	defer closeFixtureDB(t, out)
+
+	var gotName, gotEmail string
+	var gotUserCreated time.Time
+	var gotDeletedAt sql.NullTime
+	require.NoError(t, out.Raw(`
+		SELECT username, email, created_at, deleted_at FROM users WHERE id = ?`,
+		probeUserID).Row().Scan(&gotName, &gotEmail, &gotUserCreated, &gotDeletedAt))
+	assert.Equal(t, weirdName, gotName, "quotes and newlines must round-trip")
+	assert.Equal(t, weirdEmail, gotEmail)
+	assert.True(t, when.Equal(gotUserCreated), "fractional-second UTC timestamps must round-trip: got %v", gotUserCreated)
+	assert.False(t, gotDeletedAt.Valid, "NULL must round-trip as NULL")
+
+	// The stored TEXT form is load-bearing (see literal), and a driver-parsed
+	// time.Time cannot see it, so read it uncast.
+	var rawUserCreated, rawPrefCreated string
+	require.NoError(t, out.Raw(`SELECT CAST(created_at AS TEXT) FROM users WHERE id = ?`,
+		probeUserID).Row().Scan(&rawUserCreated))
+	require.NoError(t, out.Raw(`SELECT CAST(created_at AS TEXT) FROM preferences WHERE id = ?`,
+		prefID).Row().Scan(&rawPrefCreated))
+	assert.Equal(t, when.Format(time.RFC3339Nano), rawUserCreated, "timestamps must be stored as RFC3339Nano UTC text")
+	assert.Equal(t, when.Format(time.RFC3339Nano), rawPrefCreated, "timestamps must be stored as RFC3339Nano UTC text")
+
+	var gotPrefValue string
+	var gotConfidence float64
+	var gotPrefCreated time.Time
+	var gotNotes sql.NullString
+	require.NoError(t, out.Raw(`
+		SELECT value, confidence, created_at, notes FROM preferences WHERE id = ?`,
+		prefID).Row().Scan(&gotPrefValue, &gotConfidence, &gotPrefCreated, &gotNotes))
+	assert.Equal(t, prefValue, gotPrefValue)
+	assert.Equal(t, confidence, gotConfidence, "REAL values must round-trip at full precision")
+	assert.True(t, when.Equal(gotPrefCreated), "preference timestamp must round-trip: got %v", gotPrefCreated)
+	assert.False(t, gotNotes.Valid, "nullable TEXT must round-trip as NULL")
+
+	var gotBlob []byte
+	sqlDB, err := out.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.QueryRow(`SELECT wrapped_dek FROM data_encryption_keys WHERE key_id = ?`, "probe-key").Scan(&gotBlob))
+	assert.Equal(t, blob, gotBlob, "BLOB values including NUL bytes must round-trip exactly")
 }
 
 // TestTransplantDataToVersionOutputIsSelfContained pins the checkpoint contract
