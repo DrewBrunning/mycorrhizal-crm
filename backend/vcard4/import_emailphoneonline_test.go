@@ -96,9 +96,8 @@ func TestImport_ImppServiceTypeUsername(t *testing.T) {
 	}
 }
 
-// A vCard 4.0 IMPP with VALUE=text carries a handle, not a URI. VALUE is
-// case-insensitive, and the property value is the handle even if a foreign
-// card also supplies a USERNAME parameter.
+// A vCard 4.0 IMPP with VALUE=text plus USERNAME carries a URI in the value
+// and the handle in USERNAME (issue #3941). VALUE is case-insensitive.
 func TestImport_ImppTextValue(t *testing.T) {
 	t.Parallel()
 	for _, valueType := range []string{"text", "TEXT"} {
@@ -109,10 +108,24 @@ func TestImport_ImppTextValue(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, rec.Card.ImppAddresses, 1)
 			require.Equal(t, "Instagram", rec.Card.ImppAddresses[0].Service)
-			require.Equal(t, "alice", rec.Card.ImppAddresses[0].User)
-			require.Empty(t, rec.Card.ImppAddresses[0].URI)
+			require.Equal(t, "other", rec.Card.ImppAddresses[0].User)
+			require.Equal(t, "alice", rec.Card.ImppAddresses[0].URI)
 		})
 	}
+}
+
+// A vCard 4.0 SOCIALPROFILE with VALUE=text plus USERNAME uses the same rule
+// as IMPP: the value is the URI and USERNAME is the handle (issue #3941).
+func TestImport_SocialProfileTextValueWithUsername(t *testing.T) {
+	t.Parallel()
+	raw := []byte("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:social-text\r\nFN:Test\r\n" +
+		"SOCIALPROFILE;VALUE=text;SERVICE-TYPE=Instagram;USERNAME=alice:foo bar\r\nEND:VCARD\r\n")
+	rec, _, err := Adapter{}.Import(raw)
+	require.NoError(t, err)
+	require.Len(t, rec.Card.SocialProfiles, 1)
+	require.Equal(t, "Instagram", rec.Card.SocialProfiles[0].Service)
+	require.Equal(t, "alice", rec.Card.SocialProfiles[0].User)
+	require.Equal(t, "foo bar", rec.Card.SocialProfiles[0].URI)
 }
 
 func TestImport_SocialProfile(t *testing.T) {

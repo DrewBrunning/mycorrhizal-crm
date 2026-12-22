@@ -306,3 +306,100 @@ func TestExport_OnlineServiceBothEmptyNotExportedNoDiag(t *testing.T) {
 		t.Fatalf("empty rows must not warn: %+v", got)
 	}
 }
+
+func TestExport_SchemelessURLWithoutUsernameBecomesHTTPSV4(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{ID: "li-1", Service: "LinkedIn", URI: "linkedin.com/in/alice"}},
+	}}
+	out, diags := exportV4(t, rec)
+	if got := linkUnresolvedDiags(diags); len(got) != 0 {
+		t.Fatalf("scheme-less URL must not warn: %+v", got)
+	}
+	card := decodeV4Card(t, out)
+	social := card[PropSocialprofile]
+	if len(social) != 1 || social[0].Value != "https://linkedin.com/in/alice" {
+		t.Fatalf("SOCIALPROFILE = %+v, want https://linkedin.com/in/alice\n%s", social, out)
+	}
+	if got := paramValue(social[0], ParamUsername); got != "" {
+		t.Errorf("USERNAME = %q, want empty", got)
+	}
+}
+
+func TestRoundTrip_SchemelessURLWithUsernamePreservesURIAndUserV4(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{Service: "Facebook", URI: "facebook.com/alice", User: "alice"}},
+	}}
+	out, diags := exportV4(t, rec)
+	if got := linkUnresolvedDiags(diags); len(got) != 0 {
+		t.Fatalf("scheme-less URL must not warn: %+v", got)
+	}
+	roundTripped, _, err := Adapter{}.Import(out)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if len(roundTripped.Card.SocialProfiles) != 1 {
+		t.Fatalf("SocialProfiles = %+v, want 1\n%s", roundTripped.Card.SocialProfiles, out)
+	}
+	got := roundTripped.Card.SocialProfiles[0]
+	if got.URI != "https://facebook.com/alice" || got.User != "alice" || got.Service != "Facebook" {
+		t.Errorf("row = %+v, want URI https://facebook.com/alice user alice service Facebook", got)
+	}
+}
+
+func TestRoundTrip_UnresolvableURIWithUsernameKeepsBothV4(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{Service: "Instagram", URI: "foo bar", User: "alice"}},
+	}}
+	out, diags := exportV4(t, rec)
+	card := decodeV4Card(t, out)
+	social := card[PropSocialprofile]
+	if len(social) != 1 || social[0].Value != "foo bar" {
+		t.Fatalf("SOCIALPROFILE = %+v, want foo bar\n%s", social, out)
+	}
+	if paramValue(social[0], ParamValue) != "text" || paramValue(social[0], ParamUsername) != "alice" {
+		t.Errorf("params = %v, want VALUE=text USERNAME=alice", social[0].Params)
+	}
+	gotDiags := linkUnresolvedDiags(diags)
+	if len(gotDiags) != 1 {
+		t.Fatalf("warnings = %+v, want one", gotDiags)
+	}
+	wantMsg := `Instagram "foo bar" has no usable link template; exported as plain text, other apps may ignore it`
+	if gotDiags[0].Message != wantMsg {
+		t.Errorf("message = %q, want %q", gotDiags[0].Message, wantMsg)
+	}
+	roundTripped, _, err := Adapter{}.Import(out)
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if len(roundTripped.Card.SocialProfiles) != 1 {
+		t.Fatalf("SocialProfiles = %+v, want 1", roundTripped.Card.SocialProfiles)
+	}
+	got := roundTripped.Card.SocialProfiles[0]
+	if got.URI != "foo bar" || got.User != "alice" || got.Service != "Instagram" {
+		t.Errorf("row = %+v, want URI foo bar user alice service Instagram", got)
+	}
+}
+
+func TestExport_BlockedSchemeWithUsernameNeverLeaksURIV4(t *testing.T) {
+	t.Parallel()
+	for _, service := range []string{"Instagram", "Unknown"} {
+		t.Run(service, func(t *testing.T) {
+			rec := &contactmodel.Record{Card: contactmodel.Card{
+				SocialProfiles: []contactmodel.OnlineService{{
+					Service: service, URI: "javascript:alert(1)", User: "alice",
+				}},
+			}}
+			out, diags := exportV4(t, rec)
+			combined := string(out)
+			for _, d := range diags {
+				combined += "\n" + d.Message
+			}
+			if strings.Contains(strings.ToLower(combined), "javascript") || strings.Contains(combined, "alert(1)") {
+				t.Fatalf("blocked-scheme URI leaked into output or diagnostics:\n%s\ndiags=%+v", out, diags)
+			}
+		})
+	}
+}

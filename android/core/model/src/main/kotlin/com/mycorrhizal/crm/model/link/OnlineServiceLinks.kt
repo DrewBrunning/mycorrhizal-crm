@@ -72,20 +72,30 @@ object OnlineServiceLinks {
 
     /**
      * Resolve [service] to a safe absolute URL, or null. A safe absolute `uri`
-     * wins unchanged; a disallowed scheme in `uri` rejects the row. Otherwise
-     * the handle comes from the non-blank `user`, falling back to a bare
-     * (non-absolute) `uri`, and is substituted into the matched type's
-     * `{value}` template (URL-encoded like JS `encodeURIComponent`). A handle
-     * typed with a leading `@` loses it when the template supplies `@{value}`
-     * or when the handle has no `:` (Element/Matrix IDs keep their leading `@`).
+     * wins unchanged; a disallowed scheme in `uri` rejects the row; a
+     * scheme-less URL `uri` becomes https://<trimmed uri> and wins even when
+     * `user` is set. Otherwise the handle comes from the non-blank `user`,
+     * falling back to a bare (non-absolute) `uri` only when `user` is blank,
+     * and is substituted into the matched type's `{value}` template
+     * (URL-encoded like JS `encodeURIComponent`). A non-blank `uri` that is not
+     * a scheme-less URL does not fall back to `user`. A handle typed with a
+     * leading `@` loses it when the template supplies `@{value}` or when the
+     * handle has no `:` (Element/Matrix IDs keep their leading `@`).
      */
     fun resolve(service: OnlineService, types: List<LinkFieldType>): String? {
         val uri = service.uri
         if (isAbsoluteSafeUri(uri)) return uri
         if (hasDisallowedScheme(uri)) return null
 
+        val trimmedUri = uri?.trim().orEmpty()
+        if (isSchemelessUrl(trimmedUri)) {
+            val candidate = "https://$trimmedUri"
+            return if (isAbsoluteSafeUri(candidate)) candidate else null
+        }
+        if (trimmedUri.isNotEmpty() && !service.user.isNullOrBlank()) return null
+
         var handle = service.user?.trim().orEmpty()
-        if (handle.isEmpty()) handle = uri?.trim().orEmpty()
+        if (handle.isEmpty()) handle = trimmedUri
         if (handle.isEmpty()) return null
 
         val matched = findType(types, service.service) ?: return null

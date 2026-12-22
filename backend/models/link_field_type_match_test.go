@@ -152,6 +152,45 @@ func TestApplyLinkTypesToVCardRecordBareURIBecomesHandleAndURL(t *testing.T) {
 	assert.Equal(t, "@alice", got.User, "bare uri handle is preserved as USERNAME/X-USERNAME")
 }
 
+func TestApplyLinkTypesToVCardRecordNormalizesSchemelessURLs(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{
+			{Service: "LinkedIn", URI: "linkedin.com/in/alice"},
+			{Service: "Facebook", URI: "facebook.com/alice", User: "alice"},
+		},
+	}}
+	ApplyLinkTypesToVCardRecord(rec, LinkFieldTypeDefaults)
+	require.Len(t, rec.Card.SocialProfiles, 2)
+	first := rec.Card.SocialProfiles[0]
+	assert.Equal(t, "https://linkedin.com/in/alice", first.URI)
+	assert.Empty(t, first.User, "a scheme-less URL leaves the username unchanged")
+	second := rec.Card.SocialProfiles[1]
+	assert.Equal(t, "https://facebook.com/alice", second.URI)
+	assert.Equal(t, "alice", second.User)
+}
+
+func TestApplyLinkTypesToVCardRecordLeavesUnresolvableURIWithUserUntouched(t *testing.T) {
+	t.Parallel()
+	rec := &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{{Service: "Instagram", URI: "foo bar", User: "alice"}},
+	}}
+	ApplyLinkTypesToVCardRecord(rec, LinkFieldTypeDefaults)
+	require.Len(t, rec.Card.SocialProfiles, 1)
+	got := rec.Card.SocialProfiles[0]
+	assert.Equal(t, "foo bar", got.URI)
+	assert.Equal(t, "alice", got.User)
+}
+
+func TestResolveOnlineServiceURLNonSchemelessURIWithUserIsUnresolved(t *testing.T) {
+	t.Parallel()
+	got, ok := ResolveOnlineServiceURL(contactmodel.OnlineService{
+		Service: "Instagram", URI: "foo bar", User: "alice",
+	}, LinkFieldTypeDefaults)
+	assert.False(t, ok, "resolved %q, want no URL", got)
+	assert.Empty(t, got)
+}
+
 func TestApplyLinkTypesToVCardRecordLeavesUnresolvableRowsUntouched(t *testing.T) {
 	t.Parallel()
 	rec := &contactmodel.Record{Card: contactmodel.Card{

@@ -840,6 +840,16 @@ func prepareV3OnlineService(os contactmodel.OnlineService, diags *[]contactmodel
 		// the X-USERNAME companion stays distinguishable from the handle.
 		return os.URI, os.User, true
 	}
+	if strings.TrimSpace(os.URI) != "" && !onlineurl.HasDisallowedScheme(os.URI) && strings.TrimSpace(os.User) != "" {
+		// An unresolvable URI with a username still carries both: emit the URI
+		// as the value and the handle as its X-USERNAME companion (#3941).
+		*diags = append(*diags, contactmodel.Diagnostic{
+			Severity: "warn", Concept: "onlineservice.link-unresolved",
+			Message: fmt.Sprintf(`%s "%s" has no usable link template; exported as plain text, other apps may ignore it`,
+				onlineServiceLabel3(os.Service), os.URI),
+		})
+		return os.URI, os.User, true
+	}
 	value = os.User
 	if value == "" {
 		value = os.URI
