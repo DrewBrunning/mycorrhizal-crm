@@ -97,11 +97,19 @@ class OnlineServiceLinksTest {
     }
 
     @Test
-    fun `resolve prefers a non-blank user handle over a bare uri handle`() {
+    fun `resolve uses a non-blank user handle when uri is blank`() {
+        val types = listOf(type("Instagram", "https://instagram.com/{value}"))
+        val row = OnlineService(service = "Instagram", user = "bob", uri = "")
+
+        assertEquals("https://instagram.com/bob", OnlineServiceLinks.resolve(row, types))
+    }
+
+    @Test
+    fun `resolve returns null when user is set and uri is not a scheme-less URL`() {
         val types = listOf(type("Instagram", "https://instagram.com/{value}"))
         val row = OnlineService(service = "Instagram", user = "bob", uri = "alice")
 
-        assertEquals("https://instagram.com/bob", OnlineServiceLinks.resolve(row, types))
+        assertNull(OnlineServiceLinks.resolve(row, types))
     }
 
     @Test
@@ -201,5 +209,25 @@ class OnlineServiceLinksTest {
         assertFalse(OnlineServiceLinks.isSchemelessUrl("example.com/"))
         assertFalse(OnlineServiceLinks.isSchemelessUrl("@example.com/a"))
         assertFalse(OnlineServiceLinks.isSchemelessUrl("example.com/a b"))
+    }
+
+    @Test
+    fun `resolve normalizes a scheme-less uri even when a user is set`() {
+        val types = emptyList<LinkFieldType>()
+        val row = OnlineService(
+            service = "Facebook",
+            user = "alice",
+            uri = "  facebook.com/alice  "
+        )
+
+        assertEquals("https://facebook.com/alice", OnlineServiceLinks.resolve(row, types))
+    }
+
+    @Test
+    fun `resolve rejects a scheme-less uri that fails URI parsing`() {
+        val types = emptyList<LinkFieldType>()
+        val row = OnlineService(service = "Facebook", user = "", uri = "example.com/a%zz")
+
+        assertNull(OnlineServiceLinks.resolve(row, types))
     }
 }

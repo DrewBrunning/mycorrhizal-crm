@@ -578,7 +578,7 @@
     "com/mycorrhizal/crm/feature/users/UsersViewModel.kt": 95.94,
     "com/mycorrhizal/crm/model/AppVersion.kt": 94.54,
     "com/mycorrhizal/crm/model/MoshiProvider.kt": 100,
-    "com/mycorrhizal/crm/model/link/OnlineServiceLinks.kt": 96.39,
+    "com/mycorrhizal/crm/model/link/OnlineServiceLinks.kt": 96.52,
     "com/mycorrhizal/crm/model/network/Activity.kt": 86.56,
     "com/mycorrhizal/crm/model/network/ActivityInputAdapterFactory.kt": 83.96,
     "com/mycorrhizal/crm/model/network/Attachment.kt": 72.22,

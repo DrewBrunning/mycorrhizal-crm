@@ -23,6 +23,7 @@ import { CONTEXT_OPTIONS } from '../contactFields';
 import { useRowKeys } from '../hooks/useRowKeys';
 import { resolveLinkFieldTypeIcon } from '../linkFieldTypeIcons';
 import {
+  isSchemelessUrl,
   looksLikeAbsoluteUri,
   matchLinkFieldType,
   resolveOnlineServiceLink,
@@ -84,7 +85,8 @@ export default function OnlineServiceEditor({
           const types = linkFieldTypes ?? [];
           const resolvedHref = resolveOnlineServiceLink(row, types);
           const matched = matchLinkFieldType(row.service, types);
-          const uriIsBareHandle = row.uri.trim() !== '' && !looksLikeAbsoluteUri(row.uri);
+          const uriIsBareHandle =
+            row.uri.trim() !== '' && !looksLikeAbsoluteUri(row.uri) && !isSchemelessUrl(row.uri);
           const uriHelperText = uriIsBareHandle
             ? matched?.protocol?.includes('{value}')
               ? t('contacts.onlineServices.uriTreatedAsHandle', { service: matched.name })

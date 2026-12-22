@@ -916,7 +916,12 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 			Contexts: ctx, Pref: prefOf(f),
 		}
 		if strings.EqualFold(paramValue(f, ParamValue), "text") {
-			os.User = f.Value
+			if user != "" {
+				os.URI = f.Value
+				os.User = user
+			} else {
+				os.User = f.Value
+			}
 		} else {
 			os.URI = f.Value
 			os.User = user
@@ -931,7 +936,12 @@ func importOnlineServices(card vcard.Card, rec *contactmodel.Record) {
 			Service: service,
 		}
 		if strings.EqualFold(paramValue(f, ParamValue), "text") {
-			os.User = f.Value
+			if user != "" {
+				os.URI = f.Value
+				os.User = user
+			} else {
+				os.User = f.Value
+			}
 		} else {
 			os.URI = f.Value
 			os.User = user
@@ -1018,6 +1028,12 @@ func buildV4OnlineServiceField(os contactmodel.OnlineService, i int, diags *[]co
 		value := os.User
 		if value == "" {
 			value = os.URI
+		}
+		if strings.TrimSpace(os.URI) != "" && !onlineurl.HasDisallowedScheme(os.URI) && strings.TrimSpace(os.User) != "" {
+			// An unresolvable URI with a username still carries both: emit the
+			// URI as the text value and the handle in USERNAME (#3941).
+			value = os.URI
+			setOnlineServiceParam(f, ParamUsername, os.User)
 		}
 		f.Value = value
 		setParam(f, ParamValue, "text")

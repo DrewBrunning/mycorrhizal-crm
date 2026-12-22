@@ -13,6 +13,10 @@ import (
 
 var absoluteSchemeRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 
+// schemelessURLRE matches a dotted host, a slash and a non-empty path. The
+// slash is required so a dotted handle such as alice.bsky.social stays a handle.
+var schemelessURLRE = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}/\S+$`)
+
 var disallowedSchemes = map[string]bool{
 	"javascript": true,
 	"data":       true,
@@ -48,6 +52,22 @@ func HasDisallowedScheme(raw string) bool {
 func IsAbsoluteURI(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
 	return trimmed != "" && absoluteSchemeRE.MatchString(trimmed)
+}
+
+// NormalizeSchemelessURL reports whether raw (trimmed) is a scheme-less URL
+// (a dotted host, slash and non-empty path, e.g. "linkedin.com/in/alice") and
+// returns it prefixed with "https://" when the result is a safe absolute URI.
+// Only a URI is tested this way; a handle is never treated as a URL.
+func NormalizeSchemelessURL(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || !schemelessURLRE.MatchString(trimmed) {
+		return "", false
+	}
+	normalized := "https://" + trimmed
+	if !IsAbsoluteSafeURI(normalized) {
+		return "", false
+	}
+	return normalized, true
 }
 
 // IsAbsoluteSafeURI reports whether raw is a non-empty absolute URI with a
