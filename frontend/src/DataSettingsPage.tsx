@@ -36,11 +36,8 @@ import {
 import { getImportHistory, getImportRun, type ImportRowIssue, type ImportRun } from './api/import';
 import { suggestRelationshipEdges } from './api/relationshipEdges';
 import AppDialog from './components/AppDialog';
-import CalendarSyncSettings from './components/CalendarSyncSettings';
 import ContactAddressSuggestions from './components/ContactAddressSuggestions';
-import ContactFieldSettings from './components/ContactFieldSettings';
-import ContactSyncSettings from './components/ContactSyncSettings';
-import CustomFieldsSettings from './components/CustomFieldsSettings';
+import EntitiesFromContactsSettings from './components/EntitiesFromContactsSettings';
 import ExportFieldPickerDialog from './components/ExportFieldPickerDialog';
 import ImportContactsDialog from './components/ImportContactsDialog';
 import ImportIssuesReport from './components/ImportIssuesReport';
@@ -251,13 +248,8 @@ export default function DataSettingsPage() {
         {t('settings.data.title')}
       </Typography>
 
-      <ContactFieldSettings />
-
-      <CustomFieldsSettings />
-
-      <CalendarSyncSettings />
-
-      <ContactSyncSettings />
+      {/* Issue #2301 (ADR 0043 decision 9): user-triggered helper; scans nothing until opened. */}
+      <EntitiesFromContactsSettings />
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../i18n/config';
 import { getBirthdayFilter, putBirthdayFilter } from '../api/birthdayFilter';
@@ -90,3 +90,57 @@ test('shows a load error', async () => {
   renderCard();
   expect(await screen.findByRole('alert')).toBeInTheDocument();
 });
+
+test('returning to all contacts clears the circle selection', async () => {
+  getMock.mockResolvedValue({ mode: 'include', circle_ids: ['c1'] });
+  putMock.mockResolvedValue({ mode: 'all', circle_ids: [] });
+  renderCard();
+  await screen.findByRole('heading', { name: 'Birthday reminders' });
+
+  fireEvent.mouseDown(screen.getByLabelText('Which birthdays to list'));
+  fireEvent.click(await screen.findByRole('option', { name: 'All contacts' }));
+  expect(screen.queryByLabelText('Included circles')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Save birthday filter' }));
+
+  await waitFor(() => expect(putMock).toHaveBeenCalledWith({ mode: 'all', circle_ids: [] }));
+});
+
+test('adding a circle to a saved selection enables Save', async () => {
+  getMock.mockResolvedValue({ mode: 'include', circle_ids: ['c1'] });
+  renderCard();
+  await screen.findByRole('heading', { name: 'Birthday reminders' });
+  expect(screen.getByRole('button', { name: 'Save birthday filter' })).toBeDisabled();
+
+  fireEvent.change(screen.getByLabelText('Included circles'), { target: { value: 'Family' } });
+  fireEvent.click(await screen.findByRole('option', { name: 'Family' }));
+
+  expect(screen.getByRole('button', { name: 'Save birthday filter' })).toBeEnabled();
+});
+
+// Leaving the page before the load settles must not update the unmounted card.
+test.each(['resolves', 'rejects'] as const)(
+  'a load that %s after unmount is ignored',
+  async (outcome) => {
+    let settle: () => void = () => {};
+    const pending = new Promise<Awaited<ReturnType<typeof getBirthdayFilter>>>(
+      (resolve, reject) => {
+        settle = () =>
+          outcome === 'resolves'
+            ? resolve({ mode: 'all', circle_ids: [] })
+            : reject(new Error('boom'));
+      },
+    );
+    getMock.mockReturnValue(pending);
+    const consoleError = vi.spyOn(console, 'error');
+    const { unmount } = renderCard();
+    unmount();
+
+    await act(async () => {
+      settle();
+      await pending.catch(() => {});
+    });
+
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  },
+);
