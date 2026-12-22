@@ -970,7 +970,7 @@ function AppContent({
                 path="/settings/account"
                 element={
                   <Suspense fallback={<RouteLoadingFallback />}>
-                    <SettingsPage />
+                    <SettingsPage section="account" />
                   </Suspense>
                 }
               />
@@ -978,7 +978,7 @@ function AppContent({
                 path="/settings/appearance"
                 element={
                   <Suspense fallback={<RouteLoadingFallback />}>
-                    <SettingsPage />
+                    <SettingsPage section="appearance" />
                   </Suspense>
                 }
               />
@@ -986,7 +986,7 @@ function AppContent({
                 path="/settings/privacy"
                 element={
                   <Suspense fallback={<RouteLoadingFallback />}>
-                    <SettingsPage />
+                    <SettingsPage section="privacy" />
                   </Suspense>
                 }
               />
@@ -1002,7 +1002,7 @@ function AppContent({
                 path="/settings/tracking"
                 element={
                   <Suspense fallback={<RouteLoadingFallback />}>
-                    <SettingsPage />
+                    <SettingsPage section="tracking" />
                   </Suspense>
                 }
               />
@@ -1010,7 +1010,7 @@ function AppContent({
                 path="/settings/integrations"
                 element={
                   <Suspense fallback={<RouteLoadingFallback />}>
-                    <SettingsPage />
+                    <SettingsPage section="integrations" />
                   </Suspense>
                 }
               />

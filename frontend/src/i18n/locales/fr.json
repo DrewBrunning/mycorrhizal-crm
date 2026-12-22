@@ -4963,8 +4963,8 @@
       "pet": "Ajouter un animal"
     },
     "empty": {
-      "organisation": "Aucune organisation pour le moment. Ajoutez-en une ou créez-les depuis vos contacts dans les Paramètres.",
-      "place": "Aucun lieu pour le moment. Ajoutez-en un ou créez-les depuis vos contacts dans les Paramètres.",
+      "organisation": "Aucune organisation pour le moment. Ajoutez-en une ou créez-les depuis vos contacts sous Paramètres → Données.",
+      "place": "Aucun lieu pour le moment. Ajoutez-en un ou créez-les depuis vos contacts sous Paramètres → Données.",
       "pet": "Aucun animal pour le moment."
     },
     "search": "Rechercher par nom",
@@ -5357,7 +5357,7 @@
     "asking": "« {{name}} » demande à se connecter à votre compte.",
     "checkCode": "Vérifiez que ce code correspond à celui affiché sur l’appareil :",
     "access": "Si vous approuvez, il obtiendra cet accès :",
-    "warning": "N'approuvez qu'un appareil que vous avez en main et sur lequel vous venez de lancer la connexion. L'approbation lui donne accès à votre compte jusqu'à ce que vous le révoquiez dans Paramètres > Jetons d'API.",
+    "warning": "N'approuvez qu'un appareil que vous avez en main et sur lequel vous venez de lancer la connexion. L'approbation lui donne accès à votre compte jusqu'à ce que vous le révoquiez dans Paramètres > Compte > Jetons d'API.",
     "currentPassword": "Mot de passe actuel",
     "passwordHelp": "Requis pour approuver. Les comptes qui se connectent uniquement par authentification unique peuvent le laisser vide.",
     "authenticatorCode": "Code d'authentification",

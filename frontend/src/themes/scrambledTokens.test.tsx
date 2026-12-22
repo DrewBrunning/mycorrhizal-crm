@@ -73,7 +73,6 @@ vi.mock('../components/NotificationSettings', () => ({ default: () => null }));
 vi.mock('../components/PaperlessSettings', () => ({ default: () => null }));
 vi.mock('../components/SeafileSettings', () => ({ default: () => null }));
 vi.mock('../components/NextcloudSettings', () => ({ default: () => null }));
-vi.mock('../components/LinkFieldTypesSettings', () => ({ default: () => null }));
 vi.mock('../components/GeoPulseSettings', () => ({ default: () => null }));
 vi.mock('../components/CardDAVSyncScopeSettings', () => ({ default: () => null }));
 vi.mock('../components/SessionsSettings', () => ({ default: () => null }));
@@ -219,11 +218,11 @@ test('the Settings theme picker renders only scrambled-theme colours', () => {
 test('the full Settings page renders only scrambled-theme colours', async () => {
   render(
     <AppThemeProvider>
-      <MemoryRouter initialEntries={['/settings']}>
+      <MemoryRouter initialEntries={['/settings/appearance']}>
         <DateFormatProvider>
           <SnackbarProvider>
             <Routes>
-              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/settings/appearance" element={<SettingsPage section="appearance" />} />
             </Routes>
           </SnackbarProvider>
         </DateFormatProvider>
@@ -231,7 +230,7 @@ test('the full Settings page renders only scrambled-theme colours', async () => 
     </AppThemeProvider>,
   );
 
-  expect(await screen.findByText('Appearance')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Appearance' })).toBeInTheDocument();
   expectNoMycorrhizalColours();
 });
 

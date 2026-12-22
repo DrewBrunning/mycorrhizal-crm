@@ -5,7 +5,7 @@ import { API_BASE_URL, ApiError, apiFetch, getAuthHeaders, parseErrorResponse } 
 // client starts a flow and shows its user a short code; the user enters it on
 // the web approval screen (/device), sees which device is asking, and approves
 // (with re-authentication) or denies it. The native client then receives one
-// ordinary API token, listed and revocable under Settings > API tokens.
+// ordinary API token, listed and revocable under Settings > Account > API tokens.
 
 export interface DeviceAuthPending {
   name: string;
