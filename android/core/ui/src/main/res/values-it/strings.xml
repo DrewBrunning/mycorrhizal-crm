@@ -1189,6 +1189,13 @@
     <string name="settings_about_built">Compilata</string>
     <string name="settings_about_server_version">Versione del server</string>
     <string name="settings_about_server_built">Server compilato</string>
+    <string name="settings_about_offline_data">Salvato per l\'uso offline</string>
+    <string name="settings_about_offline_never">Non ancora caricato del tutto</string>
+    <plurals name="settings_about_offline_count">
+        <item quantity="one">%1$d elemento salvato</item>
+        <item quantity="many">%1$d elementi salvati</item>
+        <item quantity="other">%1$d elementi salvati</item>
+    </plurals>
     <string name="settings_about_copy">Copia i dettagli della build</string>
     <string name="settings_about_licenses">Licenze di terze parti</string>
     <string name="settings_about_feedback">Invia un commento</string>

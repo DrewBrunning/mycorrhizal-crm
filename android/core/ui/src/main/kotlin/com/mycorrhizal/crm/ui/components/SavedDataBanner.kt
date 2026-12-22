@@ -73,7 +73,7 @@ fun SavedDataBanner(
 
 /** "Last updated 2 days ago" (ADR 0048); null when the timestamp cannot be parsed. */
 @Composable
-private fun savedDataLastUpdated(iso: String): String? {
+fun savedDataLastUpdated(iso: String): String? {
     val instant = runCatching { Instant.parse(iso) }.getOrNull() ?: return null
     val syncedDate = instant.atZone(ZoneId.systemDefault()).toLocalDate()
     val days = ChronoUnit.DAYS.between(syncedDate, currentToday).toInt()

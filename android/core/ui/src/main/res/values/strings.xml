@@ -717,6 +717,12 @@
     <string name="settings_about_built">Built</string>
     <string name="settings_about_server_version">Server version</string>
     <string name="settings_about_server_built">Server built</string>
+    <string name="settings_about_offline_data">Saved for offline use</string>
+    <string name="settings_about_offline_never">Not fully loaded yet</string>
+    <plurals name="settings_about_offline_count">
+        <item quantity="one">%1$d saved</item>
+        <item quantity="other">%1$d saved</item>
+    </plurals>
     <string name="settings_about_copy">Copy build details</string>
     <string name="settings_about_licenses">Third-party licences</string>
     <string name="settings_about_feedback">Send feedback</string>

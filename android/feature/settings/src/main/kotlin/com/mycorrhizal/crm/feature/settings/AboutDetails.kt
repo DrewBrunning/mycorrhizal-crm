@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.feature.settings
 
 import com.mycorrhizal.crm.domain.about.AppBuildInfo
+import com.mycorrhizal.crm.domain.repository.OfflineCacheAreaStats
 import com.mycorrhizal.crm.model.network.ServerHealth
 
 /**
@@ -20,7 +21,11 @@ internal object AboutDetails {
         return info.applicationIdSuffix?.let { "$base $it" } ?: base
     }
 
-    fun format(info: AppBuildInfo, server: ServerHealth?): String = buildList {
+    fun format(
+        info: AppBuildInfo,
+        server: ServerHealth?,
+        offlineData: List<OfflineCacheAreaStats> = emptyList()
+    ): String = buildList {
         add("version: ${info.versionName}")
         add("code: ${info.versionCode}")
         add("build: ${buildLabel(info)}")
@@ -32,5 +37,9 @@ internal object AboutDetails {
             )
         }
         server?.buildDate?.takeIf { it.isNotBlank() }?.let { add("server built: $it") }
+        offlineData.forEach {
+            val updated = it.lastSyncedAt ?: "never"
+            add("offline ${it.area.name.lowercase()}: ${it.rowCount} (updated $updated)")
+        }
     }.joinToString("\n")
 }

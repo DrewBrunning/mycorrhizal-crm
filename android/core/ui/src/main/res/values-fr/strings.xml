@@ -1189,6 +1189,13 @@
     <string name="settings_about_built">Compilé</string>
     <string name="settings_about_server_version">Version du serveur</string>
     <string name="settings_about_server_built">Serveur compilé</string>
+    <string name="settings_about_offline_data">Enregistré pour une utilisation hors ligne</string>
+    <string name="settings_about_offline_never">Pas encore entièrement chargé</string>
+    <plurals name="settings_about_offline_count">
+        <item quantity="one">%1$d élément enregistré</item>
+        <item quantity="many">%1$d éléments enregistrés</item>
+        <item quantity="other">%1$d éléments enregistrés</item>
+    </plurals>
     <string name="settings_about_copy">Copier les détails de la version</string>
     <string name="settings_about_licenses">Licences tierces</string>
     <string name="settings_about_feedback">Envoyer des commentaires</string>

@@ -646,6 +646,12 @@
     <string name="settings_about_built">Gebouwd</string>
     <string name="settings_about_server_version">Serverversie</string>
     <string name="settings_about_server_built">Server gebouwd</string>
+    <string name="settings_about_offline_data">Opgeslagen voor offline gebruik</string>
+    <string name="settings_about_offline_never">Nog niet volledig geladen</string>
+    <plurals name="settings_about_offline_count">
+        <item quantity="one">%1$d opgeslagen</item>
+        <item quantity="other">%1$d opgeslagen</item>
+    </plurals>
     <string name="settings_about_copy">Builddetails kopiëren</string>
     <string name="settings_about_licenses">Licenties van derden</string>
     <string name="settings_about_feedback">Feedback sturen</string>

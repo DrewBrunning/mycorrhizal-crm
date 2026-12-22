@@ -1159,6 +1159,12 @@
     <string name="settings_about_built">Erstellt</string>
     <string name="settings_about_server_version">Serverversion</string>
     <string name="settings_about_server_built">Server erstellt am</string>
+    <string name="settings_about_offline_data">Offline gespeichert</string>
+    <string name="settings_about_offline_never">Noch nicht vollständig geladen</string>
+    <plurals name="settings_about_offline_count">
+        <item quantity="one">%1$d gespeichert</item>
+        <item quantity="other">%1$d gespeichert</item>
+    </plurals>
     <string name="settings_about_copy">Build-Details kopieren</string>
     <string name="settings_about_licenses">Lizenzen Dritter</string>
     <string name="settings_about_feedback">Feedback senden</string>

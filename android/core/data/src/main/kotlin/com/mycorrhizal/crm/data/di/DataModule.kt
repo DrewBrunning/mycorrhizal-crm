@@ -72,6 +72,7 @@ import com.mycorrhizal.crm.data.repository.NoteRepositoryImpl
 import com.mycorrhizal.crm.data.repository.NotificationSettingsRepositoryImpl
 import com.mycorrhizal.crm.data.repository.OccasionEventRepositoryImpl
 import com.mycorrhizal.crm.data.repository.OccasionObligationRepositoryImpl
+import com.mycorrhizal.crm.data.repository.OfflineCacheDiagnosticsRepositoryImpl
 import com.mycorrhizal.crm.data.repository.PaperlessRepositoryImpl
 import com.mycorrhizal.crm.data.repository.PasskeyRepositoryImpl
 import com.mycorrhizal.crm.data.repository.PendingInteractionRepositoryImpl
@@ -139,6 +140,7 @@ import com.mycorrhizal.crm.domain.repository.NoteRepository
 import com.mycorrhizal.crm.domain.repository.NotificationSettingsRepository
 import com.mycorrhizal.crm.domain.repository.OccasionEventRepository
 import com.mycorrhizal.crm.domain.repository.OccasionObligationRepository
+import com.mycorrhizal.crm.domain.repository.OfflineCacheDiagnosticsRepository
 import com.mycorrhizal.crm.domain.repository.OutboxOwnership
 import com.mycorrhizal.crm.domain.repository.PaperlessRepository
 import com.mycorrhizal.crm.domain.repository.PasskeyRepository
@@ -616,6 +618,12 @@ abstract class DataBindsModule {
     @Binds
     @Singleton
     abstract fun bindEntityRepository(impl: EntityRepositoryImpl): EntityRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindOfflineCacheDiagnosticsRepository(
+        impl: OfflineCacheDiagnosticsRepositoryImpl
+    ): OfflineCacheDiagnosticsRepository
 
     @Binds
     @Singleton

@@ -17,6 +17,8 @@ import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.domain.repository.OfflineCacheAreaStats
+import com.mycorrhizal.crm.domain.repository.OfflineCacheDiagnosticsRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
@@ -111,6 +113,8 @@ data class SettingsUiState(
     val pendingPermissionRequest: TrackingPermissionRequest? = null,
     /** Issue #721: a tracking-permission denial dialog to render (or null). */
     val permissionDialog: TrackingPermissionDialog? = null,
+    /** ADR 0048: what is saved for offline reads (counts and times only), shown under About. */
+    val offlineData: List<OfflineCacheAreaStats> = emptyList(),
     /** Issue #1420: this build's identity; null hides the About section. */
     val buildInfo: AppBuildInfo? = null,
     /** Issue #1420: the active server's /health, once looked up (null while loading or on failure). */
@@ -149,6 +153,7 @@ class SettingsViewModel @Inject constructor(
     // Issue #1420: the About section — build identity + the server's own /health.
     buildInfo: AppBuildInfo,
     private val serverCompatibility: ServerCompatibilityRepository,
+    private val offlineCacheDiagnostics: OfflineCacheDiagnosticsRepository,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -169,6 +174,11 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(passkeysAvailable = available) }
         }
         refreshPermissionState()
+        // Informational, like the server lookup below: a failure just leaves the section out.
+        viewModelScope.launch {
+            val stats = runCatching { offlineCacheDiagnostics.stats() }.getOrDefault(emptyList())
+            _uiState.update { it.copy(offlineData = stats) }
+        }
         // Issue #1420: informational only — a failing (or throwing) lookup renders
         // a dash and must never block the rest of Settings.
         viewModelScope.launch {
