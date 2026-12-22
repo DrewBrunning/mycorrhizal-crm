@@ -1,0 +1,1 @@
+- **Online-service handles are stored the same way as on the web** ([#3889](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3889)): handles you add on Android go to the username field while links stay links, so they resolve correctly everywhere.

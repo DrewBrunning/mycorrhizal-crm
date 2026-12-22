@@ -55,6 +55,7 @@ import com.mycorrhizal.crm.ui.components.AutofillOutlinedTextField
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.EmailSpec
 import com.mycorrhizal.crm.ui.components.FormScaffold
+import com.mycorrhizal.crm.ui.components.LinkAwareOnlineServiceSpec
 import com.mycorrhizal.crm.ui.components.LinkSpec
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.MultiValueEditor
@@ -422,8 +423,14 @@ fun ContactFormContent(
         // Work drill-down; the hidden form state still round-trips them on save.
 
         // M7 Tier 1: online services. The detail screen resolves handles via `service`
-        // (MobileLinkRegistry) — the editor's spec edits the uri and label only, so a
+        // (MobileLinkRegistry) — the editor's spec edits the value and label, so a
         // loaded row's `service` rides along untouched and the resolved chips keep working.
+        // Issue #3874: IMPP suggests only messaging link types; social/other get the full
+        // registry. Issue #3889: social/other use the registry-aware handle storage spec;
+        // IMPP keeps the original uri-only spec.
+        val linkAwareOnlineServiceSpec = remember(state.linkFieldTypes) {
+            LinkAwareOnlineServiceSpec(state.linkFieldTypes)
+        }
         if (ContactFieldKey.IMPP_ADDRESSES in enabled ||
             ContactFieldKey.SOCIAL_PROFILES in enabled ||
             ContactFieldKey.OTHER_ONLINE_SERVICES in enabled
@@ -435,23 +442,26 @@ fun ContactFormContent(
                 items = state.imppAddresses,
                 spec = OnlineServiceSpec,
                 onChange = onImppChange,
-                label = stringResource(R.string.contact_impps)
+                label = stringResource(R.string.contact_impps),
+                serviceSuggestions = state.serviceSuggestionsMessaging
             )
         }
         if (ContactFieldKey.SOCIAL_PROFILES in enabled) {
             MultiValueEditor(
                 items = state.socialProfiles,
-                spec = OnlineServiceSpec,
+                spec = linkAwareOnlineServiceSpec,
                 onChange = onSocialChange,
-                label = stringResource(R.string.contact_social_profiles)
+                label = stringResource(R.string.contact_social_profiles),
+                serviceSuggestions = state.serviceSuggestionsAll
             )
         }
         if (ContactFieldKey.OTHER_ONLINE_SERVICES in enabled) {
             MultiValueEditor(
                 items = state.otherOnlineServices,
-                spec = OnlineServiceSpec,
+                spec = linkAwareOnlineServiceSpec,
                 onChange = onOtherServicesChange,
-                label = stringResource(R.string.contact_other_online_services)
+                label = stringResource(R.string.contact_other_online_services),
+                serviceSuggestions = state.serviceSuggestionsAll
             )
         }
 

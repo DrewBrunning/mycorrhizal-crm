@@ -5,12 +5,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,15 +24,20 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import com.mycorrhizal.crm.model.network.Email
 import com.mycorrhizal.crm.model.network.GrammaticalGender
+import com.mycorrhizal.crm.model.network.LinkFieldType
+import com.mycorrhizal.crm.model.network.OnlineService
 import com.mycorrhizal.crm.model.network.Phone
 import com.mycorrhizal.crm.ui.components.AutofillOutlinedTextField
 import com.mycorrhizal.crm.ui.components.EmailSpec
 import com.mycorrhizal.crm.ui.components.GrammaticalGenderSpec
+import com.mycorrhizal.crm.ui.components.LinkAwareOnlineServiceSpec
 import com.mycorrhizal.crm.ui.components.MultiValueEditor
+import com.mycorrhizal.crm.ui.components.OnlineServiceSpec
 import com.mycorrhizal.crm.ui.components.PhoneSpec
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -390,5 +400,427 @@ class MultiValueEditorTest {
         composeTestRule.onAllNodesWithText(
             "Doesn't look like an email address. Please check it."
         ).assertCountEquals(0)
+    }
+
+    // --- Issue #3874: service suggestions -----------------------------------
+
+    @Test
+    fun `service suggestions filter as the user types and choosing one stores its exact name`() {
+        var items by mutableStateOf(listOf(OnlineService(service = "")))
+        val serviceChanges = mutableListOf<String>()
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = OnlineServiceSpec,
+                    onChange = {
+                        items = it
+                        serviceChanges += it.single().service.orEmpty()
+                    },
+                    label = "Social profiles",
+                    serviceSuggestions = listOf("Signal", "Instagram")
+                )
+            }
+        }
+        val serviceField = composeTestRule.onNode(hasText("Service") and hasSetTextAction())
+        serviceField.performClick()
+        composeTestRule.onNode(hasText("Signal") and hasClickAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Instagram") and hasClickAction()).assertIsDisplayed()
+
+        serviceField.performTextReplacement("ins")
+        composeTestRule.onNode(hasText("Signal") and hasClickAction()).assertDoesNotExist()
+        composeTestRule.onNode(hasText("Instagram") and hasClickAction()).performClick()
+
+        assertEquals("Instagram", items.single().service)
+        assertEquals("Instagram", serviceChanges.last())
+    }
+
+    @Test
+    fun `service suggestions filter case insensitively`() {
+        var items by mutableStateOf(listOf(OnlineService(service = "")))
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = OnlineServiceSpec,
+                    onChange = { items = it },
+                    label = "Social profiles",
+                    serviceSuggestions = listOf("Signal", "Instagram")
+                )
+            }
+        }
+        val serviceField = composeTestRule.onNode(hasText("Service") and hasSetTextAction())
+        serviceField.performClick()
+        serviceField.performTextReplacement("SIG")
+        composeTestRule.onNode(hasText("Signal") and hasClickAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Instagram") and hasClickAction()).assertDoesNotExist()
+    }
+
+    @Test
+    fun `typing a service not in the suggestions stays free text and is not replaced`() {
+        var items by mutableStateOf(listOf(OnlineService(service = "")))
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = OnlineServiceSpec,
+                    onChange = { items = it },
+                    label = "Social profiles",
+                    serviceSuggestions = listOf("Signal", "Instagram")
+                )
+            }
+        }
+        val serviceField = composeTestRule.onNode(hasText("Service") and hasSetTextAction())
+        serviceField.performClick()
+        serviceField.performTextReplacement("Mastodon")
+        // Moving focus away must not swap the typed service for a suggestion.
+        composeTestRule.onNodeWithContentDescription("Address / URL").performClick()
+
+        assertEquals("Mastodon", items.single().service)
+        composeTestRule.onNode(hasText("Signal") and hasClickAction()).assertDoesNotExist()
+    }
+
+    @Test
+    fun `with no suggestions the service field stays the plain text field`() {
+        var items by mutableStateOf(listOf(OnlineService(service = "Signal", uri = "@dana")))
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = OnlineServiceSpec,
+                    onChange = { items = it },
+                    label = "Social profiles"
+                )
+            }
+        }
+        val serviceField = composeTestRule.onNode(hasText("Service") and hasSetTextAction())
+        serviceField.performClick()
+        composeTestRule.onAllNodesWithText("Signal").assertCountEquals(1)
+        serviceField.performTextReplacement("Telegram")
+        assertEquals("Telegram", items.single().service)
+    }
+
+    @Test
+    fun `specs without a service field ignore suggestions`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = listOf(Email(address = "a@b.c")),
+                    spec = EmailSpec,
+                    onChange = {},
+                    label = "Email",
+                    serviceSuggestions = listOf("Signal", "Instagram")
+                )
+            }
+        }
+        composeTestRule.onAllNodesWithText("Service").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Signal").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Instagram").assertCountEquals(0)
+    }
+
+    @Test
+    fun `an open service suggestions menu is screen-reader accessible`() {
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = listOf(OnlineService(service = "")),
+                    spec = OnlineServiceSpec,
+                    onChange = {},
+                    label = "Social profiles",
+                    serviceSuggestions = listOf("Signal", "Instagram")
+                )
+            }
+        }
+        composeTestRule.onNode(hasText("Service") and hasSetTextAction()).performClick()
+        composeTestRule.onNode(hasText("Service") and hasSetTextAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Signal") and hasClickAction()).assertIsDisplayed()
+        composeTestRule.onNode(hasText("Instagram") and hasClickAction()).assertIsDisplayed()
+
+        // Every interactive node in the open field + menu has an accessible name.
+        val unlabelled = composeTestRule.onAllNodes(hasClickAction())
+            .fetchSemanticsNodes()
+            .filter { node ->
+                val hasText = node.config.getOrNull(SemanticsProperties.Text)
+                    ?.any { it.text.isNotBlank() } == true
+                val hasDescription = node.config
+                    .getOrNull(SemanticsProperties.ContentDescription)
+                    ?.any { it.isNotBlank() } == true
+                !hasText && !hasDescription
+            }
+        assertTrue("unlabelled interactive nodes: $unlabelled", unlabelled.isEmpty())
+    }
+
+    @Test
+    fun `typing over a url character by character keeps the stored username`() {
+        val types = listOf(
+            LinkFieldType(
+                id = "x",
+                name = "X/Twitter",
+                protocol = "https://x.com/{value}",
+                category = "social",
+                position = 11
+            )
+        )
+        var items by mutableStateOf(
+            listOf(
+                OnlineService(
+                    service = "X/Twitter",
+                    uri = "https://x.com/alice",
+                    user = "alice"
+                )
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = LinkAwareOnlineServiceSpec(types),
+                    onChange = { items = it },
+                    label = "Social profiles"
+                )
+            }
+        }
+        val typed = "https://x.com/bob"
+        for (end in 1..typed.length) {
+            composeTestRule.onNodeWithContentDescription("Handle or URL")
+                .performTextReplacement(typed.substring(0, end))
+        }
+        assertEquals(
+            OnlineService(service = "X/Twitter", uri = typed, user = "alice"),
+            items.single()
+        )
+
+        composeTestRule.onNodeWithContentDescription("Handle or URL").performTextReplacement("")
+        assertEquals(
+            OnlineService(service = "X/Twitter", uri = null, user = null),
+            items.single()
+        )
+    }
+
+    @Test
+    fun `changing service suggestions keeps the focused service field and its text`() {
+        var items by mutableStateOf(listOf(OnlineService(service = "Sign", uri = "alice")))
+        var suggestions by mutableStateOf(emptyList<String>())
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = OnlineServiceSpec,
+                    onChange = { items = it },
+                    label = "Social profiles",
+                    serviceSuggestions = suggestions
+                )
+            }
+        }
+        val serviceField = composeTestRule.onNode(hasText("Service") and hasSetTextAction())
+        serviceField.performClick()
+        serviceField.assertIsFocused()
+
+        composeTestRule.runOnIdle { suggestions = listOf("Signal", "Instagram") }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(hasText("Service") and hasSetTextAction())
+            .assertIsFocused()
+        assertEquals("Sign", items.single().service)
+    }
+
+    @Test
+    fun `typing a partly matching service name does not move a legacy handle`() {
+        val types = listOf(
+            LinkFieldType(
+                id = "x",
+                name = "X/Twitter",
+                protocol = "https://x.com/{value}",
+                category = "social",
+                position = 11
+            )
+        )
+        var items by mutableStateOf(listOf(OnlineService(uri = "alice")))
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = LinkAwareOnlineServiceSpec(types),
+                    onChange = { items = it },
+                    label = "Social profiles"
+                )
+            }
+        }
+        val serviceField = composeTestRule.onNode(hasText("Service") and hasSetTextAction())
+        for (prefix in listOf("X", "Xi", "Xin", "Xing")) {
+            serviceField.performTextReplacement(prefix)
+        }
+
+        assertEquals(
+            OnlineService(service = "Xing", uri = "alice"),
+            items.single()
+        )
+    }
+
+    @Test
+    fun `deleting a row then typing edits the next row instead of resurrecting the deleted one`() {
+        var items by mutableStateOf(
+            listOf(
+                Email(id = "a", address = "a@x.y"),
+                Email(id = "b", address = "b@x.y"),
+                Email(id = "c", address = "c@x.y")
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = EmailSpec,
+                    onChange = { items = it },
+                    label = "Email"
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("b@x.y").performClick()
+        composeTestRule.onNodeWithContentDescription("Remove email 2").performClick()
+        composeTestRule.onNodeWithText("c@x.y").performTextReplacement("c2@x.y")
+
+        assertEquals(listOf("a", "c"), items.map { it.id })
+        assertEquals("c2@x.y", items[1].address)
+    }
+
+    @Test
+    fun `deleting a row then typing in the service field edits the next row`() {
+        var items by mutableStateOf(
+            listOf(
+                OnlineService(id = "s1", service = "A"),
+                OnlineService(id = "s2", service = "B"),
+                OnlineService(id = "s3", service = "C")
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = OnlineServiceSpec,
+                    onChange = { items = it },
+                    label = "Social profiles"
+                )
+            }
+        }
+        composeTestRule.onAllNodesWithText("B")[0].performClick()
+        composeTestRule.onNodeWithContentDescription("Remove online service 2").performClick()
+        composeTestRule.onAllNodesWithText("C")[0].performTextReplacement("C2")
+
+        assertEquals(listOf("s1", "s3"), items.map { it.id })
+        assertEquals("C2", items[1].service)
+    }
+
+    @Test
+    fun `typing after toggling preferred keeps the preferred flag`() {
+        var items by mutableStateOf(listOf(Email(id = "e1", address = "a@b.c")))
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = EmailSpec,
+                    onChange = { items = it },
+                    label = "Email"
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("a@b.c").performClick()
+        composeTestRule.onNodeWithText("a@b.c").performTextReplacement("a@b.co")
+        composeTestRule.onNodeWithText("Preferred").performClick()
+        composeTestRule.onNodeWithText("a@b.co").performTextReplacement("a@b.com")
+
+        assertEquals(1, items.single().pref)
+        assertEquals("a@b.com", items.single().address)
+    }
+
+    @Test
+    fun `clearing a url and typing a new one in the same edit keeps the username`() {
+        val types = listOf(
+            LinkFieldType(
+                id = "x",
+                name = "X/Twitter",
+                protocol = "https://x.com/{value}",
+                category = "social",
+                position = 11
+            )
+        )
+        var items by mutableStateOf(
+            listOf(
+                OnlineService(
+                    service = "X/Twitter",
+                    uri = "https://x.com/alice",
+                    user = "alice"
+                )
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = LinkAwareOnlineServiceSpec(types),
+                    onChange = { items = it },
+                    label = "Social profiles"
+                )
+            }
+        }
+        val valueField = composeTestRule.onNodeWithContentDescription("Handle or URL")
+        valueField.performClick()
+        valueField.performTextReplacement("")
+        valueField.performTextReplacement("https://x.com/bob")
+
+        assertEquals(
+            OnlineService(service = "X/Twitter", uri = "https://x.com/bob", user = "alice"),
+            items.single()
+        )
+    }
+
+    // --- Issue #3889: label per online-service row kind ----------------------
+
+    @Test
+    fun `social and other service rows are labelled handle or url`() {
+        val types = listOf(
+            LinkFieldType(
+                id = "ig",
+                name = "Instagram",
+                protocol = "https://instagram.com/{value}",
+                category = "social",
+                position = 1
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = listOf(OnlineService(service = "Instagram", user = "alice")),
+                    spec = LinkAwareOnlineServiceSpec(types),
+                    onChange = {},
+                    label = "Social profiles"
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Handle or URL").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Handle or URL").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Address / URL").assertCountEquals(0)
+    }
+
+    @Test
+    fun `instant messaging rows keep the address or url label and storage`() {
+        var items by mutableStateOf(listOf(OnlineService(service = "Signal", uri = "")))
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = OnlineServiceSpec,
+                    onChange = { items = it },
+                    label = "Instant messaging",
+                    serviceSuggestions = listOf("Signal")
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Address / URL").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Handle or URL").assertCountEquals(0)
+        composeTestRule.onNodeWithContentDescription("Address / URL")
+            .performTextReplacement("alice")
+        assertEquals("alice", items.single().uri)
+        assertNull(items.single().user)
     }
 }

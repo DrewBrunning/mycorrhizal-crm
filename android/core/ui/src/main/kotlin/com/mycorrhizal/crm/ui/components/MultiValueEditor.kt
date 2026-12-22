@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,16 +32,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.mycorrhizal.crm.model.link.OnlineServiceLinks
 import com.mycorrhizal.crm.model.network.Anniversary
 import com.mycorrhizal.crm.model.network.AnniversaryDate
 import com.mycorrhizal.crm.model.network.Email
 import com.mycorrhizal.crm.model.network.GrammaticalGender
 import com.mycorrhizal.crm.model.network.LanguagePref
+import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.OnlineService
 import com.mycorrhizal.crm.model.network.PartialDate
 import com.mycorrhizal.crm.model.network.PersonalInfo
@@ -147,6 +151,14 @@ interface MultiValueSpec<T> {
     fun value(item: T): String
     fun withValue(item: T, value: String): T // MUST be item.copy(...)
 
+    /**
+     * Applies a value edit to the current [item] (so changes made elsewhere in
+     * the row — preferred, type, … — survive), using [editBase] (the row when
+     * this field's edit began) only for edit-session decisions. Specs whose
+     * rule needs no edit-start context keep the default delegation.
+     */
+    fun withValue(item: T, value: String, editBase: T): T = withValue(item, value)
+
     /** Maps to `contexts[0]` (or `features[0]` fallback for phones), or `kind`. */
     fun type(item: T): String?
     fun withType(item: T, type: String?): T
@@ -194,6 +206,7 @@ interface MultiValueSpec<T> {
     val supportsService: Boolean get() = false
     fun serviceName(item: T): String = ""
     fun withServiceName(item: T, service: String): T = item
+    fun withServiceName(item: T, service: String, editBase: T): T = withServiceName(item, service)
 
     /**
      * T115: the Android autofill hint for the value field, or null for specs
@@ -293,6 +306,105 @@ object OnlineServiceSpec : MultiValueSpec<OnlineService> {
     override fun withServiceName(item: OnlineService, service: String) = item.copy(
         service = service
     )
+}
+
+/**
+ * Issue #3889: the social-profile / other-online-service editor spec. On the
+ * web, `OnlineService.user` is the canonical home for a handle and `uri` is a
+ * link. The existing [OnlineServiceSpec] stays byte-for-byte as it was for
+ * IMPP rows and its tests; this spec adds the registry-aware storage rules:
+ *
+ *  - read `uri` if it is non-blank, else `user`;
+ *  - a bare handle for a configured service is stored in `user`;
+ *  - an absolute URI, or a scheme-less URL with a path (the #3941 pattern),
+ *    is stored in `uri`; `user` is only cleared when it was the displayed
+ *    source, so a web row carrying both a URL and a username keeps both;
+ *  - a bare handle for an unconfigured service is stored in `uri`, matching
+ *    the old spec's behaviour;
+ *  - picking a service moves a legacy bare handle from `uri` to `user` on
+ *    that edit only; untouched rows are never rewritten.
+ *
+ * The editor judges each field's keystrokes against the row as it was when
+ * editing that field began, so typing over a URL or a partly typed service
+ * name does not apply the storage rule to half-typed text.
+ *
+ * With no configured types (a failed/empty registry load), the storage rules
+ * reduce to the existing [OnlineServiceSpec] behaviour.
+ */
+class LinkAwareOnlineServiceSpec(private val types: List<LinkFieldType>) :
+    MultiValueSpec<OnlineService> {
+    override fun value(item: OnlineService): String = if (types.isEmpty()) {
+        OnlineServiceSpec.value(item)
+    } else {
+        item.uri?.takeIf { it.isNotBlank() } ?: item.user.orEmpty()
+    }
+
+    override fun withValue(item: OnlineService, value: String): OnlineService =
+        withValue(item, value, item)
+
+    override fun withValue(
+        item: OnlineService,
+        value: String,
+        editBase: OnlineService
+    ): OnlineService {
+        if (types.isEmpty()) return OnlineServiceSpec.withValue(item, value)
+        if (value.isBlank()) return item.copy(uri = null, user = null)
+        val displayedWasUser = editBase.uri.isNullOrBlank()
+        val keptUser = if (displayedWasUser) null else editBase.user
+        return when {
+            OnlineServiceLinks.isAbsoluteUri(value) ||
+                OnlineServiceLinks.isSchemelessUrl(value) ->
+                item.copy(uri = value, user = keptUser)
+
+            OnlineServiceLinks.findType(types, item.service) != null ->
+                item.copy(uri = null, user = value)
+
+            else ->
+                item.copy(uri = value, user = keptUser)
+        }
+    }
+
+    override fun withServiceName(item: OnlineService, service: String): OnlineService =
+        withServiceName(item, service, item)
+
+    override fun withServiceName(
+        item: OnlineService,
+        service: String,
+        editBase: OnlineService
+    ): OnlineService {
+        if (types.isEmpty()) return OnlineServiceSpec.withServiceName(item, service)
+        val uri = editBase.uri
+        val legacyBareHandle = !uri.isNullOrBlank() &&
+            editBase.user.isNullOrBlank() &&
+            !OnlineServiceLinks.isAbsoluteUri(uri) &&
+            !OnlineServiceLinks.isSchemelessUrl(uri)
+        return if (legacyBareHandle &&
+            OnlineServiceLinks.findType(types, service) != null
+        ) {
+            item.copy(service = service, user = uri, uri = null)
+        } else {
+            item.copy(service = service, uri = editBase.uri, user = editBase.user)
+        }
+    }
+
+    override fun type(item: OnlineService) = OnlineServiceSpec.type(item)
+    override fun withType(item: OnlineService, type: String?) =
+        OnlineServiceSpec.withType(item, type)
+    override fun pref(item: OnlineService) = OnlineServiceSpec.pref(item)
+    override fun withPref(item: OnlineService, pref: Int?) = OnlineServiceSpec.withPref(item, pref)
+    override fun blank() = OnlineServiceSpec.blank()
+    override val typeOptions = OnlineServiceSpec.typeOptions
+    override val keyboardType = OnlineServiceSpec.keyboardType
+    override val valueLabel = R.string.contact_online_service_handle_or_url
+    override val valueExample = R.string.contact_example_online_service_handle
+    override val valueHint = OnlineServiceSpec.valueHint
+    override val itemLabel = OnlineServiceSpec.itemLabel
+    override val supportsPref = OnlineServiceSpec.supportsPref
+    override val valueMode = OnlineServiceSpec.valueMode
+    override val supportsService = OnlineServiceSpec.supportsService
+    override fun serviceName(item: OnlineService) = OnlineServiceSpec.serviceName(item)
+    override val contentType = OnlineServiceSpec.contentType
+    override val warnsOnMalformedEmail = OnlineServiceSpec.warnsOnMalformedEmail
 }
 
 object LinkSpec : MultiValueSpec<Resource> {
@@ -465,7 +577,8 @@ fun <T> MultiValueEditor(
     spec: MultiValueSpec<T>,
     onChange: (List<T>) -> Unit,
     label: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    serviceSuggestions: List<String> = emptyList()
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Caption in the same mono/primary treatment the contact form's other section
@@ -490,31 +603,17 @@ fun <T> MultiValueEditor(
                 // Issue #1724: a row number only in TalkBack's description, when
                 // there is more than one row to tell apart.
                 showRowNumber = items.size > 1,
-                onValueChange = { value ->
+                onValueChange = { newItem ->
                     onChange(
                         items.mapIndexed { i, it ->
-                            if (i == index) {
-                                spec.withValue(
-                                    it,
-                                    value
-                                )
-                            } else {
-                                it
-                            }
+                            if (i == index) newItem else it
                         }
                     )
                 },
-                onServiceNameChange = { service ->
+                onServiceNameChange = { newItem ->
                     onChange(
                         items.mapIndexed { i, it ->
-                            if (i == index) {
-                                spec.withServiceName(
-                                    it,
-                                    service
-                                )
-                            } else {
-                                it
-                            }
+                            if (i == index) newItem else it
                         }
                     )
                 },
@@ -537,7 +636,8 @@ fun <T> MultiValueEditor(
                 },
                 onRemove = {
                     onChange(items.filterIndexed { i, _ -> i != index })
-                }
+                },
+                serviceSuggestions = serviceSuggestions
             )
         }
         // Issue #1724: visible "Add email" text (web parity) instead of a bare
@@ -557,11 +657,12 @@ private fun <T> MultiValueRow(
     rowNumber: Int,
     canRemove: Boolean,
     showRowNumber: Boolean,
-    onValueChange: (String) -> Unit,
-    onServiceNameChange: (String) -> Unit,
+    onValueChange: (T) -> Unit,
+    onServiceNameChange: (T) -> Unit,
     onTypeChange: (String?) -> Unit,
     onPrefToggle: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    serviceSuggestions: List<String>
 ) {
     val valueLabel = stringResource(spec.valueLabel)
     val valueExample = spec.valueExample?.let { stringResource(it) }
@@ -583,18 +684,76 @@ private fun <T> MultiValueRow(
         } else {
             valueLabel
         }
-    val valueModifier = Modifier.semantics { contentDescription = valueDescription }
+    // Remember the row as it was when each text field gained focus, so a
+    // keystroke-by-keystroke edit is judged against the row the user started
+    // from rather than half-typed intermediate text (review F1/F4). The spec
+    // still applies the edit to the current row so unrelated changes survive
+    // (review R2); a different item at this position drops the stale base
+    // (review R1, e.g. after deleting a row).
+    var valueEditBase by remember { mutableStateOf<T?>(null) }
+    var serviceEditBase by remember { mutableStateOf<T?>(null) }
+    var lastValueResult by remember { mutableStateOf<T?>(null) }
+    var lastServiceResult by remember { mutableStateOf<T?>(null) }
+    LaunchedEffect(item) {
+        if (lastValueResult != item) {
+            valueEditBase = null
+            lastValueResult = null
+        }
+        if (lastServiceResult != item) {
+            serviceEditBase = null
+            lastServiceResult = null
+        }
+    }
+    val valueModifier = Modifier
+        .semantics { contentDescription = valueDescription }
+        .onFocusChanged { state ->
+            if (state.isFocused) {
+                if (valueEditBase == null) valueEditBase = item
+            } else {
+                valueEditBase = null
+                lastValueResult = null
+            }
+        }
+    val editValue: (String) -> Unit = { value ->
+        val base = valueEditBase ?: item
+        valueEditBase = base
+        val result = spec.withValue(item, value, base)
+        lastValueResult = result
+        onValueChange(result)
+    }
+    val editServiceName: (String) -> Unit = { service ->
+        val base = serviceEditBase ?: item
+        serviceEditBase = base
+        val result = spec.withServiceName(item, service, base)
+        lastServiceResult = result
+        onServiceNameChange(result)
+    }
+    val onServiceFocusChanged: (Boolean) -> Unit = { focused ->
+        if (focused) {
+            if (serviceEditBase == null) serviceEditBase = item
+        } else {
+            serviceEditBase = null
+            lastServiceResult = null
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (spec.supportsService) {
             // The service name (e.g. "Signal") is what the detail screen's link-action
             // resolver keys on, so it gets its own field rather than riding the generic
             // value field (issue: a handle alone never resolves to a link action).
-            ThemedOutlinedTextField(
-                value = spec.serviceName(item),
-                onValueChange = onServiceNameChange,
-                label = { Text(stringResource(R.string.contact_online_service_service)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+            val serviceLabel = stringResource(R.string.contact_online_service_service)
+            ServiceSuggestionsField(
+                service = spec.serviceName(item),
+                suggestions = serviceSuggestions,
+                label = serviceLabel,
+                onServiceNameChange = editServiceName,
+                onSuggestionPicked = { suggestion ->
+                    val result = spec.withServiceName(item, suggestion, item)
+                    serviceEditBase = null
+                    lastServiceResult = result
+                    onServiceNameChange(result)
+                },
+                onFocusChanged = onServiceFocusChanged
             )
         }
         Row(
@@ -610,7 +769,7 @@ private fun <T> MultiValueRow(
             if (valueMode != null) {
                 DateField(
                     value = spec.value(item),
-                    onValueChange = onValueChange,
+                    onValueChange = editValue,
                     label = valueLabel,
                     mode = valueMode,
                     allowClear = true,
@@ -619,7 +778,7 @@ private fun <T> MultiValueRow(
             } else if (spec.contentType != null) {
                 AutofillOutlinedTextField(
                     value = spec.value(item),
-                    onValueChange = onValueChange,
+                    onValueChange = editValue,
                     label = valueLabel,
                     contentType = spec.contentType,
                     keyboardOptions = KeyboardOptions(keyboardType = spec.keyboardType),
@@ -630,7 +789,7 @@ private fun <T> MultiValueRow(
             } else {
                 ThemedOutlinedTextField(
                     value = spec.value(item),
-                    onValueChange = onValueChange,
+                    onValueChange = editValue,
                     label = { Text(valueLabel) },
                     placeholder = valueExample?.let { { Text(it) } },
                     supportingText = valueHint?.let { { Text(it) } },
@@ -673,6 +832,61 @@ private fun <T> MultiValueRow(
                     onClick = onPrefToggle,
                     label = { Text(stringResource(R.string.contact_preferred)) },
                     modifier = Modifier.focusRing()
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Issue #3874: the editable service-name field with registry suggestions.
+ * Free text stays valid and reports on every keystroke; the menu narrows to
+ * suggestions whose name contains the typed text case-insensitively (all of
+ * them when blank), and picking one passes the type's exact name. This is the
+ * [CountryField] editable-anchor pattern, with the menu styling from
+ * `LabelledDropdown`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ServiceSuggestionsField(
+    service: String,
+    suggestions: List<String>,
+    label: String,
+    onServiceNameChange: (String) -> Unit,
+    onSuggestionPicked: (String) -> Unit,
+    onFocusChanged: (Boolean) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val query = service.trim()
+    val matches = suggestions.filter { it.contains(query, ignoreCase = true) }
+    ExposedDropdownMenuBox(
+        expanded = expanded && matches.isNotEmpty(),
+        onExpandedChange = { expanded = it }
+    ) {
+        ThemedOutlinedTextField(
+            value = service,
+            onValueChange = {
+                expanded = true
+                onServiceNameChange(it)
+            },
+            label = { Text(label) },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                .onFocusChanged { onFocusChanged(it.isFocused) }
+        )
+        ExposedDropdownMenu(
+            expanded = expanded && matches.isNotEmpty(),
+            onDismissRequest = { expanded = false }
+        ) {
+            matches.forEach { suggestion ->
+                DropdownMenuItem(
+                    text = { Text(suggestion) },
+                    onClick = {
+                        expanded = false
+                        onSuggestionPicked(suggestion)
+                    }
                 )
             }
         }

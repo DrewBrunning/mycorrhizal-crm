@@ -23,6 +23,14 @@ object OnlineServiceLinks {
 
     private val ABSOLUTE_SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
 
+    // Issue #3941: dotted host, a slash and a non-empty path. The slash is
+    // required so a dotted handle such as `alice.bsky.social` stays a handle.
+    private val SCHEMELESS_URL = Regex(
+        """^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?""" +
+            """(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*""" +
+            """\.[A-Za-z]{2,}/\S+$"""
+    )
+
     private const val VALUE_PLACEHOLDER = "{value}"
     private const val AT_VALUE_PLACEHOLDER = "@{value}"
     private const val HEX = "0123456789ABCDEF"
@@ -96,6 +104,18 @@ object OnlineServiceLinks {
 
     /** Safe-URL scheme blocklist shared with the backend `safeurl` validator. */
     fun isSafeUrl(url: String): Boolean = Validators.isValidSafeUrl(url)
+
+    /** True when the trimmed value starts with a URI scheme prefix (`https:`, `mailto:`, …). */
+    fun isAbsoluteUri(raw: String?): Boolean {
+        val trimmed = raw?.trim().orEmpty()
+        return trimmed.isNotEmpty() && ABSOLUTE_SCHEME.containsMatchIn(trimmed)
+    }
+
+    /** Issue #3941: true when the trimmed value is a dotted host with a slash and path. */
+    fun isSchemelessUrl(raw: String?): Boolean {
+        val trimmed = raw?.trim().orEmpty()
+        return trimmed.isNotEmpty() && SCHEMELESS_URL.matches(trimmed)
+    }
 
     private fun normalizeName(value: String): String = value.trim().lowercase().removePrefix("@")
 
