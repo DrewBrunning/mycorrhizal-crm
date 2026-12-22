@@ -62,6 +62,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -611,14 +612,14 @@ class ContactFormViewModel @Inject constructor(
      * #3889) the canonical handle rules. Issue #3874 review F5: seed from the cached
      * registry via [LinkFieldTypeRepository.observe] first, then refresh once with
      * [LinkFieldTypeRepository.list], so a cached type is available before the network
-     * request finishes. A failure or empty list leaves everything empty — the service
-     * field stays plain free text with no error UI.
+     * request finishes. Take only the first cached snapshot: a cache replacement can
+     * briefly emit an empty list between delete and insert (review R5). A failure or
+     * empty list leaves everything empty — the service field stays plain free text
+     * with no error UI.
      */
     private fun loadLinkFieldTypes() {
         viewModelScope.launch {
-            linkFieldTypeRepository.observe().collect { types ->
-                applyLinkFieldTypes(types)
-            }
+            applyLinkFieldTypes(linkFieldTypeRepository.observe().first())
         }
         viewModelScope.launch {
             linkFieldTypeRepository.list().foldApiError(

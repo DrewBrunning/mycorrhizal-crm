@@ -657,6 +657,123 @@ class MultiValueEditorTest {
         )
     }
 
+    @Test
+    fun `deleting a row then typing edits the next row instead of resurrecting the deleted one`() {
+        var items by mutableStateOf(
+            listOf(
+                Email(id = "a", address = "a@x.y"),
+                Email(id = "b", address = "b@x.y"),
+                Email(id = "c", address = "c@x.y")
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = EmailSpec,
+                    onChange = { items = it },
+                    label = "Email"
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("b@x.y").performClick()
+        composeTestRule.onNodeWithContentDescription("Remove email 2").performClick()
+        composeTestRule.onNodeWithText("c@x.y").performTextReplacement("c2@x.y")
+
+        assertEquals(listOf("a", "c"), items.map { it.id })
+        assertEquals("c2@x.y", items[1].address)
+    }
+
+    @Test
+    fun `deleting a row then typing in the service field edits the next row`() {
+        var items by mutableStateOf(
+            listOf(
+                OnlineService(id = "s1", service = "A"),
+                OnlineService(id = "s2", service = "B"),
+                OnlineService(id = "s3", service = "C")
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = OnlineServiceSpec,
+                    onChange = { items = it },
+                    label = "Social profiles"
+                )
+            }
+        }
+        composeTestRule.onAllNodesWithText("B")[0].performClick()
+        composeTestRule.onNodeWithContentDescription("Remove online service 2").performClick()
+        composeTestRule.onAllNodesWithText("C")[0].performTextReplacement("C2")
+
+        assertEquals(listOf("s1", "s3"), items.map { it.id })
+        assertEquals("C2", items[1].service)
+    }
+
+    @Test
+    fun `typing after toggling preferred keeps the preferred flag`() {
+        var items by mutableStateOf(listOf(Email(id = "e1", address = "a@b.c")))
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = EmailSpec,
+                    onChange = { items = it },
+                    label = "Email"
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("a@b.c").performClick()
+        composeTestRule.onNodeWithText("a@b.c").performTextReplacement("a@b.co")
+        composeTestRule.onNodeWithText("Preferred").performClick()
+        composeTestRule.onNodeWithText("a@b.co").performTextReplacement("a@b.com")
+
+        assertEquals(1, items.single().pref)
+        assertEquals("a@b.com", items.single().address)
+    }
+
+    @Test
+    fun `clearing a url and typing a new one in the same edit keeps the username`() {
+        val types = listOf(
+            LinkFieldType(
+                id = "x",
+                name = "X/Twitter",
+                protocol = "https://x.com/{value}",
+                category = "social",
+                position = 11
+            )
+        )
+        var items by mutableStateOf(
+            listOf(
+                OnlineService(
+                    service = "X/Twitter",
+                    uri = "https://x.com/alice",
+                    user = "alice"
+                )
+            )
+        )
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                MultiValueEditor(
+                    items = items,
+                    spec = LinkAwareOnlineServiceSpec(types),
+                    onChange = { items = it },
+                    label = "Social profiles"
+                )
+            }
+        }
+        val valueField = composeTestRule.onNodeWithContentDescription("Handle or URL")
+        valueField.performClick()
+        valueField.performTextReplacement("")
+        valueField.performTextReplacement("https://x.com/bob")
+
+        assertEquals(
+            OnlineService(service = "X/Twitter", uri = "https://x.com/bob", user = "alice"),
+            items.single()
+        )
+    }
+
     // --- Issue #3889: label per online-service row kind ----------------------
 
     @Test

@@ -2932,6 +2932,23 @@ class ContactFormViewModelTest {
             assertEquals(OnlineService(service = "Instagram", user = "alice"), row)
         }
 
+    @Test
+    fun `brief cache gaps from observe do not clear the loaded link types`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val vm = createViewModel()
+            io.mockk.every { linkFieldTypeRepository.observe() } returns
+                kotlinx.coroutines.flow.flowOf(configuredLinkTypes, emptyList())
+            coEvery { linkFieldTypeRepository.list() } returns
+                Result.failure(RuntimeException("offline"))
+            advanceUntilIdle()
+
+            assertEquals(configuredLinkTypes, vm.uiState.value.linkFieldTypes)
+            assertEquals(
+                listOf("Signal", "Instagram", "Other service"),
+                vm.uiState.value.serviceSuggestionsAll
+            )
+        }
+
     // --- Issue #3889: canonical online-service user storage -----------------
 
     @Test

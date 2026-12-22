@@ -446,6 +446,8 @@ class MultiValueSpecTest {
             OnlineServiceSpec.withValue(bothFields, "https://instagram.com/bob"),
             noTypes.withValue(bothFields, "https://instagram.com/bob")
         )
+        // Clearing a URL must not make a hidden username reappear in the editor.
+        assertEquals("", noTypes.value(noTypes.withValue(bothFields, "")))
     }
 
     @Test

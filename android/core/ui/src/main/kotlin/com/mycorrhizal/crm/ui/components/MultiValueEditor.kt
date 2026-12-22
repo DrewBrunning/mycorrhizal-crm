@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -150,6 +151,14 @@ interface MultiValueSpec<T> {
     fun value(item: T): String
     fun withValue(item: T, value: String): T // MUST be item.copy(...)
 
+    /**
+     * Applies a value edit to the current [item] (so changes made elsewhere in
+     * the row — preferred, type, … — survive), using [editBase] (the row when
+     * this field's edit began) only for edit-session decisions. Specs whose
+     * rule needs no edit-start context keep the default delegation.
+     */
+    fun withValue(item: T, value: String, editBase: T): T = withValue(item, value)
+
     /** Maps to `contexts[0]` (or `features[0]` fallback for phones), or `kind`. */
     fun type(item: T): String?
     fun withType(item: T, type: String?): T
@@ -197,6 +206,7 @@ interface MultiValueSpec<T> {
     val supportsService: Boolean get() = false
     fun serviceName(item: T): String = ""
     fun withServiceName(item: T, service: String): T = item
+    fun withServiceName(item: T, service: String, editBase: T): T = withServiceName(item, service)
 
     /**
      * T115: the Android autofill hint for the value field, or null for specs
@@ -323,32 +333,49 @@ object OnlineServiceSpec : MultiValueSpec<OnlineService> {
  */
 class LinkAwareOnlineServiceSpec(private val types: List<LinkFieldType>) :
     MultiValueSpec<OnlineService> {
-    override fun value(item: OnlineService): String =
+    override fun value(item: OnlineService): String = if (types.isEmpty()) {
+        OnlineServiceSpec.value(item)
+    } else {
         item.uri?.takeIf { it.isNotBlank() } ?: item.user.orEmpty()
+    }
 
-    override fun withValue(item: OnlineService, value: String): OnlineService {
+    override fun withValue(item: OnlineService, value: String): OnlineService =
+        withValue(item, value, item)
+
+    override fun withValue(
+        item: OnlineService,
+        value: String,
+        editBase: OnlineService
+    ): OnlineService {
         if (types.isEmpty()) return OnlineServiceSpec.withValue(item, value)
         if (value.isBlank()) return item.copy(uri = null, user = null)
-        val displayedWasUser = item.uri.isNullOrBlank()
-        val clearedUser = if (displayedWasUser) null else item.user
+        val displayedWasUser = editBase.uri.isNullOrBlank()
+        val keptUser = if (displayedWasUser) null else editBase.user
         return when {
             OnlineServiceLinks.isAbsoluteUri(value) ||
                 OnlineServiceLinks.isSchemelessUrl(value) ->
-                item.copy(uri = value, user = clearedUser)
+                item.copy(uri = value, user = keptUser)
 
             OnlineServiceLinks.findType(types, item.service) != null ->
                 item.copy(uri = null, user = value)
 
             else ->
-                item.copy(uri = value, user = clearedUser)
+                item.copy(uri = value, user = keptUser)
         }
     }
 
-    override fun withServiceName(item: OnlineService, service: String): OnlineService {
+    override fun withServiceName(item: OnlineService, service: String): OnlineService =
+        withServiceName(item, service, item)
+
+    override fun withServiceName(
+        item: OnlineService,
+        service: String,
+        editBase: OnlineService
+    ): OnlineService {
         if (types.isEmpty()) return OnlineServiceSpec.withServiceName(item, service)
-        val uri = item.uri
+        val uri = editBase.uri
         val legacyBareHandle = !uri.isNullOrBlank() &&
-            item.user.isNullOrBlank() &&
+            editBase.user.isNullOrBlank() &&
             !OnlineServiceLinks.isAbsoluteUri(uri) &&
             !OnlineServiceLinks.isSchemelessUrl(uri)
         return if (legacyBareHandle &&
@@ -356,7 +383,7 @@ class LinkAwareOnlineServiceSpec(private val types: List<LinkFieldType>) :
         ) {
             item.copy(service = service, user = uri, uri = null)
         } else {
-            item.copy(service = service)
+            item.copy(service = service, uri = editBase.uri, user = editBase.user)
         }
     }
 
@@ -576,31 +603,17 @@ fun <T> MultiValueEditor(
                 // Issue #1724: a row number only in TalkBack's description, when
                 // there is more than one row to tell apart.
                 showRowNumber = items.size > 1,
-                onValueChange = { base, value ->
+                onValueChange = { newItem ->
                     onChange(
                         items.mapIndexed { i, it ->
-                            if (i == index) {
-                                spec.withValue(
-                                    base,
-                                    value
-                                )
-                            } else {
-                                it
-                            }
+                            if (i == index) newItem else it
                         }
                     )
                 },
-                onServiceNameChange = { base, service ->
+                onServiceNameChange = { newItem ->
                     onChange(
                         items.mapIndexed { i, it ->
-                            if (i == index) {
-                                spec.withServiceName(
-                                    base,
-                                    service
-                                )
-                            } else {
-                                it
-                            }
+                            if (i == index) newItem else it
                         }
                     )
                 },
@@ -644,8 +657,8 @@ private fun <T> MultiValueRow(
     rowNumber: Int,
     canRemove: Boolean,
     showRowNumber: Boolean,
-    onValueChange: (T, String) -> Unit,
-    onServiceNameChange: (T, String) -> Unit,
+    onValueChange: (T) -> Unit,
+    onServiceNameChange: (T) -> Unit,
     onTypeChange: (String?) -> Unit,
     onPrefToggle: () -> Unit,
     onRemove: () -> Unit,
@@ -673,9 +686,24 @@ private fun <T> MultiValueRow(
         }
     // Remember the row as it was when each text field gained focus, so a
     // keystroke-by-keystroke edit is judged against the row the user started
-    // from rather than half-typed intermediate text (review F1/F4).
+    // from rather than half-typed intermediate text (review F1/F4). The spec
+    // still applies the edit to the current row so unrelated changes survive
+    // (review R2); a different item at this position drops the stale base
+    // (review R1, e.g. after deleting a row).
     var valueEditBase by remember { mutableStateOf<T?>(null) }
     var serviceEditBase by remember { mutableStateOf<T?>(null) }
+    var lastValueResult by remember { mutableStateOf<T?>(null) }
+    var lastServiceResult by remember { mutableStateOf<T?>(null) }
+    LaunchedEffect(item) {
+        if (lastValueResult != item) {
+            valueEditBase = null
+            lastValueResult = null
+        }
+        if (lastServiceResult != item) {
+            serviceEditBase = null
+            lastServiceResult = null
+        }
+    }
     val valueModifier = Modifier
         .semantics { contentDescription = valueDescription }
         .onFocusChanged { state ->
@@ -683,23 +711,29 @@ private fun <T> MultiValueRow(
                 if (valueEditBase == null) valueEditBase = item
             } else {
                 valueEditBase = null
+                lastValueResult = null
             }
         }
     val editValue: (String) -> Unit = { value ->
         val base = valueEditBase ?: item
-        onValueChange(base, value)
-        valueEditBase = if (value.isBlank()) null else base
+        valueEditBase = base
+        val result = spec.withValue(item, value, base)
+        lastValueResult = result
+        onValueChange(result)
     }
     val editServiceName: (String) -> Unit = { service ->
         val base = serviceEditBase ?: item
         serviceEditBase = base
-        onServiceNameChange(base, service)
+        val result = spec.withServiceName(item, service, base)
+        lastServiceResult = result
+        onServiceNameChange(result)
     }
     val onServiceFocusChanged: (Boolean) -> Unit = { focused ->
         if (focused) {
             if (serviceEditBase == null) serviceEditBase = item
         } else {
             serviceEditBase = null
+            lastServiceResult = null
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -714,8 +748,10 @@ private fun <T> MultiValueRow(
                 label = serviceLabel,
                 onServiceNameChange = editServiceName,
                 onSuggestionPicked = { suggestion ->
+                    val result = spec.withServiceName(item, suggestion, item)
                     serviceEditBase = null
-                    onServiceNameChange(item, suggestion)
+                    lastServiceResult = result
+                    onServiceNameChange(result)
                 },
                 onFocusChanged = onServiceFocusChanged
             )
