@@ -1760,6 +1760,12 @@
       "branches": 100,
       "branchesTotal": 0
     },
+    "src/components/SavedViewsBar.tsx": {
+      "lines": 97.29,
+      "linesTotal": 74,
+      "branches": 88.33,
+      "branchesTotal": 60
+    },
     "src/components/SeafileFilePickerDialog.tsx": {
       "lines": 77.77,
       "linesTotal": 63,

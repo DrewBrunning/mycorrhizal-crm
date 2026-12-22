@@ -818,14 +818,15 @@
       "saveCurrent": "Guardar vista",
       "nameLabel": "Nombre de la vista",
       "save": "Guardar",
-      "cancel": "Cancelar",
       "renameTitle": "Renombrar vista",
       "actionsFor": "Acciones para {{name}}",
       "rename": "Renombrar",
       "delete": "Eliminar",
       "saveFailed": "No se pudo guardar la vista",
       "deleteFailed": "No se pudo eliminar la vista",
-      "missingCircle": "El círculo \"{{name}}\" ya no existe y se quitó de esta vista."
+      "missingCircle": "El círculo de esta vista ya no existe, así que se ha omitido.",
+      "deleteTitle": "Eliminar vista",
+      "deleteConfirm": "¿Eliminar la vista guardada «{{name}}»? Sus contactos no se verán afectados."
     }
   },
   "timeline": {

@@ -818,14 +818,15 @@
       "saveCurrent": "Salva vista",
       "nameLabel": "Nome della vista",
       "save": "Salva",
-      "cancel": "Annulla",
       "renameTitle": "Rinomina vista",
       "actionsFor": "Azioni per {{name}}",
       "rename": "Rinomina",
       "delete": "Elimina",
       "saveFailed": "Impossibile salvare la vista",
       "deleteFailed": "Impossibile eliminare la vista",
-      "missingCircle": "La cerchia \"{{name}}\" non esiste più ed è stata rimossa da questa vista."
+      "missingCircle": "La cerchia di questa vista non esiste più, quindi è stata esclusa.",
+      "deleteTitle": "Elimina vista",
+      "deleteConfirm": "Eliminare la vista salvata «{{name}}»? I contatti non vengono modificati."
     }
   },
   "timeline": {

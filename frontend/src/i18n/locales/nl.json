@@ -788,14 +788,15 @@
       "saveCurrent": "Weergave opslaan",
       "nameLabel": "Weergavenaam",
       "save": "Opslaan",
-      "cancel": "Annuleren",
       "renameTitle": "Weergave hernoemen",
       "actionsFor": "Acties voor {{name}}",
       "rename": "Hernoemen",
       "delete": "Verwijderen",
       "saveFailed": "Weergave opslaan is mislukt",
       "deleteFailed": "Weergave verwijderen is mislukt",
-      "missingCircle": "De kring \"{{name}}\" bestaat niet meer en is uit deze weergave verwijderd."
+      "missingCircle": "De kring in deze weergave bestaat niet meer en is daarom weggelaten.",
+      "deleteTitle": "Weergave verwijderen",
+      "deleteConfirm": "De opgeslagen weergave “{{name}}” verwijderen? Je contacten blijven ongewijzigd."
     }
   },
   "timeline": {

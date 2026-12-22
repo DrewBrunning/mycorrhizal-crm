@@ -818,14 +818,15 @@
       "saveCurrent": "Enregistrer la vue",
       "nameLabel": "Nom de la vue",
       "save": "Enregistrer",
-      "cancel": "Annuler",
       "renameTitle": "Renommer la vue",
       "actionsFor": "Actions pour {{name}}",
       "rename": "Renommer",
       "delete": "Supprimer",
       "saveFailed": "Impossible d’enregistrer la vue",
       "deleteFailed": "Impossible de supprimer la vue",
-      "missingCircle": "Le cercle « {{name}} » n’existe plus et a été retiré de cette vue."
+      "missingCircle": "Le cercle de cette vue n’existe plus, il a donc été ignoré.",
+      "deleteTitle": "Supprimer la vue",
+      "deleteConfirm": "Supprimer la vue enregistrée « {{name}} » ? Vos contacts ne sont pas affectés."
     }
   },
   "timeline": {

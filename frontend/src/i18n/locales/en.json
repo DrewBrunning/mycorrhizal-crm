@@ -788,14 +788,15 @@
       "saveCurrent": "Save view",
       "nameLabel": "View name",
       "save": "Save",
-      "cancel": "Cancel",
       "renameTitle": "Rename view",
       "actionsFor": "Actions for {{name}}",
       "rename": "Rename",
       "delete": "Delete",
       "saveFailed": "Couldn't save view",
       "deleteFailed": "Couldn't delete view",
-      "missingCircle": "The circle \"{{name}}\" no longer exists and was removed from this view."
+      "missingCircle": "The circle in this view no longer exists, so it was left out.",
+      "deleteTitle": "Delete view",
+      "deleteConfirm": "Delete the saved view \"{{name}}\"? Your contacts are not affected."
     }
   },
   "timeline": {

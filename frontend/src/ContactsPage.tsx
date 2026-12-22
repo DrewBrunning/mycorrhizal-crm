@@ -1,4 +1,3 @@
-import BookmarkAddIcon from '@mui/icons-material/BookmarkAdd';
 import ClearIcon from '@mui/icons-material/Clear';
 import DifferenceIcon from '@mui/icons-material/Difference';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
@@ -38,21 +37,14 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { getCurrentUser } from './api/admin';
 import { type BulkAction, runBulkOperation } from './api/bulkOperations';
 import { type Contact, favoriteContact, unfavoriteContact } from './api/contacts';
 import { type FieldDefinition, getFieldDefinitions } from './api/fieldDefinitions';
-import {
-  createSavedContactView,
-  deleteSavedContactView,
-  listSavedContactViews,
-  type SavedContactView,
-  type SavedContactViewInput,
-  updateSavedContactView,
-} from './api/savedViews';
+import type { SavedContactView } from './api/savedViews';
 import { APP_BAR_HEIGHT, APP_BAR_HEIGHT_VAR } from './appBarHeight';
 import { getCachedSelfContactVCardUID } from './auth';
 import AddContactDialog from './components/AddContactDialog';
@@ -66,6 +58,7 @@ import MergeContactsDialog from './components/MergeContactsDialog';
 import PageHeader from './components/PageHeader';
 import PeopleViewSwitcher from './components/PeopleViewSwitcher';
 import ReviewDuplicatesDialog from './components/ReviewDuplicatesDialog';
+import SavedViewsBar from './components/SavedViewsBar';
 import SearchNotesActivities from './components/SearchNotesActivities';
 import Surface from './components/Surface';
 import { type ContactFieldKey, resolveEnabledFields } from './contactFields';
@@ -77,7 +70,6 @@ import { useContacts } from './hooks/useContacts';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useSearch } from './hooks/useSearch';
 import { useTags } from './hooks/useTags';
-import { getErrorMessageOr } from './utils/errorHandler';
 
 // #2188: supported ?size= values; 50 is the default (was 10 with Load more).
 const PAGE_SIZE_OPTIONS = [25, 50, 100];
@@ -90,19 +82,14 @@ export default function ContactsPage() {
   const { t } = useTranslation();
   useDocumentTitle(t('nav.contacts'));
   const { announce } = useAnnouncer();
-  const { showError, showSuccess } = useSnackbar();
+  const { showSuccess } = useSnackbar();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   // The committed (debounced) search term — the URL's `?search=` param is the
   // source of truth and drives the list query; the text field below owns it.
   const searchQuery = searchParams.get('search') || '';
   const [selectedCircle, setSelectedCircle] = useState('');
-  const {
-    circles,
-    circleNamesByUid,
-    loading: circlesLoading,
-    refresh: refreshCircles,
-  } = useCircles();
+  const { circles, circleNamesByUid, refresh: refreshCircles } = useCircles();
   const { tags, tagNamesByUid, refresh: refreshTags } = useTags();
   const { result: searchResult, runSearch } = useSearch();
 
@@ -183,22 +170,6 @@ export default function ContactsPage() {
     void runSearch(searchQuery);
   }, [searchQuery, runSearch]);
 
-  // Saved views are a best-effort per-user preference list: a fetch failure
-  // hides the bar rather than blocking the contacts list.
-  useEffect(() => {
-    let cancelled = false;
-    listSavedContactViews()
-      .then((views) => {
-        if (!cancelled) setSavedViews(views);
-      })
-      .catch(() => {
-        if (!cancelled) setSavedViews([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [reviewDuplicatesOpen, setReviewDuplicatesOpen] = useState(false);
@@ -213,21 +184,6 @@ export default function ContactsPage() {
     resolveEnabledFields(null),
   );
   const [showArchived, setShowArchived] = useState(false);
-  // Issue #3835: saved contact-list views — named per-user filter+sort lenses
-  // loaded from the server and shown above the filter block.
-  const [savedViews, setSavedViews] = useState<SavedContactView[]>([]);
-  const [savedViewDialog, setSavedViewDialog] = useState<
-    { mode: 'create' } | { mode: 'rename'; view: SavedContactView } | null
-  >(null);
-  const [savedViewName, setSavedViewName] = useState('');
-  const [savedViewError, setSavedViewError] = useState<string | null>(null);
-  const [savedViewSaving, setSavedViewSaving] = useState(false);
-  const [savedViewMenu, setSavedViewMenu] = useState<{
-    anchor: HTMLElement;
-    view: SavedContactView;
-  } | null>(null);
-  const [savedViewNotice, setSavedViewNotice] = useState<string | null>(null);
-  const [pendingSavedCircle, setPendingSavedCircle] = useState<string | null>(null);
   // #2188: classic pagination. The URL's ?page= (1-based) and ?size= own the
   // position, so reload/back/shared links keep it. Unsupported values fall
   // back to page 1 / the default size rather than erroring. Page one and the
@@ -383,146 +339,33 @@ export default function ContactsPage() {
     );
   };
 
-  // --- Issue #3835: saved contact-list views -------------------------------
-
-  const isSavedViewActive = (view: SavedContactView) =>
-    view.circle === selectedCircle &&
-    view.favorites === showFavorites &&
-    view.has_contact_info === hasContactInfo &&
-    view.include_archived === showArchived &&
-    view.sort === sort &&
-    view.order === order &&
-    (view.search || '') === searchQuery;
-
+  // Issue #3835: applying a saved view replaces every filter, including the
+  // ones it leaves empty, and returns to page one. One transition, so the
+  // state-owned and URL-owned filters change together and cause one request.
+  // The search draft follows too, or a half-typed term would overwrite it.
   const applySavedView = (view: SavedContactView) => {
-    let circle = view.circle;
-    let pendingCircle: string | null = null;
-    if (circle && circlesLoading) {
-      // Wait for the circles fetch before choosing the select value; setting
-      // an unknown option while loading would both warn and query the wrong
-      // filter if the circle turns out to be deleted.
-      pendingCircle = circle;
-      circle = '';
-    } else if (circle && !circles.some((c) => c.name === circle)) {
-      setSavedViewNotice(t('contacts.savedViews.missingCircle', { name: circle }));
-      circle = '';
-    } else {
-      setSavedViewNotice(null);
-    }
-    setPendingSavedCircle(pendingCircle);
-
-    setSelectedCircle(circle);
-    setShowArchived(view.include_archived);
-    setSearchParams(
-      (prev) => {
-        const nextParams = new URLSearchParams(prev);
-        if (view.search) nextParams.set('search', view.search);
-        else nextParams.delete('search');
-        if (view.favorites) nextParams.set('favorites', 'true');
-        else nextParams.delete('favorites');
-        if (view.has_contact_info) nextParams.set('has_contact_info', 'true');
-        else nextParams.delete('has_contact_info');
-        nextParams.set('sort', view.sort);
-        nextParams.set('order', view.order);
-        nextParams.delete('page');
-        return nextParams;
-      },
-      { replace: true },
-    );
-  };
-
-  // If the circles list was still loading when the view was applied, check the
-  // saved circle once it lands: a deleted circle is dropped with the same
-  // notice rather than leaving the list silently empty.
-  useEffect(() => {
-    if (!pendingSavedCircle || circlesLoading) return;
-    if (circles.some((c) => c.name === pendingSavedCircle)) {
-      setSelectedCircle(pendingSavedCircle);
-      setSavedViewNotice(null);
-    } else {
-      setSelectedCircle('');
-      setSavedViewNotice(t('contacts.savedViews.missingCircle', { name: pendingSavedCircle }));
-    }
-    setPendingSavedCircle(null);
-  }, [pendingSavedCircle, circlesLoading, circles, t]);
-
-  const openSaveViewDialog = () => {
-    setSavedViewName('');
-    setSavedViewError(null);
-    setSavedViewDialog({ mode: 'create' });
-  };
-
-  const openRenameViewDialog = (view: SavedContactView) => {
-    setSavedViewMenu(null);
-    setSavedViewName(view.name);
-    setSavedViewError(null);
-    setSavedViewDialog({ mode: 'rename', view });
-  };
-
-  const closeSavedViewDialog = () => {
-    if (savedViewSaving) return;
-    setSavedViewDialog(null);
-    setSavedViewError(null);
-  };
-
-  const handleSaveView = async () => {
-    if (!savedViewDialog) return;
-    const name = savedViewName.trim();
-    if (!name) return;
-    setSavedViewSaving(true);
-    setSavedViewError(null);
-    try {
-      if (savedViewDialog.mode === 'create') {
-        const input: SavedContactViewInput = {
-          name,
-          search: searchQuery,
-          circle: selectedCircle,
-          favorites: showFavorites,
-          has_contact_info: hasContactInfo,
-          include_archived: showArchived,
-          sort: sort as SavedContactView['sort'],
-          order: order as SavedContactView['order'],
-        };
-        const created = await createSavedContactView(input);
-        setSavedViews((prev) =>
-          [...prev.filter((v) => v.id !== created.id), created].sort((a, b) =>
-            a.name.localeCompare(b.name),
-          ),
-        );
-      } else {
-        const existing = savedViewDialog.view;
-        const updated = await updateSavedContactView(existing.id, {
-          name,
-          search: existing.search,
-          circle: existing.circle,
-          favorites: existing.favorites,
-          has_contact_info: existing.has_contact_info,
-          include_archived: existing.include_archived,
-          sort: existing.sort,
-          order: existing.order,
-        });
-        setSavedViews((prev) =>
-          prev
-            .map((v) => (v.id === updated.id ? updated : v))
-            .sort((a, b) => a.name.localeCompare(b.name)),
-        );
-      }
-      setSavedViewDialog(null);
-    } catch (err) {
-      setSavedViewError(getErrorMessageOr(err, t('contacts.savedViews.saveFailed')));
-    } finally {
-      setSavedViewSaving(false);
-    }
-  };
-
-  const handleDeleteView = async (view: SavedContactView) => {
-    setSavedViewMenu(null);
-    try {
-      await deleteSavedContactView(view.id);
-      setSavedViews((prev) => prev.filter((v) => v.id !== view.id));
-    } catch (err) {
-      showError(getErrorMessageOr(err, t('contacts.savedViews.deleteFailed')));
-    }
+    ownWriteRef.current = view.search;
+    startTransition(() => {
+      setSearchInput(view.search);
+      setSelectedCircle(view.circle_name ?? '');
+      setShowArchived(view.include_archived);
+      setSearchParams(
+        (prev) => {
+          const nextParams = new URLSearchParams(prev);
+          if (view.search) nextParams.set('search', view.search);
+          else nextParams.delete('search');
+          if (view.favorites) nextParams.set('favorites', 'true');
+          else nextParams.delete('favorites');
+          if (view.has_contact_info) nextParams.set('has_contact_info', 'true');
+          else nextParams.delete('has_contact_info');
+          nextParams.set('sort', view.sort);
+          nextParams.set('order', view.order);
+          nextParams.delete('page');
+          return nextParams;
+        },
+        { replace: true },
+      );
+    });
   };
 
   // #2188: the list asks the server for `limit` rows at `offset` (the sort's
@@ -864,6 +707,11 @@ export default function ContactsPage() {
           }}
         >
           <MenuItem value="">{t('contacts.allCircles')}</MenuItem>
+          {/* A saved view can select a circle before (or without) the circle
+              list loading; keep the value displayable. */}
+          {selectedCircle && !circles.some((c) => c.name === selectedCircle) && (
+            <MenuItem value={selectedCircle}>{selectedCircle}</MenuItem>
+          )}
           {circles.map((c) => (
             <MenuItem key={c.id} value={c.name}>
               {c.name}
@@ -980,86 +828,19 @@ export default function ContactsPage() {
       />
       {/* Issue #3835: saved views bar — below the People view switcher and
           above the filters/list, per ADR 0050 §2. */}
-      <Box
-        component="section"
-        aria-label={t('contacts.savedViews.label')}
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 1,
-          mb: 1.5,
+      <SavedViewsBar
+        filters={{
+          search: searchQuery,
+          circleName: selectedCircle,
+          favorites: showFavorites,
+          hasContactInfo,
+          includeArchived: showArchived,
+          sort,
+          order,
         }}
-      >
-        <Typography variant="subtitle2" sx={{ color: 'text.secondary', mr: 0.5 }}>
-          {t('contacts.savedViews.label')}
-        </Typography>
-        {savedViews.map((view) => {
-          const active = isSavedViewActive(view);
-          return (
-            <Box key={view.id} sx={{ display: 'flex', alignItems: 'center' }}>
-              <Chip
-                component="button"
-                type="button"
-                label={view.name}
-                clickable
-                color={active ? 'primary' : 'default'}
-                variant={active ? 'filled' : 'outlined'}
-                aria-pressed={active}
-                onClick={() => applySavedView(view)}
-                sx={{ minHeight: 36 }}
-              />
-              <IconButton
-                size="small"
-                aria-label={t('contacts.savedViews.actionsFor', { name: view.name })}
-                aria-haspopup="menu"
-                onClick={(e) => setSavedViewMenu({ anchor: e.currentTarget, view })}
-              >
-                <MoreVertIcon fontSize="small" />
-              </IconButton>
-            </Box>
-          );
-        })}
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<BookmarkAddIcon />}
-          onClick={openSaveViewDialog}
-          sx={{ whiteSpace: 'nowrap' }}
-        >
-          {t('contacts.savedViews.saveCurrent')}
-        </Button>
-        <Menu
-          anchorEl={savedViewMenu?.anchor ?? null}
-          open={Boolean(savedViewMenu)}
-          onClose={() => setSavedViewMenu(null)}
-        >
-          <MenuItem
-            onClick={() => {
-              if (savedViewMenu) openRenameViewDialog(savedViewMenu.view);
-            }}
-          >
-            {t('contacts.savedViews.rename')}
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              if (savedViewMenu) void handleDeleteView(savedViewMenu.view);
-            }}
-          >
-            {t('contacts.savedViews.delete')}
-          </MenuItem>
-        </Menu>
-      </Box>
-      {savedViewNotice && (
-        <Alert
-          severity="warning"
-          data-testid="saved-view-notice"
-          onClose={() => setSavedViewNotice(null)}
-          sx={{ mb: 1.5 }}
-        >
-          {savedViewNotice}
-        </Alert>
-      )}
+        circles={circles}
+        onApply={applySavedView}
+      />
       {/* T111: search, filters and bulk actions are pinned above the scrolling
           list. The sticky offset clears the fixed AppBar (the shared
           APP_BAR_HEIGHT), and the opaque background keeps scrolling cards from
@@ -1604,50 +1385,6 @@ export default function ContactsPage() {
           pair={mergePair}
         />
       )}
-      <Dialog
-        open={savedViewDialog !== null}
-        onClose={closeSavedViewDialog}
-        fullWidth
-        maxWidth="xs"
-      >
-        <DialogTitle>
-          {savedViewDialog?.mode === 'rename'
-            ? t('contacts.savedViews.renameTitle')
-            : t('contacts.savedViews.saveCurrent')}
-        </DialogTitle>
-        <DialogContent>
-          <TextField
-            margin="dense"
-            fullWidth
-            size="small"
-            label={t('contacts.savedViews.nameLabel')}
-            value={savedViewName}
-            onChange={(e) => {
-              setSavedViewName(e.target.value);
-              setSavedViewError(null);
-            }}
-            error={Boolean(savedViewError)}
-            helperText={savedViewError ?? undefined}
-            slotProps={{ htmlInput: { maxLength: 100 } }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && savedViewName.trim() && !savedViewSaving) {
-                e.preventDefault();
-                void handleSaveView();
-              }
-            }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={closeSavedViewDialog}>{t('contacts.savedViews.cancel')}</Button>
-          <Button
-            variant="contained"
-            onClick={() => void handleSaveView()}
-            disabled={!savedViewName.trim() || savedViewSaving}
-          >
-            {t('contacts.savedViews.save')}
-          </Button>
-        </DialogActions>
-      </Dialog>
     </Box>
   );
 }

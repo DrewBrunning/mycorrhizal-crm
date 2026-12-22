@@ -4,9 +4,9 @@ import {
   createSavedContactView,
   deleteSavedContactView,
   listSavedContactViews,
+  renameSavedContactView,
   type SavedContactView,
   type SavedContactViewInput,
-  updateSavedContactView,
 } from './savedViews';
 
 setupMswServer();
@@ -15,7 +15,8 @@ const view: SavedContactView = {
   id: 'view-1',
   name: 'Favorites in Family',
   search: '',
-  circle: 'Family',
+  circle_id: 'circle-1',
+  circle_name: 'Family',
   favorites: true,
   has_contact_info: false,
   include_archived: false,
@@ -28,7 +29,7 @@ const view: SavedContactView = {
 const input: SavedContactViewInput = {
   name: view.name,
   search: view.search,
-  circle: view.circle,
+  circle_id: view.circle_id,
   favorites: view.favorites,
   has_contact_info: view.has_contact_info,
   include_archived: view.include_archived,
@@ -37,28 +38,28 @@ const input: SavedContactViewInput = {
 };
 
 describe('listSavedContactViews', () => {
-  test('GETs /saved-views and returns the array (empty when absent)', async () => {
+  test('GETs /contact-views and returns the array (empty when absent)', async () => {
     const calls = mockApi(
       'get',
-      '/saved-views',
-      { saved_views: [view] },
+      '/contact-views',
+      { contact_views: [view] },
       {
-        url: '/api/v1/saved-views',
+        url: '/api/v1/contact-views',
         body: undefined,
       },
     );
     await expect(listSavedContactViews()).resolves.toEqual([view]);
     expect(calls[0].method).toBe('GET');
-    expect(calls[0].url).toBe('/api/v1/saved-views');
+    expect(calls[0].url).toBe('/api/v1/contact-views');
 
-    mockApi('get', '/saved-views', {});
+    mockApi('get', '/contact-views', {});
     await expect(listSavedContactViews()).resolves.toEqual([]);
   });
 
   test('throws a parsed ApiError on failure', async () => {
     mockApi(
       'get',
-      '/saved-views',
+      '/contact-views',
       errorEnvelope(409, 'ALREADY_EXISTS', 'Saved view already exists'),
     );
     await expect(listSavedContactViews()).rejects.toMatchObject({
@@ -69,12 +70,12 @@ describe('listSavedContactViews', () => {
 });
 
 describe('createSavedContactView', () => {
-  test('POSTs the input and unwraps saved_view', async () => {
+  test('POSTs the input and unwraps contact_view', async () => {
     const calls = mockApi(
       'post',
-      '/saved-views',
-      { message: 'Saved view created', saved_view: view },
-      { url: '/api/v1/saved-views', body: input },
+      '/contact-views',
+      { message: 'Saved view created', contact_view: view },
+      { url: '/api/v1/contact-views', body: input },
     );
     await expect(createSavedContactView(input)).resolves.toEqual(view);
     expect(calls[0].method).toBe('POST');
@@ -84,31 +85,31 @@ describe('createSavedContactView', () => {
   test('throws a parsed ApiError on failure', async () => {
     mockApi(
       'post',
-      '/saved-views',
+      '/contact-views',
       errorEnvelope(409, 'ALREADY_EXISTS', 'Saved view already exists'),
     );
     await expect(createSavedContactView(input)).rejects.toMatchObject({ status: 409 });
   });
 });
 
-describe('updateSavedContactView', () => {
-  test('PUTs to the id and returns the raw view', async () => {
-    const calls = mockApi('put', '/saved-views/view-1', view, {
-      url: '/api/v1/saved-views/view-1',
-      body: input,
+describe('renameSavedContactView', () => {
+  test('PATCHes only the name and returns the raw view', async () => {
+    const calls = mockApi('patch', '/contact-views/view-1', view, {
+      url: '/api/v1/contact-views/view-1',
+      body: { name: 'New name' },
     });
-    await expect(updateSavedContactView('view-1', input)).resolves.toEqual(view);
-    expect(calls[0].method).toBe('PUT');
-    expect(calls[0].body).toEqual(input);
+    await expect(renameSavedContactView('view-1', 'New name')).resolves.toEqual(view);
+    expect(calls[0].method).toBe('PATCH');
+    expect(calls[0].body).toEqual({ name: 'New name' });
   });
 
   test('throws a parsed ApiError on failure', async () => {
     mockApi(
-      'put',
-      '/saved-views/view-1',
+      'patch',
+      '/contact-views/view-1',
       errorEnvelope(409, 'ALREADY_EXISTS', 'Saved view already exists'),
     );
-    await expect(updateSavedContactView('view-1', input)).rejects.toMatchObject({ status: 409 });
+    await expect(renameSavedContactView('view-1', 'x')).rejects.toMatchObject({ status: 409 });
   });
 });
 
@@ -116,19 +117,19 @@ describe('deleteSavedContactView', () => {
   test('DELETEs the id', async () => {
     const calls = mockApi(
       'delete',
-      '/saved-views/view-1',
+      '/contact-views/view-1',
       { message: 'Saved view deleted' },
-      { url: '/api/v1/saved-views/view-1', body: undefined },
+      { url: '/api/v1/contact-views/view-1', body: undefined },
     );
     await deleteSavedContactView('view-1');
     expect(calls[0].method).toBe('DELETE');
-    expect(calls[0].url).toBe('/api/v1/saved-views/view-1');
+    expect(calls[0].url).toBe('/api/v1/contact-views/view-1');
   });
 
   test('throws a parsed ApiError on failure', async () => {
     mockApi(
       'delete',
-      '/saved-views/view-1',
+      '/contact-views/view-1',
       errorEnvelope(404, 'NOT_FOUND', 'Saved view not found'),
     );
     await expect(deleteSavedContactView('view-1')).rejects.toMatchObject({ status: 404 });

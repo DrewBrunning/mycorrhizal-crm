@@ -788,14 +788,15 @@
       "saveCurrent": "Ansicht speichern",
       "nameLabel": "Ansichtsname",
       "save": "Speichern",
-      "cancel": "Abbrechen",
       "renameTitle": "Ansicht umbenennen",
       "actionsFor": "Aktionen für {{name}}",
       "rename": "Umbenennen",
       "delete": "Löschen",
       "saveFailed": "Ansicht konnte nicht gespeichert werden",
       "deleteFailed": "Ansicht konnte nicht gelöscht werden",
-      "missingCircle": "Der Kreis \"{{name}}\" existiert nicht mehr und wurde aus dieser Ansicht entfernt."
+      "missingCircle": "Der Kreis in dieser Ansicht existiert nicht mehr und wurde daher weggelassen.",
+      "deleteTitle": "Ansicht löschen",
+      "deleteConfirm": "Die gespeicherte Ansicht „{{name}}“ löschen? Ihre Kontakte bleiben unverändert."
     }
   },
   "timeline": {
