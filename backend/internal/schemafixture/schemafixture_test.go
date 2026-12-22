@@ -265,6 +265,21 @@ func TestGenerateDumpConcurrentCallsDoNotCollide(t *testing.T) {
 	assert.NotEmpty(t, first)
 }
 
+// TestGenerateDumpFailsWhenScratchDirCannotBeCreated covers the scratch-dir
+// error path from inside the package that runs in Migration Tests' coverage
+// upload (which lands before Unit Tests' cross-package upload): pointing TMPDIR
+// at a regular file makes os.MkdirTemp fail deterministically, and GenerateDump
+// must wrap the error rather than panic. cmd/genschema has the same check so
+// the cross-package profile/patchcov also sees this line.
+func TestGenerateDumpFailsWhenScratchDirCannotBeCreated(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "not-a-dir")
+	require.NoError(t, os.WriteFile(blocker, []byte("not a directory"), 0o600))
+	t.Setenv("TMPDIR", blocker)
+
+	_, err := GenerateDump(FloorVersion, FloorTag)
+	require.ErrorContains(t, err, "creating scratch directory")
+}
+
 // TestGenerateDumpRefusesUnknownVersion ensures the generator fails loudly for
 // a version the chain cannot reach, so a typo'd registry entry surfaces at
 // generation time rather than producing a truncated dump.
