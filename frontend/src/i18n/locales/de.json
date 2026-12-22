@@ -604,7 +604,8 @@
           "phone": "Telefon",
           "address": "Adresse",
           "url": "Website",
-          "impp": "IM"
+          "impp": "IM",
+          "online_service": "Online-Profil"
         },
         "allResolved": "Alle Konflikte gelöst – überprüfen Sie die Entscheidungen unten.",
         "fixRow": "Diese Zeile korrigieren",

@@ -1314,11 +1314,26 @@ func contactURLBlank(u models.ContactURL) bool     { return strings.TrimSpace(u.
 func contactURLKey(u models.ContactURL) string     { return strings.ToLower(strings.TrimSpace(u.Value)) }
 func contactURLDisplay(u models.ContactURL) string { return strings.TrimSpace(u.Value) }
 
-func contactIMPPBlank(i models.ContactIMPP) bool { return strings.TrimSpace(i.Value) == "" }
-func contactIMPPKey(i models.ContactIMPP) string {
-	return strings.ToLower(strings.TrimSpace(i.Value))
+func contactOnlineServiceBlank(s contactmodel.OnlineService) bool {
+	return strings.TrimSpace(s.URI) == "" && strings.TrimSpace(s.User) == ""
 }
-func contactIMPPDisplay(i models.ContactIMPP) string { return strings.TrimSpace(i.Value) }
+func contactOnlineServiceKey(s contactmodel.OnlineService) string {
+	if uri := strings.ToLower(strings.TrimSpace(s.URI)); uri != "" {
+		return uri
+	}
+	return "user|" + strings.ToLower(strings.TrimSpace(s.Service)) + "|" + strings.ToLower(strings.TrimSpace(s.User))
+}
+func contactOnlineServiceDisplay(s contactmodel.OnlineService) string {
+	if uri := strings.TrimSpace(s.URI); uri != "" {
+		return uri
+	}
+	service := strings.TrimSpace(s.Service)
+	user := strings.TrimSpace(s.User)
+	if service == "" {
+		return user
+	}
+	return service + ": " + user
+}
 
 // ContactAddress has no single Value field, so blank/key/display are derived
 // from FormatAddress's rendering of the whole struct: blank means every
@@ -1382,7 +1397,29 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 	existing.Phones, _ = mergeContactValues(existing.Phones, incoming.Phones, contactPhoneBlank, contactPhoneKey)
 	existing.Addresses, _ = mergeContactValues(existing.Addresses, incoming.Addresses, contactAddressBlank, contactAddressKey)
 	existing.URLs, _ = mergeContactValues(existing.URLs, incoming.URLs, contactURLBlank, contactURLKey)
-	existing.IMPPs, _ = mergeContactValues(existing.IMPPs, incoming.IMPPs, contactIMPPBlank, contactIMPPKey)
+	mergedImpps, _ := mergeContactValues(
+		models.EffectiveImppAddresses(existing),
+		models.EffectiveImppAddresses(incoming),
+		contactOnlineServiceBlank,
+		contactOnlineServiceKey,
+	)
+	models.SetImppAddresses(existing, mergedImpps)
+	if len(incoming.Card.SocialProfiles) > 0 {
+		existing.Card.SocialProfiles, _ = mergeContactValues(
+			existing.Card.SocialProfiles,
+			incoming.Card.SocialProfiles,
+			contactOnlineServiceBlank,
+			contactOnlineServiceKey,
+		)
+	}
+	if len(incoming.Card.OtherOnlineServices) > 0 {
+		existing.Card.OtherOnlineServices, _ = mergeContactValues(
+			existing.Card.OtherOnlineServices,
+			incoming.Card.OtherOnlineServices,
+			contactOnlineServiceBlank,
+			contactOnlineServiceKey,
+		)
+	}
 	if incoming.MiddleName != "" {
 		existing.MiddleName = incoming.MiddleName
 	}
@@ -1496,8 +1533,26 @@ func ComputeImportMergeDiff(existing, incoming *models.Contact) models.ImportMer
 	addAdded("address", displayValues(addedAddresses, contactAddressDisplay))
 	_, addedURLs := mergeContactValues(existing.URLs, incoming.URLs, contactURLBlank, contactURLKey)
 	addAdded("url", displayValues(addedURLs, contactURLDisplay))
-	_, addedIMPPs := mergeContactValues(existing.IMPPs, incoming.IMPPs, contactIMPPBlank, contactIMPPKey)
-	addAdded("impp", displayValues(addedIMPPs, contactIMPPDisplay))
+	_, addedIMPPs := mergeContactValues(
+		models.EffectiveImppAddresses(existing),
+		models.EffectiveImppAddresses(incoming),
+		contactOnlineServiceBlank,
+		contactOnlineServiceKey,
+	)
+	addAdded("impp", displayValues(addedIMPPs, contactOnlineServiceDisplay))
+	_, addedSocial := mergeContactValues(
+		existing.Card.SocialProfiles,
+		incoming.Card.SocialProfiles,
+		contactOnlineServiceBlank,
+		contactOnlineServiceKey,
+	)
+	_, addedOther := mergeContactValues(
+		existing.Card.OtherOnlineServices,
+		incoming.Card.OtherOnlineServices,
+		contactOnlineServiceBlank,
+		contactOnlineServiceKey,
+	)
+	addAdded("online_service", displayValues(append(addedSocial, addedOther...), contactOnlineServiceDisplay))
 
 	return diff
 }
@@ -1710,8 +1765,29 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 	_, addedURLs := mergeContactValues(original.URLs, incoming.URLs, contactURLBlank, contactURLKey)
 	addAdded("URLs", displayValues(addedURLs, contactURLDisplay))
 
-	_, addedIMPPs := mergeContactValues(original.IMPPs, incoming.IMPPs, contactIMPPBlank, contactIMPPKey)
-	addAdded("IMPPs", displayValues(addedIMPPs, contactIMPPDisplay))
+	_, addedIMPPs := mergeContactValues(
+		models.EffectiveImppAddresses(original),
+		models.EffectiveImppAddresses(incoming),
+		contactOnlineServiceBlank,
+		contactOnlineServiceKey,
+	)
+	addAdded("IMPPs", displayValues(addedIMPPs, contactOnlineServiceDisplay))
+
+	_, addedSocial := mergeContactValues(
+		original.Card.SocialProfiles,
+		incoming.Card.SocialProfiles,
+		contactOnlineServiceBlank,
+		contactOnlineServiceKey,
+	)
+	addAdded("Social profiles", displayValues(addedSocial, contactOnlineServiceDisplay))
+
+	_, addedOther := mergeContactValues(
+		original.Card.OtherOnlineServices,
+		incoming.Card.OtherOnlineServices,
+		contactOnlineServiceBlank,
+		contactOnlineServiceKey,
+	)
+	addAdded("Other online services", displayValues(addedOther, contactOnlineServiceDisplay))
 
 	if newCirclesStr := strings.Join(incoming.Circles, ", "); newCirclesStr != "" {
 		oldCircles := strings.Join(original.Circles, ", ")

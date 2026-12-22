@@ -1,0 +1,1 @@
+- **Merging or importing contacts keeps social profiles and other online services** ([#3946](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3946)): these entries are now copied onto the kept contact and listed in the merge note and import preview.

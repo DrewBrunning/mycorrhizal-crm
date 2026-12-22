@@ -1524,6 +1524,7 @@ const IMPORT_DIFF_KIND_LABELS: Record<string, string> = {
   address: 'address',
   url: 'website',
   impp: 'IM',
+  online_service: 'Online profile',
 };
 
 // ImportMergeDiffSummary renders what "Merge" will change on the matched

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 
@@ -626,6 +627,50 @@ func TestBuildContactMergeNoteContent_OmitsSyncLineWhenNoneDiscarded(t *testing.
 		models.ContactMergeAssociationCounts{}, 0)
 
 	assert.NotContains(t, content, "CardDAV sync link")
+}
+
+func TestBuildContactMergeNoteContent_OmitsAddedLineWhenNothingCopied(t *testing.T) {
+	keeper := mergeContactWithOnlineServices(nil, []contactmodel.OnlineService{
+		{Service: "Instagram", User: "alice"},
+	}, nil)
+	loser := mergeContactWithOnlineServices(nil, nil, nil)
+	loser.Firstname = "Bob"
+
+	res := ComputeContactMergeResolution(keeper, loser)
+	content := BuildContactMergeNoteContent(
+		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0)
+
+	assert.NotContains(t, content, "Added from the merged contact")
+}
+
+func TestBuildContactMergeNoteContent_ListsCopiedOnlineServices(t *testing.T) {
+	keeper := mergeContactWithOnlineServices(nil, nil, nil)
+	loser := mergeContactWithOnlineServices(nil,
+		[]contactmodel.OnlineService{{Service: "Instagram", User: "alice"}},
+		[]contactmodel.OnlineService{{Service: "Keybase", URI: "https://keybase.io/ada"}},
+	)
+	loser.Firstname = "Bob"
+
+	res := ComputeContactMergeResolution(keeper, loser)
+	content := BuildContactMergeNoteContent(
+		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0)
+
+	assert.Contains(t, content, "Added from the merged contact: Instagram: alice, Keybase: https://keybase.io/ada")
+}
+
+func TestBuildContactMergeNoteContent_CopiedRowWithoutServiceUsesValueOnly(t *testing.T) {
+	keeper := mergeContactWithOnlineServices(nil, nil, nil)
+	loser := mergeContactWithOnlineServices(nil,
+		[]contactmodel.OnlineService{{User: "alice"}},
+		nil,
+	)
+	loser.Firstname = "Bob"
+
+	res := ComputeContactMergeResolution(keeper, loser)
+	content := BuildContactMergeNoteContent(
+		loser, res, map[string]string{}, models.ContactMergeAssociationCounts{}, 0)
+
+	assert.Contains(t, content, "Added from the merged contact: alice")
 }
 
 // A merge repoints and demotes contact_entity_links with raw SQL; the link's

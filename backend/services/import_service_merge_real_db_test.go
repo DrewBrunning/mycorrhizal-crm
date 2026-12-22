@@ -1,13 +1,17 @@
 package services
 
 import (
+	"context"
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/internal/dbtest"
 	"mycorrhizal/models"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // TestMergeImportedContact_RealDB_VCF is the real-DB regression test for T49
@@ -242,4 +246,208 @@ func TestDetectDuplicate_PhonePunctuationNormalization(t *testing.T) {
 	require.NotNil(t, match, "punctuation-only differences must still match")
 	assert.Equal(t, existing.ID, match.ExistingContactID)
 	assert.Equal(t, "phone", match.MatchReason)
+}
+
+func newOnlineServiceImportDB(t *testing.T, username string) (*gorm.DB, *models.Contact, uint) {
+	t.Helper()
+	dbPath := filepath.Join(t.TempDir(), username+".db")
+	db := dbtest.NewAt(t, dbPath)
+	user := models.User{Username: username, Password: "password123!A", Email: username + "@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	existing := models.Contact{
+		UserID:    user.ID,
+		Firstname: "Alice",
+		Lastname:  "Example",
+		Emails:    []models.ContactEmail{{Type: "home", Value: "alice@example.com"}},
+	}
+	require.NoError(t, db.Create(&existing).Error)
+	return db, &existing, user.ID
+}
+
+func reloadMergeImportContact(t *testing.T, db *gorm.DB, id uint) *models.Contact {
+	t.Helper()
+	var got models.Contact
+	require.NoError(t, db.First(&got, id).Error)
+	return &got
+}
+
+func parseAndConfirmVCFUpdate(t *testing.T, db *gorm.DB, userID uint, raw string) {
+	t.Helper()
+	contacts, previews, _, err := ParseVCF(strings.NewReader(raw), db, userID)
+	require.NoError(t, err)
+	require.Len(t, contacts, 1)
+	require.Len(t, previews, 1)
+	m := NewImportSessionManager()
+	sessionID := m.CreateVCFSession(userID, contacts, previews)
+	result, appErr := m.ConfirmVCF(context.Background(), db, userID, models.ImportConfirmRequest{
+		SessionID: sessionID,
+		Actions:   []models.RowImportAction{{RowIndex: 0, Action: "update"}},
+	}, testImportConfig(t), testImportLogger())
+	require.Nil(t, appErr)
+	require.Equal(t, 1, result.Updated)
+}
+
+func TestImportMerge_RealDB_VCF_UsernameOnlyImpp(t *testing.T) {
+	db, existing, userID := newOnlineServiceImportDB(t, "import-impp-merge")
+	raw := "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n" +
+		"EMAIL:alice@example.com\r\nIMPP;VALUE=text;SERVICE-TYPE=Discord:alice\r\nEND:VCARD\r\n"
+
+	contacts, previews, _, err := ParseVCF(strings.NewReader(raw), db, userID)
+	require.NoError(t, err)
+	require.Len(t, contacts, 1)
+	require.Len(t, previews, 1)
+	require.NotNil(t, previews[0].DuplicateMatch)
+	require.NotNil(t, previews[0].MergeDiff)
+	assert.Equal(t, []models.ImportAddedValue{{Kind: "impp", Value: "Discord: alice"}}, previews[0].MergeDiff.Added)
+
+	m := NewImportSessionManager()
+	sessionID := m.CreateVCFSession(userID, contacts, previews)
+	result, appErr := m.ConfirmVCF(context.Background(), db, userID, models.ImportConfirmRequest{
+		SessionID: sessionID,
+		Actions:   []models.RowImportAction{{RowIndex: 0, Action: "update"}},
+	}, testImportConfig(t), testImportLogger())
+	require.Nil(t, appErr)
+	assert.Equal(t, 1, result.Updated)
+
+	reloaded := reloadMergeImportContact(t, db, existing.ID)
+	require.Len(t, reloaded.Card.ImppAddresses, 1)
+	assert.Equal(t, "Discord", reloaded.Card.ImppAddresses[0].Service)
+	assert.Equal(t, "alice", reloaded.Card.ImppAddresses[0].User)
+	assert.Empty(t, reloaded.Card.ImppAddresses[0].URI)
+
+	var notes []models.Note
+	require.NoError(t, db.Where("contact_id = ? AND user_id = ?", existing.ID, userID).Find(&notes).Error)
+	require.Len(t, notes, 1)
+	assert.Contains(t, notes[0].Content, "- IMPPs: added Discord: alice")
+}
+
+func TestImportMerge_RealDB_VCF_UsernameOnlyImppIsIdempotent(t *testing.T) {
+	db, existing, userID := newOnlineServiceImportDB(t, "import-impp-idempotent")
+	raw := "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n" +
+		"EMAIL:alice@example.com\r\nIMPP;VALUE=text;SERVICE-TYPE=Discord:alice\r\nEND:VCARD\r\n"
+
+	parseAndConfirmVCFUpdate(t, db, userID, raw)
+	reloaded := reloadMergeImportContact(t, db, existing.ID)
+	require.Len(t, reloaded.Card.ImppAddresses, 1)
+
+	contacts, previews, _, err := ParseVCF(strings.NewReader(raw), db, userID)
+	require.NoError(t, err)
+	require.Len(t, previews, 1)
+	require.NotNil(t, previews[0].MergeDiff)
+	assert.Empty(t, previews[0].MergeDiff.Added, "a repeated username-only handle must not be offered as an addition")
+
+	m := NewImportSessionManager()
+	sessionID := m.CreateVCFSession(userID, contacts, previews)
+	_, appErr := m.ConfirmVCF(context.Background(), db, userID, models.ImportConfirmRequest{
+		SessionID: sessionID,
+		Actions:   []models.RowImportAction{{RowIndex: 0, Action: "update"}},
+	}, testImportConfig(t), testImportLogger())
+	require.Nil(t, appErr)
+
+	after := reloadMergeImportContact(t, db, existing.ID)
+	require.Len(t, after.Card.ImppAddresses, 1)
+	assert.Equal(t, "alice", after.Card.ImppAddresses[0].User)
+}
+
+func TestImportMerge_RealDB_VCF_SocialProfile(t *testing.T) {
+	db, existing, userID := newOnlineServiceImportDB(t, "import-social-merge")
+	raw := "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n" +
+		"EMAIL:alice@example.com\r\nSOCIALPROFILE;VALUE=text;SERVICE-TYPE=Instagram:alice\r\nEND:VCARD\r\n"
+
+	contacts, previews, _, err := ParseVCF(strings.NewReader(raw), db, userID)
+	require.NoError(t, err)
+	require.Len(t, contacts, 1)
+	require.Len(t, previews, 1)
+	require.NotNil(t, previews[0].MergeDiff)
+	assert.Contains(t, previews[0].MergeDiff.Added, models.ImportAddedValue{Kind: "online_service", Value: "Instagram: alice"})
+
+	m := NewImportSessionManager()
+	sessionID := m.CreateVCFSession(userID, contacts, previews)
+	result, appErr := m.ConfirmVCF(context.Background(), db, userID, models.ImportConfirmRequest{
+		SessionID: sessionID,
+		Actions:   []models.RowImportAction{{RowIndex: 0, Action: "update"}},
+	}, testImportConfig(t), testImportLogger())
+	require.Nil(t, appErr)
+	assert.Equal(t, 1, result.Updated)
+
+	reloaded := reloadMergeImportContact(t, db, existing.ID)
+	require.Len(t, reloaded.Card.SocialProfiles, 1)
+	assert.Equal(t, "Instagram", reloaded.Card.SocialProfiles[0].Service)
+	assert.Equal(t, "alice", reloaded.Card.SocialProfiles[0].User)
+	assert.Empty(t, reloaded.Card.SocialProfiles[0].URI)
+
+	var notes []models.Note
+	require.NoError(t, db.Where("contact_id = ? AND user_id = ?", existing.ID, userID).Find(&notes).Error)
+	require.Len(t, notes, 1)
+	assert.Contains(t, notes[0].Content, "- Social profiles: added Instagram: alice")
+}
+
+func TestImportMerge_RealDB_VCF_SocialProfileIsIdempotent(t *testing.T) {
+	db, existing, userID := newOnlineServiceImportDB(t, "import-social-idempotent")
+	raw := "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Alice Example\r\nN:Example;Alice;;;\r\n" +
+		"EMAIL:alice@example.com\r\nSOCIALPROFILE;VALUE=text;SERVICE-TYPE=Instagram:alice\r\nEND:VCARD\r\n"
+
+	parseAndConfirmVCFUpdate(t, db, userID, raw)
+	reloaded := reloadMergeImportContact(t, db, existing.ID)
+	require.Len(t, reloaded.Card.SocialProfiles, 1)
+
+	contacts, previews, _, err := ParseVCF(strings.NewReader(raw), db, userID)
+	require.NoError(t, err)
+	require.Len(t, previews, 1)
+	require.NotNil(t, previews[0].MergeDiff)
+	for _, added := range previews[0].MergeDiff.Added {
+		assert.NotEqual(t, "online_service", added.Kind, "a repeated social profile must not be offered as an addition")
+	}
+
+	m := NewImportSessionManager()
+	sessionID := m.CreateVCFSession(userID, contacts, previews)
+	_, appErr := m.ConfirmVCF(context.Background(), db, userID, models.ImportConfirmRequest{
+		SessionID: sessionID,
+		Actions:   []models.RowImportAction{{RowIndex: 0, Action: "update"}},
+	}, testImportConfig(t), testImportLogger())
+	require.Nil(t, appErr)
+
+	after := reloadMergeImportContact(t, db, existing.ID)
+	require.Len(t, after.Card.SocialProfiles, 1)
+}
+
+func TestMergeImportedContact_RealDB_CSVLeavesSocialProfilesUntouched(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "csv-social-unchanged.db")
+	db := dbtest.NewAt(t, dbPath)
+	user := models.User{Username: "csv-social-unchanged", Password: "password123!A", Email: "csv-social-unchanged@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+
+	pref := 1
+	want := []contactmodel.OnlineService{{
+		ID:       "social-1",
+		Service:  "Instagram",
+		User:     "alice",
+		Contexts: []string{"work"},
+		Pref:     &pref,
+		Label:    "social",
+	}}
+	existing := models.Contact{UserID: user.ID}
+	models.ApplyRecordToContact(&existing, &contactmodel.Record{Card: contactmodel.Card{
+		Name: &contactmodel.Name{Components: []contactmodel.NameComponent{
+			{Kind: "given", Value: "Alice"},
+			{Kind: "surname", Value: "Example"},
+		}},
+		Emails:         []contactmodel.Email{{Address: "alice@example.com", Label: "home"}},
+		SocialProfiles: want,
+	}}, "")
+	require.NoError(t, db.Create(&existing).Error)
+
+	headers := []string{"First Name", "Last Name", "Email"}
+	mappings := []models.ColumnMapping{
+		{CSVColumn: "First Name", ContactField: "firstname"},
+		{CSVColumn: "Last Name", ContactField: "lastname"},
+		{CSVColumn: "Email", ContactField: "email", Group: 0},
+	}
+	incoming := BuildContactFromRow(user.ID, headers, []string{"Alice", "Example", "alice@example.com"}, mappings)
+
+	MergeImportedContact(&existing, &incoming)
+	require.NoError(t, db.Save(&existing).Error)
+
+	reloaded := reloadMergeImportContact(t, db, existing.ID)
+	assert.Equal(t, want, reloaded.Card.SocialProfiles)
 }

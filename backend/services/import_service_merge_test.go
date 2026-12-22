@@ -3,6 +3,7 @@ package services
 import (
 	"testing"
 
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/assert"
@@ -183,4 +184,61 @@ func TestMergeImportedContact_ExistingSurvivesWhenIncomingBlank(t *testing.T) {
 	assert.Equal(t, []models.ContactURL{{Type: "home", Value: "https://existing.example.com"}}, existing.URLs)
 	assert.Equal(t, []models.ContactIMPP{{Type: "home", Value: "existing-impp"}}, existing.IMPPs)
 	assert.Equal(t, []string{"Family"}, existing.Circles)
+}
+
+// TestMergeImportedContact_AddsCardOnlineServices pins issue #3946's import
+// merge for both Card-only arrays: new rows append, duplicates (case
+// insensitively) are skipped, and arrays never mix.
+func TestMergeImportedContact_AddsCardOnlineServices(t *testing.T) {
+	existing := &models.Contact{Firstname: "Jane"}
+	models.ApplyRecordToContact(existing, &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles:      []contactmodel.OnlineService{{Service: "Instagram", User: "alice"}},
+		OtherOnlineServices: []contactmodel.OnlineService{{Service: "Keybase", URI: "https://keybase.io/alice"}},
+	}}, "")
+	incoming := &models.Contact{}
+	models.ApplyRecordToContact(incoming, &contactmodel.Record{Card: contactmodel.Card{
+		SocialProfiles: []contactmodel.OnlineService{
+			{Service: "instagram", User: "ALICE"},
+			{Service: "Instagram", User: "alice.work"},
+		},
+		OtherOnlineServices: []contactmodel.OnlineService{
+			{Service: "Keybase", URI: "https://keybase.io/alice"},
+			{Service: "Mastodon", URI: "https://example.social/@jane"},
+		},
+	}}, "")
+
+	MergeImportedContact(existing, incoming)
+
+	assert.Equal(t, []contactmodel.OnlineService{
+		{Service: "Instagram", User: "alice"},
+		{Service: "Instagram", User: "alice.work"},
+	}, existing.Card.SocialProfiles)
+	assert.Equal(t, []contactmodel.OnlineService{
+		{Service: "Keybase", URI: "https://keybase.io/alice"},
+		{Service: "Mastodon", URI: "https://example.social/@jane"},
+	}, existing.Card.OtherOnlineServices)
+}
+
+// TestMergeImportedContact_CSVInstantMessagingUnchanged is TC12 for issue
+// #3942: a CSV row carrying an instant-messaging value still merges exactly
+// as it did before the row-aware IMPP union.
+func TestMergeImportedContact_CSVInstantMessagingUnchanged(t *testing.T) {
+	existing := &models.Contact{
+		Firstname: "Jane",
+		IMPPs:     []models.ContactIMPP{{Type: "telegram", Value: "tg:@old"}},
+	}
+	headers := []string{"First Name", "IMPP", "IMPP Label"}
+	mappings := []models.ColumnMapping{
+		{CSVColumn: "First Name", ContactField: "firstname"},
+		{CSVColumn: "IMPP", ContactField: "impp"},
+		{CSVColumn: "IMPP Label", ContactField: "impp_label"},
+	}
+	incoming := BuildContactFromRow(1, headers, []string{"Jane", "tg:@new", "telegram"}, mappings)
+
+	MergeImportedContact(existing, &incoming)
+
+	assert.Equal(t, []models.ContactIMPP{
+		{Type: "telegram", Value: "tg:@old"},
+		{Type: "telegram", Value: "tg:@new"},
+	}, existing.IMPPs)
 }

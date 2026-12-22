@@ -17,7 +17,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.DuplicateMatch
+import com.mycorrhizal.crm.model.network.ImportAddedValue
 import com.mycorrhizal.crm.model.network.ImportDiagnostic
+import com.mycorrhizal.crm.model.network.ImportMergeDiff
 import com.mycorrhizal.crm.model.network.ImportRowEdit
 import com.mycorrhizal.crm.model.network.ImportRowPreview
 import com.mycorrhizal.crm.testing.WithFontScale
@@ -121,6 +123,25 @@ class ImportReviewStepTest {
         composeTestRule.onNodeWithText(note).assertIsDisplayed()
         composeTestRule.onNodeWithText("A field was dropped").assertIsDisplayed()
         composeTestRule.onAllNodesWithTag("import-row-diagnostic").assertCountEquals(2)
+    }
+
+    @Test
+    fun `an online service addition is labelled Online profile`() {
+        show(
+            rows = listOf(
+                row(0, "Dora").copy(
+                    suggestedAction = "update",
+                    duplicateMatch = DuplicateMatch(existingContactId = 9, matchReason = "email"),
+                    mergeDiff = ImportMergeDiff(
+                        added = listOf(
+                            ImportAddedValue(kind = "online_service", value = "Instagram: alice")
+                        )
+                    )
+                )
+            )
+        )
+        composeTestRule.onNodeWithText("+ new Online profile: Instagram: alice").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("online_service").assertCountEquals(0)
     }
 
     @Test

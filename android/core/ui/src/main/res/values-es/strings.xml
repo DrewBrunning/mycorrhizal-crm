@@ -2503,6 +2503,7 @@
     <string name="import_diff_kind_address">dirección</string>
     <string name="import_diff_kind_url">sitio web</string>
     <string name="import_diff_kind_impp">IM</string>
+    <string name="import_diff_kind_online_service">Perfil en línea</string>
     <plurals name="import_vcf_result">
         <item quantity="one">Importación completada: %1$d creado, %2$d actualizados, %3$d omitidos.</item>
         <item quantity="many">Importación completada: %1$d creados, %2$d actualizados, %3$d omitidos.</item>

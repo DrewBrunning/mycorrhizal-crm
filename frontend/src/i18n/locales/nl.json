@@ -604,7 +604,8 @@
           "phone": "telefoonnummer",
           "address": "adres",
           "url": "website",
-          "impp": "chat"
+          "impp": "chat",
+          "online_service": "Onlineprofiel"
         },
         "allResolved": "Alle conflicten zijn opgelost — controleer hieronder de beslissingen.",
         "fixRow": "Deze rij herstellen",

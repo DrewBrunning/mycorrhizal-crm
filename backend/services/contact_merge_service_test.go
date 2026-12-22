@@ -3,11 +3,22 @@ package services
 import (
 	"testing"
 
+	"mycorrhizal/contactmodel"
 	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func mergeContactWithOnlineServices(impp, social, other []contactmodel.OnlineService) *models.Contact {
+	c := &models.Contact{}
+	models.ApplyRecordToContact(c, &contactmodel.Record{Card: contactmodel.Card{
+		ImppAddresses:       impp,
+		SocialProfiles:      social,
+		OtherOnlineServices: other,
+	}}, "")
+	return c
+}
 
 func TestComputeContactMergeResolution_MultiValuedUnion(t *testing.T) {
 	keeper := &models.Contact{Emails: []models.ContactEmail{{Type: "home", Value: "alice@home.example"}}}
@@ -210,4 +221,143 @@ func TestUnionAddresses_SubStreetFieldsArePartOfTheTuple(t *testing.T) {
 	out := unionAddresses(a, b)
 
 	assert.Len(t, out, 2, "addresses differing only in apartment are distinct")
+}
+
+func TestComputeContactMergeResolution_ImppUsernameOnlyCaseInsensitiveDedup(t *testing.T) {
+	keeper := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{Service: "Discord", User: "alice"},
+	}, nil, nil)
+	loser := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{Service: "discord", User: "ALICE"},
+	}, nil, nil)
+
+	res := ComputeContactMergeResolution(keeper, loser)
+
+	require.Len(t, res.ImppAddresses, 1, "same service+username case-insensitively must dedup")
+	assert.Equal(t, "Discord", res.ImppAddresses[0].Service, "keeper's row must win the tie")
+	assert.Equal(t, "alice", res.ImppAddresses[0].User, "keeper's casing must win the tie")
+}
+
+func TestComputeContactMergeResolution_ImppDuplicateRowsOnKeeperDedup(t *testing.T) {
+	keeper := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{Service: "Discord", User: "alice"},
+		{Service: "discord", User: "ALICE"},
+	}, nil, nil)
+	loser := mergeContactWithOnlineServices(nil, nil, nil)
+
+	res := ComputeContactMergeResolution(keeper, loser)
+
+	require.Len(t, res.ImppAddresses, 1, "duplicate rows already on the keeper must still collapse to one")
+	assert.Equal(t, "Discord", res.ImppAddresses[0].Service)
+}
+
+func TestComputeContactMergeResolution_ImppUsernameFilledIn(t *testing.T) {
+	keeper := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{Service: "Telegram", URI: "tg:@alice"},
+	}, nil, nil)
+	loser := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{Service: "telegram", URI: "TG:@alice", User: "alice"},
+	}, nil, nil)
+
+	res := ComputeContactMergeResolution(keeper, loser)
+
+	require.Len(t, res.ImppAddresses, 1)
+	assert.Equal(t, "tg:@alice", res.ImppAddresses[0].URI, "keeper's URI must be kept")
+	assert.Equal(t, "alice", res.ImppAddresses[0].User, "a username absent on the keeper is copied across")
+}
+
+func TestComputeContactMergeResolution_ImppExistingUsernameNotReplaced(t *testing.T) {
+	keeper := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{Service: "Telegram", URI: "tg:@alice", User: "alice"},
+	}, nil, nil)
+	loser := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{Service: "Telegram", URI: "tg:@alice", User: "bob"},
+	}, nil, nil)
+
+	res := ComputeContactMergeResolution(keeper, loser)
+
+	require.Len(t, res.ImppAddresses, 1)
+	assert.Equal(t, "alice", res.ImppAddresses[0].User, "an existing keeper username must not be replaced")
+}
+
+func TestComputeContactMergeResolution_ImppBlankRows(t *testing.T) {
+	keeper := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{Service: "Discord"},
+	}, nil, nil)
+	loser := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{Service: "Discord"},
+		{Service: "Signal"},
+	}, nil, nil)
+
+	res := ComputeContactMergeResolution(keeper, loser)
+
+	require.Len(t, res.ImppAddresses, 1, "blank rows from the merged-away contact must be skipped")
+	assert.Equal(t, "Discord", res.ImppAddresses[0].Service, "the keeper's blank row must be kept as-is")
+}
+
+func TestComputeContactMergeResolution_ImppCollidingRowIDCleared(t *testing.T) {
+	keeper := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{ID: "dup-id", Service: "Signal", URI: "signal:alice"},
+	}, nil, nil)
+	loser := mergeContactWithOnlineServices([]contactmodel.OnlineService{
+		{ID: "dup-id", Service: "Discord", User: "alice"},
+		{ID: "fresh-id", Service: "Keybase", URI: "https://keybase.io/alice"},
+	}, nil, nil)
+
+	res := ComputeContactMergeResolution(keeper, loser)
+
+	require.Len(t, res.ImppAddresses, 3)
+	assert.Equal(t, "dup-id", res.ImppAddresses[0].ID, "the keeper's row keeps its own ID")
+	assert.Empty(t, res.ImppAddresses[1].ID, "a copied row whose ID collides with the keeper's must lose its ID")
+	assert.Equal(t, "fresh-id", res.ImppAddresses[2].ID, "a non-colliding copied row keeps its ID")
+}
+
+func TestComputeContactMergeResolution_SocialProfilesCaseInsensitiveDedup(t *testing.T) {
+	keeperRow := contactmodel.OnlineService{Service: "Instagram", User: "alice"}
+	keeper := mergeContactWithOnlineServices(nil, []contactmodel.OnlineService{keeperRow}, nil)
+	loser := mergeContactWithOnlineServices(nil, []contactmodel.OnlineService{
+		{Service: "instagram", User: "Alice"},
+	}, nil)
+
+	res := ComputeContactMergeResolution(keeper, loser)
+
+	require.Len(t, res.SocialProfiles, 1)
+	assert.Equal(t, keeperRow, res.SocialProfiles[0], "keeper's original row must be the one that survives")
+
+	require.NoError(t, ApplyContactMergeResolution(keeper, res, map[string]string{}))
+	assert.Equal(t, []contactmodel.OnlineService{keeperRow}, keeper.Card.SocialProfiles)
+}
+
+func TestComputeContactMergeResolution_SocialProfilesDifferentHandlesBothKept(t *testing.T) {
+	keeper := mergeContactWithOnlineServices(nil, []contactmodel.OnlineService{
+		{Service: "Instagram", User: "alice"},
+	}, nil)
+	loser := mergeContactWithOnlineServices(nil, []contactmodel.OnlineService{
+		{Service: "Instagram", User: "alice.work"},
+	}, nil)
+
+	res := ComputeContactMergeResolution(keeper, loser)
+
+	require.Len(t, res.SocialProfiles, 2)
+	assert.Equal(t, "alice", res.SocialProfiles[0].User)
+	assert.Equal(t, "alice.work", res.SocialProfiles[1].User)
+}
+
+func TestComputeContactMergeResolution_OnlineServiceArraysNeverMix(t *testing.T) {
+	keeperSocial := contactmodel.OnlineService{Service: "Instagram", User: "alice"}
+	keeper := mergeContactWithOnlineServices(nil, []contactmodel.OnlineService{keeperSocial}, nil)
+	loser := mergeContactWithOnlineServices(nil, nil, []contactmodel.OnlineService{
+		{Service: "Keybase", URI: "https://keybase.io/ada"},
+	})
+
+	res := ComputeContactMergeResolution(keeper, loser)
+
+	require.Len(t, res.SocialProfiles, 1, "OtherOnlineServices rows must not move into SocialProfiles")
+	assert.Equal(t, keeperSocial, res.SocialProfiles[0])
+	require.Len(t, res.OtherOnlineServices, 1)
+	assert.Equal(t, "Keybase", res.OtherOnlineServices[0].Service)
+
+	require.NoError(t, ApplyContactMergeResolution(keeper, res, map[string]string{}))
+	assert.Equal(t, []contactmodel.OnlineService{keeperSocial}, keeper.Card.SocialProfiles)
+	assert.Equal(t, res.OtherOnlineServices, keeper.Card.OtherOnlineServices)
 }
