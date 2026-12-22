@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"mycorrhizal/database"
@@ -224,6 +225,44 @@ func TestDumpHeaderIsDeterministic(t *testing.T) {
 	b, err := GenerateDump(FloorVersion, FloorTag)
 	require.NoError(t, err)
 	assert.Equal(t, a, b, "regenerating the same dump must be byte-identical")
+}
+
+// TestGenerateDumpConcurrentCallsDoNotCollide pins the scratch-database
+// isolation contract: two calls for the same release must not share a
+// temporary file path (which races Remove/Migrate and can truncate or delete
+// each other's database).
+func TestGenerateDumpConcurrentCallsDoNotCollide(t *testing.T) {
+	const workers = 4
+	start := make(chan struct{})
+	type result struct {
+		dump string
+		err  error
+	}
+	results := make(chan result, workers)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			dump, err := GenerateDump(FloorVersion, FloorTag)
+			results <- result{dump: dump, err: err}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+
+	var first string
+	for r := range results {
+		require.NoError(t, r.err, "concurrent GenerateDump calls for the same release must not share a scratch path")
+		if first == "" {
+			first = r.dump
+		} else {
+			assert.Equal(t, first, r.dump, "concurrent dumps must be deterministic and byte-identical")
+		}
+	}
+	assert.NotEmpty(t, first)
 }
 
 // TestGenerateDumpRefusesUnknownVersion ensures the generator fails loudly for
