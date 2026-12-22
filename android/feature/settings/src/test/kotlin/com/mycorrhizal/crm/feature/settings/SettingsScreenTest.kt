@@ -1424,6 +1424,9 @@ class SettingsScreenTest {
             PasskeyAvailability { false },
             release,
             serverCompatibility,
+            mockk<com.mycorrhizal.crm.domain.repository.OfflineCacheDiagnosticsRepository> {
+                coEvery { stats() } returns emptyList()
+            },
             appContext
         )
     }
@@ -1508,6 +1511,28 @@ class SettingsScreenTest {
         ) { ChangePasswordScreen(onBack = {}, onLoggedOut = {}, viewModel = it) }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Current password").assertIsDisplayed()
+    }
+
+    @Test
+    fun `about screen shows offline counts per area`() {
+        show {
+            AboutSettingsContent(
+                state = SettingsUiState(
+                    buildInfo = release,
+                    offlineData = listOf(
+                        com.mycorrhizal.crm.domain.repository.OfflineCacheAreaStats(
+                            com.mycorrhizal.crm.domain.repository.OfflineCacheArea.NOTES,
+                            3
+                        )
+                    )
+                )
+            )
+        }
+
+        composeTestRule.onNodeWithText("Saved for offline use").performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("3 saved · Not fully loaded yet").performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

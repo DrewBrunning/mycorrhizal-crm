@@ -357,4 +357,28 @@ class NotesScreenTest {
         composeTestRule.onNodeWithText("Missing contact id").assertIsDisplayed()
         composeTestRule.onNodeWithText("Retry").assertDoesNotExist()
     }
+
+    @Test
+    fun `cached contact notes show the saved-data banner`() {
+        setContent(
+            NotesUiState(
+                contactId = 5,
+                notes = listOf(Note(id = 3, content = "Saved")),
+                showingSavedData = true,
+                lastSyncedAt = "2026-12-18T12:00:00Z"
+            )
+        )
+        composeTestRule.onNodeWithText("Showing saved data").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a live contact notes list shows no saved-data banner`() {
+        setContent(
+            NotesUiState(
+                contactId = 5,
+                notes = listOf(Note(id = 3, content = "Live"))
+            )
+        )
+        composeTestRule.onNodeWithText("Showing saved data").assertDoesNotExist()
+    }
 }

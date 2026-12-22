@@ -89,10 +89,11 @@ Because the event list endpoint does not include attendees today, the server add
 expansion**: `GET /api/v1/occasion-events?include=attendees` returns the same event rows with an
 `attendees` array per event. The Android cache uses it during a list refresh. The default response is
 unchanged; the OpenAPI change is additive and the authorization matrix row is unchanged. An older
-server that does not know the parameter returns the list without attendees; the client records the
-capability as unavailable, caches events without attendees, and does not claim attendee offline
-support (the detail screen says attendees need a connection). The server capability gate
-(`ServerCapabilities`) is the negotiation point, not a version string.
+server that does not know the parameter returns the list without attendees; the client keeps each
+event's roster marked unknown (the detail screen says attendees need a connection) until that event
+is opened online, because event detail always includes attendees. The server capability gate
+(`ServerCapabilities`) decides whether the parameter is sent; whether a roster is known is decided
+from the response itself, since an unknown server version is assumed to support it.
 
 Why not fetch each event's detail to get attendees? That is N+1 requests for a list refresh and makes
 the offline cache dependent on opening every event. The expansion is one request for the page the
@@ -108,12 +109,16 @@ on the client they live only in the SQLCipher Room file.
 For each surface, the repository follows the contact/circle pattern:
 
 1. Fetch the live list/detail.
-2. On success, replace the cached set for that query in one transaction (full-resync for the list;
-   per-event upsert plus attendee replacement for occasion detail). A successful refresh clears the
+2. On success, mirror the rows. Rows that are gone are removed only after `next_cursor` has been
+   followed to the end; if a later page fails or a cursor repeats, nothing is removed. The notes
+   screens page as the user scrolls, so their removal happens when the last page is reached.
+   Occasion events are updated in place (never replaced, which would cascade their attendees), and
+   an event's roster is replaced only when the response carries it. A successful refresh clears the
    saved-data flag.
 3. On failure, only a connectivity-class error may serve the cache. The existing
-   `canServeSavedData()` classification is the gate. A 404, 403, validation error or server 5xx that
-   is not a connectivity failure is returned as an error, not hidden behind stale data.
+   `canServeSavedData()` classification is the gate, one rule for every cached screen: network,
+   timeout, unknown and server (5xx) errors may serve saved data. A 401, 403, 404 or validation
+   error never does.
 4. When cached rows are served, return a `servedFromCache` flag (or a small result wrapper). The
    ViewModel exposes `showingSavedData` and `lastSyncedAt`; the screen shows the shared
    `SavedDataBanner`.
@@ -129,12 +134,16 @@ change facility can optimize later; it is not required for the first read path.
 
 ### 4. Staleness is visible, not guessed
 
-Add a small `cache_sync_state` Room table (or the equivalent key-value row) keyed by surface:
+Add a small `cache_sync_state` Room table keyed by surface and scope, so that loading one
+contact's rows never marks a whole surface as just synced:
 
-- `surface` (notes, occasion_events, gifts), `last_synced_at`, `last_attempt_at`, `last_result`,
-  `row_count`;
-- written in the same transaction as a successful full-resync;
-- read by the repository/ViewModel when it serves from cache.
+- `surface` (notes, occasion_events, gifts), `scope` (all, unfiled, one contact or entity),
+  `last_synced_at`, `last_attempt_at`, `last_result`, `row_count`, `approx_bytes`;
+- stamped only for the scope whose list completed; a wider scope may count for a narrower one,
+  never the reverse;
+- an event's roster carries its own time (`rosterSyncedAt` on the event row); no time means the
+  roster is unknown, which is not the same as an empty one;
+- read by the repository when it serves from cache.
 
 Extend `SavedDataBanner` with an optional `lastSyncedAt` (or a subtitle) so the same component can
 say "Showing saved data" and, where a timestamp exists, "Last updated 2 days ago". Existing callers

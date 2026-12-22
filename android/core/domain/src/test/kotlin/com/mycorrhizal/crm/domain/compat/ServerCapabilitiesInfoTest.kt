@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.domain.compat
 
+import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.ServerHealth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,6 +59,7 @@ class ServerCapabilitiesInfoTest {
         )
         val info = health.toCapabilitiesInfo()
         assertEquals("embedded", info.deployment)
+        assertEquals(AppVersion(1, 2, 0), info.serverVersion)
         assertTrue(info.supports("contacts"))
         assertFalse(info.supports("push"))
     }
@@ -65,7 +67,9 @@ class ServerCapabilitiesInfoTest {
     @Test
     fun `health without the fields projects to the fail-open default`() {
         val info = ServerHealth(version = "1.0.0").toCapabilitiesInfo()
-        assertEquals(ServerCapabilitiesInfo.Unknown, info)
+        assertEquals(null, info.deployment)
+        assertEquals(null, info.capabilities)
+        assertEquals(AppVersion(1, 0, 0), info.serverVersion)
         assertTrue(info.supports("push"))
     }
 }

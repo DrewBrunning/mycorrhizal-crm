@@ -1,10 +1,14 @@
 package com.mycorrhizal.crm.domain.compat
 
+import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.ServerHealth
 
 /** Projects the compatibility fields of a `/health` body onto the capability model. */
-fun ServerHealth.toCapabilitiesInfo(): ServerCapabilitiesInfo =
-    ServerCapabilitiesInfo(deployment = deployment, capabilities = capabilities?.toSet())
+fun ServerHealth.toCapabilitiesInfo(): ServerCapabilitiesInfo = ServerCapabilitiesInfo(
+    deployment = deployment,
+    capabilities = capabilities?.toSet(),
+    serverVersion = version?.let { AppVersion.parse(it) }
+)
 
 /**
  * The last capability set resolved for the active profile, shared between the
@@ -38,7 +42,9 @@ data class ServerCapabilitiesInfo(
     /** "server" or "embedded"; null when an older server omits it. */
     val deployment: String? = null,
     /** The declared surface tokens, or null when the field is absent (fail open). */
-    val capabilities: Set<String>? = null
+    val capabilities: Set<String>? = null,
+    /** Parsed `/health` version, or null when absent/unparseable (fail open). */
+    val serverVersion: AppVersion? = null
 ) {
     /**
      * True when [token] is available. Fail-open: an absent list is "everything".

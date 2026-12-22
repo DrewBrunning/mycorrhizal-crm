@@ -269,4 +269,18 @@ object LocalDatabaseSchemaFixtures {
                 "INTEGER NOT NULL DEFAULT 0"
         )
     }
+
+    /**
+     * The v23 shape (post [MIGRATION_22_23]): v22 plus `cached_link_field_types`. The
+     * "before" database for the v23→v24 hop ([MIGRATION_23_24] completes the notes/gifts
+     * mirrors, adds the attendee table and `cache_sync_state`). Does not set `db.version`.
+     */
+    fun createV23Tables(db: SQLiteDatabase) {
+        createV22Tables(db)
+        db.execSQL(
+            "CREATE TABLE `cached_link_field_types` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`protocol` TEXT NOT NULL, `category` TEXT NOT NULL, `icon` TEXT, " +
+                "`isDefault` INTEGER NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+    }
 }

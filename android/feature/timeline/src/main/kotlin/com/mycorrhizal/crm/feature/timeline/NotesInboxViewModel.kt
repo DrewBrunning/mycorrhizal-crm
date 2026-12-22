@@ -32,7 +32,10 @@ data class NotesInboxUiState(
     val nextCursor: String? = null,
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
-    val error: ApiError? = null
+    val error: ApiError? = null,
+    /** ADR 0048: rows came from the offline mirror; shows SavedDataBanner. */
+    val showingSavedData: Boolean = false,
+    val lastSyncedAt: String? = null
 )
 
 @HiltViewModel
@@ -80,7 +83,9 @@ class NotesInboxViewModel @Inject constructor(private val noteRepository: NoteRe
                             isLoading = false,
                             notes = page.notes.sortedByNoteDate(),
                             total = page.total,
-                            nextCursor = page.nextCursor
+                            nextCursor = page.nextCursor,
+                            showingSavedData = page.servedFromCache,
+                            lastSyncedAt = page.lastSyncedAt
                         )
                     }
                     loadImagesFor(page.notes)

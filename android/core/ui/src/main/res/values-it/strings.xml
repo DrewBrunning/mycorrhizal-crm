@@ -1189,6 +1189,13 @@
     <string name="settings_about_built">Compilata</string>
     <string name="settings_about_server_version">Versione del server</string>
     <string name="settings_about_server_built">Server compilato</string>
+    <string name="settings_about_offline_data">Salvato per l\'uso offline</string>
+    <string name="settings_about_offline_never">Non ancora caricato del tutto</string>
+    <plurals name="settings_about_offline_count">
+        <item quantity="one">%1$d elemento salvato</item>
+        <item quantity="many">%1$d elementi salvati</item>
+        <item quantity="other">%1$d elementi salvati</item>
+    </plurals>
     <string name="settings_about_copy">Copia i dettagli della build</string>
     <string name="settings_about_licenses">Licenze di terze parti</string>
     <string name="settings_about_feedback">Invia un commento</string>
@@ -1540,6 +1547,7 @@
     <string name="action_rename">Rinomina</string>
     <string name="action_retry">Riprova</string>
     <string name="saved_data_banner_message">Visualizzazione dei dati salvati</string>
+    <string name="saved_data_banner_last_updated">Ultimo aggiornamento: %1$s</string>
 
 
     <!-- Tags -->
@@ -2832,6 +2840,7 @@
     <string name="occasions_no_circles">Ancora nessuna cerchia</string>
     <string name="occasions_search_contacts">Cerca contatti</string>
     <string name="occasions_rsvp_hint">Annota ciò che ti ha detto ogni invitato — da qui non viene inviato alcun invito.</string>
+    <string name="occasions_attendees_unavailable_offline">Partecipanti non disponibili offline</string>
     <string name="occasions_error_missing_event_id">Impossibile aprire questo evento (id mancante).</string>
     <string name="occasions_validation_title_required">Inserisci un titolo per questo evento.</string>
     <string name="occasions_validation_start_required">Scegli una data e un\'ora di inizio.</string>

@@ -1189,6 +1189,13 @@
     <string name="settings_about_built">Compilé</string>
     <string name="settings_about_server_version">Version du serveur</string>
     <string name="settings_about_server_built">Serveur compilé</string>
+    <string name="settings_about_offline_data">Enregistré pour une utilisation hors ligne</string>
+    <string name="settings_about_offline_never">Pas encore entièrement chargé</string>
+    <plurals name="settings_about_offline_count">
+        <item quantity="one">%1$d élément enregistré</item>
+        <item quantity="many">%1$d éléments enregistrés</item>
+        <item quantity="other">%1$d éléments enregistrés</item>
+    </plurals>
     <string name="settings_about_copy">Copier les détails de la version</string>
     <string name="settings_about_licenses">Licences tierces</string>
     <string name="settings_about_feedback">Envoyer des commentaires</string>
@@ -1540,6 +1547,7 @@
     <string name="action_rename">Renommer</string>
     <string name="action_retry">Réessayer</string>
     <string name="saved_data_banner_message">Affichage des données enregistrées</string>
+    <string name="saved_data_banner_last_updated">Dernière mise à jour : %1$s</string>
 
 
     <!-- Tags -->
@@ -2832,6 +2840,7 @@
     <string name="occasions_no_circles">Aucun cercle pour le moment</string>
     <string name="occasions_search_contacts">Rechercher des contacts</string>
     <string name="occasions_rsvp_hint">Notez ce que chaque invité vous a dit — aucune invitation n\'est envoyée ici.</string>
+    <string name="occasions_attendees_unavailable_offline">Participants indisponibles hors ligne</string>
     <string name="occasions_error_missing_event_id">Cet événement n\'a pas pu être ouvert (identifiant manquant).</string>
     <string name="occasions_validation_title_required">Saisissez un titre pour cet événement.</string>
     <string name="occasions_validation_start_required">Choisissez une date et une heure de début.</string>

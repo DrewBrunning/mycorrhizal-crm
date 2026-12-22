@@ -143,4 +143,34 @@ class OccasionsViewModelTest {
 
         assertNull(viewModel.uiState.value.error)
     }
+
+    @Test
+    fun `cached events set the saved-data banner and last synced time`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.list() } returns Result.success(
+            listOf(
+                event().copy(servedFromCache = true, lastSyncedAt = "2026-12-18T12:00:00Z")
+            )
+        )
+
+        val viewModel = OccasionsViewModel(repository)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.showingSavedData)
+        assertEquals("2026-12-18T12:00:00Z", viewModel.uiState.value.lastSyncedAt)
+    }
+
+    @Test
+    fun `a live events load clears the saved-data banner`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        coEvery { repository.list() } returns Result.success(listOf(event()))
+
+        val viewModel = OccasionsViewModel(repository)
+        advanceUntilIdle()
+
+        assertTrue(!viewModel.uiState.value.showingSavedData)
+        assertNull(viewModel.uiState.value.lastSyncedAt)
+    }
 }

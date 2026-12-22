@@ -43,7 +43,12 @@ data class OccasionAttendeesUiState(
     @StringRes val errorRes: Int? = null,
     val error: ApiError? = null,
     /** Issue #2629: a failed load of the event/roster; a screen state with Retry, not a toast. */
-    val loadError: ApiError? = null
+    val loadError: ApiError? = null,
+    /** ADR 0048: this detail came from the offline mirror. */
+    val showingSavedData: Boolean = false,
+    val lastSyncedAt: String? = null,
+    /** ADR 0048: the connected server predates the list attendee expansion. */
+    val attendeesUnavailableOffline: Boolean = false
 )
 
 /**
@@ -100,7 +105,10 @@ class OccasionAttendeesViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         eventTitle = detail.occasionEvent?.title ?: it.eventTitle,
-                        attendees = detail.attendees
+                        attendees = detail.attendees,
+                        showingSavedData = detail.servedFromCache,
+                        lastSyncedAt = detail.lastSyncedAt,
+                        attendeesUnavailableOffline = detail.attendeesUnavailableOffline
                     )
                 }
             },

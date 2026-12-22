@@ -3,6 +3,7 @@ package controllers
 import (
 	"encoding/json"
 	"mycorrhizal/internal/dbtest"
+	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
 	"net/http"
 	"testing"
@@ -167,6 +168,172 @@ func TestListOccasionEventsSinceReturnsTombstones(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	require.Len(t, body.OccasionEvents, 1)
 	assert.True(t, body.OccasionEvents[0].Deleted, "a soft-deleted event must surface as a tombstone on the change feed")
+}
+
+func TestListOccasionEventsIncludeAttendees(t *testing.T) {
+	db, router := setupRouter(t)
+	registerOccasionEventRoutes(t, router)
+
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	contact := seedOccasionObligationContact(t, db, user.ID)
+
+	withGuest := models.OccasionEvent{UserID: user.ID, Title: "With guest", StartsAt: time.Now().UTC()}
+	solo := models.OccasionEvent{UserID: user.ID, Title: "Solo", StartsAt: time.Now().Add(time.Hour).UTC()}
+	require.NoError(t, db.Create(&withGuest).Error)
+	require.NoError(t, db.Create(&solo).Error)
+	require.NoError(t, db.Create(&models.OccasionEventAttendee{
+		UserID: user.ID, EventID: withGuest.ID, EntityID: contact.VCardUID,
+		RSVP: models.OccasionEventRSVPAccepted,
+	}).Error)
+
+	// Default response stays unchanged: no attendees expansion.
+	def := doOccasionJSON(router, "GET", "/occasion-events", nil)
+	require.Equal(t, http.StatusOK, def.Code, def.Body.String())
+	assert.NotContains(t, def.Body.String(), `"attendees"`, "default list response must not include attendees")
+
+	w := doOccasionJSON(router, "GET", "/occasion-events?include=attendees", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	// Every returned event carries an attendees array, even when empty (trap #8).
+	assert.Contains(t, w.Body.String(), `"attendees":[]`)
+	var body struct {
+		OccasionEvents []struct {
+			ID        string                             `json:"id"`
+			Attendees []models.OccasionEventAttendeeView `json:"attendees"`
+		} `json:"occasion_events"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.OccasionEvents, 2)
+	byID := map[string][]models.OccasionEventAttendeeView{}
+	for _, e := range body.OccasionEvents {
+		byID[e.ID] = e.Attendees
+	}
+	require.NotNil(t, byID[withGuest.ID])
+	require.Len(t, byID[withGuest.ID], 1)
+	assert.Equal(t, contact.VCardUID, byID[withGuest.ID][0].EntityID)
+	assert.Equal(t, contact.ID, byID[withGuest.ID][0].ContactID)
+	assert.Equal(t, "Alice", byID[withGuest.ID][0].ContactName)
+	assert.Equal(t, models.OccasionEventRSVPAccepted, byID[withGuest.ID][0].RSVP)
+	require.NotNil(t, byID[solo.ID], "an event with no attendees still has an attendees array")
+	assert.Empty(t, byID[solo.ID])
+}
+
+func TestListOccasionEventsIncludeAttendeesScopesToOwner(t *testing.T) {
+	db, router := setupRouter(t)
+	registerOccasionEventRoutes(t, router)
+
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	other := models.User{Username: "other-list-event", Password: "x", Email: "other-list-event@example.com"}
+	require.NoError(t, db.Create(&other).Error)
+	othersContact := seedOccasionObligationContact(t, db, other.ID)
+
+	event := models.OccasionEvent{UserID: user.ID, Title: "Mine", StartsAt: time.Now().UTC()}
+	require.NoError(t, db.Create(&event).Error)
+	// A foreign row pointing at my event must never leak into the expansion.
+	require.NoError(t, db.Create(&models.OccasionEventAttendee{
+		UserID: other.ID, EventID: event.ID, EntityID: othersContact.VCardUID,
+	}).Error)
+
+	w := doOccasionJSON(router, "GET", "/occasion-events?include=attendees", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body struct {
+		OccasionEvents []struct {
+			Attendees []models.OccasionEventAttendeeView `json:"attendees"`
+		} `json:"occasion_events"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.OccasionEvents, 1)
+	assert.Empty(t, body.OccasionEvents[0].Attendees, "foreign attendee rows must be excluded")
+}
+
+func TestListOccasionEventsIncludeAttendeesSinceAndEmpty(t *testing.T) {
+	db, router := setupRouterWithRetention(t, 30)
+	registerOccasionEventRoutes(t, router)
+
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	first := models.OccasionEvent{UserID: user.ID, Title: "first", StartsAt: time.Now().UTC()}
+	second := models.OccasionEvent{UserID: user.ID, Title: "second", StartsAt: time.Now().UTC()}
+	require.NoError(t, db.Create(&first).Error)
+	require.NoError(t, db.Create(&second).Error)
+	afterFirst := EncodeCursor(first.UpdatedAt, first.ID)
+	require.NoError(t, db.Delete(&second).Error)
+
+	w := doOccasionJSON(router, "GET", "/occasion-events?since="+afterFirst+"&include=attendees", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"attendees":[]`)
+
+	// An empty include result exercises the zero-event expansion branch.
+	emptyResp := doOccasionJSON(router, "GET", "/occasion-events?include=attendees&from=2099-01-01T00:00:00Z", nil)
+	require.Equal(t, http.StatusOK, emptyResp.Code, emptyResp.Body.String())
+	var body struct {
+		OccasionEvents []map[string]any `json:"occasion_events"`
+	}
+	require.NoError(t, json.Unmarshal(emptyResp.Body.Bytes(), &body))
+	assert.Empty(t, body.OccasionEvents)
+}
+
+func TestListOccasionEventsIncludeAttendeesWithoutContactRow(t *testing.T) {
+	db, router := setupRouter(t)
+	registerOccasionEventRoutes(t, router)
+
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	event := models.OccasionEvent{UserID: user.ID, Title: "Orphan attendee", StartsAt: time.Now().UTC()}
+	require.NoError(t, db.Create(&event).Error)
+	orphanUID := "11111111-1111-4111-8111-111111111111"
+	require.NoError(t, db.Create(&models.OccasionEventAttendee{
+		UserID: user.ID, EventID: event.ID, EntityID: orphanUID, RSVP: models.OccasionEventRSVPPending,
+	}).Error)
+
+	w := doOccasionJSON(router, "GET", "/occasion-events?include=attendees", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"entity_id":"`+orphanUID+`"`)
+}
+
+func TestOccasionAttendeeExpansionDatabaseErrorsAre500(t *testing.T) {
+	logtest.AllowWarnings(t, "injected missing attendee table logs the database request error")
+	t.Run("detail attendee query", func(t *testing.T) {
+		db, router := setupRouter(t)
+		registerOccasionEventRoutes(t, router)
+		var user models.User
+		require.NoError(t, db.First(&user).Error)
+		event := models.OccasionEvent{UserID: user.ID, Title: "Dinner", StartsAt: time.Now().UTC()}
+		require.NoError(t, db.Create(&event).Error)
+		require.NoError(t, db.Migrator().DropTable(&models.OccasionEventAttendee{}))
+
+		w := doOccasionJSON(router, "GET", "/occasion-events/"+event.ID, nil)
+		assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+	})
+
+	t.Run("list attendee query", func(t *testing.T) {
+		db, router := setupRouter(t)
+		registerOccasionEventRoutes(t, router)
+		var user models.User
+		require.NoError(t, db.First(&user).Error)
+		event := models.OccasionEvent{UserID: user.ID, Title: "Dinner", StartsAt: time.Now().UTC()}
+		require.NoError(t, db.Create(&event).Error)
+		require.NoError(t, db.Migrator().DropTable(&models.OccasionEventAttendee{}))
+
+		w := doOccasionJSON(router, "GET", "/occasion-events?include=attendees", nil)
+		assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+	})
+
+	t.Run("since attendee query", func(t *testing.T) {
+		db, router := setupRouterWithRetention(t, 30)
+		registerOccasionEventRoutes(t, router)
+		var user models.User
+		require.NoError(t, db.First(&user).Error)
+		event := models.OccasionEvent{UserID: user.ID, Title: "Dinner", StartsAt: time.Now().UTC()}
+		require.NoError(t, db.Create(&event).Error)
+		cursor := EncodeCursor(event.UpdatedAt, event.ID)
+		require.NoError(t, db.Delete(&event).Error)
+		require.NoError(t, db.Migrator().DropTable(&models.OccasionEventAttendee{}))
+
+		w := doOccasionJSON(router, "GET", "/occasion-events?since="+cursor+"&include=attendees", nil)
+		assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+	})
 }
 
 func TestListOccasionEventsRejectsBadWindow(t *testing.T) {

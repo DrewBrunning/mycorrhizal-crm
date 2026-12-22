@@ -8603,6 +8603,11 @@
           "required": false
         },
         {
+          "name": "include",
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "limit",
           "in": "query",
           "required": false
@@ -24145,6 +24150,11 @@
     {
       "name": "OccasionEvent",
       "properties": [
+        {
+          "name": "attendees",
+          "type": "array\u003cobject\u003e",
+          "required": false
+        },
         {
           "name": "created_at",
           "type": "string",

@@ -274,5 +274,14 @@ enum class ServerFeature(val minServerVersion: AppVersion) {
      * after v1.9.0). Gates the household detail screen's "Apply address to members" action; a
      * v1.9.x server has no such route.
      */
-    HOUSEHOLD_ADDRESS_APPLY(AppVersion(1, 10, 0))
+    HOUSEHOLD_ADDRESS_APPLY(AppVersion(1, 10, 0)),
+
+    /**
+     * Occasion-event list attendee expansion: `GET /occasion-events?include=attendees` (ADR 0048;
+     * first in the v1.10.0 release, after v1.9.x). Gates the Android list refresh asking for
+     * attendee rosters to mirror offline; a v1.9.x server ignores the parameter and returns
+     * events without attendees, so the client records attendee offline support as unavailable
+     * and the detail screen says attendees need a connection.
+     */
+    OCCASION_EVENT_LIST_ATTENDEES(AppVersion(1, 10, 0))
 }

@@ -88,7 +88,10 @@ data class EntityListUiState(
     val loadError: ApiError? = null,
     val deletingId: String? = null,
     /** ADR 0008 (issue #1665): a life-event write was rejected with 412 (changed elsewhere). */
-    val conflict: EntityConflict? = null
+    val conflict: EntityConflict? = null,
+    /** ADR 0048: the list came from the offline mirror (gifts today); shows SavedDataBanner. */
+    val showingSavedData: Boolean = false,
+    val lastSyncedAt: String? = null
 )
 
 /** Which write a 412 rejected — picks the conflict dialog's wording. */
@@ -509,7 +512,10 @@ class GiftsViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            items = items.map { g -> EntityItem(g.id, giftLabel(g), url = g.url) }
+                            items = items.map { g -> EntityItem(g.id, giftLabel(g), url = g.url) },
+                            showingSavedData = items.any { gift -> gift.servedFromCache },
+                            lastSyncedAt = items.firstOrNull { gift -> gift.servedFromCache }
+                                ?.lastSyncedAt
                         )
                     }
                 },

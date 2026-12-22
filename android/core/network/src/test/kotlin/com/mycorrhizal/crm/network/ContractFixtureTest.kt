@@ -213,6 +213,39 @@ class ContractFixtureTest {
     }
 
     @Test
+    fun `listOccasionEvents include attendees sends the query and parses the expansion`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"occasion_events":[{"id":"e1","title":"BBQ","starts_at":"2026-07-04T15:00:00Z",
+                    "sensitivity":"normal","attendees":[{"id":"a1","event_id":"e1",
+                    "entity_id":"uid-1","contact_id":3,"contact_name":"Alice","rsvp":"accepted"}]}],
+                    "total":1,"next_cursor":"","limit":25}"""
+                )
+            )
+
+            val result = client.listOccasionEvents(includeAttendees = true)
+
+            assertTrue("expected success, got $result", result.isSuccess)
+            val event = result.getOrThrow().occasionEvents.single()
+            val attendee = event.attendees!!.single()
+            assertEquals("a1", attendee.id)
+            assertEquals("Alice", attendee.contactName)
+            assertEquals(3, attendee.contactId)
+            assertEquals("accepted", attendee.rsvp)
+            assertEquals("/api/v1/occasion-events?include=attendees", server.takeRequest().path)
+        }
+
+    @Test
+    fun `listOccasionEvents default request has no include parameter`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"occasion_events":[]}"""))
+
+        client.listOccasionEvents()
+
+        assertEquals("/api/v1/occasion-events", server.takeRequest().path)
+    }
+
+    @Test
     fun `listCircles parses the spec-derived fixture`() = runBlocking {
         val raw = readFixture("circles-list.json")
         server.enqueue(MockResponse().setResponseCode(200).setBody(raw))

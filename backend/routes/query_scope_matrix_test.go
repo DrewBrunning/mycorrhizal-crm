@@ -695,6 +695,13 @@ func buildQueryScopeRows() []qsRow {
 			baseIn: qsMk("act1", "act2"),
 		},
 		qsRow{
+			name: "occasion-events ?include=attendees", path: "/api/v1/occasion-events",
+			params: []string{"include"}, reads: []string{"ListOccasionEvents:include"},
+			query:  func(a *qsActor) string { return "include=attendees" },
+			in:     qsMk("event1", "event2"),
+			baseIn: qsMk("event1", "event2"),
+		},
+		qsRow{
 			name: "notes ?scope=all&include=contacts", path: "/api/v1/notes",
 			params: []string{"include", "scope"}, reads: []string{"GetUnassignedNotes:include", "GetUnassignedNotes:scope"},
 			query:   func(a *qsActor) string { return "scope=all&include=contacts" },

@@ -1,17 +1,24 @@
 package com.mycorrhizal.crm.feature.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mycorrhizal.crm.domain.repository.OfflineCacheArea
+import com.mycorrhizal.crm.domain.repository.OfflineCacheAreaStats
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.focusRing
+import com.mycorrhizal.crm.ui.components.savedDataLastUpdated
 
 /**
  * Settings > Contacts & fields (issue #1759): everything that shapes what a contact holds. Custom
@@ -225,6 +232,34 @@ fun AboutSettingsScreen(
     }
 }
 
+/** ADR 0048: how much is saved for offline reads and how old it is. Counts and times only. */
+@Composable
+private fun OfflineDataRows(stats: List<OfflineCacheAreaStats>) {
+    if (stats.isEmpty()) return
+    Text(
+        text = stringResource(R.string.settings_about_offline_data),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.semantics { heading() }
+    )
+    stats.forEach { stat ->
+        val label = stringResource(
+            when (stat.area) {
+                OfflineCacheArea.NOTES -> R.string.nav_notes
+                OfflineCacheArea.OCCASIONS -> R.string.occasions_title
+                OfflineCacheArea.GIFTS -> R.string.gifts_title
+            }
+        )
+        val count = pluralStringResource(
+            R.plurals.settings_about_offline_count,
+            stat.rowCount,
+            stat.rowCount
+        )
+        val updated = stat.lastSyncedAt?.let { savedDataLastUpdated(it) }
+            ?: stringResource(R.string.settings_about_offline_never)
+        SettingsInfoRow(label, "$count · $updated")
+    }
+}
+
 /**
  * Issue #1420: which build is running — version name, version code (the only thing that tells
  * release candidates apart), build type/flavor (a debug or `.localtest` build is visibly not the
@@ -273,6 +308,7 @@ fun AboutSettingsContent(
             state.serverHealth?.buildDate?.takeIf { it.isNotBlank() }?.let {
                 SettingsInfoRow(stringResource(R.string.settings_about_server_built), it)
             }
+            OfflineDataRows(state.offlineData)
             val label = stringResource(R.string.settings_about_copy)
             OutlinedButton(
                 onClick = {
@@ -283,7 +319,7 @@ fun AboutSettingsContent(
                     clipboard.setPrimaryClip(
                         android.content.ClipData.newPlainText(
                             label,
-                            AboutDetails.format(info, state.serverHealth)
+                            AboutDetails.format(info, state.serverHealth, state.offlineData)
                         )
                     )
                 },

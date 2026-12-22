@@ -11,6 +11,9 @@ import com.mycorrhizal.crm.domain.repository.BiometricEnrollmentStatus
 import com.mycorrhizal.crm.domain.repository.DeviceGrantReauth
 import com.mycorrhizal.crm.domain.repository.LocalAuthCapabilities
 import com.mycorrhizal.crm.domain.repository.LocalAuthSettingsRepository
+import com.mycorrhizal.crm.domain.repository.OfflineCacheArea
+import com.mycorrhizal.crm.domain.repository.OfflineCacheAreaStats
+import com.mycorrhizal.crm.domain.repository.OfflineCacheDiagnosticsRepository
 import com.mycorrhizal.crm.domain.repository.PendingInteractionRepository
 import com.mycorrhizal.crm.domain.repository.ServerCompatibilityRepository
 import com.mycorrhizal.crm.domain.repository.SessionState
@@ -85,7 +88,8 @@ class SettingsViewModelTest {
         enrollment: BiometricEnrollmentStatus = BiometricEnrollmentStatus.UNASKED,
         localAuthSupported: Boolean = true,
         requireLocalAuth: Boolean = false,
-        failedOutboxCount: Int = 0
+        failedOutboxCount: Int = 0,
+        offlineData: List<OfflineCacheAreaStats> = emptyList()
     ): SettingsViewModel {
         if (healthThrows != null) {
             coEvery { serverCompatibility.getServerHealth() } throws healthThrows
@@ -141,8 +145,37 @@ class SettingsViewModelTest {
             PasskeyAvailability { false },
             buildInfo,
             serverCompatibility,
+            mockk<OfflineCacheDiagnosticsRepository> { coEvery { stats() } returns offlineData },
             appContext
         )
+    }
+
+    @Test
+    fun `exposes what is saved for offline reads for About`() = runTest(
+        mainDispatcherRule.testDispatcher
+    ) {
+        val saved = listOf(
+            OfflineCacheAreaStats(OfflineCacheArea.NOTES, 3, "2026-12-20T12:00:00Z")
+        )
+        val vm = viewModel(offlineData = saved)
+        advanceUntilIdle()
+
+        assertEquals(saved, vm.uiState.value.offlineData)
+    }
+
+    @Test
+    fun `the copied build details list offline counts and times`() {
+        val text = AboutDetails.format(
+            buildInfo,
+            null,
+            listOf(
+                OfflineCacheAreaStats(OfflineCacheArea.NOTES, 3, "2026-12-20T12:00:00Z"),
+                OfflineCacheAreaStats(OfflineCacheArea.GIFTS, 0)
+            )
+        )
+
+        assertTrue(text.contains("offline notes: 3 (updated 2026-12-20T12:00:00Z)"))
+        assertTrue(text.contains("offline gifts: 0 (updated never)"))
     }
 
     @Test

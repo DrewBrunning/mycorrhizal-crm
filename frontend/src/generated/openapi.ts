@@ -2797,6 +2797,7 @@ export type OccasionCardListSummary = {
 };
 
 export type OccasionEvent = {
+  attendees?: OccasionEventAttendeeView[];
   created_at: string;
   deleted?: boolean;
   ends_at?: string;

@@ -347,4 +347,28 @@ class OccasionsScreenTest {
         assertTrue(top("Near future") < top("Far future"))
         assertTrue(top("Far future") < top("Past gala"))
     }
+
+    @Test
+    fun `cached events show the saved-data banner and Retry reloads`() {
+        coEvery { repository.list() } returnsMany listOf(
+            Result.success(
+                listOf(event().copy(servedFromCache = true, lastSyncedAt = "2026-12-18T12:00:00Z"))
+            ),
+            Result.success(listOf(event()))
+        )
+        val viewModel = OccasionsViewModel(repository)
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                OccasionsScreen(onMenuClick = {}, onOpenAttendees = {}, viewModel = viewModel)
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Showing saved data").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Retry").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Summer BBQ").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Showing saved data").assertDoesNotExist()
+    }
 }

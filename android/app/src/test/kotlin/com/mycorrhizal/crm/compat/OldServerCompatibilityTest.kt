@@ -10,7 +10,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.mycorrhizal.crm.MainViewModel
 import com.mycorrhizal.crm.data.compat.DefaultServerCapabilitiesStore
+import com.mycorrhizal.crm.data.local.CachedOccasionEventDao
 import com.mycorrhizal.crm.data.local.LocalServerHost
+import com.mycorrhizal.crm.data.repository.OccasionEventRepositoryImpl
 import com.mycorrhizal.crm.data.repository.ServerCompatibilityRepositoryImpl
 import com.mycorrhizal.crm.data.session.AppLockController
 import com.mycorrhizal.crm.data.session.AppLockState
@@ -36,6 +38,7 @@ import com.mycorrhizal.crm.model.network.Card
 import com.mycorrhizal.crm.model.network.ContactRecordResponse
 import com.mycorrhizal.crm.model.network.Household
 import com.mycorrhizal.crm.model.network.Name
+import com.mycorrhizal.crm.model.network.OccasionEventsResponse
 import com.mycorrhizal.crm.network.ApiClient
 import com.mycorrhizal.crm.network.BaseUrlInterceptor
 import com.mycorrhizal.crm.network.BaseUrlProvider
@@ -45,11 +48,12 @@ import com.mycorrhizal.crm.ui.LocalServerCapabilities
 import com.mycorrhizal.crm.ui.LocalServerVersion
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -148,10 +152,16 @@ class OldServerCompatibilityTest {
             DefaultServerCapabilitiesStore(),
             mockk<LocalServerHost>(relaxed = true)
         )
-        val resolved = runBlocking {
-            withTimeout(RESOLVE_TIMEOUT_MS) { viewModel.serverVersion.filterNotNull().first() }
+        // The capabilities are published after the version, so wait for the set that belongs to
+        // this server rather than reading whatever is there once the version appears.
+        val capabilities = runBlocking {
+            withTimeout(RESOLVE_TIMEOUT_MS) {
+                viewModel.serverCapabilities.first {
+                    it.serverVersion == AppVersion.parse(version)
+                }
+            }
         }
-        return Resolved(resolved, viewModel.serverCapabilities.value)
+        return Resolved(viewModel.serverVersion.value, capabilities)
     }
 
     private fun setContent(resolved: Resolved, content: @Composable () -> Unit) {
@@ -354,4 +364,32 @@ class OldServerCompatibilityTest {
         const val HTTP_NOT_FOUND = 404
         const val RESOLVE_TIMEOUT_MS = 10_000L
     }
+
+    // ADR 0048: the attendee expansion is an additive query parameter on the existing
+    // GET /occasion-events route, so it is gated by hand. Against a v1.9.0 server, the
+    // repository must not ask for attendees; the roster is recorded as unavailable.
+    @Test
+    fun `occasion list against a v1_9_0 server does not ask for the attendees expansion`() =
+        runBlocking {
+            val resolved = resolveAgainstServerReporting("1.9.0")
+            val store = DefaultServerCapabilitiesStore().apply { record(resolved.capabilities) }
+            val api = mockk<ApiClient>()
+            val dao = mockk<CachedOccasionEventDao>(relaxed = true)
+            coEvery {
+                api.listOccasionEvents(includeAttendees = false, any(), any())
+            } returns Result.success(
+                OccasionEventsResponse(occasionEvents = emptyList())
+            )
+            val repository = OccasionEventRepositoryImpl(
+                api,
+                dao,
+                store,
+                Clock.systemUTC()
+            )
+
+            assertTrue(repository.list().isSuccess)
+
+            coVerify(exactly = 1) { api.listOccasionEvents(includeAttendees = false, any(), any()) }
+            coVerify(exactly = 0) { api.listOccasionEvents(includeAttendees = true, any(), any()) }
+        }
 }

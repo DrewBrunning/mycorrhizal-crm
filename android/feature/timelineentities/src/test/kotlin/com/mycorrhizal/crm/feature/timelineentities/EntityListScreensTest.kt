@@ -325,6 +325,37 @@ class EntityListScaffoldTest {
         }
         composeTestRule.onNodeWithText("Third gift").assertIsDisplayed()
     }
+
+    @Test
+    fun `saved-data banner is shown above the list when the state came from cache`() {
+        var retries = 0
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                EntityListScaffold(
+                    title = "Gifts",
+                    addLabel = "New gift",
+                    emptyTitle = "No gifts yet",
+                    emptyBody = "Add the first one.",
+                    uiState = EntityListUiState(
+                        items = listOf(EntityItem("g1", "Socks")),
+                        showingSavedData = true,
+                        lastSyncedAt = "2026-12-18T12:00:00Z"
+                    ),
+                    onAdd = {},
+                    onItemClick = {},
+                    onDelete = {},
+                    onErrorShown = {},
+                    onBack = {},
+                    onRefresh = { retries++ },
+                    dialog = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Showing saved data").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Retry").performClick()
+        assertEquals(1, retries)
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)

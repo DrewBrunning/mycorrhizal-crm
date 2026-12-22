@@ -1,0 +1,1 @@
+- **Read notes, occasions and gifts offline on Android** ([#3361](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3361)): their screens keep an encrypted saved copy with a last-updated line and Retry; event attendees need a connection against older servers.

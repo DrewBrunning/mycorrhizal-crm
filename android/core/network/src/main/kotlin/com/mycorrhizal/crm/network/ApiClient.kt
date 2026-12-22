@@ -2600,11 +2600,25 @@ class ApiClient(
 
     // --- Occasion events (docs/adrs/0026-occasions-events.md, issue #1228) ---
 
-    /** GET /api/v1/occasion-events — the user's events, newest-updated first. */
-    suspend fun listOccasionEvents(): Result<OccasionEventsResponse> =
-        executeGet("$PLACEHOLDER_ORIGIN$OCCASION_EVENTS_PATH") { _, body ->
+    /**
+     * GET /api/v1/occasion-events — the user's events, newest-updated first.
+     * [includeAttendees] requests the ADR 0048 additive expansion
+     * (`?include=attendees`); callers must gate it behind
+     * [com.mycorrhizal.crm.domain.compat.ServerFeature.OCCASION_EVENT_LIST_ATTENDEES].
+     */
+    suspend fun listOccasionEvents(
+        includeAttendees: Boolean = false,
+        cursor: String? = null,
+        limit: Int? = null
+    ): Result<OccasionEventsResponse> {
+        val urlBuilder = "$PLACEHOLDER_ORIGIN$OCCASION_EVENTS_PATH".toHttpUrl().newBuilder()
+        if (includeAttendees) urlBuilder.addQueryParameter("include", "attendees")
+        cursor?.let { urlBuilder.addQueryParameter("cursor", it) }
+        limit?.let { urlBuilder.addQueryParameter("limit", it.toString()) }
+        return executeGet(urlBuilder.build().toString()) { _, body ->
             moshi.adapter(OccasionEventsResponse::class.java).fromJson(body)
         }
+    }
 
     /** GET /api/v1/occasion-events/{id} — the event plus its attendee/RSVP list. */
     suspend fun getOccasionEvent(id: String): Result<OccasionEventDetail> =
