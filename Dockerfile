@@ -210,9 +210,11 @@ WORKDIR /app
 # Non-root user the backend process runs as
 RUN addgroup -g 1001 -S appgroup && adduser -u 1001 -S appuser -G appgroup
 
-# Runtime directories
-RUN mkdir -p /app/data /app/static/photos /app/static/attachments /var/log/supervisor /run/nginx && \
-    chown -R appuser:appgroup /app/data /app/static/photos /app/static/attachments
+# Runtime directories. /app/static itself is owned by appuser because the
+# backend creates its default IMAGES_DIR (/app/static/images) beside the photo
+# directory on first upload (ADR 0040, issue #3956).
+RUN mkdir -p /app/data /app/static/photos /app/static/attachments /app/static/images /var/log/supervisor /run/nginx && \
+    chown -R appuser:appgroup /app/data /app/static
 
 # Copy Go binary and static assets from the backend builder
 COPY --from=backend-builder /app/mycorrhizal /app/mycorrhizal

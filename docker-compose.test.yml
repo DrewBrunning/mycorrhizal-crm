@@ -48,6 +48,7 @@ services:
       - test-data:/app/data
       - test-photos:/app/static/photos
       - test-attachments:/app/static/attachments
+      - test-images:/app/static/images
     ports:
       # Frontend and same-origin /api are both served by nginx on 8080
       - "7300:8080"
@@ -66,3 +67,4 @@ volumes:
   test-data:
   test-photos:
   test-attachments:
+  test-images:
