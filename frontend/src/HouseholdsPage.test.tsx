@@ -971,28 +971,27 @@ test('the final view reports a stale member as skipped while others are applied'
 
 test('a failed apply surfaces a translated reason code inside the dialog', async () => {
   listHouseholdsMock.mockResolvedValue(twoMemberListResponse());
-  applyHouseholdAddressMock.mockRejectedValueOnce(
-    new ApiError(
-      'Applying this household address would replace or copy a private or secret address',
-      'CONFLICT',
-      409,
-      undefined,
-      'req-1',
-      'household_address_sensitive_source',
-    ),
-  );
+  applyHouseholdAddressMock
+    .mockResolvedValueOnce(
+      resolvedApplyResponse(true, [{ member_vcard_uid: 'alice-uid', outcome: 'added' }]),
+    )
+    .mockRejectedValueOnce(
+      new ApiError('server text', 'CONFLICT', 409, undefined, 'req-1', 'household_address_missing'),
+    );
 
   renderPage();
   await screen.findByText('Smith Family');
   fireEvent.click(screen.getByRole('button', { name: 'Apply address to members' }));
-
   const dialog = await screen.findByRole('dialog', { name: 'Apply address to members' });
-  expect(
-    await within(dialog).findByText(
-      'Applying this household address would replace or copy a private or secret address',
-    ),
-  ).toBeInTheDocument();
-  expect(within(dialog).getByRole('button', { name: 'Apply' })).toBeDisabled();
+  await within(dialog).findByText('Will add');
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'The household has no address to apply',
+  );
+  expect(applyHouseholdAddressMock).toHaveBeenCalledTimes(2);
+  expect(within(dialog).getByRole('button', { name: 'Apply' })).toBeEnabled();
 });
 
 test('a preview failure surfaces the missing-address reason code', async () => {

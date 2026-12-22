@@ -1293,16 +1293,16 @@
       "branchesTotal": 0
     },
     "src/components/HouseholdApplyAddressDialog.tsx": {
-      "lines": 91.56,
-      "linesTotal": 83,
-      "branches": 81.73,
-      "branchesTotal": 104
+      "lines": 100,
+      "linesTotal": 95,
+      "branches": 95.12,
+      "branchesTotal": 123
     },
     "src/components/HouseholdDialog.tsx": {
-      "lines": 97.82,
-      "linesTotal": 46,
-      "branches": 96,
-      "branchesTotal": 25
+      "lines": 97.91,
+      "linesTotal": 48,
+      "branches": 96.87,
+      "branchesTotal": 32
     },
     "src/components/HouseholdList.tsx": {
       "lines": 93.44,
