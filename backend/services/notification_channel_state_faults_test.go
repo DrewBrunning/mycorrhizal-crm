@@ -16,10 +16,12 @@ import (
 
 	"mycorrhizal/config"
 	"mycorrhizal/internal/dbtest"
+	"mycorrhizal/internal/logtest"
 	"mycorrhizal/models"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // fcmTestConfig points the FCM sender at fake Google endpoints and returns a
@@ -217,6 +219,13 @@ func TestReenable_PushWholeChannelDeviceListFaults(t *testing.T) {
 	require.Error(t, err)
 }
 
+func createWebPushSubscription(t *testing.T, db *gorm.DB, user models.User, endpoint string) models.PushSubscription {
+	t.Helper()
+	sub := models.PushSubscription{UserID: user.ID, Endpoint: endpoint, P256dh: webPushP256dh(), Auth: webPushAuth()}
+	require.NoError(t, db.Create(&sub).Error)
+	return sub
+}
+
 func TestReenable_PushWholeChannelFCMAndWeb(t *testing.T) {
 	db := healthTestDB(t)
 	cfg, fake := fcmTestConfig(t, 200)
@@ -238,6 +247,174 @@ func TestReenable_PushWholeChannelFCMAndWeb(t *testing.T) {
 	testErr, err = ReenableNotificationChannel(context.Background(), db, cfg, user, models.ChannelPush, ChannelTarget{})
 	require.NoError(t, err)
 	require.Error(t, testErr)
+}
+
+func TestReenable_PushWholeChannelSkipsAPNSWithoutRelay(t *testing.T) {
+	db := healthTestDB(t)
+	web := newFakeChannelServer(t, nil)
+	user := newNotificationUser(t, db, false, false, true, "", "")
+	sub := createWebPushSubscription(t, db, user, web.URL()+"/p")
+	dev, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{
+		Token: "apns-tok", Client: "apns", DeviceLabel: "iPhone",
+	})
+	require.NoError(t, err)
+
+	testErr, err := ReenableNotificationChannel(context.Background(), db, config.Config{}, user, models.ChannelPush, ChannelTarget{})
+	require.NoError(t, err)
+	require.NoError(t, testErr)
+	assert.Equal(t, 1, web.count(), "the working browser subscription is still tested")
+	st := stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindWeb, sub.ID})
+	require.NotNil(t, st)
+	assert.Zero(t, st.ConsecutiveFailures)
+	assert.NotNil(t, st.LastSuccessAt)
+	assert.Nil(t, stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindAPNS, dev.ID}),
+		"a skipped APNs device records no outcome")
+}
+
+func TestReenable_PushWholeChannelSkipsFCMWithoutServiceAccount(t *testing.T) {
+	db := healthTestDB(t)
+	web := newFakeChannelServer(t, nil)
+	user := newNotificationUser(t, db, false, false, true, "", "")
+	sub := createWebPushSubscription(t, db, user, web.URL()+"/p")
+	dev, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{
+		Token: "fcm-tok", Client: "fcm", DeviceLabel: "Pixel",
+	})
+	require.NoError(t, err)
+
+	testErr, err := ReenableNotificationChannel(context.Background(), db, config.Config{}, user, models.ChannelPush, ChannelTarget{})
+	require.NoError(t, err)
+	require.NoError(t, testErr)
+	assert.Equal(t, 1, web.count())
+	st := stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindWeb, sub.ID})
+	require.NotNil(t, st)
+	assert.Zero(t, st.ConsecutiveFailures)
+	assert.NotNil(t, st.LastSuccessAt)
+	assert.Nil(t, stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindFCM, dev.ID}),
+		"a skipped FCM device records no outcome")
+}
+
+func TestReenable_PushWholeChannelUnreadableFCMServiceAccountIsSkipped(t *testing.T) {
+	db := healthTestDB(t)
+	rec := logtest.Capture(t)
+	web := newFakeChannelServer(t, nil)
+	user := newNotificationUser(t, db, false, false, true, "", "")
+	sub := createWebPushSubscription(t, db, user, web.URL()+"/p")
+	dev, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{
+		Token: "fcm-tok", Client: "fcm", DeviceLabel: "Pixel",
+	})
+	require.NoError(t, err)
+	badPath := filepath.Join(t.TempDir(), "fcm-sa.json")
+	require.NoError(t, os.WriteFile(badPath, []byte("{not json"), 0o600))
+
+	testErr, err := ReenableNotificationChannel(context.Background(), db,
+		config.Config{FCMServiceAccountFile: badPath}, user, models.ChannelPush, ChannelTarget{})
+	require.NoError(t, err)
+	require.NoError(t, testErr)
+	assert.Equal(t, 1, web.count())
+	foundWarning := false
+	for _, w := range rec.Warnings() {
+		if w.Message == "FCM service account misconfigured; mobile push test skipped" {
+			foundWarning = true
+		}
+	}
+	assert.True(t, foundWarning, "an unreadable service account logs a warning")
+	st := stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindWeb, sub.ID})
+	require.NotNil(t, st)
+	assert.NotNil(t, st.LastSuccessAt)
+	assert.Nil(t, stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindFCM, dev.ID}))
+}
+
+func TestReenable_PushWholeChannelAllMobileDevicesSkippedReportsNotConfigured(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		client string
+	}{
+		{"apns without relay", "apns"},
+		{"fcm without service account", "fcm"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := healthTestDB(t)
+			user := newNotificationUser(t, db, false, false, true, "", "")
+			dev, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{
+				Token: "tok", Client: tc.client,
+			})
+			require.NoError(t, err)
+
+			testErr, err := ReenableNotificationChannel(context.Background(), db, config.Config{}, user, models.ChannelPush, ChannelTarget{})
+			require.NoError(t, err)
+			require.EqualError(t, testErr, "mobile push delivery is not configured on this server")
+			reason, _ := classifyDeliveryError(testErr)
+			assert.Equal(t, FailureReasonNotConfigured, reason)
+			assert.Nil(t, stateRow(t, db, user.ID, models.ChannelPush, deviceChannelTarget(*dev)))
+		})
+	}
+}
+
+func TestReenable_PushWholeChannelConfiguredAPNSErrorStillFails(t *testing.T) {
+	db := healthTestDB(t)
+	relay := newFakeAPNSRelay(t, http.StatusInternalServerError)
+	user := newNotificationUser(t, db, false, false, true, "", "")
+	dev, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{
+		Token: "apns-tok", Client: "apns", DeviceLabel: "iPhone",
+	})
+	require.NoError(t, err)
+
+	testErr, err := ReenableNotificationChannel(context.Background(), db,
+		config.Config{APNSRelayURL: relay.URL()}, user, models.ChannelPush, ChannelTarget{})
+	require.NoError(t, err)
+	require.Error(t, testErr)
+	assert.Contains(t, testErr.Error(), "unexpected status 500 from APNs relay")
+	assert.Equal(t, 1, relay.count())
+	st := stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindAPNS, dev.ID})
+	require.NotNil(t, st)
+	assert.Equal(t, 1, st.ConsecutiveFailures)
+	assert.Equal(t, FailureReasonProviderUnavailable, st.LastFailureReason)
+	assert.Equal(t, 500, st.LastFailureStatus)
+}
+
+func TestReenable_PushWholeChannelBrowserFailureNotHiddenBySkippedAPNS(t *testing.T) {
+	db := healthTestDB(t)
+	web := newFakeChannelServer(t, map[string]int{"/": 500})
+	user := newNotificationUser(t, db, false, false, true, "", "")
+	sub := createWebPushSubscription(t, db, user, web.URL()+"/p")
+	dev, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{
+		Token: "apns-tok", Client: "apns", DeviceLabel: "iPhone",
+	})
+	require.NoError(t, err)
+
+	testErr, err := ReenableNotificationChannel(context.Background(), db, config.Config{}, user, models.ChannelPush, ChannelTarget{})
+	require.NoError(t, err)
+	require.Error(t, testErr)
+	assert.Contains(t, testErr.Error(), "unexpected status 500 from push service")
+	st := stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindWeb, sub.ID})
+	require.NotNil(t, st)
+	assert.Equal(t, 1, st.ConsecutiveFailures)
+	assert.Equal(t, 500, st.LastFailureStatus)
+	assert.Nil(t, stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindAPNS, dev.ID}),
+		"the skipped APNs device does not hide or replace the browser failure")
+}
+
+func TestReenable_PushWholeChannelClearsOldStateOfSkippedAPNSDevice(t *testing.T) {
+	db := healthTestDB(t)
+	web := newFakeChannelServer(t, nil)
+	user := newNotificationUser(t, db, false, false, true, "", "")
+	sub := createWebPushSubscription(t, db, user, web.URL()+"/p")
+	dev, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{
+		Token: "apns-tok", Client: "apns", DeviceLabel: "iPhone",
+	})
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&models.NotificationChannelState{
+		UserID: user.ID, Channel: "push", TargetKind: TargetKindAPNS, TargetID: dev.ID, ConsecutiveFailures: 4,
+	}).Error)
+
+	testErr, err := ReenableNotificationChannel(context.Background(), db, config.Config{}, user, models.ChannelPush, ChannelTarget{})
+	require.NoError(t, err)
+	require.NoError(t, testErr)
+	assert.Nil(t, stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindAPNS, dev.ID}),
+		"the skipped device's old health row is cleared and no new one is written")
+	st := stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindWeb, sub.ID})
+	require.NotNil(t, st)
+	assert.NotNil(t, st.LastSuccessAt)
 }
 
 func TestLaterOf(t *testing.T) {

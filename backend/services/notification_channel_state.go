@@ -600,12 +600,7 @@ func reenablePush(ctx context.Context, db *gorm.DB, cfg config.Config, user mode
 			recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, t, serr)
 			return serr, nil
 		}
-		stale, serr := sendFCMMessage(ctx, cfg, sa, dev.Token, title, message, nil)
-		if serr == nil && stale {
-			serr = errors.New("device registration is no longer valid (status 404)")
-		}
-		recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, t, serr)
-		return serr, nil
+		return testFCMDevice(ctx, db, cfg, user, dev, sa, title, message), nil
 
 	case TargetKindAPNS:
 		var dev models.DeviceRegistration
@@ -623,12 +618,7 @@ func reenablePush(ctx context.Context, db *gorm.DB, cfg config.Config, user mode
 			recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, t, serr)
 			return serr, nil
 		}
-		stale, serr := sendAPNSMessage(ctx, cfg, dev.Token, title, message, nil)
-		if serr == nil && stale {
-			serr = errors.New("device registration is no longer valid (status 410)")
-		}
-		recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, t, serr)
-		return serr, nil
+		return testAPNSDevice(ctx, db, cfg, user, dev, title, message), nil
 	}
 
 	// No target: re-enable every device of the channel and test them together.
@@ -644,7 +634,9 @@ func reenablePush(ctx context.Context, db *gorm.DB, cfg config.Config, user mode
 		return nil, err
 	}
 	var first error
+	attempted := false
 	for _, s := range subs {
+		attempted = true
 		terr, perr := reenablePush(ctx, db, cfg, user, ChannelTarget{TargetKindWeb, s.ID}, title, message)
 		if perr != nil {
 			return nil, perr
@@ -653,17 +645,56 @@ func reenablePush(ctx context.Context, db *gorm.DB, cfg config.Config, user mode
 			first = terr
 		}
 	}
+	fcmAccount, fcmErr := LoadFCMServiceAccount(cfg.FCMServiceAccountFile)
+	if fcmErr != nil {
+		logger.Warn().Err(fcmErr).Msg("FCM service account misconfigured; mobile push test skipped")
+	}
 	for _, d := range devs {
-		terr, perr := reenablePush(ctx, db, cfg, user, deviceChannelTarget(d), title, message)
-		if perr != nil {
-			return nil, perr
-		}
-		if first == nil {
-			first = terr
+		switch models.PushClient(d.Client) {
+		case models.PushClientAPNS:
+			if !apnsRelayConfigured(cfg) {
+				logger.Debug().Uint("device_id", d.ID).Msg("APNS relay is not configured; skipping mobile push device")
+				continue
+			}
+			attempted = true
+			terr := testAPNSDevice(ctx, db, cfg, user, d, title, message)
+			if first == nil {
+				first = terr
+			}
+		case models.PushClientFCM:
+			if fcmAccount == nil {
+				logger.Debug().Uint("device_id", d.ID).Msg("FCM is not configured; skipping mobile push device")
+				continue
+			}
+			attempted = true
+			terr := testFCMDevice(ctx, db, cfg, user, d, fcmAccount, title, message)
+			if first == nil {
+				first = terr
+			}
 		}
 	}
 	if len(subs)+len(devs) == 0 {
 		first = errors.New("no push devices registered")
+	} else if !attempted && len(devs) > 0 {
+		first = errors.New("mobile push delivery is not configured on this server")
 	}
 	return first, nil
+}
+
+func testFCMDevice(ctx context.Context, db *gorm.DB, cfg config.Config, user models.User, dev models.DeviceRegistration, sa *fcmServiceAccount, title, message string) error {
+	stale, serr := sendFCMMessage(ctx, cfg, sa, dev.Token, title, message, nil)
+	if serr == nil && stale {
+		serr = errors.New("device registration is no longer valid (status 404)")
+	}
+	recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, deviceChannelTarget(dev), serr)
+	return serr
+}
+
+func testAPNSDevice(ctx context.Context, db *gorm.DB, cfg config.Config, user models.User, dev models.DeviceRegistration, title, message string) error {
+	stale, serr := sendAPNSMessage(ctx, cfg, dev.Token, title, message, nil)
+	if serr == nil && stale {
+		serr = errors.New("device registration is no longer valid (status 410)")
+	}
+	recordChannelOutcome(ctx, db, cfg, user, models.ChannelPush, deviceChannelTarget(dev), serr)
+	return serr
 }

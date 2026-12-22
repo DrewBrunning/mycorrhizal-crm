@@ -142,18 +142,23 @@ func TestSendAPNSMessage_NoTokenOmitsAuthorization(t *testing.T) {
 }
 
 func TestSendAPNSMessage_StaleToken(t *testing.T) {
-	for _, status := range []int{http.StatusNotFound, http.StatusGone} {
-		t.Run(strconv.Itoa(status), func(t *testing.T) {
-			relay := newFakeAPNSRelay(t, status)
-			stale, err := sendAPNSMessage(context.Background(),
-				config.Config{APNSRelayURL: relay.URL()}, "dead-token", "T", "B", nil)
-			require.NoError(t, err)
-			assert.True(t, stale, "a %d from the relay means the device token is stale", status)
-		})
-	}
+	relay := newFakeAPNSRelay(t, http.StatusGone)
+	stale, err := sendAPNSMessage(context.Background(),
+		config.Config{APNSRelayURL: relay.URL()}, "dead-token", "T", "B", nil)
+	require.NoError(t, err)
+	assert.True(t, stale, "a 410 from the relay means the device token is stale")
 }
 
 func TestSendAPNSMessage_Failures(t *testing.T) {
+	t.Run("404 is an error, not stale", func(t *testing.T) {
+		relay := newFakeAPNSRelay(t, http.StatusNotFound)
+		stale, err := sendAPNSMessage(context.Background(),
+			config.Config{APNSRelayURL: relay.URL()}, "tok", "T", "B", nil)
+		require.Error(t, err)
+		assert.False(t, stale)
+		assert.Contains(t, err.Error(), "unexpected status 404 from APNs relay")
+	})
+
 	t.Run("non-2xx is an error, not stale", func(t *testing.T) {
 		relay := newFakeAPNSRelay(t, http.StatusInternalServerError)
 		stale, err := sendAPNSMessage(context.Background(),
@@ -232,39 +237,88 @@ func TestSendReminders_APNSRelayDelivers(t *testing.T) {
 }
 
 func TestSendReminders_APNSRelayStaleTokenDropsDevice(t *testing.T) {
-	for _, status := range []int{http.StatusNotFound, http.StatusGone} {
-		t.Run(strconv.Itoa(status), func(t *testing.T) {
-			db := setupNotificationTestDB(t)
-			relay := newFakeAPNSRelay(t, status)
-			user := newNotificationUser(t, db, false, false, true, "", "")
-			newDueReminder(t, db, user, "Dead device")
-			device, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{
-				Token: "dead-apns-token", Client: "apns",
-			})
-			require.NoError(t, err)
-			require.NoError(t, db.Create(&models.NotificationChannelState{
-				UserID: user.ID, Channel: "push", TargetKind: TargetKindAPNS, TargetID: device.ID, ConsecutiveFailures: 1,
-			}).Error)
+	db := setupNotificationTestDB(t)
+	relay := newFakeAPNSRelay(t, http.StatusGone)
+	user := newNotificationUser(t, db, false, false, true, "", "")
+	newDueReminder(t, db, user, "Dead device")
+	device, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{
+		Token: "dead-apns-token", Client: "apns",
+	})
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&models.NotificationChannelState{
+		UserID: user.ID, Channel: "push", TargetKind: TargetKindAPNS, TargetID: device.ID, ConsecutiveFailures: 1,
+	}).Error)
 
-			originalSender := sendReminderEmailFn
-			sendReminderEmailFn = func(_ context.Context, _ models.User, _ []models.Reminder, _ config.Config, _ *gorm.DB) error {
-				return nil
-			}
-			defer func() { sendReminderEmailFn = originalSender }()
-
-			sendRemindersT(t, db, config.Config{ReminderTime: "12:00", APNSRelayURL: relay.URL()})
-
-			require.Equal(t, 1, relay.count())
-			var remaining int64
-			require.NoError(t, db.Model(&models.DeviceRegistration{}).Where("id = ?", device.ID).Count(&remaining).Error)
-			assert.Zero(t, remaining, "a %d from the relay must drop the stale registration", status)
-			assert.Nil(t, stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindAPNS, device.ID}))
-
-			var deliveries []models.NotificationDelivery
-			require.NoError(t, db.Find(&deliveries).Error)
-			assert.Empty(t, deliveries, "a stale-token send must not be recorded as sent — it stays due")
-		})
+	originalSender := sendReminderEmailFn
+	sendReminderEmailFn = func(_ context.Context, _ models.User, _ []models.Reminder, _ config.Config, _ *gorm.DB) error {
+		return nil
 	}
+	defer func() { sendReminderEmailFn = originalSender }()
+
+	sendRemindersT(t, db, config.Config{ReminderTime: "12:00", APNSRelayURL: relay.URL()})
+
+	require.Equal(t, 1, relay.count())
+	var remaining int64
+	require.NoError(t, db.Model(&models.DeviceRegistration{}).Where("id = ?", device.ID).Count(&remaining).Error)
+	assert.Zero(t, remaining, "a 410 from the relay must drop the stale registration")
+	assert.Nil(t, stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindAPNS, device.ID}))
+
+	var deliveries []models.NotificationDelivery
+	require.NoError(t, db.Find(&deliveries).Error)
+	assert.Empty(t, deliveries, "a stale-token send must not be recorded as sent — it stays due")
+}
+
+func TestSendReminders_APNSRelayNotFoundKeepsDevice(t *testing.T) {
+	logtest.AllowWarnings(t, "the failing APNs relay path logs notification failure warnings")
+	db := setupNotificationTestDB(t)
+	relay := newFakeAPNSRelay(t, http.StatusNotFound)
+	user := newNotificationUser(t, db, false, false, true, "", "")
+	reminder := newDueReminder(t, db, user, "Relay route missing")
+	device, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{
+		Token: "apns-token", Client: "apns", DeviceLabel: "iPhone",
+	})
+	require.NoError(t, err)
+
+	originalSender := sendReminderEmailFn
+	sendReminderEmailFn = func(_ context.Context, _ models.User, _ []models.Reminder, _ config.Config, _ *gorm.DB) error {
+		return nil
+	}
+	defer func() { sendReminderEmailFn = originalSender }()
+
+	cfg := config.Config{ReminderTime: "12:00", APNSRelayURL: relay.URL()}
+	sendRemindersExpectErrT(t, db, cfg)
+
+	require.Equal(t, 1, relay.count())
+	var remaining int64
+	require.NoError(t, db.Model(&models.DeviceRegistration{}).Where("id = ?", device.ID).Count(&remaining).Error)
+	assert.Equal(t, int64(1), remaining, "a 404 from the relay must keep the registration")
+
+	var deliveries []models.NotificationDelivery
+	require.NoError(t, db.Where("reminder_id = ?", reminder.ID).Order("id").Find(&deliveries).Error)
+	require.Len(t, deliveries, 1)
+	assert.Equal(t, "failed", deliveries[0].Status)
+	require.NotNil(t, deliveries[0].Error)
+	assert.Contains(t, *deliveries[0].Error, "unexpected status 404 from APNs relay")
+
+	st := stateRow(t, db, user.ID, models.ChannelPush, ChannelTarget{TargetKindAPNS, device.ID})
+	require.NotNil(t, st)
+	assert.Equal(t, 1, st.ConsecutiveFailures)
+	assert.Equal(t, FailureReasonEndpointNotFound, st.LastFailureReason)
+	assert.Equal(t, 404, st.LastFailureStatus)
+
+	// The failed delivery left the reminder due: correcting the relay URL
+	// delivers it to the same registration.
+	relay.setStatus(http.StatusOK)
+	sendRemindersT(t, db, cfg)
+	require.Equal(t, 2, relay.count(), "the still-due reminder retries once the relay recovers")
+	assert.Equal(t, "apns-token", decodeRelayPayload(t, relay.last().body)["token"])
+
+	require.NoError(t, db.Where("reminder_id = ?", reminder.ID).Order("id").Find(&deliveries).Error)
+	require.Len(t, deliveries, 2)
+	assert.Equal(t, "failed", deliveries[0].Status)
+	assert.Equal(t, "sent", deliveries[1].Status)
+	require.NoError(t, db.Model(&models.DeviceRegistration{}).Where("id = ?", device.ID).Count(&remaining).Error)
+	assert.Equal(t, int64(1), remaining, "the corrected relay uses the same registration")
 }
 
 func TestSendReminders_APNSRelayFailureRecordsAndRetries(t *testing.T) {
@@ -729,6 +783,20 @@ func TestDeliverPushToUser_APNSFailureAndMixedUnconfigured(t *testing.T) {
 		err = deliverPushToUser(context.Background(), db, config.Config{APNSRelayURL: relay.URL()}, user, "t", "m")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "unexpected status 500 from APNs relay")
+	})
+
+	t.Run("relay 404 reports failure and keeps the registration", func(t *testing.T) {
+		db := setupNotificationTestDB(t)
+		relay := newFakeAPNSRelay(t, http.StatusNotFound)
+		user := newNotificationUser(t, db, false, false, true, "", "")
+		device, err := CreateDeviceRegistration(db, user.ID, models.DeviceRegistrationInput{Token: "apns-tok", Client: "apns"})
+		require.NoError(t, err)
+		err = deliverPushToUser(context.Background(), db, config.Config{APNSRelayURL: relay.URL()}, user, "t", "m")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "unexpected status 404 from APNs relay")
+		var remaining int64
+		require.NoError(t, db.Model(&models.DeviceRegistration{}).Where("id = ?", device.ID).Count(&remaining).Error)
+		assert.Equal(t, int64(1), remaining, "a test notification must not delete the registration on 404")
 	})
 
 	t.Run("mixed unconfigured devices name both settings", func(t *testing.T) {
