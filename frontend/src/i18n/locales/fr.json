@@ -1154,7 +1154,8 @@
     "addToSelected": "Ajouter à la sélection",
     "existingLoadFailed": "Échec du chargement des activités",
     "existingSaveFailed": "Échec de l'ajout aux activités sélectionnées",
-    "existingPartialFailure": "Mise à jour impossible : {{names}}"
+    "existingPartialFailure": "Mise à jour impossible : {{names}}",
+    "preselectedLoadFailed": "Impossible de charger le contact sélectionné."
   },
   "activities": {
     "title": "Activités",

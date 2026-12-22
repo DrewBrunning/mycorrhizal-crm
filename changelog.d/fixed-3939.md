@@ -1,0 +1,1 @@
+- **Adding an activity from a contact now always links that contact** ([#3939](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3939)): a contact outside the first page of a large contact list is loaded by id instead of saving the activity unlinked.
