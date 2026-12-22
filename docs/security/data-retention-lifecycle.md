@@ -28,7 +28,7 @@ doc; a handful of genuine gaps are called out explicitly in [Known gaps](#known-
 
 `Contact`, `Note`, `Activity`, `Reminder`, `LifeEvent`, `Preference`, `CadencePolicy`,
 `DataDecayPolicy` (issue #352 — same opt-in, per-contact, soft-deleting shape as `CadencePolicy`),
-`ConversationAgenda`, `Gift`, `OccasionObligation`, `OccasionEvent`, `LinkFieldType`,
+`ConversationAgenda`, `Gift`, `OccasionObligation`, `OccasionEvent`, `LinkFieldType`, `SavedContactView`,
 `CalendarSubscription`/`ContactSubscription`,
 `ImmichConfig`/`PaperlessConfig`/`GeoPulseConfig`/`SeafileConfig`/`WebDAVConfig`, `Webhook`, `ReminderCompletion`,
 `Attachment` (metadata row only), `ActivityImage`, `NoteImage` and `ContactImage` (metadata rows; bytes in §5) — see [§5](#5-attachments--profile-photos-files-on-disk).
@@ -205,12 +205,14 @@ trashed contacts forever.
 ### Saved contact-list views (`saved_contact_views`, issue #3835)
 
 `saved_contact_views` stores a user's named contact-list filter+sort lenses
-(`name`, optional `search` term, circle filter, favorites/contact-info/archived
-flags and sort/order). It is per-user UI configuration, not contact content: no
-contact fields are copied, it is hard-deleted when the user deletes a view and
-swept by `DeleteUser`/`DeleteOwnAccount`, and it is deliberately excluded from the
-account bundle (a preference re-created on the destination rather than portable
-content). Export, share, sync and MCP surfaces never read it.
+(`name`, optional `search` term, `circle_id`, favorites/contact-info/archived
+flags and sort/order). It is per-user UI configuration: no contact fields are
+copied, though the search term can contain what the user typed.
+
+- **Delete**: soft delete; the purge job hard-deletes it after
+  `DELETED_RETENTION_DAYS`. `DeleteUser`/`DeleteOwnAccount` hard-delete every row at once.
+- **Export**: excluded from the account bundle; export, share, sync and MCP surfaces never read it.
+- **Backups**: yes, until purged.
 
 ### Reusable entities (ADR 0043, issue #2295)
 

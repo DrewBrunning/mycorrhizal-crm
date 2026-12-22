@@ -604,17 +604,15 @@ func TestAuthorizationMatrix_BOLAValidBodyMutations(t *testing.T) {
 			},
 		},
 		{
-			route:    "PUT /api/v1/saved-views/:id",
+			route:    "PATCH /api/v1/contact-views/:id",
 			name:     "saved-contact-view",
-			path:     "/api/v1/saved-views/" + res.savedView,
-			intruder: models.SavedContactViewInput{Name: "intruder overwrite", Sort: "name", Order: "asc"},
-			owner:    models.SavedContactViewInput{Name: "owner edit", Sort: "name", Order: "asc"},
+			path:     "/api/v1/contact-views/" + res.savedView,
+			intruder: models.SavedContactViewRenameInput{Name: "intruder overwrite"},
+			owner:    models.SavedContactViewRenameInput{Name: "owner edit"},
 			unchanged: func(t *testing.T) {
 				var after models.SavedContactView
 				require.NoError(t, db.First(&after, "id = ?", res.savedView).Error)
 				assert.Equal(t, savedViewBefore.Name, after.Name)
-				assert.Equal(t, savedViewBefore.Sort, after.Sort)
-				assert.Equal(t, savedViewBefore.SortOrder, after.SortOrder)
 			},
 		},
 		{

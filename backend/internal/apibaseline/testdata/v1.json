@@ -2346,6 +2346,88 @@
     },
     {
       "method": "GET",
+      "path": "/contact-views",
+      "parameters": null,
+      "responses": [
+        {
+          "status": "200",
+          "schema": "object"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/contact-views",
+      "parameters": null,
+      "request_body": "ref:SavedContactViewInput",
+      "responses": [
+        {
+          "status": "201",
+          "schema": "object"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "409",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/contact-views/{id}",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "request_body": "ref:SavedContactViewRenameInput",
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:SavedContactView"
+        },
+        {
+          "status": "400",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        },
+        {
+          "status": "409",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/contact-views/{id}",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true
+        }
+      ],
+      "responses": [
+        {
+          "status": "200",
+          "schema": "ref:MessageResponse"
+        },
+        {
+          "status": "404",
+          "schema": "ref:Error"
+        }
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/contacts",
       "parameters": [
         {
@@ -9862,88 +9944,6 @@
         {
           "status": "200",
           "schema": "ref:ReminderCompleteResponse"
-        },
-        {
-          "status": "404",
-          "schema": "ref:Error"
-        }
-      ]
-    },
-    {
-      "method": "GET",
-      "path": "/saved-views",
-      "parameters": null,
-      "responses": [
-        {
-          "status": "200",
-          "schema": "object"
-        }
-      ]
-    },
-    {
-      "method": "POST",
-      "path": "/saved-views",
-      "parameters": null,
-      "request_body": "ref:SavedContactViewInput",
-      "responses": [
-        {
-          "status": "201",
-          "schema": "object"
-        },
-        {
-          "status": "400",
-          "schema": "ref:Error"
-        },
-        {
-          "status": "409",
-          "schema": "ref:Error"
-        }
-      ]
-    },
-    {
-      "method": "PUT",
-      "path": "/saved-views/{id}",
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true
-        }
-      ],
-      "request_body": "ref:SavedContactViewInput",
-      "responses": [
-        {
-          "status": "200",
-          "schema": "ref:SavedContactView"
-        },
-        {
-          "status": "400",
-          "schema": "ref:Error"
-        },
-        {
-          "status": "404",
-          "schema": "ref:Error"
-        },
-        {
-          "status": "409",
-          "schema": "ref:Error"
-        }
-      ]
-    },
-    {
-      "method": "DELETE",
-      "path": "/saved-views/{id}",
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true
-        }
-      ],
-      "responses": [
-        {
-          "status": "200",
-          "schema": "ref:MessageResponse"
         },
         {
           "status": "404",
@@ -25939,7 +25939,12 @@
       "name": "SavedContactView",
       "properties": [
         {
-          "name": "circle",
+          "name": "circle_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "circle_name",
           "type": "string",
           "required": true
         },
@@ -26007,7 +26012,7 @@
       "name": "SavedContactViewInput",
       "properties": [
         {
-          "name": "circle",
+          "name": "circle_id",
           "type": "string",
           "required": false
         },
@@ -26053,6 +26058,16 @@
             "name",
             "updated_at"
           ]
+        }
+      ]
+    },
+    {
+      "name": "SavedContactViewRenameInput",
+      "properties": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
         }
       ]
     },

@@ -40,6 +40,7 @@ var purgedSoftDeleteModels = []any{
 	&models.SeafileConfig{},
 	&models.WebDAVConfig{},
 	&models.LinkFieldType{},
+	&models.SavedContactView{},
 	&models.CalendarSubscription{},
 	&models.ContactSubscription{},
 	// N7: attachment files are removed at delete time by the

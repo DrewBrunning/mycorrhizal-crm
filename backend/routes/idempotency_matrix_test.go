@@ -109,7 +109,7 @@ func buildIdemTable() map[string]idemRow {
 		"POST /api/v1/field-definitions",
 		"POST /api/v1/field-definitions/:id/migrate",
 		"POST /api/v1/link-field-types",
-		"POST /api/v1/saved-views",
+		"POST /api/v1/contact-views",
 		"POST /api/v1/relationship-edges",
 		"POST /api/v1/external-identities",
 		"POST /api/v1/external-activities",

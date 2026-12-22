@@ -166,8 +166,8 @@ var requestBodyBindings = map[string]requestBodyBinding{
 	"POST /households/suggestions/dismiss": bindingFor(models.DismissHouseholdSuggestionInput{}),
 	"POST /tags":                           bindingFor(models.TagInput{}),
 	"PUT /tags/{id}":                       bindingFor(models.TagInput{}),
-	"POST /saved-views":                    bindingFor(models.SavedContactViewInput{}),
-	"PUT /saved-views/{id}":                bindingFor(models.SavedContactViewInput{}),
+	"POST /contact-views":                  bindingFor(models.SavedContactViewInput{}),
+	"PATCH /contact-views/{id}":            bindingFor(models.SavedContactViewRenameInput{}),
 	"POST /tags/{id}/contacts":             bindingFor(models.ContactTagInput{}),
 
 	// --- Fields / life events / conversation agenda / gifts / preferences / cadence ---

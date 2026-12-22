@@ -227,6 +227,7 @@ func TestPurgeSoftDeletedRows_PurgesSoftDeletedConfigsAndSubscriptions(t *testin
 		create func() any // creates one row and returns its primary key
 	}
 
+	savedViews := 0
 	rows := []purgeRow{
 		{"immich_configs", &models.ImmichConfig{}, func() any {
 			c := models.ImmichConfig{UserID: userID, BaseURL: "https://immich.example"}
@@ -257,6 +258,13 @@ func TestPurgeSoftDeletedRows_PurgesSoftDeletedConfigsAndSubscriptions(t *testin
 			l := models.LinkFieldType{UserID: userID, Name: "Matrix", Protocol: "https://matrix.to/#/{value}", Category: models.LinkFieldTypeCategoryMessaging}
 			require.NoError(t, db.Create(&l).Error)
 			return l.ID
+		}},
+		{"saved_contact_views", &models.SavedContactView{}, func() any {
+			// Distinct names: live names are unique per user.
+			savedViews++
+			v := models.SavedContactView{UserID: userID, Name: fmt.Sprintf("view %d", savedViews), Sort: models.SavedContactViewSortName, SortOrder: models.SavedContactViewOrderAsc}
+			require.NoError(t, db.Create(&v).Error)
+			return v.ID
 		}},
 		{"calendar_subscriptions", &models.CalendarSubscription{}, func() any {
 			s := models.CalendarSubscription{UserID: userID, Name: "cal", URL: "https://example.com/private-token/cal.ics"}

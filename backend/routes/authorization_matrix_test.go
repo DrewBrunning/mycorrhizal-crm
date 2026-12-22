@@ -542,10 +542,10 @@ func buildTable(s seeded) map[string]authzRow {
 		"DELETE /api/v1/link-field-types/:id":  {class: classItem, probe: "/api/v1/link-field-types/" + s.linkType},
 
 		// --- saved contact-list views (issue #3835) -------------------------
-		"GET /api/v1/saved-views":        {class: classProtected},
-		"POST /api/v1/saved-views":       {class: classProtected},
-		"PUT /api/v1/saved-views/:id":    {class: classItem, probe: "/api/v1/saved-views/" + s.savedView},
-		"DELETE /api/v1/saved-views/:id": {class: classItem, probe: "/api/v1/saved-views/" + s.savedView},
+		"GET /api/v1/contact-views":        {class: classProtected},
+		"POST /api/v1/contact-views":       {class: classProtected},
+		"PATCH /api/v1/contact-views/:id":  {class: classItem, probe: "/api/v1/contact-views/" + s.savedView},
+		"DELETE /api/v1/contact-views/:id": {class: classItem, probe: "/api/v1/contact-views/" + s.savedView},
 
 		// --- households -----------------------------------------------------
 		"POST /api/v1/households":                           {class: classProtected},

@@ -3196,7 +3196,8 @@ export type RowImportAction = {
 };
 
 export type SavedContactView = {
-  circle: string;
+  circle_id: string | null;
+  circle_name: string | null;
   created_at: string;
   favorites: boolean;
   has_contact_info: boolean;
@@ -3210,7 +3211,7 @@ export type SavedContactView = {
 };
 
 export type SavedContactViewInput = {
-  circle?: string;
+  circle_id?: string | null;
   favorites?: boolean;
   has_contact_info?: boolean;
   include_archived?: boolean;
@@ -3218,6 +3219,10 @@ export type SavedContactViewInput = {
   order: 'asc' | 'desc';
   search?: string;
   sort: 'name' | 'updated_at';
+};
+
+export type SavedContactViewRenameInput = {
+  name: string;
 };
 
 export type SeafileConfigInput = {

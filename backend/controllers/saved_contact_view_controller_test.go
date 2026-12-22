@@ -28,10 +28,10 @@ func newSavedContactViewRouter(db *gorm.DB, userID uint) *gin.Engine {
 		}
 		c.Next()
 	})
-	r.GET("/saved-views", ListSavedContactViews)
-	r.POST("/saved-views", middleware.ValidateJSONMiddleware(&models.SavedContactViewInput{}), CreateSavedContactView)
-	r.PUT("/saved-views/:id", middleware.ValidateJSONMiddleware(&models.SavedContactViewInput{}), UpdateSavedContactView)
-	r.DELETE("/saved-views/:id", DeleteSavedContactView)
+	r.GET("/contact-views", ListSavedContactViews)
+	r.POST("/contact-views", middleware.ValidateJSONMiddleware(&models.SavedContactViewInput{}), CreateSavedContactView)
+	r.PATCH("/contact-views/:id", middleware.ValidateJSONMiddleware(&models.SavedContactViewRenameInput{}), RenameSavedContactView)
+	r.DELETE("/contact-views/:id", DeleteSavedContactView)
 	return r
 }
 
@@ -49,296 +49,361 @@ func savedViewDo(t *testing.T, r *gin.Engine, method, path string, body any) *ht
 	return w
 }
 
-type savedViewListResponse struct {
-	SavedViews []models.SavedContactView `json:"saved_views"`
+// savedViewJSON is the wire shape, declared here (not reused from models) so the
+// test fails if a key is renamed or dropped.
+type savedViewJSON struct {
+	ID              string  `json:"id"`
+	Name            string  `json:"name"`
+	Search          string  `json:"search"`
+	CircleID        *string `json:"circle_id"`
+	CircleName      *string `json:"circle_name"`
+	Favorites       bool    `json:"favorites"`
+	HasContactInfo  bool    `json:"has_contact_info"`
+	IncludeArchived bool    `json:"include_archived"`
+	Sort            string  `json:"sort"`
+	Order           string  `json:"order"`
 }
 
-type savedViewCreateResponse struct {
-	Message   string                  `json:"message"`
-	SavedView models.SavedContactView `json:"saved_view"`
-}
-
-type savedViewErrorEnvelope struct {
-	Error struct {
-		Code       string `json:"code"`
-		ReasonCode string `json:"reason_code"`
-	} `json:"error"`
-}
-
-func decodeSavedViewList(t *testing.T, w *httptest.ResponseRecorder) savedViewListResponse {
+func listSavedViews(t *testing.T, r *gin.Engine) []savedViewJSON {
 	t.Helper()
-	var out savedViewListResponse
+	w := savedViewDo(t, r, http.MethodGet, "/contact-views", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var out struct {
+		ContactViews []savedViewJSON `json:"contact_views"`
+	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out))
-	return out
+	return out.ContactViews
 }
 
-func decodeSavedViewError(t *testing.T, w *httptest.ResponseRecorder) savedViewErrorEnvelope {
+func savedViewBody(overrides map[string]any) map[string]any {
+	body := map[string]any{"name": "Close family", "sort": "updated_at", "order": "desc", "favorites": true}
+	for k, v := range overrides {
+		body[k] = v
+	}
+	return body
+}
+
+func createSavedView(t *testing.T, r *gin.Engine, overrides map[string]any) savedViewJSON {
 	t.Helper()
-	var out savedViewErrorEnvelope
+	w := savedViewDo(t, r, http.MethodPost, "/contact-views", savedViewBody(overrides))
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	var out struct {
+		ContactView savedViewJSON `json:"contact_view"`
+	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out))
-	return out
+	require.NotEmpty(t, out.ContactView.ID)
+	return out.ContactView
 }
 
-func savedViewInput(overrides ...func(*models.SavedContactViewInput)) models.SavedContactViewInput {
-	in := models.SavedContactViewInput{
-		Name:            "Favorites in Family",
-		Search:          "",
-		Circle:          "Family",
-		Favorites:       true,
-		HasContactInfo:  false,
-		IncludeArchived: false,
-		Sort:            "updated_at",
-		Order:           "desc",
+func savedViewReasonCode(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+	var out struct {
+		Error struct {
+			ReasonCode string `json:"reason_code"`
+		} `json:"error"`
 	}
-	for _, fn := range overrides {
-		fn(&in)
-	}
-	return in
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out))
+	return out.Error.ReasonCode
 }
 
-func TestSavedContactViews_CRUD(t *testing.T) {
+func savedViewUser(t *testing.T, db *gorm.DB, name string) models.User {
+	t.Helper()
+	u := models.User{Username: name, Password: "password123!A", Email: name + "@example.com"}
+	require.NoError(t, db.Create(&u).Error)
+	return u
+}
+
+func savedViewCircle(t *testing.T, db *gorm.DB, userID uint, name string) models.Circle {
+	t.Helper()
+	c := models.Circle{UserID: userID, Name: name}
+	require.NoError(t, db.Create(&c).Error)
+	return c
+}
+
+// TC1
+func TestSavedContactViews_CreateAndList(t *testing.T) {
 	db := dbtest.New(t)
-	owner := models.User{Username: "sv-owner", Password: "password123!A", Email: "sv-owner@example.com"}
-	require.NoError(t, db.Create(&owner).Error)
+	owner := savedViewUser(t, db, "sv-owner")
+	family := savedViewCircle(t, db, owner.ID, "Family")
 	r := newSavedContactViewRouter(db, owner.ID)
 
 	// Empty list shape is an array, not absent/null (frontend trap #8).
-	w := savedViewDo(t, r, http.MethodGet, "/saved-views", nil)
+	w := savedViewDo(t, r, http.MethodGet, "/contact-views", nil)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.JSONEq(t, `{"saved_views":[]}`, w.Body.String())
+	assert.JSONEq(t, `{"contact_views":[]}`, w.Body.String())
 
-	createResp := savedViewDo(t, r, http.MethodPost, "/saved-views", savedViewInput(func(in *models.SavedContactViewInput) {
-		in.Name = "  Favorites in Family  "
-		in.Search = "ada"
-		in.HasContactInfo = true
-		in.IncludeArchived = true
-	}))
-	require.Equal(t, http.StatusCreated, createResp.Code, createResp.Body.String())
-	var created savedViewCreateResponse
-	require.NoError(t, json.Unmarshal(createResp.Body.Bytes(), &created))
-	require.NotEmpty(t, created.SavedView.ID)
-	assert.Equal(t, "Favorites in Family", created.SavedView.Name, "name is trimmed")
-	assert.Equal(t, "ada", created.SavedView.Search)
-	assert.Equal(t, "Family", created.SavedView.Circle)
-	assert.True(t, created.SavedView.Favorites)
-	assert.True(t, created.SavedView.HasContactInfo)
-	assert.True(t, created.SavedView.IncludeArchived)
-	assert.Equal(t, "updated_at", created.SavedView.Sort)
-	assert.Equal(t, "desc", created.SavedView.SortOrder)
+	created := createSavedView(t, r, map[string]any{
+		"name": "  zeta view  ", "search": "ada", "circle_id": family.ID,
+		"has_contact_info": true, "include_archived": true,
+	})
+	familyName := "Family"
+	assert.Equal(t, savedViewJSON{
+		ID: created.ID, Name: "zeta view", Search: "ada", CircleID: &family.ID, CircleName: &familyName,
+		Favorites: true, HasContactInfo: true, IncludeArchived: true, Sort: "updated_at", Order: "desc",
+	}, created)
+
+	createSavedView(t, r, map[string]any{"name": "Alpha view", "favorites": false, "sort": "name", "order": "asc"})
+
+	listed := listSavedViews(t, r)
+	require.Len(t, listed, 2)
+	assert.Equal(t, []string{"Alpha view", "zeta view"}, []string{listed[0].Name, listed[1].Name}, "ordered by name ignoring case")
+	assert.Equal(t, created, listed[1])
+	assert.Nil(t, listed[0].CircleID)
+	assert.Nil(t, listed[0].CircleName)
+
+	// The nullable keys are present as null, not omitted.
+	raw := savedViewDo(t, r, http.MethodGet, "/contact-views", nil).Body.String()
+	assert.Contains(t, raw, `"circle_id":null`)
+	assert.Contains(t, raw, `"circle_name":null`)
 
 	// Ownership is persisted on the row, not accepted from the body.
 	var row models.SavedContactView
-	require.NoError(t, db.First(&row, "id = ?", created.SavedView.ID).Error)
+	require.NoError(t, db.First(&row, "id = ?", created.ID).Error)
 	assert.Equal(t, owner.ID, row.UserID)
-
-	listResp := savedViewDo(t, r, http.MethodGet, "/saved-views", nil)
-	require.Equal(t, http.StatusOK, listResp.Code, listResp.Body.String())
-	listed := decodeSavedViewList(t, listResp)
-	require.Len(t, listed.SavedViews, 1)
-	assert.Equal(t, created.SavedView.ID, listed.SavedViews[0].ID)
-
-	// PUT is a full replace (rename + criteria update) and returns the raw row.
-	updateResp := savedViewDo(t, r, http.MethodPut, "/saved-views/"+created.SavedView.ID, savedViewInput(func(in *models.SavedContactViewInput) {
-		in.Name = "All people A-Z"
-		in.Circle = ""
-		in.Favorites = false
-		in.HasContactInfo = false
-		in.IncludeArchived = false
-		in.Sort = "name"
-		in.Order = "asc"
-	}))
-	require.Equal(t, http.StatusOK, updateResp.Code, updateResp.Body.String())
-	var updated models.SavedContactView
-	require.NoError(t, json.Unmarshal(updateResp.Body.Bytes(), &updated))
-	assert.Equal(t, created.SavedView.ID, updated.ID)
-	assert.Equal(t, "All people A-Z", updated.Name)
-	assert.Equal(t, "", updated.Circle)
-	assert.False(t, updated.Favorites)
-	assert.Equal(t, "name", updated.Sort)
-	assert.Equal(t, "asc", updated.SortOrder)
-
-	deleteResp := savedViewDo(t, r, http.MethodDelete, "/saved-views/"+created.SavedView.ID, nil)
-	require.Equal(t, http.StatusOK, deleteResp.Code, deleteResp.Body.String())
-	w = savedViewDo(t, r, http.MethodGet, "/saved-views", nil)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Empty(t, decodeSavedViewList(t, w).SavedViews)
-	var count int64
-	require.NoError(t, db.Model(&models.SavedContactView{}).Where("id = ?", created.SavedView.ID).Count(&count).Error)
-	assert.Zero(t, count, "delete is a hard delete of the configuration row")
-
-	// The view is gone for rename/delete too: an absent id is a 404 with reason.
-	for _, method := range []string{http.MethodPut, http.MethodDelete} {
-		var body any
-		if method == http.MethodPut {
-			body = savedViewInput()
-		}
-		gone := savedViewDo(t, r, method, "/saved-views/"+created.SavedView.ID, body)
-		require.Equal(t, http.StatusNotFound, gone.Code, gone.Body.String())
-		env := decodeSavedViewError(t, gone)
-		assert.Equal(t, "NOT_FOUND", env.Error.Code)
-		assert.Equal(t, "contact_saved_view_not_found", env.Error.ReasonCode)
-	}
 }
 
-func TestSavedContactViews_OwnershipIsEnforced(t *testing.T) {
+func TestSavedContactViews_ListDoesNotQueryPerView(t *testing.T) {
 	db := dbtest.New(t)
-	owner := models.User{Username: "sv-own-owner", Password: "password123!A", Email: "sv-own-owner@example.com"}
-	other := models.User{Username: "sv-own-other", Password: "password123!A", Email: "sv-own-other@example.com"}
-	require.NoError(t, db.Create(&owner).Error)
-	require.NoError(t, db.Create(&other).Error)
-
-	ownerRouter := newSavedContactViewRouter(db, owner.ID)
-	otherRouter := newSavedContactViewRouter(db, other.ID)
-
-	createResp := savedViewDo(t, ownerRouter, http.MethodPost, "/saved-views", savedViewInput())
-	require.Equal(t, http.StatusCreated, createResp.Code, createResp.Body.String())
-	var created savedViewCreateResponse
-	require.NoError(t, json.Unmarshal(createResp.Body.Bytes(), &created))
-	id := created.SavedView.ID
-
-	// Another user's list never contains the row and is still an empty array.
-	otherList := savedViewDo(t, otherRouter, http.MethodGet, "/saved-views", nil)
-	require.Equal(t, http.StatusOK, otherList.Code, otherList.Body.String())
-	assert.JSONEq(t, `{"saved_views":[]}`, otherList.Body.String())
-
-	// Another user's exact id is an indistinguishable 404 for rename and delete.
-	otherPut := savedViewDo(t, otherRouter, http.MethodPut, "/saved-views/"+id, savedViewInput(func(in *models.SavedContactViewInput) {
-		in.Name = "Hijacked"
-	}))
-	require.Equal(t, http.StatusNotFound, otherPut.Code, otherPut.Body.String())
-	assert.Equal(t, "contact_saved_view_not_found", decodeSavedViewError(t, otherPut).Error.ReasonCode)
-
-	otherDelete := savedViewDo(t, otherRouter, http.MethodDelete, "/saved-views/"+id, nil)
-	require.Equal(t, http.StatusNotFound, otherDelete.Code, otherDelete.Body.String())
-	assert.Equal(t, "contact_saved_view_not_found", decodeSavedViewError(t, otherDelete).Error.ReasonCode)
-
-	// The owner's row is untouched and still listed for the owner.
-	var row models.SavedContactView
-	require.NoError(t, db.First(&row, "id = ?", id).Error)
-	assert.Equal(t, owner.ID, row.UserID)
-	assert.Equal(t, "Favorites in Family", row.Name)
-	ownerList := savedViewDo(t, ownerRouter, http.MethodGet, "/saved-views", nil)
-	require.Equal(t, http.StatusOK, ownerList.Code, ownerList.Body.String())
-	require.Len(t, decodeSavedViewList(t, ownerList).SavedViews, 1)
-
-	// Names are unique per user, not globally: the other user may save the same
-	// view name independently.
-	sameName := savedViewDo(t, otherRouter, http.MethodPost, "/saved-views", savedViewInput())
-	require.Equal(t, http.StatusCreated, sameName.Code, sameName.Body.String())
-}
-
-func TestSavedContactViews_NameRules(t *testing.T) {
-	db := dbtest.New(t)
-	owner := models.User{Username: "sv-rules-owner", Password: "password123!A", Email: "sv-rules-owner@example.com"}
-	other := models.User{Username: "sv-rules-other", Password: "password123!A", Email: "sv-rules-other@example.com"}
-	require.NoError(t, db.Create(&owner).Error)
-	require.NoError(t, db.Create(&other).Error)
+	owner := savedViewUser(t, db, "sv-nplus1")
 	r := newSavedContactViewRouter(db, owner.ID)
-	otherRouter := newSavedContactViewRouter(db, other.ID)
-
-	first := savedViewDo(t, r, http.MethodPost, "/saved-views", savedViewInput(func(in *models.SavedContactViewInput) {
-		in.Name = "Family favorites"
-	}))
-	require.Equal(t, http.StatusCreated, first.Code, first.Body.String())
-	var firstBody savedViewCreateResponse
-	require.NoError(t, json.Unmarshal(first.Body.Bytes(), &firstBody))
-
-	// Duplicate names collide case-insensitively after trimming.
-	for _, name := range []string{"Family favorites", "  family FAVORITES  "} {
-		dup := savedViewDo(t, r, http.MethodPost, "/saved-views", savedViewInput(func(in *models.SavedContactViewInput) {
-			in.Name = name
-		}))
-		require.Equal(t, http.StatusConflict, dup.Code, "%q: %s", name, dup.Body.String())
-		env := decodeSavedViewError(t, dup)
-		assert.Equal(t, "ALREADY_EXISTS", env.Error.Code)
-		assert.Equal(t, "contact_saved_view_already_exists", env.Error.ReasonCode)
+	for _, name := range []string{"a", "b", "c", "d"} {
+		circle := savedViewCircle(t, db, owner.ID, "circle-"+name)
+		createSavedView(t, r, map[string]any{"name": name, "circle_id": circle.ID})
 	}
 
-	// Another user may use the same name.
-	okOther := savedViewDo(t, otherRouter, http.MethodPost, "/saved-views", savedViewInput(func(in *models.SavedContactViewInput) {
-		in.Name = "Family favorites"
-	}))
-	require.Equal(t, http.StatusCreated, okOther.Code, okOther.Body.String())
+	queries := 0
+	require.NoError(t, db.Callback().Query().Before("gorm:query").Register("test:count_queries", func(*gorm.DB) { queries++ }))
+	t.Cleanup(func() { require.NoError(t, db.Callback().Query().Remove("test:count_queries")) })
 
-	// Renaming another view onto an existing name is the same conflict; keeping
-	// (or re-casing) its own name is not.
-	second := savedViewDo(t, r, http.MethodPost, "/saved-views", savedViewInput(func(in *models.SavedContactViewInput) {
-		in.Name = "Recent"
-	}))
-	require.Equal(t, http.StatusCreated, second.Code, second.Body.String())
-	var secondBody savedViewCreateResponse
-	require.NoError(t, json.Unmarshal(second.Body.Bytes(), &secondBody))
-
-	renameDup := savedViewDo(t, r, http.MethodPut, "/saved-views/"+secondBody.SavedView.ID, savedViewInput(func(in *models.SavedContactViewInput) {
-		in.Name = "family FAVORITES"
-	}))
-	require.Equal(t, http.StatusConflict, renameDup.Code, renameDup.Body.String())
-	assert.Equal(t, "contact_saved_view_already_exists", decodeSavedViewError(t, renameDup).Error.ReasonCode)
-
-	recase := savedViewDo(t, r, http.MethodPut, "/saved-views/"+secondBody.SavedView.ID, savedViewInput(func(in *models.SavedContactViewInput) {
-		in.Name = "RECENT"
-	}))
-	require.Equal(t, http.StatusOK, recase.Code, recase.Body.String())
-	var recased models.SavedContactView
-	require.NoError(t, json.Unmarshal(recase.Body.Bytes(), &recased))
-	assert.Equal(t, "RECENT", recased.Name)
+	views := listSavedViews(t, r)
+	require.Len(t, views, 4)
+	for _, v := range views {
+		require.NotNil(t, v.CircleName)
+		assert.Equal(t, "circle-"+v.Name, *v.CircleName)
+	}
+	assert.Equal(t, 2, queries, "one query for the views and one for all their circle names")
 }
 
+// TC2
 func TestSavedContactViews_Validation(t *testing.T) {
 	db := dbtest.New(t)
-	owner := models.User{Username: "sv-val-owner", Password: "password123!A", Email: "sv-val-owner@example.com"}
-	require.NoError(t, db.Create(&owner).Error)
+	owner := savedViewUser(t, db, "sv-val-owner")
 	r := newSavedContactViewRouter(db, owner.ID)
+	seeded := createSavedView(t, r, map[string]any{"name": "Existing"})
 
-	seeded := savedViewDo(t, r, http.MethodPost, "/saved-views", savedViewInput(func(in *models.SavedContactViewInput) {
-		in.Name = "Existing"
-	}))
-	require.Equal(t, http.StatusCreated, seeded.Code, seeded.Body.String())
-	var seededBody savedViewCreateResponse
-	require.NoError(t, json.Unmarshal(seeded.Body.Bytes(), &seededBody))
-
-	cases := map[string]models.SavedContactViewInput{
-		"missing name":         savedViewInput(func(in *models.SavedContactViewInput) { in.Name = "" }),
-		"whitespace-only name": savedViewInput(func(in *models.SavedContactViewInput) { in.Name = "   " }),
-		"name too long":        savedViewInput(func(in *models.SavedContactViewInput) { in.Name = strings.Repeat("a", 101) }),
-		"search too long":      savedViewInput(func(in *models.SavedContactViewInput) { in.Search = strings.Repeat("a", 257) }),
-		"circle too long":      savedViewInput(func(in *models.SavedContactViewInput) { in.Circle = strings.Repeat("a", 201) }),
-		"unknown sort key":     savedViewInput(func(in *models.SavedContactViewInput) { in.Sort = "created_at" }),
-		"unknown sort order":   savedViewInput(func(in *models.SavedContactViewInput) { in.Order = "sideways" }),
-		"missing sort key":     savedViewInput(func(in *models.SavedContactViewInput) { in.Sort = "" }),
-		"missing sort order":   savedViewInput(func(in *models.SavedContactViewInput) { in.Order = "" }),
-	}
-	for name, in := range cases {
+	for name, overrides := range map[string]map[string]any{
+		"missing name":         {"name": ""},
+		"whitespace-only name": {"name": "   "},
+		"name too long":        {"name": strings.Repeat("a", 101)},
+		"search too long":      {"name": "s", "search": strings.Repeat("a", 257)},
+		"unknown sort key":     {"name": "s", "sort": "created_at"},
+		"unknown sort order":   {"name": "s", "order": "sideways"},
+		"missing sort key":     {"name": "s", "sort": ""},
+		"missing sort order":   {"name": "s", "order": ""},
+		"unknown circle":       {"name": "s", "circle_id": "3f2c1f9e-3b0c-4a41-8a43-0c2a3c9d9a11"},
+		"empty circle id":      {"name": "s", "circle_id": ""},
+	} {
 		t.Run(name, func(t *testing.T) {
-			w := savedViewDo(t, r, http.MethodPost, "/saved-views", in)
+			w := savedViewDo(t, r, http.MethodPost, "/contact-views", savedViewBody(overrides))
 			assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
-			upd := savedViewDo(t, r, http.MethodPut, "/saved-views/"+seededBody.SavedView.ID, in)
-			assert.Equal(t, http.StatusBadRequest, upd.Code, upd.Body.String())
 		})
 	}
+	for _, name := range []string{"", "   ", strings.Repeat("a", 101)} {
+		w := savedViewDo(t, r, http.MethodPatch, "/contact-views/"+seeded.ID, map[string]any{"name": name})
+		assert.Equal(t, http.StatusBadRequest, w.Code, "%q: %s", name, w.Body.String())
+	}
 
-	// No rejected request created or mutated a row.
-	var views []models.SavedContactView
-	require.NoError(t, db.Where("user_id = ?", owner.ID).Find(&views).Error)
-	require.Len(t, views, 1)
+	views := listSavedViews(t, r)
+	require.Len(t, views, 1, "no rejected request stored or changed a row")
 	assert.Equal(t, "Existing", views[0].Name)
+
+	// The limit is 100 characters, not 100 bytes.
+	createSavedView(t, r, map[string]any{"name": strings.Repeat("é", 100)})
+}
+
+// TC3
+func TestSavedContactViews_DuplicateName(t *testing.T) {
+	db := dbtest.New(t)
+	owner := savedViewUser(t, db, "sv-dup-owner")
+	other := savedViewUser(t, db, "sv-dup-other")
+	r := newSavedContactViewRouter(db, owner.ID)
+	createSavedView(t, r, map[string]any{"name": "Work"})
+	createSavedView(t, r, map[string]any{"name": "Été"})
+
+	// Case and surrounding space are ignored, for non-ASCII letters too (SQLite's
+	// lower() would not catch those), as is the Unicode normalization form.
+	for _, name := range []string{"work", "  WORK  ", "été", "ÉTÉ", "E\u0301te\u0301"} {
+		w := savedViewDo(t, r, http.MethodPost, "/contact-views", savedViewBody(map[string]any{"name": name}))
+		require.Equal(t, http.StatusConflict, w.Code, "%q: %s", name, w.Body.String())
+		assert.Equal(t, "contact_saved_view_already_exists", savedViewReasonCode(t, w))
+	}
+	assert.Len(t, listSavedViews(t, r), 2)
+
+	// Uniqueness is per user.
+	createSavedView(t, newSavedContactViewRouter(db, other.ID), map[string]any{"name": "Work"})
+
+	recent := createSavedView(t, r, map[string]any{"name": "Recent"})
+	w := savedViewDo(t, r, http.MethodPatch, "/contact-views/"+recent.ID, map[string]any{"name": "ÉTÉ"})
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+	assert.Equal(t, "contact_saved_view_already_exists", savedViewReasonCode(t, w))
+
+	// Re-casing its own name is not a conflict.
+	w = savedViewDo(t, r, http.MethodPatch, "/contact-views/"+recent.ID, map[string]any{"name": "RECENT"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var renamed savedViewJSON
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &renamed))
+	assert.Equal(t, "RECENT", renamed.Name)
+}
+
+// A duplicate that appears between the name check and the write hits the unique
+// index; it must still answer 409 with the reason code. The triggers stand in
+// for the concurrent writer.
+func TestSavedContactViews_UniqueIndexViolationIs409(t *testing.T) {
+	db := dbtest.New(t)
+	owner := savedViewUser(t, db, "sv-race")
+	r := newSavedContactViewRouter(db, owner.ID)
+	existing := createSavedView(t, r, map[string]any{"name": "Before"})
+
+	for _, stmt := range []string{
+		`CREATE TRIGGER race_insert BEFORE INSERT ON saved_contact_views WHEN NEW.name = 'Raced' BEGIN
+			INSERT INTO saved_contact_views (id, user_id, name) VALUES ('racer-insert', NEW.user_id, 'RACED'); END`,
+		`CREATE TRIGGER race_update BEFORE UPDATE ON saved_contact_views WHEN NEW.name = 'Renamed' BEGIN
+			INSERT INTO saved_contact_views (id, user_id, name) VALUES ('racer-update', NEW.user_id, 'RENAMED'); END`,
+	} {
+		require.NoError(t, db.Exec(stmt).Error)
+	}
+
+	create := savedViewDo(t, r, http.MethodPost, "/contact-views", savedViewBody(map[string]any{"name": "Raced"}))
+	require.Equal(t, http.StatusConflict, create.Code, create.Body.String())
+	assert.Equal(t, "contact_saved_view_already_exists", savedViewReasonCode(t, create))
+
+	rename := savedViewDo(t, r, http.MethodPatch, "/contact-views/"+existing.ID, map[string]any{"name": "Renamed"})
+	require.Equal(t, http.StatusConflict, rename.Code, rename.Body.String())
+	assert.Equal(t, "contact_saved_view_already_exists", savedViewReasonCode(t, rename))
+}
+
+// TC4
+func TestSavedContactViews_NameCanBeReusedAfterDelete(t *testing.T) {
+	db := dbtest.New(t)
+	owner := savedViewUser(t, db, "sv-reuse")
+	r := newSavedContactViewRouter(db, owner.ID)
+	first := createSavedView(t, r, map[string]any{"name": "Work"})
+
+	w := savedViewDo(t, r, http.MethodDelete, "/contact-views/"+first.ID, nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Empty(t, listSavedViews(t, r))
+
+	// Delete is a soft delete (the row is purged after the retention window).
+	var row models.SavedContactView
+	require.NoError(t, db.Unscoped().First(&row, "id = ?", first.ID).Error)
+	assert.True(t, row.DeletedAt.Valid)
+
+	second := createSavedView(t, r, map[string]any{"name": "Work"})
+	assert.NotEqual(t, first.ID, second.ID)
+
+	// The deleted view is gone for rename and delete.
+	for _, req := range []struct {
+		method string
+		body   any
+	}{{http.MethodPatch, map[string]any{"name": "x"}}, {http.MethodDelete, nil}} {
+		gone := savedViewDo(t, r, req.method, "/contact-views/"+first.ID, req.body)
+		require.Equal(t, http.StatusNotFound, gone.Code, gone.Body.String())
+		assert.Equal(t, "contact_saved_view_not_found", savedViewReasonCode(t, gone))
+	}
+}
+
+// TC5
+func TestSavedContactViews_OwnershipIsEnforced(t *testing.T) {
+	db := dbtest.New(t)
+	owner := savedViewUser(t, db, "sv-own-owner")
+	other := savedViewUser(t, db, "sv-own-other")
+	ownerRouter := newSavedContactViewRouter(db, owner.ID)
+	otherRouter := newSavedContactViewRouter(db, other.ID)
+	view := createSavedView(t, ownerRouter, nil)
+
+	assert.Empty(t, listSavedViews(t, otherRouter))
+
+	rename := savedViewDo(t, otherRouter, http.MethodPatch, "/contact-views/"+view.ID, map[string]any{"name": "Hijacked"})
+	require.Equal(t, http.StatusNotFound, rename.Code, rename.Body.String())
+	assert.Equal(t, "contact_saved_view_not_found", savedViewReasonCode(t, rename))
+
+	del := savedViewDo(t, otherRouter, http.MethodDelete, "/contact-views/"+view.ID, nil)
+	require.Equal(t, http.StatusNotFound, del.Code, del.Body.String())
+	assert.Equal(t, "contact_saved_view_not_found", savedViewReasonCode(t, del))
+
+	assert.Equal(t, []savedViewJSON{view}, listSavedViews(t, ownerRouter))
+}
+
+// TC6
+func TestSavedContactViews_AnotherUsersCircleIsRejected(t *testing.T) {
+	db := dbtest.New(t)
+	owner := savedViewUser(t, db, "sv-circle-owner")
+	other := savedViewUser(t, db, "sv-circle-other")
+	secret := savedViewCircle(t, db, owner.ID, "Very Secret Circle")
+	r := newSavedContactViewRouter(db, other.ID)
+
+	w := savedViewDo(t, r, http.MethodPost, "/contact-views", savedViewBody(map[string]any{"circle_id": secret.ID}))
+	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	assert.Equal(t, "circle_not_found", savedViewReasonCode(t, w))
+	assert.NotContains(t, w.Body.String(), "Very Secret Circle")
+	assert.Empty(t, listSavedViews(t, r))
+
+	// Even a row that somehow points at a foreign circle never reveals its name.
+	view := createSavedView(t, r, nil)
+	require.NoError(t, db.Exec("UPDATE saved_contact_views SET circle_id = ? WHERE id = ?", secret.ID, view.ID).Error)
+	listed := listSavedViews(t, r)
+	require.Len(t, listed, 1)
+	assert.Nil(t, listed[0].CircleName)
+}
+
+// TC7 and TC8
+func TestSavedContactViews_CircleRenamedThenDeleted(t *testing.T) {
+	db := dbtest.New(t)
+	owner := savedViewUser(t, db, "sv-circle-life")
+	circle := savedViewCircle(t, db, owner.ID, "Family")
+	r := newSavedContactViewRouter(db, owner.ID)
+	view := createSavedView(t, r, map[string]any{"circle_id": circle.ID})
+
+	require.NoError(t, db.Model(&circle).Update("name", "Relatives").Error)
+	listed := listSavedViews(t, r)
+	require.Len(t, listed, 1)
+	require.NotNil(t, listed[0].CircleName)
+	assert.Equal(t, "Relatives", *listed[0].CircleName)
+
+	require.NoError(t, db.Delete(&circle).Error)
+	listed = listSavedViews(t, r)
+	require.Len(t, listed, 1)
+	require.NotNil(t, listed[0].CircleID)
+	assert.Equal(t, circle.ID, *listed[0].CircleID)
+	assert.Nil(t, listed[0].CircleName)
+
+	// PATCH only reads the name, so a view whose circle is gone can be renamed
+	// and nothing else can be changed through it.
+	w := savedViewDo(t, r, http.MethodPatch, "/contact-views/"+view.ID,
+		map[string]any{"name": "Renamed", "circle_id": nil, "favorites": false, "sort": "name", "search": "x"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var renamed savedViewJSON
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &renamed))
+	want := view
+	want.Name, want.CircleName = "Renamed", nil
+	assert.Equal(t, want, renamed)
+	assert.Equal(t, []savedViewJSON{want}, listSavedViews(t, r))
 }
 
 func TestSavedContactViews_RequireAuthentication(t *testing.T) {
 	db := dbtest.New(t)
 	r := newSavedContactViewRouter(db, 0)
 
-	requests := []struct {
+	for _, req := range []struct {
 		method string
 		path   string
 		body   any
 	}{
-		{http.MethodGet, "/saved-views", nil},
-		{http.MethodPost, "/saved-views", savedViewInput()},
-		{http.MethodPut, "/saved-views/some-id", savedViewInput()},
-		{http.MethodDelete, "/saved-views/some-id", nil},
-	}
-	for _, req := range requests {
+		{http.MethodGet, "/contact-views", nil},
+		{http.MethodPost, "/contact-views", savedViewBody(nil)},
+		{http.MethodPatch, "/contact-views/some-id", map[string]any{"name": "x"}},
+		{http.MethodDelete, "/contact-views/some-id", nil},
+	} {
 		w := savedViewDo(t, r, req.method, req.path, req.body)
 		assert.Equal(t, http.StatusUnauthorized, w.Code, "%s %s: %s", req.method, req.path, w.Body.String())
 	}
@@ -346,64 +411,60 @@ func TestSavedContactViews_RequireAuthentication(t *testing.T) {
 
 func TestSavedContactViews_StorageFailuresAre500(t *testing.T) {
 	db := dbtest.New(t)
-	owner := models.User{Username: "sv-fail-owner", Password: "password123!A", Email: "sv-fail-owner@example.com"}
-	require.NoError(t, db.Create(&owner).Error)
+	owner := savedViewUser(t, db, "sv-fail-owner")
 	r := newSavedContactViewRouter(db, owner.ID)
 	dbtest.HideTable(t, db, "saved_contact_views")
 
-	w := savedViewDo(t, r, http.MethodGet, "/saved-views", nil)
+	w := savedViewDo(t, r, http.MethodGet, "/contact-views", nil)
 	assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
 	assert.NotContains(t, w.Body.String(), "saved_contact_views", "error envelopes must not leak schema names")
 	assert.NotContains(t, strings.ToLower(w.Body.String()), "sql", "error envelopes must not leak SQL")
 
-	w = savedViewDo(t, r, http.MethodPost, "/saved-views", savedViewInput())
+	w = savedViewDo(t, r, http.MethodPost, "/contact-views", savedViewBody(nil))
 	assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
 
-	// Update/delete on a missing row goes through the same list/lookup path;
-	// with the table hidden, the lookup failure is a 500, not a false 404.
-	w = savedViewDo(t, r, http.MethodPut, "/saved-views/3f2c1f9e-3b0c-4a41-8a43-0c2a3c9d9a11", savedViewInput())
+	// With the table hidden the lookup failure is a 500, not a false 404.
+	w = savedViewDo(t, r, http.MethodPatch, "/contact-views/3f2c1f9e-3b0c-4a41-8a43-0c2a3c9d9a11", map[string]any{"name": "x"})
 	assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
-	w = savedViewDo(t, r, http.MethodDelete, "/saved-views/3f2c1f9e-3b0c-4a41-8a43-0c2a3c9d9a11", nil)
+	w = savedViewDo(t, r, http.MethodDelete, "/contact-views/3f2c1f9e-3b0c-4a41-8a43-0c2a3c9d9a11", nil)
+	assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+}
+
+func TestSavedContactViews_CircleLookupFailureIs500(t *testing.T) {
+	db := dbtest.New(t)
+	owner := savedViewUser(t, db, "sv-circle-fail")
+	circle := savedViewCircle(t, db, owner.ID, "Family")
+	r := newSavedContactViewRouter(db, owner.ID)
+	view := createSavedView(t, r, map[string]any{"circle_id": circle.ID})
+	dbtest.HideTable(t, db, "circles")
+
+	w := savedViewDo(t, r, http.MethodGet, "/contact-views", nil)
+	assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+	w = savedViewDo(t, r, http.MethodPost, "/contact-views", savedViewBody(map[string]any{"name": "n", "circle_id": circle.ID}))
+	assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+	w = savedViewDo(t, r, http.MethodPatch, "/contact-views/"+view.ID, map[string]any{"name": "Renamed"})
 	assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
 }
 
 func TestSavedContactViews_WriteFailuresAre500(t *testing.T) {
 	db := dbtest.New(t)
-	owner := models.User{Username: "sv-write-fail", Password: "password123!A", Email: "sv-write-fail@example.com"}
-	require.NoError(t, db.Create(&owner).Error)
+	owner := savedViewUser(t, db, "sv-write-fail")
 	r := newSavedContactViewRouter(db, owner.ID)
+	view := createSavedView(t, r, nil)
 
-	created := savedViewDo(t, r, http.MethodPost, "/saved-views", savedViewInput())
-	require.Equal(t, http.StatusCreated, created.Code, created.Body.String())
-	var body savedViewCreateResponse
-	require.NoError(t, json.Unmarshal(created.Body.Bytes(), &body))
-	id := body.SavedView.ID
-
-	// Force the UPDATE (rename) and DELETE statements to fail after the
-	// ownership lookup succeeds, so the transaction/delete error arms return a
-	// database error without leaking SQL or leaving the row changed.
+	// Rename and soft delete are both UPDATEs. Fail them after the ownership
+	// lookup so the write error arms answer without leaking SQL.
 	require.NoError(t, db.Exec(
-		"CREATE TRIGGER block_saved_view_update BEFORE UPDATE ON saved_contact_views BEGIN SELECT RAISE(ABORT, 'simulated update failure'); END;",
+		"CREATE TRIGGER block_saved_view_update BEFORE UPDATE ON saved_contact_views BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END;",
 	).Error)
-	update := savedViewDo(t, r, http.MethodPut, "/saved-views/"+id, savedViewInput(func(in *models.SavedContactViewInput) {
-		in.Name = "Renamed"
-	}))
-	assert.Equal(t, http.StatusInternalServerError, update.Code, update.Body.String())
-	assert.NotContains(t, update.Body.String(), "simulated update failure")
-	assert.NotContains(t, update.Body.String(), "saved_contact_views")
-	var row models.SavedContactView
-	require.NoError(t, db.First(&row, "id = ?", id).Error)
-	assert.Equal(t, "Favorites in Family", row.Name, "a failed update must roll back")
-
-	require.NoError(t, db.Exec("DROP TRIGGER block_saved_view_update").Error)
-	require.NoError(t, db.Exec(
-		"CREATE TRIGGER block_saved_view_delete BEFORE DELETE ON saved_contact_views BEGIN SELECT RAISE(ABORT, 'simulated delete failure'); END;",
-	).Error)
-	del := savedViewDo(t, r, http.MethodDelete, "/saved-views/"+id, nil)
-	assert.Equal(t, http.StatusInternalServerError, del.Code, del.Body.String())
-	assert.NotContains(t, del.Body.String(), "simulated delete failure")
-	assert.NotContains(t, del.Body.String(), "saved_contact_views")
-	var count int64
-	require.NoError(t, db.Model(&models.SavedContactView{}).Where("id = ?", id).Count(&count).Error)
-	assert.EqualValues(t, 1, count, "a failed delete leaves the view in place")
+	for _, req := range []struct {
+		method string
+		body   any
+	}{{http.MethodPatch, map[string]any{"name": "Renamed"}}, {http.MethodDelete, nil}} {
+		w := savedViewDo(t, r, req.method, "/contact-views/"+view.ID, req.body)
+		assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+		assert.NotContains(t, w.Body.String(), "simulated write failure")
+		assert.NotContains(t, w.Body.String(), "saved_contact_views")
+	}
+	assert.Equal(t, []savedViewJSON{view}, listSavedViews(t, r), "failed writes leave the view in place")
 }

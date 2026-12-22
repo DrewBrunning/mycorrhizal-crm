@@ -344,10 +344,10 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.GET("/contacts/:id/photos", controllers.GetContactPhotos)
 			// Saved contact-list views (issue #3835): named filter+sort lenses
 			// stored per user and listed above the contact list.
-			protected.GET("/saved-views", controllers.ListSavedContactViews)
-			protected.POST("/saved-views", middleware.ValidateJSONMiddleware(&models.SavedContactViewInput{}), controllers.CreateSavedContactView)
-			protected.PUT("/saved-views/:id", middleware.ValidateJSONMiddleware(&models.SavedContactViewInput{}), controllers.UpdateSavedContactView)
-			protected.DELETE("/saved-views/:id", controllers.DeleteSavedContactView)
+			protected.GET("/contact-views", controllers.ListSavedContactViews)
+			protected.POST("/contact-views", middleware.ValidateJSONMiddleware(&models.SavedContactViewInput{}), controllers.CreateSavedContactView)
+			protected.PATCH("/contact-views/:id", middleware.ValidateJSONMiddleware(&models.SavedContactViewRenameInput{}), controllers.RenameSavedContactView)
+			protected.DELETE("/contact-views/:id", controllers.DeleteSavedContactView)
 			// Contact trash (issue #2002, ADR 0037).
 			protected.GET("/trash/contacts", controllers.ListTrashedContacts)
 			protected.DELETE("/trash/contacts", controllers.EmptyTrash)

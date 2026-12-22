@@ -91,7 +91,7 @@ func TestOpenAPISpecValidates(t *testing.T) {
 		"HouseholdMemberInput",
 		"LinkFieldType", "LinkFieldTypeInput", "LinkFieldTypeReorderInput",
 		"Tag", "TagInput", "ContactTag", "ContactTagInput",
-		"SavedContactView", "SavedContactViewInput",
+		"SavedContactView", "SavedContactViewInput", "SavedContactViewRenameInput",
 		"RelationshipEdge", "RelationshipEdgeInput", "ThinContactInput",
 		"LifeEvent", "LifeEventInput",
 		"Preference", "PreferenceInput",
