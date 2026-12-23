@@ -3777,10 +3777,12 @@
         "enabling": "Enabling…",
         "devices": "Registered devices",
         "noDevices": "No devices registered yet.",
+        "devicesLoadFailed": "Could not load registered devices.",
         "removeDevice": "Remove this device",
         "removeDeviceNamed": "Remove device {{name}}",
         "mobileDevicesTitle": "Mobile devices",
-        "noMobileDevices": "No mobile devices registered yet."
+        "noMobileDevices": "No mobile devices registered yet.",
+        "mobileDevicesLoadFailed": "Could not load mobile devices."
       },
       "pushEnabled": "Browser notifications enabled",
       "pushPermissionDenied": "Notification permission was denied. Allow it in your browser and try again.",

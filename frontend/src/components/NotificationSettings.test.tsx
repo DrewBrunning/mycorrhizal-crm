@@ -63,6 +63,29 @@ test('renders the settings card with all three channels', async () => {
   expect(screen.getByText('No devices registered yet.')).toBeInTheDocument();
 });
 
+test('device-list failures show errors instead of claiming there are no devices', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (String(url).includes('/notifications/config')) {
+        return { ok: true, json: async () => emptyConfig };
+      }
+      throw new Error(`simulated outage: ${url}`);
+    }),
+  );
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  expect(await screen.findByText('Could not load registered devices.')).toBeInTheDocument();
+  expect(screen.getByText('Could not load mobile devices.')).toBeInTheDocument();
+  expect(screen.queryByText('No devices registered yet.')).not.toBeInTheDocument();
+  expect(screen.queryByText('No mobile devices registered yet.')).not.toBeInTheDocument();
+});
+
 test('saving posts the channel config and per-user toggles', async () => {
   let putBody: unknown = null;
   mockFetchByUrl({

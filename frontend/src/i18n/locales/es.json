@@ -3906,10 +3906,12 @@
         "enabling": "Activando…",
         "devices": "Dispositivos registrados",
         "noDevices": "Aún no hay dispositivos registrados.",
+        "devicesLoadFailed": "No se pudieron cargar los dispositivos registrados.",
         "removeDevice": "Eliminar este dispositivo",
         "removeDeviceNamed": "Quitar el dispositivo {{name}}",
         "mobileDevicesTitle": "Dispositivos móviles",
-        "noMobileDevices": "Aún no hay dispositivos móviles registrados."
+        "noMobileDevices": "Aún no hay dispositivos móviles registrados.",
+        "mobileDevicesLoadFailed": "No se pudieron cargar los dispositivos móviles."
       },
       "pushEnabled": "Notificaciones del navegador activadas",
       "pushPermissionDenied": "Se denegó el permiso de notificación. Permítelo en tu navegador e inténtalo de nuevo.",

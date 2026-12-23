@@ -3906,10 +3906,12 @@
         "enabling": "Activation en cours…",
         "devices": "Appareils enregistrés",
         "noDevices": "Aucun appareil enregistré pour le moment.",
+        "devicesLoadFailed": "Impossible de charger les appareils enregistrés.",
         "removeDevice": "Retirer cet appareil",
         "removeDeviceNamed": "Retirer l’appareil {{name}}",
         "mobileDevicesTitle": "Appareils mobiles",
-        "noMobileDevices": "Aucun appareil mobile enregistré pour le moment."
+        "noMobileDevices": "Aucun appareil mobile enregistré pour le moment.",
+        "mobileDevicesLoadFailed": "Impossible de charger les appareils mobiles."
       },
       "pushEnabled": "Notifications du navigateur activées",
       "pushPermissionDenied": "L'autorisation de notification a été refusée. Autorisez-la dans votre navigateur puis réessayez.",

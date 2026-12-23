@@ -3777,10 +3777,12 @@
         "enabling": "Wird aktiviert…",
         "devices": "Registrierte Geräte",
         "noDevices": "Noch keine Geräte registriert.",
+        "devicesLoadFailed": "Die registrierten Geräte konnten nicht geladen werden.",
         "removeDevice": "Dieses Gerät entfernen",
         "removeDeviceNamed": "Gerät {{name}} entfernen",
         "mobileDevicesTitle": "Mobilgeräte",
-        "noMobileDevices": "Noch keine Mobilgeräte registriert."
+        "noMobileDevices": "Noch keine Mobilgeräte registriert.",
+        "mobileDevicesLoadFailed": "Die Mobilgeräte konnten nicht geladen werden."
       },
       "pushEnabled": "Browser-Benachrichtigungen aktiviert",
       "pushPermissionDenied": "Die Benachrichtigungsberechtigung wurde verweigert. Erlauben Sie sie in Ihrem Browser und versuchen Sie es erneut.",

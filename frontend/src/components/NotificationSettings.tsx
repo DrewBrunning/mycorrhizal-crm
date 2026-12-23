@@ -106,10 +106,12 @@ export default function NotificationSettings() {
 
   const [subscriptions, setSubscriptions] = useState<PushSubscription[]>([]);
   const [subsLoading, setSubsLoading] = useState(false);
+  const [subsLoadFailed, setSubsLoadFailed] = useState(false);
   const [enablingPush, setEnablingPush] = useState(false);
 
   const [devices, setDevices] = useState<DeviceRegistration[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
+  const [devicesLoadFailed, setDevicesLoadFailed] = useState(false);
 
   const loadConfig = useCallback(async () => {
     try {
@@ -134,10 +136,13 @@ export default function NotificationSettings() {
 
   const loadSubscriptions = useCallback(async () => {
     setSubsLoading(true);
+    setSubsLoadFailed(false);
     try {
       setSubscriptions(await getPushSubscriptions());
     } catch {
-      // Device list failure is non-fatal; the rest of the card still works.
+      // Device list failure is non-fatal; the rest of the card still works,
+      // but the list must not claim there are no devices.
+      setSubsLoadFailed(true);
     } finally {
       setSubsLoading(false);
     }
@@ -145,10 +150,13 @@ export default function NotificationSettings() {
 
   const loadDevices = useCallback(async () => {
     setDevicesLoading(true);
+    setDevicesLoadFailed(false);
     try {
       setDevices(await getDeviceRegistrations());
     } catch {
-      // Mobile device list failure is non-fatal; the rest of the card still works.
+      // Mobile device list failure is non-fatal; the rest of the card still
+      // works, but the list must not claim there are no devices.
+      setDevicesLoadFailed(true);
     } finally {
       setDevicesLoading(false);
     }
@@ -556,16 +564,23 @@ export default function NotificationSettings() {
                   </Typography>
                   {subsLoading && <CircularProgress size={14} />}
                 </Box>
+                {subsLoadFailed && (
+                  <Alert severity="error" sx={{ py: 0 }}>
+                    {t('notifications.settings.push.devicesLoadFailed')}
+                  </Alert>
+                )}
                 {subscriptions.length === 0 ? (
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: 'text.secondary',
-                      fontStyle: 'italic',
-                    }}
-                  >
-                    {t('notifications.settings.push.noDevices')}
-                  </Typography>
+                  !subsLoadFailed && (
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: 'text.secondary',
+                        fontStyle: 'italic',
+                      }}
+                    >
+                      {t('notifications.settings.push.noDevices')}
+                    </Typography>
+                  )
                 ) : (
                   <List dense sx={{ py: 0 }}>
                     {subscriptions.map((sub) => (
@@ -638,16 +653,23 @@ export default function NotificationSettings() {
                   </Typography>
                   {devicesLoading && <CircularProgress size={14} />}
                 </Box>
+                {devicesLoadFailed && (
+                  <Alert severity="error" sx={{ py: 0 }}>
+                    {t('notifications.settings.push.mobileDevicesLoadFailed')}
+                  </Alert>
+                )}
                 {devices.length === 0 ? (
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: 'text.secondary',
-                      fontStyle: 'italic',
-                    }}
-                  >
-                    {t('notifications.settings.push.noMobileDevices')}
-                  </Typography>
+                  !devicesLoadFailed && (
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: 'text.secondary',
+                        fontStyle: 'italic',
+                      }}
+                    >
+                      {t('notifications.settings.push.noMobileDevices')}
+                    </Typography>
+                  )
                 ) : (
                   <List dense sx={{ py: 0 }}>
                     {devices.map((device) => (
