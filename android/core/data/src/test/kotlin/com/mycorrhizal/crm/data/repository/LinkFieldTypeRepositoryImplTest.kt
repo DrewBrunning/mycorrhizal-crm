@@ -89,6 +89,14 @@ class LinkFieldTypeRepositoryImplTest {
         position = position
     )
 
+    private fun rows(prefix: String, count: Int) = List(count) { index ->
+        cached(
+            id = "$prefix$index",
+            name = "$prefix$index",
+            position = index
+        )
+    }
+
     @Test
     fun `list mirrors the fetched types into the cache`() = runTest {
         val fetched = listOf(
@@ -160,6 +168,19 @@ class LinkFieldTypeRepositoryImplTest {
         runCatching { cancelledRepository.list() }
 
         assertEquals(listOf("new"), realDao.getAll().map { it.id })
+    }
+
+    @Test
+    fun `replaceAll rolls back the delete when an insert fails`() = runTest {
+        val dao = db.cachedLinkFieldTypeDao()
+        dao.upsertAll(rows("old", 1))
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TEMP TRIGGER fail_insert BEFORE INSERT ON cached_link_field_types " +
+                "BEGIN SELECT RAISE(ABORT, 'insert failed'); END"
+        )
+
+        assertTrue(runCatching { dao.replaceAll(rows("new", 1)) }.isFailure)
+        assertEquals(listOf("old0"), dao.getAll().map { it.id })
     }
 
     @Test
