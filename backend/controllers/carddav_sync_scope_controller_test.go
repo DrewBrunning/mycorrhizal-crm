@@ -3,6 +3,7 @@ package controllers
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -51,6 +52,33 @@ func decodeCardDAVSyncScope(t *testing.T, w *httptest.ResponseRecorder) models.C
 	var resp models.CardDAVSyncScopeResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	return resp
+}
+
+func decodeCardDAVSyncScopePreview(t *testing.T, w *httptest.ResponseRecorder) models.CardDAVSyncScopePreviewResponse {
+	t.Helper()
+	var resp models.CardDAVSyncScopePreviewResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	return resp
+}
+
+func createScopeContacts(t *testing.T, db *gorm.DB, userID uint, prefix string, n int) []models.Contact {
+	t.Helper()
+	contacts := make([]models.Contact, 0, n)
+	for i := 0; i < n; i++ {
+		c := models.Contact{UserID: userID, Firstname: fmt.Sprintf("%s-%d", prefix, i)}
+		require.NoError(t, db.Create(&c).Error)
+		contacts = append(contacts, c)
+	}
+	return contacts
+}
+
+func addScopeCircleMembers(t *testing.T, db *gorm.DB, userID uint, circleID string, contacts []models.Contact) {
+	t.Helper()
+	for _, c := range contacts {
+		require.NoError(t, db.Create(&models.CircleMember{
+			CircleID: circleID, UserID: userID, MemberVCardUID: c.VCardUID,
+		}).Error)
+	}
 }
 
 func seedScopeFixture(t *testing.T, db *gorm.DB) (owner, other models.User, c1, c2, c3 models.Contact, a, b models.Circle) {
@@ -181,24 +209,144 @@ func TestCardDAVSyncScope_RoundTripCountsAndWarnings(t *testing.T) {
 // Preview returns counts for a proposal and persists nothing.
 func TestCardDAVSyncScope_PreviewPersistsNothing(t *testing.T) {
 	db := dbtest.New(t)
-	owner, _, _, _, _, a, _ := seedScopeFixture(t, db)
+	owner, _, _, _, _, a, b := seedScopeFixture(t, db)
+	r := newCardDAVSyncScopeRouter(t, db, owner.ID)
+
+	put := cardDAVSyncScopeDo(t, r, http.MethodPut, "/users/me/carddav-sync-scope", models.CardDAVSyncScopeInput{
+		Mode: "include", CircleIDs: []string{a.ID}, DefaultCircleID: &a.ID,
+	})
+	require.Equal(t, http.StatusOK, put.Code, put.Body.String())
+
+	w := cardDAVSyncScopeDo(t, r, http.MethodPost, "/users/me/carddav-sync-scope/preview", models.CardDAVSyncScopeInput{
+		Mode: "include", CircleIDs: []string{b.ID}, DefaultCircleID: &b.ID,
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	preview := decodeCardDAVSyncScopePreview(t, w)
+	require.Equal(t, 1, preview.InScopeCount, "only the contact shared with B is in B")
+	require.Equal(t, 3, preview.TotalCount)
+	require.Equal(t, 1, preview.RemovedCount, "c1 is in stored A but not proposed B")
+
+	get := decodeCardDAVSyncScope(t, cardDAVSyncScopeDo(t, r, http.MethodGet, "/users/me/carddav-sync-scope", nil))
+	require.Equal(t, models.CardDAVSyncScopeModeInclude, get.Mode)
+	require.Equal(t, []string{a.ID}, get.CircleIDs)
+}
+
+// TC1: replacing one same-size circle with another removes every old contact.
+func TestCardDAVSyncScope_PreviewRemovedCount_SameSizeDifferentCircles(t *testing.T) {
+	db := dbtest.New(t)
+	owner := models.User{Username: "removed-same-size", Password: "password123!A", Email: "removed-same-size@example.com"}
+	require.NoError(t, db.Create(&owner).Error)
+	family := models.Circle{UserID: owner.ID, Name: "Family"}
+	work := models.Circle{UserID: owner.ID, Name: "Work"}
+	require.NoError(t, db.Create(&family).Error)
+	require.NoError(t, db.Create(&work).Error)
+	familyContacts := createScopeContacts(t, db, owner.ID, "family", 12)
+	workContacts := createScopeContacts(t, db, owner.ID, "work", 12)
+	addScopeCircleMembers(t, db, owner.ID, family.ID, familyContacts)
+	addScopeCircleMembers(t, db, owner.ID, work.ID, workContacts)
+	r := newCardDAVSyncScopeRouter(t, db, owner.ID)
+
+	put := cardDAVSyncScopeDo(t, r, http.MethodPut, "/users/me/carddav-sync-scope", models.CardDAVSyncScopeInput{
+		Mode: "include", CircleIDs: []string{family.ID}, DefaultCircleID: &family.ID,
+	})
+	require.Equal(t, http.StatusOK, put.Code, put.Body.String())
+
+	w := cardDAVSyncScopeDo(t, r, http.MethodPost, "/users/me/carddav-sync-scope/preview", models.CardDAVSyncScopeInput{
+		Mode: "include", CircleIDs: []string{work.ID}, DefaultCircleID: &work.ID,
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	preview := decodeCardDAVSyncScopePreview(t, w)
+	require.Equal(t, 12, preview.InScopeCount)
+	require.Equal(t, 24, preview.TotalCount)
+	require.Equal(t, 12, preview.RemovedCount)
+}
+
+// TC4: no stored scope means all, so a new include circle removes everyone else.
+func TestCardDAVSyncScope_PreviewRemovedCount_NoStoredScopeMeansAll(t *testing.T) {
+	db := dbtest.New(t)
+	owner := models.User{Username: "removed-no-scope", Password: "password123!A", Email: "removed-no-scope@example.com"}
+	require.NoError(t, db.Create(&owner).Error)
+	circle := models.Circle{UserID: owner.ID, Name: "Selected"}
+	require.NoError(t, db.Create(&circle).Error)
+	contacts := createScopeContacts(t, db, owner.ID, "all", 80)
+	addScopeCircleMembers(t, db, owner.ID, circle.ID, contacts[:12])
+	r := newCardDAVSyncScopeRouter(t, db, owner.ID)
+
+	w := cardDAVSyncScopeDo(t, r, http.MethodPost, "/users/me/carddav-sync-scope/preview", models.CardDAVSyncScopeInput{
+		Mode: "include", CircleIDs: []string{circle.ID}, DefaultCircleID: &circle.ID,
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	preview := decodeCardDAVSyncScopePreview(t, w)
+	require.Equal(t, 12, preview.InScopeCount)
+	require.Equal(t, 80, preview.TotalCount)
+	require.Equal(t, 68, preview.RemovedCount)
+}
+
+// TC8: the preview counts only the caller's contacts, and another user's
+// circle is still refused with 400.
+func TestCardDAVSyncScope_PreviewRemovedCount_OtherUsersExcluded(t *testing.T) {
+	db := dbtest.New(t)
+	owner, other, _, _, _, a, _ := seedScopeFixture(t, db)
+	otherCircle := models.Circle{UserID: other.ID, Name: "Theirs"}
+	require.NoError(t, db.Create(&otherCircle).Error)
+	otherContacts := createScopeContacts(t, db, other.ID, "other", 10)
+	addScopeCircleMembers(t, db, other.ID, otherCircle.ID, otherContacts)
+	otherRouter := newCardDAVSyncScopeRouter(t, db, other.ID)
+	require.Equal(t, http.StatusOK, cardDAVSyncScopeDo(t, otherRouter, http.MethodPut, "/users/me/carddav-sync-scope", models.CardDAVSyncScopeInput{
+		Mode: "include", CircleIDs: []string{otherCircle.ID}, DefaultCircleID: &otherCircle.ID,
+	}).Code)
 	r := newCardDAVSyncScopeRouter(t, db, owner.ID)
 
 	w := cardDAVSyncScopeDo(t, r, http.MethodPost, "/users/me/carddav-sync-scope/preview", models.CardDAVSyncScopeInput{
 		Mode: "include", CircleIDs: []string{a.ID}, DefaultCircleID: &a.ID,
 	})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	var preview models.CardDAVSyncScopePreviewResponse
-	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &preview))
+	preview := decodeCardDAVSyncScopePreview(t, w)
 	require.Equal(t, 2, preview.InScopeCount)
-	require.Equal(t, 3, preview.TotalCount)
+	require.Equal(t, 3, preview.TotalCount, "the other user's contacts are not counted")
+	require.Equal(t, 1, preview.RemovedCount, "c3 leaves; the other user's contacts never count")
 
-	var count int64
-	require.NoError(t, db.Model(&models.CardDAVSyncScope{}).Where("user_id = ?", owner.ID).Count(&count).Error)
-	require.Zero(t, count)
+	foreign := cardDAVSyncScopeDo(t, r, http.MethodPost, "/users/me/carddav-sync-scope/preview", models.CardDAVSyncScopeInput{
+		Mode: "include", CircleIDs: []string{otherCircle.ID}, DefaultCircleID: &otherCircle.ID,
+	})
+	require.Equal(t, http.StatusBadRequest, foreign.Code, foreign.Body.String())
+}
 
-	get := decodeCardDAVSyncScope(t, cardDAVSyncScopeDo(t, r, http.MethodGet, "/users/me/carddav-sync-scope", nil))
-	require.Equal(t, models.CardDAVSyncScopeModeAll, get.Mode)
+// TC9: counts come from the server's stored scope, not a client-side count.
+func TestCardDAVSyncScope_PreviewRemovedCount_StoredScopeChangedElsewhere(t *testing.T) {
+	db := dbtest.New(t)
+	owner := models.User{Username: "removed-changed", Password: "password123!A", Email: "removed-changed@example.com"}
+	require.NoError(t, db.Create(&owner).Error)
+	circle := models.Circle{UserID: owner.ID, Name: "Forty"}
+	require.NoError(t, db.Create(&circle).Error)
+	contacts := createScopeContacts(t, db, owner.ID, "changed", 80)
+	addScopeCircleMembers(t, db, owner.ID, circle.ID, contacts[:40])
+	r := newCardDAVSyncScopeRouter(t, db, owner.ID)
+
+	// Another device widened the stored scope to all 80 contacts; no row means all.
+	w := cardDAVSyncScopeDo(t, r, http.MethodPost, "/users/me/carddav-sync-scope/preview", models.CardDAVSyncScopeInput{
+		Mode: "include", CircleIDs: []string{circle.ID}, DefaultCircleID: &circle.ID,
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	preview := decodeCardDAVSyncScopePreview(t, w)
+	require.Equal(t, 40, preview.InScopeCount)
+	require.Equal(t, 80, preview.TotalCount)
+	require.Equal(t, 40, preview.RemovedCount)
+}
+
+// removed_count is always present on the wire, including when it is zero.
+func TestCardDAVSyncScope_PreviewRemovedCount_AlwaysPresent(t *testing.T) {
+	db := dbtest.New(t)
+	owner, _, _, _, _, _, _ := seedScopeFixture(t, db)
+	r := newCardDAVSyncScopeRouter(t, db, owner.ID)
+
+	w := cardDAVSyncScopeDo(t, r, http.MethodPost, "/users/me/carddav-sync-scope/preview", models.CardDAVSyncScopeInput{Mode: "all"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	value, ok := raw["removed_count"]
+	require.True(t, ok, "removed_count must always be present")
+	require.EqualValues(t, 0, value)
 }
 
 // Deleting a selected circle drops it from the scope and nulls the default;
@@ -288,27 +436,35 @@ func TestCardDAVSyncScope_MissingValidatedBody(t *testing.T) {
 
 func TestCardDAVSyncScope_DatabaseErrors(t *testing.T) {
 	cases := map[string]struct {
-		method string
-		path   string
-		body   any
-		hide   string
-		want   int
+		method      string
+		path        string
+		body        any
+		includeBody bool
+		hide        string
+		want        int
 	}{
-		"GET scope load":   {http.MethodGet, "/users/me/carddav-sync-scope", nil, "carddav_sync_scopes", http.StatusInternalServerError},
-		"GET counts":       {http.MethodGet, "/users/me/carddav-sync-scope", nil, "contacts", http.StatusInternalServerError},
-		"PUT replace":      {http.MethodPut, "/users/me/carddav-sync-scope", models.CardDAVSyncScopeInput{Mode: "all"}, "carddav_sync_scope_circles", http.StatusInternalServerError},
-		"PUT build":        {http.MethodPut, "/users/me/carddav-sync-scope", models.CardDAVSyncScopeInput{Mode: "all"}, "contacts", http.StatusInternalServerError},
-		"preview validate": {http.MethodPost, "/users/me/carddav-sync-scope/preview", models.CardDAVSyncScopeInput{Mode: "all"}, "circles", http.StatusInternalServerError},
-		"preview counts":   {http.MethodPost, "/users/me/carddav-sync-scope/preview", models.CardDAVSyncScopeInput{Mode: "all"}, "contacts", http.StatusInternalServerError},
+		"GET scope load":   {http.MethodGet, "/users/me/carddav-sync-scope", nil, false, "carddav_sync_scopes", http.StatusInternalServerError},
+		"GET counts":       {http.MethodGet, "/users/me/carddav-sync-scope", nil, false, "contacts", http.StatusInternalServerError},
+		"PUT replace":      {http.MethodPut, "/users/me/carddav-sync-scope", models.CardDAVSyncScopeInput{Mode: "all"}, false, "carddav_sync_scope_circles", http.StatusInternalServerError},
+		"PUT build":        {http.MethodPut, "/users/me/carddav-sync-scope", models.CardDAVSyncScopeInput{Mode: "all"}, false, "contacts", http.StatusInternalServerError},
+		"preview validate": {http.MethodPost, "/users/me/carddav-sync-scope/preview", models.CardDAVSyncScopeInput{Mode: "all"}, false, "circles", http.StatusInternalServerError},
+		"preview counts":   {http.MethodPost, "/users/me/carddav-sync-scope/preview", models.CardDAVSyncScopeInput{Mode: "all"}, false, "contacts", http.StatusInternalServerError},
+		// TC11: the removed_count query fails after the proposal counts succeed.
+		"preview removed count": {http.MethodPost, "/users/me/carddav-sync-scope/preview", nil, true, "carddav_sync_scope_circles", http.StatusInternalServerError},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			db := dbtest.New(t)
-			owner, _, _, _, _, _, _ := seedScopeFixture(t, db)
+			owner, _, _, _, _, a, _ := seedScopeFixture(t, db)
 			r := newCardDAVSyncScopeRouter(t, db, owner.ID)
+			body := tc.body
+			if tc.includeBody {
+				body = models.CardDAVSyncScopeInput{Mode: "include", CircleIDs: []string{a.ID}, DefaultCircleID: &a.ID}
+			}
 			dbtest.HideTable(t, db, tc.hide)
-			w := cardDAVSyncScopeDo(t, r, tc.method, tc.path, tc.body)
+			w := cardDAVSyncScopeDo(t, r, tc.method, tc.path, body)
 			require.Equal(t, tc.want, w.Code, w.Body.String())
+			require.NotContains(t, strings.ToLower(w.Body.String()), "sql", "error envelopes must not leak SQL")
 		})
 	}
 }

@@ -528,6 +528,7 @@ export type CardDAVSyncScopePreviewResponse = {
   circle_ids: string[];
   in_scope_count: number;
   mode: 'all' | 'include' | 'exclude';
+  removed_count: number;
   total_count: number;
   warnings: CardDAVSyncScopeWarning[];
 };

@@ -108,11 +108,17 @@ func PreviewCardDAVSyncScope(c *gin.Context) {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("count preview carddav sync scope contacts").WithError(err))
 		return
 	}
+	removed, err := services.CardDAVSyncScopeRemovedCount(db, userID, sel)
+	if err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase("count preview removed carddav sync scope contacts").WithError(err))
+		return
+	}
 	c.JSON(http.StatusOK, models.CardDAVSyncScopePreviewResponse{
 		Mode:         sel.Mode,
 		CircleIDs:    sel.CircleIDs,
 		InScopeCount: inScope,
 		TotalCount:   total,
+		RemovedCount: removed,
 		Warnings:     services.CardDAVSyncScopeWarnings(sel),
 	})
 }

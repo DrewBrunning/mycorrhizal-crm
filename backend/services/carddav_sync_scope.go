@@ -185,6 +185,28 @@ func CardDAVSyncScopeCounts(db *gorm.DB, userID uint, sel CardDAVSyncScopeSelect
 	return int(in), int(total), nil
 }
 
+// CardDAVSyncScopeRemovedCount returns how many of the caller's live contacts
+// are in the stored scope but not in the proposed selection: the contacts that
+// leave synced devices if the proposal is saved. It is one query using the
+// stored-scope condition and the negated predicate bound to the proposal, so
+// there is no second definition of "in scope" and no id list is loaded first.
+func CardDAVSyncScopeRemovedCount(db *gorm.DB, userID uint, sel CardDAVSyncScopeSelection) (int, error) {
+	circleIDs := sel.CircleIDs
+	if circleIDs == nil {
+		circleIDs = []string{}
+	}
+	proposed, args := cardDAVSyncScopePredicate("?", []any{sel.Mode}, "IN ?", []any{circleIDs})
+	var removed int64
+	if err := db.Model(&models.Contact{}).
+		Where("user_id = ?", userID).
+		Where(CardDAVSyncScopeContactCondition).
+		Where("NOT ("+proposed+")", args...).
+		Count(&removed).Error; err != nil {
+		return 0, err
+	}
+	return int(removed), nil
+}
+
 // CardDAVSyncScopeWarnings derives the read-time warnings (ADR 0041 decision
 // 3) from the current stored state. They are not stored, so a warning survives
 // until the user fixes the scope and cannot be dismissed by accident.

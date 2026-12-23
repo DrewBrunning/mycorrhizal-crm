@@ -2386,7 +2386,7 @@ paths:
       operationId: previewCardDAVSyncScope
       tags:
         - Users
-      description: Validates a proposed scope and returns live counts and warnings without persisting anything.
+      description: Validates a proposed scope and returns live counts, the number of contacts that would leave synced devices, and warnings without persisting anything.
       requestBody:
         required: true
         content:
@@ -19506,7 +19506,7 @@ components:
             $ref: "#/components/schemas/CardDAVSyncScopeWarning"
     CardDAVSyncScopePreviewResponse:
       type: object
-      required: [mode, circle_ids, in_scope_count, total_count, warnings]
+      required: [mode, circle_ids, in_scope_count, total_count, removed_count, warnings]
       properties:
         mode:
           type: string
@@ -19516,6 +19516,11 @@ components:
           items: { type: string, format: uuid }
         in_scope_count: { type: integer }
         total_count: { type: integer }
+        removed_count:
+          type: integer
+          description: >
+            Live contacts in the stored scope that are not in the proposed
+            scope, so they would leave synced devices if the proposal is saved.
         warnings:
           type: array
           items:
