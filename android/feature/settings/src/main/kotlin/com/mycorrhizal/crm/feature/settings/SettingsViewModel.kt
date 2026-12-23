@@ -37,8 +37,11 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Which opt-in a runtime-permission request belongs to. */
 enum class TrackingPermissionRequest {
@@ -162,6 +165,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _events = MutableStateFlow<SettingsEvent?>(null)
     val events: StateFlow<SettingsEvent?> = _events
+
+    /** Serializes best-effort language PATCHes so a newer local choice is not overwritten server-side. */
+    private val languageSync = Mutex()
 
     init {
         viewModelScope.launch {
@@ -646,9 +652,14 @@ class SettingsViewModel @Inject constructor(
     // --- M25: profile & channels ---
 
     /**
-     * Persist the language server-side and locally, then request a locale
-     * change. The activity recreates on [SettingsEvent.LocaleChanged] so the
-     * `values-XX` resources resolve in the new language without a restart.
+     * Persist the language locally first and request a locale change, then
+     * best-effort sync it to the server when the server does not know it yet.
+     * The activity recreates on [SettingsEvent.LocaleChanged] so the `values-XX`
+     * resources resolve in the new language without a restart. Issue #3945: the
+     * display language is a device setting, so an older server rejecting the
+     * value, an offline server, or leaving the screen must never lose or delay
+     * the local choice; the server copy only controls server-written text such
+     * as emails.
      */
     fun updateLanguage(language: String) {
         // #2937: "System default" clears the in-app override and the OS per-app locale; it has
@@ -661,20 +672,35 @@ class SettingsViewModel @Inject constructor(
             }
             return
         }
-        val current = _uiState.value.session.language
+        val serverKnows = language == _uiState.value.session.language
+        val deviceUses = language == AppLocale.languageTag
         // Issue #1921: re-selecting the current language still reconciles the OS
         // per-app locale, which the user may have changed from system Settings
         // to a different value. applyToSystem is a no-op when they already match.
-        if (language == current) {
+        // Issue #3945: check the device tag too — after a rejected change the
+        // server still says "en" while the app shows Dutch, so switching back to
+        // English must not take this early return.
+        if (serverKnows && deviceUses) {
             AppLocale.applyToSystem(appContext, language)
             return
         }
         viewModelScope.launch {
-            authRepository.updateLanguage(language).onSuccess {
-                appSettings.setLanguageOverride(language)
-                // The OS picker (API 33+) is kept in step with the in-app choice.
-                AppLocale.applyToSystem(appContext, language)
-                _events.value = SettingsEvent.LocaleChanged
+            // Apply locally first so the choice is immediate and survives an
+            // unreachable server or the ViewModel being cleared mid-sync.
+            appSettings.setLanguageOverride(language)
+            // The OS picker (API 33+) is kept in step with the in-app choice.
+            AppLocale.applyToSystem(appContext, language)
+            _events.value = SettingsEvent.LocaleChanged
+            languageSync.withLock {
+                // Serialize syncs and re-check: a newer choice may have
+                // superseded this one while an earlier PATCH was in flight.
+                // Best-effort: an older server 400s and an offline one fails,
+                // but the local display language already stands.
+                val superseded = AppLocale.languageTag != language
+                val known = authRepository.observeSession().first().language
+                if (!superseded && language != known) {
+                    authRepository.updateLanguage(language)
+                }
             }
         }
     }
