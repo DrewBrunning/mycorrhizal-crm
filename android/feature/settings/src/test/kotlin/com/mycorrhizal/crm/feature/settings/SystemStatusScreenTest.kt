@@ -1,0 +1,798 @@
+package com.mycorrhizal.crm.feature.settings
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescriptionExactly
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
+import com.mycorrhizal.crm.domain.compat.ServerCapability
+import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.RAW_SERVER_TEXT
+import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.healthy
+import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.job
+import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.noConnection
+import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.notAnAdmin
+import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.outdated
+import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.withHealth
+import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.withJobs
+import com.mycorrhizal.crm.feature.settings.FakeSystemStatusServer.Companion.withStorage
+import com.mycorrhizal.crm.model.network.BuildInfo
+import com.mycorrhizal.crm.model.network.HealthCheckDetail
+import com.mycorrhizal.crm.model.network.SystemStatusConfig
+import com.mycorrhizal.crm.model.network.SystemStatusConfigValidation
+import com.mycorrhizal.crm.model.network.SystemStatusFilesystem
+import com.mycorrhizal.crm.model.network.SystemStatusMigration
+import com.mycorrhizal.crm.model.network.SystemStatusResponse
+import com.mycorrhizal.crm.model.network.SystemStatusUpdate
+import com.mycorrhizal.crm.model.network.SystemStatusUptime
+import com.mycorrhizal.crm.model.util.DateFormat
+import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
+import com.mycorrhizal.crm.ui.LocalDateFormat
+import com.mycorrhizal.crm.ui.LocalIs24Hour
+import com.mycorrhizal.crm.ui.LocalServerCapabilities
+import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
+import java.util.TimeZone
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Issue #3903: Settings > Administration > System status, over its real view model and a fake
+ * server. TC numbers are the ticket's. Sections are found by their test tags,
+ * "system-status-<section>", and a value by the label before it. The window is tall enough to show
+ * every section without scrolling.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w411dp-h4000dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SystemStatusScreenTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val originalZone = TimeZone.getDefault()
+
+    /** Six hours behind UTC in winter, so a time shown in UTC is a different time. */
+    @Before
+    fun pinZone() = TimeZone.setDefault(TimeZone.getTimeZone("America/Chicago"))
+
+    @After
+    fun restoreZone() = TimeZone.setDefault(originalZone)
+
+    private lateinit var server: FakeSystemStatusServer
+    private lateinit var viewModel: SystemStatusViewModel
+    private var backs = 0
+
+    private fun show(
+        fake: FakeSystemStatusServer,
+        dateFormat: String = DateFormat.EU,
+        is24Hour: Boolean = true
+    ) {
+        server = fake
+        viewModel = fake.viewModel()
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalDateFormat provides dateFormat,
+                LocalIs24Hour provides is24Hour
+            ) {
+                MycorrhizalTheme {
+                    SystemStatusScreen(onBack = { backs++ }, viewModel = viewModel)
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    /** Shows [status], opening the screen the first time and refreshing it afterwards. */
+    private fun show(status: SystemStatusResponse) {
+        if (::server.isInitialized) {
+            server.status = status
+            composeTestRule.runOnUiThread { viewModel.load() }
+            composeTestRule.waitForIdle()
+        } else {
+            show(FakeSystemStatusServer(status))
+        }
+        assertReadable()
+    }
+
+    /** Everything shown under [tag], however it is split into texts, in reading order. */
+    private fun textIn(tag: String?): String = composeTestRule
+        .onAllNodes(
+            hasAnyAncestor(if (tag == null) isRoot() else hasTestTag("system-status-$tag")),
+            useUnmergedTree = true
+        )
+        .fetchSemanticsNodes()
+        .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+        .joinToString(" ") { it.text }
+
+    /** Whatever the server left out must not show up as a value of its own. */
+    private fun assertReadable() {
+        val text = textIn(null)
+        listOf("null", "NaN", "Infinity").forEach { assertFalse("$it in: $text", it in text) }
+        assertFalse("a raw timestamp in: $text", Regex("""\d{4}-\d\d-\d\dT""") in text)
+        assertTrue("the screen is empty", SECTIONS.first() in text)
+    }
+
+    private fun assertRow(section: String, label: String, value: String) {
+        val text = textIn(section)
+        val row = Regex("""${Regex.escape(label)}[ :·]*${Regex.escape(value)}(?!\w)""")
+        assertTrue("\"$label $value\" is not in $section: $text", row in text)
+    }
+
+    private fun assertIn(section: String, vararg texts: String) {
+        val all = textIn(section)
+        texts.forEach { assertTrue("\"$it\" is not in $section: $all", it in all) }
+    }
+
+    private fun assertNotIn(section: String?, vararg texts: String) {
+        val all = textIn(section)
+        texts.forEach { assertFalse("\"$it\" is in $section: $all", it in all) }
+    }
+
+    private fun assertShown(text: String) =
+        composeTestRule.onAllNodes(hasText(text, substring = true)).onFirst().assertIsDisplayed()
+
+    /** A button with this text, or an icon button with this name. */
+    private fun button(name: String) =
+        hasClickAction() and (hasText(name) or hasContentDescriptionExactly(name))
+
+    private fun tap(name: String) {
+        composeTestRule.onNode(button(name)).assertIsEnabled().performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun assertButton(name: String, shown: Boolean) =
+        composeTestRule.onAllNodes(button(name)).assertCountEquals(if (shown) 1 else 0)
+
+    private fun assertOverall(label: String) {
+        assertIn("overall", label)
+        composeTestRule.onNodeWithTag("system-status-overall", useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    // --- Layout ----------------------------------------------------------------------------------
+
+    @Test
+    fun `TC4 the overall status and the six sections are shown in the ticket's order`() {
+        show(outdated)
+
+        composeTestRule.onNodeWithText("System status").assertIsDisplayed()
+        assertShown("Overall status")
+        assertOverall("Healthy")
+        val tops = listOf("overall", "health", "version", "database", "storage", "config", "update")
+            .map { composeTestRule.onNodeWithTag("system-status-$it", useUnmergedTree = true) }
+            .onEach { it.assertIsDisplayed() }
+            .map { it.fetchSemanticsNode().positionInRoot.y }
+        assertEquals(tops.sorted(), tops)
+        assertEquals("two sections start at the same place", tops.distinct(), tops)
+        composeTestRule.assertAccessibleSemantics()
+    }
+
+    @Test
+    fun `every section has a heading that a screen reader can jump to`() {
+        show(outdated)
+
+        SECTIONS.forEach { title ->
+            composeTestRule.onAllNodes(
+                isHeading() and hasText(title, substring = true),
+                useUnmergedTree = true
+            ).onFirst().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `back leaves the screen`() {
+        show(healthy)
+
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+
+        assertEquals(1, backs)
+    }
+
+    // --- Overall and health ----------------------------------------------------------------------
+
+    @Test
+    fun `each overall status is named in words`() {
+        listOf("healthy" to "Healthy", "degraded" to "Degraded", "unhealthy" to "Unhealthy")
+            .forEach { (token, label) ->
+                show(healthy.copy(overall = token))
+                assertOverall(label)
+            }
+    }
+
+    @Test
+    fun `the overall status is the server's, also when every check is fine`() {
+        // A filling disk degrades `overall` but not `health.status`.
+        show(healthy.copy(overall = "degraded"))
+
+        assertOverall("Degraded")
+        assertNotIn("overall", "Healthy")
+    }
+
+    @Test
+    fun `the five checks are shown with their status in words`() {
+        show(healthy)
+        assertRow("health", "Database", "OK")
+        assertRow("health", "Migrations", "OK")
+        assertRow("health", "DB integrity check", "OK")
+        assertRow("health", "Restore drill", "Not configured")
+        assertRow("health", "Background jobs", "OK")
+
+        show(
+            healthy.withHealth {
+                copy(
+                    database = HealthCheckDetail("unhealthy", null),
+                    migrations = HealthCheckDetail("degraded", null),
+                    integrityCheck = HealthCheckDetail("not_configured", null),
+                    restoreDrill = HealthCheckDetail("ok", null),
+                    backgroundJobs = backgroundJobs.copy(status = "degraded")
+                )
+            }
+        )
+        // None of the failing ones came with a reason.
+        assertRow("health", "Database", "Unhealthy")
+        assertRow("health", "Migrations", "Degraded")
+        assertRow("health", "DB integrity check", "Not configured")
+        assertRow("health", "Restore drill", "OK")
+        assertRow("health", "Background jobs", "Degraded")
+    }
+
+    @Test
+    fun `TC5 the reason of an unhealthy check and the name of a stuck job are shown`() {
+        show(
+            healthy.withHealth {
+                copy(integrityCheck = HealthCheckDetail("unhealthy", "the last run reported error"))
+            }.withJobs(job("contact_sync", "2026-12-20T19:00:00Z", locked = true, stuck = true))
+        )
+
+        assertRow("health", "DB integrity check", "Unhealthy")
+        assertIn("health", "the last run reported error", "contact_sync")
+        assertShown("the last run reported error")
+        assertShown("contact_sync")
+    }
+
+    @Test
+    fun `a stuck job and a locked one differ in words, an idle one is not listed`() {
+        val idle = job("reminders", "2026-12-21T19:00:00Z")
+
+        show(healthy.withJobs(idle, job("backup", locked = true, stuck = true)))
+        val stuck = textIn("health")
+        assertTrue(stuck, "backup" in stuck)
+
+        // This one has never finished a run.
+        show(healthy.withJobs(idle, job("backup", locked = true)))
+        val locked = textIn("health")
+        assertTrue(locked, "backup" in locked)
+
+        assertNotEquals("stuck and locked read the same", stuck, locked)
+        assertNotIn("health", "reminders")
+    }
+
+    @Test
+    fun `a server without jobs still shows the check`() {
+        show(healthy.withJobs())
+
+        assertRow("health", "Background jobs", "OK")
+    }
+
+    @Test
+    fun `integrations are shown with their status and reason`() {
+        show(
+            healthy.withHealth {
+                copy(
+                    integrations = mapOf(
+                        "email" to HealthCheckDetail("ok", null),
+                        "oidc" to HealthCheckDetail("degraded", "unreachable")
+                    )
+                )
+            }
+        )
+
+        assertRow("health", "email", "OK")
+        assertRow("health", "oidc", "Degraded")
+        assertIn("health", "unreachable")
+    }
+
+    @Test
+    fun `values of a newer server are shown as they are`() {
+        show(
+            healthy.copy(
+                overall = "on_fire",
+                config = SystemStatusConfig(emptyList(), mapOf("time_travel" to true))
+            ).withHealth {
+                copy(
+                    database = HealthCheckDetail("tired", null),
+                    integrations = mapOf("carrier_pigeon" to HealthCheckDetail("lost", null))
+                )
+            }.withStorage { copy(threshold = "overflowing", usagePercent = 78) }
+        )
+
+        assertOverall("on_fire")
+        assertRow("health", "Database", "tired")
+        assertRow("health", "carrier_pigeon", "lost")
+        assertRow("config", "time_travel", "On")
+        assertIn("storage", "78%")
+        assertNotIn("storage", "Critical")
+    }
+
+    // --- Version and uptime ----------------------------------------------------------------------
+
+    @Test
+    fun `version, commit and dates are shown, day first and 24-hour`() {
+        show(healthy)
+
+        assertRow("version", "Version", "v1.10.0")
+        assertRow("version", "Commit", "abc123")
+        assertRow("version", "Build date", "19.12.2026 20:03")
+        assertRow("version", "Started at", "21.12.2026 13:05")
+        assertRow("storage", "Projected full", "14.03.2027")
+    }
+
+    @Test
+    fun `the dates follow a month-first and 12-hour preference`() {
+        show(FakeSystemStatusServer(healthy), DateFormat.US, is24Hour = false)
+
+        assertRow("version", "Build date", "12/19/2026 8:03 PM")
+        assertRow("version", "Started at", "12/21/2026 1:05 PM")
+        assertRow("storage", "Projected full", "03/14/2027")
+        assertReadable()
+    }
+
+    @Test
+    fun `a build without commit and build date shows its version`() {
+        show(healthy.copy(version = BuildInfo("dev", null, null)))
+
+        assertRow("version", "Version", "dev")
+        assertRow("version", "Started at", "21.12.2026 13:05")
+    }
+
+    @Test
+    fun `the uptime reads as on the web`() {
+        listOf(
+            90_061L to "1d 1h 1m 1s",
+            0L to "0s",
+            59L to "59s",
+            3_600L to "1h 0s",
+            86_400L to "1d 0h 0m 0s"
+        ).forEach { (seconds, text) ->
+            show(healthy.copy(uptime = SystemStatusUptime(healthy.uptime.startedAt, seconds)))
+            assertRow("version", "Uptime", text)
+        }
+    }
+
+    // --- Database and migrations -----------------------------------------------------------------
+
+    @Test
+    fun `the database section shows SQLite and the migrations`() {
+        show(healthy)
+
+        assertRow("database", "SQLite version", "3.45.1")
+        assertRow("database", "Journal mode", "wal")
+        assertRow("database", "WAL file size", "4.0 KB")
+        assertRow("database", "Applied", "57")
+        assertRow("database", "Latest", "57")
+        assertRow("database", "Pending", "0")
+        assertRow("database", "Dirty", "No")
+    }
+
+    @Test
+    fun `pending and dirty migrations and an absent WAL file are shown`() {
+        show(
+            healthy.copy(
+                migration = SystemStatusMigration(55, 57, 2, true),
+                database = healthy.database.copy(walBytes = 0)
+            )
+        )
+
+        assertRow("database", "Applied", "55")
+        assertRow("database", "Latest", "57")
+        assertRow("database", "Pending", "2")
+        assertRow("database", "Dirty", "Yes")
+        assertRow("database", "WAL file size", "0 B")
+    }
+
+    // --- Storage ---------------------------------------------------------------------------------
+
+    @Test
+    fun `storage shows the sizes, the usage and all three growth figures`() {
+        show(healthy)
+
+        assertRow("storage", "Database size", "1.5 GB")
+        assertIn("storage", "64.0 GB", "100.0 GB", "36%")
+        assertNotIn("storage", "Warning", "Critical")
+        val text = textIn("storage")
+        listOf("7" to "7.0 MB", "30" to "30.0 MB", "90" to "90.0 MB").forEach { (days, size) ->
+            val row = Regex("""Growth \($days days\)(?:(?!Growth \().)*?(?<![\d.])$size""")
+            assertTrue("no growth of $size over $days days: $text", row in text)
+        }
+    }
+
+    @Test
+    fun `TC6 growth, projection and usage that the server does not know are left out`() {
+        show(
+            healthy.withStorage {
+                copy(
+                    growth7dBytes = null,
+                    growth30dBytes = null,
+                    growth90dBytes = null,
+                    projectedFullAt = null,
+                    usagePercent = null
+                )
+            }
+        )
+
+        assertRow("storage", "Database size", "1.5 GB")
+        assertNotIn("storage", "Growth", "Projected", "%")
+        val text = textIn("storage")
+        assertFalse(text, Regex("""(?<![\d.])0(\.0)? ?(B|KB|MB|GB|TB)\b""") in text)
+    }
+
+    @Test
+    fun `TC6 only the missing growth figure is left out`() {
+        show(healthy.withStorage { copy(growth90dBytes = null) })
+
+        assertIn("storage", "Growth (7 days)", "Growth (30 days)", "Projected full")
+        assertNotIn("storage", "Growth (90 days)")
+    }
+
+    @Test
+    fun `a growth of zero is a value and is shown`() {
+        show(healthy.withStorage { copy(growth30dBytes = 0) })
+
+        assertIn("storage", "Growth (30 days)", "0 B")
+    }
+
+    @Test
+    fun `a database that shrank does not read as unchanged or as grown`() {
+        show(healthy)
+        val grown = textIn("storage")
+        show(healthy.withStorage { copy(growth30dBytes = -31_457_280) })
+
+        val shrunk = textIn("storage")
+        assertIn("storage", "Growth (30 days)", "30.0 MB")
+        assertFalse(shrunk, Regex("""(?<![\d.])0 B""") in shrunk)
+        assertNotEquals("the same as growth", grown, shrunk)
+    }
+
+    @Test
+    fun `a warning and a critical threshold are named in words with the percentage`() {
+        show(healthy.withStorage { copy(threshold = "warning", usagePercent = 78) })
+        assertIn("storage", "Warning: 78% of storage used")
+        assertNotIn("storage", "Critical")
+
+        show(healthy.withStorage { copy(threshold = "critical", usagePercent = 93) })
+        assertIn("storage", "Critical: 93% of storage used")
+        assertNotIn("storage", "Warning")
+
+        show(healthy.withStorage { copy(threshold = null, usagePercent = 78) })
+        assertIn("storage", "78%")
+        assertNotIn("storage", "Warning", "Critical")
+    }
+
+    @Test
+    fun `a disk that cannot be read and a projection in the past do not break the section`() {
+        show(
+            healthy.withStorage {
+                copy(
+                    filesystem = SystemStatusFilesystem(0, 0),
+                    usagePercent = null,
+                    projectedFullAt = "2026-11-02T18:30:00Z"
+                )
+            }
+        )
+
+        assertRow("storage", "Database size", "1.5 GB")
+        assertRow("storage", "Projected full", "02.11.2026")
+    }
+
+    // --- Configuration ---------------------------------------------------------------------------
+
+    @Test
+    fun `validation messages are shown with their field, a clean configuration says so`() {
+        show(healthy)
+        assertIn("config", PASS)
+
+        show(
+            healthy.copy(
+                config = healthy.config.copy(
+                    validation = listOf(
+                        SystemStatusConfigValidation("SMTP_HOST", "SMTP needs a host"),
+                        SystemStatusConfigValidation("SMTP_HOST", "SMTP needs a port"),
+                        SystemStatusConfigValidation("JWT_SECRET_KEY", "the key is too short")
+                    )
+                )
+            )
+        )
+        assertIn(
+            "config",
+            "SMTP_HOST",
+            "SMTP needs a host",
+            "SMTP needs a port",
+            "JWT_SECRET_KEY",
+            "the key is too short"
+        )
+        assertNotIn("config", PASS)
+    }
+
+    @Test
+    fun `every feature is listed as on or off in words`() {
+        val labels = mapOf(
+            "carddav" to "CardDAV",
+            "caldav" to "CalDAV",
+            "oidc" to "OIDC",
+            "email" to "Email",
+            "metrics" to "Metrics",
+            "db_integrity_check" to "DB integrity check",
+            "db_restore_drill" to "DB restore drill"
+        )
+        // Both ways round, so a label cannot be right by accident.
+        listOf(true, false).forEach { first ->
+            val features = labels.keys.withIndex().associate { (i, key) ->
+                key to ((i % 2 == 0) == first)
+            }
+            show(healthy.copy(config = SystemStatusConfig(emptyList(), features)))
+            features.forEach { (key, on) ->
+                assertRow("config", labels.getValue(key), if (on) "On" else "Off")
+            }
+        }
+    }
+
+    @Test
+    fun `a server without features still shows the configuration`() {
+        show(healthy.copy(config = SystemStatusConfig(emptyList(), emptyMap())))
+
+        assertIn("config", "Configuration", PASS)
+    }
+
+    // --- Update ----------------------------------------------------------------------------------
+
+    @Test
+    fun `TC7 an available update is announced with its version`() {
+        show(outdated)
+
+        assertIn("update", "Update available: 1.11.0")
+        assertShown("Update available: 1.11.0")
+    }
+
+    @Test
+    fun `TC7 no update is announced unless the server says there is one`() {
+        val upToDate = outdated.update.copy(updateAvailable = false)
+        listOf(
+            upToDate,
+            upToDate.copy(updateAvailable = null),
+            // The lookup failed.
+            SystemStatusUpdate(true, "1.10.0", null, null, null),
+            // The check is turned off.
+            SystemStatusUpdate(false, null, null, null, null),
+            // Nothing to name, so nothing to announce.
+            outdated.update.copy(latest = null)
+        ).forEach { update ->
+            show(healthy.copy(update = update))
+            assertNotIn(null, "Update available")
+        }
+    }
+
+    // --- Loading, refreshing and errors ----------------------------------------------------------
+
+    private fun complete(gate: CompletableDeferred<Unit>) {
+        composeTestRule.runOnUiThread { gate.complete(Unit) }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun assertSnapshot(shown: Boolean) = composeTestRule
+        .onAllNodes(hasTestTag("system-status-health"), useUnmergedTree = true)
+        .assertCountEquals(if (shown) 1 else 0)
+
+    @Test
+    fun `TC4 nothing is claimed about the server while the first answer is on its way`() {
+        val gate = CompletableDeferred<Unit>()
+        show(FakeSystemStatusServer().apply { gates += gate })
+
+        composeTestRule.onNodeWithText("System status").assertIsDisplayed()
+        assertSnapshot(shown = false)
+        assertNotIn(null, "Healthy", "Couldn't reach")
+        assertButton(RETRY, shown = false)
+
+        complete(gate)
+
+        assertSnapshot(shown = true)
+        assertOverall("Healthy")
+    }
+
+    @Test
+    fun `TC8 Refresh keeps the values on screen until the new ones are there`() {
+        show(healthy)
+        val gate = CompletableDeferred<Unit>()
+        server.gates += gate
+        server.status = healthy.copy(
+            overall = "degraded",
+            migration = SystemStatusMigration(57, 58, 1, false)
+        )
+
+        tap(REFRESH)
+        assertOverall("Healthy")
+        assertRow("database", "Pending", "0")
+
+        complete(gate)
+        assertOverall("Degraded")
+        assertRow("database", "Pending", "1")
+        assertEquals(2, server.requests)
+    }
+
+    @Test
+    fun `a double tap on Refresh sends one request`() {
+        show(healthy)
+        val gate = CompletableDeferred<Unit>()
+        server.gates += gate
+
+        tap(REFRESH)
+        // Disabled, or gone while it runs, is as good as ignored.
+        if (composeTestRule.onAllNodes(button(REFRESH)).fetchSemanticsNodes().isNotEmpty()) {
+            composeTestRule.onNode(button(REFRESH)).performClick()
+            composeTestRule.waitForIdle()
+        }
+        complete(gate)
+        assertEquals(2, server.requests)
+
+        // It is not used up.
+        tap(REFRESH)
+        assertEquals(3, server.requests)
+    }
+
+    @Test
+    fun `TC9 a failed refresh keeps the values and offers Retry, which clears the error`() {
+        show(healthy)
+        server.error = noConnection()
+        server.status = healthy.copy(overall = "unhealthy")
+
+        tap(REFRESH)
+
+        assertShown(OFFLINE)
+        assertOverall("Healthy")
+        assertRow("version", "Version", "v1.10.0")
+        composeTestRule.assertAccessibleSemantics()
+
+        server.error = null
+        tap(RETRY)
+
+        assertNotIn(null, OFFLINE)
+        assertButton(RETRY, shown = false)
+        assertOverall("Unhealthy")
+        assertEquals(3, server.requests)
+    }
+
+    @Test
+    fun `TC10 a failed first load shows the error with Retry and no values`() {
+        show(FakeSystemStatusServer().apply { error = noConnection() })
+
+        assertShown(OFFLINE)
+        assertSnapshot(shown = false)
+        composeTestRule.assertAccessibleSemantics()
+
+        server.error = null
+        tap(RETRY)
+
+        assertNotIn(null, OFFLINE)
+        assertButton(RETRY, shown = false)
+        assertOverall("Healthy")
+    }
+
+    @Test
+    fun `someone who is no longer an admin is told so, in the app's own words`() {
+        show(FakeSystemStatusServer().apply { error = notAnAdmin() })
+
+        assertShown("Admin access required")
+        assertNotIn(null, RAW_SERVER_TEXT)
+        assertSnapshot(shown = false)
+    }
+
+    // --- The row in Administration ---------------------------------------------------------------
+
+    private val opened = mutableListOf<String>()
+
+    private fun showAdministration(capabilities: ServerCapabilitiesInfo) {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalServerCapabilities provides capabilities) {
+                MycorrhizalTheme {
+                    AdministrationSettingsScreen(
+                        onBack = {},
+                        onManageUsers = { opened += "users" },
+                        onSystemEvents = { opened += "events" },
+                        onSystemStatus = { opened += "status" }
+                    )
+                }
+            }
+        }
+        composeTestRule.onNodeWithText("Administration").assertIsDisplayed()
+    }
+
+    /** The rows' titles from top to bottom. */
+    private fun rows(): List<String> = composeTestRule
+        .onAllNodes(hasClickAction() and hasText("", substring = true))
+        .fetchSemanticsNodes()
+        .sortedBy { it.positionInRoot.y }
+        .map { it.config[SemanticsProperties.Text].first().text }
+
+    @Test
+    fun `TC4 the row is directly below System events and opens the screen`() {
+        showAdministration(
+            ServerCapabilitiesInfo(capabilities = setOf(ServerCapability.REGISTRATION))
+        )
+
+        assertEquals(listOf("User management", "System events", "System status"), rows())
+        composeTestRule.onNodeWithText("System status").performClick()
+        assertEquals(listOf("status"), opened)
+        composeTestRule.assertAccessibleSemantics()
+    }
+
+    @Test
+    fun `a server whose capabilities are unknown gets the row`() {
+        showAdministration(ServerCapabilitiesInfo.Unknown)
+
+        assertEquals("System status", rows().lastOrNull())
+    }
+
+    @Test
+    fun `TC11 a server without registration does not get the row`() {
+        showAdministration(ServerCapabilitiesInfo(capabilities = setOf(ServerCapability.CONTACTS)))
+
+        composeTestRule.onNodeWithText("System status").assertDoesNotExist()
+    }
+
+    @Test
+    fun `TC11 the on-device server does not get the row`() {
+        showAdministration(
+            ServerCapabilitiesInfo(
+                deployment = ServerCapabilitiesInfo.DEPLOYMENT_EMBEDDED,
+                capabilities = setOf(ServerCapability.CONTACTS)
+            )
+        )
+
+        composeTestRule.onNodeWithText("System status").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the route is the ticket's`() =
+        assertEquals("admin/system-status", SettingsRoutes.SYSTEM_STATUS)
+
+    private companion object {
+        /** The web's titles; the third covers two of its sections and has no text there. */
+        val SECTIONS = listOf(
+            "Health checks",
+            "Version & uptime",
+            "Database",
+            "Storage",
+            "Configuration",
+            "Update check"
+        )
+
+        const val PASS = "All configuration checks pass."
+        const val REFRESH = "Refresh"
+        const val RETRY = "Retry"
+        const val OFFLINE = "Couldn't reach the server"
+    }
+}
