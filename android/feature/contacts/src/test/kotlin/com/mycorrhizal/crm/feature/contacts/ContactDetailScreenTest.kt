@@ -1,12 +1,39 @@
 package com.mycorrhizal.crm.feature.contacts
 
+import android.Manifest
+import android.app.Application
+import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.net.Uri
+import android.os.Bundle
+import android.provider.ContactsContract
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.VectorPath
+import androidx.compose.ui.graphics.vector.toPath
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -14,6 +41,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertAny
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -37,7 +66,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import com.mycorrhizal.crm.model.AppVersion
 import com.mycorrhizal.crm.model.network.Activity
 import com.mycorrhizal.crm.model.network.Anniversary
@@ -60,6 +91,7 @@ import com.mycorrhizal.crm.model.network.FieldDefinition
 import com.mycorrhizal.crm.model.network.GrammaticalGender
 import com.mycorrhizal.crm.model.network.ImmichPersonSummary
 import com.mycorrhizal.crm.model.network.LanguagePref
+import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.Name
 import com.mycorrhizal.crm.model.network.Note
 import com.mycorrhizal.crm.model.network.OnlineService
@@ -70,10 +102,12 @@ import com.mycorrhizal.crm.model.network.Reminder
 import com.mycorrhizal.crm.model.network.Resource
 import com.mycorrhizal.crm.model.network.SpeakToAs
 import com.mycorrhizal.crm.ui.LocalServerVersion
+import com.mycorrhizal.crm.ui.icons.MdiLinkIcons
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,8 +117,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowContentResolver
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -3331,4 +3367,665 @@ class ContactDetailScreenTest {
 
         composeTestRule.onNodeWithText("Showing saved data").assertDoesNotExist()
     }
+
+    // --- Issue #3875: online-service icons and links ------------------------
+    //
+    // Matching and URL building are covered by OnlineServiceLinksTest against the shared
+    // vectors; these tests check that the row uses them and what it does with the result.
+
+    private val twitterType = LinkFieldType(
+        id = "t-twitter",
+        name = "X/Twitter",
+        protocol = "https://x.com/{value}",
+        category = "social",
+        icon = "mdiTwitter",
+        position = 11
+    )
+    private val instagramType = LinkFieldType(
+        id = "t-instagram",
+        name = "Instagram",
+        protocol = "https://instagram.com/{value}",
+        category = "social",
+        icon = "mdiInstagram",
+        position = 13
+    )
+
+    // The seeded Discord type: no template, and mdiChatOutline as its icon.
+    private val discordType = LinkFieldType(
+        id = "t-discord",
+        name = "Discord",
+        protocol = "",
+        category = "messaging",
+        icon = "mdiChatOutline",
+        position = 4
+    )
+    private val signalType = LinkFieldType(
+        id = "t-signal",
+        name = "Signal",
+        protocol = "https://signal.me/#p/{value}",
+        category = "messaging",
+        icon = "mdiMessageLock",
+        position = 0
+    )
+
+    private val onlineServiceFields = setOf(
+        ContactFieldKey.IMPP_ADDRESSES,
+        ContactFieldKey.SOCIAL_PROFILES,
+        ContactFieldKey.OTHER_ONLINE_SERVICES
+    )
+
+    private val application: Application
+        get() = ApplicationProvider.getApplicationContext()
+
+    private lateinit var composeView: View
+    private var linkColor = Color.Unspecified
+    private var iconTint = Color.Unspecified
+
+    /** Remembers the root view and theme colours that [displayedIcons] compares against. */
+    @Composable
+    private fun RecordTheme() {
+        composeView = LocalView.current
+        linkColor = MaterialTheme.colorScheme.primary
+        iconTint = MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    private fun showOnlineServices(
+        card: Card,
+        types: List<LinkFieldType>,
+        wrapContext: (Context) -> Context = { it }
+    ) {
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalContext provides wrapContext(LocalContext.current)) {
+                MycorrhizalTheme {
+                    RecordTheme()
+                    ContactDetailContent(
+                        contact = ContactRecordResponse(id = 5, card = card),
+                        accountEnabledFields = onlineServiceFields,
+                        linkFieldTypes = types
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        // A Signal/Discord row may ask for READ_CONTACTS, which is itself a started activity.
+        startedActivities()
+    }
+
+    private fun profiles(vararg services: OnlineService) =
+        Card(name = Name(full = "Dana White"), socialProfiles = services.toList())
+
+    /** "action data" of every activity started since the last call, oldest first. */
+    private fun startedActivities(): List<String> =
+        generateSequence { shadowOf(application).nextStartedActivity }
+            .map { "${it.action} ${it.dataString}" }
+            .toList()
+
+    private fun viewed(url: String) = listOf("android.intent.action.VIEW $url")
+
+    private fun copiedText(): String? {
+        val clipboard =
+            application.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        return clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+    }
+
+    private fun tapHandle(handle: String) {
+        scrollTo(handle)
+        composeTestRule.onNodeWithText(handle).assertHasClickAction().performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    private fun tapButton(description: String, index: Int = 0) {
+        composeTestRule.onAllNodesWithContentDescription(description)[index]
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    /** The row shows [handle] as plain text: nothing is tappable except its copy button. */
+    private fun assertHandleIsNotALink(handle: String) {
+        scrollTo(handle)
+        composeTestRule.onNodeWithText(handle)
+            .assertIsDisplayed()
+            .assertHasNoClickAction()
+            .performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(emptyList<String>(), startedActivities())
+        assertFalse("'$handle' is styled as a link", textColor(handle) == linkColor)
+    }
+
+    private fun assertOpenButtonCount(count: Int) {
+        composeTestRule.onAllNodesWithContentDescription("Open link").assertCountEquals(count)
+    }
+
+    private fun textColor(text: String): Color {
+        val results = mutableListOf<TextLayoutResult>()
+        val node = composeTestRule.onNodeWithText(text, useUnmergedTree = true)
+            .fetchSemanticsNode()
+        composeTestRule.runOnIdle {
+            node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        }
+        return results.single().layoutInput.style.color
+    }
+
+    /**
+     * The names of the link-type icons drawn in the row that shows [service] and [handle].
+     *
+     * The icon is decorative (`contentDescription = null`), so it has no semantics to query.
+     * This compares the rendered pixels with every [MdiLinkIcons] glyph at the default 24dp in
+     * `onSurfaceVariant` instead, wherever the row puts it.
+     */
+    private fun displayedIcons(service: String, handle: String): List<String> {
+        scrollTo(handle)
+        val label = composeTestRule.onNodeWithText(service, useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val value = composeTestRule.onNodeWithText(handle, useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val screen = composeTestRule.runOnIdle {
+            Bitmap.createBitmap(composeView.width, composeView.height, Bitmap.Config.ARGB_8888)
+                .also { composeView.draw(Canvas(it)) }
+        }
+        val rowCentres = label.top.toInt()..value.bottom.toInt()
+        val background = screen.getPixel(value.left.toInt() - 1, value.top.toInt())
+        // Read once: a getPixel call per comparison takes seconds under Robolectric.
+        val pixels = screen.toPixels()
+        return MdiLinkIcons.names.filter { name ->
+            val glyph = glyphPixels(name, background)
+            rowCentres.any { centre ->
+                val top = centre - ICON_PX / 2
+                top >= 0 && top + ICON_PX <= screen.height &&
+                    (0..screen.width - ICON_PX).any { left ->
+                        matches(pixels, top * screen.width + left, screen.width, glyph)
+                    }
+            }
+        }
+    }
+
+    private fun glyphPixels(name: String, background: Int): IntArray {
+        val path = MdiLinkIcons.vectorFor(name).root.filterIsInstance<VectorPath>().single()
+        val glyph = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+        glyph.eraseColor(background)
+        Canvas(glyph).drawPath(
+            path.pathData.toPath().asAndroidPath(),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = iconTint.toArgb() }
+        )
+        return glyph.toPixels()
+    }
+
+    private fun Bitmap.toPixels(): IntArray =
+        IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+
+    /** Compares [glyph] with the square of [screen] whose top-left pixel is at [offset]. */
+    private fun matches(screen: IntArray, offset: Int, stride: Int, glyph: IntArray): Boolean {
+        var difference = 0
+        for (y in 0 until ICON_PX) {
+            for (x in 0 until ICON_PX) {
+                val actual = screen[offset + y * stride + x]
+                val expected = glyph[y * ICON_PX + x]
+                for (shift in RGB_SHIFTS) {
+                    difference += abs((actual shr shift and 0xFF) - (expected shr shift and 0xFF))
+                }
+                if (difference > MAX_GLYPH_DIFFERENCE) return false
+            }
+        }
+        return true
+    }
+
+    /** Content descriptions of every node that shares a line with the row showing [handle]. */
+    private fun descriptionsBeside(handle: String): Set<String> {
+        scrollTo(handle)
+        val row = composeTestRule.onNodeWithText(handle, useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        return composeTestRule
+            .onAllNodes(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription),
+                useUnmergedTree = true
+            )
+            .fetchSemanticsNodes()
+            .filter { it.boundsInRoot.top < row.bottom && it.boundsInRoot.bottom > row.top }
+            .flatMap { it.config[SemanticsProperties.ContentDescription] }
+            .toSet()
+    }
+
+    @Test
+    fun `TC2 tapping a handle with a template opens the profile`() {
+        showOnlineServices(
+            profiles(OnlineService(service = "Twitter", user = "alice")),
+            listOf(discordType, twitterType, instagramType)
+        )
+
+        assertEquals(listOf("mdiTwitter"), displayedIcons("Twitter", "alice"))
+        assertEquals(linkColor, textColor("alice"))
+        tapHandle("alice")
+
+        assertEquals(viewed("https://x.com/alice"), startedActivities())
+    }
+
+    @Test
+    fun `TC3 the open button opens the same profile and is announced as Open link`() {
+        showOnlineServices(
+            profiles(OnlineService(service = "Twitter", user = "alice")),
+            listOf(twitterType)
+        )
+
+        scrollTo("alice")
+        composeTestRule.onNodeWithContentDescription("Open link")
+            .assertIsDisplayed()
+            .assertHasClickAction()
+        // The service icon is decorative, so the two buttons are all that is announced.
+        assertEquals(setOf("Open link", "Copy link"), descriptionsBeside("alice"))
+        tapButton("Open link")
+
+        assertEquals(viewed("https://x.com/alice"), startedActivities())
+    }
+
+    @Test
+    fun `TC4 a handle stored in the uri opens through the template`() {
+        showOnlineServices(
+            profiles(OnlineService(service = "Instagram", uri = "@alice")),
+            listOf(twitterType, instagramType)
+        )
+
+        assertEquals(listOf("mdiInstagram"), displayedIcons("Instagram", "@alice"))
+        tapHandle("@alice")
+
+        assertEquals(viewed("https://instagram.com/alice"), startedActivities())
+    }
+
+    @Test
+    fun `TC5 a full url wins over the user and needs no matching type`() {
+        showOnlineServices(
+            profiles(
+                OnlineService(
+                    service = "Mastodon",
+                    uri = "https://example.social/@alice",
+                    user = "alice"
+                )
+            ),
+            listOf(twitterType)
+        )
+
+        composeTestRule.onNodeWithText("alice").assertDoesNotExist()
+        assertEquals(
+            listOf("mdiLink"),
+            displayedIcons("Mastodon", "https://example.social/@alice")
+        )
+        tapHandle("https://example.social/@alice")
+
+        assertEquals(viewed("https://example.social/@alice"), startedActivities())
+    }
+
+    @Test
+    fun `TC6 a type without a template shows its icon and only offers copy`() {
+        showOnlineServices(
+            profiles(OnlineService(service = "Discord", user = "alice")),
+            listOf(discordType, twitterType)
+        )
+
+        assertEquals(listOf("mdiChatOutline"), displayedIcons("Discord", "alice"))
+        assertHandleIsNotALink("alice")
+        assertOpenButtonCount(0)
+        tapButton("Copy link")
+        assertEquals("alice", copiedText())
+    }
+
+    @Test
+    fun `TC7 blocked schemes are shown but never offered as a link`() {
+        val blocked = listOf(
+            "javascript:alert(1)",
+            "data:text/html,hello",
+            "vbscript:msgbox",
+            "file:///sdcard/notes.txt"
+        )
+        // The matching type and user would resolve if the row fell back to them.
+        val services = blocked.map {
+            OnlineService(service = "Instagram", uri = it, user = "alice")
+        }
+        showOnlineServices(profiles(*services.toTypedArray()), listOf(instagramType))
+
+        blocked.forEach { assertHandleIsNotALink(it) }
+        assertOpenButtonCount(0)
+        composeTestRule.onAllNodesWithContentDescription("Copy link")
+            .assertCountEquals(blocked.size)
+    }
+
+    @Test
+    fun `TC7 a template with a blocked scheme is never offered as a link`() {
+        showOnlineServices(
+            profiles(OnlineService(service = "Custom", user = "alice")),
+            listOf(LinkFieldType(id = "t-bad", name = "Custom", protocol = "javascript:{value}"))
+        )
+
+        assertHandleIsNotALink("alice")
+        assertOpenButtonCount(0)
+    }
+
+    @Test
+    fun `TC8 an icon outside the shared set falls back to the link icon`() {
+        showOnlineServices(
+            profiles(OnlineService(service = "Twitter", user = "alice")),
+            listOf(twitterType.copy(icon = "mdiNotInTheSet"))
+        )
+
+        assertEquals(listOf("mdiLink"), displayedIcons("Twitter", "alice"))
+        tapHandle("alice")
+        assertEquals(viewed("https://x.com/alice"), startedActivities())
+    }
+
+    @Test
+    fun `TC9 with no types loaded a bare handle keeps its text and copy button`() {
+        showOnlineServices(
+            profiles(OnlineService(service = "Twitter", user = "alice")),
+            emptyList()
+        )
+
+        assertEquals(listOf("mdiLink"), displayedIcons("Twitter", "alice"))
+        composeTestRule.onNodeWithText("Twitter").assertIsDisplayed()
+        assertHandleIsNotALink("alice")
+        assertOpenButtonCount(0)
+        tapButton("Copy link")
+        assertEquals("alice", copiedText())
+    }
+
+    @Test
+    fun `TC10 nothing happens when no browser is installed`() {
+        val attempts = mutableListOf<String>()
+        showOnlineServices(
+            profiles(OnlineService(service = "Twitter", user = "alice")),
+            listOf(twitterType),
+            wrapContext = { NoBrowserContext(it, attempts) }
+        )
+
+        tapHandle("alice")
+        assertEquals(viewed("https://x.com/alice"), attempts)
+        tapButton("Open link")
+        assertEquals(
+            viewed("https://x.com/alice") + viewed("https://x.com/alice"),
+            attempts
+        )
+
+        assertEquals(emptyList<String>(), startedActivities())
+        assertNull(copiedText())
+        composeTestRule.onNodeWithText("alice").assertIsDisplayed()
+    }
+
+    @Test
+    fun `TC11 copy copies the handle and not the url`() {
+        showOnlineServices(
+            profiles(OnlineService(service = "Twitter", user = "alice")),
+            listOf(twitterType)
+        )
+
+        assertOpenButtonCount(1)
+        tapButton("Copy link")
+
+        assertEquals("alice", copiedText())
+        assertEquals(emptyList<String>(), startedActivities())
+    }
+
+    @Test
+    fun `TC12 the template link and the app actions are both shown for Signal`() {
+        installSignal()
+        showOnlineServices(
+            profiles(OnlineService(service = "Signal", user = "+15551234567")),
+            listOf(signalType)
+        )
+        awaitSignalActions()
+
+        assertEquals(listOf("mdiMessageLock"), displayedIcons("Signal", "+15551234567"))
+        tapHandle("+15551234567")
+        assertEquals(viewed("https://signal.me/#p/%2B15551234567"), startedActivities())
+
+        composeTestRule.onNodeWithText("Message").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(
+            listOf("android.intent.action.SENDTO smsto:+15551234567"),
+            startedActivities()
+        )
+    }
+
+    @Test
+    fun `TC12 the app actions do not depend on the link field types`() {
+        installSignal()
+        showOnlineServices(
+            profiles(OnlineService(service = "Signal", user = "+15551234567")),
+            emptyList()
+        )
+        awaitSignalActions()
+
+        assertHandleIsNotALink("+15551234567")
+        assertOpenButtonCount(0)
+    }
+
+    private fun installSignal() {
+        shadowOf(application).grantPermissions(Manifest.permission.READ_CONTACTS)
+        ShadowContentResolver.registerProviderInternal(
+            ContactsContract.AUTHORITY,
+            InstalledSignalProvider()
+        )
+    }
+
+    /** The installed-app lookup runs on Dispatchers.IO, so the chips arrive after idle. */
+    private fun awaitSignalActions() {
+        listOf("Message", "Voice call", "Video call").forEach { label ->
+            composeTestRule.waitUntil("the '$label' app action", timeoutMillis = 5_000) {
+                composeTestRule.onAllNodesWithText(label).fetchSemanticsNodes().size == 1
+            }
+        }
+    }
+
+    @Test
+    fun `a scheme-less url opens over https and is displayed and copied as typed`() {
+        showOnlineServices(
+            profiles(
+                OnlineService(service = "LinkedIn", uri = "linkedin.com/in/alice", user = "bob"),
+                OnlineService(service = "Instagram", uri = "instagram.com/100%real")
+            ),
+            listOf(instagramType)
+        )
+
+        tapHandle("linkedin.com/in/alice")
+        assertEquals(viewed("https://linkedin.com/in/alice"), startedActivities())
+        tapHandle("instagram.com/100%real")
+        assertEquals(viewed("https://instagram.com/100%25real"), startedActivities())
+        tapButton("Copy link", index = 0)
+        assertEquals("linkedin.com/in/alice", copiedText())
+    }
+
+    @Test
+    fun `a blank uri falls back to the user for display, link and copy`() {
+        showOnlineServices(
+            profiles(
+                OnlineService(service = "Twitter", uri = "", user = "alice"),
+                OnlineService(service = "Instagram", uri = "   ", user = "bob")
+            ),
+            listOf(twitterType, instagramType)
+        )
+
+        tapHandle("alice")
+        assertEquals(viewed("https://x.com/alice"), startedActivities())
+        tapHandle("bob")
+        assertEquals(viewed("https://instagram.com/bob"), startedActivities())
+        tapButton("Copy link", index = 0)
+        assertEquals("alice", copiedText())
+        tapButton("Copy link", index = 1)
+        assertEquals("bob", copiedText())
+    }
+
+    @Test
+    fun `a service with neither a uri nor a user has nothing to open or copy`() {
+        showOnlineServices(
+            profiles(OnlineService(service = "Twitter", uri = "", user = " ")),
+            listOf(twitterType)
+        )
+
+        scrollTo("Twitter").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Twitter").assertHasNoClickAction()
+        assertOpenButtonCount(0)
+        composeTestRule.onAllNodesWithContentDescription("Copy link").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a uri that is neither a url nor a lone handle is not a link`() {
+        showOnlineServices(
+            profiles(OnlineService(service = "Instagram", uri = "@bob", user = "alice")),
+            listOf(instagramType)
+        )
+
+        assertEquals(listOf("mdiInstagram"), displayedIcons("Instagram", "@bob"))
+        assertHandleIsNotALink("@bob")
+        assertOpenButtonCount(0)
+        tapButton("Copy link")
+        assertEquals("@bob", copiedText())
+    }
+
+    @Test
+    fun `a handle that needs encoding is encoded in the link but not on screen`() {
+        showOnlineServices(
+            profiles(OnlineService(service = "Twitter", user = "zoë b/c")),
+            listOf(twitterType)
+        )
+
+        tapHandle("zoë b/c")
+        assertEquals(viewed("https://x.com/zo%C3%AB%20b%2Fc"), startedActivities())
+        tapButton("Copy link")
+        assertEquals("zoë b/c", copiedText())
+    }
+
+    @Test
+    fun `services match their type by case-insensitive name and by alias`() {
+        showOnlineServices(
+            profiles(
+                OnlineService(service = "TWITTER", user = "alice"),
+                OnlineService(service = "ig", user = "bob")
+            ),
+            listOf(twitterType, instagramType)
+        )
+
+        assertEquals(listOf("mdiTwitter"), displayedIcons("TWITTER", "alice"))
+        assertEquals(listOf("mdiInstagram"), displayedIcons("ig", "bob"))
+        tapHandle("alice")
+        assertEquals(viewed("https://x.com/alice"), startedActivities())
+        tapHandle("bob")
+        assertEquals(viewed("https://instagram.com/bob"), startedActivities())
+    }
+
+    @Test
+    fun `rows from all three fields each open their own link`() {
+        showOnlineServices(
+            Card(
+                name = Name(full = "Dana White"),
+                imppAddresses = listOf(OnlineService(service = "Discord", user = "carol")),
+                socialProfiles = listOf(
+                    OnlineService(service = "Twitter", user = "alice"),
+                    OnlineService(service = "Instagram", user = "bob")
+                ),
+                otherOnlineServices = listOf(
+                    OnlineService(service = "Forum", uri = "https://forum.example/u/dana")
+                )
+            ),
+            listOf(discordType, twitterType, instagramType)
+        )
+
+        // Discord has no template, so the open buttons belong to the other three rows.
+        assertOpenButtonCount(3)
+        val links = listOf(
+            "alice" to "https://x.com/alice",
+            "bob" to "https://instagram.com/bob",
+            "https://forum.example/u/dana" to "https://forum.example/u/dana"
+        )
+        links.forEachIndexed { index, (handle, url) ->
+            tapHandle(handle)
+            assertEquals(viewed(url), startedActivities())
+            tapButton("Open link", index)
+            assertEquals(viewed(url), startedActivities())
+        }
+        assertHandleIsNotALink("carol")
+    }
+
+    @Test
+    fun `the contact page links a rendered row once its types arrive`() {
+        val state = MutableStateFlow(
+            ContactDetailUiState(
+                contact = ContactRecordResponse(
+                    id = 5,
+                    uid = "uid-5",
+                    card = profiles(OnlineService(service = "Twitter", user = "alice"))
+                ),
+                enabledFields = onlineServiceFields
+            )
+        )
+        val viewModel = mockk<ContactDetailViewModel>(relaxed = true)
+        every { viewModel.uiState } returns state
+        every { viewModel.events } returns MutableStateFlow<ContactDetailEvent?>(null)
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                RecordTheme()
+                ContactDetailScreen(onBack = {}, viewModel = viewModel)
+            }
+        }
+        composeTestRule.waitForIdle()
+        startedActivities()
+
+        assertEquals(listOf("mdiLink"), displayedIcons("Twitter", "alice"))
+        assertHandleIsNotALink("alice")
+
+        state.value = state.value.copy(linkFieldTypes = listOf(twitterType))
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf("mdiTwitter"), displayedIcons("Twitter", "alice"))
+        tapHandle("alice")
+        assertEquals(viewed("https://x.com/alice"), startedActivities())
+    }
+
+    private companion object {
+        /** A default-size `Icon` at the mdpi density these tests run with. */
+        const val ICON_PX = 24
+
+        /** Anti-aliasing slack over a glyph's 1728 colour channels (about 2 of 255 each). */
+        const val MAX_GLYPH_DIFFERENCE = 3_500
+
+        /** Bit offsets of red, green and blue in an ARGB pixel. */
+        val RGB_SHIFTS = intArrayOf(16, 8, 0)
+    }
+}
+
+/** Issue #3875: a device with no browser. Records each attempt, then throws like Android. */
+private class NoBrowserContext(base: Context, private val attempts: MutableList<String>) :
+    ContextWrapper(base) {
+    override fun startActivity(intent: Intent) = startActivity(intent, null)
+
+    override fun startActivity(intent: Intent, options: Bundle?) {
+        attempts += "${intent.action} ${intent.dataString}"
+        throw ActivityNotFoundException("no browser installed")
+    }
+}
+
+/** Issue #3875: a contacts provider that reports all three Signal action MIME types. */
+private class InstalledSignalProvider : ContentProvider() {
+    override fun onCreate(): Boolean = true
+
+    override fun query(
+        uri: Uri,
+        projection: Array<out String>?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+        sortOrder: String?
+    ): Cursor = MatrixCursor(arrayOf(ContactsContract.Data.MIMETYPE)).apply {
+        listOf("contact", "call", "videocall").forEach {
+            addRow(arrayOf("vnd.android.cursor.item/vnd.org.thoughtcrime.securesms.$it"))
+        }
+    }
+
+    override fun getType(uri: Uri): String? = null
+
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+
+    override fun update(
+        uri: Uri,
+        values: ContentValues?,
+        selection: String?,
+        selectionArgs: Array<out String>?
+    ): Int = 0
 }
