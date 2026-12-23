@@ -1,0 +1,168 @@
+package com.mycorrhizal.crm.data.repository
+
+import com.mycorrhizal.crm.data.session.DefaultSessionManager
+import com.mycorrhizal.crm.data.session.FakeSessionPrefsStorage
+import com.mycorrhizal.crm.data.session.FakeTokenStorage
+import com.mycorrhizal.crm.data.session.SessionDataCleaner
+import com.mycorrhizal.crm.data.session.SessionTeardown
+import com.mycorrhizal.crm.domain.repository.SessionState
+import com.mycorrhizal.crm.model.network.UserDirectoryEntry
+import com.mycorrhizal.crm.network.ApiClient
+import com.mycorrhizal.crm.network.ApiError
+import io.mockk.coEvery
+import io.mockk.mockk
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Issue #3898: `AuthRepository.deleteAccount` over the real session manager, so that "nothing is
+ * cleared" is checked on what logging out really clears. TC numbers are the ticket's.
+ */
+class DeleteAccountRepositoryTest {
+
+    private class Harness {
+        /** What happened to the phone's data: "teardown", "wipe" or "wipe, keeping the outbox". */
+        val events = mutableListOf<String>()
+
+        /** Every (password, code, promoted user) the API was asked to delete with. */
+        val requests = mutableListOf<List<Any?>>()
+
+        val tokens = FakeTokenStorage()
+        private val prefs = FakeSessionPrefsStorage()
+        private val apiClient = mockk<ApiClient>()
+
+        val session = DefaultSessionManager(
+            tokenStorage = tokens,
+            prefsStorage = prefs,
+            localDataCleaner = object : SessionDataCleaner {
+                override suspend fun clear() {
+                    events += "wipe"
+                }
+
+                override suspend fun clearKeepingOutbox() {
+                    events += "wipe, keeping the outbox"
+                }
+            },
+            sessionTeardown = SessionTeardown { events += "teardown" }
+        )
+
+        val repository = AuthRepositoryImpl(apiClient, session, mockk(relaxed = true))
+
+        suspend fun signIn() = session.setSession(SERVER, "fake-jwt", signedIn)
+
+        fun answer(result: Result<Unit>) {
+            coEvery { apiClient.deleteAccount(any(), any(), any()) } coAnswers {
+                requests += args.take(ARGUMENTS)
+                result
+            }
+        }
+
+        val savedProfiles get() = prefs.snapshot
+    }
+
+    @Test
+    fun `TC1 the password goes through unchanged, with a missing code and choice as null`() =
+        runTest {
+            val h = Harness().apply { answer(Result.success(Unit)) }
+
+            assertTrue(h.repository.deleteAccount(" fake pass ", null, null).isSuccess)
+
+            assertEquals(listOf(listOf(" fake pass ", null, null)), h.requests)
+        }
+
+    @Test
+    fun `the code is trimmed, as for every other code, and the choice is passed on`() = runTest {
+        val h = Harness().apply { answer(Result.success(Unit)) }
+
+        assertTrue(h.repository.deleteAccount("fake-password", " 123456 ", 7L).isSuccess)
+
+        assertEquals(listOf(listOf("fake-password", "123456", 7L)), h.requests)
+    }
+
+    @Test
+    fun `TC4 after a deletion, logging out clears everything a log out clears`() = runTest {
+        val h = Harness().apply { answer(Result.success(Unit)) }
+        h.signIn()
+
+        h.repository.deleteAccount("fake-password", null, null).getOrThrow()
+        h.repository.logout()
+
+        assertNull(h.session.bearerToken())
+        assertEquals(emptyMap<String, String>(), h.tokens.tokens)
+        assertEquals(
+            "signed out, with only the server remembered",
+            SessionState(serverUrl = SERVER),
+            h.repository.observeSession().first()
+        )
+        assertNull(h.savedProfiles.profiles.single().lastUserId)
+        // Not the expired-session wipe, which keeps unsynced calls and messages on the phone.
+        assertEquals(listOf("teardown", "wipe"), h.events)
+    }
+
+    @Test
+    fun `TC6 TC8 TC9 no failure touches the session or the local data`() = runTest {
+        listOf(
+            ApiError.Client(400, "wrong password"),
+            ApiError.Client(401, "expired"),
+            ApiError.Client(403, "demo mode"),
+            ApiError.Client(409, "conflict"),
+            ApiError.Client(429, "locked"),
+            ApiError.AccountDeletionRequiresPromotion(listOf(UserDirectoryEntry(2, "robin"))),
+            ApiError.Server(500, "boom"),
+            ApiError.Network(IOException("offline")),
+            ApiError.Timeout(SocketTimeoutException("timeout")),
+            ApiError.Parse("odd")
+        ).forEach { failure ->
+            val h = Harness().apply { answer(Result.failure(failure)) }
+            h.signIn()
+            val savedBefore = h.savedProfiles
+
+            val result = h.repository.deleteAccount("fake-password", null, null)
+
+            assertEquals("not sent for $failure", 1, h.requests.size)
+            assertSame("the error, unchanged", failure, result.exceptionOrNull())
+            assertEquals("$failure", "fake-jwt", h.session.bearerToken())
+            assertEquals("$failure", listOf("fake-jwt"), h.tokens.tokens.values.toList())
+            assertEquals("$failure", signedIn, h.repository.observeSession().first())
+            assertEquals("$failure", savedBefore, h.savedProfiles)
+            assertEquals("cleared on $failure", emptyList<String>(), h.events)
+        }
+    }
+
+    @Test
+    fun `any other exception arrives as an ApiError`() = runTest {
+        val h = Harness().apply { answer(Result.failure(UnknownHostException("crm.example.com"))) }
+
+        val error = h.repository.deleteAccount("fake-password", null, null).exceptionOrNull()
+
+        assertTrue("was $error", error is ApiError.Network)
+        assertFalse("fake-password" in error!!.stackTraceToString())
+    }
+
+    private companion object {
+        const val SERVER = "https://crm.example.com"
+
+        /** password, code, promoted user; a suspend call also carries its continuation. */
+        const val ARGUMENTS = 3
+
+        val signedIn = SessionState(
+            serverUrl = SERVER,
+            isLoggedIn = true,
+            userId = 7,
+            username = "sam",
+            isAdmin = true,
+            language = "de",
+            dateFormat = "eu",
+            selfContactVCardUid = "uid-sam"
+        )
+    }
+}
