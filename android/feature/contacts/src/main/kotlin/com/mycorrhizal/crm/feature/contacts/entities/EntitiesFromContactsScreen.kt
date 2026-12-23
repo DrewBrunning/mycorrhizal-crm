@@ -50,6 +50,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DropdownOption
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LabelledDropdown
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
@@ -248,6 +249,7 @@ private fun GroupCard(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth()
+                    .focusRing()
                     .toggleable(
                         value = edit.selected,
                         role = Role.Checkbox,
@@ -374,6 +376,7 @@ private fun CheckRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Row)
             .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
             .semantics { if (description != null) contentDescription = description }
             .padding(vertical = 4.dp)

@@ -603,6 +603,7 @@ private fun PersonalInfoFormScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("personal-info-favorite")
+                    .focusRing()
                     .toggleable(
                         value = favorite,
                         onValueChange = { favorite = it },

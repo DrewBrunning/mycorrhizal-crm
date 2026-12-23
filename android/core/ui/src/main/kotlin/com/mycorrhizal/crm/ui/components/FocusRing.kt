@@ -24,6 +24,25 @@ import com.mycorrhizal.crm.ui.theme.LocalThemeMetrics
 
 private val RING_OUTSET = 2.dp
 
+/** Where [focusRing] draws relative to the element's bounds. */
+enum class FocusRingPlacement {
+    /** Around the element, 2dp away. The default, for anything with free space around it. */
+    Outside,
+
+    /**
+     * Within the bounds, for an edge-to-edge row or list item with its own horizontal padding:
+     * outside, the screen edge would cut the ring off and the next row could cover it.
+     */
+    Inside,
+
+    /**
+     * Outside at the sides, inside at the top and bottom, for a list or dialog row whose content
+     * starts at its edge: a ring inside would cross the text, and one above the first row would
+     * be cut off by the scrolling list. Needs a few dp of vertical room in the row.
+     */
+    Row
+}
+
 /**
  * Keyboard / D-pad focus ring (#3108), web parity for `focus.ring`: M3 only shows
  * focus as a ~1.2:1 state layer. Draws a `focusRingWidth` stroke in
@@ -37,31 +56,36 @@ private val RING_OUTSET = 2.dp
  * observer only sees focus targets that follow it, so `clickable {}.focusRing()` never
  * draws. Chain it before the element's own `clip` too, which would cut the ring off:
  * `Modifier.focusRing(shape).clip(shape).clickable {}`. A clipping parent needs room for
- * the outset plus the ring width. `FocusRingCoverageTest` checks the focus-target order.
+ * the outset plus the ring width; otherwise pick another [FocusRingPlacement].
+ * `FocusRingCoverageTest` checks the focus-target order, and that no control lacks a ring.
  *
  * Chain it inline on the call: `FocusRingCoverageTest` scans for `.focusRing(`.
  */
 fun Modifier.focusRing(
     shape: Shape = RoundedCornerShape(
         10.dp
-    )
-): Modifier = this.then(FocusRingElement(shape))
+    ),
+    placement: FocusRingPlacement = FocusRingPlacement.Outside
+): Modifier = this.then(FocusRingElement(shape, placement))
 
-private data class FocusRingElement(val shape: Shape) : ModifierNodeElement<FocusRingNode>() {
-    override fun create() = FocusRingNode(shape)
+private data class FocusRingElement(val shape: Shape, val placement: FocusRingPlacement) :
+    ModifierNodeElement<FocusRingNode>() {
+    override fun create() = FocusRingNode(shape, placement)
 
     override fun update(node: FocusRingNode) {
         node.shape = shape
+        node.placement = placement
         node.invalidateDraw()
     }
 
     override fun InspectorInfo.inspectableProperties() {
         name = "focusRing"
         properties["shape"] = shape
+        properties["placement"] = placement
     }
 }
 
-private class FocusRingNode(var shape: Shape) :
+private class FocusRingNode(var shape: Shape, var placement: FocusRingPlacement) :
     Modifier.Node(),
     FocusEventModifierNode,
     DrawModifierNode,
@@ -80,11 +104,15 @@ private class FocusRingNode(var shape: Shape) :
         if (focused && currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard) {
             val stroke = currentValueOf(LocalThemeMetrics).focusRingWidth.toPx()
             val color = currentValueOf(LocalFocusRingColor)
-            // A stroke is centred on its path: inflate by the outset plus half the stroke so
-            // the band's inner edge sits exactly RING_OUTSET beyond the element.
-            val inflate = RING_OUTSET.toPx() + stroke / 2
-            val ringSize = Size(size.width + 2 * inflate, size.height + 2 * inflate)
-            translate(-inflate, -inflate) {
+            // A stroke is centred on its path. Outside: inflate by the outset plus half the stroke
+            // so the band's inner edge sits exactly RING_OUTSET beyond the element. Inside:
+            // shrink by half the stroke so its outer edge is the element's own edge.
+            val outside = RING_OUTSET.toPx() + stroke / 2
+            val inside = -stroke / 2
+            val dx = if (placement == FocusRingPlacement.Inside) inside else outside
+            val dy = if (placement == FocusRingPlacement.Outside) outside else inside
+            val ringSize = Size(size.width + 2 * dx, size.height + 2 * dy)
+            translate(-dx, -dy) {
                 drawOutline(
                     outline = shape.createOutline(ringSize, layoutDirection, this),
                     color = color,

@@ -46,10 +46,12 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.ErrorState
 import com.mycorrhizal.crm.ui.components.FabListContentPadding
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
+import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.localizedMessage
 import com.mycorrhizal.crm.ui.components.showErrorSnackbar
 import com.mycorrhizal.crm.ui.isServerFeatureSupported
@@ -288,7 +290,7 @@ private fun MemberRow(
             .fillMaxWidth()
             .then(
                 if (resolvedContactId != null) {
-                    Modifier.clickable {
+                    Modifier.focusRing(placement = FocusRingPlacement.Inside).clickable {
                         onNavigateToContact(
                             resolvedContactId
                         )

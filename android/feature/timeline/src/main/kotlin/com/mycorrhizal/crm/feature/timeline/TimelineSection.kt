@@ -31,6 +31,7 @@ import com.mycorrhizal.crm.model.network.LifeEvent
 import com.mycorrhizal.crm.model.util.ActivityDateRange
 import com.mycorrhizal.crm.ui.LocalDateFormat
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.activityTypeLabel
 import com.mycorrhizal.crm.ui.components.focusRing
 import com.mycorrhizal.crm.ui.components.giftStatusLabelRes
@@ -208,6 +209,7 @@ private fun TimelineRowBase(
         trailingContent = trailing?.let { { it() } },
         modifier = Modifier
             .fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
     )
 }

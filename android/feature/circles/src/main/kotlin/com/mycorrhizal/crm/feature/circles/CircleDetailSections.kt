@@ -225,6 +225,7 @@ private fun CircleTimelineRow(entry: CircleTimelineItem, onNavigateToContact: (I
                     modifier = if (member.id != 0) {
                         Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .focusRing()
                             .clickable(role = Role.Button) { onNavigateToContact(member.id) }
                     } else {
                         Modifier
@@ -364,6 +365,7 @@ private fun ColorOption(label: String, color: Color?, selected: Boolean, onClick
     Box(
         modifier = Modifier
             .size(48.dp)
+            .focusRing(CircleShape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center

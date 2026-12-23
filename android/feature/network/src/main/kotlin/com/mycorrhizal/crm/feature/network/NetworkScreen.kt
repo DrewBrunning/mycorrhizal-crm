@@ -65,6 +65,7 @@ import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.DeceasedDot
 import com.mycorrhizal.crm.ui.components.EmptyState
 import com.mycorrhizal.crm.ui.components.ErrorState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.HealthScoreDot
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.RefreshableContent
@@ -388,6 +389,7 @@ private fun NetworkControls(
         if (isServerFeatureSupported(ServerFeature.ENTITIES)) {
             Row(
                 modifier = Modifier.fillMaxWidth()
+                    .focusRing()
                     .toggleable(
                         value = uiState.showEntities,
                         role = Role.Switch,
@@ -574,6 +576,7 @@ private fun EntityOverlayRowView(row: EntityOverlayRow, onOpen: () -> Unit) {
     )
     Row(
         modifier = Modifier.fillMaxWidth()
+            .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(
                 onClickLabel = stringResource(R.string.shared_entities_open, row.node.label),
                 role = Role.Button,
@@ -661,7 +664,9 @@ private fun NetworkRow(chain: GraphChain, onOpenContact: (Int) -> Unit) {
         )
     }
     val clickable = if (chain.targetId != 0) {
-        Modifier.clickable { onOpenContact(chain.targetId) }
+        Modifier
+            .focusRing(placement = FocusRingPlacement.Inside)
+            .clickable { onOpenContact(chain.targetId) }
     } else {
         Modifier
     }
@@ -735,6 +740,7 @@ internal fun ContactPickerDialog(
                             Box(
                                 modifier = Modifier.fillMaxWidth()
                                     .heightIn(min = 48.dp)
+                                    .focusRing(placement = FocusRingPlacement.Row)
                                     .clickable(role = Role.Button) { onSelect(contact) }
                                     .testTag("picker-result-${contact.id}"),
                                 contentAlignment = Alignment.CenterStart

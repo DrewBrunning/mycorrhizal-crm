@@ -49,6 +49,7 @@ import com.mycorrhizal.crm.model.network.EntityKind
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
 import com.mycorrhizal.crm.ui.components.AppCard
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.WriteConflictDialog
 import com.mycorrhizal.crm.ui.components.brandTopAppBarColors
@@ -326,6 +327,7 @@ private fun LinkCard(
             Row(
                 modifier = Modifier.fillMaxWidth()
                     .heightIn(min = 48.dp)
+                    .focusRing(placement = FocusRingPlacement.Row)
                     .clickable(role = Role.Button, onClick = onOpen)
                     .testTag("contact-entity-link-open-${link.id}"),
                 verticalAlignment = Alignment.CenterVertically
@@ -362,6 +364,7 @@ private fun LinkCard(
                 Row(
                     modifier = Modifier.fillMaxWidth()
                         .heightIn(min = 48.dp)
+                        .focusRing(placement = FocusRingPlacement.Row)
                         .toggleable(
                             value = link.isPrimary,
                             enabled = !busy,

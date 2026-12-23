@@ -56,6 +56,7 @@ import com.mycorrhizal.crm.model.network.FIELD_TYPES
 import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.FormScaffold
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
@@ -352,7 +353,7 @@ fun FieldDefinitionFormContent(
         }
 
         ListItem(
-            modifier = Modifier.toggleable(
+            modifier = Modifier.focusRing(placement = FocusRingPlacement.Inside).toggleable(
                 value = state.multi,
                 onValueChange = onMultiChange,
                 role = Role.Switch

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.SeafileItem
 import com.mycorrhizal.crm.model.network.SeafileLibrary
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.focusRing
 import kotlin.math.ln
 import kotlin.math.pow
@@ -88,6 +89,7 @@ fun SeafileFilePickerDialog(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .focusRing(placement = FocusRingPlacement.Row)
                                             .clickable { onEnterLibrary(library.id) }
                                             .padding(vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -114,6 +116,7 @@ fun SeafileFilePickerDialog(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .focusRing(placement = FocusRingPlacement.Row)
                                             .clickable {
                                                 if (isDir) {
                                                     onEnterDir(joinDirPath(browsePath, item.name))

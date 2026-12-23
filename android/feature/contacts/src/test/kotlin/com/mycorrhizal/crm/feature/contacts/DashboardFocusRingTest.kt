@@ -2,20 +2,13 @@ package com.mycorrhizal.crm.feature.contacts
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.requestFocus
 import com.mycorrhizal.crm.model.network.Birthday
 import com.mycorrhizal.crm.model.network.CadenceHealth
 import com.mycorrhizal.crm.model.network.CadencePolicy
@@ -27,11 +20,9 @@ import com.mycorrhizal.crm.model.network.OverdueCadence
 import com.mycorrhizal.crm.model.network.OverdueDataDecayPolicy
 import com.mycorrhizal.crm.model.network.ReachOutSuggestion
 import com.mycorrhizal.crm.model.util.DateFormat
-import com.mycorrhizal.crm.testing.RingSide
-import com.mycorrhizal.crm.testing.focusRingSides
+import com.mycorrhizal.crm.testing.assertFocusRingOnAllSides
 import com.mycorrhizal.crm.ui.theme.GeneratedThemes
 import com.mycorrhizal.crm.ui.theme.MycorrhizalTheme
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,24 +84,12 @@ class DashboardFocusRingTest {
         }
     }
 
-    @OptIn(ExperimentalComposeUiApi::class)
-    private fun assertRingOnAllSides(control: SemanticsMatcher) {
-        composeTestRule.runOnIdle { inputModeManager.requestInputMode(InputMode.Keyboard) }
-        val node = composeTestRule.onNode(control and hasClickAction())
-        node.requestFocus()
-        composeTestRule.waitForIdle()
-        node.assertIsFocused()
-        assertEquals(
-            "ring sides of ${control.description}",
-            RingSide.entries.toSet(),
-            focusRingSides(
-                image = composeTestRule.onRoot().captureToImage(),
-                bounds = node.fetchSemanticsNode().boundsInRoot,
-                density = composeTestRule.density,
-                color = GeneratedThemes.getValue(THEME).light.focusRing
-            )
+    private fun assertRingOnAllSides(control: SemanticsMatcher) =
+        composeTestRule.assertFocusRingOnAllSides(
+            control,
+            inputModeManager,
+            GeneratedThemes.getValue(THEME).light.focusRing
         )
-    }
 
     private companion object {
         const val THEME = "mycorrhizal"

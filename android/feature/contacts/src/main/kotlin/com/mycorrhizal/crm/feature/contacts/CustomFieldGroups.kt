@@ -35,6 +35,8 @@ import com.mycorrhizal.crm.model.network.FieldGroup
 import com.mycorrhizal.crm.model.network.groupFieldDefinitions
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.AccessibleIconButton
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
+import com.mycorrhizal.crm.ui.components.focusRing
 
 /** Test tag of the list inside an open custom-field group drill-down. */
 internal const val CUSTOM_FIELD_GROUP_LIST_TAG = "custom-field-group-list"
@@ -92,6 +94,7 @@ private fun CustomFieldGroupRow(group: FieldGroup, onClick: () -> Unit) {
     val muted = !group.hasFilled
     ListItem(
         modifier = Modifier
+            .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(
                 onClickLabel = stringResource(R.string.contact_custom_field_group_open, title),
                 onClick = onClick

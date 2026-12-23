@@ -146,6 +146,7 @@ fun HealthScoreBadge(score: Int, band: String, onClick: () -> Unit, modifier: Mo
     val actionLabel = stringResource(R.string.health_score_view_details)
     Row(
         modifier = modifier
+            .focusRing(RoundedCornerShape(50))
             .clip(RoundedCornerShape(50))
             .clickable(onClickLabel = actionLabel, onClick = onClick)
             .semantics(mergeDescendants = true) {

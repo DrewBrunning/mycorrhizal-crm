@@ -482,6 +482,7 @@ internal fun UserEditorDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRing()
                         .toggleable(
                             value = isAdmin,
                             onValueChange = { isAdmin = it },

@@ -232,6 +232,7 @@ fun ImmichSettingsContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRing()
                         .toggleable(
                             value = state.syncEnabled,
                             onValueChange = onSyncEnabledChange,

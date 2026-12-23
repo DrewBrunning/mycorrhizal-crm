@@ -489,6 +489,7 @@ fun CadenceDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRing()
                             .toggleable(
                                 value = token in selected,
                                 onValueChange = { checked ->

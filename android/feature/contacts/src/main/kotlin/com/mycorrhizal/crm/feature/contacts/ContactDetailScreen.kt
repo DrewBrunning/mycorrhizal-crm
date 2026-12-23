@@ -187,6 +187,7 @@ import com.mycorrhizal.crm.ui.components.AmbientExplanation
 import com.mycorrhizal.crm.ui.components.AppCard
 import com.mycorrhizal.crm.ui.components.DateField
 import com.mycorrhizal.crm.ui.components.EmptyState
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.HealthScoreBadge
 import com.mycorrhizal.crm.ui.components.LoadingSkeleton
 import com.mycorrhizal.crm.ui.components.SavedDataBanner
@@ -2160,11 +2161,10 @@ fun ContactDetailContent(
                             contentDescription = null
                         )
                     },
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        onOpenInContacts(
-                            deviceLookupKey
-                        )
-                    }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRing(placement = FocusRingPlacement.Inside)
+                        .clickable { onOpenInContacts(deviceLookupKey) }
                 )
             }
         }
@@ -2573,6 +2573,7 @@ private fun DrillDownRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
+            .focusRing(placement = FocusRingPlacement.Inside)
             .clickable(onClick = onClick)
     )
 }

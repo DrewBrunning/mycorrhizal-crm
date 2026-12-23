@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mycorrhizal.crm.model.network.PaperlessDocument
 import com.mycorrhizal.crm.ui.R
+import com.mycorrhizal.crm.ui.components.FocusRingPlacement
 import com.mycorrhizal.crm.ui.components.ThemedOutlinedTextField
 import com.mycorrhizal.crm.ui.components.focusRing
 
@@ -88,6 +89,7 @@ fun PaperlessDocumentPickerDialog(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .focusRing(placement = FocusRingPlacement.Row)
                                             .clickable { onSelect(document) }
                                             .padding(vertical = 10.dp)
                                     ) {

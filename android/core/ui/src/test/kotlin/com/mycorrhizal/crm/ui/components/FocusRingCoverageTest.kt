@@ -17,7 +17,8 @@ import org.junit.Test
  * because they are built from these same calls.
  *
  * A second scan covers rings on hand-built controls: `.focusRing(` must come before the
- * `.clickable(` (or other focus-target modifier) in the chain, or the ring never draws.
+ * `.clickable(` (or other focus-target modifier) in the chain, or the ring never draws. Every
+ * such modifier needs one, apart from the reasoned [ALLOWED] files.
  */
 class FocusRingCoverageTest {
 
@@ -61,6 +62,23 @@ class FocusRingCoverageTest {
             .toList()
         assertEquals(
             "focusRing() chained after clickable() never draws (${offenders.size}): $offenders",
+            emptyList<String>(),
+            offenders
+        )
+    }
+
+    @Test
+    fun `every hand-built focusable element applies focusRing`() {
+        val offenders = sources()
+            .flatMap { file ->
+                val relative = file.relativeTo(androidRoot).invariantPath()
+                FocusRingScan.unringed(file.readText()).map { relative to it }
+            }
+            .filterNot { (file, _) -> file.substringAfterLast('/') in ALLOWED }
+            .map { (file, line) -> "$file:$line" }
+            .toList()
+        assertEquals(
+            "clickable() and similar without focusRing() before it (${offenders.size}): $offenders",
             emptyList<String>(),
             offenders
         )
@@ -127,6 +145,32 @@ class FocusRingCoverageTest {
             Box(Modifier.focusable().focusRing())
         """.trimIndent()
         assertEquals(listOf(1, 3, 4, 7, 18, 19, 20), FocusRingScan.misordered(src))
+    }
+
+    @Test
+    fun `the missing-ring scan reads the element's own chain`() {
+        val src = """
+            Text("a", Modifier.clickable { go() })
+            Text("b", Modifier.focusRing().clickable { go() })
+            Row(
+                Modifier
+                    .focusRing(shape)
+                    // a comment inside the chain
+                    .semantics { role = Role.Button }
+                    .toggleable(value = on, onValueChange = set)
+            ) { Box(Modifier.selectable(selected = on, onClick = set)) }
+            Row(Modifier.then(if (on) Modifier.clickable { go() } else Modifier).focusRing()) { }
+            Row(Modifier.then(if (on) Modifier.focusRing().clickable { go() } else Modifier)) { }
+            Row(modifier.let { if (on) it.combinedClickable(onClick = go) else it }) { }
+        """.trimIndent()
+        assertEquals(listOf(1, 9, 10, 12), FocusRingScan.unringed(src))
+    }
+
+    private companion object {
+        /** Files whose focus target deliberately has no ring, with the reason. */
+        val ALLOWED = mapOf(
+            "ScreenTitle.kt" to "a heading focused in code so TalkBack reads it; not a control"
+        )
     }
 }
 
@@ -248,6 +292,51 @@ internal object FocusRingScan {
         val text = code(source)
         return focusTarget.findAll(text)
             .filter { m -> "focusRing" in chainAfter(text, m.range.last + 1) }
+            .map { m -> text.substring(0, m.range.first).count { it == '\n' } + 1 }
+            .toList()
+    }
+
+    /** The names of the calls the modifier call at [dot] (its leading `.`) is chained onto. */
+    private fun chainBefore(text: String, dot: Int): Sequence<String> = sequence {
+        var i = dot
+        while (true) {
+            i = skipSpaceBack(text, i)
+            while (i > 0 && text[i - 1] in ")}") i = skipSpaceBack(text, openOf(text, i - 1))
+            val end = i
+            while (i > 0 && (text[i - 1].isLetterOrDigit() || text[i - 1] == '_')) i--
+            if (i == end) break
+            yield(text.substring(i, end))
+            i = skipSpaceBack(text, i)
+            if (i == 0 || text[i - 1] != '.') break
+            i--
+        }
+    }
+
+    private fun skipSpaceBack(text: String, from: Int): Int {
+        var i = from
+        while (i > 0 && text[i - 1].isWhitespace()) i--
+        return i
+    }
+
+    /** The index of the bracket opening the one closed at [close], or 0. */
+    private fun openOf(text: String, close: Int): Int {
+        val closing = text[close]
+        val opening = if (closing == ')') '(' else '{'
+        var depth = 0
+        for (k in close downTo 0) {
+            when (text[k]) {
+                closing -> depth++
+                opening -> if (--depth == 0) return k
+            }
+        }
+        return 0
+    }
+
+    /** Lines of focus-target modifiers with no `.focusRing(` earlier in their own chain. */
+    fun unringed(source: String): List<Int> {
+        val text = code(source)
+        return focusTarget.findAll(text)
+            .filter { m -> "focusRing" !in chainBefore(text, m.range.first) }
             .map { m -> text.substring(0, m.range.first).count { it == '\n' } + 1 }
             .toList()
     }
