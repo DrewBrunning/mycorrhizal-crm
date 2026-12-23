@@ -103,6 +103,19 @@ class LinkTypesViewModelTest {
     }
 
     @Test
+    fun `opening Add after a failed load keeps the load error`() = test {
+        val failure = FakeLinkFieldTypeRepository.noConnection()
+        val repository = FakeLinkFieldTypeRepository().apply { listError = failure }
+        val vm = loaded(repository)
+
+        assertSame(failure, vm.state.error)
+        vm.openAdd()
+
+        assertSame(failure, vm.state.error)
+        assertNotNull(vm.state.editor)
+    }
+
+    @Test
     fun `TC14 a reload follows the connection going away and coming back`() = test {
         val repository = FakeLinkFieldTypeRepository(abc)
         val vm = loaded(repository)
@@ -118,6 +131,25 @@ class LinkTypesViewModelTest {
         advanceUntilIdle()
         assertFalse(vm.state.showingSavedData)
         assertEquals(listOf("a", "b", "c"), vm.ids)
+    }
+
+    @Test
+    fun `a reload refused with 401, 403 or 404 drops cached rows and shows the error`() = test {
+        listOf(401, 403, 404).forEach { code ->
+            val repository = FakeLinkFieldTypeRepository(abc).apply { offline = true }
+            val vm = loaded(repository)
+            assertTrue(vm.state.showingSavedData)
+
+            val refusal = FakeLinkFieldTypeRepository.clientError(code)
+            repository.offline = false
+            repository.listError = refusal
+            vm.load()
+            advanceUntilIdle()
+
+            assertEquals("HTTP $code", emptyList<String>(), vm.ids)
+            assertEquals("HTTP $code", refusal, vm.state.error)
+            assertFalse("HTTP $code", vm.state.showingSavedData)
+        }
     }
 
     // --- Reorder ---------------------------------------------------------------------------------
@@ -659,6 +691,64 @@ class LinkTypesViewModelTest {
         assertNull(vm.editor.templateError)
     }
 
+    @Test
+    fun `a late save success does not close a dialog opened afterwards`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val other = linkType("other", name = "Other", position = 1)
+        val repository = FakeLinkFieldTypeRepository(listOf(whatsApp, other)).apply {
+            writeGate = gate
+        }
+        val vm = loaded(repository)
+
+        vm.openEdit(whatsApp)
+        vm.onNameChange("Late")
+        vm.save()
+        advanceUntilIdle()
+        vm.closeEditor()
+        vm.openEdit(other)
+        vm.onNameChange("Other edited")
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNotNull(vm.state.editor)
+        assertEquals("Other edited", vm.editor.name)
+        assertEquals(listOf("Late", "Other"), vm.state.types.map { it.name }.sorted())
+
+        // The new dialog still edits the stored row rather than creating a second one.
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf("wa", "other"), repository.updated.map { it.first })
+        assertEquals(emptyList<LinkFieldTypeInput>(), repository.created)
+        assertEquals(
+            listOf("Late", "Other edited"),
+            vm.state.types.map { it.name }.sorted()
+        )
+    }
+
+    @Test
+    fun `a late save failure is not shown in a dialog opened afterwards`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val failure = FakeLinkFieldTypeRepository.duplicateName()
+        val repository = FakeLinkFieldTypeRepository(listOf(whatsApp)).apply {
+            writeGate = gate
+            writeError = failure
+        }
+        val vm = loaded(repository)
+
+        vm.openAdd()
+        vm.fillIn()
+        vm.save()
+        advanceUntilIdle()
+        vm.closeEditor()
+        vm.openEdit(whatsApp)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(vm.editor.saveError)
+        assertNull(vm.state.error)
+        assertEquals("WhatsApp", vm.editor.name)
+    }
+
     // --- Delete ----------------------------------------------------------------------------------
 
     @Test
@@ -702,6 +792,22 @@ class LinkTypesViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("b"), repository.deleted)
+    }
+
+    @Test
+    fun `deleting another type while one delete is in flight is not dropped`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val repository = FakeLinkFieldTypeRepository(abc).apply { writeGate = gate }
+        val vm = loaded(repository)
+
+        vm.delete("a")
+        vm.delete("c")
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("a", "c"), repository.deleted)
+        assertEquals(listOf("b"), vm.ids)
     }
 
     @Test

@@ -693,7 +693,7 @@
     <string name="custom_links_title">Linkacties op dit apparaat</string>
     <string name="custom_links_summary">Acties alleen op deze telefoon, niet gesynchroniseerd</string>
     <string name="settings_link_types_title">Linktypen</string>
-    <string name="settings_link_types_summary">Diensten voor sociale en berichten-namen (gesynchroniseerd met de webapp)</string>
+    <string name="settings_link_types_summary">Diensten voor gebruikersnamen op sociale media en berichtenplatforms (gesynchroniseerd met de webapp)</string>
     <string name="settings_link_types_add">Linktype toevoegen</string>
     <string name="settings_link_types_edit_title">Linktype bewerken</string>
     <string name="settings_link_types_edit">%1$s bewerken</string>

@@ -76,8 +76,11 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
 
     /** The stored row being edited, or null while adding. Keeps its id and position. */
     private var editing: LinkFieldType? = null
+
+    /** Incremented whenever the open editor is replaced or dismissed, to ignore late saves. */
+    private var editorSession = 0L
     private var saving = false
-    private var deleting = false
+    private val deletingIds = mutableSetOf<String>()
     private var reordering = false
 
     init {
@@ -102,6 +105,7 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            types = emptyList(),
                             error = failure.toApiErrorOrUnknown(),
                             showingSavedData = false
                         )
@@ -112,13 +116,18 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
     }
 
     fun openAdd() {
+        editorSession++
         editing = null
-        _uiState.update {
-            it.copy(editor = LinkTypeEditorState(), error = null)
+        _uiState.update { state ->
+            state.copy(
+                editor = LinkTypeEditorState(),
+                error = if (state.types.isEmpty()) state.error else null
+            )
         }
     }
 
     fun openEdit(type: LinkFieldType) {
+        editorSession++
         editing = type
         _uiState.update {
             it.copy(
@@ -135,6 +144,7 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
     }
 
     fun closeEditor() {
+        editorSession++
         editing = null
         _uiState.update { it.copy(editor = null) }
     }
@@ -184,6 +194,7 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
             return
         }
         saving = true
+        val session = editorSession
         val input = LinkFieldTypeInput(
             name = name,
             protocol = protocol,
@@ -200,24 +211,29 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
                 }
                 result.fold(
                     onSuccess = { saved ->
-                        editing = null
+                        if (session == editorSession) editing = null
                         _uiState.update { state ->
                             val types = if (original != null) {
                                 state.types.map { if (it.id == original.id) saved else it }
                             } else {
                                 state.types + saved
                             }
-                            state.copy(
+                            val updated = state.copy(
                                 types = types,
-                                editor = null,
-                                error = null,
                                 showingSavedData = types.anyServedFromCache()
                             )
+                            if (session == editorSession) {
+                                updated.copy(editor = null, error = null)
+                            } else {
+                                updated
+                            }
                         }
                     },
                     onFailure = { failure ->
-                        val error = failure.toApiErrorOrUnknown()
-                        updateEditor { it.copy(saveError = error) }
+                        if (session == editorSession) {
+                            val error = failure.toApiErrorOrUnknown()
+                            updateEditor { it.copy(saveError = error) }
+                        }
                     }
                 )
             } finally {
@@ -227,8 +243,7 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
     }
 
     fun delete(id: String) {
-        if (deleting) return
-        deleting = true
+        if (!deletingIds.add(id)) return
         _uiState.update { it.copy(error = null) }
         viewModelScope.launch {
             try {
@@ -248,7 +263,7 @@ class LinkTypesViewModel @Inject constructor(private val repository: LinkFieldTy
                     }
                 )
             } finally {
-                deleting = false
+                deletingIds.remove(id)
             }
         }
     }

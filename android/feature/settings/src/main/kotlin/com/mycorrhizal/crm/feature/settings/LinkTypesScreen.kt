@@ -27,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mycorrhizal.crm.model.network.LinkFieldType
+import com.mycorrhizal.crm.network.ApiError
 import com.mycorrhizal.crm.ui.R
 import com.mycorrhizal.crm.ui.components.BrandFab
 import com.mycorrhizal.crm.ui.components.DropdownOption
@@ -147,6 +149,10 @@ fun LinkTypesScreenContent(
             if (uiState.showingSavedData) {
                 SavedDataBanner(onRetry = onRetry)
             }
+            val actionError = uiState.error?.takeIf { uiState.types.isNotEmpty() }
+            if (actionError != null) {
+                LinkTypesActionError(actionError)
+            }
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 val loadError = uiState.error
                 when {
@@ -209,6 +215,19 @@ private fun LoadingIndicator() {
 }
 
 @Composable
+private fun LinkTypesActionError(error: ApiError) {
+    Text(
+        text = error.localizedMessage(),
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Assertive }
+    )
+}
+
+@Composable
 private fun LinkTypesList(
     uiState: LinkTypesUiState,
     offline: Boolean,
@@ -221,20 +240,6 @@ private fun LinkTypesList(
         modifier = Modifier.fillMaxSize(),
         contentPadding = FabListContentPadding
     ) {
-        uiState.error?.let { error ->
-            item(key = "action-error") {
-                val message = error.localizedMessage()
-                Text(
-                    text = message,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .semantics { liveRegion = LiveRegionMode.Assertive }
-                )
-            }
-        }
         groups.forEach { (category, rows) ->
             item(key = "category-$category") {
                 Text(
@@ -377,7 +382,11 @@ private fun LinkTypeRow(
                             R.string.settings_link_types_delete,
                             type.name
                         ),
-                        tint = MaterialTheme.colorScheme.error
+                        tint = if (enabled) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            LocalContentColor.current
+                        }
                     )
                 }
             }

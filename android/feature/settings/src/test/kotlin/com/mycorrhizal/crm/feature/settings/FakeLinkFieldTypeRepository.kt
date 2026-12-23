@@ -136,6 +136,11 @@ internal class FakeLinkFieldTypeRepository(initial: List<LinkFieldType> = emptyL
             )
         )
 
+        fun clientError(code: Int): ApiError = ApiError.Client(
+            code = code,
+            body = RAW_SERVER_TEXT
+        )
+
         fun incompleteOrder(): ApiError = ApiError.Client(
             code = 400,
             body = RAW_SERVER_TEXT,

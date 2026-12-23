@@ -1,5 +1,6 @@
 package com.mycorrhizal.crm.feature.settings
 
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -10,9 +11,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.LinkFieldTypeInput
@@ -241,6 +245,33 @@ class LinkTypesScreenTest {
 
         text("Signal").assertIsDisplayed()
         text(NO_CONNECTION).assertDoesNotExist()
+    }
+
+    @Test
+    fun `opening Add after a failed load keeps the error instead of saying the list is empty`() {
+        show { listError = FakeLinkFieldTypeRepository.noConnection() }
+
+        text(NO_CONNECTION).assertIsDisplayed()
+        button("Add link type").performClick()
+        composeTestRule.waitForIdle()
+
+        text(NO_CONNECTION).assertExists()
+        text("No link types yet").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Retry refused with a client error drops cached rows instead of making them editable`() {
+        val repository = show(signal) { offline = true }
+
+        repository.offline = false
+        repository.listError = FakeLinkFieldTypeRepository.clientError(403)
+        text("Retry").performClick()
+        composeTestRule.waitForIdle()
+
+        text("You don't have permission").assertIsDisplayed()
+        text("Signal").assertDoesNotExist()
+        button("Edit Signal").assertDoesNotExist()
+        button("Add link type").assertExists()
     }
 
     // --- Reorder ---------------------------------------------------------------------------------
@@ -544,6 +575,29 @@ class LinkTypesScreenTest {
     }
 
     @Test
+    fun `an action error stays visible while the list is scrolled`() {
+        val many = (0 until 30).map { linkType("t$it", name = "Type $it", position = it) }
+        composeTestRule.setContent {
+            MycorrhizalTheme {
+                LinkTypesScreenContent(
+                    uiState = LinkTypesUiState(
+                        types = many,
+                        error = FakeLinkFieldTypeRepository.noConnection()
+                    )
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        text(NO_CONNECTION).assertIsDisplayed()
+        composeTestRule.onNode(hasScrollAction())
+            .performScrollToNode(hasContentDescription("Delete Type 29"))
+        composeTestRule.waitForIdle()
+
+        text(NO_CONNECTION).assertIsDisplayed()
+    }
+
+    @Test
     fun `a failed delete keeps the row and shows an error`() {
         show(signal, pager) { writeError = FakeLinkFieldTypeRepository.noConnection() }
 
@@ -574,6 +628,47 @@ class LinkTypesScreenTest {
         composeTestRule.waitForIdle()
         assertNoDialog()
         assertEquals(0, repository.writeCount)
+    }
+
+    @Test
+    fun `the delete icon stays red while editable`() {
+        show(signal)
+
+        assertTrue(
+            "editable delete icon should paint in error colour",
+            redPixels("Delete Signal") > 0
+        )
+    }
+
+    @Test
+    fun `the disabled delete icon is not red`() {
+        show(signal) { offline = true }
+
+        assertEquals(
+            "offline delete icon should use the disabled colour",
+            0,
+            redPixels("Delete Signal")
+        )
+    }
+
+    private fun redPixels(description: String): Int {
+        val map = composeTestRule
+            .onNodeWithContentDescription(description, useUnmergedTree = true)
+            .captureToImage()
+            .toPixelMap()
+        var red = 0
+        for (y in 0 until map.height) {
+            for (x in 0 until map.width) {
+                val color = map[x, y]
+                if (color.alpha > 0.1f &&
+                    color.red > color.green + 0.15f &&
+                    color.red > color.blue + 0.15f
+                ) {
+                    red++
+                }
+            }
+        }
+        return red
     }
 
     @Test
