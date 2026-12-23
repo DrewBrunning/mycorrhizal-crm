@@ -29,11 +29,7 @@ export type RelationshipEdgeType =
   | 'related_to';
 
 export type RelationshipEdgeSource =
-  | 'user-confirmed'
-  | 'household-inferred'
-  | 'imported'
-  | 'ai-suggested'
-  | 'graph-inferred';
+  'user-confirmed' | 'household-inferred' | 'imported' | 'ai-suggested' | 'graph-inferred';
 export type RelationshipEdgeStatus = 'confirmed' | 'suggested';
 export type RelationshipEdgeSensitivity = 'normal' | 'private' | 'secret';
 

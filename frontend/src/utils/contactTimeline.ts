@@ -11,12 +11,7 @@ import type { ReminderCompletion } from '../api/reminders';
 // rules are unit-testable on their own.
 
 export type ContactTimelineItemType =
-  | 'note'
-  | 'activity'
-  | 'completion'
-  | 'life_event'
-  | 'external_activity'
-  | 'gift';
+  'note' | 'activity' | 'completion' | 'life_event' | 'external_activity' | 'gift';
 
 export interface ContactTimelineItem {
   type: ContactTimelineItemType;

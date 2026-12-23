@@ -68,8 +68,7 @@ interface MergeContactsDialogPairProps extends MergeContactsDialogBaseProps {
 }
 
 export type MergeContactsDialogProps =
-  | MergeContactsDialogSingleProps
-  | MergeContactsDialogPairProps;
+  MergeContactsDialogSingleProps | MergeContactsDialogPairProps;
 
 function contactName(c: Contact): string {
   return [c.firstname, c.lastname].filter(Boolean).join(' ').trim() || c.uid || '';

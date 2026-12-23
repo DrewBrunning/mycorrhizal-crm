@@ -159,7 +159,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `@types/geojson` | `7946.0.16` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `@types/parse-json` | `4.0.2` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `@types/prop-types` | `15.7.15` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
-| `@types/react` | `19.3.3` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
+| `@types/react` | `19.3.4` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `@types/react-dom` | `19.3.0` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `@types/react-transition-group` | `4.4.12` | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | `accessor-fn` | `1.5.3` | MIT | https://github.com/vasturiano/accessor-fn |
@@ -207,7 +207,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `hasown` | `2.0.4` | MIT | https://github.com/inspect-js/hasOwn |
 | `hoist-non-react-statics` | `3.3.2` | BSD-3-Clause | https://github.com/mridgway/hoist-non-react-statics |
 | `html-parse-stringify` | `4.0.1` | MIT | https://github.com/i18next/html-parse-stringify |
-| `i18next` | `27.2.11` | MIT | https://github.com/i18next/i18next |
+| `i18next` | `27.2.13` | MIT | https://github.com/i18next/i18next |
 | `i18next-browser-languagedetector` | `8.3.1` | MIT | https://github.com/i18next/i18next-browser-languageDetector |
 | `idb` | `7.1.1` | ISC | https://github.com/jakearchibald/idb |
 | `import-fresh` | `3.3.1` | MIT | https://github.com/sindresorhus/import-fresh |
@@ -226,7 +226,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `lines-and-columns` | `1.2.4` | MIT | https://github.com/eventualbuddha/lines-and-columns |
 | `lodash-es` | `4.18.1` | MIT | https://github.com/lodash/lodash |
 | `loose-envify` | `1.4.0` | MIT | https://github.com/zertosh/loose-envify |
-| `maplibre-gl` | `6.21.0` | BSD-3-Clause | https://github.com/maplibre/maplibre-gl-js |
+| `maplibre-gl` | `6.22.0` | BSD-3-Clause | https://github.com/maplibre/maplibre-gl-js |
 | `minimist` | `1.2.8` | MIT | https://github.com/minimistjs/minimist |
 | `ms` | `2.1.3` | MIT | https://github.com/vercel/ms |
 | `murmurhash-js` | `1.0.0` | MIT | https://github.com/mikolalysenko/murmurhash-js |
@@ -252,7 +252,7 @@ THIRD_PARTY_SOURCES.md, shipped in the container at
 | `react-is` | `16.13.1` | MIT | https://github.com/facebook/react |
 | `react-is` | `19.3.1` | MIT | https://github.com/react/react |
 | `react-kapsule` | `2.6.0` | MIT | https://github.com/vasturiano/react-kapsule |
-| `react-router` | `8.5.3` | MIT | https://github.com/remix-run/react-router |
+| `react-router` | `8.5.4` | MIT | https://github.com/remix-run/react-router |
 | `react-transition-group` | `4.4.5` | BSD-3-Clause | https://github.com/reactjs/react-transition-group |
 | `require-from-string` | `2.0.2` | MIT | https://github.com/floatdrop/require-from-string |
 | `resolve` | `1.22.12` | MIT | https://github.com/browserify/resolve |
