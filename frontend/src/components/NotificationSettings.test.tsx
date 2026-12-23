@@ -31,6 +31,14 @@ function mockFetchByUrl(handlers: Record<string, (init?: RequestInit) => unknown
   );
 }
 
+const emptyHealth = {
+  auto_disable_enabled: true,
+  failing_threshold: 3,
+  disable_threshold: 3,
+  email_bounce_handling: 'unavailable' as const,
+  channels: [],
+};
+
 const emptyConfig = {
   ntfy_url: '',
   ntfy_topic: '',
@@ -68,7 +76,10 @@ test('device-list failures show errors instead of claiming there are no devices'
     'fetch',
     vi.fn(async (url: string) => {
       if (String(url).includes('/notifications/config')) {
-        return { ok: true, json: async () => emptyConfig };
+        return { ok: true, json: async () => ({ ...emptyConfig, notify_push: true }) };
+      }
+      if (String(url).includes('/notifications/health')) {
+        return { ok: true, json: async () => emptyHealth };
       }
       throw new Error(`simulated outage: ${url}`);
     }),
@@ -82,6 +93,137 @@ test('device-list failures show errors instead of claiming there are no devices'
 
   expect(await screen.findByText('Could not load registered devices.')).toBeInTheDocument();
   expect(screen.getByText('Could not load mobile devices.')).toBeInTheDocument();
+  expect(screen.queryByText('No devices registered yet.')).not.toBeInTheDocument();
+  expect(screen.queryByText('No mobile devices registered yet.')).not.toBeInTheDocument();
+  // Unknown is not zero: a failed list must not disable the push test.
+  const testButtons = screen.getAllByRole('button', { name: 'Send test notification' });
+  expect(testButtons[testButtons.length - 1]).not.toBeDisabled();
+});
+
+test('device-list failures use the shared LoadError, keep the server message and retry in place', async () => {
+  let fail = true;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (String(url).includes('/notifications/config')) {
+        return { ok: true, json: async () => emptyConfig };
+      }
+      if (String(url).includes('/notifications/health')) {
+        return { ok: true, json: async () => emptyHealth };
+      }
+      if (fail) {
+        return {
+          ok: false,
+          status: 500,
+          statusText: 'Internal Server Error',
+          json: async () => ({
+            error: { code: 'INTERNAL_ERROR', message: 'Simulated outage' },
+            request_id: 'req-e2e-3893',
+          }),
+        };
+      }
+      if (String(url).includes('/notifications/push-subscriptions')) {
+        return { ok: true, json: async () => ({ subscriptions: [] }) };
+      }
+      if (String(url).includes('/notifications/devices')) {
+        return { ok: true, json: async () => ({ devices: [] }) };
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  expect(await screen.findAllByText("Couldn't load this data")).toHaveLength(2);
+  expect(screen.getAllByText(/Simulated outage.*req-e2e-3893/)).toHaveLength(2);
+  expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2);
+  expect(screen.queryByText('No devices registered yet.')).not.toBeInTheDocument();
+  expect(screen.queryByText('No mobile devices registered yet.')).not.toBeInTheDocument();
+
+  fail = false;
+  fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0]);
+  expect(await screen.findByText('No devices registered yet.')).toBeInTheDocument();
+  expect(screen.queryByText('No mobile devices registered yet.')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('No mobile devices registered yet.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  expect(screen.queryByText("Couldn't load this data")).not.toBeInTheDocument();
+});
+
+test('one failed device list leaves the other list intact', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (String(url).includes('/notifications/config')) {
+        return { ok: true, json: async () => emptyConfig };
+      }
+      if (String(url).includes('/notifications/health')) {
+        return { ok: true, json: async () => emptyHealth };
+      }
+      if (String(url).includes('/notifications/push-subscriptions')) {
+        return {
+          ok: true,
+          json: async () => ({
+            subscriptions: [
+              {
+                id: 7,
+                endpoint: 'https://push.example.com/x',
+                p256dh: 'k',
+                auth: 'a',
+                device_label: 'Chrome',
+                created_at: '2026-01-01T00:00:00Z',
+              },
+            ],
+          }),
+        };
+      }
+      if (String(url).includes('/notifications/devices')) {
+        throw new Error('simulated devices outage');
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }),
+  );
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  expect(await screen.findByText('Chrome')).toBeInTheDocument();
+  expect(await screen.findByText('Could not load mobile devices.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  expect(screen.queryByText('No devices registered yet.')).not.toBeInTheDocument();
+  expect(screen.queryByText('No mobile devices registered yet.')).not.toBeInTheDocument();
+});
+
+test('device lists do not claim to be empty while loading', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      if (String(url).includes('/notifications/config')) {
+        return Promise.resolve({ ok: true, json: async () => emptyConfig });
+      }
+      if (String(url).includes('/notifications/health')) {
+        return Promise.resolve({ ok: true, json: async () => emptyHealth });
+      }
+      return new Promise(() => {});
+    }),
+  );
+
+  render(
+    <SnackbarProvider>
+      <NotificationSettings />
+    </SnackbarProvider>,
+  );
+
+  expect(await screen.findByLabelText('ntfy server URL')).toBeInTheDocument();
   expect(screen.queryByText('No devices registered yet.')).not.toBeInTheDocument();
   expect(screen.queryByText('No mobile devices registered yet.')).not.toBeInTheDocument();
 });

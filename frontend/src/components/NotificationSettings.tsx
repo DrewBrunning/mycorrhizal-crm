@@ -42,6 +42,7 @@ import { browserSupportsPush, subscribeBrowserPush } from '../pushSubscription';
 import { formatDateTime as formatLocalDateTime } from '../timeFormat';
 import { getErrorMessageOr } from '../utils/errorHandler';
 import { notificationReasonLabel } from '../utils/notificationReason';
+import LoadError from './LoadError';
 import NotificationDeliveryHealth from './NotificationDeliveryHealth';
 
 // isPrivateAddressURL does a lightweight client-side check for the most
@@ -106,12 +107,14 @@ export default function NotificationSettings() {
 
   const [subscriptions, setSubscriptions] = useState<PushSubscription[]>([]);
   const [subsLoading, setSubsLoading] = useState(false);
-  const [subsLoadFailed, setSubsLoadFailed] = useState(false);
+  const [subsLoaded, setSubsLoaded] = useState(false);
+  const [subsError, setSubsError] = useState('');
   const [enablingPush, setEnablingPush] = useState(false);
 
   const [devices, setDevices] = useState<DeviceRegistration[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
-  const [devicesLoadFailed, setDevicesLoadFailed] = useState(false);
+  const [devicesLoaded, setDevicesLoaded] = useState(false);
+  const [devicesError, setDevicesError] = useState('');
 
   const loadConfig = useCallback(async () => {
     try {
@@ -136,31 +139,37 @@ export default function NotificationSettings() {
 
   const loadSubscriptions = useCallback(async () => {
     setSubsLoading(true);
-    setSubsLoadFailed(false);
+    setSubsLoaded(false);
+    setSubsError('');
     try {
       setSubscriptions(await getPushSubscriptions());
-    } catch {
+      setSubsLoaded(true);
+    } catch (err) {
       // Device list failure is non-fatal; the rest of the card still works,
       // but the list must not claim there are no devices.
-      setSubsLoadFailed(true);
+      setSubsError(getErrorMessageOr(err, t('notifications.settings.push.devicesLoadFailed')));
     } finally {
       setSubsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const loadDevices = useCallback(async () => {
     setDevicesLoading(true);
-    setDevicesLoadFailed(false);
+    setDevicesLoaded(false);
+    setDevicesError('');
     try {
       setDevices(await getDeviceRegistrations());
-    } catch {
+      setDevicesLoaded(true);
+    } catch (err) {
       // Mobile device list failure is non-fatal; the rest of the card still
       // works, but the list must not claim there are no devices.
-      setDevicesLoadFailed(true);
+      setDevicesError(
+        getErrorMessageOr(err, t('notifications.settings.push.mobileDevicesLoadFailed')),
+      );
     } finally {
       setDevicesLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadConfig();
@@ -301,6 +310,10 @@ export default function NotificationSettings() {
 
   const ntfyPrivate = isPrivateAddressURL(ntfyUrl);
   const gotifyPrivate = isPrivateAddressURL(gotifyUrl);
+  // Unknown is not zero: only disable the push test once both lists loaded
+  // successfully and are empty.
+  const noKnownPushDevices =
+    subsLoaded && devicesLoaded && subscriptions.length === 0 && devices.length === 0;
 
   return (
     <Card sx={{ mb: 2 }}>
@@ -564,24 +577,9 @@ export default function NotificationSettings() {
                   </Typography>
                   {subsLoading && <CircularProgress size={14} />}
                 </Box>
-                {subsLoadFailed && (
-                  <Alert severity="error" sx={{ py: 0 }}>
-                    {t('notifications.settings.push.devicesLoadFailed')}
-                  </Alert>
-                )}
-                {subscriptions.length === 0 ? (
-                  !subsLoadFailed && (
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        color: 'text.secondary',
-                        fontStyle: 'italic',
-                      }}
-                    >
-                      {t('notifications.settings.push.noDevices')}
-                    </Typography>
-                  )
-                ) : (
+                {subsError ? (
+                  <LoadError message={subsError} onRetry={() => void loadSubscriptions()} />
+                ) : subscriptions.length > 0 ? (
                   <List dense sx={{ py: 0 }}>
                     {subscriptions.map((sub) => (
                       <ListItem
@@ -613,7 +611,17 @@ export default function NotificationSettings() {
                       </ListItem>
                     ))}
                   </List>
-                )}
+                ) : subsLoaded ? (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: 'text.secondary',
+                      fontStyle: 'italic',
+                    }}
+                  >
+                    {t('notifications.settings.push.noDevices')}
+                  </Typography>
+                ) : null}
                 <Box sx={{ mt: 1 }}>
                   <Button
                     variant="outlined"
@@ -621,11 +629,7 @@ export default function NotificationSettings() {
                     startIcon={<PlayArrowIcon />}
                     onClick={() => void handleTest('push')}
                     aria-describedby={pushLabelId}
-                    disabled={
-                      testing === 'push' ||
-                      !notifyPush ||
-                      (subscriptions.length === 0 && devices.length === 0)
-                    }
+                    disabled={testing === 'push' || !notifyPush || noKnownPushDevices}
                   >
                     {testing === 'push'
                       ? t('notifications.settings.testing')
@@ -653,24 +657,9 @@ export default function NotificationSettings() {
                   </Typography>
                   {devicesLoading && <CircularProgress size={14} />}
                 </Box>
-                {devicesLoadFailed && (
-                  <Alert severity="error" sx={{ py: 0 }}>
-                    {t('notifications.settings.push.mobileDevicesLoadFailed')}
-                  </Alert>
-                )}
-                {devices.length === 0 ? (
-                  !devicesLoadFailed && (
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        color: 'text.secondary',
-                        fontStyle: 'italic',
-                      }}
-                    >
-                      {t('notifications.settings.push.noMobileDevices')}
-                    </Typography>
-                  )
-                ) : (
+                {devicesError ? (
+                  <LoadError message={devicesError} onRetry={() => void loadDevices()} />
+                ) : devices.length > 0 ? (
                   <List dense sx={{ py: 0 }}>
                     {devices.map((device) => (
                       <ListItem
@@ -703,7 +692,17 @@ export default function NotificationSettings() {
                       </ListItem>
                     ))}
                   </List>
-                )}
+                ) : devicesLoaded ? (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: 'text.secondary',
+                      fontStyle: 'italic',
+                    }}
+                  >
+                    {t('notifications.settings.push.noMobileDevices')}
+                  </Typography>
+                ) : null}
               </Box>
             </Box>
 
