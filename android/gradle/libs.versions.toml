@@ -68,7 +68,7 @@ sqlcipher = "4.18.0"
 # Issue #814 Phase 2: render the 2FA enrollment QR code. com.google.zxing:core
 # is a pure-Java encoder (QRCodeWriter) — no camera/MLKit/barcode scanning is
 # involved, only rendering the otpauth:// URI as a bitmap for the scanner app.
-zxing = "3.5.3"
+zxing = "3.5.4"
 # Issue #358: detekt is the Kotlin smell/correctness analyzer complementing
 # CodeQL (taint) + mobsfscan (manifest/intent/secret rules) for the Android
 # app. Applied to every module via the build-logic convention plugins.
