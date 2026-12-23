@@ -307,7 +307,7 @@ fun DashboardScreen(
 private enum class DashboardQuickAction { Closed, Menu, Capture }
 
 @Composable
-private fun DashboardQuickActionMenu(
+internal fun DashboardQuickActionMenu(
     onNewNote: () -> Unit,
     onLogInteraction: () -> Unit,
     onNewReminder: () -> Unit,
@@ -351,9 +351,11 @@ private fun DashboardQuickActionItem(label: String, icon: ImageVector, onClick: 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            // Inset from the sheet's edges, which would clip the sides of the ring.
+            .padding(horizontal = 8.dp)
             .focusRing()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -905,7 +907,10 @@ private fun OverdueRow(cadence: OverdueCadence, dateFormat: String, onClick: () 
     val name = cadence.contactName.ifBlank { stringResource(R.string.dashboard_unknown_contact) }
     val nextDue = DateFormat.formatTimestamp(cadence.health?.nextDue, dateFormat)
     AppCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
         borderColor = LocalWarningColors.current.foreground
     ) {
         Row(
@@ -966,7 +971,10 @@ private fun DataDecayRow(
     val name = overdue.contactName.ifBlank { stringResource(R.string.dashboard_unknown_contact) }
     val nextDue = DateFormat.formatTimestamp(overdue.health?.nextDue, dateFormat)
     AppCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
         borderColor = LocalWarningColors.current.foreground
     ) {
         Row(
@@ -1057,7 +1065,10 @@ private fun ReachOutRow(
         }
     }
     AppCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
         borderColor = MaterialTheme.colorScheme.primary
     ) {
         Row(
@@ -1106,7 +1117,10 @@ private fun ReachOutRow(
 private fun BirthdayRow(birthday: Birthday, dateFormat: String, onClick: () -> Unit) {
     val today = isBirthdayToday(birthday.birthday)
     AppCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
         borderColor = if (today) {
             MaterialTheme.colorScheme.tertiary
         } else {
@@ -1195,7 +1209,10 @@ private fun ReminderRow(
     val dateDescription = listOfNotNull(dateText, relative, reminder.remindAt)
         .joinToString(", ")
     AppCard(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
         borderColor = if (overdue) {
             LocalWarningColors.current.foreground
         } else {
@@ -1282,7 +1299,12 @@ private fun RandomContactRow(
         onAddActivity = onAddActivity,
         testTag = "dashboard-random-${contact.id}"
     ) {
-        AppCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing()) {
+        AppCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRing(MaterialTheme.shapes.medium)
+                .clickable(onClick = onClick)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1336,7 +1358,9 @@ private fun SwipeToAddActivityCard(
             offsetX.animateTo(target)
         }
     }
-    Box(modifier = Modifier.fillMaxWidth().clipToBounds()) {
+    // Clip only while the card is dragged: at rest the clip would cut off its focus ring.
+    val swipeClip = if (actionVisible) Modifier.clipToBounds() else Modifier
+    Box(modifier = Modifier.fillMaxWidth().then(swipeClip)) {
         if (actionVisible) {
             Box(
                 modifier = Modifier.matchParentSize(),
@@ -1449,7 +1473,12 @@ private fun FavoriteContactRow(
         onAddActivity = onAddActivity,
         testTag = "dashboard-favorite-${contact.id}"
     ) {
-        AppCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).focusRing()) {
+        AppCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRing(MaterialTheme.shapes.medium)
+                .clickable(onClick = onClick)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,

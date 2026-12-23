@@ -1,6 +1,7 @@
 package com.mycorrhizal.crm.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -114,6 +115,47 @@ class FocusRingTest {
         assertTrue(
             "expected ring pixels around ${bounds.width}px-wide button, found $pixels",
             pixels >= 2 * bounds.width.roundToInt()
+        )
+    }
+
+    @Test
+    fun `keyboard focus draws the ring on a clickable Text when focusRing comes first`() {
+        composeTestRule.setContent {
+            inputModeManager = LocalInputModeManager.current
+            MycorrhizalTheme(themeId = "mycorrhizal") {
+                Box(Modifier.background(MaterialTheme.colorScheme.background).padding(24.dp)) {
+                    Text("Save", Modifier.focusRing().clickable {}.padding(16.dp))
+                }
+            }
+        }
+        assertEquals("no ring before focus", 0, ringPixels("mycorrhizal"))
+        keyboardFocus()
+        val width = button().fetchSemanticsNode().boundsInRoot.width.roundToInt()
+        val pixels = ringPixels("mycorrhizal")
+        assertTrue("expected a ring around the text, found $pixels", pixels >= 2 * width)
+    }
+
+    @Test
+    fun `focusing a button inside a clickable card rings only the button`() {
+        composeTestRule.setContent {
+            inputModeManager = LocalInputModeManager.current
+            MycorrhizalTheme(themeId = "mycorrhizal") {
+                Box(Modifier.background(MaterialTheme.colorScheme.background).padding(24.dp)) {
+                    Box(Modifier.testTag(TARGET).focusRing().clickable {}.padding(24.dp)) {
+                        Button(onClick = {}, modifier = Modifier.focusRing()) { Text("Save") }
+                    }
+                }
+            }
+        }
+        keyboardFocus()
+        val card = composeTestRule.onNodeWithTag(TARGET).fetchSemanticsNode().boundsInRoot
+        val bandPx = with(composeTestRule.density) { BAND.toPx() }
+        val image = composeTestRule.onRoot().captureToImage()
+        assertTrue("the button has its ring", ringPixels("mycorrhizal") > 0)
+        assertEquals(
+            "the card around it has none",
+            0,
+            PixelProbe.countInBand(image, card, bandPx, ringColor("mycorrhizal"))
         )
     }
 

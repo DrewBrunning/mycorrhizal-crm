@@ -584,12 +584,13 @@ private fun LoginServerRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
+            // Before clip, which would cut the ring off, and before clickable, or it never draws.
+            .focusRing(shape)
             .clip(shape)
             .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape)
             .testTag("login_server_row")
             .semantics(mergeDescendants = true) {}
             .clickable(role = Role.Button, onClick = onClick)
-            .focusRing(shape)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -810,6 +811,8 @@ private fun PickerOptionRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
+            // Before clip, which would cut the ring off, and before clickable, or it never draws.
+            .focusRing(shape)
             .clip(shape)
             .testTag(testTag)
             .then(
@@ -820,7 +823,6 @@ private fun PickerOptionRow(
                 }
             )
             .clickable(role = Role.Button, onClick = onClick)
-            .focusRing(shape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
