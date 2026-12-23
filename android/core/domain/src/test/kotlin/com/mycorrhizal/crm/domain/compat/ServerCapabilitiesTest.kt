@@ -162,6 +162,18 @@ class ServerCapabilitiesTest {
     }
 
     @Test
+    fun `TC9 the birthday filter is floored at 1_9_0`() {
+        // Issue #3899: GET and PUT /users/me/birthday-filter first shipped in v1.9.0 (#3441).
+        val feature = ServerFeature.BIRTHDAY_FILTER
+        assertEquals(v(1, 9, 0), feature.minServerVersion)
+        assertFalse(ServerCapabilities.isSupported(v(1, 8, 0), feature))
+        assertFalse(ServerCapabilities.isSupported(v(1, 8, 99), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 9, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 10, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(null, feature))
+    }
+
+    @Test
     fun `household address apply is floored at 1_10_0`() {
         // POST /households/{id}/apply-address first ships in v1.10.0 (#3851, #3853).
         val feature = ServerFeature.HOUSEHOLD_ADDRESS_APPLY
