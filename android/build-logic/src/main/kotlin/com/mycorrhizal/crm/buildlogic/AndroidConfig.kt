@@ -43,6 +43,9 @@ internal object AndroidConfig {
     // platform APIs the real app compiles/targets against, not what SDK the
     // test JVM emulates.
     const val COMPILE_SDK = 37
+    // Coil 3.7.0 (bumped in #4001) requires compileSdk 37.1+; its AAR
+    // metadata fails the build when the app compiles against 37.0.
+    const val COMPILE_SDK_MINOR = 1
 
     // COMPAT-01 (issue #472): 26 (Android 8.0 Oreo) because
     // MycorrhizalApplication/MycorrhizalApp create NotificationChannels, an
@@ -70,6 +73,7 @@ internal fun Project.configureAndroidCommon(
 ) {
     extension.apply {
         compileSdk = AndroidConfig.COMPILE_SDK
+        compileSdkMinor = AndroidConfig.COMPILE_SDK_MINOR
         defaultConfig.minSdk = AndroidConfig.MIN_SDK
         // Bytecode stays at 17 although CI builds on JDK 25: F-Droid's build
         // server compiles the FOSS flavor with its own (Debian) JDK, 17 today,

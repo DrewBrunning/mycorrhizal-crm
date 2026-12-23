@@ -189,17 +189,18 @@ FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c60
 # in the single exact-pin list (tracked by alpine-pin-bump.sh again) and the
 # per-architecture case is gone. The stale aarch64 r32 pin had broken the
 # multi-arch build-candidate in the release dry-run rehearsal (#3916).
+# 2026-12-23 (alpine-pin-bump, automated): shadow 4.20.4-r0 -> 4.20.5-r0, libc6-compat 1.1.0-r4 -> 1.1.0-r5, busybox 1.37.0-r35 -> 1.38.0-r13. Alpine pruned the old version from the index on every published platform.
 RUN apk add --no-cache \
     ca-certificates=20261020-r0 \
     tzdata=2026f-r0 \
     nginx=1.30.9-r0 \
     supervisor=4.3.0-r1 \
-    shadow=4.20.4-r0 \
-    libc6-compat=1.1.0-r4 \
+    shadow=4.20.5-r0 \
+    libc6-compat=1.1.0-r5 \
     libssl3=3.5.10-r0 \
     libcrypto3=3.5.10-r0 \
     zlib=1.4-r0 \
-    busybox=1.37.0-r35 \
+    busybox=1.38.0-r13 \
     && rm -f /var/log/apk.log \
     && find / -xdev -type f \( -perm -4000 -o -perm -2000 \) -exec chmod a-s {} +
 
