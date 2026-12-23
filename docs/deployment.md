@@ -104,7 +104,7 @@ host with a different name, or a switch from an IP address to a domain:
   database but no browser will offer them for the new RP ID. Changing only the scheme or port
   keeps the RP ID, but the new origin must still equal `FRONTEND_URL` exactly.
 - A user who has TOTP or recovery codes keeps signing in with those, then removes the dead passkeys
-  and enrolls new ones under the new name (Settings → Passkeys).
+  and enrolls new ones under the new name (Settings → Account → Passkeys).
 - A **passkey-only** user (no TOTP) must sign in with a single-use **recovery code**. If none are
   left, an admin clears their second factor with `POST /api/v1/admin/users/:id/reset-2fa`
   (the "Reset 2FA" action on the admin Users page), after which they re-enroll.
@@ -210,7 +210,7 @@ for the isolation guarantee, the per-user vs per-instance split, the registratio
 behaviour, and exactly what an admin can and cannot see.
 
 **If more than one person will use the instance, set `DISABLE_REGISTRATION=true`** and
-create each account yourself from the admin panel (Settings → Admin). The first account
+create each account yourself from the admin panel (Settings → Administration). The first account
 registered on a fresh instance is automatically an admin. Open self-service registration
 is fine for a single-user instance and for a small group you fully trust; it is not the
 setting the abuse controls are tuned for.
@@ -656,7 +656,7 @@ drill: a stopped backup cron goes stale even while the drill keeps passing. The 
 snapshot deliberately does *not* count as a routine backup.
 
 Either job logs and fires a webhook (`db.integrity_check_failed` / `db.restore_drill_failed`, see
-Settings → Webhooks) on failure, so "test restores regularly" above is now something the app does
+Settings → Integrations → Webhooks) on failure, so "test restores regularly" above is now something the app does
 for you rather than a manual chore.
 
 Since issue #428 these failures also flow through **alerting on state transitions**: a scheduled

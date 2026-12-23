@@ -190,7 +190,7 @@ reinstalling.
 ## Notifications
 
 Reminders can be delivered through four channels. Email is configured server-side; the other three
-are configured per user, in the app under **Settings → Notifications**, because each user has their
+are configured per user, in the app under **Settings → Tracking & notifications**, because each user has their
 own topic, token and devices.
 
 | Channel | Configured | What you need |

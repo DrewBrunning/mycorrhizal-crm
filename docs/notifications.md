@@ -6,7 +6,7 @@ nav_order: 7
 
 # Notifications
 
-Reminders can reach you through four channels. Email is configured on the server; ntfy, Gotify and browser push are configured per user, under **Settings → Notifications**, because each user has their own topic, token and devices. For who owns what when a channel breaks, how to recognize a failure, and how to diagnose it, see [Integrations: ownership, diagnostics, and what breaks](integration-ownership.html).
+Reminders can reach you through four channels. Email is configured on the server; ntfy, Gotify and browser push are configured per user, under **Settings → Tracking & notifications**, because each user has their own topic, token and devices. For who owns what when a channel breaks, how to recognize a failure, and how to diagnose it, see [Integrations: ownership, diagnostics, and what breaks](integration-ownership.html).
 
 | Channel | Configured where | What you need |
 |---|---|---|
@@ -49,7 +49,7 @@ Because the key is derived from `JWT_SECRET_KEY`, changing that variable invalid
 
 ## Browser push
 
-Open **Settings → Notifications**, turn on **Send reminders via browser push**, and click **Enable browser notifications**. Your browser asks for notification permission, and the browser is added to the registered device list. Repeat on each device you want notified; remove a device from the same list.
+Open **Settings → Tracking & notifications**, turn on **Send reminders via browser push**, and click **Enable browser notifications**. Your browser asks for notification permission, and the browser is added to the registered device list. Repeat on each device you want notified; remove a device from the same list.
 
 **This requires HTTPS.** Push notifications are delivered to a service worker, and browsers refuse to register a service worker on a plain-HTTP origin. `localhost` is exempt, so local testing works, but a LAN deployment reached over `http://` cannot register a device. The other three channels have no such requirement.
 
@@ -81,7 +81,7 @@ The relay receives the device token and reminder title/body/data, so point it on
 
 ## Delivery health
 
-**Settings → Notifications → Delivery health** (web and Android) shows, for every channel you have set up and for each browser or mobile push device, whether reminders are actually arriving: the last successful delivery, the last failure, how many daily runs in a row have failed, and why.
+**Settings → Tracking & notifications → Delivery health** (web and Android) shows, for every channel you have set up and for each browser or mobile push device, whether reminders are actually arriving: the last successful delivery, the last failure, how many daily runs in a row have failed, and why.
 
 - **Working** — the last delivery went out, or fewer than three runs in a row have failed.
 - **Failing** — three or more daily runs in a row failed. The reason is one of: the service rejected the credentials, the address no longer exists, the service is rate limiting or erroring, the request was rejected, the service could not be reached, the address is blocked by the server's outbound policy, or the channel is not fully configured. One run counts once however many reminders it carried, and one success resets the count.
@@ -122,4 +122,4 @@ The same setting also governs outgoing webhooks and the operator-configured APNs
 - **Email only.** Confirm your account has an email address, and that the reminder has **Send email notification** ticked. Reminders do not email by default.
 - **ntfy or Gotify only.** Use **Send test notification** — it shows the translated reason class. A private-address target with `WEBHOOK_BLOCK_PRIVATE_URLS=true` is the common one (shown as blocked by the server's outbound policy).
 - **Browser push only.** Confirm the site is served over HTTPS, that the browser's notification permission is granted, and that the device still appears in the registered list.
-- **Birthdays specifically.** Only email carries birthdays. The other channels send reminders only. Also check **Settings → Birthday reminders**: a contact left out by the [birthday filter](settings.html#birthday-reminders-birthday-filter) is not in the email or the `birthday.occurred` webhook.
+- **Birthdays specifically.** Only email carries birthdays. The other channels send reminders only. Also check **Settings → Tracking & notifications → Birthday reminders**: a contact left out by the [birthday filter](settings.html#birthday-reminders-birthday-filter) is not in the email or the `birthday.occurred` webhook.

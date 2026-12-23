@@ -1,0 +1,1 @@
+- **Settings is organised into the same groups as Android** ([#3877](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3877)): web Settings is a hub for Account, Appearance, Privacy & security, Contacts & fields, Tracking & notifications, Integrations, Administration and About; Sharing, Organisations, Audit log and Data are top-level sidebar entries.
