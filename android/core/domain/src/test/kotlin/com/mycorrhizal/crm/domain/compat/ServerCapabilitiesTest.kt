@@ -186,6 +186,18 @@ class ServerCapabilitiesTest {
     }
 
     @Test
+    fun `TC11 private feeds are floored at 1_3_0`() {
+        // Issue #3902: the /feeds routes first shipped in v1.3.0 (ADR 0030).
+        val feature = ServerFeature.FEEDS
+        assertEquals(v(1, 3, 0), feature.minServerVersion)
+        assertFalse(ServerCapabilities.isSupported(v(1, 2, 0), feature))
+        assertFalse(ServerCapabilities.isSupported(v(1, 2, 99), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 3, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(v(1, 10, 0), feature))
+        assertTrue(ServerCapabilities.isSupported(null, feature))
+    }
+
+    @Test
     fun `household address apply is floored at 1_10_0`() {
         // POST /households/{id}/apply-address first ships in v1.10.0 (#3851, #3853).
         val feature = ServerFeature.HOUSEHOLD_ADDRESS_APPLY

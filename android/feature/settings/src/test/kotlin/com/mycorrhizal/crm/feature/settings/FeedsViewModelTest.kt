@@ -1,0 +1,547 @@
+package com.mycorrhizal.crm.feature.settings
+
+import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.TOKEN
+import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.ada
+import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.address
+import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.news
+import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.noConnection
+import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.serverError
+import com.mycorrhizal.crm.feature.settings.FakeFeedServer.Companion.weekly
+import com.mycorrhizal.crm.model.network.Feed
+import com.mycorrhizal.crm.model.network.FeedInput
+import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.testing.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/** Issue #3902: Settings > Integrations > Feeds. TC numbers are the ticket's. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class FeedsViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private fun test(body: suspend TestScope.() -> Unit) =
+        runTest(mainDispatcherRule.testDispatcher) { body() }
+
+    /** A view model whose first load has finished, unless the list is gated. */
+    private fun TestScope.loaded(server: FakeFeedServer): FeedsViewModel =
+        server.viewModel().also { advanceUntilIdle() }
+
+    /** Runs [action] and everything it starts. */
+    private fun TestScope.run(vm: FeedsViewModel, action: FeedsViewModel.() -> Unit) {
+        vm.action()
+        advanceUntilIdle()
+    }
+
+    private val FeedsViewModel.state get() = uiState.value
+
+    private val createWeekly: FeedsViewModel.() -> Unit = { create("Weekly", "headlines") }
+
+    /** The only place an address may be is [FeedsUiState.revealedUrl]. */
+    private fun assertAddressOnlyIn(state: FeedsUiState, revealed: String?) {
+        assertEquals(revealed, state.revealedUrl)
+        assertFalse(
+            "an address is somewhere else in the state",
+            TOKEN in state.copy(revealedUrl = null).toString()
+        )
+    }
+
+    // --- Loading ---------------------------------------------------------------------------------
+
+    @Test
+    fun `opening the screen lists the feeds and is loading until they arrive`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeFeedServer(weekly, ada).apply { listGate = gate }
+        val vm = loaded(server)
+
+        assertTrue(vm.state.isLoading)
+        assertNull(vm.state.loadError)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(vm.state.isLoading)
+        assertEquals(listOf(weekly, ada), vm.state.feeds)
+        assertNull(vm.state.loadError)
+        assertNull(vm.state.error)
+        assertNull(vm.state.revokedAllCount)
+        assertAddressOnlyIn(vm.state, null)
+        assertEquals("opening only reads", listOf("list"), server.calls)
+    }
+
+    @Test
+    fun `an empty account is not an error`() = test {
+        val vm = loaded(FakeFeedServer())
+
+        assertEquals(emptyList<Feed>(), vm.state.feeds)
+        assertFalse(vm.state.isLoading)
+        assertNull(vm.state.loadError)
+    }
+
+    @Test
+    fun `a failed load is an error, and retrying shows the feeds`() = test {
+        listOf(serverError(), noConnection()).forEach { failure ->
+            val server = FakeFeedServer(weekly).apply { listError = failure }
+            val vm = loaded(server)
+            assertSame(failure, vm.state.loadError)
+            assertFalse(vm.state.isLoading)
+
+            server.listError = null
+            run(vm) { load() }
+
+            assertNull(vm.state.loadError)
+            assertEquals(listOf(weekly), vm.state.feeds)
+        }
+    }
+
+    // --- Creating --------------------------------------------------------------------------------
+
+    @Test
+    fun `TC3 creating a feed sends it once, shows its address and lists it`() = test {
+        val server = FakeFeedServer(ada)
+        val vm = loaded(server)
+
+        run(vm, createWeekly)
+
+        assertEquals(
+            listOf(
+                FeedInput(
+                    name = "Weekly",
+                    kind = "aggregate",
+                    entityId = null,
+                    detail = "headlines"
+                )
+            ),
+            server.creates
+        )
+        assertAddressOnlyIn(vm.state, address(1))
+        assertEquals(listOf("new-1", "f-ada"), vm.state.feeds.map { it.id })
+        assertEquals("Weekly", vm.state.feeds.first().name)
+        assertNull(vm.state.error)
+        assertFalse(vm.state.isSaving)
+    }
+
+    @Test
+    fun `a full feed is sent as full, and the name without the spaces around it`() = test {
+        val server = FakeFeedServer()
+        val vm = loaded(server)
+
+        run(vm) { create("  My  week ", "full") }
+
+        val sent = server.creates.single()
+        assertEquals("My  week", sent.name)
+        assertEquals("full", sent.detail)
+        assertEquals("aggregate", sent.kind)
+        assertEquals("full", vm.state.feeds.single().detail)
+    }
+
+    @Test
+    fun `tapping Create again before the answer makes only one feed`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeFeedServer().apply { createGate = gate }
+        val vm = loaded(server)
+
+        run(vm, createWeekly)
+        assertTrue(vm.state.isSaving)
+        assertAddressOnlyIn(vm.state, null)
+        run(vm, createWeekly)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, server.count("create"))
+        assertEquals(address(1), vm.state.revealedUrl)
+        assertFalse(vm.state.isSaving)
+    }
+
+    @Test
+    fun `a failed create shows the error and no address, and can be tried again`() = test {
+        listOf(serverError(), noConnection()).forEach { failure ->
+            val server = FakeFeedServer(ada).apply { createError = failure }
+            val vm = loaded(server)
+
+            run(vm, createWeekly)
+
+            assertSame(failure, vm.state.error)
+            assertAddressOnlyIn(vm.state, null)
+            assertEquals(listOf(ada), vm.state.feeds)
+            assertFalse(vm.state.isSaving)
+
+            server.createError = null
+            run(vm, createWeekly)
+
+            assertNull(vm.state.error)
+            assertEquals(address(1), vm.state.revealedUrl)
+        }
+    }
+
+    // --- The address is shown once ---------------------------------------------------------------
+
+    @Test
+    fun `TC4 a closed address does not come back on refresh or on reopening the screen`() = test {
+        val server = FakeFeedServer()
+        val vm = loaded(server)
+        run(vm, createWeekly)
+
+        run(vm) { dismissRevealedUrl() }
+        assertAddressOnlyIn(vm.state, null)
+        assertEquals("the feed is still there", 1, vm.state.feeds.size)
+
+        run(vm) { load() }
+        assertAddressOnlyIn(vm.state, null)
+
+        val reopened = loaded(server)
+        assertEquals(listOf("new-1"), reopened.state.feeds.map { it.id })
+        assertAddressOnlyIn(reopened.state, null)
+    }
+
+    @Test
+    fun `an address that is still on screen survives a refresh, failed or not`() = test {
+        val server = FakeFeedServer()
+        val vm = loaded(server)
+        run(vm, createWeekly)
+
+        run(vm) { load() }
+        assertAddressOnlyIn(vm.state, address(1))
+
+        server.listError = noConnection()
+        run(vm) { load() }
+        assertAddressOnlyIn(vm.state, address(1))
+    }
+
+    @Test
+    fun `each new feed shows its own address`() = test {
+        val vm = loaded(FakeFeedServer())
+
+        (1..2).forEach { number ->
+            run(vm) { create("Feed $number", "headlines") }
+            assertAddressOnlyIn(vm.state, address(number))
+            run(vm) { dismissRevealedUrl() }
+        }
+    }
+
+    // --- Rotating --------------------------------------------------------------------------------
+
+    @Test
+    fun `TC5 rotating shows a new address once and keeps one row, with its new id`() = test {
+        val server = FakeFeedServer(weekly, news)
+        val vm = loaded(server)
+
+        run(vm) { rotate(weekly) }
+
+        assertEquals(1, server.count("rotate f-weekly"))
+        assertAddressOnlyIn(vm.state, address(1))
+        assertEquals(
+            listOf("new-1" to "Weekly", "f-news" to "News"),
+            vm.state.feeds.map { it.id to it.name }
+        )
+
+        run(vm) { dismissRevealedUrl() }
+        run(vm) { load() }
+        assertAddressOnlyIn(vm.state, null)
+
+        // The row has to use the new id: the old one is a 404 now.
+        run(vm) { rotate(vm.state.feeds.first()) }
+        assertEquals(1, server.count("rotate new-1"))
+        assertNull(vm.state.error)
+        assertAddressOnlyIn(vm.state, address(2))
+        assertEquals(mapOf("new-2" to address(2)), server.working)
+    }
+
+    @Test
+    fun `tapping Rotate again before the answer rotates once`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeFeedServer(weekly).apply { rotateGate = gate }
+        val vm = loaded(server)
+
+        run(vm) { rotate(weekly) }
+        run(vm) { rotate(weekly) }
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, server.count("rotate f-weekly"))
+        assertNull(vm.state.error)
+        assertAddressOnlyIn(vm.state, address(1))
+        assertTrue("the address shown is dead", vm.state.revealedUrl in server.working.values)
+    }
+
+    @Test
+    fun `no address is lost when a second one is asked for before the first arrives`() = test {
+        val second = mapOf<String, FeedsViewModel.() -> Unit>(
+            "rotating another feed" to { rotate(news) },
+            "creating a feed" to createWeekly
+        )
+        second.forEach { (name, action) ->
+            val gate = CompletableDeferred<Unit>()
+            val server = FakeFeedServer(weekly, news).apply {
+                rotateGate = gate
+                createGate = gate
+            }
+            val vm = loaded(server)
+            run(vm) { rotate(weekly) }
+            run(vm, action)
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            // The second may be refused or wait; whatever the server gave out must be shown.
+            val shown = mutableListOf<String>()
+            while (vm.state.revealedUrl != null && shown.size < 3) {
+                shown += vm.state.revealedUrl!!
+                run(vm) { dismissRevealedUrl() }
+            }
+            assertEquals(name, server.issued, shown)
+            assertTrue(name, address(1) in shown)
+        }
+    }
+
+    @Test
+    fun `a failed rotation shows the error, no address, and keeps the row`() = test {
+        listOf(serverError(), noConnection()).forEach { failure ->
+            val server = FakeFeedServer(weekly).apply { rotateError = failure }
+            val vm = loaded(server)
+
+            run(vm) { rotate(weekly) }
+
+            assertSame(failure, vm.state.error)
+            assertAddressOnlyIn(vm.state, null)
+            assertEquals(listOf(weekly), vm.state.feeds)
+
+            server.rotateError = null
+            run(vm) { rotate(weekly) }
+
+            assertNull(vm.state.error)
+            assertEquals(address(1), vm.state.revealedUrl)
+        }
+    }
+
+    // --- Revoking --------------------------------------------------------------------------------
+
+    @Test
+    fun `TC6 revoking removes only that feed and shows no address`() = test {
+        val server = FakeFeedServer(weekly, ada, news)
+        val vm = loaded(server)
+
+        run(vm) { revoke(ada) }
+
+        assertEquals(1, server.count("revoke f-ada"))
+        assertEquals(listOf(weekly, news), vm.state.feeds)
+        assertNull(vm.state.error)
+        assertAddressOnlyIn(vm.state, null)
+    }
+
+    @Test
+    fun `tapping Revoke again before the answer revokes once`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeFeedServer(weekly).apply { revokeGate = gate }
+        val vm = loaded(server)
+
+        run(vm) { revoke(weekly) }
+        run(vm) { revoke(weekly) }
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, server.count("revoke f-weekly"))
+        assertNull(vm.state.error)
+        assertEquals(emptyList<Feed>(), vm.state.feeds)
+    }
+
+    @Test
+    fun `a failed revoke shows the error and keeps the row, since the address still works`() =
+        test {
+            val failure = noConnection()
+            val server = FakeFeedServer(weekly, news).apply { revokeError = failure }
+            val vm = loaded(server)
+
+            run(vm) { revoke(weekly) }
+
+            assertSame(failure, vm.state.error)
+            assertEquals(listOf(weekly, news), vm.state.feeds)
+
+            server.revokeError = null
+            run(vm) { revoke(weekly) }
+
+            assertNull(vm.state.error)
+            assertEquals(listOf(news), vm.state.feeds)
+        }
+
+    @Test
+    fun `revoking a feed that is already gone does not leave it without a word`() = test {
+        val server = FakeFeedServer(weekly, news)
+        val vm = loaded(server)
+        server.revokeElsewhere("f-weekly")
+
+        run(vm) { revoke(weekly) }
+
+        // Whether the 404 counts as done or as an error is open.
+        assertTrue(vm.state.error != null || vm.state.feeds == listOf(news))
+        run(vm) { load() }
+        assertEquals(listOf(news), vm.state.feeds)
+    }
+
+    @Test
+    fun `rotating a feed that is already gone is an error without an address`() = test {
+        val server = FakeFeedServer(weekly, news)
+        val vm = loaded(server)
+        server.revokeElsewhere("f-weekly")
+
+        run(vm) { rotate(weekly) }
+
+        assertEquals(404, (vm.state.error as ApiError.Client).code)
+        assertAddressOnlyIn(vm.state, null)
+        assertEquals(emptyList<String>(), server.issued)
+    }
+
+    @Test
+    fun `TC7 revoking all empties the list and reports the count`() = test {
+        val server = FakeFeedServer(weekly, ada, news)
+        val vm = loaded(server)
+
+        run(vm) { revokeAll() }
+
+        assertEquals(1, server.count("revokeAll"))
+        assertEquals(emptyList<Feed>(), vm.state.feeds)
+        assertEquals(3, vm.state.revokedAllCount)
+        assertNull(vm.state.error)
+    }
+
+    @Test
+    fun `the count is the server's, not the number of rows that were shown`() = test {
+        listOf(0, 5).forEach { count ->
+            val vm = loaded(FakeFeedServer(weekly).apply { revokedCount = count })
+
+            run(vm) { revokeAll() }
+
+            assertEquals(count, vm.state.revokedAllCount)
+        }
+    }
+
+    @Test
+    fun `tapping Revoke all again before the answer sends it once`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeFeedServer(weekly, news).apply { revokeAllGate = gate }
+        val vm = loaded(server)
+
+        run(vm) { revokeAll() }
+        run(vm) { revokeAll() }
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, server.count("revokeAll"))
+        assertEquals("the second answer would say 0", 2, vm.state.revokedAllCount)
+    }
+
+    @Test
+    fun `a failed revoke all shows the error, no count, and keeps the feeds`() = test {
+        val failure = serverError()
+        val vm = loaded(FakeFeedServer(weekly, news).apply { revokeAllError = failure })
+
+        run(vm) { revokeAll() }
+
+        assertSame(failure, vm.state.error)
+        assertNull(vm.state.revokedAllCount)
+        assertEquals(listOf(weekly, news), vm.state.feeds)
+    }
+
+    // --- Feeds of one contact --------------------------------------------------------------------
+
+    @Test
+    fun `TC8 a contact feed from the web is listed and can be rotated and revoked`() = test {
+        val server = FakeFeedServer(ada)
+        val vm = loaded(server)
+        assertEquals(listOf(ada), vm.state.feeds)
+
+        run(vm) { rotate(ada) }
+
+        val rotated = vm.state.feeds.single()
+        assertEquals(
+            listOf("new-1", "contact", ada.entityId, "full"),
+            listOf(rotated.id, rotated.kind, rotated.entityId, rotated.detail)
+        )
+        assertAddressOnlyIn(vm.state, address(1))
+
+        run(vm) { dismissRevealedUrl() }
+        run(vm) { revoke(rotated) }
+
+        assertEquals(emptyList<Feed>(), vm.state.feeds)
+        assertEquals(emptyMap<String, String>(), server.working)
+    }
+
+    // --- The list after a change -----------------------------------------------------------------
+
+    @Test
+    fun `a change shows in the list even when reading the list again fails`() = test {
+        data class Case(val ids: List<String>, val url: String?, val act: FeedsViewModel.() -> Unit)
+        listOf(
+            Case(listOf("new-1", "f-weekly", "f-news"), address(1), createWeekly),
+            // The old id would leave a working address that this row can no longer revoke.
+            Case(listOf("new-1", "f-news"), address(1)) { rotate(weekly) },
+            Case(listOf("f-news"), null) { revoke(weekly) },
+            Case(emptyList(), null) { revokeAll() }
+        ).forEach { case ->
+            val server = FakeFeedServer(weekly, news)
+            val vm = loaded(server)
+            server.listError = noConnection()
+
+            run(vm, case.act)
+
+            assertEquals(case.ids.toSet(), vm.state.feeds.map { it.id }.toSet())
+            assertEquals(case.ids.size, vm.state.feeds.size)
+            assertAddressOnlyIn(vm.state, case.url)
+        }
+    }
+
+    @Test
+    fun `a list that was asked for before a rotation does not bring the old row back`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeFeedServer(weekly)
+        val vm = loaded(server)
+        server.listGate = gate
+        run(vm) { load() }
+        server.listGate = null
+
+        run(vm) { rotate(weekly) }
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("new-1"), vm.state.feeds.map { it.id })
+        assertAddressOnlyIn(vm.state, address(1))
+        assertFalse(vm.state.isLoading)
+    }
+
+    @Test
+    fun `TC10 no state on the way ever holds an address outside the dialog`() = test {
+        val server = FakeFeedServer(weekly, ada)
+        val vm = loaded(server)
+        val states = mutableListOf<FeedsUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect { states += it }
+        }
+
+        run(vm, createWeekly)
+        run(vm) { dismissRevealedUrl() }
+        run(vm) { rotate(weekly) }
+        run(vm) { dismissRevealedUrl() }
+        server.rotateError = serverError()
+        run(vm) { rotate(ada) }
+        run(vm) { revoke(ada) }
+        run(vm) { revokeAll() }
+
+        assertEquals(
+            listOf(address(1), address(2)),
+            states.mapNotNull { it.revealedUrl }.distinct()
+        )
+        states.forEach { assertAddressOnlyIn(it, it.revealedUrl) }
+    }
+}
