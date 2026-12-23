@@ -29,7 +29,16 @@ private val RING_OUTSET = 2.dp
  * focus as a ~1.2:1 state layer. Draws a `focusRingWidth` stroke in
  * [LocalFocusRingColor] just outside the element (a 2dp outset), only while it has
  * focus AND the last input was a key event. The input mode is read at draw time, so
- * a tap (or any return to touch) removes the ring without a focus change.
+ * a tap (or any return to touch) removes the ring without a focus change. A focused
+ * child does not count: a button inside a clickable card rings only the button.
+ *
+ * Order matters. Chain it BEFORE the modifier that makes the element focusable
+ * (`clickable`, `combinedClickable`, `selectable`, `toggleable`, `focusable`): a focus
+ * observer only sees focus targets that follow it, so `clickable {}.focusRing()` never
+ * draws. Chain it before the element's own `clip` too, which would cut the ring off:
+ * `Modifier.focusRing(shape).clip(shape).clickable {}`. A clipping parent needs room for
+ * the outset plus the ring width. `FocusRingCoverageTest` checks the focus-target order.
+ *
  * Chain it inline on the call: `FocusRingCoverageTest` scans for `.focusRing(`.
  */
 fun Modifier.focusRing(
@@ -60,8 +69,8 @@ private class FocusRingNode(var shape: Shape) :
     private var focused = false
 
     override fun onFocusEvent(focusState: FocusState) {
-        if (focused != focusState.hasFocus) {
-            focused = focusState.hasFocus
+        if (focused != focusState.isFocused) {
+            focused = focusState.isFocused
             invalidateDraw()
         }
     }

@@ -282,11 +282,11 @@ private fun CallRow(call: McpCallItem, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = TouchTarget)
+            .focusRing()
             .clickable(
                 onClickLabel = stringResource(R.string.assistant_activity_view),
                 onClick = onClick
             )
-            .focusRing()
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(vertical = 8.dp)
     ) {

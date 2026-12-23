@@ -1,0 +1,1 @@
+- **Keyboard focus ring on Android cards and rows** ([#3108](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3108)): dashboard cards and quick actions, reminders, occasion lists, assistant activity, household address options and the login server picker now show the ring when focused with a keyboard or D-pad.

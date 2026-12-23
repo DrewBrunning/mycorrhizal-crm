@@ -322,7 +322,8 @@ fun ReminderListItem(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clickable(onClick = onClick).focusRing(),
+            .focusRing(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick),
         // #200: the light amber fails 3:1 as a border; the darkened
         // non-text token (4.09:1 on the parchment card) replaces it.
         borderColor = if (overdue) {

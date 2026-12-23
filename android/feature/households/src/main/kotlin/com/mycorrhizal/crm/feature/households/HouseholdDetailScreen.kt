@@ -699,14 +699,14 @@ internal fun HouseholdAddressApplyDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
+                                .focusRing()
                                 .toggleable(
                                     value = state.acknowledgeSensitive,
                                     enabled = !state.applying,
                                     role = Role.Checkbox,
                                     onValueChange = onAcknowledgeChange
                                 )
-                                .testTag("household-apply-sensitive-ack")
-                                .focusRing(),
+                                .testTag("household-apply-sensitive-ack"),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
@@ -822,14 +822,14 @@ private fun HouseholdApplyModeRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
+            .focusRing()
             .selectable(
                 selected = selected,
                 enabled = enabled,
                 role = Role.RadioButton,
                 onClick = onSelect
             )
-            .testTag("household-apply-mode-$mode")
-            .focusRing(),
+            .testTag("household-apply-mode-$mode"),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(
