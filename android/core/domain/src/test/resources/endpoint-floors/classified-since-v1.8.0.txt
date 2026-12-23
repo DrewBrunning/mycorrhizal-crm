@@ -66,3 +66,10 @@ PUT /link-field-types/{} | ALLOW route predates v1.8.0 (backend routes.go); only
 # v1.10.0 household address write-through (ADR 0051, #3853). The household detail action is hidden
 # below 1.10.0.
 POST /households/{}/apply-address | FEATURE HOUSEHOLD_ADDRESS_APPLY
+
+# Issue #3901: the contact-subscription CRUD/sync routes predate v1.8.0, so every supported server
+# already answers them; only the Android calls are new (no ServerFeature gate is needed).
+POST /contact-subscriptions | ALLOW exists since v1.0.0 (contact subscriptions predate the supported server floor)
+PUT /contact-subscriptions/{} | ALLOW exists since v1.0.0 (contact subscriptions predate the supported server floor)
+DELETE /contact-subscriptions/{} | ALLOW exists since v1.0.0 (contact subscriptions predate the supported server floor)
+POST /contact-subscriptions/{}/sync | ALLOW exists since v1.0.0 (contact subscriptions predate the supported server floor)

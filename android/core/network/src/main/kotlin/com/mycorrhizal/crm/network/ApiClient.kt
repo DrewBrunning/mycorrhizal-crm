@@ -87,7 +87,9 @@ import com.mycorrhizal.crm.model.network.ContactShare
 import com.mycorrhizal.crm.model.network.ContactShareInput
 import com.mycorrhizal.crm.model.network.ContactSharesPage
 import com.mycorrhizal.crm.model.network.ContactSubscription
+import com.mycorrhizal.crm.model.network.ContactSubscriptionInput
 import com.mycorrhizal.crm.model.network.ContactSubscriptionsResponse
+import com.mycorrhizal.crm.model.network.ContactSyncResult
 import com.mycorrhizal.crm.model.network.ContactTag
 import com.mycorrhizal.crm.model.network.ContactTagInput
 import com.mycorrhizal.crm.model.network.ContactTargetClosenessResponse
@@ -775,7 +777,7 @@ class ApiClient(
         if (code == null && assertionJson == null) {
             return executePostEmpty(
                 "$TWO_FACTOR_PATH/setup",
-                parse
+                mapper = parse
             )
         }
         val json = enrollmentProofBody(null, code, assertionJson)
@@ -1363,8 +1365,7 @@ class ApiClient(
 
     /**
      * GET /api/v1/contact-subscriptions — `{ contact_subscriptions: [...] }`,
-     * unwrapped here. Read-only on Android (issue #628 scope note 4): web has
-     * no create/edit/delete UI for these either.
+     * unwrapped here.
      */
     suspend fun listContactSubscriptions(): Result<List<ContactSubscription>> =
         executeGet("$PLACEHOLDER_ORIGIN$CONTACT_SUBSCRIPTIONS_PATH") { _, body ->
@@ -1372,6 +1373,34 @@ class ApiClient(
                 ContactSubscriptionsResponse::class.java
             ).fromJson(body)?.contactSubscriptions
         }
+
+    /** POST /api/v1/contact-subscriptions — 201; raw response, not wrapped. */
+    suspend fun createContactSubscription(
+        input: ContactSubscriptionInput
+    ): Result<ContactSubscription> = executePost(CONTACT_SUBSCRIPTIONS_PATH, input) { _, body ->
+        moshi.adapter(ContactSubscription::class.java).fromJson(body)
+    }
+
+    /** PUT /api/v1/contact-subscriptions/{id} — raw updated subscription. */
+    suspend fun updateContactSubscription(
+        id: Int,
+        input: ContactSubscriptionInput
+    ): Result<ContactSubscription> =
+        executePut("$PLACEHOLDER_ORIGIN$CONTACT_SUBSCRIPTIONS_PATH/$id", input) { _, body ->
+            moshi.adapter(ContactSubscription::class.java).fromJson(body)
+        }
+
+    /** DELETE /api/v1/contact-subscriptions/{id} — `{ message }`. Imported contacts are kept. */
+    suspend fun deleteContactSubscription(id: Int): Result<Unit> =
+        executeDelete("$PLACEHOLDER_ORIGIN$CONTACT_SUBSCRIPTIONS_PATH/$id")
+
+    /** POST /api/v1/contact-subscriptions/{id}/sync — triggers an immediate sync (120 s). */
+    suspend fun syncContactSubscription(id: Int): Result<ContactSyncResult> = executePostEmpty(
+        "$CONTACT_SUBSCRIPTIONS_PATH/$id/sync",
+        readTimeoutSeconds = CONTACT_SYNC_TIMEOUT_SECONDS
+    ) { _, body ->
+        moshi.adapter(ContactSyncResult::class.java).fromJson(body)
+    }
 
     // --- Issue #722: fully biometric login — device grants. The exchange is
     // public and rate-limited like /login; create/revoke are authenticated.
@@ -4668,13 +4697,14 @@ class ApiClient(
 
     private suspend fun <T> executePostEmpty(
         path: String,
+        readTimeoutSeconds: Long? = null,
         mapper: (okhttp3.Response, String) -> T?
     ): Result<T> {
         val request = Request.Builder()
             .url("$PLACEHOLDER_ORIGIN$path".toHttpUrl())
             .post(ByteArray(0).toRequestBody(null))
             .build()
-        return execute(request, mapper = mapper)
+        return execute(request, readTimeoutSeconds, mapper)
     }
 
     private suspend fun <T> executePut(
@@ -5052,6 +5082,9 @@ class ApiClient(
         private const val MCP_CALLS_PATH = "$API_V1/mcp-calls"
         private const val CALENDARS_PATH = "$API_V1/calendars"
         private const val CONTACT_SUBSCRIPTIONS_PATH = "$API_V1/contact-subscriptions"
+
+        /** A contact sync pulls the whole address book, so it gets a longer read timeout. */
+        private const val CONTACT_SYNC_TIMEOUT_SECONDS = 120L
         private const val DEVICE_GRANTS_PATH = "$API_V1/auth/device/grants"
         private const val DEVICE_SESSION_PATH = "$API_V1/auth/device/session"
         private const val SESSIONS_PATH = "$API_V1/sessions"

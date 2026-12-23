@@ -980,9 +980,32 @@
         <item quantity="other">Synchronisierung fehlgeschlagen (%1$d Mal)</item>
     </plurals>
 
-    <!-- Settings: contact (CardDAV) subscriptions — read-only health list (#628 scope note 4) -->
+    <!-- Settings: contact (CardDAV) subscriptions — issue #3901 (web parity: ContactSyncSettings) -->
     <string name="settings_contact_sync_title">Kontaktsynchronisierung</string>
-    <string name="settings_contact_sync_description">CardDAV-Adressbücher, die Kontakte mit diesem Konto synchronisieren. Diese in der Web-App hinzufügen oder bearbeiten.</string>
+    <string name="settings_contact_sync_description">Kontakte aus einem CardDAV-Adressbuch importieren. Synchronisierte Kontakte werden zu normalen, bearbeitbaren Kontakten; eine spätere Synchronisierung aktualisiert oder archiviert sie.</string>
+    <string name="settings_contact_sync_dialog_info">Geben Sie die direkte URL einer CardDAV-Adressbuch-Sammlung ein. Kontakte werden abgerufen; Änderungen auf dem Server überschreiben lokale Bearbeitungen in den Feldern, die der Server sendet. Die Synchronisierung läuft, wenn Sie sie hier auslösen.</string>
+    <string name="settings_contact_sync_add">Adressbuch hinzufügen</string>
+    <string name="settings_contact_sync_empty">Noch keine Adressbücher verbunden.</string>
+    <plurals name="settings_contact_sync_sync_success">
+        <item quantity="one">Synchronisierung abgeschlossen: %1$d erstellt, %2$d aktualisiert, %3$d archiviert, %4$d unverändert.</item>
+        <item quantity="other">Synchronisierung abgeschlossen: %1$d erstellt, %2$d aktualisiert, %3$d archiviert, %4$d unverändert.</item>
+    </plurals>
+    <string name="settings_contact_sync_sync_now">Jetzt synchronisieren</string>
+    <string name="settings_contact_sync_add_title">Adressbuch hinzufügen</string>
+    <string name="settings_contact_sync_edit_title">Adressbuch bearbeiten</string>
+    <string name="settings_contact_sync_name">Name</string>
+    <string name="settings_contact_sync_url">Adressbuch-URL</string>
+    <string name="settings_contact_sync_url_help">Die direkte CardDAV-Sammlungs-URL, z. B. https://cloud.example.com/remote.php/dav/addressbooks/users/benutzername/contacts/</string>
+    <string name="settings_contact_sync_insecure_url_warning">Dieses Adressbuch verwendet eine unverschlüsselte http://-URL, sodass Benutzername und Passwort im Klartext gesendet werden. Nur in einem vertrauenswürdigen Netzwerk verwenden.</string>
+    <string name="settings_contact_sync_username">Benutzername</string>
+    <string name="settings_contact_sync_password">Passwort</string>
+    <string name="settings_contact_sync_credentials_optional">Optional, nur für geschützte Adressbücher</string>
+    <string name="settings_contact_sync_password_keep">Leer lassen, um das gespeicherte Passwort zu behalten</string>
+    <string name="settings_contact_sync_auto_sync">In künftige automatische Synchronisierungen einbeziehen</string>
+    <string name="settings_contact_sync_delete_title">Adressbuch löschen?</string>
+    <string name="settings_contact_sync_delete_confirm">„%1$s“ entfernen? Bereits importierte Kontakte bleiben erhalten.</string>
+    <string name="settings_contact_sync_password_set">Passwort gesetzt</string>
+    <string name="settings_contact_sync_clear_password">Passwort löschen</string>
     <plurals name="settings_contact_sync_pending_conflicts">
         <item quantity="one">%1$d ungeprüfter Konflikt</item>
         <item quantity="other">%1$d ungeprüfte Konflikte</item>

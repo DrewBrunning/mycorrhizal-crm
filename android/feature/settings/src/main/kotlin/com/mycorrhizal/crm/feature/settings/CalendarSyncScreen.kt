@@ -84,7 +84,12 @@ fun CalendarSyncScreen(onBack: () -> Unit, viewModel: CalendarSyncViewModel = hi
         onSync = viewModel::sync,
         onSave = viewModel::save,
         onDelete = viewModel::delete,
-        onRefresh = viewModel::load
+        onRefresh = viewModel::load,
+        onOpenContactEditor = viewModel::openContactEditor,
+        onCloseContactEditor = viewModel::closeContactEditor,
+        onSaveContact = viewModel::saveContact,
+        onDeleteContact = viewModel::deleteContact,
+        onSyncContact = viewModel::syncContact
     )
 }
 
@@ -102,11 +107,17 @@ internal fun CalendarSyncContent(
     onSync: (CalendarSubscription) -> Unit,
     onSave: (CalendarSubscriptionInput, Int?) -> Unit,
     onDelete: (CalendarSubscription) -> Unit,
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    onOpenContactEditor: (ContactSubscription?) -> Unit = {},
+    onCloseContactEditor: () -> Unit = {},
+    onSaveContact: (ContactSubscriptionForm) -> Unit = {},
+    onDeleteContact: (ContactSubscription) -> Unit = {},
+    onSyncContact: (ContactSubscription) -> Unit = {}
 ) {
     var editorOpen by remember { mutableStateOf(false) }
     var editingCalendar by remember { mutableStateOf<CalendarSubscription?>(null) }
     var deletingCalendar by remember { mutableStateOf<CalendarSubscription?>(null) }
+    var deletingContact by remember { mutableStateOf<ContactSubscription?>(null) }
 
     Scaffold(
         topBar = {
@@ -153,16 +164,6 @@ internal fun CalendarSyncContent(
                 ) {
                     CircularProgressIndicator()
                 }
-            } else if (state.isEmpty) {
-                EmptyState(
-                    title = stringResource(R.string.settings_calendar_sync_empty),
-                    body = stringResource(R.string.settings_calendar_sync_description),
-                    actionLabel = stringResource(R.string.settings_calendar_sync_add),
-                    onAction = {
-                        editingCalendar = null
-                        editorOpen = true
-                    }
-                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -206,11 +207,13 @@ internal fun CalendarSyncContent(
                     }
                     if (state.calendars.isEmpty()) {
                         item {
-                            Text(
-                                text = stringResource(R.string.settings_calendar_sync_empty),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            EmptyState(
+                                title = stringResource(R.string.settings_calendar_sync_empty),
+                                actionLabel = stringResource(R.string.settings_calendar_sync_add),
+                                onAction = {
+                                    editingCalendar = null
+                                    editorOpen = true
+                                }
                             )
                         }
                     }
@@ -226,31 +229,73 @@ internal fun CalendarSyncContent(
                             onDelete = { deletingCalendar = calendar }
                         )
                     }
-                    if (state.contactSubscriptions.isNotEmpty()) {
-                        item { HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp)) }
-                        item {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    item { HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp)) }
+                    item {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = stringResource(R.string.settings_contact_sync_title),
-                                    style = MaterialTheme.typography.titleSmall
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                TextButton(
+                                    onClick = { onOpenContactEditor(null) },
+                                    modifier = Modifier.focusRing()
+                                ) {
+                                    Text(stringResource(R.string.settings_contact_sync_add))
+                                }
+                            }
+                            Text(
+                                text = stringResource(R.string.settings_contact_sync_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            state.lastContactSyncResult?.let { result ->
                                 Text(
-                                    text = stringResource(
-                                        R.string.settings_contact_sync_description
+                                    text = pluralStringResource(
+                                        R.plurals.settings_contact_sync_sync_success,
+                                        result.created,
+                                        result.created,
+                                        result.updated,
+                                        result.archived,
+                                        result.skipped
                                     ),
+                                    color = MaterialTheme.colorScheme.tertiary,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    modifier = Modifier.padding(top = 4.dp)
                                 )
                             }
                         }
-                        items(
-                            state.contactSubscriptions,
-                            key = { "contact-${it.id}" }
-                        ) { subscription ->
-                            ContactSubscriptionRow(subscription = subscription)
+                    }
+                    if (state.contactSubscriptions.isEmpty() &&
+                        !state.isLoading &&
+                        state.error == null
+                    ) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.settings_contact_sync_empty),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
                         }
+                    }
+                    items(
+                        state.contactSubscriptions,
+                        key = { "contact-${it.id}" }
+                    ) { subscription ->
+                        ContactSubscriptionRow(
+                            subscription = subscription,
+                            syncing = state.syncingContactIds.contains(subscription.id),
+                            onSync = { onSyncContact(subscription) },
+                            onEdit = { onOpenContactEditor(subscription) },
+                            onDelete = { deletingContact = subscription }
+                        )
                     }
                 }
             }
@@ -292,6 +337,25 @@ internal fun CalendarSyncContent(
                     Text(stringResource(R.string.settings_cancel))
                 }
             }
+        )
+    }
+
+    state.contactEditor?.let { editor ->
+        ContactSubscriptionEditorDialog(
+            editor = editor,
+            onConfirm = onSaveContact,
+            onDismiss = onCloseContactEditor
+        )
+    }
+
+    deletingContact?.let { contact ->
+        ContactSubscriptionDeleteDialog(
+            subscription = contact,
+            onConfirm = {
+                onDeleteContact(contact)
+                deletingContact = null
+            },
+            onDismiss = { deletingContact = null }
         )
     }
 }
@@ -393,59 +457,6 @@ internal fun CalendarSubscriptionRow(
 }
 
 /**
- * Read-only (issue #628 scope note 4: web has no create/edit/delete UI for
- * CardDAV contact subscriptions either, so wiring only the health list here
- * is deliberate, not a placeholder).
- */
-@Composable
-internal fun ContactSubscriptionRow(subscription: ContactSubscription) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(text = subscription.name, style = MaterialTheme.typography.bodyLarge)
-            if (!subscription.syncEnabled) {
-                Text(
-                    text = stringResource(R.string.settings_calendar_sync_disabled),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Text(
-            text = "${subscription.url} — ${lastSyncedLine(subscription.lastSyncedAt)}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        SyncHealthSection(
-            consecutiveFailures = subscription.consecutiveFailures,
-            incidentFirstFailureAt = subscription.incidentFirstFailureAt,
-            lastSuccessAt = subscription.lastSuccessAt,
-            lastSyncStatus = subscription.lastSyncStatus,
-            lastRunStats = subscription.lastRunStats,
-            terminalFailureAt = subscription.terminalFailureAt,
-            terminalReason = subscription.terminalReason,
-            terminalReasonParams = subscription.terminalReasonParams,
-            includeArchived = true
-        )
-        if (subscription.pendingConflicts > 0) {
-            Text(
-                text = pluralStringResource(
-                    R.plurals.settings_contact_sync_pending_conflicts,
-                    subscription.pendingConflicts,
-                    subscription.pendingConflicts
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-    }
-}
-
-/**
  * The sync-health line shared by calendar and contact subscription rows
  * (issue #390 / INT-04 #467): a terminal failure gets its own dedicated
  * notice; otherwise a standing failure shows how long it's been failing and
@@ -535,7 +546,7 @@ internal fun SyncHealthSection(
 }
 
 @Composable
-private fun lastSyncedLine(lastSyncedAt: String?): String = lastSyncedAt?.let {
+internal fun lastSyncedLine(lastSyncedAt: String?): String = lastSyncedAt?.let {
     stringResource(
         R.string.settings_calendar_sync_last_synced,
         formatSyncTime(it)

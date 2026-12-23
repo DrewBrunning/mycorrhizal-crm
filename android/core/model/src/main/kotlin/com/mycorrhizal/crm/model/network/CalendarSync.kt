@@ -72,9 +72,9 @@ data class CalendarSyncResult(
 
 /**
  * GET /api/v1/contact-subscriptions response for one CardDAV subscription —
- * never includes the password or sync token. Android has no CRUD UI for
- * these yet (issue #628 scope note 4 — web has none either); the surface
- * here is read-only health reporting.
+ * never includes the password or sync token. Android manages these from the
+ * Contact sync section of the Calendar sync screen (issue #3901, web parity:
+ * `ContactSyncSettings.tsx`).
  */
 @JsonClass(generateAdapter = true)
 data class ContactSubscription(
@@ -102,6 +102,30 @@ data class ContactSubscription(
     val terminalReasonParams: Map<String, String> = emptyMap(),
     /** Unreviewed local edits this subscription's syncs have overwritten (issue #395). */
     @Json(name = "pending_conflicts") val pendingConflicts: Int = 0
+)
+
+/**
+ * POST/PUT /api/v1/contact-subscriptions request body. On update, an empty password keeps the
+ * stored one; [clearPassword] removes it and must never be sent alongside a [password].
+ */
+@JsonClass(generateAdapter = true)
+data class ContactSubscriptionInput(
+    val name: String,
+    val url: String,
+    val username: String? = null,
+    val password: String? = null,
+    @Json(name = "clear_password") val clearPassword: Boolean? = null,
+    @Json(name = "sync_enabled") val syncEnabled: Boolean? = null
+)
+
+/** POST /api/v1/contact-subscriptions/{id}/sync response. */
+@JsonClass(generateAdapter = true)
+data class ContactSyncResult(
+    val message: String = "",
+    val created: Int = 0,
+    val updated: Int = 0,
+    val archived: Int = 0,
+    val skipped: Int = 0
 )
 
 /** GET /api/v1/contact-subscriptions — `{ contact_subscriptions: [...] }`. */

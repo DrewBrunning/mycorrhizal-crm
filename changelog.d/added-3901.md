@@ -1,0 +1,1 @@
+- **Manage CardDAV contact sync from Android Settings** ([#3901](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3901)): the Contact sync section of Calendar sync adds, edits, deletes and syncs address books, with write-only passwords and an immediate first sync.

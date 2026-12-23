@@ -1062,9 +1062,32 @@
         <item quantity="other">Sync failed (%1$d times)</item>
     </plurals>
 
-    <!-- Settings: contact (CardDAV) subscriptions — read-only health list (#628 scope note 4) -->
+    <!-- Settings: contact (CardDAV) subscriptions — issue #3901 (web parity: ContactSyncSettings) -->
     <string name="settings_contact_sync_title">Contact sync</string>
-    <string name="settings_contact_sync_description">CardDAV address books syncing contacts into this account. Add or edit these from the web app.</string>
+    <string name="settings_contact_sync_description">Import contacts from a CardDAV address book. Synced contacts become normal, editable contacts; a later sync updates or archives them.</string>
+    <string name="settings_contact_sync_dialog_info">Enter the direct URL of a CardDAV address book collection. Contacts are pulled in; remote changes overwrite local edits on the fields the server sends. Sync runs when you trigger it here.</string>
+    <string name="settings_contact_sync_add">Add address book</string>
+    <string name="settings_contact_sync_empty">No address books connected yet.</string>
+    <plurals name="settings_contact_sync_sync_success">
+        <item quantity="one">Sync complete: %1$d created, %2$d updated, %3$d archived, %4$d unchanged.</item>
+        <item quantity="other">Sync complete: %1$d created, %2$d updated, %3$d archived, %4$d unchanged.</item>
+    </plurals>
+    <string name="settings_contact_sync_sync_now">Sync now</string>
+    <string name="settings_contact_sync_add_title">Add address book</string>
+    <string name="settings_contact_sync_edit_title">Edit address book</string>
+    <string name="settings_contact_sync_name">Name</string>
+    <string name="settings_contact_sync_url">Address book URL</string>
+    <string name="settings_contact_sync_url_help">The direct CardDAV collection URL, e.g. https://cloud.example.com/remote.php/dav/addressbooks/users/you/contacts/</string>
+    <string name="settings_contact_sync_insecure_url_warning">This address book uses an unencrypted http:// URL, so the username and password are sent in plain text. Only use this on a trusted network.</string>
+    <string name="settings_contact_sync_username">Username</string>
+    <string name="settings_contact_sync_password">Password</string>
+    <string name="settings_contact_sync_credentials_optional">Optional, only for protected address books</string>
+    <string name="settings_contact_sync_password_keep">Leave empty to keep the stored password</string>
+    <string name="settings_contact_sync_auto_sync">Include in future automatic syncs</string>
+    <string name="settings_contact_sync_delete_title">Delete address book?</string>
+    <string name="settings_contact_sync_delete_confirm">Remove “%1$s”? Contacts that were already imported will be kept.</string>
+    <string name="settings_contact_sync_password_set">Password set</string>
+    <string name="settings_contact_sync_clear_password">Clear password</string>
     <plurals name="settings_contact_sync_pending_conflicts">
         <item quantity="one">%1$d unreviewed conflict</item>
         <item quantity="other">%1$d unreviewed conflicts</item>

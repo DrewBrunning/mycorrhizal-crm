@@ -54,6 +54,7 @@ Android does not include a native CardDAV client. You will need a third-party ap
 - **The first sync after narrowing deletes those contacts on the device.** DAVx5 and Apple Contacts compare the server listing with their local copy and remove anything the server no longer lists. This is client-side only: Mycorrhizal deletes no contact and keeps the full record. Widening the scope downloads the contacts again on the next sync.
 - **Out-of-scope edits are refused.** A CardDAV PUT to an existing contact outside the scope returns `403` and writes nothing (a stale edit loses to the scope, but the server copy is intact). A DELETE of an out-of-scope contact returns `404`, so a phone cleaning up a stale local copy does not loop. A newly created contact in "only selected circles" is filed into the configured default circle; if that default is missing, the create is refused rather than saved invisibly.
 - **Subscribed contacts have no circle.** A contact pulled in by an inbound CardDAV subscription is an ordinary contact with no circle, so it is not served under "only selected circles"; it is served under "all" and "all except selected circles" unless one of its circles is excluded.
+- **Managing subscriptions.** Add, edit, sync or delete a remote address book from **Settings → Integrations → Contact Sync** (on Android, the **Contact sync** section of **Settings → Integrations → Calendar sync**). Passwords are write-only and never shown again; deleting a subscription keeps imported contacts.
 
 ## Troubleshooting
 

@@ -36,7 +36,7 @@ import org.junit.Test
 
 /**
  * Issue #3901: the Contact sync section of the Calendar sync screen. TC numbers are the ticket's.
- * Whether the first sync starts by itself after adding is open, so no test here relies on it.
+ * Decision: adding an address book starts its first sync at once, as web and the calendar form do.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ContactSyncViewModelTest {
@@ -104,6 +104,8 @@ class ContactSyncViewModelTest {
         assertEquals(emptyList<Any>(), server.updates)
         assertEquals(listOf("Friends"), vm.books.map { it.name })
         assertEquals("not what the server has", server.books, vm.books)
+        assertEquals("the first sync did not start at once", listOf(1), server.syncs)
+        assertEquals(server.counts, vm.state.lastContactSyncResult)
         assertNull(vm.state.contactEditor)
         assertNull(vm.state.error)
     }
@@ -116,6 +118,7 @@ class ContactSyncViewModelTest {
         add(vm, newBook)
 
         assertEquals(listOf("Family", "Work", "Friends"), vm.books.map { it.name })
+        assertEquals("only the new one syncs first", listOf(3), server.syncs)
     }
 
     @Test
@@ -157,6 +160,7 @@ class ContactSyncViewModelTest {
         assertNotEquals(true, sent.clearPassword)
         assertTrue(server.books.single().syncEnabled)
         assertFalse(server.books.single().hasPassword)
+        assertEquals(listOf(1), server.syncs)
     }
 
     // --- The stored password ---------------------------------------------------------------------
@@ -218,9 +222,13 @@ class ContactSyncViewModelTest {
 
         edit(vm) { copy(password = NEW_PASSWORD, clearPassword = true) }
 
-        // The server would drop the new password without a word.
+        // The server would drop the new password without a word; clearing wins and the
+        // password is never sent alongside it.
         val sent = server.updates.single().input
         assertFalse("both sent", !sent.password.isNullOrEmpty() && sent.clearPassword == true)
+        assertEquals(true, sent.clearPassword)
+        assertNull(sent.password)
+        assertNull(server.passwords[1])
     }
 
     @Test
@@ -238,13 +246,22 @@ class ContactSyncViewModelTest {
     }
 
     @Test
-    fun `clearing the user name removes it on the server`() = test {
+    fun `clearing the user name also clears the stored password`() = test {
         val server = FakeContactSyncServer()
         val vm = opened(server)
 
         edit(vm) { copy(username = " ") }
 
-        assertTrue(server.updates.single().input.username.isNullOrEmpty())
+        val sent = server.updates.single().input
+        assertTrue(sent.username.isNullOrEmpty())
+        assertEquals(
+            "the stored password would be sent with an empty user name",
+            true,
+            sent.clearPassword
+        )
+        assertNull(sent.password)
+        assertNull(server.passwords[1])
+        assertFalse("still shown as set", vm.book(1).hasPassword)
         assertEquals("", vm.book(1).username)
     }
 
@@ -327,6 +344,34 @@ class ContactSyncViewModelTest {
                 assertTrue("Friends" in vm.books.map { it.name })
             }
         }
+    }
+
+    @Test
+    fun `Cancel and Back are ignored while saving, so a late refusal is shown`() = test {
+        val gate = CompletableDeferred<Unit>()
+        val refusal = serverError()
+        val server = FakeContactSyncServer().apply {
+            saveGate = gate
+            updateError = refusal
+        }
+        val vm = opened(server)
+        vm.openContactEditor(family())
+        vm.saveContact(formOf(family()).copy(name = "Relatives"))
+        advanceUntilIdle()
+        assertEquals(true, vm.state.contactEditor?.isSaving)
+
+        vm.closeContactEditor()
+        assertNotNull("the form closed while the save was running", vm.state.contactEditor)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        val editor = vm.state.contactEditor
+        assertNotNull("the refusal was hidden", editor)
+        assertSame(refusal, editor?.error)
+        assertEquals(false, editor?.isSaving)
+
+        vm.closeContactEditor()
+        assertNull(vm.state.contactEditor)
     }
 
     @Test
@@ -554,7 +599,7 @@ class ContactSyncViewModelTest {
     }
 
     @Test
-    fun `deleting one that was deleted elsewhere removes it or says why not`() = test {
+    fun `deleting one that was deleted elsewhere treats it as deleted and removes it`() = test {
         val server = FakeContactSyncServer(listOf(family(), work()))
         val vm = opened(server)
         server.deleteElsewhere(1)
@@ -562,8 +607,9 @@ class ContactSyncViewModelTest {
         vm.deleteContact(vm.book(1))
         advanceUntilIdle()
 
-        assertTrue(vm.books.none { it.id == 1 } || vm.state.error != null)
-        assertTrue("the other one went too", vm.books.any { it.id == 2 })
+        assertEquals("a 404 is already gone", listOf(work()), vm.books)
+        assertNull("a 404 is not an error", vm.state.error)
+        assertEquals(listOf(1), server.deletes)
     }
 
     @Test

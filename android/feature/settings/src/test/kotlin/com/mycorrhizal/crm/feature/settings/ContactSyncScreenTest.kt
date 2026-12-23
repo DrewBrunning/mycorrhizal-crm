@@ -38,6 +38,7 @@ import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.STOR
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.family
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.loginRefused
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.noConnection
+import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.serverError
 import com.mycorrhizal.crm.feature.settings.FakeContactSyncServer.Companion.work
 import com.mycorrhizal.crm.model.network.ContactSyncResult
 import com.mycorrhizal.crm.testing.a11y.assertAccessibleSemantics
@@ -240,6 +241,7 @@ class ContactSyncScreenTest {
         assertEquals("drew", sent.username)
         assertEquals(NEW_PASSWORD, sent.password)
         assertEquals(false, sent.syncEnabled)
+        assertEquals("the first sync did not start at once", listOf(1), server.syncs)
         assertFormClosed()
         assertShown("Friends")
         assertShown("Password set")
@@ -387,6 +389,37 @@ class ContactSyncScreenTest {
     }
 
     @Test
+    fun `turning Clear password on empties and disables the password field`() {
+        val server = FakeContactSyncServer()
+        show(server)
+        choose("Family", "Edit")
+
+        type(passwordField, NEW_PASSWORD)
+        tap(switch(CLEAR))
+        switch(CLEAR).assertIsOn()
+        val disabledPassword = composeTestRule.onNode(
+            hasText("Password") and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
+        )
+        disabledPassword.assertIsNotEnabled()
+        assertEquals(
+            "the typed password was kept",
+            "",
+            disabledPassword.typed()
+        )
+
+        tap(switch(CLEAR))
+        switch(CLEAR).assertIsOff()
+        passwordField.assertIsEnabled()
+        tap(switch(CLEAR))
+        tap(save)
+
+        val sent = server.updates.single().input
+        assertEquals(true, sent.clearPassword)
+        assertNull("both sent", sent.password)
+        assertNull(server.passwords[1])
+    }
+
+    @Test
     fun `Clear password turned on and off again keeps the password`() {
         val server = FakeContactSyncServer()
         show(server)
@@ -450,6 +483,25 @@ class ContactSyncScreenTest {
     }
 
     @Test
+    fun `clearing the user name also clears the stored password`() {
+        val server = FakeContactSyncServer()
+        show(server)
+        choose("Family", "Edit")
+
+        type(usernameField, " ")
+        tap(save)
+
+        val sent = server.updates.single().input
+        assertTrue(sent.username.isNullOrEmpty())
+        assertEquals(true, sent.clearPassword)
+        assertNull(sent.password)
+        assertNull(server.passwords[1])
+        assertFormClosed()
+        assertShown("Family")
+        assertNotShown("Password set")
+    }
+
+    @Test
     fun `Cancel saves nothing and forgets what was typed`() = assertDiscards { cancel() }
 
     @Test
@@ -494,14 +546,16 @@ class ContactSyncScreenTest {
         assertFormClosed()
     }
 
-    /** The web only warns when there is a user name or a password; the ticket's TC10 always does. */
     @Test
-    fun `TC10 the warning does not wait for a user name or a password`() {
+    fun `TC10 an http address without a user name or password does not warn`() {
         show(FakeContactSyncServer(books = emptyList()))
         openAdd()
+        type(nameField, "Friends")
 
         type(urlField, "http://dav.example.com/")
+        assertNotShown(INSECURE)
 
+        type(usernameField, "drew")
         assertShown(INSECURE)
     }
 
@@ -599,6 +653,30 @@ class ContactSyncScreenTest {
         composeTestRule.waitForIdle()
         assertFormClosed()
         assertEquals(1, server.updates.size)
+    }
+
+    @Test
+    fun `Cancel and Back are ignored while saving, so a late refusal is shown`() {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeContactSyncServer().apply {
+            saveGate = gate
+            updateError = serverError()
+        }
+        show(server)
+        choose("Family", "Edit")
+        type(nameField, "Relatives")
+        tap(save)
+
+        button("Cancel").assertIsNotEnabled()
+        pressBack()
+        assertShown("Edit address book")
+        assertEquals("Relatives", nameField.typed())
+
+        gate.complete(Unit)
+        composeTestRule.waitForIdle()
+        assertShown("Server error (500)")
+        assertNotShown(RAW_SERVER_TEXT)
+        assertEquals("Relatives", nameField.typed())
     }
 
     // --- Syncing ---------------------------------------------------------------------------------
@@ -701,6 +779,20 @@ class ContactSyncScreenTest {
 
     @Test
     fun `TC9 Back deletes nothing`() = assertDeletesNothing { pressBack() }
+
+    @Test
+    fun `deleting an address book already deleted elsewhere removes it`() {
+        val server = FakeContactSyncServer(listOf(family(), work()))
+        show(server)
+        server.deleteElsewhere(1)
+
+        choose("Family", "Delete")
+        tap(button("Delete"))
+
+        assertNotShown("Family")
+        assertShown("Work")
+        assertNotShown(OFFLINE)
+    }
 
     @Test
     fun `a failed delete shows the error and keeps the address book`() {
