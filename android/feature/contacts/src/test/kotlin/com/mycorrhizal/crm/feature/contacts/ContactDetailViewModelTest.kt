@@ -18,6 +18,7 @@ import com.mycorrhizal.crm.domain.repository.GiftRepository
 import com.mycorrhizal.crm.domain.repository.HouseholdRepository
 import com.mycorrhizal.crm.domain.repository.ImmichRepository
 import com.mycorrhizal.crm.domain.repository.LifeEventRepository
+import com.mycorrhizal.crm.domain.repository.LinkFieldTypeRepository
 import com.mycorrhizal.crm.domain.repository.MemberHousehold
 import com.mycorrhizal.crm.domain.repository.NextcloudRepository
 import com.mycorrhizal.crm.domain.repository.OccasionObligationRepository
@@ -50,6 +51,8 @@ import com.mycorrhizal.crm.model.network.FieldValue
 import com.mycorrhizal.crm.model.network.Gift
 import com.mycorrhizal.crm.model.network.ImmichPerson
 import com.mycorrhizal.crm.model.network.LifeEvent
+import com.mycorrhizal.crm.model.network.LinkFieldType
+import com.mycorrhizal.crm.model.network.LinkFieldTypeInput
 import com.mycorrhizal.crm.model.network.Name
 import com.mycorrhizal.crm.model.network.OccasionObligation
 import com.mycorrhizal.crm.model.network.PaperlessDocument
@@ -69,6 +72,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -109,6 +114,9 @@ class ContactDetailViewModelTest {
     private val householdRepository = mockk<HouseholdRepository>()
     private val occasionObligationRepository = mockk<OccasionObligationRepository>()
     private val contactImageRepository = mockk<ContactImageRepository>()
+
+    // Issue #3875: a cache-backed fake, so observe() and list() agree as they do in production.
+    private val linkFieldTypeRepository = FakeLinkFieldTypeRepository()
 
     // Issue #3172: what the contact-page household lookup returns; empty = in no household.
     private var memberHouseholds: List<MemberHousehold> = emptyList()
@@ -169,6 +177,7 @@ class ContactDetailViewModelTest {
             householdRepository,
             occasionObligationRepository,
             contactImageRepository,
+            linkFieldTypeRepository,
             SavedStateHandle(mapOf("contactId" to id))
         )
     }
@@ -731,6 +740,7 @@ class ContactDetailViewModelTest {
             householdRepository,
             occasionObligationRepository,
             contactImageRepository,
+            linkFieldTypeRepository,
             SavedStateHandle(mapOf("contactId" to "9"))
         )
         advanceUntilIdle()
@@ -854,6 +864,7 @@ class ContactDetailViewModelTest {
                 contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 occasionObligationRepository,
                 contactImageRepository,
+                linkFieldTypeRepository,
                 SavedStateHandle(
                     mapOf("contactId" to 5)
                 )
@@ -903,6 +914,7 @@ class ContactDetailViewModelTest {
                 contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 occasionObligationRepository,
                 contactImageRepository,
+                linkFieldTypeRepository,
                 SavedStateHandle(mapOf("contactId" to 5))
             )
         advanceUntilIdle()
@@ -944,6 +956,7 @@ class ContactDetailViewModelTest {
                     contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                     occasionObligationRepository,
                     contactImageRepository,
+                    linkFieldTypeRepository,
                     SavedStateHandle(mapOf("contactId" to 5))
                 )
             advanceUntilIdle()
@@ -974,6 +987,7 @@ class ContactDetailViewModelTest {
                 contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 occasionObligationRepository,
                 contactImageRepository,
+                linkFieldTypeRepository,
                 SavedStateHandle(
                     mapOf("contactId" to 5)
                 )
@@ -1013,6 +1027,7 @@ class ContactDetailViewModelTest {
                 contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                 occasionObligationRepository,
                 contactImageRepository,
+                linkFieldTypeRepository,
                 SavedStateHandle(
                     mapOf("contactId" to 5)
                 )
@@ -1060,6 +1075,7 @@ class ContactDetailViewModelTest {
                     contactRepository, contactFieldVisibilityRepository, reminderRepository, authRepository, fieldDefinitionRepository, circleRepository, tagRepository, externalIdentityRepository, immichRepository, externalActivityRepository, paperlessRepository, seafileRepository, nextcloudRepository, contactScoreRepository, lifeEventRepository, giftRepository, preferenceRepository, conversationAgendaRepository, relationshipEdgeRepository, attachmentRepository, cadencePolicyRepository, entityRepository, householdRepository,
                     occasionObligationRepository,
                     contactImageRepository,
+                    linkFieldTypeRepository,
                     SavedStateHandle(
                         mapOf("contactId" to 5)
                     )
@@ -3480,4 +3496,152 @@ class ContactDetailViewModelTest {
         assertFalse(vm.uiState.value.fieldVisibilitySaving)
         assertNull(vm.events.value)
     }
+
+    // --- Issue #3875: link field types for the online-service rows ----------
+
+    // Deliberately not in id or name order: the state must keep the repository's order.
+    private val twitterType = LinkFieldType(
+        id = "t-2",
+        name = "X/Twitter",
+        protocol = "https://x.com/{value}",
+        category = "social",
+        icon = "mdiTwitter",
+        position = 1
+    )
+    private val instagramType = LinkFieldType(
+        id = "t-1",
+        name = "Instagram",
+        protocol = "https://instagram.com/{value}",
+        category = "social",
+        icon = "mdiInstagram",
+        position = 2
+    )
+
+    private fun stubDanaWhite() {
+        coEvery { contactRepository.getContact(5) } returns Result.success(
+            ContactRecordResponse(id = 5, card = Card(name = Name(full = "Dana White")))
+        )
+    }
+
+    @Test
+    fun `TC1 the refreshed link field types reach the state in repository order`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDanaWhite()
+            linkFieldTypeRepository.refresh = {
+                Result.success(listOf(twitterType, instagramType))
+            }
+
+            val vm = viewModel(5)
+            assertEquals(emptyList<LinkFieldType>(), vm.uiState.value.linkFieldTypes)
+            advanceUntilIdle()
+
+            assertEquals(listOf(twitterType, instagramType), vm.uiState.value.linkFieldTypes)
+            assertEquals("Dana White", vm.uiState.value.contact?.card?.name?.full)
+            assertEquals(1, linkFieldTypeRepository.listCalls)
+        }
+
+    @Test
+    fun `cached link field types are in the state while the refresh is still running`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDanaWhite()
+            val response = CompletableDeferred<Result<List<LinkFieldType>>>()
+            linkFieldTypeRepository.cache.value = listOf(twitterType)
+            linkFieldTypeRepository.refresh = { response.await() }
+
+            val vm = viewModel(5)
+            advanceUntilIdle()
+            assertEquals(1, linkFieldTypeRepository.listCalls)
+            assertEquals(listOf(twitterType), vm.uiState.value.linkFieldTypes)
+
+            response.complete(Result.success(listOf(twitterType, instagramType)))
+            advanceUntilIdle()
+            assertEquals(listOf(twitterType, instagramType), vm.uiState.value.linkFieldTypes)
+        }
+
+    @Test
+    fun `a failed link field type refresh keeps the cached types and shows no error`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDanaWhite()
+            linkFieldTypeRepository.cache.value = listOf(twitterType, instagramType)
+            linkFieldTypeRepository.refresh = {
+                Result.failure(ApiError.Network(java.io.IOException("offline")))
+            }
+
+            val vm = viewModel(5)
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(1, linkFieldTypeRepository.listCalls)
+            assertEquals(listOf(twitterType, instagramType), state.linkFieldTypes)
+            assertEquals("Dana White", state.contact?.card?.name?.full)
+            assertNull(state.error)
+            assertNull(state.errorRes)
+        }
+
+    @Test
+    fun `TC9 offline with an empty cache leaves the link field types empty without an error`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDanaWhite()
+            linkFieldTypeRepository.refresh = {
+                Result.failure(ApiError.Network(java.io.IOException("offline")))
+            }
+
+            val vm = viewModel(5)
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(1, linkFieldTypeRepository.listCalls)
+            assertEquals(emptyList<LinkFieldType>(), state.linkFieldTypes)
+            assertEquals("Dana White", state.contact?.card?.name?.full)
+            assertNull(state.error)
+            assertNull(state.errorRes)
+        }
+
+    @Test
+    fun `a later registry change reaches a contact page that is already open`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            stubDanaWhite()
+            linkFieldTypeRepository.refresh = { Result.success(listOf(twitterType)) }
+            val vm = viewModel(5)
+            advanceUntilIdle()
+            assertEquals(listOf(twitterType), vm.uiState.value.linkFieldTypes)
+
+            linkFieldTypeRepository.cache.value = listOf(instagramType, twitterType)
+            advanceUntilIdle()
+
+            assertEquals(listOf(instagramType, twitterType), vm.uiState.value.linkFieldTypes)
+        }
+}
+
+/**
+ * Issue #3875: mirrors `LinkFieldTypeRepositoryImpl`. A successful [list] replaces the
+ * cache that [observe] emits; a failed one answers from a non-empty cache.
+ */
+private class FakeLinkFieldTypeRepository : LinkFieldTypeRepository {
+    val cache = MutableStateFlow<List<LinkFieldType>>(emptyList())
+    var refresh: suspend () -> Result<List<LinkFieldType>> = { Result.success(emptyList()) }
+    var listCalls = 0
+        private set
+
+    override suspend fun list(): Result<List<LinkFieldType>> {
+        listCalls++
+        val result = refresh()
+        result.getOrNull()?.let { cache.value = it }
+        val cached = cache.value
+        return if (result.isFailure && cached.isNotEmpty()) Result.success(cached) else result
+    }
+
+    override fun observe(): Flow<List<LinkFieldType>> = cache
+
+    override suspend fun create(input: LinkFieldTypeInput): Result<LinkFieldType> =
+        error("the contact page never creates link field types")
+
+    override suspend fun update(id: String, input: LinkFieldTypeInput): Result<LinkFieldType> =
+        error("the contact page never updates link field types")
+
+    override suspend fun delete(id: String): Result<Unit> =
+        error("the contact page never deletes link field types")
+
+    override suspend fun reorder(ids: List<String>): Result<List<LinkFieldType>> =
+        error("the contact page never reorders link field types")
 }

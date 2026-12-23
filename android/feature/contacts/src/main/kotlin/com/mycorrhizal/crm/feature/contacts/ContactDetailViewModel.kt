@@ -21,6 +21,7 @@ import com.mycorrhizal.crm.domain.repository.GiftRepository
 import com.mycorrhizal.crm.domain.repository.HouseholdRepository
 import com.mycorrhizal.crm.domain.repository.ImmichRepository
 import com.mycorrhizal.crm.domain.repository.LifeEventRepository
+import com.mycorrhizal.crm.domain.repository.LinkFieldTypeRepository
 import com.mycorrhizal.crm.domain.repository.NextcloudRepository
 import com.mycorrhizal.crm.domain.repository.OccasionObligationRepository
 import com.mycorrhizal.crm.domain.repository.PaperlessRepository
@@ -48,6 +49,7 @@ import com.mycorrhizal.crm.model.network.Household
 import com.mycorrhizal.crm.model.network.ImmichAssetSummary
 import com.mycorrhizal.crm.model.network.ImmichPerson
 import com.mycorrhizal.crm.model.network.ImmichPersonSummary
+import com.mycorrhizal.crm.model.network.LinkFieldType
 import com.mycorrhizal.crm.model.network.PaperlessDocument
 import com.mycorrhizal.crm.model.network.ReminderCompletion
 import com.mycorrhizal.crm.model.network.SeafileItem
@@ -244,7 +246,9 @@ data class ContactDetailUiState(
      */
     val fieldVisibility: ContactFieldVisibility? = null,
     val fieldVisibilitySaving: Boolean = false,
-    val fieldVisibilityError: ApiError? = null
+    val fieldVisibilityError: ApiError? = null,
+    /** Issue #3875: the link-field-type registry used by the online-service rows. */
+    val linkFieldTypes: List<LinkFieldType> = emptyList()
 ) {
     /** Per-contact overrides > account default: the set the detail view renders. */
     val resolvedEnabledFields: Set<ContactFieldKey>
@@ -331,6 +335,7 @@ class ContactDetailViewModel @Inject constructor(
     // Issue #3201: counts for the Occasions and Photos drill-down rows.
     private val occasionObligationRepository: OccasionObligationRepository,
     private val contactImageRepository: ContactImageRepository,
+    private val linkFieldTypeRepository: LinkFieldTypeRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -359,6 +364,7 @@ class ContactDetailViewModel @Inject constructor(
 
     init {
         load()
+        loadLinkFieldTypes()
         viewModelScope.launch {
             authRepository.observeSession().collect { session ->
                 _uiState.update {
@@ -410,6 +416,25 @@ class ContactDetailViewModel @Inject constructor(
         loadCompletions()
         loadScore()
         loadFieldVisibility()
+    }
+
+    /**
+     * Issue #3875: load the link-field-type registry for the online-service rows. Collect the
+     * cached registry continuously so a later change reaches an already-open page, and refresh
+     * once from the network. A failure keeps the cached types and never errors the contact page.
+     */
+    private fun loadLinkFieldTypes() {
+        viewModelScope.launch {
+            linkFieldTypeRepository.observe().collect { types ->
+                _uiState.update { it.copy(linkFieldTypes = types) }
+            }
+        }
+        viewModelScope.launch {
+            linkFieldTypeRepository.list().foldApiError(
+                onSuccess = { types -> _uiState.update { it.copy(linkFieldTypes = types) } },
+                onError = {}
+            )
+        }
     }
 
     /**

@@ -1,0 +1,1 @@
+- **Online-service links on Android contact pages show their service icon and open when tapped** ([#3875](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3875)): social profiles and other online services now open their profile and keep the copy button for the handle.
