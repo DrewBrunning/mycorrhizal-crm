@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- App / navigation -->
     <string name="app_name">Mycorrhizal</string>
     <string name="nav_contacts">Contatti</string>
@@ -4409,4 +4409,27 @@
     <string name="settings_birthday_filter_help">I contatti esclusi mantengono compleanno ed età nella loro scheda; semplicemente non vengono elencati né ricordati.</string>
     <string name="settings_birthday_filter_save">Salva filtro compleanni</string>
     <string name="settings_birthday_filter_save_success">Filtro compleanni salvato.</string>
+    <string name="settings_carddav_scope_title">Ambito di sincronizzazione CardDAV</string>
+    <string name="settings_carddav_scope_description">Scegli quali contatti serve l’unica rubrica CardDAV. «Tutti i contatti» è l’impostazione predefinita e si comporta esattamente come prima. Riguarda solo i client CardDAV; interfaccia web, API REST e app Android conservano sempre tutti i contatti.</string>
+    <string name="settings_carddav_scope_mode_label">Quali contatti sincronizzare</string>
+    <string name="settings_carddav_scope_mode_all">Tutti i contatti</string>
+    <string name="settings_carddav_scope_mode_include">Solo le cerchie selezionate</string>
+    <string name="settings_carddav_scope_mode_exclude">Tutti i contatti tranne le cerchie selezionate</string>
+    <string name="settings_carddav_scope_included_circles">Cerchie incluse</string>
+    <string name="settings_carddav_scope_excluded_circles">Cerchie escluse</string>
+    <string name="settings_carddav_scope_default_circle">Cerchia predefinita per i contatti creati sul telefono</string>
+    <string name="settings_carddav_scope_no_default_circle">Nessuna cerchia predefinita</string>
+    <string name="settings_carddav_scope_counts" tools:ignore="PluralsCandidate">Verranno sincronizzati %1$d contatti su %2$d.</string>
+    <string name="settings_carddav_scope_help">I contatti aggiunti tramite un abbonamento CardDAV non hanno una cerchia, quindi si sincronizzano solo con «Tutti i contatti» o «Tutti i contatti tranne le cerchie selezionate». Ridurre l’ambito elimina i contatti rimossi alla prossima sincronizzazione del dispositivo; Mycorrhizal conserva tutti i record.</string>
+    <string name="settings_carddav_scope_save">Salva ambito di sincronizzazione</string>
+    <string name="settings_carddav_scope_save_success">Ambito di sincronizzazione CardDAV salvato.</string>
+    <string name="settings_carddav_scope_warnings_scope_empty">Nessuna cerchia è selezionata, quindi nessun contatto verrà sincronizzato con i client CardDAV.</string>
+    <string name="settings_carddav_scope_warnings_default_circle_missing">Nessuna cerchia predefinita è impostata, quindi i contatti creati sul telefono non possono essere salvati.</string>
+    <string name="settings_carddav_scope_warnings_exclusion_empty">Nessuna cerchia è esclusa, quindi tutti i contatti verranno sincronizzati con i client CardDAV.</string>
+    <plurals name="settings_carddav_scope_confirm_removal">
+        <item quantity="one">Salvando verrà rimosso %1$d contatto dai tuoi dispositivi alla prossima sincronizzazione. Mycorrhizal conserva il record. Continuare?</item>
+        <item quantity="many">Salvando verranno rimossi %1$d di contatti dai tuoi dispositivi alla prossima sincronizzazione. Mycorrhizal conserva i record. Continuare?</item>
+        <item quantity="other">Salvando verranno rimossi %1$d contatti dai tuoi dispositivi alla prossima sincronizzazione. Mycorrhizal conserva i record. Continuare?</item>
+    </plurals>
+    <string name="settings_carddav_scope_no_circles">Ancora nessuna cerchia</string>
 </resources>

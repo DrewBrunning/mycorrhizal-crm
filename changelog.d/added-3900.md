@@ -1,0 +1,1 @@
+- **Choose which contacts CardDAV serves from Android Settings** ([#3900](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3900)): Settings → Integrations → CardDAV sync scope serves all contacts, only selected circles, or all contacts except selected circles, as on the web.

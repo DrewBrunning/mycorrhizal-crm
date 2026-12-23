@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- App / navigation -->
     <string name="app_name">Mycorrhizal</string>
     <string name="nav_contacts">Contacts</string>
@@ -4292,4 +4292,26 @@
     <string name="settings_birthday_filter_help">Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.</string>
     <string name="settings_birthday_filter_save">Save birthday filter</string>
     <string name="settings_birthday_filter_save_success">Birthday filter saved.</string>
+    <string name="settings_carddav_scope_title">CardDAV sync scope</string>
+    <string name="settings_carddav_scope_description">Choose which contacts the single CardDAV address book serves. “All contacts” is the default and behaves exactly as before. This affects CardDAV clients only; the web UI, REST API and Android app always keep every contact.</string>
+    <string name="settings_carddav_scope_mode_label">Which contacts to sync</string>
+    <string name="settings_carddav_scope_mode_all">All contacts</string>
+    <string name="settings_carddav_scope_mode_include">Only selected circles</string>
+    <string name="settings_carddav_scope_mode_exclude">All contacts except selected circles</string>
+    <string name="settings_carddav_scope_included_circles">Included circles</string>
+    <string name="settings_carddav_scope_excluded_circles">Excluded circles</string>
+    <string name="settings_carddav_scope_default_circle">Default circle for contacts created on a phone</string>
+    <string name="settings_carddav_scope_no_default_circle">No default circle</string>
+    <string name="settings_carddav_scope_counts" tools:ignore="PluralsCandidate">%1$d of %2$d contacts will sync.</string>
+    <string name="settings_carddav_scope_help">Contacts pulled in by a CardDAV subscription have no circle, so they only sync under “All contacts” or “All contacts except selected circles”. Narrowing the scope deletes the removed contacts on the next device sync; Mycorrhizal keeps every record.</string>
+    <string name="settings_carddav_scope_save">Save sync scope</string>
+    <string name="settings_carddav_scope_save_success">CardDAV sync scope saved.</string>
+    <string name="settings_carddav_scope_warnings_scope_empty">No circles are selected, so no contacts will sync to CardDAV clients.</string>
+    <string name="settings_carddav_scope_warnings_default_circle_missing">No default circle is set, so contacts created on a phone cannot be saved.</string>
+    <string name="settings_carddav_scope_warnings_exclusion_empty">No circles are excluded, so every contact will sync to CardDAV clients.</string>
+    <plurals name="settings_carddav_scope_confirm_removal">
+        <item quantity="one">Saving will remove %1$d contact from your devices on the next sync. Mycorrhizal keeps the record. Continue?</item>
+        <item quantity="other">Saving will remove %1$d contacts from your devices on the next sync. Mycorrhizal keeps the records. Continue?</item>
+    </plurals>
+    <string name="settings_carddav_scope_no_circles">No circles yet</string>
 </resources>

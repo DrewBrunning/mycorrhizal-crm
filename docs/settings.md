@@ -98,6 +98,16 @@ See [Notifications](notifications.html) for what each channel needs, how they di
 
 Choose **Save birthday filter**. The filter applies to the dashboard's **Upcoming Birthdays**, the daily reminder email and the `birthday.occurred` webhook. It also applies to the Android app's dashboard and birthday notifications, which come from the server; on servers from `v1.9.0` (and on the on-device server) change it in **Settings → Tracking & notifications → Birthday reminders**. Contacts that are left out keep their birthday and age on their card; they are only not listed or reminded about.
 
+## CardDAV sync scope
+
+**Settings → Integrations → CardDAV sync scope** chooses which contacts the single CardDAV address book serves:
+
+- **All contacts** (the default);
+- **Only selected circles**: pick the **Included circles** and a **Default circle for contacts created on a phone**, which is required in this mode;
+- **All contacts except selected circles**: pick the **Excluded circles** and, optionally, a default circle.
+
+The screen previews how many contacts will sync. Saving a narrower scope asks first with the number of contacts that will be removed from devices on their next sync; **Continue** saves and **Cancel** sends nothing. The address book keeps one URL, and contacts removed from it are deleted on each device by its own sync; Mycorrhizal keeps every record. Narrowing does not affect the web app, REST API or Android app's own contact list. The row appears on servers from `v1.6.0` that advertise CardDAV, and is hidden on the on-device server.
+
 ## API tokens
 
 **Settings → Account → App passwords & API tokens** creates tokens for apps, scripts and AI assistants. When you create one, pick its **Access**:

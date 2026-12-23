@@ -99,6 +99,7 @@ fun IntegrationsSettingsScreen(
     onBack: () -> Unit,
     onCalendarSync: () -> Unit = {},
     onWebhooks: () -> Unit = {},
+    onCardDavSyncScope: () -> Unit = {},
     onImmichSettings: () -> Unit = {},
     onPaperlessSettings: () -> Unit = {},
     onSeafileSettings: () -> Unit = {},
@@ -112,6 +113,7 @@ fun IntegrationsSettingsScreen(
         IntegrationsSettingsContent(
             onCalendarSync = onCalendarSync,
             onWebhooks = onWebhooks,
+            onCardDavSyncScope = onCardDavSyncScope,
             onImmichSettings = onImmichSettings,
             onPaperlessSettings = onPaperlessSettings,
             onSeafileSettings = onSeafileSettings,
@@ -127,6 +129,7 @@ fun IntegrationsSettingsContent(
     modifier: Modifier = Modifier,
     onCalendarSync: () -> Unit = {},
     onWebhooks: () -> Unit = {},
+    onCardDavSyncScope: () -> Unit = {},
     onImmichSettings: () -> Unit = {},
     onPaperlessSettings: () -> Unit = {},
     onSeafileSettings: () -> Unit = {},
@@ -148,6 +151,13 @@ fun IntegrationsSettingsContent(
             SettingsNavigationRow(
                 stringResource(R.string.settings_webhooks_title),
                 onClick = onWebhooks
+            )
+        }
+        // Issue #3900 (ADR 0041): which circles the single CardDAV address book serves.
+        if (gating.cardDavSyncScopeSupported) {
+            SettingsNavigationRow(
+                title = stringResource(R.string.settings_carddav_scope_title),
+                onClick = onCardDavSyncScope
             )
         }
         if (gating.integrationsSupported) {

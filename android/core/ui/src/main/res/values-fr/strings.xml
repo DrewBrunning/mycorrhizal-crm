@@ -4411,4 +4411,27 @@
     <string name="settings_birthday_filter_help">Les contacts écartés conservent leur anniversaire et leur âge sur leur fiche ; ils ne sont simplement ni listés ni rappelés.</string>
     <string name="settings_birthday_filter_save">Enregistrer le filtre d’anniversaires</string>
     <string name="settings_birthday_filter_save_success">Filtre d’anniversaires enregistré.</string>
+    <string name="settings_carddav_scope_title">Portée de synchronisation CardDAV</string>
+    <string name="settings_carddav_scope_description">Choisissez les contacts servis par l’unique carnet d’adresses CardDAV. « Tous les contacts » est la valeur par défaut et se comporte exactement comme avant. Cela ne concerne que les clients CardDAV ; l’interface web, l’API REST et l’application Android conservent toujours tous les contacts.</string>
+    <string name="settings_carddav_scope_mode_label">Contacts à synchroniser</string>
+    <string name="settings_carddav_scope_mode_all">Tous les contacts</string>
+    <string name="settings_carddav_scope_mode_include">Uniquement les cercles sélectionnés</string>
+    <string name="settings_carddav_scope_mode_exclude">Tous les contacts sauf les cercles sélectionnés</string>
+    <string name="settings_carddav_scope_included_circles">Cercles inclus</string>
+    <string name="settings_carddav_scope_excluded_circles">Cercles exclus</string>
+    <string name="settings_carddav_scope_default_circle">Cercle par défaut pour les contacts créés sur un téléphone</string>
+    <string name="settings_carddav_scope_no_default_circle">Aucun cercle par défaut</string>
+    <string name="settings_carddav_scope_counts" tools:ignore="PluralsCandidate">%1$d contacts sur %2$d seront synchronisés.</string>
+    <string name="settings_carddav_scope_help">Les contacts ajoutés par un abonnement CardDAV n’ont pas de cercle ; ils ne se synchronisent donc qu’avec « Tous les contacts » ou « Tous les contacts sauf les cercles sélectionnés ». Réduire la portée supprime les contacts retirés lors de la prochaine synchronisation de l’appareil ; Mycorrhizal conserve tous les enregistrements.</string>
+    <string name="settings_carddav_scope_save">Enregistrer la portée</string>
+    <string name="settings_carddav_scope_save_success">Portée de synchronisation CardDAV enregistrée.</string>
+    <string name="settings_carddav_scope_warnings_scope_empty">Aucun cercle n’est sélectionné, donc aucun contact ne sera synchronisé avec les clients CardDAV.</string>
+    <string name="settings_carddav_scope_warnings_default_circle_missing">Aucun cercle par défaut n’est défini ; les contacts créés sur un téléphone ne peuvent donc pas être enregistrés.</string>
+    <string name="settings_carddav_scope_warnings_exclusion_empty">Aucun cercle n’est exclu, donc tous les contacts seront synchronisés avec les clients CardDAV.</string>
+    <plurals name="settings_carddav_scope_confirm_removal">
+        <item quantity="one">L’enregistrement supprimera %1$d contact de vos appareils lors de la prochaine synchronisation. Mycorrhizal conserve l’enregistrement. Continuer ?</item>
+        <item quantity="many">L’enregistrement supprimera %1$d de contacts de vos appareils lors de la prochaine synchronisation. Mycorrhizal conserve les enregistrements. Continuer ?</item>
+        <item quantity="other">L’enregistrement supprimera %1$d contacts de vos appareils lors de la prochaine synchronisation. Mycorrhizal conserve les enregistrements. Continuer ?</item>
+    </plurals>
+    <string name="settings_carddav_scope_no_circles">Aucun cercle pour l’instant</string>
 </resources>

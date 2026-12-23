@@ -122,8 +122,12 @@ not attempted at all:
   (the per-feature `minServerVersion` floors in the registry), so a newer client
   degrades gracefully rather than offering actions that would 404. Most
   capabilities shipped by the `v1.0.0` baseline (issue #1170), so the baseline
-  gate is what refuses an older server. The exceptions are the capabilities that
-  landed after `v1.6.0` and so first ship in `v1.7.0` (issue #2527): standing
+  gate is what refuses an older server. One capability ships in `v1.6.0`:
+  the CardDAV sync scope (`CARDDAV_SYNC_SCOPE`, issue #3900:
+  `GET`/`PUT /users/me/carddav-sync-scope` and its preview), whose Settings
+  row is hidden against a `v1.5.x` server and when the deployment does not
+  advertise `carddav`. The capabilities that landed after `v1.6.0` and so first
+  ship in `v1.7.0` (issue #2527) are standing
   share grants (`SHARE_GRANTS`), organisations/places/pets (`ENTITIES`), the
   import-run report (`IMPORT_RUN_REPORT`), per-row import fixes
   (`IMPORT_ROW_EDITS`, issue #2551: a `v1.6.x` confirm step ignores `row_edits`

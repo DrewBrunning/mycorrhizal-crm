@@ -112,8 +112,8 @@ class CardDavSyncScopeScreenTest {
         composeTestRule.waitForIdle()
     }
 
-    /** Of the three modes, only [label] is the chosen one. */
-    private fun assertMode(label: String) = listOf(ALL, INCLUDE, EXCLUDE).forEach {
+    /** Of the three modes, only [label] is the chosen one; null means none is. */
+    private fun assertMode(label: String?) = listOf(ALL, INCLUDE, EXCLUDE).forEach {
         val chosen = (isSelected() and hasText(it)) or
             (isDropDown and hasContentDescriptionExactly("$MODE_LABEL, $it"))
         composeTestRule.onAllNodes(chosen).assertCountEquals(if (it == label) 1 else 0)
@@ -347,6 +347,88 @@ class CardDavSyncScopeScreenTest {
     }
 
     @Test
+    fun `without any circles only all contacts can be saved, and a circle mode says no circles yet`() {
+        val server = FakeCardDavScopeServer(circles = emptyList())
+        show(server)
+
+        assertMode(ALL)
+        assertNoCircles()
+
+        listOf(INCLUDE, EXCLUDE).forEach { mode ->
+            pickMode(mode)
+            assertMode(mode)
+            assertShown(NO_CIRCLES)
+            composeTestRule.onAllNodes(isToggleable()).assertCountEquals(0)
+            save.assertIsNotEnabled().performClick()
+        }
+        assertEquals(emptyList<Any>(), server.saves)
+        pickMode(ALL)
+        assertMode(ALL)
+        assertNoCircles()
+    }
+
+    @Test
+    fun `an unknown mode shows none selected and all contacts can still be chosen and saved`() {
+        val server = FakeCardDavScopeServer(CardDavSyncScopeInput("favorites", emptyList(), null))
+        show(server)
+
+        assertMode(null)
+        save.assertIsNotEnabled()
+
+        pickMode(ALL)
+        assertMode(ALL)
+        save.assertIsEnabled().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(FakeCardDavScopeServer.ALL, server.scope)
+    }
+
+    @Test
+    fun `a failed live preview hides the stale count and shows no error`() {
+        val server = FakeCardDavScopeServer()
+        show(server)
+        assertShown("80 of 80 contacts will sync.")
+
+        server.previewError = noConnection()
+        pickMode(INCLUDE)
+        circle("Family").performClick()
+        assertNotShown("80 of 80")
+        assertNotShown("contacts will sync.")
+        waitForPreview()
+
+        assertNotShown("12 of 80")
+        assertNotShown("80 of 80")
+        assertNotShown("contacts will sync.")
+        assertNotShown(NO_CONNECTION)
+
+        server.previewError = null
+        circle("Work").performClick()
+        waitForPreview()
+        assertShown("17 of 80 contacts will sync.")
+    }
+
+    @Test
+    fun `the mode, circles, default and Save are disabled while a save is in flight`() {
+        val gate = CompletableDeferred<Unit>()
+        val server = FakeCardDavScopeServer(include(family, default = family))
+            .apply { saveGate = gate }
+        show(server)
+        circle("Work").performClick()
+
+        save.performClick()
+        composeTestRule.waitForIdle()
+        assertNothingToEdit()
+
+        composeTestRule.runOnUiThread { gate.complete(Unit) }
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, server.saves.size)
+        circle("Family").assertIsEnabled()
+        circle("Work").assertIsOn().assertIsEnabled()
+        save.assertIsNotEnabled()
+    }
+
+    @Test
     fun `TC7 Save is disabled and sends nothing while no circle is ticked`() {
         val server = FakeCardDavScopeServer()
         show(server)
@@ -412,8 +494,15 @@ class CardDavSyncScopeScreenTest {
     }
 
     @Test
-    fun `TC8 the dialog says how many contacts will be removed, and confirming saves`() {
+    fun `TC8 the dialog says how many contacts will be removed, with Continue and Cancel, and confirming saves`() {
         val server = narrowToFamily()
+        composeTestRule.onNode(hasText("Continue") and inDialog).assertIsDisplayed()
+        cancel()
+        assertNoDialog()
+        assertEquals("Cancel sent something", emptyList<Any>(), server.saves)
+        save.performClick()
+        composeTestRule.waitForIdle()
+        assertAsks(server, REMOVES_68)
         composeTestRule.assertAccessibleSemantics()
 
         confirm()
@@ -667,7 +756,26 @@ class CardDavSyncScopeScreenTest {
     }
 
     @Test
-    fun `TC12 the gate follows the server version and the deployment`() {
+    fun `a server that does not advertise the carddav capability does not get the row`() {
+        showIntegrations(
+            AppVersion(1, 10, 0),
+            ServerCapabilitiesInfo(
+                deployment = ServerCapabilitiesInfo.DEPLOYMENT_SERVER,
+                capabilities = setOf("contacts", "webhooks")
+            )
+        )
+        composeTestRule.onNodeWithText("Webhooks").assertIsDisplayed()
+        assertNotShown(TITLE)
+    }
+
+    @Test
+    fun `a server with unknown capabilities still gets the row`() {
+        showIntegrations(AppVersion(1, 6, 0), ServerCapabilitiesInfo(capabilities = null))
+        assertRowOpensTheScreen()
+    }
+
+    @Test
+    fun `TC12 the gate follows the server version, deployment and carddav capability`() {
         var version by mutableStateOf<AppVersion?>(AppVersion(1, 5, 1))
         var capabilities by mutableStateOf(ServerCapabilitiesInfo.Unknown)
         var supported: Boolean? = null
@@ -686,14 +794,33 @@ class CardDavSyncScopeScreenTest {
             Triple(AppVersion(1, 10, 0), ServerCapabilitiesInfo.Unknown, true),
             Triple(null, ServerCapabilitiesInfo.Unknown, true),
             Triple(AppVersion(1, 6, 0), embedded, false),
-            Triple(null, embedded, false)
+            Triple(null, embedded, false),
+            Triple(
+                AppVersion(1, 10, 0),
+                ServerCapabilitiesInfo(capabilities = setOf("contacts")),
+                false
+            ),
+            Triple(
+                AppVersion(1, 10, 0),
+                ServerCapabilitiesInfo(capabilities = setOf("contacts", "carddav")),
+                true
+            ),
+            Triple(
+                AppVersion(1, 10, 0),
+                ServerCapabilitiesInfo(capabilities = null),
+                true
+            )
         ).forEach { (candidate, deployment, expected) ->
             composeTestRule.runOnIdle {
                 version = candidate
                 capabilities = deployment
             }
             composeTestRule.runOnIdle {
-                assertEquals("$candidate ${deployment.deployment}", expected, supported)
+                assertEquals(
+                    "$candidate $deployment ${deployment.capabilities}",
+                    expected,
+                    supported
+                )
             }
         }
     }
@@ -720,5 +847,6 @@ class CardDavSyncScopeScreenTest {
         const val REMOVES_68 = "Saving will remove 68 contacts from your devices on the next " +
             "sync. Mycorrhizal keeps the records. Continue?"
         const val NO_CONNECTION = "Couldn't reach the server"
+        const val NO_CIRCLES = "No circles yet"
     }
 }

@@ -804,9 +804,10 @@ class CardDavSyncScopeViewModelTest {
     }
 
     @Test
-    fun `narrowing a scope that was changed elsewhere since it was opened is still asked about`() =
+    fun `narrowing a scope changed on another device since it was opened compares with the fresh scope`() =
         test {
-            // 80 when it was opened, 17 now: 12 is fewer than either.
+            // Opened at 80/80, then another device widened it to Family + Work (17) before Save.
+            // Saving only Family is 12: 5 fewer than the fresh 17 (not 68 fewer than the stale 80).
             val server = FakeCardDavScopeServer()
             val vm = opened(server)
             server.scope = include(family, work, default = family)
@@ -815,9 +816,38 @@ class CardDavSyncScopeViewModelTest {
 
             save(vm)
 
-            assertTrue("no confirmation", (vm.state.removalCount ?: 0) > 0)
+            assertAsks(vm, server, removed = 5)
             assertSent(server)
         }
+
+    @Test
+    fun `Save sends nothing when re-reading the current scope fails`() = test {
+        val error = serverError()
+        val server = FakeCardDavScopeServer()
+        val vm = opened(server)
+        vm.setMode("include")
+        vm.toggle(family)
+        advanceUntilIdle()
+        server.previews.clear()
+        server.scopeError = error
+
+        save(vm)
+
+        assertSame(error, vm.state.saveError)
+        assertTrue("the fresh scope was not read", server.previews.isEmpty())
+        assertSent(server)
+        assertNull("no confirmation without the fresh count", vm.state.removalCount)
+        assertNull(vm.state.messageRes)
+        assertFalse(vm.state.isSaving)
+        assertShows(vm, include(family, default = family))
+        assertTrue(vm.state.canSave)
+
+        server.scopeError = null
+        save(vm)
+        assertAsks(vm, server, removed = 68)
+        confirm(vm)
+        assertSent(server, include(family, default = family))
+    }
 
     @Test
     fun `what is sent is the scope that was asked about, even if a circle is tapped meanwhile`() =

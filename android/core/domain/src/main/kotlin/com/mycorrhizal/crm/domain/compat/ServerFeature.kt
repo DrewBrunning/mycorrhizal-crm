@@ -35,9 +35,12 @@ private val SERVER_BASELINE: AppVersion = AppVersion(1, 0, 0)
  * /audit/export in v0.6.1, device grants in v0.6.10). Every one of them is below the v1.0.0
  * baseline, so the baseline gate dominates and none of them hides anything on a supported
  * server. A capability added after v1.0.0 gets a floor above the baseline, which is the only
- * case [ServerCapabilities.isSupported] can act on: SHARE_GRANTS, ENTITIES and IMPORT_RUN_REPORT
- * (v1.7.0, issue #2527) are the first, followed by IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720), then MCP_CALLS, CUSTOM_FIELD_LIFECYCLE, BIRTHDAY_FILTER and MARKDOWN_EXPORT (v1.9.0), then HOUSEHOLD_ADDRESS_APPLY and SELF_CONTACT_CLEAR (v1.10.0); their
- * entry points are hidden on a v1.6.x server.
+ * case [ServerCapabilities.isSupported] can act on: CARDDAV_SYNC_SCOPE (v1.6.0, issue #3900)
+ * first, then SHARE_GRANTS, ENTITIES and IMPORT_RUN_REPORT (v1.7.0, issue #2527),
+ * IMPORT_ROW_EDITS (v1.7.0, issue #2551) and CARD_LIST_SUMMARY (v1.7.0, issue #2786), then
+ * IMPORT_ROW_DATE_EDITS (v1.8.0, issue #2720), then MCP_CALLS, CUSTOM_FIELD_LIFECYCLE,
+ * BIRTHDAY_FILTER and MARKDOWN_EXPORT (v1.9.0), then HOUSEHOLD_ADDRESS_APPLY,
+ * OCCASION_EVENT_LIST_ATTENDEES and SELF_CONTACT_CLEAR (v1.10.0).
  *
  * ## Adding an endpoint (issue #3714)
  *
@@ -191,6 +194,14 @@ enum class ServerFeature(val minServerVersion: AppVersion) {
 
     /** Biometric device-grant sign-in: enroll/exchange/revoke (v0.6.10+). */
     DEVICE_GRANT_SIGNIN(AppVersion(0, 6, 10)),
+
+    /**
+     * The user's CardDAV sync scope: `GET` / `PUT /users/me/carddav-sync-scope` and
+     * `POST /users/me/carddav-sync-scope/preview` (ADR 0041, #1993; first shipped in the v1.6.0
+     * release). Gates Settings > Integrations' CardDAV sync scope row; CardDAV is only served
+     * when the operator enabled it, so the row also checks the `carddav` capability.
+     */
+    CARDDAV_SYNC_SCOPE(AppVersion(1, 6, 0)),
 
     // --- Capabilities whose endpoints shipped AFTER the v1.6.0 release (issue #2527) ---
     // None of these routes is in the v1.6.0 route table (`git show v1.6.0:backend/routes/routes.go`);
