@@ -10,6 +10,16 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-22
+
+> **Upgrade**
+> - **No database migrations and no breaking changes.** Take a backup first, as for any upgrade.
+> - **Using the bundled Docker Compose file?** Add the gallery-images volume so uploaded images persist across container re-creation: `IMAGES_PATH=./images` in `.env` and `- ${IMAGES_PATH:-./images}:/app/static/images` under the service's `volumes` in `docker-compose.yml`. Existing v1.9.1 deployments could not upload gallery images; if you used a local workaround and already have gallery files, move them into the new images directory.
+
+### Fixed
+
+- **Gallery image uploads now work on a clean Docker install** ([#3956](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3956)): the container creates and owns its images directory, mounts it persistently by default, and the clean-install smoke test uploads a gallery image.
+
 ## [1.9.1] - 2026-12-17
 
 > **Upgrade**

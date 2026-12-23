@@ -16,8 +16,8 @@ registry, and workflow artifacts.
 ## How a release is cut
 
 `release.yml` (REL-06, `workflow_dispatch`) is the whole release process. Inputs: the version
-(e.g. `v0.6.6`, or `v1.0.0-rc.1` for a release candidate); `ref` (`main` for a final release,
-`release/vX.Y.0` for an RC); `dry_run` (run every gate + regenerate the fixture, make no
+(e.g. `v0.6.6`, or `v1.0.0-rc.1` for a release candidate); `ref` (`main` for a normal final release,
+a `release/vX.Y.Z` maintenance branch for a patch release, or `release/vX.Y.0` for an RC); `dry_run` (run every gate + regenerate the fixture, make no
 commit/push/tag — this is how the workflow is exercised without cutting a release, including
 against the last shipped version); `ack_asvs_current` (a reason to proceed when the ASVS/MASVS
 re-verification row is absent — recorded, not silent); `attest_manual_gates` (**required**: how the
@@ -61,8 +61,8 @@ branch-protection bypass list) — a tag pushed with the default `GITHUB_TOKEN` 
 another workflow. The App token is scoped to `contents: write` and is used by this one
 `workflow_dispatch`-only workflow; there is no PR-triggered path to it.
 
-Because the tag points at a real commit on `main` (the one carrying the dump), the
-`schema-fixture-gate` in `docker-publish.yml` passes and source↔release correspondence (below)
+Because the tag points at a real commit on the selected release ref (the one carrying the dump),
+the `schema-fixture-gate` in `docker-publish.yml` passes and source↔release correspondence (below)
 is exact — there is no post-review "move the tag" step.
 
 **Re-running a flaked gate (issue #1487).** A red release battery used to mean re-dispatching all of
