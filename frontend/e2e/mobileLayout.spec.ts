@@ -80,13 +80,22 @@ const HEADER_ROUTES = [
   '/shares',
   '/audit',
   '/settings',
+  // #3893 TC6: the ADR 0050 §6 settings groups, whose titles are long in de/fr/nl.
+  '/settings/account',
+  '/settings/appearance',
+  '/settings/privacy',
+  '/settings/contacts-fields',
+  '/settings/tracking',
+  '/settings/integrations',
+  '/settings/administration',
+  '/settings/about',
   '/settings/data',
   '/users',
   '/system-events',
   '/system-status',
   '/circle-tag-triage',
 ];
-const HEADER_LOCALES = ['de', 'fr', 'es', 'it', 'en'];
+const HEADER_LOCALES = ['de', 'fr', 'es', 'it', 'nl', 'en'];
 const HEADER_WIDTHS = [320, 360];
 
 async function documentOverflowPx(page: Page): Promise<number> {

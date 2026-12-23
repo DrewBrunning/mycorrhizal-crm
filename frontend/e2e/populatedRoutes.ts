@@ -26,7 +26,7 @@ import type { PopulatedSeed } from './populatedSeed';
 export const ROUTE_EXEMPTIONS: Record<string, string> = {
   '/tags': 'Redirect-only compatibility path; /circles?tab=tags is scanned.',
   '/api-tokens':
-    'Redirect-only compatibility path; the page moved under /settings, which is scanned.',
+    'Redirect-only compatibility path; the page moved to /settings/account, which is scanned.',
   '/register': 'Logged-in shell redirects registration to the dashboard (/), which is scanned.',
 };
 
@@ -41,6 +41,7 @@ export const ADMIN_ROUTES: readonly string[] = [
   '/users',
   '/system-events',
   '/system-status',
+  '/settings/administration',
 ];
 
 /** Resolves `:id` route parameters to the seeded fixtures (#2920 item 4). */

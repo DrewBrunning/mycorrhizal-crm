@@ -15,6 +15,21 @@ test.describe('Legacy route redirects', () => {
     await expect(page.getByRole('heading', { name: 'API Tokens' })).toBeVisible();
   });
 
+  test('Back from the /api-tokens forward leaves it instead of forwarding again (#3893)', async ({
+    page,
+  }) => {
+    await page.goto('/contacts');
+    await waitForLoading(page);
+    await page.goto('/api-tokens');
+    await expect(page).toHaveURL('/settings/account');
+    await expect(page.getByRole('heading', { name: 'API Tokens' })).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL('/contacts');
+    await expect(page.getByRole('heading', { level: 1, name: 'Contacts' })).toBeVisible();
+    await waitForLoading(page);
+  });
+
   test('an unknown URL renders the not-found page with routes back (issue #1793)', async ({
     page,
   }) => {
