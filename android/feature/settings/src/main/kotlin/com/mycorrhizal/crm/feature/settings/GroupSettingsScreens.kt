@@ -31,6 +31,7 @@ fun ContactsFieldsSettingsScreen(
     onBack: () -> Unit,
     onCustomFields: () -> Unit = {},
     onContactFieldSettings: () -> Unit = {},
+    onLinkTypes: () -> Unit = {},
     onCustomLinks: () -> Unit = {},
     onCircleTagTriage: () -> Unit = {}
 ) {
@@ -41,6 +42,7 @@ fun ContactsFieldsSettingsScreen(
         ContactsFieldsSettingsContent(
             onCustomFields = onCustomFields,
             onContactFieldSettings = onContactFieldSettings,
+            onLinkTypes = onLinkTypes,
             onCustomLinks = onCustomLinks,
             onCircleTagTriage = onCircleTagTriage,
             modifier = padding
@@ -53,6 +55,7 @@ fun ContactsFieldsSettingsContent(
     modifier: Modifier = Modifier,
     onCustomFields: () -> Unit = {},
     onContactFieldSettings: () -> Unit = {},
+    onLinkTypes: () -> Unit = {},
     onCustomLinks: () -> Unit = {},
     onCircleTagTriage: () -> Unit = {}
 ) {
@@ -67,7 +70,18 @@ fun ContactsFieldsSettingsContent(
             stringResource(R.string.settings_contact_fields_title),
             onClick = onContactFieldSettings
         )
-        SettingsNavigationRow(stringResource(R.string.custom_links_title), onClick = onCustomLinks)
+        // Issue #3876: the server's synced link types (web Settings → Contacts & fields).
+        SettingsNavigationRow(
+            title = stringResource(R.string.settings_link_types_title),
+            supporting = stringResource(R.string.settings_link_types_summary),
+            onClick = onLinkTypes
+        )
+        // Issue #832/#3876: device-only link actions; distinct from the synced link types above.
+        SettingsNavigationRow(
+            title = stringResource(R.string.custom_links_title),
+            supporting = stringResource(R.string.custom_links_summary),
+            onClick = onCustomLinks
+        )
         // M26: one-time legacy circle/tag cleanup.
         SettingsNavigationRow(
             stringResource(R.string.settings_circle_tag_triage),

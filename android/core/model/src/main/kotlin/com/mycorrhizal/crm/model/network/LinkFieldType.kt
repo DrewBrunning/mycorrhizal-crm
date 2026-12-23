@@ -17,8 +17,10 @@ data class LinkFieldType(
     val category: String = "",
     val icon: String? = null,
     @Json(name = "is_default") val isDefault: Boolean = false,
-    val position: Int = 0
-)
+    val position: Int = 0,
+    /** Issue #3876: set client-side when served from the offline mirror; never on the wire. */
+    @Transient override val servedFromCache: Boolean = false
+) : ServedFromCache
 
 /** GET /api/v1/link-field-types and PUT /reorder response — `{ link_field_types: [...] }`. */
 @JsonClass(generateAdapter = true)

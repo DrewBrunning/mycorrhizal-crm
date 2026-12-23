@@ -1,0 +1,1 @@
+- **Link types are editable on Android** ([#3876](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3876)): you can now add, edit, reorder and delete your link types (Instagram, WhatsApp, …) from Settings → Contacts & fields.

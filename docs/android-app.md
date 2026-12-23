@@ -364,6 +364,8 @@ The navigation drawer (and, at Medium/Expanded widths, the rail) is built from o
   also enrols biometric sign-in on servers that support it, and turning it off revokes that enrolment on the
   server first (if the revoke fails, for example offline, the lock stays on). A biometric sign-in set up from the
   post-login prompt while the lock is off has its own **Turn off biometric sign-in** button there.
+- **Settings → Contacts & fields** lists **Link types** (the server's synced link types: add, edit, reorder and
+  delete them, as on the web) above **Device link actions** (phone-only actions that do not sync).
 
 ## Design system
 

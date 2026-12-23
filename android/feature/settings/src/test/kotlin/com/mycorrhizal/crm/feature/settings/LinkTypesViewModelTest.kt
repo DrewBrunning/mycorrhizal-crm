@@ -491,6 +491,72 @@ class LinkTypesViewModelTest {
     }
 
     @Test
+    fun `a stored template without the placeholder can be saved unchanged when editing`() = test {
+        val legacy = linkType(
+            id = "legacy",
+            name = "Legacy",
+            protocol = "https://example.com/",
+            position = 0
+        )
+        val repository = FakeLinkFieldTypeRepository(listOf(legacy))
+        val vm = loaded(repository)
+
+        vm.openEdit(legacy)
+        vm.onNameChange("Legacy renamed")
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                "legacy" to LinkFieldTypeInput(
+                    name = "Legacy renamed",
+                    protocol = "https://example.com/",
+                    category = "messaging",
+                    icon = "mdiChatOutline",
+                    position = 0
+                )
+            ),
+            repository.updated
+        )
+        assertNull(vm.state.editor)
+    }
+
+    @Test
+    fun `an unsafe stored template is still refused when saved unchanged`() = test {
+        val unsafe = whatsApp.copy(protocol = "javascript:{value}")
+        val repository = FakeLinkFieldTypeRepository(listOf(unsafe))
+        val vm = loaded(repository)
+
+        vm.openEdit(unsafe)
+        vm.onNameChange("Renamed")
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(LinkTemplateError.UNSAFE, vm.editor.templateError)
+        assertEquals(0, repository.writeCount)
+    }
+
+    @Test
+    fun `name, template and icon are trimmed, and a spaces-only template is empty`() = test {
+        val repository = FakeLinkFieldTypeRepository()
+        val vm = loaded(repository)
+
+        vm.openAdd()
+        vm.onNameChange("  Discord  ")
+        vm.onProtocolChange("   ")
+        vm.onCategoryChange("other")
+        vm.onIconChange("  mdiAt  ")
+        assertNull(vm.editor.templateError)
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(LinkFieldTypeInput("Discord", "", "other", "mdiAt", position = null)),
+            repository.created
+        )
+    }
+
+    @Test
     fun `TC12 an icon outside the set is sent back unchanged`() = test {
         val legacy = whatsApp.copy(icon = "mdiNotInTheSet")
         val repository = FakeLinkFieldTypeRepository(listOf(legacy))

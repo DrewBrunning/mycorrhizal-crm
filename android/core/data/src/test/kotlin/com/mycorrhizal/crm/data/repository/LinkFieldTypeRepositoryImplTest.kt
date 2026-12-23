@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -201,6 +202,26 @@ class LinkFieldTypeRepositoryImplTest {
         assertEquals(listOf("lft-1", "lft-2"), result.getOrThrow().map { it.id })
         assertEquals("Discord", result.getOrThrow()[1].name)
         assertNull(result.getOrThrow()[1].icon)
+    }
+
+    /** Issue #3876: auth and missing-resource failures are never papered over with saved rows. */
+    @Test
+    fun `list does not serve cached rows for 401, 403 or 404`() = runTest {
+        db.cachedLinkFieldTypeDao().upsert(cached("lft-1"))
+        val failures = listOf(
+            ApiError.Client(401, "Unauthorized"),
+            ApiError.Client(403, "Forbidden"),
+            ApiError.Client(404, "Not found")
+        )
+        for (failure in failures) {
+            coEvery { apiClient.listLinkFieldTypes() } returns Result.failure(failure)
+
+            val result = repository.list()
+
+            assertTrue("401/403/404 must fail instead of serving the cache", result.isFailure)
+            assertSame(failure, result.exceptionOrNull())
+        }
+        assertEquals(listOf("lft-1"), db.cachedLinkFieldTypeDao().getAll().map { it.id })
     }
 
     /** Issue #3876: the Link types screen is read-only while its rows come from the cache. */
