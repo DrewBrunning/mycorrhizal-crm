@@ -1,0 +1,1 @@
+- **Manage active sessions on Android** ([#3896](https://github.com/DrewBrunning/mycorrhizal-crm/issues/3896)): Settings → Account lists signed-in devices and can sign out one session or every other device.

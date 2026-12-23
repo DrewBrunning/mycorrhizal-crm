@@ -236,7 +236,8 @@ class DefaultSessionManager(
             refreshProfiles()
             sessionState.value = state.copy(
                 serverUrl = profileBaseUrl(activeProfileSync()),
-                isLoggedIn = true
+                isLoggedIn = true,
+                isApiToken = isApiTokenToken(token)
             )
         }
     }
@@ -384,7 +385,8 @@ class DefaultSessionManager(
                 }
                 sessionState.value = SessionState(
                     serverUrl = profileBaseUrl(activeProfileSync()),
-                    isLoggedIn = !cachedToken.isNullOrBlank()
+                    isLoggedIn = !cachedToken.isNullOrBlank(),
+                    isApiToken = isApiTokenToken(cachedToken)
                 )
                 if (cachedActiveProfileId == null) {
                     // No profile left: don't keep a stale active pointer in the flow.
@@ -455,7 +457,11 @@ class DefaultSessionManager(
         // serverUrl is the sentinel so the root's compatibility/capability check
         // fetches /health over the local socket, exactly as a Remote profile
         // fetches its server's.
-        sessionState.value = SessionState(serverUrl = LOCAL_SERVER_SENTINEL_URL, isLoggedIn = true)
+        sessionState.value = SessionState(
+            serverUrl = LOCAL_SERVER_SENTINEL_URL,
+            isLoggedIn = true,
+            isApiToken = isApiTokenToken(token)
+        )
         return profile
     }
 
@@ -513,7 +519,8 @@ class DefaultSessionManager(
                 cachedToken = cachedActiveProfileId?.let { tokenStorage.load(it) }
                 sessionState.value = SessionState(
                     serverUrl = profileBaseUrl(activeProfileSync()),
-                    isLoggedIn = !cachedToken.isNullOrBlank()
+                    isLoggedIn = !cachedToken.isNullOrBlank(),
+                    isApiToken = isApiTokenToken(cachedToken)
                 )
             }
             persistProfiles()
@@ -560,7 +567,8 @@ class DefaultSessionManager(
             //    because the server URL changed.
             sessionState.value = SessionState(
                 serverUrl = profileBaseUrl(target),
-                isLoggedIn = !newToken.isNullOrBlank()
+                isLoggedIn = !newToken.isNullOrBlank(),
+                isApiToken = isApiTokenToken(newToken)
             )
             SwitchProfileResult.Switched
         }
@@ -625,7 +633,11 @@ class DefaultSessionManager(
     private fun refreshState() {
         sessionState.value = SessionState(
             serverUrl = profileBaseUrl(activeProfileSync()),
-            isLoggedIn = !cachedToken.isNullOrBlank()
+            isLoggedIn = !cachedToken.isNullOrBlank(),
+            isApiToken = isApiTokenToken(cachedToken)
         )
     }
+
+    private fun isApiTokenToken(token: String?): Boolean =
+        token?.startsWith(SessionState.API_TOKEN_PREFIX) == true
 }

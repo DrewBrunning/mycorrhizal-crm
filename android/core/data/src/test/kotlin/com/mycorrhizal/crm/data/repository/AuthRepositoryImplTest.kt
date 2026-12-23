@@ -63,6 +63,7 @@ class AuthRepositoryImplTest {
         assertEquals(7, state.userId)
         assertEquals("alice", state.username)
         assertTrue(state.isAdmin)
+        assertFalse(state.isApiToken)
     }
 
     @Test
@@ -230,7 +231,9 @@ class AuthRepositoryImplTest {
 
         assertTrue(result.isSuccess)
         assertEquals("mycorrhizal_abc123", h.tokenStorage.stored)
-        assertTrue(h.sessionManager.observeSession().first().isLoggedIn)
+        val state = h.sessionManager.observeSession().first()
+        assertTrue(state.isLoggedIn)
+        assertTrue(state.isApiToken)
     }
 
     // --- Issue #965: Android OIDC native-return exchange ---

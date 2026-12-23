@@ -759,6 +759,39 @@ class DefaultSessionManagerTest {
         assertTrue(state.isLoggedIn)
     }
 
+    @Test
+    fun `a restored API-token session keeps its API-token marker`() = runTest {
+        val tokenStorage = FakeTokenStorage()
+        val prefsStorage = FakeSessionPrefsStorage()
+        val first = manager(tokenStorage = tokenStorage, prefsStorage = prefsStorage)
+        first.setSession(
+            serverUrl = "https://crm.example.com",
+            token = "mycorrhizal_" + "abc123",
+            state = SessionState(userId = 3, username = "bot")
+        )
+        assertTrue(first.observeSession().first().isApiToken)
+
+        val restarted = manager(tokenStorage = tokenStorage, prefsStorage = prefsStorage)
+        restarted.init()
+
+        val state = restarted.observeSession().first()
+        assertTrue(state.isLoggedIn)
+        assertTrue(state.isApiToken)
+    }
+
+    @Test
+    fun `an interactive JWT session is not marked as an API-token session`() = runTest {
+        val tokenStorage = FakeTokenStorage()
+        val manager = manager(tokenStorage = tokenStorage)
+        manager.setSession(
+            serverUrl = "https://crm.example.com",
+            token = "eyJhbGciOiJIUzI1NiJ9.payload.signature",
+            state = SessionState(userId = 7, username = "alice")
+        )
+
+        assertFalse(manager.observeSession().first().isApiToken)
+    }
+
     // --- ADR 0028 Decision 1: profiles, switching, isolation ------------------
 
     @Test

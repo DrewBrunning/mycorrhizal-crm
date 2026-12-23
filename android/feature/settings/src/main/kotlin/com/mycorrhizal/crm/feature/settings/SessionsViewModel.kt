@@ -1,0 +1,195 @@
+package com.mycorrhizal.crm.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.mycorrhizal.crm.domain.repository.AuthRepository
+import com.mycorrhizal.crm.domain.repository.SessionsRepository
+import com.mycorrhizal.crm.model.network.SessionInfo
+import com.mycorrhizal.crm.network.ApiError
+import com.mycorrhizal.crm.network.toApiError
+import com.mycorrhizal.crm.ui.R
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Issue #3896: Settings > Account > Active sessions (web parity: `SessionsSettings.tsx`).
+ *
+ * Signing out *this* device deliberately calls only [AuthRepository.logout], the same path as
+ * Settings > Log out: it deregisters push while the session is still valid, revokes the current
+ * session, then clears the local copy. Revoking the session first would make the push teardown
+ * 401 and leave the phone registered on the server. That path has no failure result (logout
+ * works offline too), so there is no error branch for the current session.
+ */
+data class SessionsUiState(
+    val sessions: List<SessionInfo> = emptyList(),
+    val isLoading: Boolean = false,
+    /** The initial list load failed; shown in place of the list, with Retry. */
+    val loadError: ApiError? = null,
+    /** A revoke or reload after an action failed; shown above the list. */
+    val error: ApiError? = null,
+    /** The server's count after "log out all other devices", including 0. */
+    val revokedOthersCount: Int? = null,
+    /** One-shot success text (e.g. "Session revoked") as a string resource. */
+    val messageRes: Int? = null,
+    /** Session ids with a revoke in flight, so its button is disabled. */
+    val busyIds: Set<String> = emptySet(),
+    val isRevokingOthers: Boolean = false
+)
+
+@HiltViewModel
+class SessionsViewModel @Inject constructor(
+    private val repository: SessionsRepository,
+    private val authRepository: AuthRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(SessionsUiState())
+    val uiState: StateFlow<SessionsUiState> = _uiState.asStateFlow()
+
+    private val _events = MutableStateFlow<SettingsEvent?>(null)
+    val events: StateFlow<SettingsEvent?> = _events
+
+    private var loading = false
+    private var loggingOut = false
+
+    init {
+        load()
+    }
+
+    fun load() {
+        if (loading) return
+        loading = true
+        _uiState.update {
+            it.copy(isLoading = true, loadError = null, error = null, messageRes = null)
+        }
+        viewModelScope.launch {
+            try {
+                repository.list().fold(
+                    onSuccess = { list ->
+                        _uiState.update {
+                            it.copy(isLoading = false, sessions = list, loadError = null)
+                        }
+                    },
+                    onFailure = { failure ->
+                        _uiState.update {
+                            it.copy(isLoading = false, loadError = failure.toApiError())
+                        }
+                    }
+                )
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun revoke(session: SessionInfo) {
+        if (session.id in _uiState.value.busyIds) return
+        if (session.current) {
+            logoutThisDevice(session)
+            return
+        }
+        _uiState.update {
+            it.copy(
+                error = null,
+                messageRes = null,
+                busyIds = it.busyIds + session.id
+            )
+        }
+        viewModelScope.launch {
+            val failure = repository.revoke(session.id).exceptionOrNull()?.toApiError()
+            if (failure == null || failure.isNotFound()) {
+                // The session is gone whether this call or an earlier one removed it. Drop the
+                // row immediately so a failed reload cannot keep showing a revoked session.
+                _uiState.update {
+                    it.copy(
+                        sessions = it.sessions.filterNot { row -> row.id == session.id },
+                        busyIds = it.busyIds - session.id,
+                        messageRes = R.string.settings_sessions_revoke_success,
+                        error = null
+                    )
+                }
+                refreshListAfterAction()
+            } else {
+                _uiState.update {
+                    it.copy(busyIds = it.busyIds - session.id, error = failure)
+                }
+            }
+        }
+    }
+
+    private fun logoutThisDevice(session: SessionInfo) {
+        if (loggingOut) return
+        loggingOut = true
+        _uiState.update {
+            it.copy(
+                error = null,
+                messageRes = null,
+                busyIds = it.busyIds + session.id
+            )
+        }
+        viewModelScope.launch {
+            try {
+                authRepository.logout()
+                _events.value = SettingsEvent.LoggedOut
+            } finally {
+                loggingOut = false
+            }
+        }
+    }
+
+    fun revokeOthers() {
+        if (_uiState.value.isRevokingOthers) return
+        _uiState.update {
+            it.copy(
+                isRevokingOthers = true,
+                error = null,
+                messageRes = null,
+                revokedOthersCount = null
+            )
+        }
+        viewModelScope.launch {
+            repository.revokeOthers().fold(
+                onSuccess = { count ->
+                    _uiState.update {
+                        it.copy(
+                            sessions = it.sessions.filter { row -> row.current },
+                            isRevokingOthers = false,
+                            revokedOthersCount = count,
+                            error = null
+                        )
+                    }
+                    refreshListAfterAction()
+                },
+                onFailure = { failure ->
+                    _uiState.update {
+                        it.copy(isRevokingOthers = false, error = failure.toApiError())
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Reloads after a successful action. The success message and revoke-others count survive a
+     * failed reload; the row removal stays in place and the reload error is shown instead.
+     */
+    private suspend fun refreshListAfterAction() {
+        repository.list().fold(
+            onSuccess = { list -> _uiState.update { it.copy(sessions = list) } },
+            onFailure = { failure ->
+                _uiState.update { it.copy(error = failure.toApiError()) }
+            }
+        )
+    }
+
+    /** Clear the one-shot event so the screen's LaunchedEffect doesn't re-fire it. */
+    fun onEventShown() {
+        _events.value = null
+    }
+}
+
+private fun ApiError.isNotFound(): Boolean = this is ApiError.Client && code == 404

@@ -8,6 +8,10 @@
 # example DELETE /field-definitions/{} retires from v1.9.0 and hard-deletes before it, so it is
 # not new). Gate those by hand and pin them in OldServerCompatibilityTest.
 
+# Issue #3896: DELETE /sessions predates v1.0.0, so every supported server already answers it;
+# only the Android call is new.
+DELETE /sessions | ALLOW exists since v0.6.12, below the supported server floor v1.0.0
+
 # v1.9.0 MCP call history (#3351): Settings > Account > Assistant activity is hidden below 1.9.0.
 GET /mcp-calls | FEATURE MCP_CALLS
 GET /mcp-calls/{} | FEATURE MCP_CALLS

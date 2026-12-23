@@ -4354,4 +4354,30 @@
         <item quantity="many">%d d\'appels affichés</item>
         <item quantity="other">%d appels affichés</item>
     </plurals>
+
+    <!-- Settings: active sessions (issue #3896) -->
+    <string name="settings_sessions_title">Sessions actives</string>
+    <string name="settings_sessions_last_seen">Dernière activité</string>
+    <string name="settings_sessions_unknown_device">Appareil inconnu</string>
+    <string name="settings_sessions_this_device">Cet appareil</string>
+    <string name="settings_sessions_revoke">Révoquer</string>
+    <string name="settings_sessions_revoke_current">Se déconnecter</string>
+    <string name="settings_sessions_revoke_named">Révoquer %1$s, dernière activité %2$s</string>
+    <string name="settings_sessions_revoke_named_duplicate">Révoquer %1$s, dernière activité %2$s (session %3$d)</string>
+    <string name="settings_sessions_revoke_others_button">Déconnecter tous les autres appareils</string>
+    <string name="settings_sessions_empty">Aucune session active</string>
+    <string name="settings_sessions_revoke_success">Session révoquée</string>
+    <string name="settings_sessions_expiry">Expire</string>
+    <string name="settings_sessions_unknown_time">inconnue</string>
+    <string name="settings_sessions_revoke_dialog_title">Révoquer la session ?</string>
+    <string name="settings_sessions_revoke_dialog_body">Déconnecter %1$s ? L\'appareil devra se reconnecter.</string>
+    <string name="settings_sessions_revoke_current_dialog_title">Se déconnecter sur cet appareil ?</string>
+    <string name="settings_sessions_revoke_current_dialog_body">Vous serez déconnecté et devrez vous reconnecter. Les autres appareils restent connectés.</string>
+    <string name="settings_sessions_revoke_others_dialog_title">Déconnecter tous les autres appareils ?</string>
+    <string name="settings_sessions_revoke_others_dialog_body">Tous les autres appareils seront déconnectés et devront se reconnecter. Vous restez connecté ici.</string>
+    <plurals name="settings_sessions_revoke_others_success">
+        <item quantity="one">%1$d autre session révoquée</item>
+        <item quantity="many">%1$d autres sessions révoquées</item>
+        <item quantity="other">%1$d autres sessions révoquées</item>
+    </plurals>
 </resources>

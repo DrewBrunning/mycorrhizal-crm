@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.mycorrhizal.crm.domain.compat.ServerCapabilitiesInfo
+import com.mycorrhizal.crm.domain.repository.SessionState
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.desktop
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.laptop
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.thisDevice
@@ -152,6 +153,7 @@ class SessionsScreenTest {
             "203.0.113.4",
             "Last active",
             "22.12.2026 13:05",
+            "Expires",
             "04.01.2027 21:30"
         )
         assertRowShows(
@@ -160,6 +162,7 @@ class SessionsScreenTest {
             "198.51.100.9",
             "Last active",
             "20.12.2026 04:07",
+            "Expires",
             "09.01.2027 10:45"
         )
         composeTestRule.assertAccessibleSemantics()
@@ -197,8 +200,12 @@ class SessionsScreenTest {
         val server = FakeSessionsServer(thisDevice, bare)
         show(server)
 
-        assertRowShows("sid-laptop", "Unknown device", "09.01.2027 10:45")
+        assertRowShows("sid-laptop", "Unknown device", "Expires", "09.01.2027 10:45")
         assertFalse(rowText("sid-laptop"), "null" in rowText("sid-laptop"))
+        assertFalse(
+            "a missing last-seen time leaves no line",
+            "Last active" in rowText("sid-laptop")
+        )
 
         signOutButton("sid-laptop").performClick()
         confirm()
@@ -210,6 +217,18 @@ class SessionsScreenTest {
         show(FakeSessionsServer(thisDevice, laptop.copy(userAgent = "  ")))
 
         assertRowShows("sid-laptop", "Unknown device")
+    }
+
+    @Test
+    fun `a browser user agent is shown as web's short description`() {
+        val browser = laptop.copy(
+            id = "sid-browser",
+            userAgent = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+        )
+        show(FakeSessionsServer(thisDevice, browser))
+
+        assertRowShows("sid-browser", "Chrome 120 on Android")
     }
 
     @Test
@@ -323,7 +342,39 @@ class SessionsScreenTest {
         assertRow("sid-laptop", shown = false)
         assertRow("sid-desktop", shown = true)
         assertRow("sid-this", shown = true)
+        assertShown("Session revoked")
         assertEquals(0, logouts)
+    }
+
+    @Test
+    fun `TC3 a session already gone elsewhere disappears without an error`() {
+        val server = FakeSessionsServer(thisDevice, laptop, desktop)
+        show(server)
+        server.sessions = listOf(thisDevice, desktop)
+
+        signOutButton("sid-laptop").performClick()
+        confirm()
+
+        assertEquals(listOf("list", "revoke sid-laptop", "list"), server.calls)
+        assertRow("sid-laptop", shown = false)
+        assertRow("sid-desktop", shown = true)
+        assertNotShown(SERVER_ERROR)
+        assertShown("Session revoked")
+    }
+
+    @Test
+    fun `a revoke whose reload fails removes the row and shows the error`() {
+        val server = FakeSessionsServer(thisDevice, laptop)
+        show(server)
+        server.listError = FakeSessionsServer.noConnection()
+
+        signOutButton("sid-laptop").performClick()
+        confirm()
+
+        assertEquals(listOf("list", "revoke sid-laptop", "list"), server.calls)
+        assertRow("sid-laptop", shown = false)
+        assertShown("Couldn't reach the server")
+        assertShown("Session revoked")
     }
 
     @Test
@@ -371,7 +422,7 @@ class SessionsScreenTest {
         composeTestRule.waitForIdle()
 
         assertEquals(1, logouts)
-        assertEquals(listOf("list", "revoke sid-this", "logout"), server.calls)
+        assertEquals(listOf("list", "logout"), server.calls)
     }
 
     @Test
@@ -387,22 +438,6 @@ class SessionsScreenTest {
         assertShown(SERVER_ERROR)
         assertNotShown(FakeSessionsServer.RAW_SERVER_TEXT)
         assertRow("sid-laptop", shown = true)
-        assertEquals(0, logouts)
-    }
-
-    @Test
-    fun `TC7 failing to sign out this device stays on the screen with the error`() {
-        val server = FakeSessionsServer(thisDevice, laptop)
-            .apply { revokeError = FakeSessionsServer.noConnection() }
-        show(server)
-
-        signOutButton("sid-this").performClick()
-        confirm()
-
-        assertEquals(1, server.count("revoke sid-this"))
-        assertShown("Couldn't reach the server")
-        assertRow("sid-this", shown = true)
-        assertEquals(0, server.count("logout"))
         assertEquals(0, logouts)
     }
 
@@ -494,10 +529,11 @@ class SessionsScreenTest {
     private fun showAccount(
         version: AppVersion? = AppVersion(1, 10, 0),
         capabilities: ServerCapabilitiesInfo = ServerCapabilitiesInfo.Unknown,
+        session: SessionState = SessionState(),
         onSessions: () -> Unit = {}
     ) {
         val settings = mockk<SettingsViewModel> {
-            every { uiState } returns MutableStateFlow(SettingsUiState())
+            every { uiState } returns MutableStateFlow(SettingsUiState(session = session))
             every { events } returns MutableStateFlow(null)
         }
         val davPassword = FakeDavPasswordServer().viewModel()
@@ -549,6 +585,14 @@ class SessionsScreenTest {
                 deployment = ServerCapabilitiesInfo.DEPLOYMENT_EMBEDDED
             )
         )
+
+        assertShown("Change password")
+        assertNotShown(TITLE)
+    }
+
+    @Test
+    fun `an API-token sign-in does not get the row`() {
+        showAccount(session = SessionState(isApiToken = true))
 
         assertShown("Change password")
         assertNotShown(TITLE)

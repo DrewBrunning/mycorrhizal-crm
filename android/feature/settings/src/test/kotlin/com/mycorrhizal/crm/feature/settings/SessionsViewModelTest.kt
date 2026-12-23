@@ -5,6 +5,7 @@ import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.laptop
 import com.mycorrhizal.crm.feature.settings.FakeSessionsServer.Companion.thisDevice
 import com.mycorrhizal.crm.model.network.SessionInfo
 import com.mycorrhizal.crm.testing.MainDispatcherRule
+import com.mycorrhizal.crm.ui.R
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -116,8 +117,25 @@ class SessionsViewModelTest {
         assertEquals(listOf("list", "revoke sid-laptop", "list"), server.calls)
         assertEquals(listOf(thisDevice, desktop), vm.state.sessions)
         assertNull(vm.state.error)
+        assertEquals(R.string.settings_sessions_revoke_success, vm.state.messageRes)
         assertStillSignedIn(vm, server)
     }
+
+    @Test
+    fun `a revoke that succeeds but whose reload fails removes the row and shows the error`() =
+        test {
+            val failure = FakeSessionsServer.noConnection()
+            val server = FakeSessionsServer(thisDevice, laptop)
+            val vm = loaded(server)
+            server.listError = failure
+
+            revoke(vm, laptop)
+
+            assertEquals(listOf("list", "revoke sid-laptop", "list"), server.calls)
+            assertEquals(listOf(thisDevice), vm.state.sessions)
+            assertSame(failure, vm.state.error)
+            assertEquals(R.string.settings_sessions_revoke_success, vm.state.messageRes)
+        }
 
     @Test
     fun `TC7 a failed revoke keeps the row, shows the error and stays signed in`() = test {
@@ -149,19 +167,22 @@ class SessionsViewModelTest {
     }
 
     @Test
-    fun `a session that is already gone does not sign this device out or block the next one`() =
-        test {
-            // Whether the 404 is shown as an error is open; what must hold either way is this.
-            val server = FakeSessionsServer(thisDevice, laptop, desktop)
-            val vm = loaded(server)
-            server.sessions = listOf(thisDevice, desktop)
+    fun `a session that is already gone is treated as gone and the list reloads`() = test {
+        val server = FakeSessionsServer(thisDevice, laptop, desktop)
+        val vm = loaded(server)
+        server.sessions = listOf(thisDevice, desktop)
 
-            revoke(vm, laptop)
-            assertStillSignedIn(vm, server)
+        revoke(vm, laptop)
 
-            revoke(vm, desktop)
-            assertEquals(listOf(thisDevice), vm.state.sessions)
-        }
+        assertEquals(listOf("list", "revoke sid-laptop", "list"), server.calls)
+        assertNull(vm.state.error)
+        assertEquals(listOf(thisDevice, desktop), vm.state.sessions)
+        assertEquals(R.string.settings_sessions_revoke_success, vm.state.messageRes)
+        assertStillSignedIn(vm, server)
+
+        revoke(vm, desktop)
+        assertEquals(listOf(thisDevice), vm.state.sessions)
+    }
 
     @Test
     fun `a second tap while a revoke is in flight sends nothing`() = test {
@@ -223,6 +244,22 @@ class SessionsViewModelTest {
     }
 
     @Test
+    fun `signing out the others keeps the count and removes the rows when the reload fails`() =
+        test {
+            val failure = FakeSessionsServer.noConnection()
+            val server = FakeSessionsServer(thisDevice, laptop, desktop)
+            val vm = loaded(server)
+            server.listError = failure
+
+            revokeOthers(vm)
+
+            assertEquals(listOf("list", "revokeOthers", "list"), server.calls)
+            assertEquals(listOf(thisDevice), vm.state.sessions)
+            assertEquals(2, vm.state.revokedOthersCount)
+            assertSame(failure, vm.state.error)
+        }
+
+    @Test
     fun `failing to sign out the others keeps every row and shows the error`() = test {
         val failure = FakeSessionsServer.serverError()
         val server = FakeSessionsServer(thisDevice, laptop, desktop)
@@ -258,41 +295,27 @@ class SessionsViewModelTest {
     // --- This device -----------------------------------------------------------------------------
 
     @Test
-    fun `TC6 signing out this device revokes, then logs out like Settings, then says so`() = test {
+    fun `TC6 signing out this device logs out like Settings and then says so`() = test {
         val gate = CompletableDeferred<Unit>()
         val server = FakeSessionsServer(thisDevice, laptop).apply { logoutGate = gate }
         val vm = loaded(server)
 
         revoke(vm, thisDevice)
-        // No reload in between: its 401 could sign a phone with biometric sign-in back in.
-        assertEquals(listOf("list", "revoke sid-this", "logout"), server.calls)
+        // Only the normal Log out path: it deregisters push while the session still works, then
+        // revokes the session, then clears the local copy. Revoking first would 401 the push delete.
+        // No list reload either: its 401 could sign a phone with biometric sign-in back in.
+        assertEquals(listOf("list", "logout"), server.calls)
         assertNull("the local session is not cleared yet", vm.events.value)
 
         gate.complete(Unit)
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.LoggedOut, vm.events.value)
-        assertEquals(listOf("list", "revoke sid-this", "logout"), server.calls)
+        assertEquals(listOf("list", "logout"), server.calls)
         assertNull(vm.state.error)
 
         vm.onEventShown()
         assertNull("the event is one-shot", vm.events.value)
-    }
-
-    @Test
-    fun `TC7 failing to sign out this device stays signed in`() = test {
-        listOf(FakeSessionsServer.serverError(), FakeSessionsServer.noConnection())
-            .forEach { failure ->
-                val server = FakeSessionsServer(thisDevice, laptop).apply { revokeError = failure }
-                val vm = loaded(server)
-
-                revoke(vm, thisDevice)
-
-                assertEquals(1, server.count("revoke sid-this"))
-                assertStillSignedIn(vm, server)
-                assertSame(failure, vm.state.error)
-                assertEquals(listOf(thisDevice, laptop), vm.state.sessions)
-            }
     }
 
     @Test
@@ -309,7 +332,7 @@ class SessionsViewModelTest {
         gate.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals(listOf("list", "revoke sid-this", "logout"), server.calls)
+        assertEquals(listOf("list", "logout"), server.calls)
         assertEquals(SettingsEvent.LoggedOut, vm.events.value)
     }
 }

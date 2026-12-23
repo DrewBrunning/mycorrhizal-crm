@@ -3997,4 +3997,29 @@
         <item quantity="one">%d aanroep weergegeven</item>
         <item quantity="other">%d aanroepen weergegeven</item>
     </plurals>
+
+    <!-- Settings: active sessions (issue #3896) -->
+    <string name="settings_sessions_title">Actieve sessies</string>
+    <string name="settings_sessions_last_seen">Laatst actief</string>
+    <string name="settings_sessions_unknown_device">Onbekend apparaat</string>
+    <string name="settings_sessions_this_device">Dit apparaat</string>
+    <string name="settings_sessions_revoke">Intrekken</string>
+    <string name="settings_sessions_revoke_current">Uitloggen</string>
+    <string name="settings_sessions_revoke_named">%1$s intrekken, laatst actief %2$s</string>
+    <string name="settings_sessions_revoke_named_duplicate">%1$s intrekken, laatst actief %2$s (sessie %3$d)</string>
+    <string name="settings_sessions_revoke_others_button">Alle andere apparaten uitloggen</string>
+    <string name="settings_sessions_empty">Geen actieve sessies</string>
+    <string name="settings_sessions_revoke_success">Sessie ingetrokken</string>
+    <string name="settings_sessions_expiry">Verloopt</string>
+    <string name="settings_sessions_unknown_time">onbekend</string>
+    <string name="settings_sessions_revoke_dialog_title">Sessie intrekken?</string>
+    <string name="settings_sessions_revoke_dialog_body">%1$s uitloggen? Het apparaat moet opnieuw inloggen.</string>
+    <string name="settings_sessions_revoke_current_dialog_title">Dit apparaat uitloggen?</string>
+    <string name="settings_sessions_revoke_current_dialog_body">Je wordt uitgelogd en moet opnieuw inloggen. Andere apparaten blijven ingelogd.</string>
+    <string name="settings_sessions_revoke_others_dialog_title">Alle andere apparaten uitloggen?</string>
+    <string name="settings_sessions_revoke_others_dialog_body">Alle andere apparaten worden uitgelogd en moeten opnieuw inloggen. Je blijft hier ingelogd.</string>
+    <plurals name="settings_sessions_revoke_others_success">
+        <item quantity="one">%1$d andere sessie ingetrokken</item>
+        <item quantity="other">%1$d andere sessies ingetrokken</item>
+    </plurals>
 </resources>
