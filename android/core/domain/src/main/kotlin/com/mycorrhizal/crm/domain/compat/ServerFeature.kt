@@ -181,6 +181,14 @@ enum class ServerFeature(val minServerVersion: AppVersion) {
      */
     API_TOKEN_SCOPES(AppVersion(1, 5, 1)),
 
+    /**
+     * Allow or disallow CardDAV/CalDAV sign-in with the account password:
+     * `PATCH /users/dav-password-policy` (issue #2010; first shipped in v1.5.1).
+     * Gates Settings > Account's DAV password switch; the embedded (on-device)
+     * server serves no CardDAV, so that screen hides the row there too.
+     */
+    DAV_PASSWORD_POLICY(AppVersion(1, 5, 1)),
+
     /** Biometric device-grant sign-in: enroll/exchange/revoke (v0.6.10+). */
     DEVICE_GRANT_SIGNIN(AppVersion(0, 6, 10)),
 

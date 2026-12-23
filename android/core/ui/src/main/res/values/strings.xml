@@ -963,6 +963,12 @@
     <string name="settings_webhooks_event_reminder_triggered">Reminder triggered</string>
     <string name="settings_webhooks_event_birthday_occurred">Birthday</string>
 
+    <!-- Settings: CardDAV/CalDAV account-password policy (issue #3895) -->
+    <string name="settings_dav_password_description">Allow your account password to sign in to CardDAV and CalDAV clients when no second factor is enrolled. App passwords are safer and recommended.</string>
+    <string name="settings_dav_password_toggle">Allow account password for CardDAV/CalDAV</string>
+    <string name="settings_dav_password_two_factor_notice">Two-factor authentication is enabled, so the account password is always rejected on CardDAV/CalDAV. Create an app password below.</string>
+    <string name="settings_dav_password_success">CardDAV/CalDAV password policy updated.</string>
+
     <!-- Settings: API tokens (issue #413's Android follow-up, #573) -->
     <string name="settings_save_requires_fields">Fill in the required fields to enable Save.</string>
     <string name="settings_api_tokens_title">API tokens</string>

@@ -281,4 +281,39 @@ class DavPasswordViewModelTest {
         assertTrue(vm.state.hasSecondFactor)
         assertFalse(vm.state.checked)
     }
+
+    // --- API-token sign-ins ----------------------------------------------------------------------
+
+    @Test
+    fun `an API-token sign-in hides the row without an error`() = test {
+        // The access token works for the profile, but the credential routes refuse it with a 403
+        // reason code; a setting the user cannot change should not fail every time Account opens.
+        val server = FakeDavPasswordServer(allowed = true).apply {
+            twoFactorError = FakeDavPasswordServer.interactiveSessionRequired()
+            passkeyError = FakeDavPasswordServer.interactiveSessionRequired()
+        }
+
+        val vm = loaded(server)
+
+        assertFalse(vm.state.isAvailable)
+        assertNull(vm.state.error)
+        assertNull(vm.state.messageRes)
+        assertFalse(vm.state.isLoading)
+    }
+
+    @Test
+    fun `an API-token refusal while saving hides the row without an error`() = test {
+        val server = FakeDavPasswordServer(allowed = false)
+        val vm = loaded(server)
+        server.updateError = FakeDavPasswordServer.interactiveSessionRequired()
+
+        switch(vm, on = true)
+
+        assertEquals(listOf(true), server.updates)
+        assertFalse(vm.state.isAvailable)
+        assertFalse(vm.state.checked)
+        assertFalse(vm.state.isSaving)
+        assertNull(vm.state.error)
+        assertNull(vm.state.messageRes)
+    }
 }

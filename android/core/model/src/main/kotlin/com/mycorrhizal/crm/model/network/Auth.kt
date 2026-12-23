@@ -103,7 +103,10 @@ data class UserProfile(
     // M14's network screen, which defaults its "start from" picker to the
     // self contact when one is set; the backend backfills it lazily on every
     // /users/me, so this is reliably populated for pre-000018 accounts too.
-    @Json(name = "self_contact_vcard_uid") val selfContactVCardUid: String? = null
+    @Json(name = "self_contact_vcard_uid") val selfContactVCardUid: String? = null,
+    // Issue #3895 (backend #2010): whether the account password may sign in to
+    // CardDAV/CalDAV. Older servers omit it; the safe default is false.
+    @Json(name = "allow_dav_password") val allowDavPassword: Boolean = false
 )
 
 /**

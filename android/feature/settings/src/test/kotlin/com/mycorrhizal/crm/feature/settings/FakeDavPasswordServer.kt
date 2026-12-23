@@ -101,5 +101,12 @@ internal class FakeDavPasswordServer(
                 emptyMap()
             )
         )
+
+        /** What the server answers to an API-token session on the credential routes. */
+        fun interactiveSessionRequired(): ApiError = ApiError.Client(
+            code = 403,
+            body = "This endpoint requires an interactive session; API tokens cannot manage credentials",
+            reason = ErrorReason(ErrorReasonCode.AUTH_INTERACTIVE_SESSION_REQUIRED, emptyMap())
+        )
     }
 }

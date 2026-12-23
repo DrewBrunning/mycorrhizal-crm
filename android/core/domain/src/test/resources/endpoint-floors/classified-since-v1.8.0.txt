@@ -12,6 +12,10 @@
 GET /mcp-calls | FEATURE MCP_CALLS
 GET /mcp-calls/{} | FEATURE MCP_CALLS
 
+# v1.5.1 CardDAV/CalDAV account-password policy (#2010, Android #3895): the Account switch is
+# hidden below 1.5.1 and on the embedded server.
+PATCH /users/dav-password-policy | FEATURE DAV_PASSWORD_POLICY
+
 # v1.9.0 Markdown contact export (#3154): the Export submenu hides the Markdown items below 1.9.0.
 GET /contacts/{}/export.md | FEATURE MARKDOWN_EXPORT
 

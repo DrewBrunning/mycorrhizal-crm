@@ -354,6 +354,12 @@ class AuthRepositoryImpl @Inject constructor(
         return Result.success(response.hideEmptyFields)
     }
 
+    override suspend fun updateDavPasswordPolicy(allow: Boolean): Result<Boolean> =
+        apiClient.updateDavPasswordPolicy(allow).fold(
+            onSuccess = { Result.success(it) },
+            onFailure = { Result.failure(it.toApiError()) }
+        )
+
     override suspend fun changePassword(
         currentPassword: String,
         newPassword: String

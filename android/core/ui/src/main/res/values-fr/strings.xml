@@ -901,6 +901,12 @@
     <string name="settings_webhooks_event_reminder_triggered">Rappel déclenché</string>
     <string name="settings_webhooks_event_birthday_occurred">Anniversaire</string>
 
+    <!-- Settings: CardDAV/CalDAV account-password policy (issue #3895) -->
+    <string name="settings_dav_password_description">Autorisez votre mot de passe de compte à se connecter aux clients CardDAV et CalDAV lorsqu\'aucun second facteur n\'est inscrit. Les mots de passe d\'application sont plus sûrs et recommandés.</string>
+    <string name="settings_dav_password_toggle">Autoriser le mot de passe du compte pour CardDAV/CalDAV</string>
+    <string name="settings_dav_password_two_factor_notice">L\'authentification à deux facteurs est activée : le mot de passe du compte est toujours refusé sur CardDAV/CalDAV. Créez un mot de passe d\'application ci-dessous.</string>
+    <string name="settings_dav_password_success">Politique de mot de passe CardDAV/CalDAV mise à jour.</string>
+
     <!-- Settings: API tokens (issue #413's Android follow-up, #573) -->
     <string name="settings_save_requires_fields">Renseignez les champs obligatoires pour activer Enregistrer.</string>
     <string name="settings_api_tokens_title">Jetons API</string>

@@ -10,13 +10,13 @@ import org.junit.Test
  */
 class DavPasswordStringsTest {
 
+    // The row label is `toggle` and errors use the existing localized-error helper, so web's
+    // `title` and `error` have no Android surface (settled in the PR discussion for #3895).
     private val webKeys = mapOf(
-        "settings_dav_password_title" to "title",
         "settings_dav_password_description" to "description",
         "settings_dav_password_toggle" to "toggle",
         "settings_dav_password_two_factor_notice" to "twoFactorNotice",
-        "settings_dav_password_success" to "success",
-        "settings_dav_password_error" to "error"
+        "settings_dav_password_success" to "success"
     )
 
     private fun webTexts(locale: String): Map<String, String> {

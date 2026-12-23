@@ -220,6 +220,13 @@ interface AuthRepository {
     suspend fun updateHideEmptyFields(hideEmpty: Boolean): Result<Boolean>
 
     /**
+     * PATCH /users/dav-password-policy (issue #3895, backend #2010) — whether
+     * the account password may sign in to CardDAV/CalDAV. Returns the stored
+     * value; the server refuses 409 while a second factor is enrolled.
+     */
+    suspend fun updateDavPasswordPolicy(allow: Boolean): Result<Boolean>
+
+    /**
      * POST /users/change-password. On success the server bumps TokenVersion,
      * invalidating every JWT (including this session's), so the caller must
      * re-login — the web re-issues a cookie, bearer-token Android cannot.

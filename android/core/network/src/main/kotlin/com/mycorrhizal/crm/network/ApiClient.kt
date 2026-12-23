@@ -112,6 +112,8 @@ import com.mycorrhizal.crm.model.network.CreateReminderResponse
 import com.mycorrhizal.crm.model.network.CreateTagResponse
 import com.mycorrhizal.crm.model.network.DashboardResponse
 import com.mycorrhizal.crm.model.network.DataDecayPolicy
+import com.mycorrhizal.crm.model.network.DavPasswordPolicyInput
+import com.mycorrhizal.crm.model.network.DavPasswordPolicyResponse
 import com.mycorrhizal.crm.model.network.DeviceGrant
 import com.mycorrhizal.crm.model.network.DeviceGrantCreateRequest
 import com.mycorrhizal.crm.model.network.DeviceGrantCreateResponse
@@ -965,6 +967,17 @@ class ApiClient(
         executeGet("$PLACEHOLDER_ORIGIN$USERS_PATH/favorite-countries") { _, body ->
             moshi.adapter(FavoriteCountriesResponse::class.java).fromJson(body)
         }
+
+    /**
+     * PATCH /api/v1/users/dav-password-policy (issue #3895) — whether the account
+     * password may authenticate CardDAV/CalDAV. Returns the stored value.
+     */
+    suspend fun updateDavPasswordPolicy(allow: Boolean): Result<Boolean> = executePatch(
+        "$PLACEHOLDER_ORIGIN$DAV_PASSWORD_POLICY_PATH",
+        DavPasswordPolicyInput(allow)
+    ) { _, body ->
+        moshi.adapter(DavPasswordPolicyResponse::class.java).fromJson(body)?.allowDavPassword
+    }
 
     /**
      * PATCH /api/v1/users/hide-empty-fields (issue #1997) — the account-wide
@@ -4886,6 +4899,7 @@ class ApiClient(
         private const val PASSWORD_RESET_REQUEST_PATH = "$API_V1/password-reset/request"
         private const val PASSWORD_RESET_CONFIRM_PATH = "$API_V1/password-reset/confirm"
         private const val USERS_PATH = "$API_V1/users"
+        private const val DAV_PASSWORD_POLICY_PATH = "$USERS_PATH/dav-password-policy"
         private const val ADMIN_USERS_PATH = "$API_V1/admin/users"
         private const val WEBHOOKS_PATH = "$API_V1/webhooks"
         private const val API_TOKENS_PATH = "$API_V1/api-tokens"

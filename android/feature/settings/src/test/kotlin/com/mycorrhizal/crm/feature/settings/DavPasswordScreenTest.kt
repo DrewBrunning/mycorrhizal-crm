@@ -278,6 +278,21 @@ class DavPasswordScreenTest {
 
         assertShown(NO_CONNECTION)
         assertNotShown(NOTICE)
+        // The value is unknown after a failed read, so the switch stays unusable until a read
+        // succeeds (settled in the PR discussion for #3895).
+        switch.assertIsOff().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `an API-token sign-in hides the row without an error`() {
+        val server = FakeDavPasswordServer(allowed = true).apply {
+            twoFactorError = FakeDavPasswordServer.interactiveSessionRequired()
+            passkeyError = FakeDavPasswordServer.interactiveSessionRequired()
+        }
+        show(server)
+
+        assertNoRow()
+        assertNotShown("requires an interactive session")
     }
 
     // --- Which servers offer it ------------------------------------------------------------------
