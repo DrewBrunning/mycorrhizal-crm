@@ -3470,7 +3470,9 @@ class ContactDetailScreenTest {
 
     private fun tapHandle(handle: String) {
         scrollTo(handle)
-        composeTestRule.onNodeWithText(handle).assertHasClickAction().performClick()
+        val node = composeTestRule.onNodeWithText(handle).assertHasClickAction()
+        assertEquals(Role.Button, node.fetchSemanticsNode().config[SemanticsProperties.Role])
+        node.performClick()
         composeTestRule.waitForIdle()
     }
 

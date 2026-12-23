@@ -3156,7 +3156,7 @@ private fun OnlineServiceRow(service: OnlineService, linkFieldTypes: List<LinkFi
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = if (openLink != null) {
-                            Modifier.clickable(role = Role.Button, onClick = openLink)
+                            Modifier.clickable(role = Role.Button, onClick = openLink).focusRing()
                         } else {
                             Modifier
                         }

@@ -67,8 +67,7 @@ class LinkFieldTypeRepositoryImpl @Inject constructor(
     }
 
     private suspend fun replaceCache(types: List<LinkFieldType>) {
-        dao.deleteAll()
-        dao.upsertAll(types.map { it.toCached() })
+        dao.replaceAll(types.map { it.toCached() })
     }
 
     private fun LinkFieldType.toCached(): CachedLinkFieldType = CachedLinkFieldType(
