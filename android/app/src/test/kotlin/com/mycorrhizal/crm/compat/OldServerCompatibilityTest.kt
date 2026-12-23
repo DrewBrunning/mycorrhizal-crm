@@ -68,6 +68,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import java.time.Clock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -97,10 +98,13 @@ import org.robolectric.annotation.GraphicsMode
  * real [MainViewModel] turns it into the session's server version, and that value (not a literal
  * in the test) feeds [LocalServerVersion] under the real screens.
  *
- * The fake is a v1.8.x server in the way that matters: it serves only `/health` and answers every
- * other path 404, as a v1.8.x server does for the v1.9.0 routes, and the tests assert the app never
- * even asked for one. If a screen stops reading the resolved version (a floor dropped, a literal
- * substituted, the wiring from /health to the composition local broken), one of these fails.
+ * The fake is a v1.8.x server in the way that matters: it serves `/health` and answers every other
+ * path 404, as a v1.8.x server does for the v1.9.0 routes, and the tests assert the app never even
+ * asked for one. The exception is `PATCH /api/v1/users/language` for the issue #3945 language
+ * test: the fake rejects Dutch with the real v1.9.0 `INVALID_INPUT` envelope, and that test
+ * asserts both the PATCH request and the 400 response. If a screen stops reading the resolved
+ * version (a floor dropped, a literal substituted, the wiring from /health to the composition local
+ * broken), one of these fails.
  *
  * Runs as a Robolectric unit test: nothing here needs a device, so there is no `androidTest`.
  */
@@ -128,8 +132,22 @@ class OldServerCompatibilityTest {
                         """{"status":"healthy","version":"$healthVersion","api_contract_version":"v1","min_client_version":"1.0.0"}"""
                     )
 
-                    "/api/v1/users/language" -> MockResponse().setResponseCode(HTTP_BAD_REQUEST)
-                        .setBody("""{"error":"Invalid value for field 'language'}""")
+                    "/api/v1/users/language" -> MockResponse()
+                        .setResponseCode(HTTP_BAD_REQUEST)
+                        .setBody(
+                            """
+                            {
+                              "error": {
+                                "code": "INVALID_INPUT",
+                                "message": "Invalid language value",
+                                "details": {"reason": "Invalid language value", "field": "language"},
+                                "reason_code": "account_language_invalid"
+                              },
+                              "request_id": "req-old-server",
+                              "timestamp": "2026-12-17T00:00:00Z"
+                            }
+                            """.trimIndent()
+                        )
 
                     else -> MockResponse().setResponseCode(HTTP_NOT_FOUND)
                         .setBody("""{"error":"not found"}""")
@@ -313,10 +331,21 @@ class OldServerCompatibilityTest {
             AppLocale.languageTag = "en"
             AppLocale.applyToSystem(context, "en")
 
+            val languageResponses = mutableListOf<Pair<String, Int>>()
+            val languageResponseSeen = CompletableDeferred<Unit>()
             val okHttp = OkHttpClient.Builder()
                 .addInterceptor(
                     BaseUrlInterceptor(BaseUrlProvider { server.url("/").toString().trimEnd('/') })
                 )
+                .addInterceptor { chain ->
+                    val request = chain.request()
+                    val response = chain.proceed(request)
+                    if (request.url.encodedPath == "/api/v1/users/language") {
+                        languageResponses += request.method to response.code
+                        languageResponseSeen.complete(Unit)
+                    }
+                    response
+                }
                 .build()
             val apiClient = ApiClient(okHttp, NetworkFactory.moshi())
             val sessionFlow = MutableStateFlow(
@@ -384,11 +413,13 @@ class OldServerCompatibilityTest {
             withTimeout(RESOLVE_TIMEOUT_MS) {
                 viewModel.events.first { it == SettingsEvent.LocaleChanged }
             }
+            withTimeout(RESOLVE_TIMEOUT_MS) { languageResponseSeen.await() }
 
             assertEquals("nl", AppLocale.languageTag)
             assertEquals("nl", AppLocale.systemLanguageTag(context))
+            assertEquals(listOf("PATCH" to HTTP_BAD_REQUEST), languageResponses)
             assertTrue(
-                "the language endpoint must have been tried and rejected, but saw $requestedPaths",
+                "the language endpoint must have been requested, but saw $requestedPaths",
                 "/api/v1/users/language" in requestedPaths
             )
         }

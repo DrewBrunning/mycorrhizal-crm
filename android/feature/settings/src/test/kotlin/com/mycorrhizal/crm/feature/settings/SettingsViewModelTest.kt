@@ -1,6 +1,9 @@
 package com.mycorrhizal.crm.feature.settings
 
 import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import com.mycorrhizal.crm.data.auth.DeviceGrantManager
 import com.mycorrhizal.crm.data.passkey.PasskeyAvailability
 import com.mycorrhizal.crm.data.repository.AppLocale
@@ -59,6 +62,7 @@ class SettingsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private var localeMocked = false
+    private var localeTag: String? = null
 
     @Before
     fun clearLocaleState() {
@@ -68,15 +72,47 @@ class SettingsViewModelTest {
     @After
     fun resetLocaleState() {
         if (localeMocked) unmockkObject(AppLocale)
+        localeTag = null
         AppLocale.languageTag = null
     }
 
-    /** Mocks the global [AppLocale] and pins the language it currently reports. */
+    /**
+     * Mocks the global [AppLocale] with a mutable current tag, so writing
+     * [AppLocale.languageTag] (as the real override repository does) is visible
+     * to the ViewModel's superseded-choice check.
+     */
     private fun mockLocale(languageTag: String) {
         mockkObject(AppLocale)
         localeMocked = true
-        every { AppLocale.languageTag } returns languageTag
+        localeTag = languageTag
+        every { AppLocale.languageTag } answers { localeTag }
+        every { AppLocale.languageTag = any() } answers {
+            val tag: String? = firstArg()
+            localeTag = tag
+        }
         every { AppLocale.applyToSystem(any(), any()) } just Runs
+    }
+
+    /** Mimics the real repository: persisting the override updates [AppLocale.languageTag]. */
+    private fun stubLanguageOverride() {
+        coEvery { appSettings.setLanguageOverride(any()) } answers {
+            val tag: String? = firstArg()
+            AppLocale.languageTag = tag
+        }
+    }
+
+    /** Clears this ViewModel through a store, as popping its nav destination does. */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : ViewModel> T.leaveScreen() {
+        val self = this
+        val store = ViewModelStore()
+        ViewModelProvider(
+            store,
+            object : ViewModelProvider.Factory {
+                override fun <V : ViewModel> create(modelClass: Class<V>): V = self as V
+            }
+        )[self.javaClass]
+        store.clear()
     }
 
     private val authRepository = mockk<AuthRepository>()
@@ -807,15 +843,15 @@ class SettingsViewModelTest {
     // --- M25 ---
 
     @Test
-    fun `updateLanguage persists server-side, caches locally and emits LocaleChanged`() =
+    fun `updateLanguage caches locally, persists server-side and emits LocaleChanged`() =
         runTest(mainDispatcherRule.testDispatcher) {
             mockLocale("en")
+            stubLanguageOverride()
             val sessionFlow = MutableStateFlow(SessionState(language = "en"))
             coEvery { authRepository.updateLanguage("fr") } answers {
                 sessionFlow.value = sessionFlow.value.copy(language = "fr")
                 Result.success(Unit)
             }
-            coEvery { appSettings.setLanguageOverride("fr") } returns Unit
             val vm = viewModel(SessionState(language = "en"), sessionFlow = sessionFlow)
             advanceUntilIdle()
 
@@ -825,6 +861,7 @@ class SettingsViewModelTest {
             coVerify(exactly = 1) { authRepository.updateLanguage("fr") }
             coVerify { appSettings.setLanguageOverride("fr") }
             verify { AppLocale.applyToSystem(appContext, "fr") }
+            assertEquals("fr", AppLocale.languageTag)
             assertEquals("fr", vm.uiState.value.session.language)
             assertEquals(SettingsEvent.LocaleChanged, vm.events.value)
         }
@@ -834,10 +871,10 @@ class SettingsViewModelTest {
     fun `updateLanguage still applies locally when an older server rejects it`() =
         runTest(mainDispatcherRule.testDispatcher) {
             mockLocale("en")
+            stubLanguageOverride()
             coEvery { authRepository.updateLanguage("nl") } returns Result.failure(
                 ApiError.Client(400, "Invalid value for field 'language'")
             )
-            coEvery { appSettings.setLanguageOverride("nl") } returns Unit
             val vm = viewModel(SessionState(language = "en"))
             advanceUntilIdle()
 
@@ -847,6 +884,7 @@ class SettingsViewModelTest {
             coVerify(exactly = 1) { authRepository.updateLanguage("nl") }
             coVerify { appSettings.setLanguageOverride("nl") }
             verify { AppLocale.applyToSystem(appContext, "nl") }
+            assertEquals("nl", AppLocale.languageTag)
             assertEquals("en", vm.uiState.value.session.language)
             assertEquals(SettingsEvent.LocaleChanged, vm.events.value)
         }
@@ -855,10 +893,10 @@ class SettingsViewModelTest {
     fun `updateLanguage still applies locally when the server is unreachable`() =
         runTest(mainDispatcherRule.testDispatcher) {
             mockLocale("en")
+            stubLanguageOverride()
             coEvery { authRepository.updateLanguage("nl") } returns Result.failure(
                 ApiError.Network(java.io.IOException("offline"))
             )
-            coEvery { appSettings.setLanguageOverride("nl") } returns Unit
             val vm = viewModel(SessionState(language = "en"))
             advanceUntilIdle()
 
@@ -868,6 +906,7 @@ class SettingsViewModelTest {
             coVerify(exactly = 1) { authRepository.updateLanguage("nl") }
             coVerify { appSettings.setLanguageOverride("nl") }
             verify { AppLocale.applyToSystem(appContext, "nl") }
+            assertEquals("nl", AppLocale.languageTag)
             assertEquals(SettingsEvent.LocaleChanged, vm.events.value)
         }
 
@@ -875,7 +914,7 @@ class SettingsViewModelTest {
     fun `switching back after a rejected change applies the language without another server call`() =
         runTest(mainDispatcherRule.testDispatcher) {
             mockLocale("nl")
-            coEvery { appSettings.setLanguageOverride("en") } returns Unit
+            stubLanguageOverride()
             val vm = viewModel(SessionState(language = "en"))
             advanceUntilIdle()
 
@@ -885,31 +924,117 @@ class SettingsViewModelTest {
             coVerify(exactly = 0) { authRepository.updateLanguage(any()) }
             coVerify { appSettings.setLanguageOverride("en") }
             verify { AppLocale.applyToSystem(appContext, "en") }
+            assertEquals("en", AppLocale.languageTag)
             assertEquals(SettingsEvent.LocaleChanged, vm.events.value)
         }
 
     @Test
-    fun `updateLanguage waits for the server call before emitting LocaleChanged`() =
+    fun `updateLanguage applies locally and emits LocaleChanged without waiting for the server`() =
         runTest(mainDispatcherRule.testDispatcher) {
             mockLocale("en")
+            stubLanguageOverride()
             val serverCall = CompletableDeferred<Result<Unit>>()
             coEvery { authRepository.updateLanguage("nl") } coAnswers { serverCall.await() }
-            coEvery { appSettings.setLanguageOverride("nl") } returns Unit
             val vm = viewModel(SessionState(language = "en"))
             advanceUntilIdle()
 
             vm.updateLanguage("nl")
             runCurrent()
 
-            assertNull(vm.events.value)
-            coVerify(exactly = 0) { appSettings.setLanguageOverride(any()) }
+            coVerify { appSettings.setLanguageOverride("nl") }
+            verify { AppLocale.applyToSystem(appContext, "nl") }
+            assertEquals("nl", AppLocale.languageTag)
+            assertEquals(SettingsEvent.LocaleChanged, vm.events.value)
+            coVerify(exactly = 1) { authRepository.updateLanguage("nl") }
 
             serverCall.complete(Result.success(Unit))
             advanceUntilIdle()
+        }
 
+    @Test
+    fun `picking English while a Dutch sync is pending ends on English`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            mockLocale("en")
+            stubLanguageOverride()
+            val sessionFlow = MutableStateFlow(SessionState(language = "en"))
+            val pendingDutch = CompletableDeferred<Unit>()
+            coEvery { authRepository.updateLanguage("nl") } coAnswers {
+                pendingDutch.await()
+                sessionFlow.value = sessionFlow.value.copy(language = "nl")
+                Result.success(Unit)
+            }
+            coEvery { authRepository.updateLanguage("en") } coAnswers {
+                sessionFlow.value = sessionFlow.value.copy(language = "en")
+                Result.success(Unit)
+            }
+            val vm = viewModel(SessionState(language = "en"), sessionFlow = sessionFlow)
+            advanceUntilIdle()
+
+            vm.updateLanguage("nl")
+            runCurrent()
+            vm.updateLanguage("en")
+            runCurrent()
+
+            assertEquals("en", AppLocale.languageTag)
+
+            pendingDutch.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals("en", AppLocale.languageTag)
+            assertEquals("en", vm.uiState.value.session.language)
+            coVerify(exactly = 1) { authRepository.updateLanguage("nl") }
+            coVerify(exactly = 1) { authRepository.updateLanguage("en") }
+        }
+
+    @Test
+    fun `picking System default while a Dutch sync is pending leaves no override`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            mockLocale("en")
+            stubLanguageOverride()
+            val sessionFlow = MutableStateFlow(SessionState(language = "en"))
+            val pendingDutch = CompletableDeferred<Unit>()
+            coEvery { authRepository.updateLanguage("nl") } coAnswers {
+                pendingDutch.await()
+                sessionFlow.value = sessionFlow.value.copy(language = "nl")
+                Result.success(Unit)
+            }
+            val vm = viewModel(SessionState(language = "en"), sessionFlow = sessionFlow)
+            advanceUntilIdle()
+
+            vm.updateLanguage("nl")
+            runCurrent()
+            vm.updateLanguage(LANGUAGE_SYSTEM)
+            runCurrent()
+
+            assertNull(AppLocale.languageTag)
+
+            pendingDutch.complete(Unit)
+            advanceUntilIdle()
+
+            assertNull(AppLocale.languageTag)
+            coVerify { appSettings.setLanguageOverride(null) }
+            verify { AppLocale.applyToSystem(appContext, null) }
+        }
+
+    @Test
+    fun `clearing the ViewModel while a Dutch sync is pending keeps the choice`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            mockLocale("en")
+            stubLanguageOverride()
+            val pendingDutch = CompletableDeferred<Result<Unit>>()
+            coEvery { authRepository.updateLanguage("nl") } coAnswers { pendingDutch.await() }
+            val vm = viewModel(SessionState(language = "en"))
+            advanceUntilIdle()
+
+            vm.updateLanguage("nl")
+            runCurrent()
+
+            vm.leaveScreen()
+            advanceUntilIdle()
+
+            assertEquals("nl", AppLocale.languageTag)
             coVerify { appSettings.setLanguageOverride("nl") }
             verify { AppLocale.applyToSystem(appContext, "nl") }
-            assertEquals(SettingsEvent.LocaleChanged, vm.events.value)
         }
 
     // #2937: "System default" clears the local override and never touches the server language.
@@ -917,7 +1042,7 @@ class SettingsViewModelTest {
     fun `updateLanguage to system default clears the override without a server call`() =
         runTest(mainDispatcherRule.testDispatcher) {
             mockLocale("nl")
-            coEvery { appSettings.setLanguageOverride(null) } returns Unit
+            stubLanguageOverride()
             val vm = viewModel(SessionState(language = "de"))
             advanceUntilIdle()
 
@@ -927,6 +1052,7 @@ class SettingsViewModelTest {
             coVerify { appSettings.setLanguageOverride(null) }
             coVerify(exactly = 0) { authRepository.updateLanguage(any()) }
             verify { AppLocale.applyToSystem(appContext, null) }
+            assertNull(AppLocale.languageTag)
             assertEquals(SettingsEvent.LocaleChanged, vm.events.value)
         }
 

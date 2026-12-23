@@ -146,8 +146,8 @@ not attempted at all:
   (`HOUSEHOLD_ADDRESS_APPLY`, ADR 0051, #3851/#3853: `POST /households/{id}/apply-address`)
   first ships in `v1.10.0`, so the household detail action is hidden against a `v1.9.x`
   server. The web client needs no such gate: it is served by the same release as the API.
-The Dutch app language needs no floor either: the app applies it locally, and an older server
-keeps its saved email language.
+  The Dutch app language needs no floor either: the app applies it locally, and an older server
+  keeps its saved email language.
 
 Two Android tests keep this from drifting (issue #3714). `ServerFeatureEndpointFloorTest`
 (`android/core/domain`) scans `ApiClient.kt` for the endpoints it calls and fails when one that
