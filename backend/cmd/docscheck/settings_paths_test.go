@@ -108,3 +108,11 @@ func TestSettingsPathsDetectsMissingRequiredDoc(t *testing.T) {
 		t.Fatalf("findings %q do not report the missing README", got)
 	}
 }
+
+func TestSettingsPathsSkipsGeneratedChangelog(t *testing.T) {
+	root := fixtureTree(t)
+	write(t, root, "docs/changelog.md", "Settings → Notifications\n")
+	if findings := checkSettingsPaths(root); len(findings) > 0 {
+		t.Fatalf("generated docs/changelog.md must be skipped, got %q", findings)
+	}
+}
