@@ -184,7 +184,7 @@
     "dismissSuggestion": "Verwerfen",
     "suggestionAccepted": "Haushalt aus dem Vorschlag erstellt",
     "suggestionDismissed": "Vorschlag verworfen",
-    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter Daten prüfen.",
+    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter „Daten“ prüfen.",
     "address": "Adresse",
     "livesAt": "Wohnt in",
     "yourRole": "Rolle: {{role}}",
@@ -2576,7 +2576,7 @@
     "rejectNamed": "{{name}} ablehnen",
     "rejectMessage": "Möchten Sie diese vorgeschlagene Beziehung wirklich ablehnen?",
     "unknownContact": "Unbekannter Kontakt",
-    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter Daten prüfen.",
+    "addressSuggestionsAvailable": "Neue Adressvorschläge verfügbar – unter „Daten“ prüfen.",
     "otherPartyReadOnlyHint": "Um die Angaben dieser Person zu bearbeiten, öffnen Sie deren Kontaktseite.",
     "startDate": "Beginn (optional)",
     "endDate": "Ende (optional)",
@@ -4859,8 +4859,8 @@
       "pet": "Haustier hinzufügen"
     },
     "empty": {
-      "organisation": "Noch keine Organisationen. Fügen Sie eine hinzu oder erstellen Sie sie unter Daten aus Ihren Kontakten.",
-      "place": "Noch keine Orte. Fügen Sie einen hinzu oder erstellen Sie sie unter Daten aus Ihren Kontakten.",
+      "organisation": "Noch keine Organisationen. Fügen Sie eine hinzu oder erstellen Sie sie aus Ihren Kontakten unter „Daten“.",
+      "place": "Noch keine Orte. Fügen Sie einen hinzu oder erstellen Sie sie aus Ihren Kontakten unter „Daten“.",
       "pet": "Noch keine Haustiere."
     },
     "search": "Nach Name suchen",
