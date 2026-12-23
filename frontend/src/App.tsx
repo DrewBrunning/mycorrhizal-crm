@@ -1055,9 +1055,13 @@ function AppContent({
               <Route
                 path="/settings/administration"
                 element={
-                  <Suspense fallback={<RouteLoadingFallback />}>
-                    <SettingsAdministrationPage />
-                  </Suspense>
+                  userIsAdmin ? (
+                    <Suspense fallback={<RouteLoadingFallback />}>
+                      <SettingsAdministrationPage />
+                    </Suspense>
+                  ) : (
+                    <Navigate to="/" replace />
+                  )
                 }
               />
               <Route
@@ -1200,9 +1204,13 @@ function AppContent({
               <Route
                 path="/system-events"
                 element={
-                  <Suspense fallback={<RouteLoadingFallback />}>
-                    <SystemEventsPage />
-                  </Suspense>
+                  userIsAdmin ? (
+                    <Suspense fallback={<RouteLoadingFallback />}>
+                      <SystemEventsPage />
+                    </Suspense>
+                  ) : (
+                    <Navigate to="/" replace />
+                  )
                 }
               />
               <Route

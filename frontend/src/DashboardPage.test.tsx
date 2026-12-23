@@ -849,6 +849,19 @@ test('summary line renders nothing when every count is zero', async () => {
   expect(screen.queryByTestId('dashboard-summary')).toBeNull();
 });
 
+// Older servers predate the summary counts (#3254); treating them as zero
+// keeps the strip absent rather than rendering NaN or undefined.
+test('summary line treats missing counts from an older server as zero', async () => {
+  const legacy: Partial<DashboardResponse> = emptyDashboard();
+  delete legacy.contacts_total;
+  delete legacy.favorites_total;
+  delete legacy.reminders_due_week_total;
+  getDashboardMock.mockResolvedValue(legacy as DashboardResponse);
+  renderPage();
+  await waitFor(() => expect(screen.getByText(NO_BIRTHDAYS)).toBeInTheDocument());
+  expect(screen.queryByTestId('dashboard-summary')).toBeNull();
+});
+
 test('summary line is singular for 1 and plural otherwise, with no extra request', async () => {
   getDashboardMock.mockResolvedValue({
     ...emptyDashboard(),

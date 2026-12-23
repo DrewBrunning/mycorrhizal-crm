@@ -101,15 +101,15 @@ test.describe('System events (non-admin)', () => {
   // The default per-worker user is a plain account, not the admin.
   test.use({ sharedUser: false });
 
-  test('a non-admin cannot read the instance-wide log', async ({ page }) => {
+  test('TC4: a non-admin cannot read the instance-wide log and is sent to the dashboard (#3970)', async ({
+    page,
+  }) => {
     const res = await page.request.get(`${API_BASE_URL}/admin/system-events`);
     expect(res.status()).toBe(403);
 
     await page.goto('/system-events');
-    await waitForLoading(page);
-    // No route guard hides the page from a non-admin (the nav entry is hidden,
-    // the API is the authority): what matters is that no event data renders.
-    await expect(page.getByRole('columnheader', { name: 'Operation' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Details' })).toHaveCount(0);
+    // The API above is the authority; the route guard keeps the page from opening at all.
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
   });
 });

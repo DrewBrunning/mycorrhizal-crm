@@ -31,8 +31,9 @@ test.describe('Failed load states', { tag: '@failure-modes' }, () => {
     );
   }
 
-  // /users is admin-only and the per-worker e2e accounts are not admins; its failed-load state is
-  // covered by src/loadFailure.test.tsx.
+  // /users and /system-events are admin-only and send the per-worker e2e accounts, which are not
+  // admins, to the dashboard (#3970); their failed-load states are covered by
+  // src/loadFailure.test.tsx.
 
   // Empty-state copy (en) that would be a lie on a failed load.
   const EMPTY_COPY =
@@ -58,7 +59,6 @@ test.describe('Failed load states', { tag: '@failure-modes' }, () => {
     { path: '/circles?tab=tags', name: 'Tags', shared: true },
     { path: '/shares', name: 'Shares', shared: true },
     { path: '/audit', name: 'Audit log', shared: true },
-    { path: '/system-events', name: 'System events', shared: true },
     { path: '/circle-tag-triage', name: 'Circle and tag triage', shared: true },
     // Already correct before #1779; pinned so they stay that way.
     { path: '/', name: 'Dashboard' },
