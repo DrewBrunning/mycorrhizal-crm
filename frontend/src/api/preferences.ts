@@ -26,13 +26,7 @@ import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './cl
 // folding into giftPreferences) specifically so it stays in Preferences: an
 // activity is as much a conversational fact as a gift idea.
 export type PreferenceSection =
-  | 'foodDrink'
-  | 'media'
-  | 'hobby'
-  | 'dislikes'
-  | 'jewelry'
-  | 'giftPreferences'
-  | 'giftAvoid';
+  'foodDrink' | 'media' | 'hobby' | 'dislikes' | 'jewelry' | 'giftPreferences' | 'giftAvoid';
 export type PreferenceKeyMode = 'disposition' | 'freeSolo';
 
 // Proficiency levels for hobby/skill-shaped categories (issue #246) —

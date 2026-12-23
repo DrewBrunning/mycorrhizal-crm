@@ -5,9 +5,7 @@ import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './cl
 export type CardDAVSyncScopeMode = 'all' | 'include' | 'exclude';
 
 export type CardDAVSyncScopeWarningCode =
-  | 'scope_empty'
-  | 'default_circle_missing'
-  | 'exclusion_empty';
+  'scope_empty' | 'default_circle_missing' | 'exclusion_empty';
 
 export interface CardDAVSyncScopeWarning {
   code: CardDAVSyncScopeWarningCode;
