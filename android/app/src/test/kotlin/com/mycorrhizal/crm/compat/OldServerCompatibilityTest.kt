@@ -139,9 +139,13 @@ class OldServerCompatibilityTest {
                             {
                               "error": {
                                 "code": "INVALID_INPUT",
-                                "message": "Invalid language value",
-                                "details": {"reason": "Invalid language value", "field": "language"},
-                                "reason_code": "account_language_invalid"
+                                "message": "Unsupported language. Supported: en, de, it, es, fr",
+                                "details": {
+                                  "field": "language",
+                                  "reason": "Unsupported language. Supported: en, de, it, es, fr"
+                                },
+                                "reason_code": "account_language_unsupported",
+                                "reason_params": {"supported": "en, de, it, es, fr"}
                               },
                               "request_id": "req-old-server",
                               "timestamp": "2026-12-17T00:00:00Z"

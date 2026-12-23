@@ -987,6 +987,39 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun `a choice superseded while waiting on the sync lock sends no PATCH of its own`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            mockLocale("en")
+            stubLanguageOverride()
+            val sessionFlow = MutableStateFlow(SessionState(language = "en"))
+            val pendingDutch = CompletableDeferred<Unit>()
+            coEvery { authRepository.updateLanguage("nl") } coAnswers {
+                pendingDutch.await()
+                sessionFlow.value = sessionFlow.value.copy(language = "nl")
+                Result.success(Unit)
+            }
+            coEvery { authRepository.updateLanguage("en") } returns Result.success(Unit)
+            val vm = viewModel(SessionState(language = "en"), sessionFlow = sessionFlow)
+            advanceUntilIdle()
+
+            vm.updateLanguage("nl")
+            runCurrent()
+            vm.updateLanguage("en")
+            runCurrent()
+            vm.updateLanguage("nl")
+            runCurrent()
+
+            assertEquals("nl", AppLocale.languageTag)
+
+            pendingDutch.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals("nl", AppLocale.languageTag)
+            coVerify(exactly = 1) { authRepository.updateLanguage("nl") }
+            coVerify(exactly = 0) { authRepository.updateLanguage("en") }
+        }
+
+    @Test
     fun `picking System default while a Dutch sync is pending leaves no override`() =
         runTest(mainDispatcherRule.testDispatcher) {
             mockLocale("en")
